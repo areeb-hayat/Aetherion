@@ -13,6 +13,8 @@ export function publishOrgs(
   areas = a;
 }
 /** Everyone a founded club binds to defend `id`. */
+/** The whole list, a new one whenever it changes: what is worked out from it is kept by it. */
+export const orgPacts = (): unknown => pacts;
 export const orgPactMates = (id: string): ReadonlySet<string> | undefined => pacts.get(id);
 /** Gravity multiplier between two countries from shared free-trade areas. */
 export function orgTradePull(a: string, b: string): number {

@@ -1,4 +1,7 @@
 /** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
+import type { PaintedName } from '@/ui/icons/Painted';
+import { Country } from '@/ui/Country';
+import { Bar } from '@/ui/Bar';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { type TopicId } from '@/config/hud';
 import { STOCKS } from '@/config/stockpiles';
@@ -71,7 +74,7 @@ function useLedger() {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   return { me: me ?? '', ledger: me ? (stored && stored.id === me ? stored : nationLedger(me)) : null };
 }
-const Big = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <Button className="min-h-10 w-full" onClick={onClick}>{children}</Button>;
+const Big = ({ icon, children, onClick }: { icon?: PaintedName; children: ReactNode; onClick: () => void }) => <Button icon={icon} className="min-h-10 w-full" onClick={onClick}>{children}</Button>;
 const Quiet = ({ children }: { children: ReactNode }) => <p className="text-th-row text-th-muted">{children}</p>;
 
 /** Every country, with how it sees us; picking one opens its card. */
@@ -158,9 +161,9 @@ function History() {
   return (
     <div className="space-y-2">
       <StoriesTold />
-      <Big onClick={() => useChronicleUi.getState().show()}>Open the chronicle</Big>
-      <Big onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Open the charts</Big>
-      <Big onClick={() => useUIStore.getState().openTopic('briefing')}>Read the briefing</Big>
+      <Big icon="chronicle" onClick={() => useChronicleUi.getState().show()}>Open the chronicle</Big>
+      <Big icon="growth" onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Open the charts</Big>
+      <Big icon="notice" onClick={() => useUIStore.getState().openTopic('briefing')}>Read the briefing</Big>
       {accounts.length > 0 && (
         <Section id="history.turns" title="Turn accounts" summary={`last ${accounts.length}`}>
           {accounts.map((a) => (
@@ -183,18 +186,18 @@ function Strength({ me }: { me: string }) {
   return (
     <>
       <div className="grid grid-cols-3 gap-2">
-        <Cell label="Cost a year" value={money(mine.budget)} />
-        <Cell label="Soldiers" value={compact(mine.personnel)} title="People in uniform" />
-        <Cell label="Of output" value={pct(mine.budget / Math.max(1, ledger?.gdp ?? 1), 1)} title="What the armed forces cost against everything the country makes" />
+        <Cell icon="pay" label="Cost a year" value={money(mine.budget)} />
+        <Cell icon="soldiers" label="Soldiers" value={compact(mine.personnel)} title="People in uniform" />
+        <Cell icon="machines" label="Of output" value={pct(mine.budget / Math.max(1, ledger?.gdp ?? 1), 1)} title="What the armed forces cost against everything the country makes" />
       </div>
       <div className="pt-2" title="Numbers and how modern the weapons are, together">
-        <ForceBar label="Ground forces" value={mine.land} of={peak} tint={tc.war} />
-        <ForceBar label="Air forces" value={mine.air} of={peak} tint={themed.codeBlue} />
-        <ForceBar label={mine.naval > 0 ? 'Naval forces' : 'Naval forces: none'} value={mine.naval} of={peak} tint={tc.muted} />
+        <ForceBar icon="armour" label="Ground forces" value={mine.land} of={peak} tint={tc.war} />
+        <ForceBar icon="jet" label="Air forces" value={mine.air} of={peak} tint={themed.codeBlue} />
+        <ForceBar icon="ship" label={mine.naval > 0 ? 'Naval forces' : 'Naval forces: none'} value={mine.naval} of={peak} tint={tc.muted} />
       </div>
       <p className="pt-1 text-th-label text-th-muted">{rank ? `We are number ${rank} in the world.` : ''} The strongest:</p>
       {ranking.slice(0, 5).map((r, i) => (
-        <div key={r.id} className={`flex justify-between text-th-row ${r.id === me ? 'font-semibold' : ''}`}><span>{i + 1}. {useWorldStore.getState().nations.get(r.id)?.name ?? ''}</span><span className="tabular-nums">{Math.round(r.forces.total).toLocaleString('en-US')}</span></div>
+        <div key={r.id} className={`flex min-h-8 items-center gap-2 border-b border-th-hair text-th-row last:border-b-0 ${r.id === me ? 'font-semibold' : ''}`}><span className="w-4 text-th-muted">{i + 1}</span><Country id={r.id} className="flex-1" /><Bar value={r.forces.total / ranking[0].forces.total} color="var(--th-action)" height={6} className="max-w-20" /><span className="w-16 text-right tabular-nums">{Math.round(r.forces.total).toLocaleString('en-US')}</span></div>
       ))}
     </>
   );
@@ -208,7 +211,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
     case 'nation.goal': return <><Winning /><Section id="goal.own" title="A goal of our own"><Goal /></Section></>;
-    case 'nation.government': return <><Big onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><HomeFront me={me} /></>;
+    case 'nation.government': return <><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><HomeFront me={me} /></>;
     case 'nation.regions': return <RegionsList />;
     case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
     case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;
@@ -223,13 +226,13 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'build.research': return <ResearchTab nation={me} />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <SovereignFinance ledger={ledger} playerNation={me} />;
-    case 'army.war': return atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Declare War.</Quiet>;
+    case 'army.war': return atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>;
     case 'army.fronts': return <Fronts me={me} />;
     case 'army.battles': return <Battles me={me} />;
     case 'army.sea': return <Blockades me={me} />;
     case 'army.ground': return <><OccupiedLand me={me} /><TerritoryList onOpen={goTo} /></>;
     case 'army.forces': return <OrderOfBattle />;
-    case 'army.recruit': return <><BaseList onOpen={showPlace} /><Button className="mt-3 w-full" onClick={() => { useTrade.setState({ tab: 'arms' }); useUIStore.getState().openTopic('trade'); }}>Buy weapons abroad</Button></>;
+    case 'army.recruit': return <><BaseList onOpen={showPlace} /><Button icon="gun" className="mt-3 w-full" onClick={() => { useTrade.setState({ tab: 'arms' }); useUIStore.getState().openTopic('trade'); }}>Buy weapons abroad</Button></>;
     case 'army.people': return <PeopleForWar me={me} />;
     case 'army.standing': return <StandingOrders />;
     case 'army.doctrine': return <DoctrinePicker />;

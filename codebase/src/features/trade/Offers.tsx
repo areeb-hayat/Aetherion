@@ -1,4 +1,5 @@
 /** Offers other countries have made us: the Trade panel's third tab, and a section of the Inbox. */
+import { FlagRow } from '@/ui/Country';
 import { useState } from 'react';
 import { offers, answerOffer, dealWords } from '@/store/dealDesk';
 import { Button } from '@/ui/kit';
@@ -18,8 +19,8 @@ export function Offers() {
       {said && <Note bad={said.bad}>{said.text}</Note>}
       {list.length === 0 && <p className="text-th-row text-th-muted">No offers waiting.</p>}
       {list.map((o, i) => (
-        <article key={o.id} data-offer={o.partner} className="border-b border-th-hair py-3">
-          <p className="text-th-row font-semibold">{o.says}</p>
+        <article key={o.id} data-offer={o.partner} className="border-b border-th-hair px-2 py-3">
+          <p className="flex items-start gap-2 text-th-row font-semibold"><FlagRow ids={[o.partner]} /><span>{o.says}</span></p>
           <p className="text-th-label text-th-muted">{o.terms || o.favour || o.deal.give.some((i) => i.kind === 'made') ? '' : `${dealWords(o.deal).runs} · `}the offer goes away in {o.expiresIn} turn{o.expiresIn === 1 ? '' : 's'}</p>
           <div className="mt-1 flex justify-end gap-2">
             <Button className="min-h-9" onClick={() => answer(o.id, false)}>Decline</Button>

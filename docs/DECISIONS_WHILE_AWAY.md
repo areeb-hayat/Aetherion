@@ -565,3 +565,7 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **A landlocked country that wins a harbour may have a navy from that day**, and loses it with the harbour. Before, it had to wait until the game was opened again.
 - **The world council's votes are counted on the fourth day of the week, not the seventh.** The last day also settles the depots, the deals and the prices, and had grown too heavy (its slowest twentieth 65 ms against a limit of about 61). Now 57.5, and the limit was not touched.
 - **After a depot runs dry, the figures on the cards are reckoned again at once**, not kept from before the shortage.
+- **The card of a country opens with three suggestions and folded groups.** All 35 at once would be a wall of pictures instead of a wall of words. War is never suggested.
+- **War acts sit in a red frame under Force**, one below the other, never beside a friendly act.
+- **Acts that are not possible stay on the card as small grey pictures** that say why, so that a player learns what exists.
+- **Some acts got shorter names:** "Stop all trade" for the embargo, "Attack without a warning" for the attack without a declaration.

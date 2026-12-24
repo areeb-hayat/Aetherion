@@ -1,7 +1,8 @@
 /** Recruiting happens at a base: brigades at an army base (academy), squadrons,
  *  missiles, drones and satellites at an air base, ships at a naval yard. */
+import { Bar } from '@/ui/Bar';
 import { useState } from 'react';
-import { Tile } from '@/ui/kit';
+import { Button, Section, Tile } from '@/ui/kit';
 import { UnitArt } from '@/features/paper/paper';
 import { UNIT_TYPES } from '@/config/units';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
@@ -68,7 +69,9 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
 }
 
 /** Every base of ours, one click from recruiting at it. */
+const BASE_ICON = { ACADEMY: 'recruit', AIR_BASE: 'jet', NAVAL_YARD: 'port' } as const;
 export function BaseList({ onOpen }: { onOpen: (pid: number) => void }) {
+  const [every, setEvery] = useState<string | null>(null);
   useUnitStore((s) => s.rev);
   const store = useUnitStore.getState();
   const me = playerActor();
@@ -76,18 +79,22 @@ export function BaseList({ onOpen }: { onOpen: (pid: number) => void }) {
   const bases = store.installations.filter((i) => i.nation === me && controllerOf(i.province) === me); // recruiting is at home only
   return (
     <>
-      <p className="text-th-label text-th-muted">Units are recruited at bases. Pick one:</p>
-      {(['ACADEMY', 'AIR_BASE', 'NAVAL_YARD'] as const).map((kind) => (
-        <div key={kind} className="mt-1">
-          <p className="text-th-label font-semibold">{INSTALLATION_LABEL[kind]}s</p>
-          {bases.filter((b) => b.kind === kind).map((b) => (
-            <button key={b.id} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => onOpen(b.province)}>
-              <span className="min-w-0 flex-1 truncate">{provinces.get(b.province)?.name}</span>
-              <span className="text-th-label text-th-muted">{store.capacity(b) > store.occupancy(b) ? `${store.capacity(b) - store.occupancy(b)} free` : 'full'}</span>
-            </button>
-          ))}
-        </div>
-      ))}
+      <p className="text-th-label text-th-muted">Units are recruited at bases. The bar shows how full each is.</p>
+      {(['ACADEMY', 'AIR_BASE', 'NAVAL_YARD'] as const).map((kind) => {
+        const of = bases.filter((b) => b.kind === kind).map((b) => ({ b, all: store.capacity(b), used: store.occupancy(b) })).sort((x, y) => (y.all - y.used) - (x.all - x.used)), free = of.reduce((n, x) => n + Math.max(0, x.all - x.used), 0), shown = every === kind ? of : of.slice(0, 5);
+        return of.length > 0 && (
+          <Section key={kind} id={`recruit.${kind}`} picture={BASE_ICON[kind]} title={`${INSTALLATION_LABEL[kind]}s`} summary={`room for ${free}`} defaultOpen={kind === 'ACADEMY'}>
+            {shown.map(({ b, all, used }) => (
+              <button key={b.id} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header" onClick={() => onOpen(b.province)}>
+                <span className="min-w-0 flex-1 truncate">{provinces.get(b.province)?.name}</span>
+                <Bar value={used / Math.max(1, all)} color={all > used ? 'var(--th-action)' : 'var(--th-war)'} height={6} className="max-w-24" />
+                <span className="w-14 text-right text-th-label text-th-muted">{all > used ? `${all - used} free` : 'full'}</span>
+              </button>
+            ))}
+            {of.length > 5 && <Button className="mt-1 w-full" onClick={() => setEvery(every === kind ? null : kind)}>{every === kind ? 'Show the 5 with most room' : `Show all ${of.length}`}</Button>}
+          </Section>
+        );
+      })}
     </>
   );
 }

@@ -3,6 +3,8 @@
  * the Council, what is being voted, what the room will do, and how to found a
  * club. Every number comes from store/orgStore — nothing is derived here.
  */
+import { Painted } from '@/ui/icons/Painted';
+import { Country, FlagRow } from '@/ui/Country';
 import { useMemo, useState } from 'react';
 import { Section } from '@/ui/kit';
 import { Flag } from '@/ui/Flag';
@@ -54,12 +56,14 @@ export function UnTab() {
     const subject = r.target ? name(r.target) : r.war ? warName(r.war) : r.programme ? PROGRAMME_LABEL[r.programme].split(':')[0].toLowerCase() : '';
     return (
       <div key={r.id} className="mb-2 rounded-th-chip border border-th-hair bg-th-header p-2">
-        <div className=" text-th-row text-th-ink">
-          <span className="text-th-ink">{r.body === 'ORG' ? allOrgs(st.custom).find((o) => o.id === r.org)?.name : r.body === 'UNSC' ? 'Security Council' : 'General Assembly'}</span> · {r.proposer === 'UN' ? 'The Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}
+        <div className="flex items-start gap-2 text-th-row text-th-ink">
+          {r.proposer === 'UN' ? <Painted name="council" size={24} /> : <Flag iso2={nations.get(r.proposer)?.flag ?? null} className="mt-1 h-4" />}<span>
+          <span className="text-th-ink">{r.body === 'ORG' ? allOrgs(st.custom).find((o) => o.id === r.org)?.name : r.body === 'UNSC' ? 'Security Council' : 'General Assembly'}</span> · {r.proposer === 'UN' ? 'The Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}</span>
         </div>
+        <div role="img" aria-label={`${yes} yes, ${no} no, ${members.length - yes - no} undecided`} className="my-1 flex h-2 overflow-hidden rounded-full bg-th-hair"><span className="bg-th-good" style={{ width: `${(yes / Math.max(1, members.length)) * 100}%` }} /><span className="ml-auto bg-th-war" style={{ width: `${(no / Math.max(1, members.length)) * 100}%` }} /></div>
         <div className="text-th-micro text-th-muted">
-          today: {yes} yes · {no} no · {members.length - yes - no} undecided · the vote closes in {turnWord(Math.max(0, (r.closes - hours) / 24))}
-          {r.body === 'UNSC' && UNSC.permanent.some((p) => votes[p] === 'NO') ? ` · veto by ${UNSC.permanent.filter((p) => votes[p] === 'NO').map(name).join(', ')}` : ''}
+          today: {yes} yes, {no} no, {members.length - yes - no} undecided · the vote closes in {turnWord(Math.max(0, (r.closes - hours) / 24))}
+          {r.body === 'UNSC' && UNSC.permanent.some((p) => votes[p] === 'NO') && <span className="flex items-center gap-2 text-th-war">Veto by <FlagRow ids={UNSC.permanent.filter((p) => votes[p] === 'NO')} /></span>}
         </div>
         {sits && me && (
           <div className="mt-1 flex flex-wrap items-center gap-1">
@@ -75,8 +79,8 @@ export function UnTab() {
             <summary className="cursor-pointer text-th-micro text-th-muted">win over a member ({money(VOTING.lobbyCost)})</summary>
             <div className="mt-1 flex flex-wrap gap-1">
               {members.filter((m) => m !== me).slice(0, 15).map((m) => (
-                <span key={m} className="flex items-center gap-1 text-th-micro text-th-muted">
-                  {name(m)}, {SAID[votes[m]]}
+                <span key={m} className="flex w-full items-center gap-1 text-th-micro text-th-muted">
+                  <Country id={m} className="flex-1">{name(m)}, {SAID[votes[m]]}</Country>
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, 1))}>For</button>
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, -1))}>Against</button>
                 </span>
@@ -134,7 +138,7 @@ export function UnTab() {
       {clubs.length === 0 && <div className="text-th-micro text-th-muted">None yet.</div>}
       {clubs.map((o) => (
         <div key={o.id} className="text-th-micro text-th-muted">
-          <span className="text-th-ink">{o.name}</span> · {o.members.length} members · {RULE_LABEL[o.rule]}
+          <span className="text-th-ink">{o.name}</span> · {o.members.length} members · {RULE_LABEL[o.rule]}<FlagRow ids={o.members} />
           <div>{o.programmes.map((p) => PROGRAMME_LABEL[p].split(':')[0]).join(', ') || 'no joint work'}</div>
           {me && o.members.includes(me) && <button className={btn} onClick={() => st.leave(o.id, me)}>leave</button>}
         </div>
@@ -159,7 +163,7 @@ export function UnTab() {
         <option value="">Invite a country…</option>
         {countriesFor(me ?? '').filter((w) => !invitees.includes(w.id)).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
       </select>
-      {invitees.map((i) => <button key={i} className={btn} title="Take it off the list" onClick={() => setInvitees(invitees.filter((x) => x !== i))}>{name(i)} ×</button>)}
+      {invitees.map((i) => <button key={i} className={btn} title="Take it off the list" onClick={() => setInvitees(invitees.filter((x) => x !== i))}><Country id={i}>{name(i)} ×</Country></button>)}
       <button
         className={btn}
         onClick={() => {

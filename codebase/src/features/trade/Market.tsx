@@ -6,6 +6,8 @@ import { marketView, listingsFor, stockView, buy, buyOrder, setBuyOrder, myListi
 import { Button } from '@/ui/kit';
 import { money } from '@/lib/format';
 import { Painted } from '@/ui/icons/Painted';
+import { Country } from '@/ui/Country';
+import { Bar } from '@/ui/Bar';
 import { useTrade, changed, nameOf, goods, count, stepWord, field, Choice, Line, Note } from './common';
 
 const SHARE_WORD: Record<string, string> = { '1': 'All spare', '0.5': 'Half', '0.25': 'Quarter' };
@@ -56,7 +58,7 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null);
   const all = listingsFor(me, res);
   const open = all.filter((l) => l.ok);
-  const shown = more ? all : open.slice(0, 5);
+  const shown = more ? all : open.slice(0, 5), most = Math.max(1, ...shown.map((l) => l.units));
   const chosen = open.find((l) => l.id === pick) ?? open[0];
   const room = Math.max(0, Math.floor(held.cap - held.stock));
   const can = chosen ? Math.floor(Math.min(chosen.units * chosen.arrives, room)) : 0;
@@ -82,7 +84,7 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
             <span className="flex-1">
               Seller
               {all.length > 5 && <button type="button" onClick={() => setMore(!more)} className="ml-2 min-h-8 font-semibold text-th-ink underline">{more ? 'show the 5 cheapest' : `show all ${all.length}`}</button>}
-            </span><span className="w-24 text-right">Price delivered</span><span className="w-16 text-right">On sale</span>
+            </span><span className="w-24 text-right">Price delivered</span><span className="w-24 text-right">On sale</span>
           </div>
           <div className={more ? 'hud-scroll max-h-44 overflow-y-auto' : ''}>
             {shown.map((l) => (
@@ -93,12 +95,11 @@ function Buy({ me, res, held }: { me: string; res: StockId; held: StockRow }) {
                 disabled={!l.ok}
                 aria-pressed={l.id === chosen?.id}
                 onClick={() => { setPick(l.id); setTyped(null); setSaid(null); }}
-                className={`flex min-h-8 w-full items-center gap-2 border-b border-th-hair px-2 text-left text-th-row last:border-b-0 disabled:opacity-50 ${l.id === chosen?.id ? 'bg-th-header font-semibold' : 'enabled:hover:bg-th-header'}`}
+                className={`flex min-h-10 w-full items-center gap-2 border-b border-l-4 border-b-th-hair px-2 text-left text-th-row last:border-b-0 disabled:opacity-50 ${l.id === chosen?.id ? 'border-l-th-action bg-th-header font-semibold' : 'border-l-transparent enabled:hover:bg-th-header'}`}
               >
-                <span aria-hidden className={`h-2.5 w-2.5 shrink-0 rounded-full border border-th-ink ${l.id === chosen?.id ? 'bg-th-ink' : ''}`} />
-                <span className="min-w-0 flex-1 truncate">{nameOf(l.seller)}{l.reason ? ` · ${l.reason}` : l.arrives < 0.9 ? ` · only ${Math.round(l.arrives * 100)}% gets through` : ''}</span>
-                <span className="w-24 text-right tabular-nums">{money(l.delivered)}</span>
-                <span className="w-16 text-right tabular-nums">{count(l.units)}</span>
+                <Country id={l.seller} className="flex-1">{nameOf(l.seller)}{l.reason ? ` · ${l.reason}` : l.arrives < 0.9 ? ` · only ${Math.round(l.arrives * 100)}% gets through` : ''}</Country>
+                <span className="w-24 shrink-0 text-right tabular-nums">{money(l.delivered)}</span>
+                <span data-stock className="w-24 shrink-0 text-right tabular-nums">{count(l.units)}<Bar value={l.units / most} color="var(--th-action)" height={5} /></span>
               </button>
             ))}
           </div>

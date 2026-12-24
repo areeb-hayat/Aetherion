@@ -54,9 +54,8 @@ export interface Buyer { id: string; want: number; ceiling: number; money: numbe
 /** `ask`: the seller's price a unit; `paid`: what the buyer pays a unit, freight and surcharge in. */
 export interface Fill { seller: string; buyer: string; units: number; markup: Markup; ask: number; paid: number }
 
-type Candidate = { s: Seller; l: Link; ask: number; /** what it looks like to the buyer, duty in */ cost: number; paid: number };
-/** Does (`s`, `l`, `cost`) come before `y`? Asked for every pair in the world, so nothing is built to ask it. */
-const before = (s: Seller, l: Link, cost: number, y: Candidate): boolean => (l.bloc !== y.l.bloc ? l.bloc : cost !== y.cost ? cost < y.cost : l.distance !== y.l.distance ? l.distance < y.l.distance : s.id < y.s.id);
+/** Does (`s`, `l`, `cost`) come before the other? Asked for every pair in the world, so nothing is built to ask it. */
+const before = (s: Seller, l: Link, cost: number, s2: Seller, l2: Link, cost2: number): boolean => (l.bloc !== l2.bloc ? l.bloc : cost !== cost2 ? cost < cost2 : l.distance !== l2.distance ? l.distance < l2.distance : s.id < s2.id);
 
 /**
  * Who buys what, one resource: the buyer with the least cover first; trade-bloc partners before the world; the cheapest
@@ -66,25 +65,30 @@ const before = (s: Seller, l: Link, cost: number, y: Candidate): boolean => (l.b
 export function match(buyers: Buyer[], sellers: Seller[], price: number, link: (buyer: string, seller: string) => Link, paid?: { seller: string; limit: (buyer: string) => number }): Fill[] {
   const out: Fill[] = [];
   const order = [...buyers].sort((a, b) => a.cover - b.cover || (a.id < b.id ? -1 : 1));
+  // those who still have something, and what each costs the buyer in hand: priced once a buyer, however many it buys from. (The order they stand in does not matter: `before` never calls two equal.)
+  const live = sellers.filter((s) => s.units > 1e-9), who: (Seller | null)[] = [], ways: Link[] = [], costs: number[] = [];
   for (const b of order) {
+    if (!live.length) break;
     let want = b.want, money = b.money, slipped = 0;
     if (want <= 1e-9) continue;
-    // a buyer is usually filled by one or two sellers: scan for the best each time, with nothing built per seller. A seller whose own
-    // step is over the ceiling can never qualify (a surcharge only adds to it), so it is passed over without a look at the link.
-    const tried = new Set<Seller>();
+    if (money <= 0) continue;
+    // A seller whose own step is over the ceiling can never qualify (a surcharge only adds to it), so it is passed over without a look at the link.
+    let n = 0;
+    for (let i = 0; i < live.length; i++) {
+      const s = live[i];
+      if (s.units <= 1e-9) { live[i] = live[live.length - 1]; live.pop(); i--; continue; }
+      if (s.id === b.id || s.markup > b.ceiling + 1e-9) continue;
+      const l = link(b.id, s.id);
+      if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) + (l.duty ?? 0) > b.ceiling + 1e-9) continue;
+      who[n] = s; ways[n] = l; costs[n++] = deliveredPrice(price * (1 + s.markup), l) * (1 + (l.duty ?? 0));
+    }
+    // a buyer is usually filled by one or two sellers: look for the best each time
     while (want > 1e-9 && money > 0) {
-      let best: Candidate | null = null;
-      for (const s of sellers) {
-        if (s.id === b.id || s.units <= 1e-9 || s.markup > b.ceiling + 1e-9 || tried.has(s)) continue;
-        const l = link(b.id, s.id);
-        if (l.blocked || l.arrives <= 0 || s.markup + (l.sanctioned ? R.sanction : 0) + (l.duty ?? 0) > b.ceiling + 1e-9) continue;
-        const ask = price * (1 + s.markup);
-        const paid = deliveredPrice(ask, l), cost = paid * (1 + (l.duty ?? 0));
-        if (!best || before(s, l, cost, best)) best = { s, l, ask, paid, cost };
-      }
-      if (!best) break;
-      const o = best;
-      tried.add(o.s);
+      let at = -1;
+      for (let i = 0; i < n; i++) { const s = who[i]; if (s && (at < 0 || before(s, ways[i], costs[i], who[at]!, ways[at], costs[at]))) at = i; }
+      if (at < 0) break;
+      const s = who[at]!, l = ways[at], ask = price * (1 + s.markup), o = { s, l, ask, paid: deliveredPrice(ask, l) };
+      who[at] = null;
       let units = Math.min(want, o.s.units, money / o.paid);
       // a way that is partly shut passes its share of what the buyer wants and of what the seller has, however many there are to buy from or sell to
       if (o.l.arrives < 1) units = Math.min(units, o.l.arrives * b.want - slipped, o.l.arrives * (o.s.all ??= o.s.units) - (o.s.slipped ?? 0));

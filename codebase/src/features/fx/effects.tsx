@@ -1,6 +1,7 @@
 /** One drawing per effect type, in screen pixels around the province centre.
  *  `t` is seconds into the effect (about 5): approach, impact, aftermath.
  *  `k` scales the reach of lines to the province. */
+import type { PaintedName } from '@/ui/icons/Painted';
 import type { Fx } from './fxStore';
 import { arc, GOLD, INK, Line, PAPER, RED, Ring, Spark, span, type Pt } from './shapes';
 
@@ -10,17 +11,18 @@ export interface DrawProps { fx: Fx; t: number; x: number; y: number; k: number;
 /** A control point that lifts the path from `a` to `b` into an arc. */
 const lift = (a: Pt, b: Pt, h = 0.28): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - Math.hypot(b[0] - a[0], b[1] - a[1]) * h];
 
-export const LOOK: Record<Fx['type'], { text: string; fill: string; tint: number }> = {
-  ground: { text: 'BATTLE', fill: GOLD, tint: 0.1 },
-  air: { text: 'AIR STRIKE', fill: PAPER, tint: 0.1 },
-  missile: { text: 'INCOMING', fill: PAPER, tint: 0.08 },
-  nuclear: { text: 'NUCLEAR STRIKE', fill: GOLD, tint: 0 },
-  artillery: { text: 'SHELLING', fill: PAPER, tint: 0.08 },
-  naval: { text: 'NAVAL ACTION', fill: PAPER, tint: 0.08 },
-  drone: { text: 'DRONE STRIKE', fill: PAPER, tint: 0.08 },
-  terror: { text: 'BOMBING', fill: PAPER, tint: 0.06 },
-  unrest: { text: 'UNREST', fill: PAPER, tint: 0.1 },
-  coup: { text: 'COUP', fill: GOLD, tint: 0.14 },
+/** What stands on the place: a picture, never a word (docs/SPEC_SHIP.md 7). */
+export const LOOK: Record<Fx['type'], { icon: PaintedName; fill: string; tint: number }> = {
+  ground: { icon: 'war', fill: GOLD, tint: 0.1 },
+  air: { icon: 'jet', fill: PAPER, tint: 0.1 },
+  missile: { icon: 'missile', fill: PAPER, tint: 0.08 },
+  nuclear: { icon: 'URANIUM', fill: GOLD, tint: 0 },
+  artillery: { icon: 'gun', fill: PAPER, tint: 0.08 },
+  naval: { icon: 'ship', fill: PAPER, tint: 0.08 },
+  drone: { icon: 'drone', fill: PAPER, tint: 0.08 },
+  terror: { icon: 'BLAST', fill: PAPER, tint: 0.06 },
+  unrest: { icon: 'riot', fill: PAPER, tint: 0.1 },
+  coup: { icon: 'coup', fill: GOLD, tint: 0.14 },
 };
 
 /** Two rings that pulse once on impact. */

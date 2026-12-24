@@ -6,7 +6,7 @@ import { VERBS } from '@/config/diplomacyDictionary';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { MANUFACTURES } from '@/config/trade';
 import { lanesOf, type Sea } from '@/sim/lanes';
-import { seaCells, seaNeighbours } from '@/sim/graph';
+import { neighbours, seaCells, seaNeighbours } from '@/sim/graph';
 import { publishBlockade } from '@/sim/damageChannel';
 import { distanceKm } from '@/sim/movement';
 import { portCell } from '@/sim/naval';
@@ -24,7 +24,7 @@ import { useEconomyStore, sanctionWeight } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
-import { useUnitStore } from '@/store/unitStore';
+import { routesHeld, useUnitStore, wayNow } from '@/store/unitStore';
 import { useRefugeeStore } from '@/store/refugees';
 import { ALL, GATES, coastOf, usualVoyage, ways } from '@/store/tradeLanes';
 import { armsBanned, moneyBarred, resetTradeState, sanctionedSectors, sectorOfCategory, setTrade, T, useTradeState } from '@/store/tradeState';
@@ -34,7 +34,7 @@ import { dependence, economyView, tradeRoutes } from '@/store/tradeViews';
 import { caseOf } from '@/store/dealCase';
 import { quoteDeal, sendDeal, thingsWith } from '@/store/dealDesk';
 import { handlerOf } from '@/store/dealItems';
-import { tradeFacts } from '@/store/stockTrade';
+import { linkCheck, tradeFacts } from '@/store/stockTrade';
 import { captureCampaign } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 import type { Deal, DealItem } from '@/sim/deals';
@@ -438,5 +438,40 @@ export function tradeChecks({ run, ok, freshCampaign, play }: Kit) {
     for (const n of useNotificationStore.getState().log) if (n.category === 'ECONOMIC' || n.category === 'DIPLOMATIC') out.push(n.headline, n.detail ?? '');
     const bad = out.filter((x) => WORDS.test(x));
     ok(out.filter(Boolean).length > 40 && bad.length === 0, bad.length ? `not plain: ${bad.slice(0, 5).join(' / ')}` : `${out.filter(Boolean).length} lines read as plain words, like "${out.filter(Boolean)[0]}"`);
+  });
+
+  // The market keeps what it knows of each pair and does again only those something changed for: it must never differ from a table built afresh.
+  run('trade: the kept table of who trades with whom is the one built afresh', () => {
+    begin('IND');
+    const who = [...useWorldStore.getState().nations.keys()], pairs = who.flatMap((a) => who.filter((b) => b !== a).map((b) => [a, b] as const));
+    const same = (when: string) => { const was = linkCheck(pairs, false), now = linkCheck(pairs, true), n = was.filter((x, i) => x !== now[i]); ok(was.length > 10000 && n.length === 0, `${when}: ${was.length} pairs alike${n.length ? `, but ${n.length} are not, like ${n[0]}` : ''}`); return was; };
+    const calm = same('nothing between anyone');
+    useDiplomacyStore.setState((s) => ({ sanctions: { ...s.sanctions, 'IND>PAK': ['EMBARGO'], 'USA>IRN': ['SANCTIONS'] }, tariffs: { ...s.tariffs, 'CHN>IND': 0.2 }, rev: s.rev + 1 }));
+    const hard = same('an embargo, sanctions and a duty');
+    ok(hard.filter((x, i) => x !== calm[i]).length >= 5, 'and those pairs did change');
+    setTrade((s) => ({ sectors: { ...s.sectors, 'USA>IRN': ['ENERGY'] } }));
+    same('the sanctions aimed at fuel only');
+    useDiplomacyStore.setState((s) => ({ sanctions: {}, tariffs: {}, severed: { 'EGY|ISR': true }, rev: s.rev + 1 }));
+    same('all lifted, and ties cut elsewhere');
+    freshCampaign('CHN');
+    let looks = 0, moved = 0, last = '';
+    play(2, (d) => { if (d % 45) return; const now = same(`day ${d}`).join(); if (last && now !== last) moved++; last = now; looks++; });
+    ok(looks === 16 && moved > 0, `two years of the world's own quarrels: ${looks} looks, ${moved} of them after a change`);
+  });
+
+  // An army remembers where no road leads, so it does not search every day of a big war: what it remembers must still be so.
+  run('roads: a way remembered as shut is shut', () => {
+    freshCampaign('IND');
+    D().aiAct('RUS', 'EST', 'declare_war', 'testing the alliance');
+    let held = 0, wrong = 0, days = 0, what = '';
+    play(1, (d) => {
+      if (d % 6 !== 1) return;
+      const l = routesHeld(); if (l.length) days++;
+      for (const { nation, region } of l.slice(0, 12)) {
+        const inside = [...region], from = inside[d % inside.length], edge = inside.flatMap((p) => [...neighbours(p)]).filter((p) => !region.has(p)).slice(0, 4);
+        for (const to of edge) { held++; if (wayNow(nation, 'INFANTRY', from, to)) { wrong++; what ||= `${nation} from ${from} to ${to} on day ${d}`; } }
+      }
+    });
+    ok(held > 100 && days >= 10 && wrong === 0, `${held} shut ways on ${days} days of a war between alliances, all of them shut${wrong ? ` but ${wrong}, like ${what}` : ''}`);
   });
 }

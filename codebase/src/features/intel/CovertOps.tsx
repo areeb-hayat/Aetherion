@@ -4,6 +4,7 @@
  * well we would do it and whether their services would catch it — exposure is
  * a clock (config/covert), so the risk is something a player can read.
  */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { useSimStore } from '@/store/simStore';
@@ -13,12 +14,13 @@ import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { evidenceAt } from '@/sim/covert';
 import { Bar } from '@/ui/Bar';
 import { tc } from '@/config/tokens';
-import { COVERT, COVERT_OPS, SABOTAGE, type SabotageAim } from '@/config/covert';
+import { COVERT, COVERT_OPS, SABOTAGE, type CovertOp, type SabotageAim } from '@/config/covert';
 import { aimsIn } from '@/store/sabotage';
 import { money } from '@/lib/format';
 
 const days = (v: number) => (v === Infinity ? 'never' : turnWord(v));
 
+const OP_ICON: Record<CovertOp, PaintedName> = { DISINFORMATION: 'denounce', ELECTION: 'vote', INSURGENCY: 'revolt', COUP: 'coup', THEFT: 'shareIntel', SABOTAGE: 'BLAST' };
 export function CovertOps({ targetNationId }: { targetNationId: string }) {
   const gameHours = useSimStore((s) => s.gameHours);
   useSimStore((s) => Math.floor(s.treasury / 1e8)); // re-check affordability as it moves
@@ -43,9 +45,9 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         return (
           <div key={o.id} className="mb-1 rounded-th-chip bg-th-header px-2 py-1">
             <div className="flex items-baseline justify-between">
-              <span className=" text-th-row text-th-ink">{COVERT[o.kind].label}</span>
+              <span className="flex items-center gap-2 text-th-row text-th-ink"><Painted name={OP_ICON[o.kind]} size={24} />{COVERT[o.kind].label}</span>
               <span className="text-th-row" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
-                {blown ? 'EXPOSED' : done ? 'finished' : `${turnWord(left)} left`}
+                {blown ? 'exposed' : done ? 'finished' : `${turnWord(left)} left`}
               </span>
             </div>
             {!blown && !done && (
@@ -78,8 +80,8 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         return (
           <div key={kind} className="border-t border-th-hair py-1 first:border-0">
             <div className="flex items-center justify-between gap-2">
-              <span className=" text-th-row text-th-ink" title={def.about}>
-                {def.label}
+              <span className="flex items-center gap-2 text-th-row text-th-ink" title={def.about}>
+                <Painted name={OP_ICON[kind]} size={24} className={p.ok ? '' : 'opacity-50 grayscale'} />{def.label}
               </span>
               <button
                 disabled={!p.ok}

@@ -1,4 +1,7 @@
 /** Captured ground, everywhere it matters: said plainly on the province card, listed under Army (the map stripes it in both colours). */
+import { useOccupation } from '@/store/occupation';
+import { Painted } from '@/ui/icons/Painted';
+import { Country } from '@/ui/Country';
 import { mapControl } from '@/map/mapControl';
 import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
@@ -83,7 +86,8 @@ export function TerritoryList({ onOpen }: { onOpen: (pid: number) => void }) {
     ['Out of our hands', all.filter((g) => g.owner === me && g.taking === null)],
     ['Under attack', all.filter((g) => g.owner === me && g.taking !== null)],
     ['We are taking', all.filter((g) => g.by === me && g.taking !== null)],
-    ['We hold', all.filter((g) => g.by === me && g.taking === null)],
+    // what we govern is listed above with its anger (OccupiedLand); only the rest is named here
+    ['We hold', all.filter((g) => g.by === me && g.taking === null && !useOccupation.getState().land[g.pid])],
   ] as const;
   return (
     <>
@@ -92,8 +96,9 @@ export function TerritoryList({ onOpen }: { onOpen: (pid: number) => void }) {
           <p className="text-th-label font-semibold">{title} ({list.length})</p>
           {list.map((g) => (
             <button key={g.pid} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => onOpen(g.pid)}>
-              <span className="min-w-0 flex-1 truncate">{provinces.get(g.pid)?.name}</span>
-              <span className="text-th-label text-th-muted">{g.taking === null ? nationName(g.owner === me ? g.by : g.owner) : `${Math.round(g.taking * 100)}%`}</span>
+              {(g.owner === me ? g.by : g.owner) === REBELS && <Painted name="revolt" size={20} />}
+              <span className="min-w-0 flex-1 truncate">{(g.owner === me ? g.by : g.owner) === REBELS ? provinces.get(g.pid)?.name : <Country id={g.owner === me ? g.by : g.owner}>{provinces.get(g.pid)?.name}</Country>}</span>
+              {g.taking === null ? <span className="text-th-label text-th-muted">{nationName(g.owner === me ? g.by : g.owner)}</span> : <span className="w-32 shrink-0"><Meter value={g.taking} tone={g.owner === me ? 'war' : 'good'} /></span>}
             </button>
           ))}
         </div>

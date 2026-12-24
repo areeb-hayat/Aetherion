@@ -1,4 +1,5 @@
 /** Internal security: budgets, laws, armed groups, attacks, foreign agents. */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { contaminationView } from '@/sim/nuclearChannel';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -10,14 +11,18 @@ import { Section, Empty, useDay } from './common';
 
 const DIALS: [Dial, string][] = [['police', 'Police'], ['intel', 'Intelligence'], ['counterTerror', 'Counter-terror']];
 
-function Levels({ label, count, value, onPick, says }: { label: string; count: number; value: number; onPick: (n: number) => void; says: string }) {
+const DIAL_ICON: Record<Dial, PaintedName> = { police: 'police', intel: 'spy', counterTerror: 'guard' };
+const LAW_ICON: Record<Law, PaintedName> = { surveillance: 'camera', detention: 'cuffs', emergency: 'siren' };
+
+/** One service or law, as steps that rise: a click sets it. */
+function Levels({ icon, label, count, value, onPick, says }: { icon: PaintedName; label: string; count: number; value: number; onPick: (n: number) => void; says: string }) {
   return (
-    <div className="flex flex-wrap items-center gap-2 text-th-row">
-      <span className="w-full text-th-muted">{label}</span>
+    <div className="flex items-center gap-2 border-b border-th-hair pb-2 text-th-row">
+      <Painted name={icon} size={32} />
+      <span className="min-w-0 flex-1"><b className="block">{label}</b><span className="block text-th-label text-th-muted">{says}</span></span>
       {Array.from({ length: count }, (_, n) => (
-        <Button key={n} kind={n === value ? 'primary' : 'secondary'} aria-pressed={n === value} onClick={() => onPick(n)}>{n}</Button>
+        <button key={n} aria-label={`${label}: ${n} of ${count - 1}`} aria-pressed={n === value} onClick={() => onPick(n)} className="flex h-9 w-7 items-end justify-center rounded-th pb-1 hover:bg-th-hair"><span className={`w-5 rounded-th-chip ${n <= value ? 'bg-th-action' : 'bg-th-hair ring-1 ring-th-line'}`} style={{ height: 8 + n * 6 }} /></button>
       ))}
-      <span className="text-th-label">{says}</span>
     </div>
   );
 }
@@ -38,10 +43,10 @@ export function SecurityTab({ nation }: { nation: string }) {
       {error && <p role="status" className="mb-2 text-th-row font-semibold">{error}</p>}
       <Section title={`Budgets and laws: ${money(view.costPerYear)} a year`}>
         {DIALS.map(([id, label]) => (
-          <Levels key={id} label={label} count={4} value={view.levels[id].level} says={view.levels[id].label} onPick={(n) => report(setDial(id, n))} />
+          <Levels key={id} icon={DIAL_ICON[id]} label={label} count={4} value={view.levels[id].level} says={view.levels[id].label} onPick={(n) => report(setDial(id, n))} />
         ))}
         {(Object.keys(view.laws) as Law[]).map((id) => (
-          <Levels key={id} label={view.laws[id].label} count={3} value={view.laws[id].level} says={view.laws[id].says} onPick={(n) => report(setLaw(id, n))} />
+          <Levels key={id} icon={LAW_ICON[id]} label={view.laws[id].label} count={3} value={view.laws[id].level} says={view.laws[id].says} onPick={(n) => report(setLaw(id, n))} />
         ))}
         <Meter label="Freedom" value={view.freedom / 100} />
         <Meter label="Plots found" value={view.detection} />

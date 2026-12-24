@@ -15,7 +15,7 @@ export function MinesSection({ unit: u }: { unit: Unit }) {
   if (!SEA_MINES.layers.includes(u.type) || !useWorldStore.getState().provinces.get(u.location)?.isSea) return null;
   const ours = field && field.strength > 0;
   return (
-    <Section id="unit.mines" title="Mines" summary={ours ? `${Math.round(field.strength * 100)}%` : 'none here'}>
+    <Section id="unit.mines" picture="mines" title="Mines" summary={ours ? `${Math.round(field.strength * 100)}%` : 'none here'}>
       <Button className="w-full" onClick={() => { setMsg(''); setAsking(!asking); }}>Lay mines here</Button>
       {asking && (
         <div className="mt-1 border-b border-th-hair py-3 text-th-label">

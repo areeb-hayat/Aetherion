@@ -72,7 +72,7 @@ export function ArmsMix({ units, role = 'attacker' }: { units: readonly Unit[]; 
   const mult = synergy(mix, role);
   const missing = c.missing.slice(0, 2);
   return (
-    <Section id="unit.mix" title="Fighting together" summary={<span className={mult >= 1 ? 'text-th-good' : 'text-th-war'}>fire ×{mult.toFixed(2)}</span>}><div className="text-th-row" data-testid="arms-mix">
+    <Section id="unit.mix" picture="pact" title="Fighting together" summary={<span className={mult >= 1 ? 'text-th-good' : 'text-th-war'}>fire ×{mult.toFixed(2)}</span>}><div className="text-th-row" data-testid="arms-mix">
       <ul className="mt-1 space-y-1">
         {ARM_ORDER.map((a) => {
           const have = Math.max(0, Math.min(1, mix[a] / ARMS[role][a].need));

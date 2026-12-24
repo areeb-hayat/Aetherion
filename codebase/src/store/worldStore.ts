@@ -43,6 +43,9 @@ interface WorldState {
   restoreBorders: () => void;
 }
 
+/** Flags we carry that the map data leaves out. */
+const FLAG_OF: Record<string, string> = { ESH: 'eh', SSD: 'ss', XKX: 'xk' };
+
 export const useWorldStore = create<WorldState>((set, get) => ({
   loaded: false,
   nations: new Map(),
@@ -60,7 +63,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     }
     set({
       loaded: true,
-      nations: new Map(data.nations.map((n) => [n.id, n])),
+      nations: new Map(data.nations.map((n) => [n.id, n.flag || !FLAG_OF[n.id] ? n : { ...n, flag: FLAG_OF[n.id] }])),
       provinces: new Map(data.provinces.map((p) => [p.id, p])),
       cities,
       provinceCount: data.provinces.length,

@@ -296,15 +296,15 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
   const T = POLITICS.timing;
   // everything that can be done about it now, each with its price and how long it takes
   const verbs: Verb[] = !owned || op ? [] : [
-    ...(breakaway && !breakaway.entrenched ? [{ label: 'Fight the rebels', main: true, sub: `${costOf(U.policeCostFrac * 2)}, ${turnWord(T.suppressDays)}`, tip: 'They cannot grow while it runs', run: () => run(() => politics.suppressInsurgency(province.id)) }] : []),
+    ...(breakaway && !breakaway.entrenched ? [{ icon: 'attack' as const, label: 'Fight the rebels', main: true, sub: `${costOf(U.policeCostFrac * 2)}, ${turnWord(T.suppressDays)}`, tip: 'They cannot grow while it runs', run: () => run(() => politics.suppressInsurgency(province.id)) }] : []),
     ...(breakaway ? [] : [
-      { label: 'More police', sub: `${costOf(U.policeCostFrac)}, ${turnWord(T.policeDays)}`, tip: 'Unrest falls as they arrive and creeps back after', run: () => run(() => politics.policeProvince(province.id)) },
-      { label: 'Give home rule', sub: `Free, ${turnWord(T.devolveDays)}`, why: autonomous ? 'It has home rule' : null, tip: 'It runs its own affairs and stays calmer for good', run: () => run(() => politics.grantAutonomy(province.id)) },
+      { icon: 'police' as const, label: 'More police', sub: `${costOf(U.policeCostFrac)}, ${turnWord(T.policeDays)}`, tip: 'Unrest falls as they arrive and creeps back after', run: () => run(() => politics.policeProvince(province.id)) },
+      { icon: 'council' as const, label: 'Give home rule', sub: `Free, ${turnWord(T.devolveDays)}`, why: autonomous ? 'It has home rule' : null, tip: 'It runs its own affairs and stays calmer for good', run: () => run(() => politics.grantAutonomy(province.id)) },
     ]),
     ...(reintegrable ? [
-      { label: 'Let them vote', main: true, sub: `${costOf(R.referendumCostFrac)}, ${turnWord(R.referendumDays)}, ${Math.round(odds * 100)}% to return`, tip: 'If it fails they grow harder', run: () => run(() => politics.startReintegration(province.id, 'referendum')) },
-      { label: 'Talk them back', sub: `${costOf(R.politicalCostFrac)}, ${turnWord(R.politicalDays)}, certain`, tip: 'Some anger stays', run: () => run(() => politics.startReintegration(province.id, 'political')) },
-      { label: 'Take it by force', sub: `${costOf(R.forceCostFrac)}, ${turnWord(R.forceDays)}, certain`, tip: 'Angry for years, and the world likes us less', run: () => run(() => politics.startReintegration(province.id, 'force')) },
+      { icon: 'vote' as const, label: 'Let them vote', main: true, sub: `${costOf(R.referendumCostFrac)}, ${turnWord(R.referendumDays)}, ${Math.round(odds * 100)}% to return`, tip: 'If it fails they grow harder', run: () => run(() => politics.startReintegration(province.id, 'referendum')) },
+      { icon: 'talk' as const, label: 'Talk them back', sub: `${costOf(R.politicalCostFrac)}, ${turnWord(R.politicalDays)}, certain`, tip: 'Some anger stays', run: () => run(() => politics.startReintegration(province.id, 'political')) },
+      { icon: 'soldiers' as const, label: 'Take it by force', sub: `${costOf(R.forceCostFrac)}, ${turnWord(R.forceDays)}, certain`, tip: 'Angry for years, and the world likes us less', run: () => run(() => politics.startReintegration(province.id, 'force')) },
     ] : []),
   ];
   return (
@@ -447,22 +447,22 @@ export function DistrictDetailPanel() {
 
           {foreign && <NationBlock id={province.nationId!} />}
           {!waterZone(province.id) && (
-            <Section id="card.ground" title="Ground">
+            <Section id="card.ground" picture="p_land" title="Ground">
               <GroundSection province={province} />
             </Section>
           )}
           {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (
-            <Section id="card.stability" title="Stability">
+            <Section id="card.stability" picture="calm" title="Stability">
               <StabilitySection province={province} owned={owned} />
             </Section>
           )}
           {!owned && province.nationId && !province.isSea && (
-            <Section id="card.war" title="War" icon="war">
+            <Section id="card.war" title="War" picture="war">
               <WarSection pid={province.id} />
             </Section>
           )}
           {province.nationId && !province.isSea && (
-            <Section id="card.development" title="Development">
+            <Section id="card.development" picture="growth" title="Development">
               <div className="divide-y divide-th-hair">
                 {devSlotList.map((def) => (
                   <DevRow
@@ -482,7 +482,7 @@ export function DistrictDetailPanel() {
             </Section>
           )}
           {!province.isSea && (
-            <Section id="card.resources" title="Resources" summary={province.data.economy.resourceOutput > 0 ? `${money(province.data.economy.resourceOutput)} a year` : undefined}>
+            <Section id="card.resources" picture="METAL" title="Resources" summary={province.data.economy.resourceOutput > 0 ? `${money(province.data.economy.resourceOutput)} a year` : undefined}>
               <ResourceList deposits={sortedDeposits(province)} />
             </Section>
           )}

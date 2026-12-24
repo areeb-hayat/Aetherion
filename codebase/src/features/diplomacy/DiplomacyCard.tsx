@@ -15,13 +15,15 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation, controls, sovereignOf, isDependency, isSovereign, sovereigntyDescriptor } from '@/sim/sovereignty';
-import { ACTIONS, TREATY_LABEL, SANCTION_LABEL, type ActionDef } from '@/config/diplomacy';
+import { TREATY_ICON } from '@/ui/treatyIcons';
+import { TREATY_LABEL, SANCTION_LABEL, type ActionDef, type ActGroup } from '@/config/diplomacy';
+import { actsOn, ACT_GROUPS, GROUP_ORDER, worthDoing, type CountryAct } from '@/store/countryActs';
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Flag } from '@/ui/Flag';
 import { openTopic, openTrade } from '@/store/askOrder';
 import { order } from '@/store/undo';
 import { verbsWith } from '@/store/dealDesk';
 import { useTrade } from '@/features/trade/common';
-import { Verbs, type Verb } from '@/features/hud/CardFrame';
 import { SanctionAims } from './SanctionAims';
 
 function View({ label, value }: { label: string; value: number }) {
@@ -54,12 +56,11 @@ function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) 
   const mine = list.filter((p) => p.by === me && p.target === them);
   return (
     <div className="mt-2 border-t border-th-hair pt-1">
-      <p className="text-th-label font-semibold">Build a reason for war</p>
       {mine.map((p) => <p key={p.id} className="text-th-label text-th-muted">{PRETEXT[p.kind].label}: ready {gameDate(p.readyAt)}</p>)}
       {pretextOptions(them).map((o) => (
         <button key={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} onClick={() => { const r = startPretext(o.kind, them); onDone(r.ok ? null : r.reason ?? 'Not possible'); }}
           className={`flex min-h-9 w-full items-center gap-2 px-2 text-left text-th-label ${o.ok ? 'hover:bg-th-header' : 'opacity-45'}`}>
-          <span className="min-w-0 flex-1 truncate">{o.label}</span>
+          <Painted name={o.kind === 'border' ? 'borderShut' : o.kind === 'claim' ? 'map' : 'strike'} size={24} /><span className="min-w-0 flex-1 truncate">{o.label}</span>
           <span className="tabular-nums">{o.prestige} prestige · {turnWord(o.days)} · {Math.round(o.chance * 100)}%</span>
         </button>
       ))}
@@ -67,15 +68,70 @@ function Reasons({ them, onDone }: { them: string; onDone: (msg: string | null) 
   );
 }
 
+const DEAL_ICON: Record<string, PaintedName> = { goods1: 'FOOD', goods2: 'OIL', loan: 'money', vote: 'vote', base: 'base', arms2: 'gun', arms3: 'armour', tech: 'research', arms4: 'jet', sellArms: 'AMMO', joint: 'p_space' };
 /** What we may ask of them at all: how close we are, and what is missing for the rest (S7c). */
 function DealVerbs({ them }: { them: string }) {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const v = verbsWith(them);
   return (
     <div data-testid="deal-verbs" className="mt-2 border-t border-th-hair pt-1">
-      <p className="text-th-label font-semibold">Deals · {v.tier}</p>
-      {v.verbs.map((x) => <p key={x.id} className={`px-2 text-th-label ${x.ok ? '' : 'text-th-muted'}`}>{x.label}{x.why ? `: ${x.why[0].toLowerCase()}${x.why.slice(1)}` : ''}</p>)}
-      <Button className="mt-1 min-h-9 w-full" onClick={() => { openTrade('OIL', 'deals'); useTrade.setState({ partner: them }); }}>Make a deal</Button>
+      <p className="text-th-label">They treat us as: <b>{v.tier.toLowerCase()}</b></p>
+      <div className="flex flex-wrap gap-1 py-1">{v.verbs.map((x) => <span key={x.id} role="img" aria-label={`${x.label}${x.why ? `: ${x.why}` : ''}`} title={`${x.label}${x.why ? `: ${x.why}` : ''}`} className="grid h-9 w-9 place-items-center rounded-th bg-th-header"><Painted name={DEAL_ICON[x.id]} size={24} className={x.ok ? '' : 'opacity-40 grayscale'} /></span>)}</div>
+      <p className="text-th-label text-th-muted">In grey: what they would not talk about yet.</p>
+      <Button icon="trade" className="mt-1 min-h-9 w-full" onClick={() => { openTrade('OIL', 'deals'); useTrade.setState({ partner: them }); }}>Make a deal</Button>
+    </div>
+  );
+}
+
+/* ---- what we can do to them: a picture, a name and a price ------------------- */
+
+const price = (a: CountryAct) => [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} prestige` : ''].filter(Boolean).join(', ') || 'Free';
+const whyNot = (a: CountryAct) => (a.cooldownHours > 0 ? `Again in ${turnWord(a.cooldownHours / 24)}` : a.reason ?? 'Not now');
+
+function Tiles({ list, go }: { list: readonly CountryAct[]; go: (a: CountryAct) => void }) {
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {list.map((a) => (
+        <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-24 flex-col items-center gap-1 rounded-th bg-th-header px-1 py-2 text-center leading-tight transition duration-th hover:brightness-95">
+          <Painted name={a.def.icon} size={32} />
+          <b className="text-th-label">{a.def.label}</b>
+          <span className="mt-auto text-th-label text-th-muted">{price(a)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** One kind of act: what can be done now as tiles, the two ways into a war in a red frame of their own, and what cannot be done as grey pictures that say why. */
+function Acts({ group, list, go }: { group: ActGroup; list: readonly CountryAct[]; go: (a: CountryAct) => void }) {
+  const [asked, setAsked] = useState<string | null>(null);
+  const can = list.filter((a) => a.ok && !a.def.effect.war), war = list.filter((a) => a.ok && a.def.effect.war), cannot = list.filter((a) => !a.ok), why = cannot.find((a) => a.def.id === asked);
+  return (
+    <div data-acts={group} className="space-y-2 pt-1">
+      {can.length > 0 && <Tiles list={can} go={go} />}
+      {war.length > 0 && (
+        <div data-testid="acts-war" className="space-y-2 rounded-th border-2 border-th-war p-2">
+          <p className="text-th-label font-semibold text-th-war">War. It asks once more before it begins.</p>
+          {war.map((a) => (
+            <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-12 w-full items-center gap-3 rounded-th bg-th-chip-war-bg px-3 py-1 text-left leading-tight text-th-chip-war-text transition duration-th hover:brightness-95">
+              <Painted name={a.def.icon} size={32} /><b className="flex-1 text-th-row">{a.def.label}</b><span className="text-th-label">{price(a)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {cannot.length > 0 && (
+        <div data-testid="acts-closed">
+          <p className="text-th-label text-th-muted">Not now. Click one to see why.</p>
+          <div className="flex flex-wrap gap-1 pt-1">
+            {cannot.map((a) => (
+              <button key={a.def.id} data-act={a.def.id} aria-label={`${a.def.label}: ${whyNot(a)}`} title={`${a.def.label}: ${whyNot(a)}`} aria-pressed={asked === a.def.id} onClick={() => setAsked(asked === a.def.id ? null : a.def.id)} className={`grid h-9 w-9 place-items-center rounded-th border hover:bg-th-header ${asked === a.def.id ? 'border-th-ink bg-th-header' : 'border-th-hair'}`}>
+                <Painted name={a.def.icon} size={24} className="opacity-50 grayscale" />
+              </button>
+            ))}
+          </div>
+          {why && <p role="status" className="pt-1 text-th-label"><b>{why.def.label}.</b> {whyNot(why)}.</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -102,17 +158,13 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
   const closed = controls(playerNation).diplomacy === 'none';
   const dep = isDependency(targetNationId) && targetNationId !== them ? sovereigntyDescriptor(targetNationId, (id) => nations.get(id)?.name) : null;
   const facts = [
-    ...(atWar ? ['At war'] : mods.severed ? ['Ties cut'] : []), ...mods.treaties.map((t) => TREATY_LABEL[t]),
-    ...(store.sanctions[dirKey(actor, them)] ?? []).map((s) => `Our ${SANCTION_LABEL[s].toLowerCase()}`), ...(store.sanctions[dirKey(them, actor)] ?? []).map((s) => `Their ${SANCTION_LABEL[s].toLowerCase()}`),
-    ...(grounds && !atWar ? ['We have grounds for war'] : []),
-  ];
+    ...(atWar ? [{ icon: 'war', says: 'At war' }] : mods.severed ? [{ icon: 'tiesCut', says: 'Ties cut' }] : []), ...mods.treaties.map((t) => ({ icon: TREATY_ICON[t], says: TREATY_LABEL[t] })),
+    ...([['Our', actor, them], ['Their', them, actor]] as const).flatMap(([who, a, b]) => (store.sanctions[dirKey(a, b)] ?? []).map((s) => ({ icon: s === 'EMBARGO' ? 'embargo' : 'sanction', says: `${who} ${SANCTION_LABEL[s].toLowerCase()}` }))),
+    ...(grounds && !atWar ? [{ icon: 'scandal', says: 'We have grounds for war' }] : []),
+  ] as { icon: PaintedName; says: string }[];
   const done = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? null : r.reason ?? 'Not possible now');
-  const acts = closed ? [] : ACTIONS.map((def) => ({ def, a: store.availability(def.id, targetNationId) }));
-  const can: Verb[] = acts.filter((x) => x.a.ok).map(({ def, a }) => ({
-    label: def.label, tip: def.blurb, sub: [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} prestige` : ''].filter(Boolean).join(', ') || 'Free',
-    run: () => { if (def.effect.war) useUIStore.getState().setConfirm({ ...warWords(def, targetNationId, a.note), go: () => done(store.act(def.id, targetNationId)) }); else order(`${def.label} (${themNation.name})`, () => done(store.act(def.id, targetNationId))); },
-  }));
-  const cannot = acts.filter((x) => !x.a.ok);
+  const acts = closed ? [] : actsOn(targetNationId), first = worthDoing(targetNationId, acts);
+  const go = ({ def, note }: CountryAct) => { if (def.effect.war) useUIStore.getState().setConfirm({ ...warWords(def, targetNationId, note), go: () => done(store.act(def.id, targetNationId)) }); else order(`${def.label} (${themNation.name})`, () => done(store.act(def.id, targetNationId))); };
   const who = (title: string, list: { id: string }[]) => (
     <div className="min-w-0"><p className="text-th-micro text-th-muted">{title}</p>
       {list.map((r) => <p key={r.id} className="flex items-center gap-2 text-th-label"><Flag iso2={nations.get(r.id)?.flag ?? null} className="h-2.5" /><span className="truncate">{nations.get(r.id)?.name ?? ''}</span></p>)}
@@ -125,18 +177,20 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
       {dep && <p className="text-th-label text-th-muted">{nations.get(targetNationId)?.name}: {dep}. Its foreign affairs are run from {themNation.name}.</p>}
       <View label="They see us as" value={store.opinionOf(them, actor)} />
       <View label="We see them as" value={store.opinionOf(actor, them)} />
-      {facts.length > 0 && <p className="py-1 text-th-label font-semibold">{facts.join(' · ')}</p>}
+      {facts.length > 0 && <p className="flex flex-wrap gap-1 py-1">{facts.map((f) => <span key={f.says} className="inline-flex items-center gap-1 rounded-th-chip bg-th-header px-2 py-1 text-th-label font-semibold"><Painted name={f.icon} size={20} />{f.says}</span>)}</p>}
       {atWar && <Button kind="primary" className="my-1 min-h-10 w-full" onClick={() => openTopic('army.war')}>Ceasefire and peace</Button>}
       <div className="grid grid-cols-2 gap-2 py-1">{who('Close to', world.friends)}{who('At odds with', world.rivals)}</div>
       {msg && <p role="status" className="py-1 text-th-label font-semibold text-th-war">{msg}</p>}
       {closed ? <p className="bg-th-header p-2 text-th-label">{nations.get(sovereignOf(playerNation))?.name ?? 'Another country'} runs our foreign affairs. Win independence to run them ourselves.</p> : (<>
-        <div className="py-1"><Verbs list={can} /></div>
-        {cannot.length > 0 && <Section id="card.cannot" title="Not possible now" summary={String(cannot.length)}>{cannot.map(({ def, a }) => <p key={def.id} className="border-b border-th-hair py-1 text-th-label last:border-b-0"><b>{def.label}:</b> {a.cooldownHours > 0 ? `again in ${turnWord(a.cooldownHours / 24)}` : a.reason ?? 'not now'}</p>)}</Section>}
-        {!atWar && (<>
-          <Section id="card.deals" title="Deals"><DealVerbs them={them} /></Section>
-          <Section id="card.aims" title="Aim sanctions at some goods"><SanctionAims key={them} target={targetNationId} onDone={setMsg} /></Section>
-          {!grounds && <Section id="card.grounds" title="Build a reason for war"><Reasons them={them} onDone={setMsg} /></Section>}
-        </>)}
+        {first.length > 0 && <div data-testid="acts-first" className="pb-3 pt-1"><p className="pb-1 text-th-label font-semibold">Worth doing now</p><Tiles list={first} go={go} /></div>}
+        {GROUP_ORDER.map((g) => { const list = acts.filter((x) => x.def.group === g); return (
+          <Section key={g} id={`card.acts.${g}`} picture={ACT_GROUPS[g].icon} title={ACT_GROUPS[g].label} summary={`${list.filter((x) => x.ok).length} of ${list.length}`}>
+            <Acts group={g} list={list} go={go} />
+            {g === 'pressure' && !atWar && <Section id="card.aims" picture="stocks" title="Aim sanctions at some goods"><SanctionAims key={them} target={targetNationId} onDone={setMsg} /></Section>}
+            {g === 'force' && !atWar && !grounds && <Section id="card.grounds" picture="scandal" title="Build a reason for war"><Reasons them={them} onDone={setMsg} /></Section>}
+          </Section>
+        ); })}
+        {!atWar && <Section id="card.deals" picture="trade" title="Deals"><DealVerbs them={them} /></Section>}
       </>)}
     </div>
   );

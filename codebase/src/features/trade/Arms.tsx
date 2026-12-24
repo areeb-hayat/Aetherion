@@ -1,4 +1,6 @@
 /** The Arms tab of the Trade panel (A4): who would build us what, what is on order both ways, and the units we would sell. Bare: S13 dresses it. */
+import { Country } from '@/ui/Country';
+import { Bar } from '@/ui/Bar';
 import { useMemo, useState } from 'react';
 import { DESIGNS, pieces, type PlantKind } from '@/config/armsDictionary';
 import { armsSellers, callOffOrder, lotOf } from '@/store/armsOrders';
@@ -40,6 +42,7 @@ export function Arms({ me }: { me: string }) {
     setSaid(r.ok ? { text: r.waits ? `${nameOf(d.partner)} answers in ${turnsText(r.waits)}.` : `Ordered from ${nameOf(d.partner)}. We pay as they arrive.`, bad: false } : { text: r.reason ?? 'They say no.', bad: true });
     changed();
   };
+  const dearest = Math.max(1, ...rows.filter((r) => r.deal).map((r) => r.price));
   const orders = s.arms.filter((o) => o.seller === me || o.buyer === me), listed = units.filter((u) => s.listed.includes(u.id));
   return (
     <div data-testid="arms-market" className="flex flex-col gap-2 p-2">
@@ -53,14 +56,14 @@ export function Arms({ me }: { me: string }) {
       {rows.length === 0 && <p className="text-th-row text-th-muted">Nobody else has a plant that can make these.</p>}
       {rows.map((r, k) => r.deal && (
         <div key={r.seller} data-seller={r.seller} className="flex items-center gap-2 border-b border-th-hair pb-1 text-th-row">
-          <span className="min-w-0 flex-1"><b>{nameOf(r.seller)}</b> <span className="text-th-muted">{money(r.price)} each, paid as they arrive, the first in {turnsText(r.turns)}</span></span>
+          <span className="min-w-0 flex-1" title="Paid as they arrive"><b><Country id={r.seller} /></b><span className="block text-th-label text-th-muted">{money(r.price)} each, the first in {turnsText(r.turns)}</span><Bar value={r.price / dearest} color="var(--th-action)" height={5} /></span>
           <Button className="min-h-9 shrink-0" title={r.words} onClick={() => order(k)}>Order</Button>
         </div>
       ))}
       {rows.length > 0 && !rows.some((r) => r.deal) && <p className="text-th-row text-th-muted">Nobody will sell us these now.</p>}
       {rows.some((r) => !r.deal) && (
         <Section id="arms.refused" title="Those who will not" summary={rows.filter((r) => !r.deal).length}>
-          {rows.filter((r) => !r.deal).map((r) => <p key={r.seller} data-seller={r.seller} className="border-b border-th-hair py-1 text-th-row last:border-b-0"><b>{nameOf(r.seller)}</b> <span className="text-th-muted">{r.why}</span></p>)}
+          {rows.filter((r) => !r.deal).map((r) => <p key={r.seller} data-seller={r.seller} className="border-b border-th-hair py-1 text-th-row last:border-b-0"><b><Country id={r.seller} /></b> <span className="text-th-muted">{r.why}</span></p>)}
         </Section>
       )}
       {orders.length > 0 && <p className="text-th-label font-semibold">On order</p>}
@@ -68,7 +71,7 @@ export function Arms({ me }: { me: string }) {
         const ours = o.seller === me, other = nameOf(ours ? o.buyer : o.seller);
         return (
           <div key={o.id} data-order={o.id} className="flex items-center gap-2 border-b border-th-hair pb-1 text-th-row">
-            <span className="min-w-0 flex-1">{ours ? `We owe ${other}` : `${other} owes us`} <b>{pieces(o.left, o.design)}</b> of {o.total}, {money(o.price)} each, {due(o.due)}</span>
+            <Country id={ours ? o.buyer : o.seller}>{null}</Country><span className="min-w-0 flex-1">{ours ? `We owe ${other}` : `${other} owes us`} <b>{pieces(o.left, o.design)}</b> of {o.total}, {money(o.price)} each, {due(o.due)}</span>
             {sure === o.id
               ? <><Button kind="danger" className="min-h-9 shrink-0" title="They will think less of us" onClick={() => { const r = callOffOrder(o.id); setSaid(r.ok ? null : { text: r.reason ?? '', bad: true }); setSure(null); changed(); }}>Call it off</Button><Button className="min-h-9 shrink-0" onClick={() => setSure(null)}>Keep</Button></>
               : <Button className="min-h-9 shrink-0" onClick={() => setSure(o.id)}>Cancel</Button>}

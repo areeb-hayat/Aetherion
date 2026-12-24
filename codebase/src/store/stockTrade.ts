@@ -161,10 +161,21 @@ function sigOf(rec: object): string {
 }
 
 /** `clean`: the same pair for goods its sanctions are not aimed at. */
-type Kept = Link & { base: number; aimed: readonly Sector[]; clean: Kept | null };
+type Kept = Link & { base: number; aimed: readonly Sector[]; clean: Kept | null; /** Nothing stands in the way, and it says so already. */ plain: boolean };
 /** The pairs worked out so far, kept while nothing that decides them (sanctions, cut ties, wars, clubs) has changed: only the blockade
- *  share and the way round, which move week to week, are looked at again. Building every pair afresh each turn cost most of the market's time. */
-let kept: { key: unknown[]; memo: Map<string, Map<string, Kept>> } | null = null;
+ *  share and the way round, which move week to week, are looked at again. Building every pair afresh each turn cost most of the market's time,
+ *  and some sanction changes in most weeks: `said` holds what stands between each two countries, so only those it changed for are done again. */
+let kept: { key: unknown[]; memo: Map<string, Map<string, Kept>>; said: Map<string, string>; foes: Set<string> } | null = null;
+/** What stands between two countries, by pair: sanctions, what they are aimed at, duties, cut ties and war. Nothing at all for most of the world. */
+function between(d: { sanctions: object; tariffs: object; severed: object; wars: Record<string, Parameters<typeof mapSides>[0]> }, sectors: object): { said: Map<string, string>; foes: Set<string> } {
+  const said = new Map<string, string>(), foes = new Set<string>(), add = (pk: string, x: string) => said.set(pk, `${said.get(pk) ?? ''};${x}`);
+  for (const [what, rec] of [['s', d.sanctions], ['g', sectors], ['t', d.tariffs], ['c', d.severed]] as const) for (const k of Object.keys(rec).sort()) {
+    const at = k.indexOf('>'), v = (rec as Record<string, unknown>)[k];
+    add(at < 0 ? k : pairKey(k.slice(0, at), k.slice(at + 1)), `${what}${k}=${Array.isArray(v) ? v.join() : String(v)}`);
+  }
+  for (const w of Object.values(d.wars)) { const { attackers, defenders } = mapSides(w); for (const a of attackers) for (const b of defenders) { const k = pairKey(a, b); if (!foes.has(k)) { foes.add(k); add(k, 'w'); } } }
+  return { said, foes };
+}
 
 function links(res?: StockId): (a: string, b: string) => Link {
   const turn = useMarket.getState().turn;
@@ -173,19 +184,14 @@ function links(res?: StockId): (a: string, b: string) => Link {
   const sides = Object.values(d.wars).map((w) => `${w.attacker}>${w.defender}:${w.attackerAllies.join()}/${w.defenderAllies.join()}`).join(';');
   const trade = useTradeState.getState();
   const key = [sigOf(d.sanctions), sigOf(trade.sectors), sigOf(d.tariffs), sigOf(d.severed), sides, useOrgStore.getState().custom, Math.floor(turn / 52)];
-  if (!kept || kept.key.some((x, n) => x !== key[n])) kept = { key, memo: new Map() };
-  const memo = kept.memo;
+  if (!kept || kept.key.some((x, n) => x !== key[n])) {
+    const now = between(d, trade.sectors), same = kept && kept.key[5] === key[5] && kept.key[6] === key[6];
+    const memo = same ? kept!.memo : new Map<string, Map<string, Kept>>();
+    if (same) for (const pk of new Set([...kept!.said.keys(), ...now.said.keys()])) if (kept!.said.get(pk) !== now.said.get(pk)) { const [a, b] = pk.split('|'); memo.get(a)?.delete(b); memo.get(b)?.delete(a); }
+    kept = { key, memo, ...now };
+  }
+  const mine = kept, { memo, foes } = mine;
   const bloc = blocPairs();
-  let foes: Set<string> | null = null;
-  const foesOf = () => {
-    if (foes) return foes;
-    foes = new Set<string>();
-    for (const w of Object.values(d.wars)) {
-      const { attackers, defenders } = mapSides(w);
-      for (const a of attackers) for (const b of defenders) foes.add(pairKey(a, b));
-    }
-    return foes;
-  };
   // how goods get there today: what a blockade, a closed strait or a closed border lets through, and the way round (store/tradeLanes)
   const today = ways(), sector = res && sectorOfStock(res);
   // a buyer is held against every seller in turn, so what belongs to the buyer alone is looked up once
@@ -193,8 +199,8 @@ function links(res?: StockId): (a: string, b: string) => Link {
   const fit = (l: Kept, a: string, b: string): Link => {
     if (!calm || !today.calm(b)) {
       const w = today.way(a, b), got = w.legal + (1 - w.legal) * w.leak;
-      l.arrives = got; l.distance = l.base * w.longer; l.smuggled = got > 0 ? (SMUGGLE.price * (got - w.legal)) / got : 0;
-    } else { l.arrives = 1; l.distance = l.base; l.smuggled = 0; }
+      l.plain = false; l.arrives = got; l.distance = l.base * w.longer; l.smuggled = got > 0 ? (SMUGGLE.price * (got - w.legal)) / got : 0;
+    } else if (!l.plain) { l.plain = true; l.arrives = 1; l.distance = l.base; l.smuggled = 0; }
     return l;
   };
   const pick = (l: Kept): Kept => (l.clean && sector && !l.aimed.includes(sector) ? l.clean : l);
@@ -206,16 +212,24 @@ function links(res?: StockId): (a: string, b: string) => Link {
     const { distance } = geoOf(a, b, turn);
     const aimed = ab.length || ba.length ? [...sanctionedSectors(a, b), ...sanctionedSectors(b, a)] : [];
     l = {
-      blocked: foesOf().has(pairKey(a, b)) ? `We are at war with ${nameOf(b)}` : ab.includes('EMBARGO') ? `We embargo ${nameOf(b)}` : ba.includes('EMBARGO') ? `${nameOf(b)} embargoes us` : d.severed[pairKey(a, b)] ? `Ties with ${nameOf(b)} are cut` : null,
+      blocked: foes.has(pairKey(a, b)) ? `We are at war with ${nameOf(b)}` : ab.includes('EMBARGO') ? `We embargo ${nameOf(b)}` : ba.includes('EMBARGO') ? `${nameOf(b)} embargoes us` : d.severed[pairKey(a, b)] ? `Ties with ${nameOf(b)} are cut` : null,
       distance, base: distance, aimed, clean: null, duty: d.tariffs[dirKey(a, b)] ?? 0,
       bloc: bloc(a, b),
       sanctioned: aimed.length > 0,
-      arrives: 1,
+      arrives: 1, plain: false,
     };
     if (l.sanctioned && SECTOR_ORDER.some((s) => !aimed.includes(s))) l.clean = { ...l, sanctioned: false };
-    row.set(b, l);
+    if (kept === mine) row.set(b, l); // one asked before the last change must not leave its old answer behind
     return fit(pick(l), a, b);
   };
+}
+
+/** For the checks: how two countries stand for trade, from the table as it is, or from one built afresh. */
+export function linkCheck(pairs: readonly (readonly [string, string])[], afresh: boolean): string[] {
+  const held = kept; if (afresh) kept = null;
+  const link = links(), out = pairs.map(([a, b]) => { const l = link(a, b); return [a, b, l.blocked, l.distance, l.duty, l.bloc, l.sanctioned, l.arrives, l.smuggled].join(); });
+  if (afresh) kept = held;
+  return out;
 }
 
 /* ---- prices --------------------------------------------------------------------------------------------------------- */

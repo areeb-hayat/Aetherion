@@ -1,5 +1,6 @@
 /** The pieces every drawer and card is made of (docs/UI_SIMPLIFY.md rules 3, 5, 9):
  *  Drawer, Section (collapsible, remembered), IconButton, Tile. */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -10,8 +11,8 @@ import { Chip, Panel, Tooltip } from './basics';
  * "aetherion" prefix, which is what saves and new games sweep up. */
 export const useSections = create<{ open: Record<string, boolean> }>()(persist(() => ({ open: {} as Record<string, boolean> }), { name: 'hud.sections' }));
 
-export function Section({ id, title, icon, summary, defaultOpen = false, children }: {
-  id: string; title: ReactNode; icon?: IconName; summary?: ReactNode; defaultOpen?: boolean; children: ReactNode;
+export function Section({ id, title, icon, picture, summary, defaultOpen = false, children }: {
+  id: string; title: ReactNode; icon?: IconName; /** A painted icon, where the head stands for a thing. */ picture?: PaintedName; summary?: ReactNode; defaultOpen?: boolean; children: ReactNode;
 }) {
   const open = useSections((s) => s.open[id] ?? defaultOpen);
   return (
@@ -22,7 +23,7 @@ export function Section({ id, title, icon, summary, defaultOpen = false, childre
         className="flex min-h-8 w-full items-center gap-2 bg-transparent py-1 text-left text-th-row font-semibold hover:bg-th-header"
       >
         <Icon name={open ? 'down' : 'right'} size={14} />
-        {icon && <Icon name={icon} size={16} />}
+        {picture ? <Painted name={picture} size={20} /> : icon && <Icon name={icon} size={16} />}
         <span className="min-w-0 flex-1 truncate">{title}</span>
         {summary !== undefined && <span className="shrink-0 text-th-label font-medium text-th-muted">{summary}</span>}
       </button>

@@ -5,12 +5,14 @@ import { yearsElapsed } from '@/sim/growth';
 import { showNation } from '@/store/askOrder';
 import { useSimStore } from '@/store/simStore';
 import { borderingNations } from '@/store/unitStore';
-import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { TREATY_LABEL, SANCTION_LABEL } from '@/config/diplomacy';
+import { TREATY_ICON } from '@/ui/treatyIcons';
+import { FlagRow } from '@/ui/Country';
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
@@ -34,6 +36,14 @@ export function RelationRow({ id, opinion }: { id: string; opinion: number }) {
     </div>
   );
 }
+
+/** One kind of tie, and the flags of all it binds us to. */
+const Bound = ({ icon, label, ids }: { icon: PaintedName; label: string; ids: string[] }) => (
+  <div className="flex items-start gap-2 border-b border-th-hair py-2 last:border-b-0" data-bound={icon}>
+    <Painted name={icon} size={24} />
+    <div className="min-w-0 flex-1"><p className="text-th-row">{label} <span className="text-th-muted">({ids.length})</span></p><FlagRow ids={ids} most={24} /></div>
+  </div>
+);
 
 export function Relations() {
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -110,30 +120,14 @@ export function Relations() {
       {view.treaties.length > 0 && (
         <>
           <SectionTitle>Treaties</SectionTitle>
-          <div className="flex flex-wrap gap-1">
-            {view.treaties.map(({ other, t }, i) => (
-              <span key={`${other}${t}${i}`} className="rounded-full bg-th-header px-2 py-1 text-th-micro text-th-ink ring-1 ring-th-hair">
-                {TREATY_LABEL[t]} · {nations.get(other)?.name ?? other}
-              </span>
-            ))}
-          </div>
+          {[...new Set(view.treaties.map((x) => x.t))].map((t) => <Bound key={t} icon={TREATY_ICON[t]} label={TREATY_LABEL[t]} ids={view.treaties.filter((x) => x.t === t).map((x) => x.other)} />)}
         </>
       )}
 
       {view.sanctions.length > 0 && (
         <>
           <SectionTitle>Sanctions and embargoes</SectionTitle>
-          <div className="flex flex-wrap gap-1">
-            {view.sanctions.map(({ mine, other, s }, i) => (
-              <span
-                key={`${other}${s}${i}`}
-                className="rounded-full bg-th-header px-2 py-1 text-th-micro ring-1 ring-th-hair"
-                style={{ color: mine ? tc.actionText : tc.war }}
-              >
-                {mine ? 'On' : 'From'} {nations.get(other)?.name ?? other} · {SANCTION_LABEL[s]}
-              </span>
-            ))}
-          </div>
+          {([true, false] as const).flatMap((mine) => (['SANCTIONS', 'EMBARGO'] as const).map((s) => { const ids = view.sanctions.filter((x) => x.mine === mine && x.s === s).map((x) => x.other); return ids.length > 0 && <Bound key={`${mine}${s}`} icon={s === 'EMBARGO' ? 'embargo' : 'sanction'} label={`${mine ? 'Ours' : 'Theirs'}: ${SANCTION_LABEL[s].toLowerCase()}`} ids={ids} />; }))}
         </>
       )}
 

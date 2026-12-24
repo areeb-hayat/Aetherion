@@ -12,6 +12,7 @@ A **turn-based** game of leading one real country on a map of the whole world, o
 
 ## 1b. How it looks (the owner's word, latest first)
 - **The land is our own stepped terrain**, flat pieces with a side face, an inked edge and a hard shadow, under the colours that glow along the borders. No photographs (owner, 2026-12-23).
+- **A picture before a word:** a country in a list has its flag (`ui/Country.tsx`), an act or order its painted icon, an amount a bar. The checks "pictures: 1" to "6" hold this.
 - Dark war-room bars with cream paper cards; strong country colours taken from the flags; painted coloured icons; Source Serif 4 for names and titles, Inter for the rest.
 - A two-layer bar at the top with amounts and change a turn; a click on a stock shows where it comes from and where more could be made.
 - Units are flat side drawings of real equipment, facing right. No grey fog with hidden enemies.

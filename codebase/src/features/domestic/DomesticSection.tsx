@@ -7,6 +7,7 @@
  * dials are `usePolicyStore.apply`, the forecast is `sim/election.forecast`,
  * the unrest is `sim/pops`. The panel adds no rules of its own; it is a window.
  */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { turnWord } from '@/lib/turnText';
 import { useMemo, useState } from 'react';
 import { Row, Chip, Meter, Slider } from '@/ui/kit';
@@ -35,6 +36,7 @@ function Title({ children, right }: { children: React.ReactNode; right?: React.R
   );
 }
 
+const DIAL_ICON: Record<PolicyId, PaintedName> = { TAX: 'pay', SUBSIDIES: 'p_health', RATIONING: 'FOOD', CONSCRIPTION: 'recruit', LIBERTIES: 'support' };
 function Dial({ id, nation, now, onMsg }: { id: PolicyId; nation: string; now: number; onMsg: (m: string | null) => void }) {
   const store = usePolicyStore.getState();
   const level = store.levelsOf(nation)[id];
@@ -43,7 +45,7 @@ function Dial({ id, nation, now, onMsg }: { id: PolicyId; nation: string; now: n
   const { buys, costs } = describeDial(id);
   return (
     <div title={lock ?? d.about} className="py-1">
-      <div className="text-th-row">{d.label}</div>
+      <div className="flex items-center gap-2 text-th-row font-semibold"><Painted name={DIAL_ICON[id]} size={24} />{d.label}</div>
       <Slider
         disabled={!!lock}
         value={level}

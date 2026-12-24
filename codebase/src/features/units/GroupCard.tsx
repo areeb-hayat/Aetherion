@@ -38,8 +38,8 @@ export function GroupCard({ ids }: { ids: string[] }) {
         <Meter label="Strength" value={units.reduce((s, u) => s + u.strength, 0) / Math.max(1, n)} tone="good" />
         {slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
         <Verbs list={[
-          { label: 'Raid', sub: 'Hit depots and guns, then come home', run: () => ask('Click the province to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raid ${place(pid)}`) },
-          { label: 'Shell', sub: 'The guns fire from where they stand', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => ask('Click the province to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shell ${place(pid)}`) },
+          { icon: 'attack', label: 'Raid', sub: 'Hit depots and guns, then come home', run: () => ask('Click the province to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raid ${place(pid)}`) },
+          { icon: 'gun', label: 'Shell', sub: 'The guns fire from where they stand', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => ask('Click the province to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shell ${place(pid)}`) },
         ]} />
         <ArmsMix units={units} />
         {kept ? <Button className="min-h-10 w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (
@@ -48,7 +48,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
             <Button className="min-h-10" title="Find it again under Military, My forces" onClick={keep}>Keep it</Button>
           </div>
         )}
-        <Section id="group.list" title="Units" summary={String(n)} defaultOpen>
+        <Section id="group.list" picture="soldiers" title="Units" summary={String(n)} defaultOpen>
           {units.map((u) => <button key={u.id} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}><span className="min-w-0 truncate">{unitName(u)}</span><span className="shrink-0 text-th-label text-th-muted">{Math.round(u.strength * 100)}% strong</span></button>)}
         </Section>
       </div>

@@ -199,8 +199,10 @@ function boomNow(): Map<string, number> {
   const who = new Set<string>();
   for (const list of Object.values(useBuildingStore.getState().sites)) for (const x of list) if (!x.seed) who.add(x.nation);
   for (const n of who) {
-    const e = effectsOf(n), gdp = nationLedger(n)?.gdp ?? 0;
-    if (gdp > 0 && e.gdp + e.trade > 0) out.set(n, (e.gdp + e.trade) / gdp);
+    const e = effectsOf(n), more = e.gdp + e.trade;
+    if (more <= 0) continue; // most add nothing yet: their books need not be opened
+    const gdp = nationLedger(n)?.gdp ?? 0;
+    if (gdp > 0) out.set(n, more / gdp);
   }
   return out;
 }

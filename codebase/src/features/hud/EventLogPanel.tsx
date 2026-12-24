@@ -4,6 +4,7 @@
  * Severity is carried by a coloured left rule per entry, matching the toast
  * language, so the log reads like a wire dispatch archive.
  */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { useState } from 'react';
 import { useNotificationStore } from '@/store/notificationStore';
 import { NoticeActions } from '@/features/notifications/NoticeActions';
@@ -21,6 +22,7 @@ const severityColor: Record<Severity, string> = {
   INFO: tc.actionText,
 };
 
+const CATEGORY_ICON: Record<string, PaintedName> = { MILITARY: 'war', DIPLOMATIC: 'ally', ECONOMIC: 'money', DOMESTIC: 'people', INTELLIGENCE: 'spy', GLOBAL: 'world' };
 export function EventLogPanel() {
   const log = useNotificationStore((s) => s.log);
   const [opened, setOpened] = useState<string | null>(null);
@@ -40,12 +42,12 @@ export function EventLogPanel() {
                   className="block w-full border-l-2 text-left hover:bg-th-header py-2 pl-2 [&+&]:border-t [&+&]:border-t-steel/15"
                   style={{ borderLeftColor: severityColor[e.severity] }}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-th-micro text-th-muted">{e.category[0] + e.category.slice(1).toLowerCase()}</span>
-                    <span className="flex items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="rounded-th border border-th-hair bg-th-header px-2 text-th-row font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
+                  <div className="flex items-start gap-2">
+                    <Painted name={CATEGORY_ICON[e.category] ?? 'notice'} size={24} title={e.category[0] + e.category.slice(1).toLowerCase()} />
+                    <span className="min-w-0 flex-1 text-th-label font-semibold leading-snug text-th-ink">{e.headline}</span>
+                    <span className="flex shrink-0 items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="rounded-th border border-th-hair bg-th-header px-2 text-th-row font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
                   </div>
-                  <div className="mt-1 text-th-label leading-snug text-th-ink">{e.headline}</div>
-                  {e.detail && <div className="mt-1 text-th-micro leading-snug text-th-muted">{e.detail}</div>}
+                  {e.detail && <div className="pl-8 text-th-micro leading-snug text-th-muted">{e.detail}</div>}
                 </button>
                 {opened === e.id && (
                   <div className="px-2 pb-1">

@@ -4,6 +4,7 @@
  * warning each side would get of the other's attack, and whether our agents
  * are deep enough to open a backchannel.
  */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { Bar } from '@/ui/Bar';
@@ -19,11 +20,12 @@ import { STAGES } from '@/config/nuclear';
 
 const tone = (v: number) => (v >= 0.66 ? tc.good : v >= 0.33 ? tc.actionText : tc.war);
 
-function Line({ label, value, title }: { label: string; value: number; title: string }) {
+const SEEN_BY: Record<string, PaintedName> = { SIGINT: 'hacking', GEOINT: 'camera', HUMINT: 'spy' };
+function Line({ icon, label, value, title }: { icon: PaintedName; label: string; value: number; title: string }) {
   return (
     <div className="py-1" title={title}>
       <div className="flex items-baseline justify-between">
-        <span className=" text-th-micro text-th-muted">{label}</span>
+        <span className="flex items-center gap-2 text-th-label text-th-muted"><Painted name={icon} size={20} />{label}</span>
         <span className="text-th-row tabular-nums" style={{ color: tone(value) }}>
           {Math.round(value * 100)}%
         </span>
@@ -92,7 +94,7 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
         </span>
       </div>
       {DISCIPLINES.map((d) => (
-        <Line key={d} label={DISCIPLINE_LABEL[d]} value={r.coverage[d]} title={DISCIPLINE_ABOUT[d]} />
+        <Line key={d} icon={SEEN_BY[d]} label={DISCIPLINE_LABEL[d]} value={r.coverage[d]} title={DISCIPLINE_ABOUT[d]} />
       ))}
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div

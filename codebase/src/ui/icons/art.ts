@@ -16,7 +16,61 @@ const works = (body: string, dark: string) => p('M4 28V16l7-4v4l7-4v4l7-4v16z', 
 const globe = c(16, 16, 12, BLUE) + p('M8 7q6-3 8 0t-2 5-3 5-5-1-1-5 3-4zM19 14q5-2 8 1l-2 7-5 3q-3-2-1-5t0-6zM11 21l4 1-1 4-3-2z', GREEN) + p('M16 4a12 12 0 00-8 21q-3-11 8-21z', '#ffffff30');
 const dome = p('M4 14h24v3H4z', PAPER2) + p('M6 17h4v8H6zM14 17h4v8h-4zM22 17h4v8h-4z', PAPER) + p('M3 25h26v3H3z', PAPER2) + p('M7 14q1-9 9-9t9 9z', '#7fa9b8') + p('M7 14q1-9 9-9-5 3-5 9z', '#b5d2dc') + p('M15 2h2v4h-2z', GOLD);
 
+/** Laid over the lower right of a thing: it is forbidden, or it is allowed again. */
+const no = c(23, 23, 7.5, RED2) + c(22.500, 22.500, 6.800, RED) + l('M19 19l7 7M26 19l-7 7', '#fff', 2.4);
+const yes = c(23, 23, 7.5, GREEN2) + c(22.500, 22.500, 6.800, GREEN) + l('M19 23l2.500 3 5-6', '#fff', 2.4);
+const crate = p('M3 9h20v17H3z', WOOD) + p('M3 9h20v4H3zM3 22h20v4H3z', '#dba25a') + p('M7 13h3v9H7zM16 13h3v9h-3z', WOOD2) + p('M3 9l4-4h20l-4 4z', '#ecba74') + p('M23 9l4-4v16l-4 5z', WOOD2);
+const plane = p('M14 2q3 0 3 6l11 7v4l-11-4-.500 7 4 3v2.500l-6.500-1.500-6.500 1.500V25l4-3-.500-7-11 4v-4l11-7q0-6 3-6z', S2) + p('M14 2q-3 0-3 6L0 15v4l11-4 .500 7-4 3v2.500L14 26z', '#dfe7eb');
+const coinHeap = e(13, 22, 10, 4.500, '#a87516') + e(13, 19, 10, 4.500, '#e2a62b') + e(13, 16, 10, 4.500, '#a87516') + e(13, 12, 10, 4.500, '#f4c84f') + l('M10 12h6', '#a87516', 1.8);
+const pistol = p('M2 8h25v7H15l-2 5H9l1-5H7q-1 5-1 10H1q0-9 2-12H2z', '#5a656d') + p('M2 8h25v2.500H2z', S) + p('M2.500 15h4q-1 5-1 9H1q0-6 1.500-9z', WOOD);
+const paper = p('M5 3h17l5 5v21H5z', PAPER) + p('M22 3l5 5h-5z', PAPER2);
+const flagOn = (body: string, light: string) => l('M6 29V3', WOOD, 2.6) + p('M7 4q6-3 11 0t11 0v13q-6 3-11 0T7 17z', body) + p('M7 4q6-3 11 0t11 0v4q-6 3-11 0T7 8z', light);
+
 export const ART = {
+  /* -- what one country does to another -- */
+  warm: p('M16 28Q3 19 3 11q0-7 6.500-7 4.500 0 6.500 4 2-4 6.500-4Q29 4 29 11q0 8-13 17z', RED) + p('M16 28Q3 19 3 11q0-7 6.500-7 2 0 3.500 1Q5 8 7 14q2 7 9 14z', '#f0766a') + e(9, 10, 2, 3, '#ffd0c8', '30 9 10'),
+  envoy: who(12, 9, 1.35, '#39465a') + p('M10 15h4l-2 8z', '#fff') + p('M11.300 16h1.500l.700 5-1.500 2-1.300-2z', RED) + p('M17 18h13v11H17z', WOOD) + p('M17 18h13v4H17z', '#dba25a') + l('M21 18v-2.500h5V18', WOOD2, 1.8) + p('M22.500 21h2.500v3h-2.500z', GOLD),
+  pledge: paper + l('M9 9h9M9 13h13', '#8a7c5a', 1.6) + p('M10 27V16h4v11z', S2) + p('M9 18.500h6v2H9z', GOLD2) + c(21, 21, 4.500, RED) + c(20, 20, 1.700, '#f0766a') + p('M18.500 24l-1 6 3.500-2 3.500 2-1-6z', RED2),
+  denounce: p('M4 12h7l13-8v22l-13-8H4z', RED) + p('M4 12h7l13-8v7L11 15H4z', '#f0766a') + p('M7 18h5l2 10H9z', RED2) + l('M27 11q3 4 0 8M28.500 7q5 8 0 16', GOLD, 1.8),
+  sanction: coinHeap + no, sanctionOff: coinHeap + yes,
+  embargo: crate + no, embargoOff: crate + yes,
+  armsStop: pistol + no, armsAllow: pistol + yes,
+  borderShut: p('M2 28V8h6v20z', S3) + p('M2 8h3v20H2z', S2) + p('M4 11h27v6H4z', PAPER) + p('M8 11h5l-3 6H5zM17 11h5l-3 6h-5zM26 11h5l-3 6h-5z', RED) + p('M27 17h3v11h-3z', S3) + c(5, 7, 3, RED),
+  borderOpen: p('M2 28V14h6v14z', S3) + p('M2 14h3v14H2z', S2) + p('M4 16L23 2l4 5L8 20z', PAPER) + p('M9 12l4-3 3 5-4 3zM17 6.500l4-3 3 5-4 3z', RED) + c(5, 13, 3, GREEN) + p('M14 25h10v-4l7 5.500-7 5.500v-4H14z', GREEN),
+  skyShut: plane + no, skyOpen: plane + yes,
+  smugglers: p('M2 17h27l-5 9H7z', '#4a3a2a') + p('M2 17h27l-1.500 2.500H3.500z', '#8a6b45') + p('M10 11h7v6h-7zM18 13h5v4h-5z', WOOD) + p('M10 11h7v2h-7z', '#dba25a') + p('M22 3a5 5 0 105 6 4 4 0 01-5-6z', '#f7e6a8') + p('M1 25q5-3 10 0t10 0 10 0v5H1z', BLUE2),
+  tiesCut: l('M11 12l-4 4q-3 4 0 7t7 0l3-3', S, 4) + l('M21 20l4-4q3-4 0-7t-7 0l-3 3', S2, 4) + l('M9 4l2 4M4 9l4 2M23 28l-2-4M28 23l-4-2', RED, 2.200),
+  tiesBack: l('M14 11l-6 6q-3 4 0 7t7 0l4-4', S, 4) + l('M18 21l6-6q3-4 0-7t-7 0l-4 4', GOLD, 4) + l('M12.500 19.500l7-7', GOLD2, 3),
+  ambush: p('M21 2l5 4-9 15-5-4z', '#dfe7eb') + p('M26 6l-9 15-2.500-2z', S2) + p('M8 15l11 9-2 3-11-9z', GOLD2) + p('M9 21l4 3-5 7-4-3z', WOOD2) + p('M24 17q5 6 0 9-5-3 0-9z', RED) + p('M29 25q3 3.500 0 5-3-1.500 0-5z', RED),
+  gift: p('M4 14h24v15H4z', RED) + p('M4 14h8v15H4z', '#ee6a5e') + p('M2 9h28v6H2z', RED2) + p('M2 9h28v2H2z', RED) + p('M13 9h6v20h-6z', GOLD) + p('M16 9Q6 9 8 4t8 5Q22-1 24 4t-8 5z', '#fbe08e'),
+  aid: p('M3 13Q5 2 16 2t13 11q-3.500-3-6.500 0-3-3-6.500 0-3.500-3-6.500 0-3-3-6.500 0z', '#f4f1e6') + p('M9.500 13Q11 2 16 2t6.500 11q-3-3-6.500 0-3.500-3-6.500 0z', '#e2703a') + l('M4 13l8 7M28 13l-8 7M16 13v7', PAPER2, 1.200) + p('M9 19h14v11H9z', WOOD) + p('M9 19h14v3H9z', '#dba25a') + p('M14.500 22h3v7h-3zM12.500 24h7v3h-7z', '#fff'),
+  exchange: p('M3 5q7 3 14 0v9q0 8-7 11-7-3-7-11z', '#f7d264') + p('M3 5q4 2 7 2v18q-7-3-7-11z', '#fdeab0') + l('M6 11h2.500M12 11h2M6.500 16q4 4 7 0', '#8a5f12', 1.800) + p('M16 11q7 3 13 0v8q0 8-6.500 11Q16 27 16 19z', BLUE) + l('M19 17.500h2M25 17h2M19.500 25q3-4 6.500 0', '#15384f', 1.800),
+  summit: who(7, 9, 0.95, BLUE2, SKIN2) + who(25, 9, 0.95, RED2) + e(16, 22, 13, 5.500, WOOD2) + e(16, 20, 13, 5.500, '#c98435') + e(13, 19, 7, 2.200, '#e8b06a') + l('M16 20V9', S, 1.500) + p('M16 9h7l-2 2.500 2 2.500h-7z', GOLD),
+  shareIntel: p('M2 6h10l3 3h13v17H2z', GOLD2) + p('M2 11h26v15H2z', '#f2d98c') + p('M6 18.500q9-8 18 0-9 8-18 0z', '#fff') + c(15, 18.500, 3.600, BLUE2) + c(14, 17.500, 1.200, '#fff'),
+  recognise: flagOn(BLUE, '#8fc4e0') + yes, unrecognise: flagOn(BLUE, '#8fc4e0') + no,
+  askHelp: '<circle cx="16" cy="16" r="9.500" fill="none" stroke="#f4f1e6" stroke-width="7"/>' + p('M12.500 3h7v7.500h-7zM12.500 21.500h7V29h-7zM3 12.500h7.500v7H3zM21.500 12.500H29v7h-7.500z', RED) + p('M12.500 3h3v7.500h-3zM3 12.500h7.500v3H3z', '#f0766a'),
+  pact: p('M16 2l12 4v9q0 10-12 15Q4 25 4 15V6z', GOLD2) + p('M16 5l9 3v7q0 7.500-9 12z', BLUE) + p('M16 5L7 8v7q0 7.500 9 12z', '#e8ddc0') + p('M7 15l4-2 5 2 5-2 4 2-2 5-7 3-7-3z', SKIN) + p('M16 15l5-2 4 2-2 5-7 3z', SKIN2),
+  passage: p('M10 3h12l8 26H2z', '#5b646b') + p('M10 3h3L6 29H2z', '#7d8b94') + p('M15 4h2v4h-2zM14.700 11h2.600v5h-2.600zM14.300 19.500h3.400v7h-3.400z', GOLD) + p('M1 13h7V9l6 6-6 6v-4H1z', GREEN) + p('M31 23h-7v4l-6-6 6-6v4h7z', BLUE),
+  asylum: p('M5 3h16v26H5z', WOOD2) + p('M8 6h10v23H8z', '#ffe9a8') + p('M18 6l8 4v22l-8-3z', WOOD) + p('M18 6l3 1.500v23l-3-1.500z', '#dba25a') + c(23.500, 20, 1.200, GOLD) + p('M9.500 29q-1-9 3.500-9t3.500 9z', '#39465a') + c(13, 16.500, 2.800, SKIN2) + p('M2 29h28v2H2z', GREEN),
+  cuffs: '<circle cx="9" cy="20" r="6" fill="none" stroke="#8c9aa3" stroke-width="3.600"/><circle cx="23" cy="20" r="6" fill="none" stroke="#cbd5db" stroke-width="3.600"/>' + p('M5 9h8v6H5zM19 9h8v6h-8z', S3) + l('M13 11q3-5 6 0', S, 2.200) + c(9, 12, 1, INK) + c(23, 12, 1, INK),
+  expel: p('M2 13h18v15H2z', WOOD) + p('M2 13h18v5H2z', '#dba25a') + l('M7 13V9h8v4', WOOD2, 2.200) + p('M5 13h2v15H5zM15 13h2v15h-2z', GOLD2) + p('M17 8h6V3l8 8-8 8v-5h-6z', RED) + p('M17 8h6V3l8 8H17z', '#f0766a'),
+  showForce: [[16, 3, S], [7, 13, S2], [25, 13, S2]].map(([x, y, k]) => p(`M${x} ${y}l2 5 5 4v2l-5-1-.500 3h-3l-.500-3-5 1v-2l5-4z`, String(k))).join('') + l('M16 18v11M7 27v3M25 27v3', RED, 2.600) + l('M16 18v3M7 27v.500M25 27v.500', '#f4a62a', 2.600),
+
+  /* -- laws, services and works -- */
+  police: p('M16 2l4 4 6-1 0 6 4 5-4 5 0 6-6-1-4 4-4-4-6 1 0-6-4-5 4-5 0-6 6 1z', GOLD2) + p('M16 2l-4 4-6-1 0 6-4 5 4 5L20 6z', GOLD) + c(16, 16, 6.500, BLUE2) + p('M16 11l1.500 3.500 3.500.200-2.700 2.300 1 3.500-3.300-2-3.300 2 1-3.500-2.700-2.300 3.500-.200z', '#fff'),
+  guard: p('M6 14Q6 3 16 3t10 11v4H6z', '#39465a') + p('M6 14Q6 3 16 3 10 6 10 18H6z', '#6b7c94') + p('M8 15h16v6q0 8-8 9-8-1-8-9z', '#26313d') + p('M9 14h14v5H9z', '#8fd0e8') + p('M9 14h7l-4 5H9z', '#d8f3fb'),
+  camera: p('M4 7l20-3 2 9-20 5z', '#dfe7eb') + p('M4 7l20-3 .700 3L5 10.500z', '#fff') + p('M24 3l5 1 1 8-4 2z', S3) + c(27.500, 8.500, 2, RED) + p('M10 16l5-1 1 6h9v4H12z', S2) + p('M25 18h4v11h-4z', S3),
+  siren: p('M7 24V14q0-9 9-9t9 9v10z', RED) + p('M7 24V14q0-9 9-9-5 4-5 19z', '#f0766a') + p('M4 24h24v5H4z', '#39465a') + p('M14 14h4v10h-4z', '#ffe08a') + l('M16 1v1M4 6l1.500 1.500M28 6l-1.500 1.500M1.500 14H3M29 14h1.500', '#f4a62a', 2.200),
+  apc: p('M2 12h19l8 5v5H2z', KHAKI2) + p('M2 12h19l3 2H4z', KHAKI) + p('M8 7h8v5H8z', KHAKI) + l('M16 9h11', KHAKI2, 2.200) + p('M22 15l5 2.500h-5z', '#bfe0ea') + [7, 15, 23].map((x) => c(x, 23, 4, '#3f474d') + c(x, 23, 1.600, S2)).join(''),
+  growth: p('M3 4h26v24H3z', PAPER) + l('M7 23l6-7 4 3 8-11', GREEN, 2.800) + p('M27 5l-1 7-6-4z', GREEN2) + l('M6 25.500h20', PAPER2, 1.600),
+  debt: paper + l('M9 9h9M9 13h12M9 17h8', '#8a7c5a', 1.600) + e(20, 26, 8, 3.500, '#a87516') + e(20, 23, 8, 3.500, '#f4c84f') + p('M16 21.800h8v2.400h-8z', RED),
+  fear: c(16, 16, 12.500, '#a99bd6') + p('M16 3.500a12.500 12.500 0 00-9 21Q5 10 16 3.500z', '#cdc3ec') + c(11.500, 13, 3.400, '#fff') + c(20.500, 13, 3.400, '#fff') + c(11.500, 13.500, 1.400, INK) + c(20.500, 13.500, 1.400, INK) + p('M12 24q0-5 4-5t4 5z', INK) + p('M27 14q3 4 0 6-3-2 0-6z', BLUE),
+  machines: c(12, 13, 8, S3) + l('M12 2.500v21M1.500 13h21M4.500 5.500l15 15M19.500 5.500l-15 15', S3, 3.400) + c(12, 13, 7, S) + c(12, 13, 3, INK) + l('M24 17v13M17.500 23.500h13M19.500 19l9 9M28.500 19l-9 9', GOLD2, 2.600) + c(24, 23.500, 4.600, GOLD) + c(24, 23.500, 1.800, INK),
+  shopping: p('M5 11h22l2 18H3z', '#e2703a') + p('M5 11h8l-3 18H3z', '#f4a273') + l('M11 14V8q0-5 5-5t5 5v6', PAPER, 2.200) + p('M11 19h10v5H11z', PAPER),
+  missile: p('M27 2q2 7-4 13L12 26l-6-6L17 9q4-6 10-7z', '#dfe7eb') + p('M27 2q2 7-4 13L12 26l-3-3L21 11z', S2) + p('M27 2q1 4-.500 7.500l-6-6Q23 2.500 27 2z', RED) + p('M8 13l4 1-5 5-4-1zM19 24l-1-4-5 5 1 4z', RED2) + p('M6 20l6 6-3 1-1 3-2-2-3 1 1-3-2-2 3-1z', '#f4a62a'),
+  cruise: p('M2 14h22q6 0 7 3-1 3-7 3H2z', S) + p('M2 14h22q6 0 7 3H2z', '#eef3f6') + p('M10 13l5-9h4l-1 9zM10 21l5 8h4l-1-8z', S3) + p('M2 14L0 8h4l4 6zM2 20h6l-2 4H2z', RED) + p('M26 14.300q4 .700 5 2.700-1 2-5 2.700z', RED2),
+  glider: p('M30 9L4 15l-2 6 10 1z', '#4d5a63') + p('M30 9L4 15l3 3z', '#a3b1ba') + p('M30 9L12 22l8-1z', '#2c3034') + l('M1 25q6 1 10 0M3 29q7 1 12-1', '#f07a2b', 2.200),
+
   /* -- the eleven stocks -- */
   OIL: p('M7 6h18v20q0 2-9 2t-9-2z', '#343c42') + p('M8 7h4v20q-4-.5-4-1.500z', '#66737b') + e(16, 6, 9, 2.5, '#93a1a9') + l('M7 11h18M7 22h18', '#b9c4ca', 1.5) + p('M16 12.500q6 5.500 0 8.500-6-3 0-8.500z', '#ffb02e'),
   FOOD: l('M16 29V9', '#a86f1c') + e(16, 6, 2.5, 4, '#f7d264') + [11, 17, 23].map((y) => e(11.5, y, 2.3, 4, '#f7d264', `-30 11.500 ${y}`) + e(20.5, y, 2.3, 4, '#dba32c', `30 20.500 ${y}`)).join(''),

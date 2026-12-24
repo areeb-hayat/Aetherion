@@ -33,6 +33,8 @@ export interface Statecraft {
   armsLimit(nation: string): string | null;
   /** Must `nation` keep its troops out of this province? */
   demilitarised(pid: number, nation: string): boolean;
+  /** Which provinces that is so for today, as words: a memory of which roads are shut is kept by it. */
+  demilNow(): string;
   /** `who` is making good on a demand that was refused: the war is for that and no more. */
   limited(who: string, them: string, demand: DemandId): void;
   /** A war has begun, over this reason. */
@@ -48,7 +50,7 @@ export interface Statecraft {
 }
 const quiet: Statecraft = {
   bend: () => 1, verbBlock: () => null, verbNote: () => null, dutyBlock: () => null, warBlock: () => null, liveGround: () => null, trust: () => 50, infamy: () => 0, shame: () => {}, resuming: () => false,
-  coalitionBinds: () => false, armsLimit: () => null, demilitarised: () => false, limited: () => {}, warBegan: () => {}, verbDone: () => {}, newLeader: () => {}, signed: () => {}, hosted: () => {},
+  coalitionBinds: () => false, armsLimit: () => null, demilitarised: () => false, demilNow: () => '', limited: () => {}, warBegan: () => {}, verbDone: () => {}, newLeader: () => {}, signed: () => {}, hosted: () => {},
 };
 let live: Statecraft = quiet;
 export const setStatecraft = (s: Partial<Statecraft>) => { live = { ...live, ...s }; };

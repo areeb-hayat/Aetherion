@@ -2,7 +2,9 @@
 import { countriesFor } from '@/store/orgStore';
 import { useState } from 'react';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { Button, Chip, Row, Slider } from '@/ui/kit';
+import { Button, Chip, Meter, Row, Slider } from '@/ui/kit';
+import { Country } from '@/ui/Country';
+import { Painted } from '@/ui/icons/Painted';
 import { fearView, fearOfList, whoFears } from '@/store/fear';
 import {
   useOverseasStore, investOptions, invest, divest, investmentsOf, basesOf, basesIn,
@@ -22,6 +24,11 @@ import { Section, Empty, useDay } from './common';
 function bestHost(me: string, feared: string[]): string {
   const all = countriesFor(me).map((c) => ({ id: c.id, like: useDiplomacyStore.getState().opinionOf(c.id, me) })).sort((a, b) => b.like - a.like).slice(0, 12);
   return all.find((c) => baseOptions(c.id).some((o) => o.ok))?.id ?? all[0]?.id ?? feared[0] ?? '';
+}
+
+/** One country and one thing it supplies, or takes: how much hangs on it. */
+function Lean({ x, bad }: { x: { partner: string; name: string; what: string; share: number; says: string }; bad?: boolean }) {
+  return <div title={x.says} className="flex min-h-8 items-center gap-2 border-b border-th-hair text-th-row last:border-b-0"><Country id={x.partner} className="flex-1" /><span className="max-w-32 truncate text-th-label text-th-muted">{x.what}</span><span className="w-28 shrink-0"><Meter value={x.share} tone={bad ? 'war' : 'good'} /></span></div>;
 }
 
 export function AbroadTab({ nation }: { nation: string }) {
@@ -89,14 +96,14 @@ export function AbroadTab({ nation }: { nation: string }) {
       <Section title="What we hold abroad">
         {stakes.length + ours.length === 0 && <Empty>No investments or bases.</Empty>}
         {stakes.map((s) => (
-          <Row key={s.id} name={`${s.hostName}: ${money(s.amount)}`} chip={s.frozen ? <Chip tone="war">frozen</Chip> : undefined} value={`${money(s.annualReturn)} a year`}>
+          <Row key={s.id} name={<Country id={s.host}>{s.hostName}: {money(s.amount)}</Country>} chip={s.frozen ? <Chip tone="war">frozen</Chip> : undefined} value={`${money(s.annualReturn)} a year`}>
             <Button onClick={() => report(divest(s.id), 'Sold')}>Sell</Button>
           </Row>
         ))}
         {ours.map((b) => {
           const r = b.until === undefined ? null : renewal(b.id), quit = quitCost(b);
           return (
-            <Row key={b.id} name={<span title={b.hostName}>{baseTitle(b).replace(/^./, (c) => c.toUpperCase())}, {b.hostName}</span>}
+            <Row key={b.id} name={<Country id={b.host}>{baseTitle(b).replace(/^./, (c) => c.toUpperCase())}, {b.hostName}</Country>}
               chip={b.leaveBy !== undefined ? <Chip tone="war">{b.defied ? 'unwanted' : `leave in ${turnsTo(b.leaveBy)}`}</Chip> : b.until !== undefined ? <Chip tone={turnsTo(b.until) <= 4 ? 'war' : 'neutral'}>{turnsTo(b.until)} turns left</Chip> : undefined}
               value={`${money(billPerTurn(b))} a turn`}>
               {r && <Button disabled={!r.ok} title={r.ok ? `${r.turns} more turns at ${money(r.rent)} a year` : r.reason} onClick={() => report(renewLease(b.id), `Renewed for ${r.turns} turns`)}>Renew</Button>}
@@ -104,31 +111,36 @@ export function AbroadTab({ nation }: { nation: string }) {
             </Row>
           );
         })}
-        {investmentsIn(nation).length > 0 && <p className="text-th-label text-th-muted">Foreign money here: {investmentsIn(nation).map((s) => `${s.investorName} ${money(s.amount)}`).join(', ')}</p>}
+        {investmentsIn(nation).length > 0 && <p className="text-th-label font-semibold">Foreign money here</p>}
+        {investmentsIn(nation).map((s) => <Row key={s.id} name={<Country id={s.investor} />} value={money(s.amount)} />)}
         {theirs.map((b) => (
-          <Row key={b.id} name={`${b.ownerName} here: ${baseTitle(b)}`} chip={b.leaveBy !== undefined ? <Chip>leaves in {turnsTo(b.leaveBy)}</Chip> : undefined}>
+          <Row key={b.id} name={<Country id={b.owner}>{b.ownerName} here: {baseTitle(b)}</Country>} chip={b.leaveBy !== undefined ? <Chip>leaves in {turnsTo(b.leaveBy)}</Chip> : undefined}>
             <Button disabled={b.leaveBy !== undefined} title="They will hold it against us" onClick={() => report(tellToLeave(b.id), `${b.ownerName} has been told to go`)}>Tell them to leave</Button>
           </Row>
         ))}
       </Section>
 
       <Section title="Who fears whom">
-        {feared.slice(0, 5).map((f) => <Row key={f.nation} name={`We fear ${name(f.nation)}`} chip={<Chip>{f.band}</Chip>} value={Math.round(f.value)} />)}
-        {whoFears(nation).slice(0, 5).map((f) => <Row key={f.nation} name={`${name(f.nation)} fears us`} chip={<Chip>{f.band}</Chip>} value={Math.round(f.value)} />)}
+        {([['We fear', feared], ['They fear us', whoFears(nation)]] as const).map(([title, list]) => list.length > 0 && (
+          <div key={title}>
+            <p className="flex items-center gap-2 pt-1 text-th-label font-semibold"><Painted name={title === 'We fear' ? 'fear' : 'showForce'} size={20} />{title}</p>
+            {list.slice(0, 5).map((f) => <div key={f.nation} title={`${f.band}, ${Math.round(f.value)} of 100`} className="flex min-h-8 items-center gap-2 border-b border-th-hair text-th-row last:border-b-0"><Country id={f.nation} className="flex-1" /><span className="text-th-label text-th-muted">{f.band}</span><span className="w-32 shrink-0"><Meter value={f.value / 100} tone={title === 'We fear' ? 'war' : 'good'} /></span></div>)}
+          </div>
+        ))}
       </Section>
 
       <Section title={`Trade: ${money(eco.exports)} out, ${money(eco.imports)} in`}>
         {eco.drivers.map((d) => <p key={d} className="text-th-label">{d}</p>)}
         {portsShut(nation).map((p) => <p key={p.pid} className="text-th-label"><Chip tone="war">{p.why}</Chip> Port of {p.name}</p>)}
         {routes.map((r) => (
-          <Row key={r.partner} name={<span title={r.why.join(' ')}>{r.name} by {r.mode}</span>} chip={<Chip tone={r.status === 'open' ? 'good' : r.status === 'tariffed' ? 'neutral' : 'war'}>{r.status}</Chip>} value={pct(r.share)} />
+          <Row key={r.partner} name={<span title={r.why.join(' ')}><Country id={r.partner}>{r.name} by {r.mode}</Country></span>} chip={<Chip tone={r.status === 'open' ? 'good' : r.status === 'tariffed' ? 'neutral' : 'war'}>{r.status}</Chip>} value={pct(r.share)} />
         ))}
         {lean.weNeed.length > 0 && <p className="pt-1 text-th-label font-semibold">Whom we depend on</p>}
-        {lean.weNeed.map((x) => <p key={x.says} className="text-th-label">{x.says}</p>)}
+        {lean.weNeed.map((x) => <Lean key={x.says} x={x} bad />)}
         {lean.theyNeed.length > 0 && <p className="pt-1 text-th-label font-semibold">Who depends on us</p>}
-        {lean.theyNeed.map((x) => <p key={x.says} className="text-th-label">{x.says}</p>)}
+        {lean.theyNeed.map((x) => <Lean key={x.says} x={x} />)}
         {smuggle.needed && (
-          <Row name={<span title={smuggle.risk}>{smuggle.on ? `Smugglers bring in ${pct(smuggle.share)} of what ${name(smuggle.by!)} stops${smuggle.doors.length ? `, mostly through ${smuggle.doors.slice(0, 2).map((d) => d.name).join(' and ')}` : ''}` : 'We stop our smugglers'}</span>}>
+          <Row icon="smugglers" name={smuggle.on ? <span title={`Smugglers bring in ${pct(smuggle.share)} of what ${name(smuggle.by!)} stops${smuggle.doors.length ? `, mostly through ${smuggle.doors.slice(0, 2).map((d) => d.name).join(' and ')}` : ''}. ${smuggle.risk}`}><Country id={smuggle.by!}>Smugglers beat {pct(smuggle.share)}</Country></span> : <span title={smuggle.risk}>We stop our smugglers</span>}>
             <Button title={smuggle.risk} onClick={() => { const r = letSmuggle(!smuggle.on); setNote(r.ok ? r.says : r.reason); }}>{smuggle.on ? 'Stop them' : 'Let them'}</Button>
           </Row>
         )}
@@ -136,7 +148,8 @@ export function AbroadTab({ nation }: { nation: string }) {
 
       <Section title="Refugees">
         <p className="text-th-row">{people.says}</p>
-        <p className="text-th-label">Displaced at home {compact(people.displacedInside)} · fled abroad {compact(people.fledAbroad)} · sheltering {compact(people.hosted)}</p>
+        <Row icon="refugees" name="Displaced at home" value={compact(people.displacedInside)} /><Row icon="expel" name="Fled abroad" value={compact(people.fledAbroad)} /><Row icon="asylum" name="Sheltering here" value={compact(people.hosted)} />
+        {people.hostedFrom.slice(0, 4).map((h) => <Row key={h.from} name={<Country id={h.from}>From {h.name}</Country>} value={compact(h.people)} />)}
       </Section>
     </>
   );

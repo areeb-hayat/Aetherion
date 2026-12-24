@@ -16,44 +16,44 @@ Money is a share of a year of state income. "Rest" is the turns before it can be
 
 | Act | Their regard | Our regard | Their trust | Their fear | Prestige | Money | Rest |
 |---|---|---|---|---|---|---|---|
-| Improve Relations | +6 | +2 | +1 |  |  | 0.4% | 8 |
-| Send Envoy | +12 |  | +2 |  |  | 1.2% | 21 |
-| Send a Gift | +10 |  | +3 |  | +0.5 | 1% | 4 |
-| Send Crisis Aid | +18 |  | +8 |  | +2 | 1.5% | 12 |
-| Cultural Exchange | +3 |  | +2 | -5 |  | 0.3% | 26 |
-| Hold a Summit | +14 | +8 | +8 |  | +1 | 0.4% | 26 |
+| Improve relations | +6 | +2 | +1 |  |  | 0.4% | 8 |
+| Send an envoy | +12 |  | +2 |  |  | 1.2% | 21 |
+| Send a gift | +10 |  | +3 |  | +0.5 | 1% | 4 |
+| Send crisis aid | +18 |  | +8 |  | +2 | 1.5% | 12 |
+| Cultural exchange | +3 |  | +2 | -5 |  | 0.3% | 26 |
+| Hold a summit | +14 | +8 | +8 |  | +1 | 0.4% | 26 |
 | Hold an exercise together | +8 | +4 | +5 |  | +1 |  | 12 |
 | Seen exercising with their rival | -2 |  |  | +4 |  |  | 12 |
-| Offer Asylum | -10 |  | -3 |  | +1.5 | 0.2% | 13 |
-| Hand Back Those Who Fled | +12 |  | +5 |  | -2 |  | 13 |
-| Share Intelligence | +5 |  | +12 |  |  |  | 16 |
+| Offer asylum | -10 |  | -3 |  | +1.5 | 0.2% | 13 |
+| Hand back those who fled | +12 |  | +5 |  | -2 |  | 13 |
+| Share intelligence | +5 |  | +12 |  |  |  | 16 |
 | Send prisoners home | +8 |  | +5 |  |  |  |  |
-| Ask for Help | -3 |  |  |  | -2 |  | 26 |
-| Offer Trade Agreement | +8 | +4 | +3 |  |  |  | 4 |
-| Non-Aggression Pact | +6 | +4 | +4 |  |  |  | 4 |
-| Offer Defence Pact | +8 | +6 | +6 |  |  |  | 4 |
-| Propose Alliance | +12 | +8 | +8 |  |  |  | 4 |
-| Ask for Passage | +4 | +2 | +2 |  |  |  | 4 |
-| Denounce | -12 | -4 |  |  |  |  | 6 |
-| Impose Sanctions | -15 | -8 | -4 |  |  |  | 8 |
-| Lift Sanctions | +8 |  | +2 |  |  |  | 4 |
-| Trade Embargo | -20 | -10 | -6 |  |  |  | 13 |
-| Lift Embargo | +10 |  | +2 |  |  |  | 4 |
-| Stop Arms and Technology Sales | -8 | -3 | -2 |  |  |  | 8 |
-| Allow Arms and Technology Sales | +4 |  | +1 |  |  |  | 4 |
-| Close the Border | -14 | -6 | -4 |  |  |  | 8 |
-| Open the Border | +6 |  | +2 |  |  |  | 4 |
-| Close Our Sky | -6 | -2 | -2 |  |  |  | 4 |
-| Open Our Sky | +3 |  | +1 |  |  |  | 4 |
-| Press Them to Stop Smugglers | -4 |  | -1 |  |  |  | 8 |
-| Expel Diplomats | -10 | -4 | -3 |  |  |  | 13 |
-| Recognise Their Breakaways | -22 | -4 | -12 |  | -1 |  | 26 |
-| Withdraw Recognition | +14 |  | +4 |  |  |  | 26 |
-| Sever Ties | -18 | -10 | -6 |  |  |  | 8 |
-| Rebuild Ties | +12 | +6 | +3 |  |  | 0.6% | 8 |
-| Show of Force | -8 |  | -3 | +12 |  | 0.4% | 10 |
-| Declare War | -25 | -20 |  | +8 |  |  |  |
-| Attack Without Declaration | -25 | -20 | -25 | +12 |  |  |  |
+| Ask for help | -3 |  |  |  | -2 |  | 26 |
+| Offer a trade agreement | +8 | +4 | +3 |  |  |  | 4 |
+| Offer a non-aggression pact | +6 | +4 | +4 |  |  |  | 4 |
+| Offer a defence pact | +8 | +6 | +6 |  |  |  | 4 |
+| Propose an alliance | +12 | +8 | +8 |  |  |  | 4 |
+| Ask for passage | +4 | +2 | +2 |  |  |  | 4 |
+| Denounce them | -12 | -4 |  |  |  |  | 6 |
+| Impose sanctions | -15 | -8 | -4 |  |  |  | 8 |
+| Lift the sanctions | +8 |  | +2 |  |  |  | 4 |
+| Stop all trade | -20 | -10 | -6 |  |  |  | 13 |
+| Trade with them again | +10 |  | +2 |  |  |  | 4 |
+| Stop arms sales | -8 | -3 | -2 |  |  |  | 8 |
+| Allow arms sales | +4 |  | +1 |  |  |  | 4 |
+| Close the border | -14 | -6 | -4 |  |  |  | 8 |
+| Open the border | +6 |  | +2 |  |  |  | 4 |
+| Close our sky | -6 | -2 | -2 |  |  |  | 4 |
+| Open our sky | +3 |  | +1 |  |  |  | 4 |
+| Stop their smugglers | -4 |  | -1 |  |  |  | 8 |
+| Expel diplomats | -10 | -4 | -3 |  |  |  | 13 |
+| Recognise their breakaways | -22 | -4 | -12 |  | -1 |  | 26 |
+| Withdraw recognition | +14 |  | +4 |  |  |  | 26 |
+| Break off relations | -18 | -10 | -6 |  |  |  | 8 |
+| Restore relations | +12 | +6 | +3 |  |  | 0.6% | 8 |
+| Show of force | -8 |  | -3 | +12 |  | 0.4% | 10 |
+| Declare war | -25 | -20 |  | +8 |  |  |  |
+| Attack without a warning | -25 | -20 | -25 | +12 |  |  |  |
 
 Trust starts at 50, plus 0.2 for each point of old friendship or enmity, plus 0.25 of our name with everyone. Deeds alone can leave at most 40 fear.
 
@@ -61,11 +61,11 @@ Trust starts at 50, plus 0.2 for each point of old friendship or enmity, plus 0.
 
 | Treaty | Runs | Notice | Needs regard / trust | Torn up: trust / name / regard / prestige | Obliges |
 |---|---|---|---|---|---|
-| Non-Aggression Pact | 100 turns | 10 turns | -8 / 25 | -35 / -16 / -15 / -6 | Neither side attacks the other while it runs. |
-| Trade Agreement | 200 turns | 8 turns | 18 / 30 | -12 / -4 / -8 / -2 | No duties either way, and steady supply. |
-| Defence Pact | 150 turns | 12 turns | 52 / 50 | -35 / -16 / -18 / -6 | If either is attacked, the other joins the war on its side. It does not cover wars either one starts. |
+| Non-aggression pact | 100 turns | 10 turns | -8 / 25 | -35 / -16 / -15 / -6 | Neither side attacks the other while it runs. |
+| Trade agreement | 200 turns | 8 turns | 18 / 30 | -12 / -4 / -8 / -2 | No duties either way, and steady supply. |
+| Defence pact | 150 turns | 12 turns | 52 / 50 | -35 / -16 / -18 / -6 | If either is attacked, the other joins the war on its side. It does not cover wars either one starts. |
 | Alliance | until ended | 20 turns | 62 / 55 | -40 / -20 / -22 / -8 | If either is attacked, the other joins the war. Armies may cross and supply through each other’s land. |
-| Right of Passage | 100 turns | 4 turns | 20 / 40 | -8 / -2 / -6 / -1 | Armies and aircraft of each may cross the other’s land and sky. |
+| Right of passage | 100 turns | 4 turns | 20 / 40 | -8 / -2 / -6 / -1 | Armies and aircraft of each may cross the other’s land and sky. |
 | Vassalage | until ended | none | only after a won war or a very large gap | -30 / -8 / -20 / -5 | The weaker pays tribute, starts no wars, and joins the stronger’s side when it is attacked. |
 
 Giving notice costs 4 regard and no trust. Another term is asked about 8 turns before the end, and is 15 points easier than a first signing. A vassal pays 1% of its output a year, holds back 10 regard, and breaks loose when its fear falls below 25.

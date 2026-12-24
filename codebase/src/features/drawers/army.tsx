@@ -1,3 +1,6 @@
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { Country, FlagRow } from '@/ui/Country';
+import { Button } from '@/ui/kit';
 import { useEffect, useState } from 'react';
 import { showUnit } from '@/store/askOrder';
 import { dropGroup, useStanding } from '@/store/standing';
@@ -31,7 +34,7 @@ import { peaceOutlook } from '@/store/peaceOutlook';
 import { pairKey } from '@/sim/diplomacy';
 import type { War } from '@/sim/war';
 import { money, pct } from '@/lib/format';
-import { SectionTitle, namesOf } from './parts';
+import { SectionTitle } from './parts';
 import { FinanceButton } from './nation';
 
 /** THE PEACE PROCESS (GDD Ch.28), for one of the player's wars.
@@ -58,14 +61,14 @@ export const TRACK_LABEL: Record<Track, string> = {
 export const GENERATION_LABEL = (g: number) =>
   g >= 4.75 ? 'Fifth generation' : g >= 4.25 ? 'Fourth generation, modernised' : g >= 3.5 ? 'Fourth generation' : g >= 2.75 ? 'Third generation' : 'Second generation';
 
-export function ForceBar({ label, value, of, tint }: { label: string; value: number; of: number; tint: string }) {
+export function ForceBar({ label, value, of, tint, icon }: { icon: PaintedName; label: string; value: number; of: number; tint: string }) {
   const share = of > 0 ? Math.max(0, Math.min(1, value / of)) : 0;
   return (
     <div className="py-1">
-      <div className="flex items-baseline justify-between">
-        <span className=" text-th-micro text-th-muted">{label}</span>
+      <div className="flex items-center gap-2">
+        <Painted name={icon} size={24} /><span className="flex-1 text-th-label text-th-muted">{label}</span>
         <span className="text-th-row tabular-nums" style={{ color: tint }}>
-          {Math.round(value).toLocaleString()}
+          {Math.round(value).toLocaleString('en-US')}
         </span>
       </div>
       <div className="mt-1 h-[3px] rounded-full bg-th-header">
@@ -356,10 +359,10 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
             {(w.attackerAllies.length > 0 || w.defenderAllies.length > 0) && (
               <div className="mt-1 space-y-1 text-th-row">
                 {(attacking ? w.attackerAllies : w.defenderAllies).length > 0 && (
-                  <div className="text-th-good">With us: {namesOf(attacking ? w.attackerAllies : w.defenderAllies)}</div>
+                  <div className="flex items-center gap-2 text-th-good">With us <FlagRow ids={attacking ? w.attackerAllies : w.defenderAllies} /></div>
                 )}
                 {(attacking ? w.defenderAllies : w.attackerAllies).length > 0 && (
-                  <div className="text-th-war">Against us: {namesOf(attacking ? w.defenderAllies : w.attackerAllies)}</div>
+                  <div className="flex items-center gap-2 text-th-war">Against us <FlagRow ids={attacking ? w.defenderAllies : w.attackerAllies} /></div>
                 )}
               </div>
             )}
@@ -449,6 +452,8 @@ export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation:
  *  answers — who would sell, at what generation, and how soon — and the ones
  *  who will not say why. Then what we have on order, and what we have that the
  *  seller still keeps running. */
+const LEVER_ICON: Record<(typeof LEVER_ORDER)[number], PaintedName> = { PARTS: 'machines', SOFTWARE: 'hacking', AMMO: 'AMMO', INTEL: 'spy', PERSONNEL: 'expel' };
+const BRANCH_ICON: Record<ArmsCategory, PaintedName> = { SMALL_ARMS: 'infantry', ARMOUR: 'apc', TANKS: 'armour', AIR_DEFENCE: 'missile', AIRCRAFT: 'jet', WARSHIPS: 'ship' };
 export function Procurement() {
   useArmsStore((s) => s.rev);
   useDiplomacyStore((s) => s.rev);
@@ -470,22 +475,15 @@ export function Procurement() {
     <>
       <SectionTitle>Rearm a whole branch</SectionTitle>
       <p className="mb-2 text-th-row text-th-muted">Not pieces, but a lasting contract: another country equips part of our forces and keeps them in spare parts.</p>
-      <div className="flex flex-wrap gap-1">
+      <div className="grid grid-cols-3 gap-2">
         {ARMS_ORDER.map((c) => (
-          <button
-            key={c}
-            onClick={() => setCategory(c)}
-            title={ARMS_CATEGORIES[c].examples}
-            className={`rounded-th-chip border px-2 py-1 text-th-micro ${
-              c === category ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
-            }`}
-          >
-            {ARMS_CATEGORIES[c].label.split(' ')[0]}
+          <button key={c} aria-pressed={c === category} title={ARMS_CATEGORIES[c].examples} onClick={() => setCategory(c)} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-th px-1 py-2 text-center text-th-label leading-tight ${c === category ? 'bg-th-hair font-semibold ring-2 ring-th-action' : 'bg-th-header hover:brightness-95'}`}>
+            <Painted name={BRANCH_ICON[c]} size={32} />{ARMS_CATEGORIES[c].label}
           </button>
         ))}
       </div>
       <p className="mt-1 text-th-micro leading-snug text-th-muted">
-        {def.label}: {def.examples}. {turnsOf(def.months[0] * 30)}–{turnsOf(def.months[1] * 30)} turns to deliver. The seller keeps the spare parts —
+        {def.label}: {def.examples}. {turnsOf(def.months[0] * 30)}–{turnsOf(def.months[1] * 30)} turns to deliver. The seller keeps the spare parts:
         turn on them and {Math.round(def.partsDecayPerMonth * 100)}% of it stops working every four turns.
       </p>
       <div className="mt-1 flex items-center gap-1">
@@ -501,29 +499,18 @@ export function Procurement() {
           </button>
         ))}
       </div>
-      <div className="mt-2 space-y-1">
-        {offers.map((o) => (
-          <div key={o.seller} className="flex items-center justify-between gap-2" title={o.reason}>
-            <span className={`flex items-center gap-2 text-th-micro ${o.ok ? 'text-th-ink' : 'text-th-muted'}`}>
-              <Flag iso2={nations.get(o.seller)?.flag ?? null} className="h-3" />
-              {name(o.seller)}
-            </span>
-            {o.ok ? (
-              <span className="flex items-center gap-2">
-                <span className="text-th-micro text-th-muted">Gen {o.generation.toFixed(1)} · {turnWord(o.months * 30)}</span>
-                <FinanceButton
-                  label="Sign"
-                  tone="gold"
-                  onClick={() => {
-                    const r = arms.buy(o.seller, category, size);
-                    setMsg(r.ok ? null : (r.reason ?? 'Not possible now'));
-                  }}
-                />
-              </span>
-            ) : (
-              <span className="max-w-[55%] truncate text-th-micro text-th-muted">{o.reason}</span>
-            )}
+      <div className="mt-2">
+        {offers.filter((o) => o.ok).map((o) => (
+          <div key={o.seller} data-seller={o.seller} className="flex min-h-11 items-center gap-2 border-b border-th-hair text-th-row">
+            <Country id={o.seller} className="flex-1 font-semibold" />
+            <span className="text-th-label text-th-muted" title={`Generation ${o.generation.toFixed(1)} of 5`}>{GENERATION_LABEL(o.generation)}</span>
+            <Bar value={o.generation / 5} color={tc.action} height={6} className="max-w-20" />
+            <span className="w-16 text-right text-th-label text-th-muted">{turnWord(o.months * 30)}</span>
+            <FinanceButton label="Sign" tone="gold" onClick={() => { const r = arms.buy(o.seller, category, size); setMsg(r.ok ? null : (r.reason ?? 'Not possible now')); }} />
           </div>
+        ))}
+        {[...new Set(offers.filter((o) => !o.ok).map((o) => o.reason ?? 'They will not'))].map((why) => (
+          <div key={why} className="flex items-center gap-3 border-b border-th-hair py-2 text-th-label text-th-muted last:border-b-0"><Painted name="armsStop" size={24} className="opacity-60" /><span className="min-w-0 flex-1">{why}<FlagRow ids={offers.filter((o) => !o.ok && (o.reason ?? 'They will not') === why).map((o) => o.seller)} /></span></div>
         ))}
       </div>
       {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
@@ -532,9 +519,7 @@ export function Procurement() {
           {mine.map((c) => (
             <div key={c.id} className=" text-th-row">
               <div className="flex items-baseline justify-between">
-                <span className="text-th-ink">
-                  {money(c.value)} {ARMS_CATEGORIES[c.category].label.toLowerCase()} · {name(c.seller)}
-                </span>
+                <span className="flex min-w-0 items-center gap-2 text-th-ink"><Painted name={BRANCH_ICON[c.category]} size={24} /><Country id={c.seller}>{name(c.seller)}: {ARMS_CATEGORIES[c.category].label.toLowerCase()}, {money(c.value)}</Country></span>
                 <span className="text-th-row" style={{ color: c.readiness < 1 ? tc.war : undefined }}>
                   {c.delivered ? `${Math.round(c.readiness * 100)}% ready` : turnWord((c.due - gameHours) / 24)}
                 </span>
@@ -545,14 +530,16 @@ export function Procurement() {
         </div>
       )}
       {suppliers.length > 0 && (
-        <div className="mt-2 text-th-micro leading-snug text-th-muted">
-          Our suppliers ({Math.round(importedFraction(me ?? '') * 100)}% of our equipment is imported):{' '}
-          {suppliers.map((l) => `${name(l.seller)} ${Math.round(l.share * 100)}%${l.readiness < 1 ? ` (${Math.round(l.readiness * 100)}% ready)` : ''}`).join(' · ')}
-          <div className="mt-1 flex flex-wrap gap-1">
-            {suppliers.filter((l) => !arms.re.some((p) => p.buyer === me && p.seller === l.seller)).map((l) => (
-              <FinanceButton key={l.seller} label={`Copy ${name(l.seller)}'s hardware`} tone="gold" onClick={() => setMsg(arms.reverseEngineer(l.seller).reason ?? null)} />
-            ))}
-          </div>
+        <div className="mt-2">
+          <p className="text-th-label font-semibold">Our suppliers: {Math.round(importedFraction(me ?? '') * 100)}% of our equipment is imported</p>
+          {suppliers.map((l) => (
+            <div key={l.seller} className="flex min-h-11 items-center gap-2 border-b border-th-hair text-th-row last:border-b-0">
+              <Country id={l.seller} className="flex-1" />
+              <Bar value={l.share} color={l.readiness < 1 ? tc.war : tc.action} height={6} className="max-w-28" />
+              <span className="w-24 text-right tabular-nums">{Math.round(l.share * 100)}%{l.readiness < 1 ? `, ${Math.round(l.readiness * 100)}% ready` : ''}</span>
+              {!arms.re.some((p) => p.buyer === me && p.seller === l.seller) && <Button icon="research" title={`Learn to make ${name(l.seller)}'s hardware ourselves`} onClick={() => setMsg(arms.reverseEngineer(l.seller).reason ?? null)}>Copy it</Button>}
+            </div>
+          ))}
         </div>
       )}
       {arms.re.filter((p) => p.buyer === me).map((p) => {
@@ -571,9 +558,7 @@ export function Procurement() {
             const chosen = arms.chosen[`${me}>${l.buyer}`] ?? [];
             return (
               <div key={l.buyer} className=" text-th-row">
-                <span className="text-th-ink">
-                  {name(l.buyer)} · {Math.round(l.share * importedFraction(l.buyer) * 100)}% of its force
-                </span>
+                <Country id={l.buyer}>{name(l.buyer)}: {Math.round(l.share * importedFraction(l.buyer) * 100)}% of its force</Country>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {LEVER_ORDER.map((lv) => {
                     const on = chosen.includes(lv);
@@ -581,9 +566,9 @@ export function Procurement() {
                       <button
                         key={lv}
                         onClick={() => arms.pullLever(l.buyer, lv, !on)}
-                        className={`rounded-th-chip border px-1 py-1 text-th-micro ${on ? 'border-th-war text-th-war' : 'border-th-hair text-th-muted hover:text-th-ink'}`}
+                        aria-pressed={on} className={`flex min-h-9 items-center gap-1 rounded-th border px-2 py-1 text-th-label ${on ? 'border-th-war text-th-war' : 'border-th-hair hover:bg-th-header'}`}
                       >
-                        {on ? '✓ ' : ''}{LEVER_LABEL[lv]}
+                        <Painted name={LEVER_ICON[lv]} size={20} />{LEVER_LABEL[lv]}
                       </button>
                     );
                   })}
@@ -598,6 +583,7 @@ export function Procurement() {
 }
 
 /** Our army as a list: the groups we have named, then every kind; a unit opens its own card, on the map. */
+const DOMAIN_ICON: Record<UnitDomain, PaintedName> = { land: 'armour', air: 'jet', naval: 'ship', missile: 'missile', drone: 'drone', recon: 'camera' };
 export function OrderOfBattle() {
   useUnitStore((s) => s.rev);
   const me = playerActor(), store = useUnitStore.getState(), groups = useStanding((s) => s.groups);
@@ -611,12 +597,12 @@ export function OrderOfBattle() {
         <b className="text-th-row">Our groups</b>
         {groups.map((g) => { const ids = g.ids.filter((id) => mine.some((u) => u.id === id && u.strength > 0)); return (
           <button key={g.name} className={row} onClick={() => { if (ids.length > 1) { useUIStore.setState({ topic: null, thing: null, selectedProvinceId: null }); useUnitMarkerStore.getState().setGroup(ids); } else if (ids[0]) showUnit(ids[0]); else dropGroup(g.name); }}>
-            <span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span><span className="text-th-label text-th-muted">{ids.length ? `${ids.length} ${ids.length === 1 ? 'unit' : 'units'}` : 'nobody left: click to forget'}</span>
+            <Painted name="soldiers" size={24} /><span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span><span className="text-th-label text-th-muted">{ids.length ? `${ids.length} ${ids.length === 1 ? 'unit' : 'units'}` : 'nobody left: click to forget'}</span>
           </button>
         ); })}
       </div>}
       <div className="mb-1 grid grid-cols-3 gap-1">
-        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`min-h-9 rounded-th border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}>{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
+        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`flex min-h-10 items-center justify-center gap-2 rounded-th border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}><Painted name={DOMAIN_ICON[d]} size={24} />{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
       </div>
       {!shown.length && <p className="text-th-row text-th-muted">None of this kind.</p>}
       {[...new Set(shown.map((u) => u.type))].map((type) => { const of = shown.filter((u) => u.type === type); return (

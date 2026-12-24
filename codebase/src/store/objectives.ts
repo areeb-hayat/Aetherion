@@ -9,6 +9,7 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { META } from '@/config/meta';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { pairKey } from '@/sim/diplomacy';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useTimeline } from '@/store/timeline';
@@ -41,7 +42,7 @@ interface Def { id: string; label: string; says: string; families: ('ELECTORAL' 
 interface Base { provinces: number; gdp: number; treaties: number; bases: number; treasury?: number }
 const treatyCount = (n: string) => Object.entries(useDiplomacyStore.getState().treaties).filter(([k, l]) => k.split('|').includes(n) && l.length).length;
 /** Neighbours (land border) that we hold a treaty with. */
-const neighbourTreaties = (n: string) => ACTING_POWERS.filter((o) => o !== n && sharesBorder(n, o) && Object.entries(useDiplomacyStore.getState().treaties).some(([k, l]) => l.length && k.split('|').includes(n) && k.split('|').includes(o))).length;
+const neighbourTreaties = (n: string) => ACTING_POWERS.filter((o) => o !== n && useDiplomacyStore.getState().treaties[pairKey(n, o)]?.length && sharesBorder(n, o)).length;
 const neighbourCount = (n: string) => ACTING_POWERS.filter((o) => o !== n && sharesBorder(n, o)).length;
 /** The capital of a nation we are at war with, if we hold one. */
 const heldCapital = (n: string): boolean => Object.keys(useDiplomacyStore.getState().wars).some((k) => { const [a, b] = k.split('|'); const o = a === n ? b : b === n ? a : null; const c = o ? capitalProvinceOf(o) : null; return c != null && controllerOf(c) === n; });

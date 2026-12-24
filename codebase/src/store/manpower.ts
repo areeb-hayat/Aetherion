@@ -199,7 +199,7 @@ export function manpowerDay(h: number): void {
     useManpower.setState((x) => ({ level: { ...x.level, [n]: { now: step, to: l.to, at: step === l.to ? h : h + MOBILISE.turns * TURN } } }));
     // the neighbours see it
     const worse = MOBILISE.levels[step].regard - MOBILISE.levels[l.now].regard;
-    if (worse < 0) for (const o of neighbours(n)) useDiplomacyStore.getState().applyDelta(o, n, worse);
+    if (worse < 0) useDiplomacyStore.getState().applyDeltas([...neighbours(n)], n, worse);
     if (n === us) news('MEDIUM', `Our country is at ${MOBILISE.levels[step].label.toLowerCase()} strength`, `${MOBILISE.levels[step].says} ${thousands(poolOf(n).left)} more can be called.`);
     else if (step === 2 && us && neighbours(us).includes(n)) news('HIGH', `${name(n)} calls up its whole country`, 'Our neighbour is arming. It may be meant for us.');
   }

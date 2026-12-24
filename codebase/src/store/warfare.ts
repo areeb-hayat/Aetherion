@@ -298,7 +298,7 @@ export function civiliansKilled(by: string, victim: string, dead: number): numbe
   if (Math.floor((before + dead) / HARM.condemnEvery) > Math.floor(before / HARM.condemnEvery)) {
     const d = useDiplomacyStore.getState();
     const friends = [...useWorldStore.getState().nations.keys()].filter((n) => n !== by && n !== victim && isSovereign(n) && d.opinionAbove(n, victim, 20));
-    for (const n of friends) d.applyDelta(n, by, HARM.opinion);
+    d.applyDeltas(friends, by, HARM.opinion);
     d.applyDelta(victim, by, HARM.opinion * 2);
     pushUnrest(by, HARM.unrest);
     const me = playerActor(), crime = before + dead >= HARM.crimeAt;

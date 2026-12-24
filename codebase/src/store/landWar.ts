@@ -100,7 +100,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { resetRouteMemo, registerBattleProbe, useUnitStore, recoveryPerDay, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, LAND_STACK_CAP } from '@/store/unitStore';
+import { resetRouteMemo, registerBattleProbe, useUnitStore, recoveryPerDay, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, LAND_STACK_CAP, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -1535,11 +1535,16 @@ export function reinforce(side: string, foe: string) {
     } else if (u.order?.kind === 'LANDING') forward++;
     else if (free && u.location !== capital) idle.push(u);
   }
+  // a province with no room today has none for the next brigade either: it is asked about once
+  const full = new Set<number>();
   const toFront = (list: Unit[], room: number) => {
     for (const u of list.sort((a, b) => (a.id < b.id ? -1 : 1))) {
       if (room <= 0) break;
       const best = nearestTarget(u);
-      if (best >= 0 && store.order(u.id, best)) room--;
+      if (best < 0 || full.has(best)) continue;
+      if ((!u.posture || POSTURES[u.posture].mobile) && routeImpossible(side, u.location, best)) continue;
+      if (stackFull(useUnitStore.getState().units, side, best, u.id)) { full.add(best); continue; }
+      if (store.order(u.id, best)) room--;
     }
   };
   toFront(onward, COVER.ordersPerDay);

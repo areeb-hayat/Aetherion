@@ -1,4 +1,5 @@
 /** The Deals tab: our contracts, and asking a country for a new one. */
+import { Country } from '@/ui/Country';
 import { useState } from 'react';
 import type { StockId } from '@/config/stockpiles';
 import { deals, cancelDeal, type Deal, type Offer } from '@/store/stockpiles';
@@ -39,7 +40,7 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
       {list.map((d) => (
         <div key={d.id} data-deal={d.partner} className="flex items-center gap-2 border-b border-th-hair pb-1">
           <div className="min-w-0 flex-1 text-th-row">
-            <b>{nameOf(d.partner)}</b> <span className="text-th-muted">· turn {d.served} of {d.term}, {d.turnsLeft} to go{d.arrives < 0.995 ? ` · only ${Math.round(d.arrives * 100)}% gets through` : ''}</span>
+            <b><Country id={d.partner} /></b> <span className="text-th-muted">· turn {d.served} of {d.term}, {d.turnsLeft} to go{d.arrives < 0.995 ? ` · only ${Math.round(d.arrives * 100)}% gets through` : ''}</span>
             {(() => { const t = dealTerms(d); return (<>
               <p>Each turn: we send {t.send}; we get {t.get}.</p>
               <p className="text-th-muted">Whole term: {t.sendAll} out, {t.getAll} in.</p>
@@ -65,7 +66,7 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
         ? <NewDeal key={asked ?? 'new'} me={me} res={res} partner={asked} start={start} done={() => { setAdding(false); setStart(undefined); useTrade.setState({ partner: undefined }); }} />
         : (
           <div className="flex gap-2">
-            <Button kind="primary" className="min-h-9 px-4" onClick={() => setAdding(true)}>New deal</Button>
+            <Button kind="primary" icon="trade" className="min-h-9 px-4" onClick={() => setAdding(true)}>New deal</Button>
             <Button className="min-h-9 px-4" title="Our advisor looks for a deal somebody would sign now" onClick={() => { const i = dealIdea(); if (i) { setStart(i.deal); setAdding(true); setSaid(null); } else setSaid('Our advisor sees no good deal now.'); }}>Suggest one</Button>
           </div>
         )}

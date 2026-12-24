@@ -1,9 +1,11 @@
 /** Training (S9): a unit's skills and its exercises, and the national doctrine. Bare; the figures are store/training's. */
+import { FlagRow } from '@/ui/Country';
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { turnsText } from '@/lib/turnText';
 import { money } from '@/lib/format';
-import { DOCTRINES, DOCTRINE_CHANGE, DOCTRINE_IDS, DRILL, SKILL_LABELS, type Skill } from '@/config/combatDictionary';
+import { DOCTRINES, DOCTRINE_CHANGE, DOCTRINE_IDS, DRILL, SKILL_LABELS, type DoctrineId, type Skill } from '@/config/combatDictionary';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -42,7 +44,8 @@ export function UnitTraining({ unit: u }: { unit: Unit }) {
         <>
           {can.length > 0 && <select aria-label="Skill to drill" className={pick} value={skill} onChange={(e) => setWanted(e.target.value as Skill)}>{can.map((l) => <option key={l.skill} value={l.skill}>Drill {l.label.toLowerCase()}</option>)}</select>}
           {partners.length > 0 && <select aria-label="Train with" className={pick} value={partner} onChange={(e) => setPartner(e.target.value)}><option value="">On our own</option>{partners.map((p) => <option key={p} value={p}>With {nameOf(p)}</option>)}</select>}
-          <p className="text-th-label text-th-muted">{turnsText(DRILL.turns)} off the line. Costs {drillPrice(u)}.{watch.length > 0 && ` ${watch.slice(0, 3).map(nameOf).join(', ')}${watch.length > 3 ? ` and ${watch.length - 3} more` : ''} will take it as a threat.`}</p>
+          <p className="text-th-label text-th-muted">{turnsText(DRILL.turns)} off the line. Costs {drillPrice(u)}.</p>
+          {watch.length > 0 && <p className="flex flex-wrap items-center gap-2 text-th-label text-th-muted"><FlagRow ids={watch} most={6} />will take it as a threat.</p>}
           <Button disabled={!!why} title={why ?? undefined} onClick={() => { const r = S.exercise(u.id, partner || undefined, skill); setSaid(r.ok ? '' : r.reason ?? 'Not possible'); }}>Begin the exercise</Button>
           {why && <p className="text-th-label">{why}</p>}
         </>
@@ -52,6 +55,7 @@ export function UnitTraining({ unit: u }: { unit: Unit }) {
   );
 }
 
+const DOCTRINE_ICON: Record<DoctrineId, PaintedName> = { manoeuvre: 'armour', depth: 'dig', firepower: 'gun', sea: 'ship', air: 'jet', people: 'infantry' };
 export function DoctrinePicker() {
   useTraining((s) => s.doctrine);
   useSimStore((s) => Math.floor(s.gameHours / 24));
@@ -65,7 +69,7 @@ export function DoctrinePicker() {
         const d = DOCTRINES[id], ours = now.id === id;
         return (
           <div key={id} className={`rounded-th border border-th-hair p-2 ${ours ? 'bg-th-header' : 'bg-th-panel'}`}>
-            <div className="flex items-center gap-2"><b className="flex-1">{d.name}</b>{ours ? <span className="text-th-label">{now.learnt < 1 ? `Ours, ${Math.round(now.learnt * 100)}% learnt` : 'Ours'}</span> : <Button disabled={now.locked > 0 || short} title={now.locked ? `In ${turnsText(now.locked)}` : short ? 'We have too little money' : undefined} onClick={() => { const r = adoptDoctrine(id); setSaid(r.ok ? `The army begins to learn ${d.name.toLowerCase()}` : r.reason ?? 'Not possible'); }}>Adopt</Button>}</div>
+            <div className="flex items-center gap-2"><Painted name={DOCTRINE_ICON[id]} size={32} /><b className="flex-1">{d.name}</b>{ours ? <span className="text-th-label">{now.learnt < 1 ? `Ours, ${Math.round(now.learnt * 100)}% learnt` : 'Ours'}</span> : <Button disabled={now.locked > 0 || short} title={now.locked ? `In ${turnsText(now.locked)}` : short ? 'We have too little money' : undefined} onClick={() => { const r = adoptDoctrine(id); setSaid(r.ok ? `The army begins to learn ${d.name.toLowerCase()}` : r.reason ?? 'Not possible'); }}>Adopt</Button>}</div>
             <p className="text-th-label">{d.says}</p>
             <p className="text-th-label text-th-muted">{cap(Object.entries(d.skills).map(([k, v]) => `${SKILL_LABELS[k as Skill].toLowerCase()} ${signed(v)}`).join(', '))}</p>
           </div>

@@ -1,5 +1,6 @@
 /** The building blocks (docs/SPEC_SHIP.md 4): paper cards, buttons, rows, bars. Every colour, size and corner is a th-* class from
  *  config/tokens; the same block turns dark inside `.on-bar`. */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 export type Tone = 'good' | 'war' | 'info' | 'neutral';
@@ -38,8 +39,8 @@ export function Panel({
 
 /** A row of 32: name left, optional chip, figure right. */
 export function Row({
-  name, chip, value, onClick, active, children,
-}: { name: ReactNode; chip?: ReactNode; value?: ReactNode; onClick?: () => void; active?: boolean; children?: ReactNode }) {
+  icon, name, chip, value, onClick, active, children,
+}: { icon?: PaintedName; name: ReactNode; chip?: ReactNode; value?: ReactNode; onClick?: () => void; active?: boolean; children?: ReactNode }) {
   const Tag = onClick ? 'button' : 'div';
   return (
     <Tag
@@ -48,6 +49,7 @@ export function Row({
         onClick ? 'cursor-pointer hover:bg-th-header' : ''
       } ${active ? 'bg-th-header' : ''}`}
     >
+      {icon && <Painted name={icon} size={20} />}
       <span className="min-w-[7rem] flex-1 truncate">{name}</span>
       {chip}
       {value !== undefined && <span className="shrink-0 text-right font-semibold">{value}</span>}
@@ -70,13 +72,15 @@ const btnKind: Record<BtnKind, string> = {
 };
 /** primary = brass (one on a card), secondary = quiet, danger = red tint. */
 export function Button({
-  kind = 'secondary', className = '', ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: BtnKind }) {
+  kind = 'secondary', icon, className = '', children, ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: BtnKind; /** Its picture, before the words. */ icon?: PaintedName }) {
   return (
     <button
-      className={`min-h-8 select-none rounded-th px-3 py-1 text-th-row font-semibold transition duration-th ease-expo-out active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100 ${btnKind[kind]} ${className}`}
+      className={`min-h-8 select-none rounded-th px-3 py-1 text-th-row font-semibold transition duration-th ease-expo-out active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100 ${btnKind[kind]} ${icon ? 'inline-flex items-center justify-center gap-2' : ''} ${className}`}
       {...rest}
-    />
+    >
+      {icon && <Painted name={icon} size={20} />}{children}
+    </button>
   );
 }
 

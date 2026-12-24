@@ -1,5 +1,6 @@
 /** Missile stocks, cyber attack and sea mines on the Army drawer: every button shows its price, odds or stock, and asks before it spends
  *  (store/warfare, config/warfare). */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
@@ -16,6 +17,7 @@ import { CYBER, SEA_MINES } from '@/config/warfare';
 import { tell } from '@/features/units/orderMove';
 
 
+const ROUND_ICON: Record<MissileId | 'interceptor', PaintedName> = { SRBM: 'missile', MRBM: 'missile', IRBM: 'missile', CRUISE: 'cruise', ANTI_SHIP: 'ship', FAST_CRUISE: 'cruise', GLIDER: 'glider', interceptor: 'airdef' };
 export function Weapons({ me }: { me: string }) {
   useWarfare((s) => s.stocks);
   useWarfare((s) => s.cyberAt);
@@ -44,13 +46,13 @@ export function Weapons({ me }: { me: string }) {
     <div className="space-y-2 text-th-row" data-testid="weapons">
       {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => (
         <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile plant`}>
-          <div className="flex justify-between gap-2"><span>{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
+          <div className="flex items-center gap-2"><Painted name={ROUND_ICON[k]} size={24} /><span className="flex-1">{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
           <Bar value={Math.min(1, cur[k] / Math.max(1, max[k], cur[k]))} color="var(--th-action)" height={3} />
         </div>
       ))}
       <div className="border-t border-th-hair pt-2">
         <div className="flex items-center justify-between gap-2">
-          <span>Cyber attack <span className="text-th-muted">{known ? `· works ${Math.round(CYBER.odds * 100)}% of the time` : '· needs research: Cyber warfare'}</span></span>
+          <Painted name="hacking" size={24} /><span className="flex-1">Cyber attack <span className="text-th-muted">{known ? `· works ${Math.round(CYBER.odds * 100)}% of the time` : '· needs research: Cyber warfare'}</span></span>
           <Button disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${turnWord(wait)} more to rebuild` : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? turnWord(wait) : 'Choose target'}</Button>
         </div>
         {target !== null && (
@@ -63,9 +65,9 @@ export function Weapons({ me }: { me: string }) {
           </div>
         )}
       </div>
-      <div className="border-t border-th-hair pt-2 text-th-label text-th-muted">
+      <div className="flex items-start gap-2 border-t border-th-hair pt-2 text-th-label text-th-muted"><Painted name="mines" size={24} /><span>
         Sea mines: {fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''} of ours` : 'none laid'}. A submarine, frigate or destroyer at sea lays one from its own card; an enemy ship inside loses {Math.round((1 - (1 - SEA_MINES.damage) ** 7) * 100)}% of its strength each turn it stays.
-      </div>
+      </span></div>
       {msg && <p role="status" className="text-th-label">{msg}</p>}
     </div>
   );

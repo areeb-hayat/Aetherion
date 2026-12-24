@@ -1,5 +1,7 @@
 /** The whole vocabulary of the effects (docs/UI_SPEC_EFFECTS.md): thin line,
- *  ring, small spark, one square marker, one flat label. Screen pixels. */
+ *  ring, small spark, one square marker with a painted icon in it. Screen pixels. */
+import { ART, type PaintedName } from '@/ui/icons/art';
+
 export type Pt = [number, number];
 export const INK = '#1c1917';
 export const PAPER = '#f4ecd8';
@@ -43,34 +45,13 @@ export function Spark({ x, y, p }: { x: number; y: number; p: number }) {
   return <polygon points={pts.join(' ')} fill={RED} stroke={INK} strokeWidth={1.5} strokeLinejoin="miter" />;
 }
 
-export const GLYPH = {
-  ground: 'M-6-6L6 6M6-6L-6 6M-7 3L-3 7M7 3L3 7',
-  air: 'M0-8L2-2L8 2V4L2 2L1 6L3 8H-3L-1 6L-2 2L-8 4V2L-2-2Z',
-  missile: 'M0-8Q4-4 3 4H-3Q-4-4 0-8ZM-3 1L-6 7L-3 5M3 1L6 7L3 5',
-  nuclear: 'M0 0L-7-4A8 8 0 0 1-1-8ZM0 0L7-4A8 8 0 0 0 1-8ZM0 0L-4 7A8 8 0 0 0 4 7Z',
-  artillery: 'M-7 6H7M-4 6A4 4 0 0 1 4 6M0 2L6-6',
-  naval: 'M0-7V7M-4-4H4M-7 2Q-5 7 0 7Q5 7 7 2',
-  drone: 'M0-7L7 0L0 7L-7 0ZM0-2V2',
-  terror: 'M0-7V1M0 5.5V6',
-  unrest: 'M0-8L5-1L2-1L6 5L0 8L-6 5L-2-1L-5-1Z',
-  coup: 'M-6 7V-7M-6-7H6L2-3L6 1H-6',
-} as const;
-const FILLED = new Set(['air', 'missile', 'nuclear']);
-
-export function Marker({ x, y, kind, fill, text }: { x: number; y: number; kind: keyof typeof GLYPH; fill: string; text?: string }) {
-  const w = text ? text.length * 7.4 + 14 : 0;
+/** The square marker: what is happening here, as one of the game's painted icons. */
+export function Marker({ x, y, icon, fill }: { x: number; y: number; icon: PaintedName; fill: string }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect x={-11} y={-11} width={26} height={26} fill={INK} />
-      <rect x={-13} y={-13} width={26} height={26} fill={fill} stroke={INK} strokeWidth={2} />
-      <path d={GLYPH[kind]} fill={FILLED.has(kind) ? INK : 'none'} stroke={INK} strokeWidth={kind === 'terror' ? 3 : 1.8} strokeLinecap="square" strokeLinejoin="miter" />
-      {text && (
-        <g transform={`translate(${-w / 2} 20)`}>
-          <rect x={2} y={2} width={w} height={19} fill={INK} />
-          <rect width={w} height={19} fill={PAPER} stroke={INK} strokeWidth={2} />
-          <text x={w / 2} y={13.5} textAnchor="middle" fontSize={11} fontWeight={800} letterSpacing="0.05em" fill={INK}>{text}</text>
-        </g>
-      )}
+    <g data-fx={icon} transform={`translate(${x} ${y})`}>
+      <rect x={-13} y={-13} width={30} height={30} fill={INK} />
+      <rect x={-15} y={-15} width={30} height={30} fill={fill} stroke={INK} strokeWidth={2} />
+      <g transform="translate(-12 -12) scale(0.75)" dangerouslySetInnerHTML={{ __html: `<g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${ART[icon]}</g>${ART[icon]}` }} />
     </g>
   );
 }

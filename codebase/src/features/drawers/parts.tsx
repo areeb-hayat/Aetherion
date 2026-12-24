@@ -1,6 +1,6 @@
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { tc } from '@/config/tokens';
 import { Bar } from '@/ui/Bar';
-import { useWorldStore } from '@/store/worldStore';
 import { money } from '@/lib/format';
 
 export const balanceColor = (v: number) => (v >= 0 ? tc.good : tc.war);
@@ -10,11 +10,12 @@ export const balanceColor = (v: number) => (v >= 0 ? tc.good : tc.war);
 /** The colour of a feeling as text: the bands' own colours are for the map, and too pale to read. */
 export const feelingTone = (opinion: number): string => (opinion >= 10 ? 'text-th-good' : opinion < -30 ? 'text-th-war' : 'text-th-ink');
 
-export function Cell({ label, value, accent, title }: { label: string; value: string; accent?: string; title?: string }) {
+export function Cell({ label, value, accent, title, icon }: { label: string; value: string; accent?: string; title?: string; icon?: PaintedName }) {
   return (
-    <div className="border-b border-th-hair py-1" title={title}>
-      <div className="text-th-label text-th-muted">{label}</div>
-      <div className="text-th-row font-semibold" style={{ color: accent ?? tc.ink }}>{value}</div>
+    <div className="flex items-center gap-2 border-b border-th-hair py-1" title={title}>
+      {icon && <Painted name={icon} size={24} />}
+      <div className="min-w-0"><div className="text-th-label text-th-muted">{label}</div>
+      <div className="text-th-row font-semibold" style={{ color: accent ?? tc.ink }}>{value}</div></div>
     </div>
   );
 }
@@ -43,8 +44,3 @@ export function SectionTitle({ children, right }: { children: React.ReactNode; r
 
 /* ---- tabs ---------------------------------------------------------------- */
 
-/** A coalition of a hundred is a count, not a sentence. */
-export function namesOf(ids: string[]): string {
-  const name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
-  return ids.length <= 6 ? ids.map(name).join(', ') : `${ids.slice(0, 4).map(name).join(', ')} and ${ids.length - 4} more`;
-}

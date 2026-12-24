@@ -11,6 +11,7 @@
  *  opinion decays toward baseline over time, and the action set is rich in
  *  pressure short of war (sanctions, embargo, severing ties). See sim/diplomacy.
  */
+import type { PaintedName } from '@/ui/icons/Painted';
 import { color } from '@/config/tokens';
 import blocsJson from './blocs.json';
 import { VERBS } from './diplomacyDictionary';
@@ -62,21 +63,23 @@ export const givesPassage = (list: readonly TreatyType[]): boolean => list.inclu
 export type SanctionType = 'SANCTIONS' | 'EMBARGO';
 
 export const TREATY_LABEL: Record<TreatyType, string> = {
-  NAP: 'Non-Aggression Pact',
-  TRADE: 'Trade Agreement',
+  NAP: 'Non-aggression pact',
+  TRADE: 'Trade agreement',
   ALLIANCE: 'Alliance',
-  DEFENCE: 'Defence Pact',
-  TRANSIT: 'Right of Passage',
+  DEFENCE: 'Defence pact',
+  TRANSIT: 'Right of passage',
   VASSAL: 'Vassalage',
 };
 export const SANCTION_LABEL: Record<SanctionType, string> = {
   SANCTIONS: 'Sanctions',
-  EMBARGO: 'Trade Embargo',
+  EMBARGO: 'Trade embargo',
 };
 
 /* ---- Action catalog ------------------------------------------------------ */
 
 export type ActionKind = 'positive' | 'negative' | 'aggressive';
+/** Where an act stands on a country's card: what warms them, what leans on them, what threatens or strikes them. War is only ever under force. */
+export type ActGroup = 'friendly' | 'pressure' | 'force';
 
 export interface ActionRequire {
   minOpinion?: number; // your current opinion of them must be ≥ this
@@ -108,7 +111,8 @@ export interface ActionEffect {
 export interface ActionDef {
   id: string;
   label: string;
-  icon: string;
+  icon: PaintedName;
+  group: ActGroup;
   kind: ActionKind;
   blurb: string;
   /** Treasury cost as a fraction of your yearly government revenue (0 = free). */
@@ -133,8 +137,8 @@ export const DONE_TO_US: Record<string, string> = {
 const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   {
     id: 'improve',
-    label: 'Improve Relations',
-    icon: '⇧',
+    label: 'Improve relations',
+    icon: 'warm', group: 'friendly',
     kind: 'positive',
     blurb: 'A little goodwill, and it can be done again.',
     requires: { notSevered: true },
@@ -142,8 +146,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'envoy',
-    label: 'Send Envoy',
-    icon: '✉',
+    label: 'Send an envoy',
+    icon: 'envoy', group: 'friendly',
     kind: 'positive',
     blurb: 'A minister goes in person: more goodwill, at a higher price.',
     requires: { notSevered: true },
@@ -151,8 +155,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'trade_agreement',
-    label: 'Offer Trade Agreement',
-    icon: '⚓',
+    label: 'Offer a trade agreement',
+    icon: 'trade', group: 'friendly',
     kind: 'positive',
     blurb: 'No duties either way while it runs, more trade and warmer ties.',
     requires: { minOpinion: 0, noTreaty: 'TRADE', noSanction: 'EMBARGO', notSevered: true },
@@ -160,8 +164,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'non_aggression',
-    label: 'Non-Aggression Pact',
-    icon: '🕊',
+    label: 'Offer a non-aggression pact',
+    icon: 'pledge', group: 'friendly',
     kind: 'positive',
     blurb: 'Both promise not to attack.',
     requires: { minOpinion: -20, noTreaty: 'NAP', notSevered: true },
@@ -169,8 +173,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'alliance',
-    label: 'Propose Alliance',
-    icon: '🤝',
+    label: 'Propose an alliance',
+    icon: 'ally', group: 'friendly',
     kind: 'positive',
     blurb: 'Each fights beside the other.',
     requires: { minOpinion: 40, noTreaty: 'ALLIANCE', notSevered: true },
@@ -178,8 +182,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'denounce',
-    label: 'Denounce',
-    icon: '📢',
+    label: 'Denounce them',
+    icon: 'denounce', group: 'pressure',
     kind: 'negative',
     blurb: 'We blame them in public. It costs nothing and sours relations.',
     requires: { notSevered: true },
@@ -187,8 +191,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'sanctions',
-    label: 'Impose Sanctions',
-    icon: '⚖',
+    label: 'Impose sanctions',
+    icon: 'sanction', group: 'pressure',
     kind: 'negative',
     blurb: 'Hurts their economy, a little of ours, and relations.',
     requires: { noSanction: 'SANCTIONS' },
@@ -196,8 +200,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'lift_sanctions',
-    label: 'Lift Sanctions',
-    icon: '⚖',
+    label: 'Lift the sanctions',
+    icon: 'sanctionOff', group: 'friendly',
     kind: 'positive',
     blurb: 'Ends our sanctions. They take it kindly.',
     requires: { sanction: 'SANCTIONS' },
@@ -205,8 +209,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'embargo',
-    label: 'Trade Embargo',
-    icon: '⛔',
+    label: 'Stop all trade',
+    icon: 'embargo', group: 'pressure',
     kind: 'negative',
     blurb: 'No trade at all. It hurts both sides.',
     requires: { noSanction: 'EMBARGO' },
@@ -214,45 +218,45 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'lift_embargo',
-    label: 'Lift Embargo',
-    icon: '⛔',
+    label: 'Trade with them again',
+    icon: 'embargoOff', group: 'friendly',
     kind: 'positive',
     blurb: 'Reopen trade.',
     requires: { sanction: 'EMBARGO' },
     effect: { removeSanction: 'EMBARGO' },
   },
   {
-    id: 'export_controls', label: 'Stop Arms and Technology Sales', icon: '⛭', kind: 'negative', blurb: 'We sell them no weapons, no parts and no technology. Ordinary trade goes on.',
+    id: 'export_controls', label: 'Stop arms sales', icon: 'armsStop', group: 'pressure', kind: 'negative', blurb: 'We sell them no weapons, no parts and no technology. Ordinary trade goes on.',
     requires: {}, effect: {},
   },
   {
-    id: 'lift_controls', label: 'Allow Arms and Technology Sales', icon: '⛭', kind: 'positive', blurb: 'They may buy weapons and technology from us again.',
+    id: 'lift_controls', label: 'Allow arms sales', icon: 'armsAllow', group: 'friendly', kind: 'positive', blurb: 'They may buy weapons and technology from us again.',
     requires: {}, effect: {},
   },
   {
-    id: 'close_border', label: 'Close the Border', icon: '⊟', kind: 'negative', blurb: 'Nothing and nobody crosses. What can go by sea still does, at a price.',
+    id: 'close_border', label: 'Close the border', icon: 'borderShut', group: 'pressure', kind: 'negative', blurb: 'Nothing and nobody crosses. What can go by sea still does, at a price.',
     requires: {}, effect: {},
   },
   {
-    id: 'open_border', label: 'Open the Border', icon: '⊞', kind: 'positive', blurb: 'Goods and people cross again.',
+    id: 'open_border', label: 'Open the border', icon: 'borderOpen', group: 'friendly', kind: 'positive', blurb: 'Goods and people cross again.',
     requires: {}, effect: {},
   },
   {
-    id: 'close_sky', label: 'Close Our Sky', icon: '⊟', kind: 'negative', blurb: 'Their aircraft may not cross our country. The land border stays as it is.',
+    id: 'close_sky', label: 'Close our sky', icon: 'skyShut', group: 'pressure', kind: 'negative', blurb: 'Their aircraft may not cross our country. The land border stays as it is.',
     requires: {}, effect: {},
   },
   {
-    id: 'open_sky', label: 'Open Our Sky', icon: '⊞', kind: 'positive', blurb: 'Their aircraft may cross our country again.',
+    id: 'open_sky', label: 'Open our sky', icon: 'skyOpen', group: 'friendly', kind: 'positive', blurb: 'Their aircraft may cross our country again.',
     requires: {}, effect: {},
   },
   {
-    id: 'press_smugglers', label: 'Press Them to Stop Smugglers', icon: '⊘', kind: 'negative', blurb: 'We demand that they stop letting goods through to those we sanction or blockade. They do it if they like or fear us more.',
+    id: 'press_smugglers', label: 'Stop their smugglers', icon: 'smugglers', group: 'pressure', kind: 'negative', blurb: 'We demand that they stop letting goods through to those we sanction or blockade. They do it if they like or fear us more.',
     requires: { notSevered: true }, effect: {},
   },
   {
     id: 'sever_ties',
-    label: 'Sever Ties',
-    icon: '✂',
+    label: 'Break off relations',
+    icon: 'tiesCut', group: 'pressure',
     kind: 'negative',
     blurb: 'We close our embassy. Nothing can be agreed until ties are restored.',
     requires: { notSevered: true },
@@ -260,8 +264,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'rebuild_ties',
-    label: 'Rebuild Ties',
-    icon: '🔗',
+    label: 'Restore relations',
+    icon: 'tiesBack', group: 'friendly',
     kind: 'positive',
     blurb: 'Our embassy opens again.',
     requires: { severed: true },
@@ -269,8 +273,8 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
   },
   {
     id: 'declare_war',
-    label: 'Declare War',
-    icon: '⚔',
+    label: 'Declare war',
+    icon: 'war', group: 'force',
     kind: 'aggressive',
     blurb: 'We go to war. A good reason costs little standing, a bad one a great deal.',
     requires: { casusBelli: true },
@@ -284,66 +288,66 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
     // (diplomacyStore `unprovokedBleed`), and one on a state sworn to it is a betrayal
     // the victim never forgets (Ch.22).
     id: 'attack',
-    label: 'Attack Without Declaration',
-    icon: '✕',
+    label: 'Attack without a warning',
+    icon: 'ambush', group: 'force',
     kind: 'aggressive',
     blurb: 'Cross the border. No grounds needed, no treaty stops us, and the world likes us less every week of it.',
     effect: { war: true, undeclared: true },
   },
   {
-    id: 'gift', label: 'Send a Gift', icon: '❖', kind: 'positive', blurb: 'Goods, grants or a loan written off. Warm at once, and worth half if it is repeated too soon.',
+    id: 'gift', label: 'Send a gift', icon: 'gift', group: 'friendly', kind: 'positive', blurb: 'Goods, grants or a loan written off. Warm at once, and worth half if it is repeated too soon.',
     requires: { notSevered: true }, effect: {},
   },
   {
-    id: 'crisis_aid', label: 'Send Crisis Aid', icon: '✚', kind: 'positive', blurb: 'Food, money and medicine for a country in trouble. Remembered longer than a gift.',
+    id: 'crisis_aid', label: 'Send crisis aid', icon: 'aid', group: 'friendly', kind: 'positive', blurb: 'Food, money and medicine for a country in trouble. Remembered longer than a gift.',
     requires: { notSevered: true }, effect: {},
   },
   {
-    id: 'exchange', label: 'Cultural Exchange', icon: '♪', kind: 'positive', blurb: 'Students, artists and teams go both ways. Small warmth, and they fear us less.',
+    id: 'exchange', label: 'Cultural exchange', icon: 'exchange', group: 'friendly', kind: 'positive', blurb: 'Students, artists and teams go both ways. Small warmth, and they fear us less.',
     requires: { notSevered: true }, effect: {},
   },
   {
-    id: 'summit', label: 'Hold a Summit', icon: '⌂', kind: 'positive', blurb: 'The two leaders meet. Regard, trust and prestige together; how it goes depends on who they are.',
+    id: 'summit', label: 'Hold a summit', icon: 'summit', group: 'friendly', kind: 'positive', blurb: 'The two leaders meet. Regard, trust and prestige together; how it goes depends on who they are.',
     requires: { minOpinion: -30, notSevered: true }, effect: {},
   },
   {
-    id: 'share_intel', label: 'Share Intelligence', icon: '◉', kind: 'positive', blurb: 'We tell them what our services know. Little warmth, much trust.',
+    id: 'share_intel', label: 'Share intelligence', icon: 'shareIntel', group: 'friendly', kind: 'positive', blurb: 'We tell them what our services know. Little warmth, much trust.',
     requires: { minOpinion: 10, notSevered: true }, effect: {},
   },
   {
-    id: 'recognise', label: 'Recognise Their Breakaways', icon: '⚑', kind: 'negative', blurb: 'We say the land that broke away from them is free. They will not forgive it quickly, and its cause becomes ours: a reason for war we did not have.',
+    id: 'recognise', label: 'Recognise their breakaways', icon: 'recognise', group: 'pressure', kind: 'negative', blurb: 'We say the land that broke away from them is free. They will not forgive it quickly, and its cause becomes ours: a reason for war we did not have.',
     requires: {}, effect: {},
   },
   {
-    id: 'unrecognise', label: 'Withdraw Recognition', icon: '⚑', kind: 'positive', blurb: 'We say the land that broke away is theirs after all. They warm to us, and we lose our reason to fight over it.',
+    id: 'unrecognise', label: 'Withdraw recognition', icon: 'unrecognise', group: 'friendly', kind: 'positive', blurb: 'We say the land that broke away is theirs after all. They warm to us, and we lose our reason to fight over it.',
     requires: {}, effect: {},
   },
   {
-    id: 'request_help', label: 'Ask for Help', icon: '☂', kind: 'positive', blurb: 'We ask a friend for money. They give what they can spare, and the world sees that we asked.',
+    id: 'request_help', label: 'Ask for help', icon: 'askHelp', group: 'friendly', kind: 'positive', blurb: 'We ask a friend for money. They give what they can spare, and the world sees that we asked.',
     requires: { minOpinion: 0, notSevered: true }, effect: {},
   },
   {
-    id: 'defence_pact', label: 'Offer Defence Pact', icon: '⛊', kind: 'positive', blurb: 'If either is attacked, the other joins the war. It does not cover wars either one starts.',
+    id: 'defence_pact', label: 'Offer a defence pact', icon: 'pact', group: 'friendly', kind: 'positive', blurb: 'If either is attacked, the other joins the war. It does not cover wars either one starts.',
     requires: { minOpinion: 20, noTreaty: 'DEFENCE', notSevered: true }, effect: { addTreaty: 'DEFENCE' },
   },
   {
-    id: 'transit', label: 'Ask for Passage', icon: '⇄', kind: 'positive', blurb: 'Armies and aircraft of each may cross the other’s land and sky.',
+    id: 'transit', label: 'Ask for passage', icon: 'passage', group: 'friendly', kind: 'positive', blurb: 'Armies and aircraft of each may cross the other’s land and sky.',
     requires: { minOpinion: 0, noTreaty: 'TRANSIT', notSevered: true }, effect: { addTreaty: 'TRANSIT' },
   },
   {
-    id: 'asylum', label: 'Offer Asylum', icon: '⌂', kind: 'negative', blurb: 'We take in those who flee them, their leaders too. The world respects it. They do not, and may call it a reason for war.',
+    id: 'asylum', label: 'Offer asylum', icon: 'asylum', group: 'pressure', kind: 'negative', blurb: 'We take in those who flee them, their leaders too. The world respects it. They do not, and may call it a reason for war.',
     requires: {}, effect: {},
   },
   {
-    id: 'extradite', label: 'Hand Back Those Who Fled', icon: '⇤', kind: 'positive', blurb: 'We send them home to face their government. It is grateful; the world thinks less of us.',
+    id: 'extradite', label: 'Hand back those who fled', icon: 'cuffs', group: 'friendly', kind: 'positive', blurb: 'We send them home to face their government. It is grateful; the world thinks less of us.',
     requires: { notSevered: true }, effect: {},
   },
   {
-    id: 'expel_diplomats', label: 'Expel Diplomats', icon: '⏏', kind: 'negative', blurb: 'Send their people home. Their spies here lose their cover, and ours there lose theirs.',
+    id: 'expel_diplomats', label: 'Expel diplomats', icon: 'expel', group: 'pressure', kind: 'negative', blurb: 'Send their people home. Their spies here lose their cover, and ours there lose theirs.',
     requires: { notSevered: true }, effect: {},
   },
   {
-    id: 'show_of_force', label: 'Show of Force', icon: '⚑', kind: 'negative', blurb: 'Exercises on their doorstep, ships off their coast. They fear us more and like us less.',
+    id: 'show_of_force', label: 'Show of force', icon: 'showForce', group: 'force', kind: 'negative', blurb: 'Exercises on their doorstep, ships off their coast. They fear us more and like us less.',
     effect: {},
   },
 ];

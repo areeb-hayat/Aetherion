@@ -95,7 +95,16 @@ export function speedInto(type: UnitType, from: number, to: number, built?: Buil
 export const zonesBetween = (a: number, b: number): number => distanceKm(a, b) / ((zoneWidth(a) + zoneWidth(b)) / 2);
 
 /** The width of one zone of a province, km: a province is cut into zoneCountFor(area) zones of about equal size (spec 16). */
+const widths = new Map<number, number>();
+let widthsFor: unknown = null;
 const zoneWidth = (pid: number): number => {
+  const map = useWorldStore.getState().provinceCount;
+  if (map !== widthsFor) { widthsFor = map; widths.clear(); }
+  let w = widths.get(pid);
+  if (w === undefined) widths.set(pid, (w = widthOf(pid)));
+  return w;
+};
+const widthOf = (pid: number): number => {
   const a = (useWorldStore.getState().provinces.get(pid)?.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
   return a > 0 ? Math.sqrt(a / zoneCountFor(a)) : 40;
 };
@@ -114,8 +123,8 @@ export function legHours(type: UnitType, from: number, to: number, built?: Built
   if (lift > (MARCH_KM_PER_DAY[type] ?? 0)) return (distanceKm(from, to) / (lift * linkSpeed(from, to))) * 24;
   const zones = distanceKm(from, to) / ((zoneWidth(from) + zoneWidth(to)) / 2);
   const t = groundOf(to).terrain;
-  const roads = (roadTier(from, built) + roadTier(to, built)) / 2;
-  const perTurn = (speed / (t ? hopCost({ terrain: t }) : 1)) * crossingSpeed(from, to, roadTier(from, built), roadTier(to, built)) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
+  const here = roadTier(from, built), there = roadTier(to, built), roads = (here + there) / 2;
+  const perTurn = (speed / (t ? hopCost({ terrain: t }) : 1)) * crossingSpeed(from, to, here, there) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
   return Number.isFinite(zones) ? (zones / perTurn) * TURN_HOURS : Infinity;
 }
 
@@ -210,7 +219,10 @@ export function findRoute(
   // roads (sealift's repeated searches expanded ~2x the nodes). Restore the
   // widening (`1 + LINKS[2].speed`) if exact routes ever matter more than the frame.
   if (vmax <= 0) return null;
-  const h = (pid: number) => (distanceKm(pid, to) / vmax) * 24;
+  // whether a province lets it by, and how far it is from the end, are asked once each, however many ways lead there
+  const lets = new Map<number, boolean>(), far = new Map<number, number>();
+  const enters = (pid: number): boolean => { let v = lets.get(pid); if (v === undefined) lets.set(pid, (v = allowed(pid))); return v; };
+  const h = (pid: number): number => { let v = far.get(pid); if (v === undefined) far.set(pid, (v = (distanceKm(pid, to) / vmax) * 24)); return v; };
   const g = new Map<number, number>([[from, 0]]);
   const prev = new Map<number, number>();
   const closed = new Set<number>();
@@ -226,7 +238,7 @@ export function findRoute(
     if (++expanded > maxExpanded) return null;
     const gc = g.get(cur)!;
     for (const nb of neighbours(cur)) {
-      if (closed.has(nb) || !allowed(nb)) continue;
+      if (closed.has(nb) || !enters(nb)) continue;
       const t = gc + legHours(type, cur, nb, built, model);
       if (t < (g.get(nb) ?? Infinity)) {
         g.set(nb, t);

@@ -222,6 +222,8 @@ interface DiplomacyState {
   /** Terms both sides signed at the table go to be ratified; the guns stop meanwhile. */
   tableAgreed: (pairKey: string, agreed: Agreed, now: number) => boolean;
   applyDelta: (a: string, b: string, v: number) => void;
+  /** The same for many countries at once: what they all think of `b` moves by `v`, written once. */
+  applyDeltas: (who: readonly string[], b: string, v: number) => void;
   /** The WORLD reacts to an outrage: every other sovereign's opinion of
    *  `target` shifts by `amount` (sparse deltas — they cool via decayBatch). */
   worldReaction: (target: string, amount: number) => void;
@@ -1170,7 +1172,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (req.severed && !mods.severed) return { ...none, ...base, reason: 'Ties are not severed' };
         if (req.notSevered && mods.severed) return { ...none, ...base, reason: 'We broke off relations: rebuild them first' };
         if (req.treaty && !mods.treaties.includes(req.treaty))
-          return { ...none, ...base, reason: `Requires ${TREATY_LABEL[req.treaty]}` };
+          return { ...none, ...base, reason: `It needs a ${TREATY_LABEL[req.treaty].toLowerCase()} first` };
         if (req.noTreaty && mods.treaties.includes(req.noTreaty))
           return { ...none, ...base, reason: `${TREATY_LABEL[req.noTreaty]} already in force` };
         if (req.sanction && !(s.sanctions[dk] ?? []).includes(req.sanction))
@@ -1380,6 +1382,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
 
       applyDelta: (a, b, v) =>
         set((s) => ({ deltas: { ...s.deltas, [dirKey(a, b)]: (s.deltas[dirKey(a, b)] ?? 0) + v }, rev: s.rev + 1 })),
+      applyDeltas: (who, b, v) => {
+        if (who.length) set((s) => { const deltas = { ...s.deltas }; for (const a of who) deltas[dirKey(a, b)] = (deltas[dirKey(a, b)] ?? 0) + v; return { deltas, rev: s.rev + who.length }; });
+      },
 
       worldReaction: (target, amount) =>
         set((s) => {

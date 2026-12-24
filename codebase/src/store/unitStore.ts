@@ -111,7 +111,8 @@ import { ZONE_QUIET_CAP } from '@/config/combatDictionary';
 import { findRoute, legHours, seasonLeg, distanceKm, type Route } from '@/sim/movement';
 import { effectiveSpeed } from '@/sim/zoneMove';
 import { isShutIn } from '@/sim/siegeChannel';
-import { leaseAt, leasesAt } from '@/sim/leaseChannel';
+import { leaseAt, leaseRev, leasesAt } from '@/sim/leaseChannel';
+import { orgPacts } from '@/sim/orgChannel';
 import { BASES } from '@/config/overseas';
 import { capitalProvinceOf } from '@/sim/territory';
 import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
@@ -522,10 +523,19 @@ const noRoute = new Map<string, Set<number>[]>();
  *  from the allies' reinforcement was 10 s of a game-day (slice 12 soak). */
 const cappedOut = new Set<string>();
 let noRouteEpoch: unknown[] = [];
-function routeImpossible(nation: string, from: number, dest: number): boolean {
-  const d = useDiplomacyStore.getState();
+/** Who fights whom, and whose treaties let soldiers through, as words. The records themselves are new objects every day of a war (weariness, fronts):
+ *  kept by those, the memory of no way through was wiped daily, and every search that finds nothing was made again each day of a big war. */
+let said: { wars: unknown; treaties: unknown; wars2: string; passage: string } = { wars: null, treaties: null, wars2: '', passage: '' };
+function crossings(): string[] {
+  const { wars, treaties } = useDiplomacyStore.getState();
+  if (said.wars !== wars) said = { ...said, wars, wars2: Object.values(wars).map((w) => `${w.attacker}>${w.defender}:${w.attackerAllies.join()}/${w.defenderAllies.join()}`).join(';') };
+  if (said.treaties !== treaties) said = { ...said, treaties, passage: Object.entries(treaties).filter(([, l]) => givesPassage(l)).map(([k]) => k).sort().join() };
+  return [said.wars2, said.passage];
+}
+/** Is it known already that no way leads there? */
+export function routeImpossible(nation: string, from: number, dest: number): boolean {
   const w = useWorldStore.getState();
-  const epoch = [useUnitStore.getState().control, d.wars, d.treaties, w.provinceCount, w.sovereigntyRev];
+  const epoch = [useUnitStore.getState().control, ...crossings(), w.provinceCount, w.sovereigntyRev, leaseRev(), orgPacts(), statecraft().demilNow()];
   if (epoch.some((x, i) => x !== noRouteEpoch[i])) {
     noRoute.clear();
     cappedOut.clear();
@@ -542,6 +552,9 @@ const rememberImpossible = (nation: string, region: Set<number>) => {
   list.push(region);
   noRoute.set(nation, list);
 };
+/** For the checks: what is remembered as impossible, and whether a search made now finds a way after all. */
+export const routesHeld = (): { nation: string; region: ReadonlySet<number> }[] => { routeImpossible('', 0, 0); return [...noRoute].flatMap(([nation, l]) => l.map((region) => ({ nation, region }))); };
+export const wayNow = (nation: string, type: UnitType, from: number, dest: number): boolean => !!findRoute(type, from, dest, marchable(nation), builtRoads(nation));
 export const resetRouteMemo = () => {
   routed.day = -1;
   noRoute.clear();
@@ -579,6 +592,14 @@ export const registerBattleProbe = (f: (pid: number) => number): void => { battl
 export function zoneCap(pid: number): number {
   return battleCap(pid) || LAND_STACK_CAP;
 }
+/** One unit by its id. The first question about a list walks it; the next about the same list finds a table ready (an army sent to the front asks for every brigade it has). */
+let byId: { units: readonly Unit[]; table: Map<string, Unit> | null } = { units: [], table: null };
+export function unitById(units: readonly Unit[], id: string): Unit | undefined {
+  if (byId.units !== units) { byId = { units, table: null }; return units.find((x) => x.id === id); }
+  if (!byId.table) { byId.table = new Map(); for (const u of units) if (!byId.table.has(u.id)) byId.table.set(u.id, u); }
+  return byId.table.get(id);
+}
+
 export function stackFull(units: readonly Unit[], nation: string, dest: number, except: string): boolean {
   let n = 0;
   for (const x of units) {
@@ -798,7 +819,7 @@ export const useUnitStore = create<UnitState>()(
       },
 
       order: (id, dest) => {
-        const u = get().units.find((x) => x.id === id);
+        const u = unitById(get().units, id);
         if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE') || isShutIn(id)) return false;
         if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return false;
         // The player's brigade must be told to stand up; the AI's simply does.

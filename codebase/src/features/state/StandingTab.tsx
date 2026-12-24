@@ -2,7 +2,8 @@
 import { countriesFor } from '@/store/orgStore';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
-import { Chip, Meter, Row, Section as Fold } from '@/ui/kit';
+import { FlagRow } from '@/ui/Country';
+import { Button, Chip, Meter, Row, Section as Fold } from '@/ui/kit';
 import { Dial } from '@/ui/kit/pictures';
 import { promise, payAid } from '@/store/pledges';
 import { reputationOf, useReputation } from '@/store/reputation';
@@ -45,13 +46,13 @@ export function StandingTab({ nation }: { nation: string }) {
       </Section>
       <Section title={`The world sees us as ${rep.word}`}>
         <Dial value={50 + rep.global / 2} says={rep.word} />
-        {rep.trustedBy.length > 0 && <p className="text-th-label">Trusted by: {rep.trustedBy.map((t) => t.name).join(', ')}</p>}
-        {rep.distrustedBy.length > 0 && <p className="text-th-label">Distrusted by: {rep.distrustedBy.map((t) => t.name).join(', ')}</p>}
+        {rep.trustedBy.length > 0 && <Row icon="warm" name="Trusted by" value={<FlagRow ids={rep.trustedBy.map((t) => t.nation)} most={8} />} />}
+        {rep.distrustedBy.length > 0 && <Row icon="tiesCut" name="Distrusted by" value={<FlagRow ids={rep.distrustedBy.map((t) => t.nation)} most={8} />} />}
         <Fold id="standing.promises" title="Promises" summary={rep.promises.filter((p) => p.state === 'pending').length || 'none'}>
         {rep.promises.filter((p) => p.state === 'pending').map((p) => (
           <p key={p.id} className="text-th-label">
             Promised: {p.text}
-            {p.kind === 'aid' && p.by === nation && <button className="ml-1 underline" onClick={() => setSaid(payAid(p.id).reason ?? '')}>pay now</button>}
+            {p.kind === 'aid' && p.by === nation && <Button icon="pay" className="ml-1" onClick={() => setSaid(payAid(p.id).reason ?? '')}>Pay now</Button>}
           </p>
         ))}
         <p className="flex flex-wrap items-center gap-1 text-th-label">
@@ -61,7 +62,7 @@ export function StandingTab({ nation }: { nation: string }) {
             {countriesFor(nation).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
           </select>
           {to && (['peace', 'defend', 'aid'] as const).map((k) => (
-            <button key={k} className="underline" onClick={() => setSaid(promise(k, to).reason ?? '')}>{k === 'peace' ? 'no war' : k === 'defend' ? 'defence' : 'money'}</button>
+            <Button key={k} icon={k === 'peace' ? 'pledge' : k === 'defend' ? 'pact' : 'money'} onClick={() => setSaid(promise(k, to).reason ?? '')}>{k === 'peace' ? 'No war' : k === 'defend' ? 'Defence' : 'Money'}</Button>
           ))}
           {said && <span className="text-th-war">{said}</span>}
         </p>

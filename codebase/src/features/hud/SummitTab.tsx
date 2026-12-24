@@ -4,6 +4,8 @@
  * for the player — what stands in the way of stepping a war up a rung, in plain
  * words. Every figure comes from the sim; nothing is derived here.
  */
+import { Painted } from '@/ui/icons/Painted';
+import { Country } from '@/ui/Country';
 import { turnWord } from '@/lib/turnText';
 import { useMemo, useState } from 'react';
 import { useWwpiStore } from '@/store/wwpiStore';
@@ -98,9 +100,7 @@ export function SummitTab() {
           const pk = Object.keys(wars).find((k) => wars[k] === t.war || (wars[k].attacker === t.war.attacker && wars[k].defender === t.war.defender));
           return (
             <div key={t.war.attacker + t.war.defender} className="mb-1 flex items-center justify-between gap-1">
-              <span>
-                {name(t.war.attacker)} against {name(t.war.defender)}, {RUNG_LABEL[t.level] ?? 'a war'}
-              </span>
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2"><Country id={t.war.attacker} /><Painted name="war" size={20} title="against" /><Country id={t.war.defender} /><span className="text-th-label text-th-muted">{RUNG_LABEL[t.level] ?? 'a war'}</span></span>
               {pk && (
                 <button className={btn} onClick={() => { useOrgStore.getState().tableCeasefire(pk); setMsg('The Security Council is asked to demand a ceasefire.'); }}>
                   Call for a ceasefire

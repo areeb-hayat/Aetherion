@@ -298,6 +298,7 @@ export function demilitarised(pid: number, nation: string): boolean {
   const r = S().demil[pid];
   return !!r && r.owner === nation && r.until > now() && !D().wars[pairKey(r.owner, r.other)];
 }
+const demilNow = (): string => { let out = ''; for (const [p, r] of Object.entries(S().demil)) if (demilitarised(Number(p), r.owner)) out += `${p},`; return out; };
 const unitsOf = (n: string) => useUnitStore.getState().units.filter((u) => u.nation === n && u.strength > 0).length;
 export function limitArms(nation: string, by: string): void {
   useUnitStore.getState().ensureOrbat(nation); // an army nobody has met yet is still an army
@@ -795,7 +796,7 @@ export function offerLess(p: Proposal, chance: number): boolean | null {
 onProposal('COUNTER', (p, yes) => { const u = S().ultimatums.find((x) => x.id === p.ultimatum); if (!u) return; if (yes) gaveIn(u, p.demands!); else refused(u); });
 
 setStatecraft({
-  bend, newLeader, verbBlock, verbNote: tradeVerbNote, dutyBlock, liveGround, infamy: infamyOf, shame: addInfamy, resuming, armsLimit, demilitarised, limited, warBegan, verbDone, signed, hosted,
+  bend, newLeader, verbBlock, verbNote: tradeVerbNote, dutyBlock, liveGround, infamy: infamyOf, shame: addInfamy, resuming, armsLimit, demilitarised, demilNow, limited, warBegan, verbDone, signed, hosted,
   warBlock: (actor) => { const l = lordOf(actor); return l ? `We are a vassal: ${nm(l)} decides on war` : null; },
   coalitionBinds: (id, defender, attacker) => defender !== id && S().coalitions.some((c) => c.target === attacker && c.members.includes(id) && c.until > now()),
 });

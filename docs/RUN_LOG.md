@@ -495,3 +495,34 @@ Also mended after look 1: our own brigades vanished from the map after zooming i
 **To know before sharing**
 - The installer is not signed (see above).
 - The outlines of some countries come under an open licence (ODbL) that asks for credit and that changes to the data stay open. The credit is in the game and in `CREDITS.md`. Fine among friends; read it again before selling the game.
+
+## Slice 8, finished: pictures before words (2026-12-24)
+Asked for after the game was played once more: too many bare words were left.
+
+- **The card of another country.** 35 acts, each with its own painted icon, in three groups: friendly, pressure, force. Three that make sense today stand first. Declare war and Attack without a warning have a red frame of their own under Force, and still ask to confirm. What cannot be done is a grey picture that says why when clicked. Nothing was taken away.
+- **Sellers in the market:** a flag and a bar of what each has on sale. The round dots are gone.
+- **The war map:** SHELLING and the nine other words became icons. A test plays all ten and finds no letter.
+- **All 12 panels gone through again. Fixed:**
+  - *Country:* state, regions and world standing have icons and bars; promises are buttons; the chronicle shows a picture for each kind of news.
+  - *People:* the five laws have icons; police, spies and special laws are rising steps to click instead of 0 1 2 3.
+  - *Money:* world prices, industries and trade partners have icons, flags and bars.
+  - *Build, Stocks, Research:* were already good.
+  - *Wars:* battles, sieges and taken land are rows with a picture, a flag and a bar; allies are flags; fronts and guards have icons.
+  - *Forces:* unit kinds, doctrines, special weapons; the five strongest armies as flags and bars.
+  - *Recruit:* sixty bare base names became three kinds of base, the five with most room first.
+  - *Countries:* who fears whom, who depends on whom, treaties and sanctions as flags and bars.
+  - *Trade:* arms, deals, debts and offers show the flag; "Rearm a whole branch" is six pictures, and the sellers who refuse are grouped by reason.
+  - *Council:* flags for wars, votes and clubs, a bar for how a vote stands.
+  - *Cards of places, units, battles and spies:* an icon on every order and every heading.
+- **Kosovo and Western Sahara** now show their flags; the map data had left them out. Somaliland and Northern Cyprus have no flag file and show a plain box.
+- **New checks:** six ("pictures: 1" to "6"). One reads every panel in a war and fails if a country stands alone without its flag.
+- **The heaviest days are lighter.** The timed checks had gone red (the version before fails them too when the machine runs slower, as it did today). The limits were not touched; the work was cut:
+  - the market does again only the pairs of countries something changed for, not all of them each time a sanction moves;
+  - an army remembers where no road leads until borders, wars or treaties change, instead of searching again every day of a war;
+  - what many countries think of one is written once, not once each.
+  - Two new checks hold the first two to the truth: the kept table equals one built afresh for every pair, and every road remembered as shut is shut.
+  - The slowest twentieth of days: 66 to 56 ms.
+- **Checks:** 7,202 of 7,202 ordinary, 97 of 97 timed.
+- **Build:** new `Aetherion.exe` and `release/Aetherion-0.9.0-windows.zip` (87 MB, not published). The finished app was started with saves of its own and played eleven weeks as India: a week 1.54 s, no stop over 50 ms, 144 pictures a second.
+- **Seen, not touched:** South Sudan is in the map data twice, and the second one has no people.
+- Pictures: `docs/img/ship/look3/15` to `19`.

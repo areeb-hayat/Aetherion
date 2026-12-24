@@ -1,4 +1,5 @@
 /** What is still running from deals already made: debts both ways, orders, things being learned, answers awaited, promises. */
+import { Country } from '@/ui/Country';
 import { useState } from 'react';
 import { TECHS } from '@/config/research';
 import { modelByCode } from '@/config/models';
@@ -29,7 +30,7 @@ export function Owed() {
     <div data-testid="owed" className="flex flex-col gap-1">
       {s.lent.map((l) => (
         <div key={l.id} className="flex flex-wrap items-center gap-2 border-b border-th-hair pb-1 text-th-row">
-          <span className="min-w-0 flex-1"><b>{nameOf(l.borrower)}</b> owes us {money(l.owed)} at {(l.rate * 100).toFixed(1)}% a year{l.stopped ? ' and has stopped paying' : `, paying ${money(paymentOf(l).part + paymentOf(l).interest)} a turn`}</span>
+          <span className="min-w-0 flex-1"><b><Country id={l.borrower} /></b> owes us {money(l.owed)} at {(l.rate * 100).toFixed(1)}% a year{l.stopped ? ' and has stopped paying' : `, paying ${money(paymentOf(l).part + paymentOf(l).interest)} a turn`}</span>
           {l.stopped && <Button className="min-h-9" title="Part of it is written off, the rest is paid over longer" onClick={() => act(easeLent(l.id))}>New terms</Button>}
           <Button className="min-h-9" title={`They will think ${Math.round(thanksFor(l))} points better of us`} onClick={() => act(forgiveLent(l.id))}>Forgive</Button>
           {l.stopped && <Button kind="danger" className="min-h-9" title="Take goods, put sanctions on them, and gain a reason for war" onClick={() => act(punishLent(l.id))}>Make them pay</Button>}

@@ -188,6 +188,7 @@ import { wakeCampaign } from '@/store/wake';
 import { governChecks } from './governChecks';
 import { lateChecks } from './lateChecks';
 import { hudChecks } from './hudChecks';
+import { pictureChecks } from './pictureChecks';
 import { mapLookChecks } from './mapLookChecks';
 import { warMapChecks } from './warMapChecks';
 import { playtests } from './playtests';
@@ -8727,6 +8728,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   campaignPlays(run, ok, { freshCampaign, play: playCampaign });
   governChecks({ run, ok, freshCampaign, play: playCampaign });
   hudChecks({ run, ok, freshCampaign, play: playCampaign });
+  pictureChecks({ run, ok, freshCampaign, play: playCampaign });
   lateChecks({ run, ok, freshCampaign });
   playtests({ run, ok, freshCampaign });
   dealsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });

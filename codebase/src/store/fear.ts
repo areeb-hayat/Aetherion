@@ -15,7 +15,7 @@ import { atHome } from '@/sim/homeChannel';
 import { FEAR } from '@/config/fear';
 import { NEUTRALS } from '@/config/neutrality';
 import { setFearProvider } from '@/sim/fearChannel';
-import { baselineOpinion, pactPartnersOf, sharesAnyBloc } from '@/sim/diplomacy';
+import { baselineOpinion, pactPartnersOf, pairKey, sharesAnyBloc } from '@/sim/diplomacy';
 import { forcesOf } from '@/sim/military';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
@@ -128,8 +128,7 @@ export function fearView(a: string, b: string): FearView {
   let nuc = fb.warheads > 0 ? FEAR.nuc * Math.min(1, fb.warheads / (fa.warheads * 2 + FEAR.nucScale)) * Math.max(0.8, prox) : 0;
   if (fa.warheads > 0) nuc *= FEAR.ownNucRelief;
   if (nuc > 0.5) drivers.push({ label: fa.warheads > 0 ? 'They hold nuclear weapons, though we have our own' : 'They hold nuclear weapons and we have none', points: nuc });
-  const wars = Object.values(useDiplomacyStore.getState().wars);
-  const atWar = wars.some((w) => (w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a));
+  const atWar = !!useDiplomacyStore.getState().wars[pairKey(a, b)];
   if (atWar) drivers.push({ label: 'We are at war with them', points: FEAR.atWar });
   // The standing grudge, not the live opinion: opinion itself reads fear, and a fear that asked for it would never end.
   if (baselineOpinion(a, b) < FEAR.hostileBelow) drivers.push({ label: 'Relations are deeply hostile', points: FEAR.hostile });

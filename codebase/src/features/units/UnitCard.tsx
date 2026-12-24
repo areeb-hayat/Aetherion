@@ -123,7 +123,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {ours && <MissilePicker u={u} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
-        <Section id="unit.about" title="What it can do"><div className="space-y-2">
+        <Section id="unit.about" picture="goal" title="What it can do"><div className="space-y-2">
         {ROLE_LINE[u.type] && <p className="text-th-label text-th-muted" data-testid="unit-role">{ROLE_LINE[u.type]}</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-spec">Health {specOf(u)!.hp.toLocaleString('en-US')} · upkeep {Math.round(specOf(u)!.upkeep.money * 100)}% of its price a year</p>}
         {specOf(u) && <p className="text-th-label text-th-muted" data-testid="unit-hits">Can hit {canHitWords(u)}{reachKm(store.units, u) > 0 ? (provincesReached(u.location, reachKm(store.units, u)) ? `, in ${provincesReached(u.location, reachKm(store.units, u)).toLocaleString('en-US')} provinces from where it stands` : ', next door') : ' in the zone it stands in or beside'}.</p>}
@@ -131,7 +131,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
         {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
         </div></Section>
-        {(ours || home !== undefined || age) && <Section id="unit.care" title="Base and age" summary={age ? age.says : undefined}><div className="space-y-2">
+        {(ours || home !== undefined || age) && <Section id="unit.care" picture="base" title="Base and age" summary={age ? age.says : undefined}><div className="space-y-2">
         {home !== undefined && (
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
@@ -155,13 +155,13 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         </div></Section>}
         {ours && domain === 'land' && (
-          <Section id="unit.combat" title="Combat" icon="war">
+          <Section id="unit.combat" title="Combat" picture="war">
             <UnitWarControls u={u} />
           </Section>
         )}
-        {ours && isActive(u) && <Section id="unit.training" title="Skills and exercises"><UnitTraining key={u.id} unit={u} /></Section>}
+        {ours && isActive(u) && <Section id="unit.training" picture="p_school" title="Skills and exercises"><UnitTraining key={u.id} unit={u} /></Section>}
         {ours && (
-          <Section id="unit.command" title="Name, commander, insignia">
+          <Section id="unit.command" picture="prestige" title="Name, commander, insignia">
             <Named key={u.id} u={u} />
             <CommanderBadge unitId={u.id} />
             <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-1 text-th-row"

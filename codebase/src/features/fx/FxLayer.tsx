@@ -114,7 +114,7 @@ export function FxLayer() {
               </>
             )}
             {src && <rect x={src[0] - 5} y={src[1] - 5} width={2 * 5} height={2 * 5} fill={RED} stroke={INK} strokeWidth={2} />}
-            <Marker x={x} y={at.cy} kind={fx.type} fill={look.fill} text={small ? undefined : look.text} />
+            <Marker x={x} y={at.cy} icon={look.icon} fill={look.fill} />
           </g>
         );
       })}

@@ -1,4 +1,7 @@
 /** Treaties, demands and other people's wars (S7), inside "Where we stand". Bare on purpose (screens: S13). */
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { Country, FlagRow } from '@/ui/Country';
+import { TREATY_ICON } from '@/ui/treatyIcons';
 import { useMemo, useState } from 'react';
 import { Button } from '@/ui/kit';
 import { borderLand, breakPact, captivesOf, coalitionAgainst, demandOdds, demandProblem, demandWords, giveNotice, infamyOf, lordOf, mediateWar, pactsWith, privateDemand, releasePrisoners, sendUltimatum, useStatecraft, worldOpinionOf, worldWord } from '@/store/statecraft';
@@ -11,7 +14,7 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 
-const MONEY: [DemandId, string][] = [['TRIBUTE', 'pay an indemnity'], ['LIFT_SANCTIONS', 'lift its sanctions'], ['RETURN_LAND', 'return the land it took'], ['HALT_PROGRAMME', 'give up its nuclear programme'], ['REGIME', 'change its government'], ['VASSAL', 'become our vassal']];
+const MONEY: [DemandId, string, PaintedName][] = [['TRIBUTE', 'pay an indemnity', 'money'], ['LIFT_SANCTIONS', 'lift its sanctions', 'sanctionOff'], ['RETURN_LAND', 'return the land it took', 'map'], ['HALT_PROGRAMME', 'give up its nuclear programme', 'URANIUM'], ['REGIME', 'change its government', 'council'], ['VASSAL', 'become our vassal', 'unrecognise']];
 
 export function StatecraftSection({ us, them }: { us: string; them: string }) {
   const [picked, setPicked] = useState<DemandId[]>([]);
@@ -30,10 +33,10 @@ export function StatecraftSection({ us, them }: { us: string; them: string }) {
     <div className="mt-2 border-t border-th-hair pt-1 text-th-label">
       <p>They trust us {Math.round(trustOf(them, us))} of 100. The world finds them {worldWord(worldOpinionOf(them))} ({Math.round(worldOpinionOf(them))} of 100{infamyOf(them) >= 1 ? `, bad name ${Math.round(infamyOf(them))}` : ''}) and us {worldWord(worldOpinionOf(us))} ({Math.round(worldOpinionOf(us))}).</p>
       {lord && <p>They are a vassal of {lord === us ? 'ours' : name(lord)}.</p>}
-      {against && <p>A coalition stands against them: {against.members.map(name).join(', ')}.</p>}
+      {against && <p className="flex flex-wrap items-center gap-2">A coalition stands against them <FlagRow ids={against.members} /></p>}
       {pactsWith(them).map((p) => (
         <div key={p.type} className="mt-1">
-          <p><b>{p.label}</b>. {p.oblige} {p.runs}.</p>
+          <p className="flex items-start gap-2"><Painted name={TREATY_ICON[p.type]} size={24} /><span><b>{p.label}</b>. {p.oblige} {p.runs}.</span></p>
           <p className="text-th-muted">{p.notice}. {p.breaking}.</p>
           {p.type !== 'VASSAL' && <Button onClick={() => setSaid(giveNotice(us, them, p.type).reason ?? 'Notice given')}>Give notice</Button>} <Button kind="danger" onClick={() => setSaid(breakPact(us, them, p.type).reason ?? 'Torn up')}>Break it now</Button>
         </div>
@@ -43,7 +46,7 @@ export function StatecraftSection({ us, them }: { us: string; them: string }) {
         <select className="bg-transparent" value={how} onChange={(e) => setHow(e.target.value as 'CEDE_LAND')} aria-label="What to do with the land"><option value="CEDE_LAND">hand over</option><option value="DEMILITARISE">keep troops out of</option></select>{' '}
         {near.map((p) => <label key={p} className="mr-2 inline-flex items-center gap-1"><input type="checkbox" checked={pids.includes(p)} onChange={() => setPids((l) => (l.includes(p) ? l.filter((x) => x !== p) : [...l, p]))} />{land(p)}</label>)}
       </p>}
-      {MONEY.map(([id, label]) => <label key={id} className="mr-2 inline-flex items-center gap-1"><input type="checkbox" checked={picked.includes(id)} onChange={() => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))} />{label}</label>)}
+      <div className="grid grid-cols-3 gap-2 py-1">{MONEY.map(([id, label, icon]) => <button key={id} aria-pressed={picked.includes(id)} onClick={() => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))} className={`flex min-h-20 flex-col items-center gap-1 rounded-th px-1 py-2 text-center leading-tight ${picked.includes(id) ? 'bg-th-hair font-semibold ring-2 ring-th-action' : 'bg-th-header hover:brightness-95'}`}><Painted name={icon} size={32} />{label}</button>)}</div>
       {demands.length > 0 && (bad ? <p className="text-th-war">{bad}</p> : odds && <><p><b>{odds.says}</b> ({Math.round(odds.chance * 100)}%).</p>{odds.reasons.slice(0, 4).map((r) => <p key={r.label} className="text-th-muted">{r.points > 0 ? '+' : ''}{Math.round(r.points * 100)}: {r.label}</p>)}
         <p className="text-th-muted">If they refuse we have a fair reason for a war over this and no more. If we then do nothing for {turnWord(ULTIMATUM.act * TURN_DAYS)}, we lose {ULTIMATUM.bluff.prestige} prestige and nobody will believe our next threat.</p></>)}
       {sent ? <p>{sent.state === 'refused' ? 'They refused our ultimatum.' : 'Our ultimatum is with them.'} It asks them to {sent.demands.map(demandWords).join('; ')}.</p> : (
@@ -54,7 +57,7 @@ export function StatecraftSection({ us, them }: { us: string; them: string }) {
         </p>
       )}
       {captivesOf(us, them) > 0 && <Button onClick={() => setSaid(releasePrisoners(them).reason ?? 'Sent home')}>Send their {captivesOf(us, them).toLocaleString('en-US')} prisoners home</Button>}
-      {theirWars.map(([k, w]) => <p key={k}>{name(w.attacker)} is at war with {name(w.defender)}. <Button onClick={() => setSaid(mediateWar(k).reason ?? 'They will talk')}>Offer to host talks</Button></p>)}
+      {theirWars.map(([k, w]) => <p key={k} className="flex flex-wrap items-center gap-2 py-1"><Country id={w.attacker} /><Painted name="war" size={20} title="at war with" /><Country id={w.defender} /><Button icon="talk" onClick={() => setSaid(mediateWar(k).reason ?? 'They will talk')}>Offer to host talks</Button></p>)}
       {said && <p className="font-semibold">{said}</p>}
     </div>
   );
