@@ -15,7 +15,7 @@ export function open(root: HTMLElement) {
   root.innerHTML = ''; document.title = 'Daisy Doctrine: living map, sample'; const canvas = document.createElement('canvas'); Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', display: 'block', touchAction: 'none', cursor: 'grab' }); root.append(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: ask.has('still') }), stage = new Stage(renderer);
   const fit = () => { const k = Math.min(2, window.devicePixelRatio || 1); stage.size(Math.round(innerWidth * k), Math.round(innerHeight * k)); }; fit(); addEventListener('resize', fit);
-  let balance = (ask.get('b') as BalanceId) in BALANCES ? (ask.get('b') as BalanceId) : 'B', light: LightId = ask.get('light') === 'night' ? 'night' : 'day', t = num('t', 0), playing = !ask.has('still'), last = 0;
+  let balance = (ask.get('b') as BalanceId) in BALANCES ? (ask.get('b') as BalanceId) : 'B', light: LightId = ask.get('light') === 'night' ? 'night' : 'day', t = num('t', 0), playing = !ask.has('still') && !calm, last = 0; if (calm) t = num('t', 17);
   const view: View = { x: num('x', 4), z: num('z', 10), far: num('far', 62), yaw: num('yaw', 0) }, want = { ...view }; if (ask.has('tilt')) view.tilt = want.tilt = num('tilt', 0.6);
   stage.set(balance, light); stage.shared.uMotion.value = calm ? 0 : 1; const sample = new Sample(stage); if (ask.has('load')) sample.heavy(num('load', 10));
   let over: Partial<View> = {};

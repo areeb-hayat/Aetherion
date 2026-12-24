@@ -46,7 +46,7 @@ const hill = (x: number, y: number, cx: number, cy: number, w: number, h: number
 const chest = (x: number, y: number) => 50 * dome(((x - 200) / 172) ** 2) * (0.35 + 0.65 * THREE.MathUtils.smoothstep(y, 250, 350)) + 5 * (hill(x, y, 150, 350, 45, 50) + hill(x, y, 250, 350, 45, 50));
 const FORM: Record<Part, (x: number, y: number) => number> = {
   neck: (x, y) => 6 + 24 * dome(((x - 200) / 40) ** 2) - 10 * THREE.MathUtils.smoothstep(y, 200, 262) * 0, torso: chest,
-  head: (x, y) => { const face = 72 * dome(((x - 200) / 98) ** 2 + ((y - 158) / 128) ** 2); return 8 + face + 13 * hill(x, y, 201, 184, 9, 19) + 7 * hill(x, y, 201, 160, 6, 26) + 5 * hill(x, y, 200, 214, 26, 15) + 6 * hill(x, y, 200, 246, 18, 13) + 5 * (hill(x, y, 158, 180, 17, 14) + hill(x, y, 242, 180, 17, 14)) - 7 * (hill(x, y, 176, 153, 16, 8) + hill(x, y, 224, 153, 16, 8)) + 5 * hill(x, y, 200, 131, 46, 8); },
+  head: (x, y) => { const up = THREE.MathUtils.smoothstep(158 - y, 0, 70), face = 72 * dome(((x - 200) / (98 + 46 * up)) ** 2 + ((y - 158) / (y < 158 ? 215 : 128)) ** 2); return 8 + face + 13 * hill(x, y, 201, 184, 9, 19) + 7 * hill(x, y, 201, 160, 6, 26) + 5 * hill(x, y, 200, 214, 26, 15) + 6 * hill(x, y, 200, 246, 18, 13) + 5 * (hill(x, y, 158, 180, 17, 14) + hill(x, y, 242, 180, 17, 14)) - 7 * (hill(x, y, 176, 153, 16, 8) + hill(x, y, 224, 153, 16, 8)) + 5 * hill(x, y, 200, 131, 46, 8); },
   arm: (x, y) => 20 + chest(x, y) * 0.95, prop: (x, y) => 40 + chest(x, y) * 0.7, hand: (x, y) => 46 + chest(x, y) * 0.8,
 };
 
