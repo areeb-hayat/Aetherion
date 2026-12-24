@@ -5,6 +5,7 @@ import { font, z } from '@/config/tokens';
 import { UNIT_TYPES } from '@/config/units';
 import type { Unit } from '@/sim/units';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
@@ -31,8 +32,8 @@ export function MarkerFace({ ids, nation, strength, picked, w }: { ids: readonly
       <Silhouette id={signFor(ids)} w={w} />
       <span className="absolute inset-x-0 bottom-0 flex items-center" style={{ height: 13, background: WAR.light, border: `1.5px solid ${WAR.ink}`, boxShadow: picked ? `0 0 0 2.5px ${ON_MAP.picked}` : `2px 2px 0 ${WAR.ink}` }}>
         <Flag iso2={flag} className="h-[10px] shrink-0" />
-        <span className="relative mx-[3px] h-[4px] flex-1" style={{ background: WAR.ink }}><span className="absolute inset-y-0 left-0" style={{ width: `${v * 100}%`, background: hue(v) }} /></span>
-        {n > 1 && <span className="pr-[3px] leading-none" style={{ color: WAR.ink, fontSize: 11, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{n}</span>}
+        <span className="relative mx-1 h-[4px] flex-1" style={{ background: WAR.ink }}><span className="absolute inset-y-0 left-0" style={{ width: `${v * 100}%`, background: hue(v) }} /></span>
+        {n > 1 && <span className="pr-1 leading-none" style={{ color: WAR.ink, fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{n}</span>}
       </span>
     </>
   );
@@ -49,7 +50,7 @@ function Health({ p, picked }: { p: Post; picked: boolean }) {
   return (
     <Pinned at={p.at} style={{ width: 0, height: 0 }}>
       <button data-mapmark="" data-plain="" data-side={p.side} title={says} aria-label={says} className="map-mark pointer-events-auto absolute block p-0" style={{ left: -Math.max(w, p.up) / 2 - 4, top: -p.up - 10, width: Math.max(w, p.up) + 8, height: p.up + 22 }}
-        onClick={(e) => (own ? clickUnit([...p.ids], e.ctrlKey || e.metaKey || e.shiftKey) : useUIStore.getState().select(p.pid))} onDoubleClick={() => own && selectAllOfType(p.ids[0])}>
+        onClick={(e) => { if (own) clickUnit([...p.ids], e.ctrlKey || e.metaKey || e.shiftKey); else { useZoneSelect.setState({ pid: p.pid, zone: p.zone ?? null }); useUIStore.getState().select(p.pid); } }} onDoubleClick={() => own && selectAllOfType(p.ids[0])}>
         <span className="absolute left-1/2 top-0 block -translate-x-1/2" style={{ width: w, height: 8, background: WAR.ink, border: `1.5px solid ${WAR.ink}`, boxShadow: picked ? `0 0 0 2px ${ON_MAP.picked}` : `0 0 0 1px ${WAR.light}` }}><span className="absolute inset-y-0 left-0" style={{ width: `${v * 100}%`, background: hue(v) }} /></span>
         {n > 1 && <span className="absolute top-[-3px] leading-none" style={{ left: `calc(50% + ${w / 2 + 4}px)`, color: WAR.light, fontSize: 12, fontWeight: 700, WebkitTextStroke: `3px ${WAR.ink}`, paintOrder: 'stroke' }}>{n}</span>}
       </button>

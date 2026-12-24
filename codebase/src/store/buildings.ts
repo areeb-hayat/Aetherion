@@ -18,8 +18,9 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { hotTurns } from '@/sim/nuclearChannel';
 import { UNIT_TYPES } from '@/config/units';
-import { depositsOf, placeWhyNot } from '@/store/deposits';
+import { depositsOf, soilWhyNot, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
 import { PLANTS } from '@/config/armsDictionary';
 import { turnWord } from '@/lib/turnText';
@@ -90,6 +91,8 @@ export interface Hurt {
   repairFrom?: number;
   until?: number;
   cause: PillageCause;
+  /** Beyond saving: it has to be built again, at the full price and in the full time. */
+  gone?: true;
   /** What putting it right costs and how long it takes. */
   cost: number;
   days: number;
@@ -112,6 +115,8 @@ export interface DevelopmentView {
   cause?: PillageCause;
   repairCost?: number;
   repairDays?: number;
+  /** Destroyed: to be built again, not repaired. */
+  gone?: true;
   /** Days until it is finished or put right. */
   daysLeft?: number;
   says: string;
@@ -181,11 +186,13 @@ function hurtState(h: Hurt | undefined, t: number): { state: SiteState; progress
   return { state: 'repairing', progress: p, output: damagedOutput('repairing', p), h };
 }
 
+/** What it takes to put it right: a part of the price, or all of it when nothing is left. */
+const mendCost = (h: Hurt) => (h.gone ? h.cost : repairCost(h.cost)), mendDays = (h: Hurt) => (h.gone ? h.days : repairDays(h.days));
 function viewOf(id: string, pid: number, code: string | null, kind: string, says: string, v: ReturnType<typeof stateOf>, t: number): DevelopmentView {
   return {
     id, pid, code, kind, says, zone: null, state: v.state, progress: v.progress, output: v.output, cause: v.h?.cause,
-    repairCost: v.h && v.state === 'pillaged' ? repairCost(v.h.cost) : undefined,
-    repairDays: v.h && v.state === 'pillaged' ? repairDays(v.h.days) : undefined,
+    repairCost: v.h && v.state === 'pillaged' ? mendCost(v.h) : undefined, gone: v.h?.gone,
+    repairDays: v.h && v.state === 'pillaged' ? mendDays(v.h) : undefined,
     daysLeft: v.state === 'repairing' && v.h?.until ? Math.max(0, Math.ceil((v.h.until - t) / DAY)) : undefined,
   };
 }
@@ -209,7 +216,7 @@ export function developmentsAt(pid: number): DevelopmentView[] {
     const h = st().hurt[id];
     out.push(viewOf(id, pid, null, kind, `${kind}, tier ${level}`, hurtV, t));
     out[out.length - 1].zone = slotLayout(pid)[kind] ?? null;
-    if (h && h.state === 'pillaged') out[out.length - 1].repairCost = repairCost(h.cost);
+    if (h && h.state === 'pillaged') out[out.length - 1].repairCost = mendCost(h);
   }
   // A unit standing on a zone hides what is built there; it is not damaged or switched off (P-042).
   const stand = useUnitStore.getState().units.filter((u) => u.zone !== undefined && u.location === pid && u.strength > 0 && UNIT_TYPES[u.type].domain === 'land');
@@ -229,11 +236,11 @@ const siteZones = (pid: number): Set<number> => {
 };
 
 /** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
-function bestZone(kind: string, pid: number, taken: ReadonlySet<number>): Zone | null {
+function bestZone(kind: string, pid: number, taken: ReadonlySet<number>, whyNot = placeWhyNot): Zone | null {
   let best: Zone | null = null;
   // left to choose, nothing is raised on top of a raw resource while other ground will do
   const held = new Set(depositsOf(pid).map((d) => d.zone));
-  const ok = zonesOf(pid).filter((z) => !taken.has(z.id) && !placeWhyNot(kind, pid, z));
+  const ok = zonesOf(pid).filter((z) => !taken.has(z.id) && !whyNot(kind, pid, z));
   for (const z of ok.some((z) => !held.has(z.id)) ? ok.filter((z) => !held.has(z.id)) : ok) if (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id)) best = z;
   return best;
 }
@@ -245,7 +252,7 @@ export function slotLayout(pid: number): Record<string, number> {
   const taken = siteZones(pid);
   for (const [kind, level] of Object.entries(slotLevels(pid))) {
     if (level <= 0) continue;
-    const z = bestZone(kind, pid, taken);
+    const z = bestZone(kind, pid, taken, soilWhyNot); // it stood there before the ground was hot, and its ruin still does
     if (z) { out[kind] = z.id; taken.add(z.id); }
   }
   return out;
@@ -432,8 +439,10 @@ export function repair(id: string, nation?: string): { ok: boolean; reason?: str
   if (h.state === 'repairing') return { ok: false, reason: 'Already being repaired' };
   const pid = Number(id.split(':')[0]);
   if (controllerOf(pid) !== who) return { ok: false, reason: 'We do not hold it' };
-  const cost = repairCost(h.cost);
-  const days = repairDays(h.days);
+  const at = slotLayout(pid)[id.split(':')[1]], hot = h.gone && at !== undefined ? hotTurns(pid, at, now()) : 0;
+  if (hot > 0) return { ok: false, reason: `A nuclear weapon fell here: nobody can build for ${hot} more turn${hot === 1 ? '' : 's'}` };
+  const cost = mendCost(h);
+  const days = mendDays(h);
   if (who === playerActor()) {
     if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
     spendTreasury(cost, 'build');
@@ -450,16 +459,17 @@ const hash = (s: string): number => {
   return ((h >>> 0) % 100000) / 100000;
 };
 
+/** What a development that came with the country is worth. */
+const slotCost = (pid: number, level: number) => level * 0.6e9 * Math.max(0.5, Math.log10(Math.max(1, (getProvince(pid)?.data.population ?? 0) / 200_000)) + 0.5);
 /** War damage: a district taken loots a share of what stands in it; a raid or a strike hits one (`only`: that one). */
 export function pillageAt(pid: number, cause: PillageCause, t: number, only?: string): number {
   let cands: { id: string; cost: number; days: number }[] = [];
   for (const s of st().sites[pid] ?? []) if (t >= s.doneAt && !st().hurt[s.id]) cands.push({ id: s.id, cost: s.cost, days: s.days });
   const p = getProvince(pid);
   if (p?.nationId) {
-    const pop = p.data.population;
     for (const [kind, level] of Object.entries(slotLevels(pid))) {
       const id = `${pid}:${kind}`;
-      if (level > 0 && kind !== 'Fortification' && !st().hurt[id]) cands.push({ id, cost: level * 0.6e9 * Math.max(0.5, Math.log10(Math.max(1, pop / 200_000)) + 0.5), days: 120 });
+      if (level > 0 && kind !== 'Fortification' && !st().hurt[id]) cands.push({ id, cost: slotCost(pid, level), days: 120 });
     }
   }
   if (only) cands = cands.filter((c) => c.id === only);
@@ -485,6 +495,23 @@ export function destroySite(id: string): boolean {
   useBuildingStore.setState((s) => { const hurt = { ...s.hurt }, shieldHp = { ...s.shieldHp }; delete hurt[id]; delete shieldHp[id]; return { hurt, shieldHp, sites: { ...s.sites, [site.pid]: s.sites[site.pid].filter((x) => x.id !== id) } }; });
   if (site.nation === playerActor()) note('HIGH', `${BUILDING_BY_CODE.get(site.code)?.name ?? 'A development'} destroyed in ${getProvince(site.pid)?.name}`, 'Nothing of it can be saved: it has to be built again.');
   publish(now());
+  return true;
+}
+
+/** A development is destroyed beyond repair, whatever kind it is: one that was built is gone, one that came with the country has to be built again. */
+export function ruin(id: string, t: number, cause: PillageCause = 'nuke'): boolean {
+  if (id.includes('#')) {
+    const site = siteById(id);
+    if (!site) return false;
+    if (t >= site.doneAt) return destroySite(id);
+    useBuildingStore.setState((s) => ({ sites: { ...s.sites, [site.pid]: s.sites[site.pid].filter((x) => x.id !== id) } }));
+    return true;
+  }
+  const [pidS, kind] = id.split(':'), pid = Number(pidS), level = slotLevels(pid)[kind] ?? 0;
+  if (level <= 0) return false;
+  useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause, gone: true, cost: slotCost(pid, level), days: 120 } } }));
+  if (nationOf(pid) === playerActor()) note('HIGH', `${kind} destroyed in ${getProvince(pid)?.name}`, 'Nothing of it can be saved: it has to be built again.');
+  publish(t);
   return true;
 }
 
@@ -640,7 +667,7 @@ export function tickBuildings(t: number): boolean {
     if (h.state === 'repairing' && t >= (h.until ?? Infinity)) { delete hurt[id]; changed = true; }
     else if (h.state === 'pillaged') {
       const owner = nationOf(pid);
-      if (owner && owner !== player && controllerOf(pid) === owner && t - h.since >= DAMAGE.aiRepairDays * DAY && aiPay(owner, repairCost(h.cost))) { delete hurt[id]; changed = true; }
+      if (owner && owner !== player && controllerOf(pid) === owner && t - h.since >= (h.gone ? Math.max(DAMAGE.aiRepairDays, h.days) : DAMAGE.aiRepairDays) * DAY && !(h.gone && Object.values(slotLayout(pid)).some((z) => hotTurns(pid, z, t) > 0)) && aiPay(owner, mendCost(h))) { delete hurt[id]; changed = true; }
       else if (t - h.since >= DAMAGE.ruinAfterDays * DAY && id.includes('#')) {
         delete hurt[id];
         sites[pid] = (sites[pid] ?? []).filter((x) => x.id !== id);

@@ -12,6 +12,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { colorsOf } from './sides';
 import { Icon } from '@/ui/icons';
 import { Painted } from '@/ui/icons/Painted';
+import { strikersPicked } from '@/store/clickStrike';
 import { confirmNow, follow } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { hintsNow, useHints } from '@/store/hints';
@@ -126,6 +127,7 @@ export function OrderBar() {
   if (confirm) return (
     <div data-hud role="status" data-testid="confirm-bar" className={bar}>
       <span className="min-w-0"><b className="block text-th-title">{confirm.title}</b>{confirm.odds && <span className="my-2 block"><OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} /></span>}{confirm.detail && <span className="block text-th-row text-th-muted">{confirm.detail}</span>}</span>
+      {confirm.also && <Button data-noorder data-testid="confirm-also" className="shrink-0" onClick={confirm.also.go}>{confirm.also.label}</Button>}
       <Button data-noorder data-testid="confirm-go" kind="primary" className="shrink-0" title="Enter" onClick={confirmNow}>Confirm</Button>
       <Button data-noorder className="shrink-0" title="Esc" onClick={() => useUIStore.getState().setConfirm(null)}>Cancel</Button>
     </div>
@@ -138,7 +140,7 @@ export function OrderBar() {
   );
   if ((u && u.nation === playerActor()) || group > 1) return (
     <div data-testid="order-guide" className={bar}>
-      <span className="text-th-row">{unit?.startsWith('silo:') ? 'Click a lit place to fire at it.' : <>Click a lit place to send {group > 1 ? `these ${group} units` : u ? unitName(u) : 'it'} there.</>}</span>
+      <span className="text-th-row">{strikersPicked().length ? <>Click a lit place to strike it. Zoom in to choose the zone.</> : <>Click a lit place to send {group > 1 ? `these ${group} units` : u ? unitName(u) : 'it'} there.</>}</span>
     </div>
   );
   return null;

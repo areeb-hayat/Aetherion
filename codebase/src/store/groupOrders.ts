@@ -27,12 +27,5 @@ export const moveGroup = (ids: string[], pid: number): GroupResult => each(ids, 
   return r;
 });
 
-/** Every gun in the group shells `pid`. */
-export function shellGroup(ids: string[], pid: number): GroupResult {
-  const guns = ids.filter((id) => useUnitStore.getState().units.find((u) => u.id === id)?.type === 'ARTILLERY');
-  if (!guns.length) return { ok: false, done: 0, failed: 0, reason: 'No artillery in this group' };
-  return each(guns, (id) => useUnitStore.getState().fire(id, pid));
-}
-
 /** Every brigade that can raid does, on `pid`. */
 export const raidGroup = (ids: string[], pid: number): GroupResult => each(ids, (id) => useUnitStore.getState().raid(id, pid));

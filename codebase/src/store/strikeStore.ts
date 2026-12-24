@@ -24,7 +24,7 @@ export interface StrikeEvent {
   fromPid?: number;
   targetPid: number;
   /** The zone that was hit, for a strike on one. */
-  targetZone?: number;
+  targetZone?: number; /** All the zones it hit, when there are several (a nuclear weapon). */ zones?: number[];
   /** UnitType, or TACTICAL / STRATEGIC for a warhead. */
   unitType: string;
   /** The attacker's catalogue code (config/models) and what it fires (a MUN code): what to fly from `fromPid` to `targetPid`. */

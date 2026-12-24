@@ -10,7 +10,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
-import { shellGroup, raidGroup, type GroupResult } from '@/store/groupOrders';
+import { strikersPicked } from '@/store/clickStrike';
+import { raidGroup, type GroupResult } from '@/store/groupOrders';
 import { dropGroup, keepGroup, useStanding } from '@/store/standing';
 import { order } from '@/store/undo';
 import { tell } from './orderMove';
@@ -22,6 +23,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
   const groups = useStanding((s) => s.groups), kept = groups.find((g) => g.ids.length === ids.length && g.ids.every((id) => ids.includes(id)));
   const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), n = units.length;
   const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
+  const strikers = strikersPicked().length > 0;
   const slowest = [...units].sort((a, b) => (specOf(a)?.speed ?? 0) - (specOf(b)?.speed ?? 0))[0];
   const ask = (label: string, run: (pid: number) => GroupResult, said: (pid: number, r: GroupResult) => string) =>
     useUIStore.getState().setPick({ label, go: (pid) => order(`${label.replace('Click the province to ', '').replace(/^./, (c) => c.toUpperCase())} ${place(pid)}`, () => {
@@ -34,13 +36,13 @@ export function GroupCard({ ids }: { ids: string[] }) {
   return (
     <CardFrame title={kept?.name ?? `${n} units together`} onClose={() => useUnitMarkerStore.getState().setGroup([])}>
       <div className="space-y-2" data-testid="group-card">
-        <p className="text-th-label">Click a lit place to send them: ours to march, the enemy's to attack.</p>
+        <p className="text-th-label">{strikers ? 'Click a gold zone: all that reach it strike together. A red outline means something of theirs stands there.' : "Click a lit place to send them: ours to march, the enemy's to attack."}</p>
         <Meter label="Strength" value={units.reduce((s, u) => s + u.strength, 0) / Math.max(1, n)} tone="good" />
-        {slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
-        <Verbs list={[
+        {!strikers && slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
+        {!strikers && <Verbs list={[
           { icon: 'attack', label: 'Raid', sub: 'Hit depots and guns, then come home', run: () => ask('Click the province to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raid ${place(pid)}`) },
-          { icon: 'gun', label: 'Shell', sub: 'The guns fire from where they stand', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => ask('Click the province to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shell ${place(pid)}`) },
-        ]} />
+          { icon: 'gun', label: 'Shell', sub: 'Then click a gold zone', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => { const guns = units.filter((u) => u.type === 'ARTILLERY').map((u) => u.id), m = useUnitMarkerStore.getState(); if (guns.length > 1) m.setGroup(guns); else m.selectUnit(guns[0]); } },
+        ]} />}
         <ArmsMix units={units} />
         {kept ? <Button className="w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (
           <div className="flex gap-2">

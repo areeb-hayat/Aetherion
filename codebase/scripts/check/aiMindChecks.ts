@@ -1,3 +1,5 @@
+import { useStrikeStore } from '@/store/strikeStore';
+import { baseZones } from '@/store/baseZones';
 /** S11 (docs/SPEC_WAR_AND_DIPLOMACY.md 8, 20.6, 22.10): how the other countries think, between wars and in them. Registered from run.ts. */
 import { AI_CAMPAIGN, AI_DEALS, AI_SEA, AI_STATE, TEMPER } from '@/config/aiDictionary';
 import { VERBS } from '@/config/diplomacyDictionary';
@@ -319,14 +321,19 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
       const troops = land('IND').slice(0, 3).map((u) => u.id), scouts = land('PAK').slice(0, 2).map((u) => u.id);
       useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => domainOfType(u.type) === 'land' && !/^SAM/.test(u.type)).map((u) => (troops.includes(u.id) ? { ...u, location: t, order: undefined, strength: 1 } : scouts.includes(u.id) ? { ...u, location: home, order: undefined, strength: 1 } : u)), ...make('PAK', mine, home), ...make('IND', theirs, t)] as Unit[], rev: s.rev + 1 }));
       useBuildingStore.setState({ sites: {}, shieldHp: {} } as never); battleDays(1); useUnitStore.setState((s) => ({ units: s.units.map((u) => (/:air\d/.test(u.id) ? { ...u, order: undefined, strength: 1 } : u)), rev: s.rev + 1 }));
-      const h = hours() + 24; useSimStore.setState({ gameHours: h }); airWarDay(h);
-      return U().units.filter((u) => u.nation === 'PAK' && /:air\d/.test(u.id)).map((u) => (u.order?.kind === 'MISSION' ? `${u.type} ${u.order.mission} ${u.order.strike ?? ''}`.trim() : `${u.type} -`));
+      if (theirs.FIGHTER) useUnitStore.setState((s) => ({ installations: [...s.installations.filter((x) => x.province !== t), { ...s.installations.find((x) => x.kind === 'AIR_BASE')!, province: t, nation: 'IND', zone: undefined, lease: undefined }], rev: s.rev + 1 }));
+      // a week: each strikes once, on a day of its own; what stood on the zone it chose says what it went for
+      const from = useStrikeStore.getState().events.at(-1)?.id ?? -1, start = (Math.floor(hours() / 168) + 1) * 168, batteries = () => new Set(U().units.filter((u) => u.nation === 'IND' && /^SAM/.test(u.type)).map((u) => u.zone));
+      const went: string[] = [], before = batteries();
+      for (let d = 0; d < 7; d++) { useSimStore.setState({ gameHours: start + d * 24 }); airWarDay(hours()); }
+      for (const e of useStrikeStore.getState().events) if (e.id > from && e.side === 'PAK' && e.unitType === 'STRIKE') went.push(`STRIKE ${before.has(e.targetZone) ? 'batteries' : baseZones(e.targetPid).some((b) => b.zone === e.targetZone && b.kind === 'AIR_BASE') ? 'air base' : 'troops'}`);
+      return [...went, ...U().units.filter((u) => u.nation === 'PAK' && u.type === 'FIGHTER' && u.struckAt !== undefined && u.struckAt >= start).map(() => 'FIGHTER along')];
     };
 
-    const guns = stage({ STRIKE: 4, FIGHTER: 6 }, { SAM_LONG: 2 }); ok(guns.filter((x) => /STRIKE STRIKE AIR_DEFENCE/.test(x)).length >= 1, `against batteries: ${guns.filter((x) => x.startsWith('STRIKE')).join(', ')}`);
-    ok(guns.some((x) => x === 'FIGHTER ESCORT'), 'and a fighter squadron goes with them');
-    const field = stage({ STRIKE: 4, FIGHTER: 2 }, { FIGHTER: 6 }); ok(field.some((x) => /STRIKE STRIKE AIRBASE/.test(x)), `outnumbered in the air: ${field.filter((x) => x.startsWith('STRIKE')).join(', ')}`);
-    const open = stage({ STRIKE: 4, FIGHTER: 6 }, {}); ok(open.filter((x) => x.startsWith('STRIKE')).every((x) => /UNITS/.test(x) || x === 'STRIKE -') && open.some((x) => /UNITS/.test(x)), `an open sky: ${open.filter((x) => x.startsWith('STRIKE')).join(', ')}`);
+    const guns = stage({ STRIKE: 4, FIGHTER: 6 }, { SAM_LONG: 2 }); ok(guns.filter((x) => /batteries/.test(x)).length >= 1, `against batteries: ${guns.filter((x) => x.startsWith('STRIKE')).join(', ')}`);
+    ok(guns.some((x) => x === 'FIGHTER along'), 'and a fighter squadron goes with them');
+    const field = stage({ STRIKE: 4, FIGHTER: 2 }, { FIGHTER: 6 }); ok(field.some((x) => /air base/.test(x)), `outnumbered in the air: ${field.filter((x) => x.startsWith('STRIKE')).join(', ')}`);
+    const open = stage({ STRIKE: 4, FIGHTER: 6 }, {}); ok(open.filter((x) => x.startsWith('STRIKE')).every((x) => /troops/.test(x)) && open.some((x) => /troops/.test(x)), `an open sky: ${open.filter((x) => x.startsWith('STRIKE')).join(', ')}`);
   });
 
   run('ai: 17. it is saved, and a world that thinks goes the same way twice', () => {

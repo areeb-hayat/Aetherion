@@ -146,16 +146,30 @@ export const NUCLEAR = {
 export type StrikeKind = 'TACTICAL' | 'STRATEGIC';
 
 export const STRIKE_LABEL: Record<StrikeKind, string> = {
-  TACTICAL: 'Nuclear strike on their front',
-  STRATEGIC: 'Nuclear strike on a city',
+  TACTICAL: 'Nuclear strike, small warheads',
+  STRATEGIC: 'Nuclear strike, a large warhead',
 };
 
 export const STRIKE_ABOUT: Record<StrikeKind, string> = {
-  TACTICAL: 'Low-yield weapons on their forces at the front. The front breaks; the provinces behind it are poisoned.',
-  STRATEGIC: 'A warhead on their capital. Their will to fight goes with it, and so does a quarter of the city.',
+  TACTICAL: 'Smaller warheads on one zone and those beside it. Little is left of the army there, and the front breaks.',
+  STRATEGIC: 'A large warhead on one zone and all those round it. A city hit by it is gone, and their will to fight with it.',
 };
 
+/** What one blow does to the zones it takes: the one it is aimed at and those round it, across any border (store/nukeBlast). Our picks. */
+export const NUKE_BLAST = {
+  /** zones: how many one aimed blow takes. each: how many when three fall apart from each other. units, dead: the share lost on the zone it is aimed at, and on those round it. turns: how long nothing can be built there. */
+  TACTICAL: { zones: 5, each: 2, units: [0.9, 0.5], dead: [0.06, 0.03], turns: 26 },
+  STRATEGIC: { zones: 8, each: 8, units: [0.98, 0.7], dead: [0.4, 0.25], turns: 104 },
+  /** Under this strength nothing is left of a unit. */
+  nothingLeft: 0.12,
+} as const;
+
 export const FIRST_USE = {
+  /** Roads and rails through a struck province are cut this long. */
+  roadDays: 90,
+  /** Opinion of the striker in a country the blast reached that had no part in the war. */
+  bystander: -60,
+
   /** Warheads one strike spends. A tactical strike is a salvo across a front;
    *  a strike on a city is one weapon. */
   warheads: { TACTICAL: 3, STRATEGIC: 1 } as Record<StrikeKind, number>,
@@ -164,12 +178,6 @@ export const FIRST_USE = {
    *  nearest us, which is where the front is (the same ranking a peace uses
    *  to decide what an army reached, sim/territory). STRATEGIC: the capital. */
   tacticalProvinces: 3,
-
-  /** Share of a struck province's people killed. STRATEGIC is anchored to
-   *  Hiroshima — about a third of the city dead by the end of 1945 — and taken
-   *  below it because a province is larger than a city. TACTICAL hits soldiers
-   *  first and the towns behind them second. */
-  killed: { TACTICAL: 0.02, STRATEGIC: 0.25 } as Record<StrikeKind, number>,
 
   /** What it does to the war. TACTICAL breaks the front toward the striker,
    *  on the war's own -100..+100 scale. STRATEGIC adds to the victim's

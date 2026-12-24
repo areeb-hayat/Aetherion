@@ -5,7 +5,7 @@ import type { UnitType } from '@/config/units';
 import type { PieceId } from './pieces';
 
 /** One group of forces standing or marching: its machines are drawn on the ground, its health and count by the page. */
-export interface Post { key: string; ids: string[]; side: 'own' | 'enemy'; nation: string; pid: number; at: [number, number]; /** Dots from its feet to the top of its machines. */ up: number; strength: number; label: string }
+export interface Post { key: string; ids: string[]; side: 'own' | 'enemy'; nation: string; pid: number; zone?: number; at: [number, number]; /** Dots from its feet to the top of its machines. */ up: number; strength: number; label: string }
 /** `on`: the living map covers the globe. `near`: so close that forces stand there as themselves, without a marker. */
 export const useShown = create<{ on: boolean; near: boolean; posts: Post[] }>(() => ({ on: false, near: false, posts: [] }));
 /** The zone each unit last stood on: an order to march clears it in the campaign, yet the march begins there. */

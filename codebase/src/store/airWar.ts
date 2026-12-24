@@ -38,7 +38,8 @@ import { AIR, AIR_ROLE, TANKER, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSI
 import { isKnockedOut } from '@/sim/damageChannel';
 import { leasesAt } from '@/sim/leaseChannel';
 import { useOverseasStore } from '@/store/overseas';
-import { doneFiring, launch, loadSilo, missileFor, readySilos, siloUnits } from '@/store/silos';
+import { doneFiring, launcherById, loadSilo, missileFor, readySilos, siloUnits } from '@/store/silos';
+import { bestZone, strikerWhyNot, strikeZone } from '@/store/zoneStrike';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
 import { resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
@@ -799,6 +800,13 @@ function openers(side: string, foes: ReadonlySet<string>, target: number): { pid
   return out;
 }
 
+/** The day of the week on which one of theirs strikes. */
+const dayOf = (id: string): number => { let n = 0; for (let i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) >>> 0; return n % 7; };
+/** One of theirs strikes the zone most worth it in a province. */
+function hitThere(id: string, pid: number, aim?: 'UNITS' | 'AIRBASE' | 'AIR_DEFENCE', guard?: string): { ok: boolean; reason?: string } {
+  const u = launcherById(id), z = u && bestZone(u, pid, aim);
+  return z ? strikeZone(guard ? [id, guard] : [id], z.id) : { ok: false, reason: 'Nothing there' };
+}
 /** `enemy`'s idle strike aircraft clear the way, then hit the brigades its army is up against, the biggest gathering in reach first (any AI side, against its foe). */
 function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly Unit[]) {
   const store = useUnitStore.getState(), own = store.units.filter((u) => u.nation === enemy);
@@ -828,34 +836,32 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly U
       && foesOrNone(defenderAt(enemy, u.order.target), foes)) store.ground(u.id);
   }
   if (!count.size) return;
-  const sent = new Map<number, number>();
-  for (const u of own) if (u.order?.kind === 'MISSION' && u.order.mission === 'STRIKE') sent.set(u.order.target, (sent.get(u.order.target) ?? 0) + 1);
+  // each strikes once a turn, on a day of its own, so that the strikes of a week come one after another
+  const h = useSimStore.getState().gameHours, today = Math.floor(h / DAY) % 7, sent = new Map<number, number>();
+  const cover = own.filter((u) => u.type === 'FIGHTER' && !strikerWhyNot(u)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  let guards = Math.floor(cover.length * (1 - AIR_WAR.ai.atHome));
   for (const u of own) {
     // (the AI keeps its ships for the sea war: only the player's missile ships are used as silos)
     if (u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
-    if (missile ? (u.salvos ?? MISSILE.stock) < 1 : !canFly(u) || !AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER') continue;
-    if (missile) { aimAt(u, targets, (id) => store.load(u.id, id), (t) => store.fly(u.id, 'STRIKE', t, 'UNITS')); continue; }
+    if (dayOf(u.id) !== today || (!missile && (!AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER')) || strikerWhyNot(u)) continue;
+    if (missile) { aimAt(u, targets, (id) => store.load(u.id, id), (t) => hitThere(u.id, t, 'UNITS')); continue; }
     const far = reachKm(store.units, u);
     // the sky first: what shields the target, then the field its fighters rise from; the army's own fight after that
     const open = first.find((x) => distanceKm(u.location, x.pid) <= far && (sent.get(x.pid) ?? 0) < x.most);
     const t = open?.pid ?? targets.find((pid) => distanceKm(u.location, pid) <= far);
-    if (t !== undefined && store.fly(u.id, 'STRIKE', t, open?.aim ?? 'UNITS').ok) sent.set(t, (sent.get(t) ?? 0) + 1);
+    if (t === undefined) continue;
+    // a fighter squadron flies with it while there are some to spare
+    const i = guards > 0 ? cover.findIndex((f) => inReach(f, t)) : -1, guard = i >= 0 ? cover.splice(i, 1)[0].id : undefined;
+    if (guard) guards--;
+    if (hitThere(u.id, t, open?.aim === 'AIRBASE' || open?.aim === 'AIR_DEFENCE' ? open.aim : undefined, guard).ok) sent.set(t, (sent.get(t) ?? 0) + 1);
   }
-  for (const s of readySilos(enemy)) aimAt(s, targets, (id) => loadSilo(s.id, id), (t) => launch(s.id, t, 'UNITS'));
+  for (const s of readySilos(enemy)) if (dayOf(s.id) === today) aimAt(s, targets, (id) => loadSilo(s.id, id), (t) => hitThere(s.id, t, 'UNITS'));
   // some of its fighters hold the sky over the same fronts; the rest stay down to answer strikes
   const fighters = useUnitStore.getState().units.filter((u) => u.nation === enemy && u.type === 'FIGHTER' && canFly(u));
   const flying = new Set(fighters.flatMap((u) => (u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' ? [u.order.target] : [])));
   let spare = Math.min(AIR_WAR.ai.patrols, Math.floor(fighters.length * (1 - AIR_WAR.ai.atHome))) - fighters.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'PATROL').length;
   const idle = fighters.filter((u) => !u.order).sort((a, b) => (a.id < b.id ? -1 : 1));
-  // a fighter squadron goes with each package that has none
-  let guards = Math.floor(idle.length * (1 - AIR_WAR.ai.atHome));
-  for (const pid of [...sent.keys()].sort((a, b) => (sent.get(b)! - sent.get(a)!) || a - b)) {
-    if (guards <= 0) break;
-    if (fighters.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'ESCORT' && u.order.target === pid).length >= AI_AIR.escorts) continue;
-    const i = idle.findIndex((u) => inReach(u, pid));
-    if (i >= 0 && store.fly(idle[i].id, 'ESCORT', pid).ok) { idle.splice(i, 1); guards--; }
-  }
   for (const pid of targets) {
     if (spare <= 0 || !idle.length) break;
     if ([...flying].some((p) => distanceKm(p, pid) <= AIR.patrolRadiusKm)) continue;

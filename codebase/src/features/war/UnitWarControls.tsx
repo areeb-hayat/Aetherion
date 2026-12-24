@@ -45,7 +45,6 @@ export function UnitWarControls({ u }: { u: Unit }) {
       <div className="flex flex-wrap items-center gap-1 pt-1">
         <span className="text-th-label text-th-muted">{v.orderText}</span>
         {v.raidLabel && !busy && <Button onClick={() => ask(`Click the enemy province: ${v.raidLabel}`, (pid) => store.raid(u.id, pid))}>{v.raidLabel}</Button>}
-        {v.canShell && u.order?.kind !== 'FIRE' && <Button onClick={() => ask('Click the province to shell', (pid) => store.fire(u.id, pid))}>Shell</Button>}
         {busy && <Button kind="danger" onClick={() => { store.standDown(u.id); setMsg(null); }}>{u.order?.kind === 'RAID' ? 'Recall' : 'Cease fire'}</Button>}
       </div>
       {msg && <p className="text-th-label text-th-war">{msg}</p>}

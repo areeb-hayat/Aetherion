@@ -14,6 +14,7 @@ import { reach } from '@/store/reach';
 import { launcherById } from '@/store/silos';
 import { useWarfare } from '@/store/warfare';
 import { strikesByClick } from '@/store/clickStrike';
+import { strikerWhyNot, zonesFor } from '@/store/zoneStrike';
 import { assaultPlan } from '@/store/assault';
 import { domainOfType } from '@/sim/units';
 import { plotCourse } from '@/sim/naval';
@@ -35,12 +36,14 @@ export function placesFor(unitId: string): Set<number> {
   const dom = domainOfType(u.type);
   if (strikesByClick(u.type)) {
     const r = reach(unitId);
-    if (r) {
+    if (r && !strikerWhyNot(u)) {
       for (const pid of r.provinces) if (hasFoe(pid, me)) out.add(pid);
       for (const e of st.units) if (e.strength > 0 && mapEnemies(me, e.nation) && weSee(e, me) && world.get(e.location)?.isSea && distanceKm(u.location, e.location) <= r.extendedKm) out.add(e.location);
     }
     return out;
   }
+  // guns: the enemy's ground in their reach, and marching as any brigade
+  if (u.type === 'ARTILLERY' && !strikerWhyNot(u)) for (const pid of [u.location, ...neighbours(u.location), ...(reach(unitId)?.provinces ?? [])]) if (hasFoe(pid, me) && zonesFor(u, pid).length) out.add(pid);
   if (dom === 'land') {
     if (u.type === 'SUPPORT') return out;
     const seen = new Set<number>([u.location]);

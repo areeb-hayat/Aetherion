@@ -251,10 +251,6 @@ export function motiveGone(id: string, m: Motive, v: MotiveView): 'UMBRELLA' | '
   return null;
 }
 
-/** People a strike kills in one province. */
-export function killedIn(kind: StrikeKind, population: number): number {
-  return Math.round(Math.max(0, population) * FIRST_USE.killed[kind]);
-}
 
 /** What a strike does to the war it is fired in, by the side `by` firing it:
  *  TACTICAL breaks the front toward the striker, and both kinds tire the side
@@ -324,7 +320,6 @@ export function nuclearSelfCheck(): boolean {
   ok(falloutUnrest(ash, 0) === FIRST_USE.falloutUnrest.STRATEGIC, 'fallout is felt at once');
   ok(falloutUnrest(ash, 10 * H) > falloutUnrest(ash, 20 * H) && falloutUnrest(ash, 20 * H) > 0, 'and for decades');
   ok(falloutUnrest(ash, 100 * H) === 0, 'and then it is gone');
-  ok(killedIn('STRATEGIC', 1000) > killedIn('TACTICAL', 1000) * 5, 'a city strike kills on another scale');
 
   // THE WAY BACK: a motive holds until its reason goes, and an umbrella ends
   // any of them.

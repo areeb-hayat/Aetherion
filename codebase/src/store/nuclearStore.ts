@@ -33,20 +33,22 @@
  */
 import { recordStrike } from '@/store/strikeStore';
 import { aiAtom, atomPace, stationsOf } from '@/store/atom';
-import { programmeStage } from '@/sim/nuclearChannel';
+import { hotTurns, programmeStage } from '@/sim/nuclearChannel';
+import { aimsOf, applyBlast, blastZones, nukeReaches } from '@/store/nukeBlast';
+import { zoneWords } from '@/store/zoneStrike';
+import { zoneById, type Zone } from '@/sim/zones';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { statecraft } from '@/sim/statecraftChannel';
 import { WORLD } from '@/config/diplomacyDictionary';
-import { FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
+import { FIRST_USE, NUCLEAR, NUKE_BLAST, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { DIALOGUE } from '@/config/dialogue';
 import {
   advanceProgramme,
   knownStage,
   newProgramme,
   publishNuclear,
-  strikeTargets,
   strikeWar,
   answererFor,
   facingDefeat,
@@ -56,7 +58,6 @@ import {
   motiveGone,
   type Motive,
   type MotiveView,
-  killedIn,
   deepenTradeDrop,
   type Programme,
   type Fallout,
@@ -132,7 +133,7 @@ interface NuclearState {
   /** Can the player fire on `foe`, and if not, why not. */
   canStrike: (kind: StrikeKind, foe: string) => { ok: boolean; reason?: string };
   /** GDD 17's first use. */
-  strike: (kind: StrikeKind, foe: string) => { ok: boolean; reason?: string };
+  strike: (kind: StrikeKind, foe: string, zone?: number) => { ok: boolean; reason?: string };
   takeScarHit: (id: string) => number | null;
   tickNuclear: (gameHours: number) => void;
   publish: () => void;
@@ -236,10 +237,12 @@ export const useNuclearStore = create<NuclearState>()(
         return { ok: true };
       },
 
-      strike: (kind, foe) => {
+      strike: (kind, foe, zone) => {
         const c = get().canStrike(kind, foe);
         if (!c.ok) return c;
-        release(playerActor()!, foe, kind, false);
+        const z = zone === undefined ? undefined : zoneById(zone);
+        if (z && !nukeReaches(playerActor()!, z)) return { ok: false, reason: 'Nothing of ours that carries a warhead reaches it' };
+        release(playerActor()!, foe, kind, false, undefined, z);
         return { ok: true };
       },
 
@@ -526,7 +529,7 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
  *  in kind — it hurts as much, but it is not FIRST use, so the world does not
  *  turn on whoever gives it (GDD 17 names only the first). `pk` is the war it
  *  is fired in — an ally answering for a victim is not a principal of it. */
-function release(by: string, victim: string, kind: StrikeKind, retaliation: boolean, pk = pairKey(by, victim)): void {
+function release(by: string, victim: string, kind: StrikeKind, retaliation: boolean, pk = pairKey(by, victim), zone?: Zone): void {
   const d = useDiplomacyStore.getState();
   const war = d.wars[pk];
   if (!war) return;
@@ -539,14 +542,22 @@ function release(by: string, victim: string, kind: StrikeKind, retaliation: bool
   // Tactical warheads land on the front: the victim's ground nearest whoever
   // it is fighting there, which is the striker's principal.
   const facing = side === 'attacker' ? war.attacker : war.defender;
-  const hit = strikeTargets(kind, victim, facing);
-  let killed = 0;
-  const fallout = { ...useNuclearStore.getState().fallout };
-  for (const id of hit) {
-    const k = killedIn(kind, provinces.get(id)?.data.population ?? 0);
-    recordStrike({ kind: 'nuke', side: by, against: victim, targetPid: id, unitType: kind, at, outcome: 'hit', note: `${kind === 'TACTICAL' ? 'A tactical warhead' : 'A warhead'} on ${provinces.get(id)?.name ?? `#${id}`}` });
-    killed += k;
-    fallout[id] = { kind, at, by, killed: k };
+  const aims = zone ? [zone] : aimsOf(by, kind, victim, facing);
+  let killed = 0, theirs = 0;
+  const fallout = { ...useNuclearStore.getState().fallout }, hit: number[] = [];
+  for (const aim of aims) {
+    const zones = blastZones(kind, aim, zone ? NUKE_BLAST[kind].zones : NUKE_BLAST[kind].each);
+    for (const [id, k] of applyBlast(by, kind, zones, at)) {
+      const was = fallout[id], own = zones.filter((z) => z.p === id).map((z) => z.id), holder = provinces.get(id)?.nationId;
+      killed += k;
+      if (holder === victim) theirs += k;
+      if (!hit.includes(id)) hit.push(id);
+      // what still burned there from before stays on the record
+      fallout[id] = { kind: was && was.kind === 'STRATEGIC' ? 'STRATEGIC' : kind, at, by, killed: k + (was?.at === at ? was.killed : 0), zones: [...new Set([...(was?.zones ?? []).filter((z) => hotTurns(id, z, at) > 0), ...own])] };
+      // a country that has nothing to do with this war has been bombed too
+      if (holder && holder !== victim && holder !== by && !useDiplomacyStore.getState().wars[pairKey(by, holder)]) useDiplomacyStore.getState().applyDelta(holder, by, FIRST_USE.bystander);
+    }
+    recordStrike({ kind: 'nuke', side: by, against: victim, targetPid: aim.p, targetZone: aim.id, zones: zones.map((z) => z.id), unitType: kind, at, outcome: 'hit', note: `${kind === 'TACTICAL' ? 'A small warhead' : 'A large warhead'} on ${zoneWords(aim)}` });
   }
   d.bendWar(pk, (w) => strikeWar(w, kind, side));
 
@@ -554,7 +565,7 @@ function release(by: string, victim: string, kind: StrikeKind, retaliation: bool
   // killed, as a share of the country's. economyStore applies it to the scar,
   // and only the player's economy carries one.
   const pop = getNationStat(victim)?.population ?? 0;
-  const lost = pop > 0 ? Math.min(0.9, killed / pop) : 0;
+  const lost = pop > 0 ? Math.min(0.9, theirs / pop) : 0;
 
   useNuclearStore.setState((s) => ({
     spent: { ...s.spent, [by]: (s.spent[by] ?? 0) + FIRST_USE.warheads[kind] },
@@ -569,7 +580,7 @@ function release(by: string, victim: string, kind: StrikeKind, retaliation: bool
   const where = hit.map((id) => provinces.get(id)?.name ?? `#${id}`).join(', ');
   if (by === me) {
     notify('CRITICAL', `We use nuclear weapons against ${nationName(victim)}`,
-      `${kind === 'TACTICAL' ? 'Tactical warheads on' : 'A warhead on'} ${where}: about ${compact(killed)} dead. World trade is falling.`);
+      `${where}: about ${compact(killed)} dead. World trade is falling.`);
   } else if (victim === me) {
     notify('CRITICAL', `${nationName(by)} strikes us with nuclear weapons`,
       `${where}: about ${compact(killed)} dead. The fallout will be with us for a generation.`);

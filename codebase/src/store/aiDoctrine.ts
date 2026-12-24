@@ -29,6 +29,7 @@ import { distanceKm } from '@/sim/movement';
 import { groundOf } from '@/sim/terrain';
 import { capitalProvinceOf } from '@/sim/territory';
 import { rivalsOf } from '@/sim/orbat';
+import { bestZone, strikerWhyNot, strikeZone } from '@/store/zoneStrike';
 import { useUnitStore, controllerOf, mapEnemies, landBorder } from '@/store/unitStore';
 import { useRoadStore, linkAt } from '@/store/roadStore';
 import { useRegimeStore } from '@/store/regimeStore';
@@ -218,7 +219,8 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         for (const g of units) {
           if (g.nation !== side || g.type !== 'ARTILLERY' || !isActive(g) || g.strength < 0.5 || g.order || missions >= 6) continue;
           const target = [g.location, ...neighbours(g.location)].find((pid) => here(pid).some((e) => mapEnemies(e.nation, side) && domainOfType(e.type) === 'land' && seen.has(e.id)));
-          if (target !== undefined && useUnitStore.getState().fire(g.id, target, true).ok) missions++;
+          const z = target === undefined || strikerWhyNot(g) ? null : bestZone(g, target, 'UNITS');
+          if (z && strikeZone([g.id], z.id).ok) missions++;
         }
         // A raid where its own arithmetic says it pays.
         if (comp >= COMPETENCE.raids) {

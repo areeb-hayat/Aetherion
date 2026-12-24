@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { CardFrame } from '@/features/hud/CardFrame';
 import { UnitVerbs } from './UnitVerbs';
+import { StrikeLine } from './Stationed';
 import { useUnitStore, usableBases, movesFor } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
@@ -114,6 +115,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} /></div>}
         <p role="status" className="bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={u.strength} tone="good" />
+        {ours && <StrikeLine u={u} />}
         {ours && <UnitVerbs unit={u} />}
         {ours && shotsOf(u.type) > 0 && <p className="text-th-label" data-testid="unit-shots">Shots at missiles left this turn: <b>{Math.max(0, shotsOf(u.type) - shotsUsed(u.id, Math.floor(gameHours / (TURN_DAYS * 24))))}</b> of {shotsOf(u.type)}</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone={u.supply > 0.8 ? 'good' : u.supply > 0.5 ? 'info' : 'war'} />}

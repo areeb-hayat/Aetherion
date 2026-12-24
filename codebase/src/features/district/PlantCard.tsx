@@ -115,7 +115,7 @@ export function StationCard() {
   return (
     <div className="mt-1 border-b border-th-hair py-3 text-th-label" data-testid="station-card">
       {!p ? <>
-        <p>Its scientists can work out a nuclear weapon. A missile factory then builds it. The world will find out and answer with sanctions and threats.</p>
+        <p>Its scientists can work out a nuclear weapon. The world will find out: expect sanctions and threats.</p>
         <Button className="mt-1" disabled={!can.ok} title={can.reason} onClick={() => { const r = nuc.start(); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Work on a nuclear weapon {money(nuc.costPerYear(me) / TURNS_A_YEAR)} a turn</Button>
         {!can.ok && <p className="text-th-muted">{can.reason}</p>}
       </> : p.stage <= 2 ? <>
@@ -142,7 +142,7 @@ export function SiloCard({ site }: { site: string }) {
         {target ? <Button onClick={() => callOff(id)}>Call it off</Button>
           : <Button disabled={wait > 0} onClick={() => useUnitMarkerStore.getState().selectUnit(aimed ? null : id)}>{aimed ? 'Stop aiming' : 'Aim'}</Button>}
       </div>
-      {aimed && !target && <p>Click an enemy province inside the ring.</p>}
+      {aimed && !target && <p>Click a gold zone: the bar says what would happen before it fires.</p>}
     </div>
   );
 }

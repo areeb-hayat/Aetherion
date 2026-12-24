@@ -29,6 +29,8 @@ export const STRIKER_OF: Partial<Record<UnitType, Striker>> = {
 export const STRIKE = {
   /** One strike is a week's flying: what the defence takes off the aircraft is this many days of it. */
   days: 5,
+  /** A flight that has lost this share goes home: it neither flies to its last aircraft nor finishes the job. */
+  breaksOff: 0.35,
   /** A brigade cannot be wiped out by strikes alone: under `breaksAt` it breaks and falls back a zone, and never less than `least` is left. */
   breaksAt: 0.2, least: 0.08, shakenDays: 7,
   /** Aircraft in their shelters, and ships in port, are this much under cover (0 open, 1 dug in). */

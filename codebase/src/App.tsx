@@ -22,6 +22,7 @@ import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
+import { StrikeZones } from '@/features/map/StrikeZones';
 import { RangeRings } from '@/features/map/RangeRings';
 import { UnitGallery } from '@/features/units3d/Gallery';
 import { Travellers } from '@/features/units3d/Travellers';
@@ -58,7 +59,6 @@ import { toggleMinimap, nextAlert, saveBookmark, jumpBookmark } from '@/store/na
 import { AltMenu } from '@/features/ring/AltMenu';
 import { DragOrder } from '@/features/ring/DragOrder';
 import { cycleIdle } from '@/store/idle';
-import { cycleAim } from '@/store/clickStrike';
 import { z } from '@/config/tokens';
 import type { SimSpeed } from '@/types';
 import { saveNamed, saveWeek, startSaving } from '@/lib/saveGame';
@@ -216,9 +216,6 @@ export default function App() {
         case KEYS.advisor:
           e.preventDefault(); doAdvice();
           break;
-        case KEYS.aim:
-          cycleAim();
-          break;
         case KEYS.names:
           useNames.setState({ held: true });
           break;
@@ -265,6 +262,7 @@ export default function App() {
       {playing && <WorksLayer />}
       {playing && <Travellers />}
       {playing && <RangeRings />}
+      {playing && <StrikeZones />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && !asked && <WarMap signs={hudVisible} />}
       {playing && !asked && <Forces />}

@@ -3,6 +3,8 @@
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
+import { previewOrder } from '@/store/clickStrike';
+import { askSend } from '@/store/askOrder';
 import { attackOptions, launchOption } from '@/store/attackOptions';
 import { neighbours } from '@/sim/graph';
 import { domainOfType, unitName } from '@/sim/units';
@@ -22,7 +24,9 @@ export function altOrders(unitId: string, pid: number): AltOrder[] {
   // right-click on the unit's own arrow (any province of its path) or on its ground: cancel the order before End turn
   const path = u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' ? u.order.path : [];
   if (u.order && (pid === u.location || path.includes(pid)) && u.order.kind !== 'FORMING') out.push({ id: 'cancel', label: 'Cancel', icon: 'cancel', ok: true, run: () => { if (u.order?.kind === 'MISSION') st.ground(u.id); else st.halt(u.id); tell(`${name}: order cancelled`, ''); } });
-  for (const o of attackOptions(unitId).filter((x) => x.target === pid)) {
+  const strikes = previewOrder(pid) === 'Strike' && !useWorldStore.getState().provinces.get(pid)?.isSea;
+  if (strikes) out.push({ id: 'strike', label: 'Strike', icon: 'strike', ok: true, run: () => { askSend([u.id], pid); } });
+  for (const o of attackOptions(unitId).filter((x) => x.kind !== 'strike' && x.kind !== 'shell').filter((x) => x.target === pid)) {
     if (out.some((a) => a.id === o.kind)) continue;
     out.push({ id: o.kind, label: KIND_LABEL[o.kind], icon: KIND_ICON[o.kind], ok: o.ok, why: o.reason ?? o.says, run: () => { const r = launchOption(u, o); tell(r.ok ? `${KIND_LABEL[o.kind]}: ${o.targetName}` : (r.reason ?? 'Not possible'), r.ok ? o.says : '', r.ok ? 'INFO' : 'HIGH'); } });
   }
