@@ -3,11 +3,11 @@
  * One round is the loop of the page; each strike starts in its first seconds and what it broke stands again before the round ends.
  */
 import type { Put } from './crowd';
-import { burn, burst, plume, shot, type Fx, type P3 } from './fx';
+import { burn, burst, plume, shot, type Air, type P3 } from './fx';
 import { groundY } from './land';
 import { WATER_Y } from './look';
 import { PIECES, type PieceId } from './pieces';
-import { LOOP, type Site } from './show';
+import { LOOP, type Site } from './site';
 import type { Item, Layout } from './sites';
 
 const PI = Math.PI, EAST = PI / 2, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a: number, b: number, k: number) => a + (b - a) * k, smooth = (a: number, b: number, t: number) => { const u = clamp((t - a) / (b - a)); return u * u * (3 - 2 * u); }, whole = (t: number) => 1 - smooth(LOOP - 3, LOOP - 0.5, t);
@@ -33,7 +33,7 @@ function fly(s: Site, way: Way, T: number, life: number, o: Flight = {}): number
   return T + life;
 }
 /** A shell: a bright streak along its bow, too fast to see the iron. */
-function shell(fx: Fx, a: P3, b: P3, T: number, life: number, h: number, size = 1) { const way = lob(a, b, h), n = 12; for (let i = 0; i < n; i++) { const p = way(i / n), q = way((i + 1) / n), dt = life / n; fx.puff({ at: p, born: T + i * dt, vel: [(q[0] - p[0]) / dt, (q[1] - p[1]) / dt, (q[2] - p[2]) / dt], life: dt * 1.12, size: [0.045 * size, 0.42 * size], kind: 'tracer' }); } return T + life; }
+function shell(fx: Air, a: P3, b: P3, T: number, life: number, h: number, size = 1) { const way = lob(a, b, h), n = 12; for (let i = 0; i < n; i++) { const p = way(i / n), q = way((i + 1) / n), dt = life / n; fx.puff({ at: p, born: T + i * dt, vel: [(q[0] - p[0]) / dt, (q[1] - p[1]) / dt, (q[2] - p[2]) / dt], life: dt * 1.12, size: [0.045 * size, 0.42 * size], kind: 'tracer' }); } return T + life; }
 /** The backblast of a launch. */
 function kickoff(s: Site, at: P3, T: number, size = 1) { flash(s, at, T, 8 * size); s.show.fx.puff({ at, born: T, life: 0.18, size: [0.4 * size, 1 * size], kind: 'flash' }); for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2 + R(0, 0.3); s.show.fx.puff({ at: [at[0], at[1] - 0.2, at[2]], born: T + R(0, 0.35), vel: [Math.cos(a) * R(0.6, 2) * size, R(0, 0.3), Math.sin(a) * R(0.6, 2) * size], life: R(1.8, 3.4), size: [0.2 * size, R(0.6, 1.1) * size], kind: 'smoke', colour: '#e2dacb' }); } }
 function hit(s: Site, at: P3, T: number, size = 1, o: Parameters<typeof burst>[4] = {}) { burst(s.show.fx, at, T, size, { stay: LOOP - T - 2, ...o }); flash(s, [at[0], at[1] + 0.6, at[2]], T, 8 + size * 4); }

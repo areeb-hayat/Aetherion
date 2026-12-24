@@ -8,7 +8,7 @@ import type { P3 } from './fx';
 import { drawIn, pit, terraces, type XZ } from './land';
 import type { HoldId } from './look';
 import type { Ore, PieceId } from './pieces';
-import type { Site } from './show';
+import type { Site } from './site';
 
 type Sign = 'armour' | 'infantry' | 'gun' | 'jet' | 'heli' | 'ship' | 'base' | 'supply';
 export type Group = 'Resources' | 'Power' | 'Industry' | 'Defence' | 'Bases' | 'Transport' | 'State' | 'Cities' | 'Towns' | 'Public life' | 'Future' | 'Army' | 'Air force' | 'Navy' | 'Drones and space' | 'Attacks';
