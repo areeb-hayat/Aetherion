@@ -9,7 +9,7 @@ import { isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFa
 import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
-import { nextTurnMoney } from '@/store/turnAccount';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { popsFor } from '@/sim/popsView';
 import { POP_LABEL } from '@/config/pops';
 import { stockView, flowsNow } from '@/store/stockpiles';
@@ -89,7 +89,7 @@ function Value({ id }: { id: ValueId }) {
       {(id === 'unrest' || id === 'people') && popsFor(me, h).map((p) => <BarRow key={p.cls} icon={id === 'people' ? 'people' : p.militancy >= 40 ? 'protest' : p.militancy >= 20 ? 'grumbling' : 'calm'} label={POP_LABEL[p.cls]} value={id === 'people' ? p.share * 100 : p.militancy} of={100} text={id === 'people' ? compact(p.share * now.people) : String(Math.round(p.militancy))} tone={id === 'people' ? 'info' : p.militancy >= 40 ? 'war' : 'muted'} />)}
       {id === 'support' && (() => { const parts = legitimacyParts(useRegimeStore.getState().factsFor(me, h)).filter((x) => Math.abs(x.points) >= 0.5), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return parts.map((x) => <BarRow key={x.label} icon={x.points < 0 ? 'grumbling' : 'support'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points < 0 ? 'war' : 'good'} />); })()}
       {id === 'prestige' && (() => { const log = usePrestige.getState().log.slice(-6).reverse(); return log.length ? log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b className={e.delta < 0 ? 'text-th-war' : 'text-th-good'}>{e.delta < 0 ? '−' : '+'}{Math.abs(Math.round(e.delta * 10) / 10)}</b></p>) : <p className="text-th-row text-th-muted">Nothing has moved it yet.</p>; })()}
-      {places.length > 0 && id !== 'prestige' && <><Head>{id === 'unrest' || id === 'support' ? MOOD[1] : id === 'soldiers' ? 'Where they stand' : id === 'money' ? 'Where most is earned, a turn' : 'Where most live'}</Head>{places.slice(0, 5).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={id === 'unrest' || id === 'support' ? String(Math.round(s.amount)) : id === 'money' ? money(s.amount) : compact(s.amount)} />)}</>}
+      {places.length > 0 && id !== 'prestige' && <><Head>{id === 'support' ? 'Where they are against us: unrest there' : id === 'unrest' ? MOOD[1] : id === 'soldiers' ? 'Where they stand' : id === 'money' ? 'Where most is produced, a turn' : 'Where most live'}</Head>{places.slice(0, 5).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={id === 'unrest' || id === 'support' ? String(Math.round(s.amount)) : id === 'money' ? money(s.amount) : compact(s.amount)} />)}</>}
       <Button className="mt-3 w-full" onClick={() => openTopic(v.topic)}>{BUTTON[id]}</Button>
     </CardFrame>
   );

@@ -165,8 +165,14 @@ export function OrderNotes() {
       // the keyboard goes back to the map once the mouse has pressed something, so Enter ends the turn and does not press it again
       if (e.detail > 0 && el.closest('button')) setTimeout(() => (document.activeElement as HTMLElement | null)?.blur?.(), 0);
     };
+    // a slider moves while it is dragged, long before the click: what stood before the hand came down is what Undo gives back
+    let held: ReturnType<typeof remember> | null = null;
+    const slider = (e: Event) => { const el = e.target as HTMLInputElement; return el?.tagName === 'INPUT' && el.type === 'range' && el.closest('[data-hud],[role="dialog"],[data-stage]') && !el.closest('[data-noorder]') ? el : null; };
+    const down = (e: Event) => { if (slider(e)) held = remember(); };
+    const done = (e: Event) => { const el = slider(e), before = held; if (!el || !before) return; held = null; setTimeout(() => noteOrder(labelOf(el), before), 0); };
     window.addEventListener('click', click, true);
-    return () => window.removeEventListener('click', click, true);
+    window.addEventListener('pointerdown', down, true); window.addEventListener('keydown', down, true); window.addEventListener('change', done, true);
+    return () => { window.removeEventListener('click', click, true); window.removeEventListener('pointerdown', down, true); window.removeEventListener('keydown', down, true); window.removeEventListener('change', done, true); };
   }, []);
   return null;
 }

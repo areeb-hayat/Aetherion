@@ -22,6 +22,8 @@ import { usePeopleStore, holderOf } from '@/store/peopleStore';
 import { useSecurity, securityView, crackdown } from '@/store/security';
 import { refugeesOf } from '@/store/refugees';
 import { pairKey } from '@/sim/diplomacy';
+import { bindsToFight } from '@/config/diplomacy';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { adjust } from '@/store/reputation';
 import { addBoost, boostsOf } from '@/store/boosts';
 import { nationLedger } from '@/sim/nationLedger';
@@ -124,13 +126,13 @@ export const TEMPLATES: Tpl[] = [
       { id: 'accept', label: 'Accept', says: 'A windfall now and a patron who expects favours; rivals take note.', fx: (n, c) => ({ treasury: -pct(n, 0.0015), opinion: [[c.other!, 6]], rep: -1 }) },
       { id: 'refuse', label: 'Refuse politely', says: 'Independence kept; the donor is cooler.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], rep: 1 }) }] },
   { id: 'border-incident', slot: 'defence', title: () => 'Shots on the frontier', body: (_n, c) => `A patrol clash on the ${nm(c.other!)} border: soldiers dead on both sides and each side blames the other.`,
-    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && !d.wars[pairKey(n, o)] && (n === playerActor() || d.opinionOf(n, o) > -60) && sharesBorder(n, o));
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && !d.wars[pairKey(n, o)] && !bindsToFight(d.pairMods(n, o).treaties) && (n === playerActor() || d.opinionOf(n, o) > -60) && sharesBorder(n, o));
       const ranked = byOpinion(n, x, 1); return ranked.length ? { other: ranked[Math.floor(unit(n, Math.floor(h / 336), 'bi') * Math.min(3, ranked.length))] } : null; }, default: 'protest', ai: (t) => (t > 0.6 ? 'answer' : 'protest'),
     options: [
       { id: 'answer', label: 'Answer in kind', says: 'Shows strength and gives us grounds for war against them; relations sink and the border hardens.', fx: (_n, c) => ({ opinion: [[c.other!, -10]], unrest: -1, cb: [c.other!, 'a frontier clash they began'] }) },
       { id: 'protest', label: 'Protest and investigate', says: 'Calm and cheap. The incident is forgotten; hawks at home grumble.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], unrest: 0.5, rep: 1 }) },
       { id: 'talks', label: 'Offer border talks', says: 'Costs a little and warms relations, but the army thinks us soft.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 5]], rep: 2 }) }] },
-  { id: 'balance-budget', slot: 'finance', title: () => 'The treasury is bleeding', body: (n) => { const l = books(n); return l ? `Debt service takes ${Math.round((l.spending.debtInterest / l.revenue.total) * 100)}% of revenue and the budget runs ${Math.abs((l.balance / l.gdp) * 100).toFixed(1)}% of output in the red. ${holderOf(n, 'finance').name} wants a plan before the markets decide for us.` : ''; },
+  { id: 'balance-budget', slot: 'finance', title: () => 'The treasury is bleeding', body: (n) => { const l = books(n); return l ? `Debt service takes ${Math.round((l.spending.debtInterest / l.revenue.total) * 100)}% of revenue and the budget runs ${Math.abs(((n === playerActor() ? Math.min(0, nextTurnMoney().total * 52) : l.balance) / l.gdp) * 100).toFixed(1)}% of output in the red. ${holderOf(n, 'finance').name} wants a plan before the markets decide for us.` : ''; },
     when: (n) => { const l = books(n); return l && l.balance < 0 && l.spending.debtInterest > D.balanceShare * l.revenue.total ? {} : null; }, default: 'tax', ai: (t) => (t > 0.5 ? 'cut' : 'tax'),
     options: [
       { id: 'tax', label: 'Raise taxes', says: 'Taxation up a notch: revenue rises about two points of output. Business and the workers grumble.', fx: () => ({ dial: [['TAX', 1]], unrest: 1 }) },

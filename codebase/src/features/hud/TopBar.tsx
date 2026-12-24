@@ -13,7 +13,7 @@ import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
-import { nextTurnMoney } from '@/store/turnAccount';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { turnAt } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -45,7 +45,7 @@ function Value({ v, on }: { v: BarValue; on: boolean }) {
       <button data-noorder data-testid={`strip-${v.id}`} aria-label={VALUES[v.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'value', id: v.id })}
         className={`flex h-10 items-center gap-2 px-3 text-left leading-tight max-xl:px-2 ${on ? 'bg-th-header ring-2 ring-th-action' : 'bg-transparent hover:bg-th-header'}`}>
         <Painted name={v.icon} size={32} className="max-xl:h-6 max-xl:w-6" />
-        <span><Roll text={v.text} className={`!block text-th-title font-semibold max-xl:text-th-row ${v.bad ? 'text-th-war' : ''}`} /><Roll text={v.change} className={`!block text-th-micro ${TONE[v.tone]}`} /></span>
+        <span><Roll text={v.text} className={`!block text-th-title font-semibold max-xl:text-th-row ${v.bad ? 'text-th-war' : ''}`} /><span className={`block whitespace-nowrap text-th-micro ${TONE[v.tone]}`}><Roll text={v.change} />{v.id === 'money' && <span className="text-th-muted max-xl:hidden"> next turn</span>}</span></span>
       </button>
     </Tooltip>
   );
@@ -84,7 +84,7 @@ export function TopBar() {
       <div data-hud-name="stock bar" className="flex h-10 w-fit max-w-full items-center gap-3 border-b-th border-r-th border-th-line bg-th-header px-4">
         {barStocks(us).map((g, i) => (
           <span key={STOCK_GROUPS[i].id} role="group" aria-label={STOCK_GROUPS[i].label} className={`flex items-center gap-1 ${i ? 'border-l-th border-th-line pl-3' : ''}`}>
-            <span title={STOCK_GROUPS[i].says} className="mr-1 text-th-micro font-semibold text-th-muted max-xl:hidden">{STOCK_GROUPS[i].label}</span>
+            <span title={STOCK_GROUPS[i].says} className="mr-1 text-th-micro font-semibold text-th-muted max-xl:hidden">{STOCK_GROUPS[i].label}, a turn</span>
             {g.map((s) => <Stock key={s.id} s={s} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />)}
           </span>
         ))}

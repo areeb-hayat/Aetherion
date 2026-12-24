@@ -32,7 +32,7 @@ import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf } from '@/store/unitStore';
 import { blockadeShareOf } from '@/store/marketWatch';
-import { marketTurn, resetMarket, useMarket, listedNow, lastTrade } from '@/store/stockTrade';
+import { marketTurn, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useBuildingStore, developmentBurn } from '@/store/buildings';
@@ -278,8 +278,8 @@ export function tickStockpiles(gameHours: number): void {
 
 /* ---- what a shortage does (config/stockpiles STOCK_RULES.bite; sim/stockChannel is what the other systems read) -------- */
 
-const note = (severity: 'HIGH' | 'MEDIUM' | 'LOW', headline: string, detail: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'ECONOMIC', kind: 'supplies', severity, headline, detail });
+const note = (severity: 'HIGH' | 'MEDIUM' | 'LOW', headline: string, detail: string, id: string = crypto.randomUUID()) =>
+  useNotificationStore.getState().push({ id, gameDate: gameDate(useSimStore.getState().gameHours), category: 'ECONOMIC', kind: 'supplies', severity, headline, detail });
 
 /** Once a turn: hunger brings unrest, and the player's books are rebuilt when its power runs short or comes back. */
 function bite(unmet: Record<string, Depot>) {
@@ -302,10 +302,12 @@ function notices() {
     const name = STOCKS[r.id].label;
     const level = r.short ? 2 : r.turnsLeft !== null && r.turnsLeft <= STOCK_RULES.warnTurns ? 1 : 0;
     const was = seen[r.id] ?? 0;
+    // a warning still on the desk keeps the count of today
+    if (level === 1 && was === 1) { const id = `runs:${r.id}`, head = `${name} runs out in ${r.turnsLeft} turn${r.turnsLeft === 1 ? '' : 's'}`; useNotificationStore.setState((s) => (s.toasts.some((t) => t.id === id && t.headline !== head) ? { toasts: s.toasts.map((t) => (t.id === id ? { ...t, headline: head } : t)) } : s)); }
     if (level === was) continue;
     next[r.id] = level;
     if (level === 2) note('HIGH', `${name} has run out`, `${Math.round(r.fill * 100)}% of what we need is coming in. ${bites}`);
-    else if (level === 1 && was === 0) note(r.turnsLeft! <= 1 ? 'HIGH' : 'MEDIUM', `${name} runs out in ${r.turnsLeft} turn${r.turnsLeft === 1 ? '' : 's'}`, `${bites} Make more, burn less, or buy it.`);
+    else if (level === 1 && was === 0) note(r.turnsLeft! <= 1 ? 'HIGH' : 'MEDIUM', `${name} runs out in ${r.turnsLeft} turn${r.turnsLeft === 1 ? '' : 's'}`, `${bites} Make more, burn less, or buy it.`, `runs:${r.id}`);
     else if (level === 0) note('LOW', `${name} is back`, 'The depot is no longer running down.');
   }
   useStockpiles.setState({ notice: next });
@@ -348,6 +350,8 @@ export function slowBuilds(gameHours: number): void {
 export function stockView(nation: string): StockRow[] {
   const f = flowsNow().get(nation);
   const unmet = useStockpiles.getState().unmet[nation];
+  // ours looks ahead: the orders and deals as they stand now, so a change shows at once. Of the others we know what the last turn brought.
+  const ours = nation === playerActor() && useMarket.getState().turn > 0, next = ours ? nextBuys() : null;
   return STOCK_IDS.map((id, k) => {
     const stock = stockOf(nation, id);
     const mined = f?.made[k] ?? 0;
@@ -356,9 +360,9 @@ export function stockView(nation: string): StockRow[] {
     // before the first market turn: what it expects to buy is the peacetime gap (war's extra burn comes out of the depot)
     const moved = lastTrade(nation, id, f ? f.base[k] - f.home[k] : 0);
     const contracts = nation === playerActor() ? useMarket.getState().contracts : [];
-    const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) - (c.give.bag?.[id] ?? 0), 0);
-    const bought = Math.max(0, moved.in - Math.max(0, dealt));
-    const sold = Math.max(0, moved.out + Math.min(0, dealt));
+    const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) * (c.arrives ?? 1) - (c.give.bag?.[id] ?? 0), 0);
+    const bought = next ? next[k] : Math.max(0, moved.in - Math.max(0, dealt));
+    const sold = next ? 0 : Math.max(0, moved.out + Math.min(0, dealt)); // nothing of ours is sold by itself
     const made = mined + bought + dealt;
     const net = made - used - sold;
     const fill = 1 - (unmet?.[id] ?? 0);

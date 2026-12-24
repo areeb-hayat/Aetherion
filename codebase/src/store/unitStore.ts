@@ -484,6 +484,27 @@ export function mapEnemies(a: string, b: string): boolean {
   return a !== b && !!index().enemies.get(a)?.has(b);
 }
 
+/** Is a ceasefire holding in this war: talks past the first contact, or a treaty waiting to be ratified? */
+export const talksHold = (pk: string): boolean => { const t = useDiplomacyStore.getState().peace[pk]; return !!t && t.stage !== 'CONTACT'; };
+let quietIndex: { wars: unknown; peace: unknown; rev: string; pairs: Set<string> } | null = null;
+/** Enemies whose guns are silent: every war they face each other in is under a ceasefire (GDD 28.4: "mechanically enforced"). Nobody shells, bombs, storms
+ *  or takes ground until it is signed or somebody walks out (playtest 2026-12-24: the fighting went on after the treaty was signed). */
+export function gunsQuiet(a: string, b: string): boolean {
+  const { wars, peace } = useDiplomacyStore.getState(), rev = index().rev;
+  if (!quietIndex || quietIndex.wars !== wars || quietIndex.peace !== peace || quietIndex.rev !== rev) {
+    const pairs = new Set<string>(), loud = new Set<string>();
+    if (Object.keys(wars).some(talksHold)) for (const [pk, w] of Object.entries(wars)) {
+      const { attackers, defenders } = mapSides(w), into = talksHold(pk) ? pairs : loud;
+      for (const x of attackers) for (const y of defenders) into.add(x < y ? `${x}|${y}` : `${y}|${x}`);
+    }
+    for (const k of loud) pairs.delete(k);
+    quietIndex = { wars, peace, rev, pairs };
+  }
+  return quietIndex.pairs.size > 0 && quietIndex.pairs.has(a < b ? `${a}|${b}` : `${b}|${a}`);
+}
+/** What an attack order answers while a ceasefire holds. */
+export const QUIET = 'A ceasefire holds: walk out of the talks to fight on';
+
 /** Are `a` and `b` on the same side of a war on the map? */
 export function coBelligerents(a: string, b: string): boolean {
   return a !== b && !!index().friends.get(a)?.has(b);
@@ -1067,6 +1088,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.order || !isActive(u)) return { ok: false, reason: 'Already under orders' };
         if (u.strength < RAID.minStrength) return { ok: false, reason: 'Too weak: it needs to be near full strength' };
         if (!mapEnemies(controllerOf(target), u.nation)) return { ok: false, reason: 'Only enemy-held provinces can be raided' };
+        if (gunsQuiet(controllerOf(target), u.nation)) return { ok: false, reason: QUIET };
         const km = distanceKm(u.location, target);
         if (km > def.reachKm) return { ok: false, reason: 'Out of range of ' + def.label.toLowerCase() + '. Pick a closer base or base it nearer first.' };
         const paid = payOrder(u, target, { turns: Math.max(0.05, def.days / TURN_DAYS), standing: false });
@@ -1086,6 +1108,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.order && u.order.kind !== 'FIRE') return { ok: false, reason: 'Already under orders' };
         if (gunShip ? portCell(target) !== u.location : target !== u.location && !neighbours(u.location).includes(target)) return { ok: false, reason: gunShip ? 'Out of range: a ship shells the coast that opens onto its own sea cell' : 'Out of range: only the province it stands in and its neighbours' };
         if (!mapEnemies(controllerOf(target), u.nation) && !get().units.some((x) => x.location === target && mapEnemies(x.nation, u.nation))) return { ok: false, reason: 'Nothing hostile there' };
+        if (gunsQuiet(controllerOf(target), u.nation)) return { ok: false, reason: QUIET };
         const paid = payOrder(u, target, { munitions: true, standing: true });
         if (!paid.ok) return { ok: false, reason: paid.reason };
         opsFlag = true;
@@ -1397,7 +1420,7 @@ export const useUnitStore = create<UnitState>()(
             const moved = now_.filter((x) => domainOfType(x.type) === 'land' && x.strength > 0 && was.get(x.id) !== undefined && was.get(x.id) !== x.location);
             const stopped = new Map<string, number>();
             for (const a of moved) for (const b of moved) {
-              if (a.id >= b.id || !mapEnemies(a.nation, b.nation)) continue;
+              if (a.id >= b.id || !mapEnemies(a.nation, b.nation) || gunsQuiet(a.nation, b.nation)) continue;
               if (was.get(a.id) === b.location && was.get(b.id) === a.location) stopped.set(b.id, a.location);
             }
             if (stopped.size) {
@@ -1529,6 +1552,7 @@ export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, stri
   const blocker = type?.as === 'BALLISTIC' ? null : overflightBlocker(u.nation, u.location, target);
   if (blocker) return `${world.nations.get(blocker)?.name ?? blocker} will not let us fly over it`;
   if (mission !== 'STRIKE') return null;
+  if (gunsQuiet(controllerOf(target), u.nation)) return QUIET;
   if (strike === 'SHIPS') return units.some((x) => x.location === target && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && mapEnemies(x.nation, u.nation)) ? null : 'No enemy warships there';
   const foe = (n: string | null | undefined) => !!n && mapEnemies(n, u.nation);
   return foe(controllerOf(target)) || units.some((x) => x.location === target && foe(x.nation)) || leasesAt(target).some((l) => foe(l.owner)) ? null : "Nothing of the enemy's there to strike";

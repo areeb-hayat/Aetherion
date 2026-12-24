@@ -103,7 +103,7 @@ function Shown({ subject }: { subject: Subject }) {
     if (own.length && there * 2 < own.length) mapControl.focus(own.reduce((n, r) => n + r.at[0], 0) / own.length, own.reduce((n, r) => n + r.at[1], 0) / own.length, 'keep');
   }, [subject]); // eslint-disable-line react-hooks/exhaustive-deps
   const lit = useHints().chance;
-  const icon = (subject.kind === 'stock' ? subject.id : VALUES[subject.id].icon) as PaintedName;
+  const icon = (subject.kind === 'stock' ? subject.id : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
   return (
     <>
       {lines.length > 0 && <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels + 2 }}><Lines lines={lines} /></div>}

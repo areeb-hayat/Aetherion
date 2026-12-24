@@ -32,7 +32,7 @@ import { CLOCK, domainOfType, domainWeight, isActive, unitName, fightPower, effe
 import { shoreFire, classOf, shareLost, splashLoss } from '@/sim/specFire';
 import { hitZone } from '@/store/zoneDamage';
 import { cityShelled } from '@/store/siegeWar';
-import { useUnitStore, mapEnemies, controllerOf, opsPending, setOpsPending } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, gunsQuiet, controllerOf, opsPending, setOpsPending } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -122,6 +122,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
   for (const [k, party] of [...byTarget].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
     const target = Number(k.split('|')[1]);
     const nation = party[0].nation;
+    if (gunsQuiet(nation, controllerOf(target))) { for (const u of party) finished.add(u.id); continue; } // a ceasefire was made while they were on the way
     const there = (landAt.get(target) ?? []).filter((u) => mapEnemies(u.nation, nation));
     const guard = there.filter((u) => ROLES[u.type]?.holds);
     const soft = there.filter((u) => SOFT.has(u.type));
@@ -169,7 +170,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     const holder = controllerOf(target);
     const reach = GUN_SHIPS.includes(g.type) ? portCell(target) === g.location : [...neighbours(g.location)].includes(target) || g.location === target;
     const foes = (landAt.get(target) ?? []).filter((u) => mapEnemies(u.nation, g.nation) && domainOfType(u.type) === 'land' && u.strength > 0);
-    if (!reach || !mapEnemies(holder, g.nation) && !foes.length) {
+    if (!reach || gunsQuiet(holder, g.nation) || !mapEnemies(holder, g.nation) && !foes.length) {
       finished.add(g.id); // nothing left to shell, or out of range: the mission lapses
       continue;
     }

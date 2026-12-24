@@ -28,7 +28,7 @@ import { isLake, landZones, zoneById, zoneProvince, cityPeople, type Zone } from
 import { neighbours } from '@/sim/graph';
 import { portCell } from '@/sim/naval';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
-import { useUnitStore, controllerOf, mapEnemies, coBelligerents } from '@/store/unitStore';
+import { useUnitStore, controllerOf, mapEnemies, gunsQuiet, coBelligerents } from '@/store/unitStore';
 import { ZONE_CAP } from '@/config/combatDictionary';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -331,6 +331,7 @@ export function siegeDay(c: SiegeCtx): SiegeResult {
   for (const u of c.units) if (cur[u.location] && stands(u) && !c.gone.has(u.id)) { const l = at.get(u.location); if (l) l.push(u); else at.set(u.location, [u]); }
   for (const pid of pids) {
     const s = cur[pid];
+    if (gunsQuiet(s.by, s.holder)) continue; // a ceasefire: food goes in, nothing falls
     const here = at.get(pid) ?? [];
     const garrison = here.filter((u) => u.zone === s.zone && sameSide(u.nation, s.holder));
     const ring = here.filter((u) => ROLES[u.type]?.holds && mapEnemies(u.nation, s.holder));

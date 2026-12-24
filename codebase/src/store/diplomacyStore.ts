@@ -1484,6 +1484,13 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             outcome.kind === 'ongoing' && war.attacker !== mine && war.defender !== mine &&
             gameHours - war.since > WAR_RULES.stalemateDays * 24 && Math.abs(next.front) < WAR_RULES.stalemateFront
           ) outcome = { kind: 'negotiated' };
+          // Beaten in the field, their country is ours to deal with: the war goes on until we name our terms or march on (playtest 2026-12-24: it ended by
+          // itself with 24 provinces, and Kabul was never asked about).
+          if (outcome.kind === 'conquest' && outcome.winner === mine) {
+            wars[pk] = next;
+            if (Math.abs(war.front) < 100) pushWarDispatch('CRITICAL', `${nationName(outcome.loser)} is beaten in the field`, 'How it ends is ours to choose: name our terms at the peace table (War, Wars), or march on.', gameHours);
+            continue;
+          }
           // Spent, a country is forced to the table, not out of the war: the player's wars end by talks (spec 20.3).
           if ((outcome.kind === 'capitulation' || outcome.kind === 'negotiated') && (war.attacker === mine || war.defender === mine)) {
             wars[pk] = next;

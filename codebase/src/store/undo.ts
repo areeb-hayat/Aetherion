@@ -12,7 +12,9 @@ import { republishBlockade } from '@/store/blockades';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
+import { holdBonds } from '@/store/bonds';
 import { CAMPAIGN } from '@/store/campaignStores';
+import { touchStockpiles } from '@/store/stockpiles';
 import { useTurns } from '@/store/turns';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRegimeStore } from '@/store/regimeStore';
@@ -31,7 +33,7 @@ function owners(): Map<number, string> {
   return land;
 }
 
-export const remember = (): Snap => { const n = useNotificationStore.getState(); return { land: owners(), states: CAMPAIGN.map((s) => s.getState()), treasury: useSimStore.getState().treasury, toasts: n.toasts, log: n.log }; };
+export const remember = (): Snap => { holdBonds(); const n = useNotificationStore.getState(); return { land: owners(), states: CAMPAIGN.map((s) => s.getState()), treasury: useSimStore.getState().treasury, toasts: n.toasts, log: n.log }; };
 
 /** What a store works out for itself while somebody only looks: a change in these is not an order. */
 const NOT_ORDERS = new Set(['rev', 'ledger', 'financing', 'units', 'installations', 'loyalty', 'sideRev', 'seenAt', 'seen', 'lastTick']);
@@ -69,6 +71,9 @@ export function aboutOf(b: Snap): OrderKind {
 export function noteOrder(label: string, before: Snap): boolean {
   if (useTurns.getState().running || !changedSince(before)) return false;
   useOrders.setState((s) => ({ next: s.next + 1, list: [...s.list, { id: s.next, label, about: aboutOf(before), before }].slice(-HUD.undo) }));
+  // the figures along the top follow the order at once: the budget and what the stocks will do are reckoned anew
+  touchStockpiles();
+  useEconomyStore.getState().recompute();
   return true;
 }
 let depth = 0;

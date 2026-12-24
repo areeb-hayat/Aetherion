@@ -118,7 +118,7 @@ function Brigades({ m }: { m: UnitMark }) {
   const says = `${own ? 'Ours' : nationName(m.nation)}: ${m.label}, ${Math.round(fill * 100)}% strength${m.short ? '. Short of supply' : ''}`;
   return (
     <Btn title={says} aria-label={says} data-unitcounter={own ? '' : undefined} data-picked={m.picked ? '1' : undefined} data-side={m.side}
-      onClick={(e) => (own ? clickUnit(m.ids, e.ctrlKey || e.metaKey) : useUIStore.getState().select(m.pid))} onDoubleClick={() => own && selectAllOfType(m.ids[0])}>
+      onClick={(e) => (own ? clickUnit(m.ids, e.ctrlKey || e.metaKey || e.shiftKey) : useUIStore.getState().select(m.pid))} onDoubleClick={() => own && selectAllOfType(m.ids[0])}>
       <svg width={w} height={h} className="absolute inset-0 overflow-visible" aria-hidden>
         {m.picked && <path d={plate} fill="none" stroke={ON_MAP.picked} strokeWidth={7} strokeLinejoin="round" />}
         <path d={plate} fill={colourOf(m.nation)} stroke={WAR.ink} strokeWidth={2} strokeLinejoin="round" />

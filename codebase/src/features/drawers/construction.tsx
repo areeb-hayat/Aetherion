@@ -35,7 +35,7 @@ export function useWorks(): { now: number; going: Work[]; done: Work[] } {
   if (!me) return { now, going: [], done: [] };
   const name = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
   const all: Work[] = [];
-  for (const list of Object.values(sites)) for (const s of list) if (s.nation === me && s.since > 0) all.push({ key: s.id, name: BUILDING_BY_CODE.get(s.code)?.name ?? s.code, pid: s.pid, from: s.since, to: s.doneAt });
+  for (const list of Object.values(sites)) for (const s of list) if (s.nation === me && s.doneAt > s.since) all.push({ key: s.id, name: BUILDING_BY_CODE.get(s.code)?.name ?? s.code, pid: s.pid, from: s.since, to: s.doneAt });
   for (const [id, h] of Object.entries(hurt)) if (h.state === 'repairing' && h.until !== undefined) {
     const pid = Number(id.split(/[:#]/)[0]);
     if (useWorldStore.getState().provinces.get(pid)?.nationId === me) all.push({ key: `repair:${id}`, name: 'Repairs', pid, from: h.since, to: h.until });

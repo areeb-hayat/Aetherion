@@ -17,6 +17,7 @@ import { crewSize } from '@/store/manpower';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
 import { deals, flowsNow, tradeReport } from '@/store/stockpiles';
+import { nextBuys } from '@/store/stockTrade';
 import { ways } from '@/store/tradeLanes';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
@@ -85,7 +86,9 @@ export function chancesFor(id: StockId, most = 6, me = playerActor() ?? ''): Cha
 /** What we get from abroad each turn, from whom and by which way. */
 export function suppliesOf(id: StockId, me = playerActor() ?? ''): Supply[] {
   const by = new Map<string, { amount: number; deal: boolean }>(), w = ways(), add = (from: string, amount: number, deal: boolean) => { if (amount < 0.5) return; const s = by.get(from); by.set(from, { amount: (s?.amount ?? 0) + amount, deal: deal || !!s?.deal }); };
-  for (const b of tradeReport().bought) if (b.res === id) add(b.from, b.units, false);
+  // the sellers of last turn, for what we go on buying
+  const from = tradeReport().bought.filter((b) => b.res === id && !b.byHand), all = from.reduce((n, b) => n + b.units, 0), next = nextBuys()[STOCK_IDS.indexOf(id)];
+  for (const b of from) add(b.from, (b.units / all) * next, false);
   for (const d of deals()) if (d.get.bag?.[id] && !by.has(d.partner)) add(d.partner, d.get.bag[id]!, true);
   return [...by].map(([from, x]) => { const y = w.way(me, from); return { from, ...x, by: y.mode === 'sea' ? 'sea' as const : 'land' as const, through: y.through, trouble: y.legal < 0.95 ? y.why[0] ?? 'Part of it is stopped on the way' : null }; }).sort((a, b) => b.amount - a.amount);
 }

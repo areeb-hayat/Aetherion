@@ -100,7 +100,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
+import { resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -219,6 +219,7 @@ export const foeIn = (w: MapWar, side: string): string => (w.attackers.includes(
 export function mapFoesOf(nation: string): string[] {
   const out = new Set<string>();
   for (const w of mapWars()) {
+    if (talksHold(w.pk)) continue; // a ceasefire: nobody to shoot at
     if (w.attackers.includes(nation)) w.defenders.forEach((f) => out.add(f));
     else if (w.defenders.includes(nation)) w.attackers.forEach((f) => out.add(f));
   }
@@ -230,6 +231,7 @@ export function mapFoesOf(nation: string): string[] {
 function commandPairs(wars: MapWar[], me: string | null): [string, string][] {
   const out = new Map<string, [string, string]>();
   for (const w of wars) {
+    if (talksHold(w.pk)) continue;
     for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
       for (const s of mine) {
         if (s === me) continue;
@@ -883,7 +885,7 @@ export function landWarDay(gameHours: number) {
   };
   for (const [pid, here] of [...at].sort((a, b) => a[0] - b[0])) {
     const holder = controllerOf(pid);
-    const attackers = here.filter((u) => mapEnemies(u.nation, holder) && u.posture !== 'WITHDRAW');
+    const attackers = here.filter((u) => mapEnemies(u.nation, holder) && !gunsQuiet(u.nation, holder) && u.posture !== 'WITHDRAW');
     if (attackers.length === 0) continue;
     const attNation = attackers[0].nation;
     // The holder's side: its own brigades and any co-belligerent's there.
@@ -1209,6 +1211,7 @@ export function landWarDay(gameHours: number) {
     const here = standing.get(pid) ?? [];
     const att = here.filter((u) => (u.nation === b.attacker || mapEnemies(u.nation, b.defender)) && ROLES[u.type]?.holds);
     const def = here.filter((u) => u.nation === b.defender || (coBelligerents(u.nation, b.defender) && mapEnemies(u.nation, b.attacker)));
+    if (gunsQuiet(b.attacker, b.defender)) { battles.delete(pid); continue; } // the ceasefire stops it: nobody won
     if (att.length && def.length) continue; // still fighting
     battles.delete(pid);
     const us = ourSide(b, me);
@@ -1267,6 +1270,8 @@ export function landWarDay(gameHours: number) {
     const holder = control[pid] ?? ownerHere;
     const here = standing.get(pid) ?? [];
     const takers = here.filter((u) => ROLES[u.type]?.holds && mapEnemies(u.nation, holder));
+    // under a ceasefire the line stays where it is
+    if (!won && (takers.length ? takers.every((u) => gunsQuiet(u.nation, holder)) : !!contest[pid] && gunsQuiet(contest[pid].by, holder))) continue;
     // Whoever is standing on a laid field clears it, a little a day.
     if (takers.length && (mines[pid] ?? 0) > 0) {
       const left = Math.max(0, mines[pid] - MINES.clearPerDay);

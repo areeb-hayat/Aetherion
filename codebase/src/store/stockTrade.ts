@@ -748,6 +748,32 @@ export function buy(listingId: string, units: number): Result {
   return { ok: true };
 }
 
+/** What trade should do to the treasury next turn: every contract at its price, and what the standing orders will buy at today's prices, less the part of it the budget pays for already. */
+export function nextGoodsMoney(): number {
+  const me = playerActor(), mine = me ? sideOf(me) : undefined, st = useMarket.getState();
+  if (!me || !mine) return 0;
+  const p0 = openingPrices(), left = [...(st.opening ?? new Array<number>(K).fill(0))];
+  const back = (k: number, units: number, each: number) => { const c = Math.max(0, Math.min(units, left[k] ?? 0, Math.max(0, mine.use[k] - mine.made[k]))); left[k] -= c; return c * Math.min(each, p0[k]); };
+  let sum = 0;
+  for (const c of st.contracts) {
+    const goods = STOCK_IDS.reduce((n, id) => n + (c.get.bag?.[id] ?? 0), 0), arrives = c.arrives ?? 1, due = (c.give.money ?? 0) * (goods > 0 ? arrives : 1);
+    sum += (c.get.money ?? 0) - due;
+    if (due > 0) STOCK_IDS.forEach((id, k) => { const units = (c.get.bag?.[id] ?? 0) * arrives; if (units > 0) sum += back(k, units, due / units); });
+  }
+  nextBuys().forEach((units, k) => { const price = st.price?.[k]; if (units > 1e-9 && price != null) sum += back(k, units, price) - units * price; });
+  return sum;
+}
+/** What the standing orders should bring in next turn, per stock. */
+export function nextBuys(): number[] {
+  const me = playerActor(), mine = me ? sideOf(me) : undefined, st = useMarket.getState();
+  return STOCK_IDS.map((id, k) => {
+    if (!mine || !orderOf(id).on || st.price?.[k] == null) return 0;
+    // what the market really had for us last turn, where it had less than we asked
+    const got = st.report.bought.filter((b) => b.res === id && !b.byHand).reduce((n, b) => n + b.units, 0);
+    const want = Math.min(wantOf(me, mine, k), Math.max(0, mine.cap[k] - mine.own[k] - mine.imp[k] + mine.use[k]));
+    return got > 0 ? Math.min(want, got) : want;
+  });
+}
 export const buyOrder = (res: StockId): BuyOrder => ({ res, ...orderOf(res) });
 export function setBuyOrder(res: StockId, on: boolean, maxMarkup: Markup): Result {
   useMarket.setState((s) => ({ orders: { ...s.orders, [res]: { on, maxMarkup } } }));

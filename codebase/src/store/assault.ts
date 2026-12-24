@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
+import { useUnitStore, controllerOf, mapEnemies, gunsQuiet, QUIET } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -124,6 +124,7 @@ export function assaultPlan(ids: string[], target: number, /** They come over th
   const p = useWorldStore.getState().provinces.get(target);
   if (!p || p.isSea) return bad('Not land');
   if (!mapEnemies(controllerOf(target), me)) return bad('That province is not held by an enemy at war with us');
+  if (gunsQuiet(controllerOf(target), me)) return bad(QUIET);
   const st = useUnitStore.getState();
   // only what we know of: brigades out of our sight are guessed at from the size of their army, never read off (store/sight)
   const known = knownAt(target, me), defenders = known.seen, reserves = known.near;
@@ -148,8 +149,9 @@ export function assaultPlan(ids: string[], target: number, /** They come over th
     eta = Math.max(eta, (r.hours ?? 0) / 24);
   }
   const verdict = verdictOf(ratio), best = verdictOf(odds(facing(0))), worst = verdictOf(odds(facing(known.hidden * 2)));
-  const says = verdict === 'strong' ? `${mine.length === 1 ? 'One brigade' : `${mine.length} brigades`} should take it in about ${turnWord(days)}.`
-    : verdict === 'fair' ? 'An even fight: expect losses. More brigades, or artillery, would help.'
+  const march = eta >= 7 ? ` First they march ${turnWord(eta)}, and more of theirs may come in that time.` : known.hidden > 0 ? ' We do not see all they have near it.' : '';
+  const says = verdict === 'strong' ? `${mine.length === 1 ? 'One brigade' : `${mine.length} brigades`} should take it in about ${turnWord(days)} of fighting and holding.${march}`
+    : verdict === 'fair' ? `An even fight: expect losses. More brigades, or artillery, would help.${march}`
       : verdict === 'thin' ? 'Too few: they will be thrown back. Bring more or soften it up with strikes first.' : 'These would be destroyed.';
   return { ok: true, staging, target, brigades: mine.length, etaDays: eta, ours, theirs, ratio, daysToTake: days, verdict, best, worst, facing: strengthSays(target, me) + (reserves.length ? `, ${reserves.length} more next door who will come` : ''), says };
 }
@@ -179,7 +181,7 @@ export function tickAssaults(now: number): void {
   const st = useUnitStore.getState();
   const keep: AssaultGroup[] = [];
   for (const g of s.list) {
-    if (!mapEnemies(controllerOf(g.target), me)) continue;
+    if (!mapEnemies(controllerOf(g.target), me) || gunsQuiet(controllerOf(g.target), me)) continue;
     const sent = [...g.sent];
     for (const u of g.units) {
       if (sent.includes(u.id) || now < u.departAt) continue;

@@ -71,13 +71,13 @@ export function BattleCard({ pid }: { pid: number }) {
       <div data-testid="battle-card">
         <p className="text-th-row text-th-muted">Turn {turnsOf(v.days)}. {attacking ? `We attack ${nameOf(v.defender)}.` : `${nameOf(v.attacker)} attacks us.`}</p>
         <div className="my-3"><OddsBar share={share} colors={colorsOf(me, attacking ? v.defender : v.attacker)} says={`We have ${pct(share)} of the strength on the field`} left={<Flag iso2={flagOf(me)} className="h-5" />} right={<Flag iso2={flagOf(attacking ? v.defender : v.attacker)} className="h-5" />} /></div>
-        <p className="mb-1 text-th-row font-semibold">{share > 0.6 ? 'We are winning' : share < 0.4 ? 'We are losing' : 'It hangs in the balance'}</p>
-        <Stat label="Ours" value={`${ours.length} ${ours.length === 1 ? 'brigade' : 'brigades'}, ${pct(mean(ours))} strong`} /><div className="flex gap-1 py-1">{list(ours, true)}</div>
+        <p className="mb-1 text-th-row font-semibold">{!ours.length && !theirs.length ? 'The field is empty: it is settled when the turn ends' : share > 0.6 ? 'We are winning' : share < 0.4 ? 'We are losing' : 'It hangs in the balance'}</p>
+        <Stat label="Ours" value={ours.length ? `${ours.length} ${ours.length === 1 ? 'brigade' : 'brigades'}, ${pct(mean(ours))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(ours, true)}</div>
         <Stat label="Theirs" value={theirs.length ? `${theirs.length} ${theirs.length === 1 ? 'brigade' : 'brigades'}, ${pct(mean(theirs))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(theirs, false)}</div>
         {(v.support.attacker > 0 || v.support.defender > 0) && <Stat label="Guns firing in support" value={`${attacking ? v.support.attacker : v.support.defender} of ours, ${attacking ? v.support.defender : v.support.attacker} of theirs`} />}
         {v.arriving.map((a) => <Stat key={a.nation} label={`Coming, ${nameOf(a.nation)}`} value={`${a.count} in ${turnWord(a.inDays)}`} bad={mapEnemies(a.nation, me)} />)}
         <p className="pb-1 pt-2 text-th-label font-semibold">How our troops fight</p>
-        <div className="mb-2 grid grid-cols-3 gap-2">{(['HOLD', 'ENTRENCH', 'ASSAULT'] as Posture[]).map((p) => <Button key={p} icon={p === 'HOLD' ? 'forces' : p === 'ENTRENCH' ? 'dig' : 'attack'} title={POSTURES[p].reason} disabled={!mine.length} onClick={() => stance(p)}>{POSTURES[p].label}</Button>)}</div>
+        <div className="mb-2 grid grid-cols-3 gap-2">{(['HOLD', 'ENTRENCH', 'ASSAULT'] as Posture[]).map((p) => <Button key={p} icon={p === 'HOLD' ? 'forces' : p === 'ENTRENCH' ? 'dig' : 'attack'} title={POSTURES[p].reason} disabled={!mine.length} onClick={() => stance(p)} className="!h-auto min-h-10 whitespace-normal leading-tight">{POSTURES[p].label}</Button>)}</div>
         <Verbs list={verbs} />
         {said && <p role="status" className="pt-1 text-th-label">{said}.</p>}
         <SiegeBlock pid={pid} />
@@ -105,7 +105,7 @@ export function Battles({ me }: { me: string }) {
   return (
     <>
       {fights.map((b) => { const foe = b.attacker === me ? b.defender : b.attacker, v = battleView(b.pids[0]), share = v ? (b.attacker === me ? v.progress : 1 - v.progress) : null; return (
-        <Fight key={b.pids[0]} icon="war" who={foe} title={`${place(b.pids[0])}${b.pids.length > 1 ? ` and ${b.pids.length - 1} more` : ''}`} says={`${b.attacker === me ? 'We attack' : 'We defend against'} ${nameOf(foe)}`} share={share} good={share !== null && share >= 0.5} tip={share === null ? undefined : `We have ${pct(share)} of the strength on the field`} onClick={() => showBattle(b.pids[0])} />
+        <Fight key={b.pids[0]} icon="war" who={foe} title={`${place(b.pids[0])}${b.pids.length > 1 ? ` and ${b.pids.length - 1} more` : ''}`} says={b.attacker === me ? `We attack ${nameOf(foe)}` : b.defender === me ? `We defend against ${nameOf(foe)}` : `${nameOf(b.attacker)} attacks ${nameOf(b.defender)}`} share={share} good={share !== null && share >= 0.5} tip={share === null ? undefined : `We have ${pct(share)} of the strength on the field`} onClick={() => showBattle(b.pids[0])} />
       ); })}
       {taking.map((c) => <Fight key={`t${c.pid}`} icon="country" who={c.by === me ? controllerOf(c.pid) : c.by} title={place(c.pid)} says={c.by === me ? 'We are taking it' : `${nameOf(c.by)} is taking it`} share={c.p} good={c.by === me} onClick={() => showPlace(c.pid)} />)}
       {sieges.map((s) => <Fight key={s.pid} icon="p_homes" who={s.by === me ? s.holder : s.by} title={`Siege of ${s.city}`} says={s.by === me ? 'We surround it' : 'They surround us'} share={s.full > 0 ? s.stores / s.full : null} good={s.by !== me} tip="Food left inside" onClick={() => showPlace(s.pid)} />)}

@@ -89,6 +89,9 @@ export function punishLent(id: string): Result {
   return { ok: true };
 }
 
+/** What those who owe us should pay next turn. */
+export const nextLent = (): number => dealsNow().lent.reduce((n, l) => { if (l.stopped || tradeFacts(l.borrower)?.link.blocked) return n; const p = paymentOf(l); return n + p.part + p.interest; }, 0);
+
 /* ---- money we owe ------------------------------------------------------------------------------------------------------------- */
 
 const books = () => useEconomyStore.getState();

@@ -27,6 +27,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { getNationStat } from '@/features/menu/nationStats';
 import { addBoost } from '@/store/boosts';
 import { kindsOf, type Kind } from '@/store/dilemmas';
+import { paceNow } from '@/store/pace';
 import { sharesBorder } from '@/store/pretexts';
 import { controllerOf } from '@/store/unitStore';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -59,7 +60,7 @@ export const FOR: Record<Kind, string[]> = {
   great: ['reach', 'alliances', 'prestige', 'capital', 'grow', 'treasury2x', 'neighbours'],
 };
 export const OBJECTIVES: Def[] = [
-  { id: 'treasury2x', label: 'Double the treasury in two years', says: 'Hold twice the cash we hold now.', families: ['ELECTORAL', 'HYBRID', 'CLOSED'], reward: { rep: 2 }, years: 2, playerOnly: true, progress: (_n, b) => (useSimStore.getState().treasury / (b.treasury || 1) - 1) },
+  { id: 'treasury2x', label: 'Double the treasury', says: 'Hold twice the cash we hold now.', families: ['ELECTORAL', 'HYBRID', 'CLOSED'], reward: { rep: 2 }, years: 2, playerOnly: true, progress: (_n, b) => (useSimStore.getState().treasury / (b.treasury || 1) - 1) },
   { id: 'neighbours', label: 'Treaties with three neighbours', says: 'Hold a treaty with three of the states we border (all of them, if fewer).', families: ['ELECTORAL', 'HYBRID', 'CLOSED'], reward: { rep: 3, opinion: 3 }, years: 4, avail: (n) => neighbourCount(n) > 0, progress: (n) => neighbourTreaties(n) / Math.min(3, Math.max(1, neighbourCount(n))) },
   { id: 'capital', label: 'Take the enemy capital', says: 'Hold the capital of a state we are at war with.', families: ['ELECTORAL', 'HYBRID', 'CLOSED'], reward: { rep: 0, treasury: 2e9 }, years: 3, playerOnly: true, avail: atWar, progress: (n) => (heldCapital(n) ? 1 : 0) },
   { id: 'grow', label: 'Grow the economy by a quarter', says: 'Raise GDP 25% above where it stands now.', families: ['ELECTORAL', 'HYBRID', 'CLOSED'], reward: { treasury: 2e9, rep: 2 }, years: 8, progress: (n, b) => (gdp(n) / (b.gdp || 1) - 1) / 0.25 },
@@ -108,7 +109,7 @@ export const useObjectives = create<State>()(
           let k = 0;
           while (list.filter((x) => x.nation === me && x.state === 'active').length < META.objectives.maxActive && pool.length) {
             const id = pool.splice(Math.floor(unit(me, now, 'rot', k++) * pool.length), 1)[0];
-            list.push({ id, nation: me, at: h, deadline: h + def(id).years * 8766, base: baseOf(me), state: 'active', auto: true });
+            list.push({ id, nation: me, at: h, deadline: h + (def(id).years * 8766) / paceNow().speed, base: baseOf(me), state: 'active', auto: true });
           }
         }
         list = list.map((a) => {
@@ -155,7 +156,7 @@ export function chooseObjective(id: string): { ok: boolean; reason?: string } {
   if (s.list.some((x) => x.nation === me && x.id === id && x.state === 'active')) return { ok: false, reason: 'Already pursuing it' };
   if (s.list.filter((x) => x.nation === me && x.state === 'active').length >= META.objectives.maxActive) return { ok: false, reason: `At most ${META.objectives.maxActive} ambitions at once` };
   const h = useSimStore.getState().gameHours;
-  useObjectives.setState({ list: [...s.list, { id, nation: me, at: h, deadline: h + d.years * 8766, base: baseOf(me), state: 'active' }] });
+  useObjectives.setState({ list: [...s.list, { id, nation: me, at: h, deadline: h + (d.years * 8766) / paceNow().speed, base: baseOf(me), state: 'active' }] });
   return { ok: true };
 }
 export function dropObjective(id: string): { ok: boolean; reason?: string } {

@@ -5,6 +5,7 @@
  */
 import { MEDIATE, TABLE } from '@/config/diplomacyDictionary';
 import { TURN_DAYS } from '@/config/stockpiles';
+import { PEACE } from '@/config/peace';
 import { judge, lostBy, mostOf, netLoss, type Agreed, type TermFacts, type TermItem } from '@/sim/peaceTerms';
 import { makeProposal, onProposal } from '@/sim/dialogueEngine';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -86,7 +87,7 @@ export function propose(pk: string, items: TermItem[], limited = false): { ok: b
   const us = playerActor() ?? '', foe = foeOf(pk, us), bad = termsProblem(pk, items);
   if (bad || !foe) return { ok: false, reason: bad ?? 'That war is over' };
   const v = readTerms(pk, items, limited, us);
-  if (v.accept) { D().tableAgreed(pk, { items, binding: !limited, by: us }, now()); news('HIGH', `${nm(foe)} agrees to our terms`, 'The guns stop while both sides ratify the treaty.'); return { ok: true }; }
+  if (v.accept) { D().tableAgreed(pk, { items, binding: !limited, by: us }, now()); news('HIGH', `${nm(foe)} agrees to our terms`, `The guns are silent from now. Both parliaments vote on the treaty in ${turnWord(PEACE.ratification.days)}.`); return { ok: true }; }
   setRest(key(pk), TABLE.restTurns); setRest(theirs(pk), TABLE.restTurns);
   if (v.counter && !limited) { offer(pk, foe, us, v.counter, true, `${nm(foe)} answers with terms of its own`); return { ok: false, reason: 'They answer with less: see their offer' }; }
   news('INFO', `${nm(foe)} refuses our terms`, 'It does not think it has lost by that much. A better war, or a smaller demand, may change its mind.');

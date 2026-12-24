@@ -1,14 +1,14 @@
 /**
  * The film that plays while the game opens. Its picture and words stand in index.html, so they are there before the game is read; this starts the film and
- * takes the whole thing away again. One round is 28.8 seconds and its last picture runs on into its first, so it goes round without a seam: the daisy in the
- * wind, the petals, the missile, the blast, and the way back to the daisy on the wind of the blast. Once the world is read, any key or click ends it: the film
+ * takes the whole thing away again. One round is 32.6 seconds and its last picture runs on into its first, so it goes round without a seam: the daisy in the
+ * wind, the petals, the missile, the blast, and the way back to the daisy over its dust, behind one petal. Once the world is read, any key or click ends it: the film
  * melts into a second, short one in which the wind dies down and the camera draws back until the picture is the one behind the home screen, and the menu comes
  * in over it. There is no cut anywhere. Another key goes straight there. When the page starts again (a save was opened), or for somebody who asked their
  * computer for less motion, only the picture stands, for as long as the loading takes. The films are made by scripts/art/film-scenes.cjs.
  */
 const FILM = '/film/daisy.mp4', LAST = '/film/rest.mp4', SEEN = 'aetherion.opening-seen';
-/** In seconds. `not`: when "They love us not." is there, from the petals falling to the dust of the blast. `home`: the camera of the last film has all but come to rest. */
-const AT = { not: [9.65, 24.2], home: 2.45 } as const;
+/** In seconds. `not`: when "They love us not." is there, from the petals falling until daisies stand up out of the dust. `home`: the camera of the last film has all but come to rest. */
+const AT = { not: [9.65, 27.9], home: 2.45 } as const;
 
 let box = typeof document === 'undefined' ? null : document.getElementById('opening'), plays = false, ready = false, last: HTMLVideoElement | null = null, ends = false;
 const page = () => document.documentElement.dataset;

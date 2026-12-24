@@ -110,7 +110,7 @@ export const MINISTER = {
 export const STANDING = {
   rules: 8, /** Orders placed for one rule in a turn. */ orders: 2, /** Most of the treasury one rule may spend in a turn. */ spend: 0.1,
   /** Front commanders: brigades moved for one front in a turn; a brigade under this strength is sent back to heal. */
-  moves: 6, heal: 0.45, /** Brigades kept back at a base near the front, ours or leased. */ reserve: 0.2,
+  moves: 6, heal: 0.45, /** How far from the front a brigade may stand and still be his to use, km; the turns he lets a place rest for each attack it has cost him. */ reachKm: 400, again: 3, /** Brigades kept back at a base near the front, ours or leased. */ reserve: 0.2,
 } as const;
 export type FrontAim = 'hold' | 'push' | 'take';
 export const AIMS: Record<FrontAim, { label: string; says: string }> = {

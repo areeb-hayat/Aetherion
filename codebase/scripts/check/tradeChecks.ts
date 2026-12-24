@@ -465,7 +465,7 @@ export function tradeChecks({ run, ok, freshCampaign, play }: Kit) {
     D().aiAct('RUS', 'EST', 'declare_war', 'testing the alliance');
     let held = 0, wrong = 0, days = 0, what = '';
     play(1, (d) => {
-      if (d % 6 !== 1) return;
+      if (d % 3 !== 1) return;
       const l = routesHeld(); if (l.length) days++;
       for (const { nation, region } of l.slice(0, 12)) {
         const inside = [...region], from = inside[d % inside.length], edge = inside.flatMap((p) => [...neighbours(p)]).filter((p) => !region.has(p)).slice(0, 4);

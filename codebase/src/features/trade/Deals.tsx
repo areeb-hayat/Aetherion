@@ -36,7 +36,7 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
   const list = deals();
   return (
     <div className="flex flex-col gap-2 p-2">
-      {list.length === 0 && !open && <p className="text-th-row text-th-muted">No deals yet. A deal fixes the price and the amount for a number of turns.</p>}
+      {list.length === 0 && !open && <p className="text-th-row text-th-muted">No deals in goods yet. A deal fixes the price and the amount for a number of turns. Weapons on order are under Arms.</p>}
       {list.map((d) => (
         <div key={d.id} data-deal={d.partner} className="flex items-center gap-2 border-b border-th-hair pb-1">
           <div className="min-w-0 flex-1 text-th-row">

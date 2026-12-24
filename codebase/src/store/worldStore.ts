@@ -46,7 +46,9 @@ interface WorldState {
 /** Flags we carry that the map data leaves out. */
 /** What people call them, where the map data gives the full name of the state. */
 const NAME_OF: Record<string, string> = { USA: 'United States', TZA: 'Tanzania', SRB: 'Serbia', COD: 'DR Congo', COG: 'Congo', FSM: 'Micronesia' };
-const FLAG_OF: Record<string, string> = { ESH: 'eh', SSD: 'ss', XKX: 'xk' };
+const FLAG_OF: Record<string, string> = { XKX: 'xk' };
+/** Western Sahara and South Sudan stand in the map data twice, the second time without people: one country each. */
+const TWIN: Record<string, string> = { ESH: 'SAH', SSD: 'SDS' };
 
 export const useWorldStore = create<WorldState>((set, get) => ({
   loaded: false,
@@ -58,14 +60,16 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   basePopulation: new Map(),
   home: new Map(),
   setWorld: (data, cities = []) => {
-    const basePopulation = new Map<string, number>();
+    const basePopulation = new Map<string, number>(), colour = new Map(data.nations.map((n) => [n.id, n.color]));
+    // in place: the painter of the map holds the same objects
+    for (const p of data.provinces) { const one = p.nationId ? TWIN[p.nationId] : undefined; if (one) { p.nationId = one; p.color = colour.get(one) ?? p.color; } }
     for (const p of data.provinces) {
       if (p.isSea || !p.nationId) continue;
       basePopulation.set(p.nationId, (basePopulation.get(p.nationId) ?? 0) + (p.data.population || 0));
     }
     set({
       loaded: true,
-      nations: new Map(data.nations.map((n) => [n.id, { ...n, name: NAME_OF[n.id] ?? n.name, flag: n.flag || FLAG_OF[n.id] || n.flag }])),
+      nations: new Map(data.nations.filter((n) => !TWIN[n.id]).map((n) => [n.id, { ...n, name: NAME_OF[n.id] ?? n.name, flag: n.flag || FLAG_OF[n.id] || n.flag }])),
       provinces: new Map(data.provinces.map((p) => [p.id, p])),
       cities,
       provinceCount: data.provinces.length,
@@ -81,7 +85,8 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     for (const [owner, ids] of byOwner) transfer(ids, owner);
   },
 
-  transfer: (provinceIds, nationId) => {
+  transfer: (provinceIds, to) => {
+    const nationId = TWIN[to] ?? to; // a save from before the two were one
     const { provinces, nations } = get();
     const color = nations.get(nationId)?.color;
     let changed = 0;

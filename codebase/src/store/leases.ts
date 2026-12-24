@@ -152,6 +152,9 @@ function landTurn(b: Base): boolean {
   return true;
 }
 
+/** Rent other countries should pay us next turn for bases on our soil (what we pay ourselves is in the budget). */
+export const nextRents = (nation: string): number => useOverseasStore.getState().bases.reduce((n, b) => n + (b.host === nation && b.owner !== nation ? (b.rent ?? 0) / TURNS_A_YEAR : 0), 0);
+
 /** A week's rent changes hands. The money of our own bases leaves the treasury through the budget (store/recruit), so here only the host is paid. */
 function rentTurn(b: Base): void {
   const due = (b.rent ?? 0) / TURNS_A_YEAR;

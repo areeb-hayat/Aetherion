@@ -34,6 +34,9 @@ export const closeWeek = (): void => { if (useWeekCard.getState().sheet) useWeek
 
 const BAD_HEADLINE = /\b(lost|fell|falls|defeat|broke|killed|revolt|rebel|strike|protest|default|sank|sunk|attack(?:s|ed) us|declares? war on us|declared war on us|taken from us)\b/i;
 
+/** How a battle's headline says it went (store/landWar: "Victory at …", "Defeat at …"). */
+const LOST = /\b(lost|lose|fell|defeat|thrown back|routed)\b/i, WON = /\b(victory|won|win|hold|held|took|beat)\b/i;
+
 /** The week in lines: `fresh` is what was reported about us, `week` what the six values moved. */
 export function weekLines(me: string, turn: number, fresh: readonly GameEvent[], week: Partial<Record<string, number>> | undefined, treasury: { before: number; after: number }): WeekLine[] {
   const told = useWeekCard.getState().told, out: (WeekLine & { key?: string; again?: number })[] = [];
@@ -45,8 +48,8 @@ export function weekLines(me: string, turn: number, fresh: readonly GameEvent[],
   const wars = kind('war').filter((e) => e.severity === 'CRITICAL');
   for (const e of wars.slice(0, 2)) out.push({ icon: 'war', says: e.headline, tone: BAD_HEADLINE.test(e.headline) ? -1 : 0, weight: 96, open: e.pid !== undefined ? { pid: e.pid } : { event: e.id } });
   const fights = kind('battle');
-  if (fights.length === 1) out.push({ icon: 'attack', says: fights[0].headline, tone: /\b(won|win|hold|held|took|beat)\b/i.test(fights[0].headline) && !/\blost\b/i.test(fights[0].headline) ? 1 : -1, weight: 88, open: { event: fights[0].id } });
-  else if (fights.length > 1) { const won = fights.filter((e) => !/\b(lost|lose|fell)\b/i.test(e.headline)).length; out.push({ icon: 'attack', says: `${fights.length} battles ended`, value: `${won} won, ${fights.length - won} lost`, tone: won * 2 > fights.length ? 1 : won * 2 < fights.length ? -1 : 0, weight: 88, open: { topic: 'army.battles' } }); }
+  if (fights.length === 1) out.push({ icon: 'attack', says: fights[0].headline, tone: LOST.test(fights[0].headline) ? -1 : WON.test(fights[0].headline) ? 1 : 0, weight: 88, open: { event: fights[0].id } });
+  else if (fights.length > 1) { const lost = fights.filter((e) => LOST.test(e.headline)).length, won = fights.filter((e) => !LOST.test(e.headline) && WON.test(e.headline)).length; out.push({ icon: 'attack', says: `${fights.length} battles ended`, value: `${won} won, ${lost} lost`, tone: won * 2 > fights.length ? 1 : won * 2 < fights.length ? -1 : 0, weight: 88, open: { topic: 'army.battles' } }); }
   const rows = new Map(stockView(me).map((r) => [r.id, r]));
   for (const id of STOCK_IDS) {
     const r = rows.get(id)!;

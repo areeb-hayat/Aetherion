@@ -5,6 +5,7 @@
  */
 import type { PaintedName } from '@/ui/icons/Painted';
 import { useEconomyStore } from '@/store/economyStore';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { turnWord } from '@/lib/turnText';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -30,15 +31,15 @@ export function balanceOf(nation: string): BalanceView {
   const holding: Factor[] = [], carrying: Factor[] = [];
   if (!l || l.id !== nation) return { holding, carrying };
   const treasury = useSimStore.getState().treasury;
-  const monthly = l.balance / 12;
+  const year = nextTurnMoney().total * 52, monthly = year / 12;
   const mil = l.spending.military / Math.max(1, l.revenue.total);
   if (mil > 0.3) holding.push({ icon: 'soldiers', label: 'Army upkeep', says: `The armed forces take ${pct(mil)} of revenue${monthly < 0 && treasury > 0 ? `; at this balance the treasury is empty in ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)}` : ''}.`, size: mil });
   const ds = l.spending.debtInterest / Math.max(1, l.revenue.total);
   if (ds > META.dilemmas.balanceShare) holding.push({ icon: 'debt', label: 'Debt service', says: `Interest takes ${pct(ds)} of revenue.`, size: ds });
-  if (l.balance < 0) {
-    const gap = -l.balance / l.gdp;
+  if (year < 0) {
+    const gap = -year / l.gdp;
     holding.push({ icon: 'crash', label: 'The deficit', says: `The budget is ${pct(gap, 1)} of output in the red${treasury > 0 && monthly < 0 ? `; ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)} of treasury left` : ''}.`, size: gap });
-  } else carrying.push({ icon: 'money', label: 'A surplus', says: `The budget is ${pct(l.balance / l.gdp, 1)} of output in the black.`, size: l.balance / l.gdp });
+  } else carrying.push({ icon: 'money', label: 'A surplus', says: `The budget is ${pct(year / l.gdp, 1)} of output in the black.`, size: year / l.gdp });
   const drag = manpowerDrag(nation, populationNow(nation));
   if (drag > 0.002) holding.push({ icon: 'recruit', label: 'Workers in uniform', says: `${Math.round(raisedPersonnel(nation) / 1000)}k people raised for the army would have made ${pct(drag, 1)} of output.`, size: drag });
   const anger = cloutMilitancy(popsFor(nation, h), familyOf(governmentFor(nation)));

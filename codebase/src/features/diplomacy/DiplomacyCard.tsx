@@ -10,7 +10,8 @@ import { usePretexts, pretextOptions, startPretext, PRETEXT } from '@/store/pret
 import { useSimStore } from '@/store/simStore';
 import { gameDate, money } from '@/lib/format';
 import { Button, Section } from '@/ui/kit';
-import { pactPartnersOf, stance, pairKey, dirKey } from '@/sim/diplomacy';
+import { stance, pairKey, dirKey } from '@/sim/diplomacy';
+import { defendersOf } from '@/store/diplomacyViews';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -41,7 +42,7 @@ function View({ label, value }: { label: string; value: number }) {
 
 /** What declaring does, for the bar that asks. */
 function warWords(def: ActionDef, target: string, note?: string): { title: string; detail: string } {
-  const name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? 'someone', joins = pactPartnersOf(target).filter((p) => p !== target).map(name);
+  const name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? 'someone', us = playerActor() ?? '', joins = defendersOf(target, us).map(name);
   return {
     title: def.effect.undeclared ? `Attack ${name(target)} without a declaration` : `Declare war on ${name(target)}`,
     detail: [note?.replace(/\.$/, ''), joins.length ? `May join against us: ${joins.slice(0, 4).join(', ')}${joins.length > 4 ? ` and ${joins.length - 4} more` : ''}` : 'No country is bound to help it', 'A war ends only by talks'].filter(Boolean).join(' · '),
