@@ -52,7 +52,7 @@ export function WarMap({ signs }: { signs: boolean }) {
       later = 0; last = performance.now();
       const w = window.innerWidth, h = window.innerHeight, alt = mapControl.altitude(), st = useUnitMarkerStore.getState(), on = useLayers.getState();
       const panels = Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.width < w).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom }));
-      const got = warMap({ capitals: useLabelStore.getState().labels.filter((l) => l.cls === 1).map((l) => ({ l: l.x - 7, r: l.x + 7, t: l.y - 7, b: l.y + 7 })), alt, w, h, project: mapControl.project, panels, standing: new Set(useStanding.getState().ids), units: on.counters, living: useShown.getState().on, close: useShown.getState().on ? NEAR : undefined, picked: st.group.length ? st.group : st.selectedUnit ? [st.selectedUnit] : [] });
+      const got = warMap({ capitals: useLabelStore.getState().labels.filter((l) => l.cls === 1).map((l) => ({ l: l.x - 7, r: l.x + 7, t: l.y - 7, b: l.y + 7 })), alt, w, h, project: mapControl.project, panels, standing: new Set(useStanding.getState().ids), units: on.counters, living: useShown.getState().on, close: useShown.getState().on ? (useLayers.getState().units ? NEAR : 0) : undefined, picked: st.group.length ? st.group : st.selectedUnit ? [st.selectedUnit] : [] });
       const list = signs ? got.marks : got.marks.filter((m) => m.kind === 'units' || m.kind === 'stretch' || m.kind === 'battle');
       const p = { x: 0, y: 0 }; markBoxes.length = 0;
       for (const m of list) if (mapControl.project(m.at[0], m.at[1], p)) markBoxes.push({ l: p.x + m.dx - m.w / 2, r: p.x + m.dx + m.w / 2, t: p.y + m.dy - m.h / 2, b: p.y + m.dy + m.h / 2 });

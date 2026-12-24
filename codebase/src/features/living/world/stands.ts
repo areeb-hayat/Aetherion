@@ -1,4 +1,5 @@
 /** What stands on each zone of the living map, read from the campaign: the same list the paper drawings use, plus cities by people and wealth, and villages. */
+import { layerOf, useLayers } from '@/features/map/layers';
 import { CITY_TIERS } from '@/features/units3d/cities';
 import { sitesOf } from '@/features/units3d/worksites';
 import { cultureOfNation } from '@/features/theatre/faces/cultures';
@@ -48,16 +49,17 @@ export let standsRev = 1;
 export function standsIn(pid: number): Map<number, Stand> {
   let out = known.get(pid); if (out) return out; out = new Map(); known.set(pid, out); const p = useWorldStore.getState().provinces.get(pid); if (!p || p.isSea) return out;
   const nation = p.nationId, look = lookOf(nation, p.centroid), side = sideOf(controllerOf(pid) ?? nation), plain = { ...look, worked: false, stage: '' as const, side, size: 0 };
+  const on = useLayers.getState(), hidden = new Set<number>(); // what the player turned off under "Show" leaves its ground bare
   for (const s of sitesOf(p, true)) {
-    if (!s.zone || out.has(s.zone.id)) continue; const [name, stage = ''] = s.kind.split('|');
+    if (!s.zone || out.has(s.zone.id)) continue; const [name, stage = ''] = s.kind.split('|'); if (!on[name === 'RAW' ? 'resources' : layerOf(name)]) { hidden.add(s.zone.id); continue; }
     if (name === 'RAW') { out.set(s.zone.id, { ...plain, id: stage }); continue; }
     const st = (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stand['stage'], def = BUILDING_BY_NAME.get(name), res = def?.group === 'Resources' || name === 'Offshore rig' && !def?.atSea ? depositOn(pid, s.zone.id)?.res ?? def?.needs?.find((r) => p.data.resources?.[r]) ?? def?.needs?.[0] : undefined;
     const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st });
   }
-  for (const b of baseZones(pid)) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation) }); }
+  if (on.military) for (const b of baseZones(pid)) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation) }); }
   const people = new Map(growthOf(pid).zones.map((z) => [z.zone, z.people]));
-  for (const z of zonesOf(pid)) {
-    if (out.has(z.id) || isLake(z)) continue; const n = people.get(z.id) ?? 0;
+  if (on.towns) for (const z of zonesOf(pid)) {
+    if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; const n = people.get(z.id) ?? 0;
     if (z.g.includes('urban')) out.set(z.id, { ...plain, id: 'city', size: Math.max(0, CITY_TIERS.findIndex((t) => n <= t.upTo)) });
     else { const k = VILLAGES.filter((v) => n >= v).length; if (k) out.set(z.id, { ...plain, id: 'villages', size: k }); }
   }
@@ -73,6 +75,7 @@ export function standsAtSea(): { pid: number; at: [number, number]; list: Stand[
 /** Listens to everything that can change what stands. */
 export function watchStands(changed: () => void): () => void {
   const again = () => { known.clear(); looks.clear(); standsRev++; changed(); }, off = [
+    useLayers.subscribe(again),
     useEconomyStore.subscribe((s, p) => { if (s.built !== p.built || s.projects !== p.projects) again(); }), useRiverPorts.subscribe((s, p) => { if (s.built !== p.built) again(); }), useBuildingStore.subscribe((s, p) => { if (s.sites !== p.sites || s.hurt !== p.hurt) again(); }),
     useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];
   again(); return () => off.forEach((f) => f());

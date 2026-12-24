@@ -17,6 +17,7 @@ import { makeGround, type Owners } from './ground';
 import { Sea } from './sea';
 import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
 import { Part, Stock } from './stock';
+import { useLayers } from '@/features/map/layers';
 import { NEAR } from '../shown';
 import { Troops, type Ground } from './troops';
 import { Ways } from './ways';
@@ -82,14 +83,14 @@ export class World {
   private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
   /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
   look(eye: Eye, dt: number, moving: boolean): number {
-    this.tick++; this.t += dt; this.step = dt; this.near = eye.alt < NEAR; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
+    this.tick++; this.t += dt; this.step = dt; this.near = eye.alt < NEAR && useLayers.getState().units; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
     const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];
     for (const { p: head, d } of near) { let p = this.pieces.get(head.id); const seen = d < wide + 60; if (!p && time()) this.pieces.set(head.id, (p = this.make(head))); else if (p && p.rev !== this.rev && time() && !swapped) { const n = this.fresh(p); swapped = n !== p; p = n; } if (seen) { need++; if (p) have++; } if (p) { p.used = this.tick; now.push(p); if (seen) clear.push(p); this.lay(p); } }
     this.rigs(); for (const p of this.afloat) { this.lay(p); const m = p.group.matrix.elements; if (Math.hypot(m[12], m[14]) < wide + 20) { now.push(p); clear.push(p); } }
     for (const p of this.shown) this.see(p, false); for (const p of now) this.see(p, true, far < SMOKE); this.shown = now;
     this.behind = need - have + now.filter((p) => p.rev !== this.rev && p.head.id >= 0).length; if (far < GROW) for (const p of clear) while (p.next < p.plots.length && time()) { this.grow(p); if (p.next < p.plots.length) this.behind++; }
     if (this.pieces.size > KEEP) for (const p of [...this.pieces.values()].sort((a, b) => a.used - b.used).slice(0, this.pieces.size - KEEP)) if (p.used < this.tick) this.drop(p);
-    const net = this.ways.look(f, wide, time); this.using = null; if (!net.ready) this.behind++; this.reach = wide;
+    const net = useLayers.getState().links ? this.ways.look(f, wide, time) : this.ways.hide(); this.using = null; if (!net.ready) this.behind++; this.reach = wide;
     this.stock.show([...net.parts, ...clear.map((p) => p.built), ...(far < GROW ? clear.flatMap((p) => (p.grown ? [p.grown] : [])) : [])], f, far, s.pixel); this.sea.aim(f, Math.min(900, wide * 1.15)); return need ? have / need : 1;
   }
   private behind = 0; private reach = 0;
@@ -103,7 +104,7 @@ export class World {
   rest() { this.strikes.rest(); }
   private actors(far: number) {
     const { crowd, t } = this, on = far < MOVE, v = new THREE.Vector3(); this.moving = 0; const domes: [number, number, number, number][] = [], s = this.stage.shared, lp = s.uLampP.value, lc = s.uLampC.value, dim = 0.35 + 0.65 * s.uNight.value; let k = 0; const lamps: { d: number; x: number; y: number; z: number; r: number; c: readonly number[] }[] = [];
-    if (on) this.moving += this.ways.traffic(crowd, t, far, this.reach);
+    if (on && useLayers.getState().links) this.moving += this.ways.traffic(crowd, t, far, this.reach);
     for (const p of this.shown) {
       const m = p.group.matrix, e = m.elements, turn = Math.atan2(e[2], e[0]); if (p.fx && p.fx.puffs.visible) this.moving++;
       if (on) for (const a of p.yard.moving) { if (a.far && far > a.far) continue; const q = a.pose(t % LOOP); if (!q || (q.size ?? 1) < 0.02) continue; v.set(q.x, q.y - fall(q.x, q.z), q.z).applyMatrix4(m); crowd.put(a.id, { ...q, x: v.x, y: v.y, z: v.z, heading: (q.heading ?? 0) + turn }); this.moving++; }

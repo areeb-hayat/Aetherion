@@ -100,6 +100,8 @@ export class Ways {
     for (const g of this.groups) { if (apart(g.at, F.u) > wide + g.r) continue; let p = this.patches.get(g.word); if (!p) { if (!time()) { ready = false; continue; } this.patches.set(g.word, (p = this.make(g))); } layOn(F, p.frame, p.group.matrix); p.group.matrixWorldNeedsUpdate = true; p.group.visible = true; this.shown.push(p); }
     return { ready, parts: this.shown.map((p) => p.part) };
   }
+  /** Roads are turned off under "Show". */
+  hide(): { ready: boolean; parts: Part[] } { for (const p of this.shown) p.group.visible = false; this.shown = []; return { ready: true, parts: [] }; }
   /** What a piece of ground has to leave free, as a question about its own points; and a word for it. */
   over(head: Head): { word: string; at: (x: number, z: number) => boolean } {
     this.read(); const cells = new Set<string>(), words: string[] = [], G = head.frame;
