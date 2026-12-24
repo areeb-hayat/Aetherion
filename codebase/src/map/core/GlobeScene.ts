@@ -290,7 +290,7 @@ export class GlobeScene {
   /** Fetched once, the first time the player comes near the ground. */
   private openWorld() {
     if (this.opening) return; this.opening = true; const v = (value: unknown) => ({ value });
-    void import('@/features/living/world/world').then(({ World }) => World.open(this.renderer, { tSides: v(this.land.sides.texture), tColours: v(this.land.sides.colours), tPalette: v(this.overlay.texture), tWaste: v(this.land.wasteland), tNation: v(this.owners.nation), uWide: v(this.owners.wide), uPlain: this.plain, uHoverId: this.hoverId, uSelId: this.selId, uHiNation: this.hiNation, uBrass: v(new THREE.Color('#d9a23b')) })).then((w) => {
+    void import('@/features/living/nations').then(({ setNations }) => { setNations([...useWorldStore.getState().nations.values()].map((n) => ({ id: n.id, flag: n.flag ?? '', colour: n.color }))); return import('@/features/living/world/world'); }).then(({ World }) => World.open(this.renderer, { tSides: v(this.land.sides.texture), tColours: v(this.land.sides.colours), tPalette: v(this.overlay.texture), tWaste: v(this.land.wasteland), tNation: v(this.owners.nation), uWide: v(this.owners.wide), uPlain: this.plain, uHoverId: this.hoverId, uSelId: this.selId, uHiNation: this.hiNation, uBrass: v(new THREE.Color('#d9a23b')) }, () => this.wake())).then((w) => {
       if (this.disposed) { w.dispose(); return; } this.world = w; w.light(useSettingsStore.getState().light); this.resize();
     }).catch((e) => console.error('[living map]', e));
   }
@@ -299,7 +299,7 @@ export class GlobeScene {
     const L = GLOBE.living; this.cam.lean(this.living && !!this.world); if (!this.living) { this.cover = 0; return false; }
     if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; return false; }
     const v = this.cam.here, p = this.cam.pose, ready = this.world.look({ lng: v.lng, lat: v.lat, alt, tilt: p.tilt, lens: p.lens }, dt, moving), want = ready > 0.97 || this.cover > 0.5 ? Math.max(0, Math.min(1, (L.start - alt) / (L.start - L.full))) : 0;
-    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1) this.wake(); this.plain.value = this.land.plain(); return this.cover >= 0.999;
+    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); return this.cover >= 0.999;
   }
 
   private space = MAP_LIGHT[useSettingsStore.getState().light].space;
@@ -543,7 +543,7 @@ export class GlobeScene {
     if (title && this.warm-- <= 0) { this.warm = 0; return; }
     const moving = this.dragging || !this.cam.settled;
     const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || nowMs - this.lastActivity < GLOBE.idle.graceMs;
-    if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; return; }
+    if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 && this.world?.alive ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; return; }
     if (moving) this.keepPace(nowMs - this.lastRender); else this.pace.n = 0;
     this.lastRender = nowMs;
 

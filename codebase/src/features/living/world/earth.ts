@@ -28,6 +28,9 @@ export interface Plot extends Zone { holes: XZ[][]; /** For every edge, outer ri
 /** A straight stretch of river: its four corners, its length so far at both ends, half its width; how high it stands, and its neighbours (15: none). */
 export interface Stretch { l0: XZ; r0: XZ; l1: XZ; r1: XZ; run0: number; run1: number; w: number; step: number; before: number; after: number }
 
+/** Lays what is flat round one frame where the globe has it, seen from another. `m` is a three.js Matrix4. */
+export const layOn = (F: Frame, G: Frame, m: { set(...n: number[]): unknown }) => { m.set(dot(G.e, F.e), dot(G.u, F.e), dot(G.s, F.e), dot(G.u, F.e) * RADIUS, dot(G.e, F.u), dot(G.u, F.u), dot(G.s, F.u), (dot(G.u, F.u) - 1) * RADIUS, dot(G.e, F.s), dot(G.u, F.s), dot(G.s, F.s), dot(G.u, F.s) * RADIUS, 0, 0, 0, 1); };
+
 const area = (r: XZ[]) => { let s = 0; r.forEach((a, i) => { const b = r[(i + 1) % r.length]; s += a[0] * b[1] - b[0] * a[1]; }); return Math.abs(s / 2); };
 /** The middle of the largest circle in a ring, near enough. */
 function middle(ring: XZ[]): { c: XZ; r: number } {
@@ -46,6 +49,8 @@ export class Earth {
     const [head, raw] = await Promise.all([fetch(DATA.map.ground).then((r) => r.json()), fetch(DATA.map.groundBin).then((r) => r.arrayBuffer())]), a = head.words * 4, b = a + head.corners * 4;
     return new Earth(head, new Uint32Array(raw, 0, head.words), new Int16Array(raw, a, head.corners * 2), new Uint16Array(raw, b, head.corners * 2), 1 / head.dot);
   }
+  /** Longitude and latitude of a point of the flat map. */
+  placeOf(at: readonly [number, number]) { return invEqualEarth(at[0], at[1]); }
   piece(id: number) { return this.byId.get(id); }
   /** The pieces whose middle lies within `reach` ground units of a place, nearest first. */
   near(up: V3, reach: number): { p: Head; d: number }[] { const least = Math.cos(Math.min(3, reach / RADIUS)), out: { p: Head; d: number }[] = []; for (const p of this.pieces) { const c = dot(p.frame.u, up); if (c >= least) out.push({ p, d: Math.acos(Math.min(1, c)) * RADIUS }); } return out.sort((a, b) => a.d - b.d); }

@@ -8,26 +8,25 @@ import { domainOfType, unitName } from '@/sim/units';
 import { PlaceArt, Standee, colourOf, modelOfUnit, INK as PAPER_INK, type Side, type Stage } from '@/features/paper/paper';
 import { mapArt, theme } from '@/config/tokens';
 import { useZoneSelect } from './zoneSelect';
+import { sitesOf, type Site } from './worksites';
 import { useUIStore } from '@/store/uiStore';
 import { layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
 import { baseZones } from '@/store/baseZones';
-import { depositsOf, depositOn } from '@/store/deposits';
+import { depositOn } from '@/store/deposits';
 import { RawArt } from '@/features/paper/RawIcon';
 import { openBase } from '@/store/basePanel';
-const BASE_ART = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Naval base' } as const;
 import { controllerOf } from '@/store/unitStore';
 import { useStanding } from './standing';
 import { clickUnit } from '@/features/units/orderMove';
 import { openWork } from '@/features/map/WorkMenu';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
+import { useBuildingStore } from '@/store/buildings';
 import { useUnitStore } from '@/store/unitStore';
 import { useSessionStore } from '@/store/sessionStore';
-import { ringsOfZone, zoneById, zonesOf, type Zone, isLake } from '@/sim/zones';
-import { LAKES } from '@/config/zones';
+import { ringsOfZone, zonesOf, type Zone, isLake } from '@/sim/zones';
 import { zonePath } from './zonePaths';
 import { resourceById, resourceColor } from '@/config/resources';
 import { z } from '@/config/tokens';
@@ -35,18 +34,13 @@ import { mapControl } from '@/map/mapControl';
 import { useEconomyStore } from '@/store/economyStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { Province } from '@/types';
-import { groundOf } from '@/sim/terrain';
 import { useRiverPorts } from '@/store/riverPorts';
 import { useRoadStore } from '@/store/roadStore';
 import { useSimStore } from '@/store/simStore';
 import { neighbours } from '@/sim/graph';
-import { naturalTier } from '@/store/riverPorts';
 import { Network, type NetKind, type NetLink } from './Network';
 import { WATERSIDE, type Seat } from './water';
-import { MORE } from './more';
-import { CIVIC } from './civic';
-import { allowed, BUILDING_BY_CODE } from '@/config/buildings';
-import { WORK } from './works';
+import { BUILDING_BY_CODE } from '@/config/buildings';
 import { coverOf, shieldOnZone } from '@/store/shields';
 import { useLit } from '@/store/lit';
 import { workBoxes } from '@/store/warMap';
@@ -62,8 +56,6 @@ const MARGIN = 160;
 const MOVING_EVERY = 220;
 /** `matrix(a b c d e f)` as SVG writes it → CSS (commas). */
 const cssMatrix = (m: string) => m.replace(/matrix\(([^)]*)\)/, (_, a: string) => `matrix(${a.trim().split(/\s+/).join(',')})`);
-/** Developments that are part of the city itself: no drawing of their own. */
-const CITY_KINDS = ['City district', 'City skyline'];
 /** A zone whose circle is smaller than this on screen (px) is too small to draw in. */
 const TINY = 4;
 /** The district whose zone edges are showing (the build menu sets it). */
@@ -72,7 +64,6 @@ const TINY = 4;
 export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; pick?: (zone: number) => void }>()(() => ({ pid: null }));
 /** Strategic places keep their full drawing at any size; the rest become small icons in a small zone. */
 const KEEP_FULL = new Set(['Port', 'Naval base', 'Airfield', 'Fortification', 'Dam', 'River port']);
-const EXTRA = new Set([...MORE, ...CIVIC].map((a) => a.name));
 /** What a sprite kind ("Name|stage|turn", "CITY|tier|state", "UNIT|...") draws as: cut paper, cached. */
 /** What a sprite kind ("Name|stage|turn", "CITY|tier|state") draws as. */
 const hashOf = (s: string) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
@@ -84,66 +75,8 @@ function drawingOf(kind: string, key: string): { name: string; stage: Stage; tie
 }
 /** The wash a development's own zone gets: its own colour, faint. */
 const washOf = (kind: string): string => (kind.startsWith('CITY|') ? mapArt.town.stone : kind.startsWith('RAW|') ? resourceColor(kind.slice(4)) : colourOf(kind.split('|')[0]));
-const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', airfield: 'Airfield', fortification: 'Fortification', special: 'City district', infrastructure: 'Rail hub' };
-
 /** Models are drawn about this wide at scale 1. */
 const WIDTH = 100;
-
-interface Site { kind: string; zone: Zone | null }
-
-const stageOf = (d: DevelopmentView) => (d.state === 'pillaged' ? '|X' : d.state === 'repairing' ? '|R' : d.state === 'building' ? (d.progress < 0.4 ? '|1' : '|2') : '');
-/** Low tiers of these are not worth a drawing of their own. */
-const SHOW_FROM: Record<string, number> = { Industry: 2, 'Rail hub': 3 };
-// drawn from the catalogue's nearest picture (features/paper/paper PlaceArt)
-const drawable = (name: string) => WORK.has(name) || EXTRA.has(name) || name === 'Ammunition factory' || name === 'Rare metals mine';
-
-/** What to draw in a province and on which zone: one thing per zone. */
-function sitesOf(p: Province): Site[] {
-  const lv = useEconomyStore.getState().levels(p.id);
-  const now = useSimStore.getState().gameHours;
-  const terrain = groundOf(p.id).terrain;
-  const out: Site[] = [];
-  const taken = new Set<number>();
-  const add = (kind: string, zone: Zone | null) => {
-    const name = kind.split('|')[0];
-    // without a zone file the province is one place and the ground is the province's
-    const free = zone ?? (zonesOf(p.id).length ? zonesOf(p.id).filter((z) => !taken.has(z.id)).find((z) => (isLake(z) ? LAKES.builds.includes(name) : allowed(name, z.t))) ?? null : null);
-    if (!drawable(name) || (zonesOf(p.id).length ? !free : !allowed(name, terrain))) return;
-    if (free) taken.add(free.id);
-    const look = free && isLake(free) ? LAKES.looks[name] : undefined; // a rig stands on the water, not a field
-    out.push({ kind: look && drawable(look) ? kind.replace(name, look) : kind, zone: free });
-  };
-  const devs = developmentsAt(p.id);
-  for (const d of devs) if (d.zone !== null) taken.add(d.zone);
-  // what is being built comes first, at the stage it has reached
-  for (const j of useEconomyStore.getState().projects.filter((q) => q.provinceId === p.id)) {
-    const name = SLOT_SITE[j.slotId];
-    if (name && !CITY_KINDS.includes(name)) add(`${name}|${(now - j.startedAt) / (j.completesAt - j.startedAt) < 0.4 ? 1 : 2}`, devs.find((d) => d.kind === name)?.zone != null ? zoneById(devs.find((d) => d.kind === name)!.zone!) ?? null : freeZone(name, p.id).zone);
-  }
-  // a military base being built shows on its zone, like any development, at the stage it has reached
-  const bu = useUnitStore.getState();
-  if (bu.building[p.id] !== undefined) {
-    const kind = bu.makes[p.id] ?? 'ACADEMY';
-    const zone = (bu.baseAt[p.id] !== undefined ? zoneById(bu.baseAt[p.id]) : undefined) ?? zonesOf(p.id).find((z) => !taken.has(z.id)) ?? null;
-    add(`${BASE_ART[kind]}|${bu.building[p.id] - now > 14 * 24 ? 1 : 2}`, zone);
-  }
-  for (const d of devs) {
-    if (CITY_KINDS.includes(d.kind) && d.state !== 'building') continue; // the province's one cluster shows these
-    if (d.hiddenBy || (d.code === null && d.state === 'intact' && (slotTier(lv, d.kind) < (SHOW_FROM[d.kind] ?? 1) || out.some((s) => s.kind.startsWith(d.kind))))) continue;
-    add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);
-  }
-  if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zoneById(useRiverPorts.getState().built[p.id]?.zone ?? -1) ?? zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
-  // the military bases, each on its own zone (click it to recruit); an airfield already drawn there is not drawn twice
-  for (const b of baseZones(p.id)) if (!out.some((s) => s.zone?.id === b.zone)) { taken.delete(b.zone); add(BASE_ART[b.kind], zoneById(b.zone) ?? null); }
-  // raw resources lie on their own zones, and show there until something stands on them
-  for (const d of depositsOf(p.id)) if (!taken.has(d.zone) && !out.some((s) => s.zone?.id === d.zone)) out.push({ kind: `RAW|${d.res}`, zone: zoneById(d.zone) ?? null });
-  return out;
-}
-
-const slotTier = (lv: ReturnType<ReturnType<typeof useEconomyStore.getState>['levels']>, kind: string): number => {
-  const slot = Object.entries(SLOT_SITE).find(([, v]) => v === kind)?.[0];
-  return slot ? lv[slot as keyof typeof lv] : 0;
-};
 
 interface ZoneHit { pid: number; id: number; loops: number[][]; tint?: string }
 /** A soft wash on each zone by what it is, so the ground reads as ground (forest, desert, wetland, town) and not as blank paper. */

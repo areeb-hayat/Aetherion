@@ -5,55 +5,101 @@
  */
 import * as THREE from 'three';
 import { Crowd } from '../crowd';
-import type { Hold } from '../look';
+import { Fx } from '../fx';
+import { Glass } from '../glass';
+import { LAMPS } from '../glsl';
+import { useZones } from '../land';
 import { STEP } from '../look';
-import { useZones, type Sheet } from '../land';
+import { LOOP } from '../site';
 import { Stage } from '../stage';
-import { dot, Earth, frameAt, RADIUS, type Frame, type Head, type Plot } from './earth';
+import { Earth, fall, frameAt, layOn, RADIUS, type Frame, type Head, type Plot } from './earth';
 import { makeGround, type Owners } from './ground';
 import { Sea } from './sea';
+import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
+import { Part, Stock } from './stock';
+import { furnish, Yard } from './yard';
 
 /** Where the globe's camera stands. */
 export interface Eye { lng: number; lat: number; /** Globe radii above the ground. */ alt: number; tilt: number; /** Half the lens, as a tangent. */ lens: number }
 /** `far` of the approved table (how far a lens of 30 degrees would stand) for a height over the globe. */
 export const farOf = (alt: number) => (alt * RADIUS * Math.tan((38 * Math.PI) / 360)) / Math.tan(Math.PI / 12);
-/** Pieces kept, the most time a picture may spend on making new ones (ms). */
-const KEEP = 110, SLICE = { still: 9, moving: 4 };
+/** Pieces kept, the most time a picture may spend on making new ones (ms). From how near plants are grown, things move, and lamps shine. */
+const KEEP = 110, SLICE = { still: 9, moving: 4 }, GROW = 330, MOVE = 190, SHINE = 260, SMOKE = 420;
 
-interface Piece { head: Head; group: THREE.Group; plots: Plot[]; ground: THREE.Mesh; coast: THREE.Mesh | null; used: number; free: (() => void)[] }
+interface Piece {
+  head: Head; group: THREE.Group; plots: Plot[]; coast: THREE.Mesh | null; used: number; free: (() => void)[]; /** What stood there when it was made. */ word: string; rev: number;
+  yard: Yard; stands: (Stand | undefined)[]; built: Part; fx: Fx | null; /** What grows: made zone by zone when we come near. */ grown: Part | null; growing: Yard; next: number;
+}
 
 export class World {
-  readonly stage: Stage; readonly crowd: Crowd; private readonly sea: Sea; private readonly pieces = new Map<number, Piece>(); private shown: Piece[] = []; private tick = 0; private frame: Frame = frameAt(0, 0); private t = 0;
-  private constructor(renderer: THREE.WebGLRenderer, readonly earth: Earth, private readonly owners: Owners) {
+  readonly stage: Stage; readonly crowd: Crowd; private readonly sea: Sea; private readonly stock: Stock; private readonly glass: Glass; private readonly pieces = new Map<number, Piece>(); private shown: Piece[] = []; private tick = 0; private frame: Frame = frameAt(0, 0); private t = 0; private off: () => void; private moving = 0;
+  /** Rigs and wind farms: small pieces of the world without ground. */ private afloat: Piece[] = []; private afloatRev = 0;
+  private constructor(renderer: THREE.WebGLRenderer, readonly earth: Earth, private readonly owners: Owners, wake: () => void) {
     this.stage = new Stage(renderer, true); this.stage.set('P', 'day'); this.sea = new Sea(this.stage.shared); this.stage.scene.add(this.sea.sheet); this.stage.scene.matrixWorldAutoUpdate = true; this.crowd = new Crowd(this.stage.scene, this.stage.shared); this.stage.before = () => this.sea.before(renderer, this.stage.camera);
+    this.stock = new Stock(this.crowd); this.stage.scene.add(this.stock.group); this.glass = new Glass(this.stage); this.off = watchStands(wake);
   }
-  static async open(renderer: THREE.WebGLRenderer, owners: Owners): Promise<World> { const w = new World(renderer, await Earth.load(), owners); w.stage.size(16, 16); return w; }
+  static async open(renderer: THREE.WebGLRenderer, owners: Owners, wake: () => void): Promise<World> { const w = new World(renderer, await Earth.load(), owners, wake); w.stage.size(16, 16); return w; }
   light(l: 'day' | 'night') { this.stage.set('P', l); }
   size(w: number, h: number) { this.stage.size(w, h); this.sea.size(w, h); }
 
+  private standsOf(plots: Plot[]) { return plots.map((p) => standsIn(p.p).get(p.id)); }
+  private road = (_x: number, _z: number) => false;
   private make(head: Head): Piece {
-    const plots = this.earth.plots(head), group = new THREE.Group(), free: (() => void)[] = [], holds = new Map<number, Hold>(), sheets: Sheet[] = []; group.matrixAutoUpdate = false; useZones(plots, STEP);
-    const ground = makeGround(plots, this.stage.shared, this.owners, holds, sheets), water = this.sea.water(this.earth.rivers(head), plots.filter((p) => p.lake)), coast = this.sea.coast(plots); for (const m of [ground, water]) if (m) { group.add(m); free.push(m.userData.free as () => void); } if (coast) { this.sea.coasts.add(coast); free.push(() => { this.sea.coasts.remove(coast); (coast.userData.free as () => void)(); }); }
-    group.visible = false; this.stage.scene.add(group); return { head, group, plots, ground, coast, used: this.tick, free };
+    const plots = this.earth.plots(head), group = new THREE.Group(), free: (() => void)[] = []; group.matrixAutoUpdate = false; useZones(plots, STEP);
+    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', this.road));
+    const ground = makeGround(plots, this.stage.shared, this.owners, yard.holds, yard.sheets), water = this.sea.water(this.earth.rivers(head), plots.filter((p) => p.lake)), coast = this.sea.coast(plots); for (const m of [ground, water]) if (m) { group.add(m); free.push(m.userData.free as () => void); } if (coast) { this.sea.coasts.add(coast); free.push(() => { this.sea.coasts.remove(coast); (coast.userData.free as () => void)(); }); }
+    return this.finish({ head, group, plots, coast, used: this.tick, free, word: stands.map(wordOf).join(';'), rev: standsRev, yard, stands, built: new Part(head.frame, yard.still), fx: null, grown: null, growing: new Yard(), next: 0 });
   }
-  private drop(p: Piece) { this.crowd.uproot(p.group); p.free.forEach((f) => f()); this.stage.scene.remove(p.group); this.pieces.delete(p.head.id); }
-  /** Lays a piece on the table: from its own flat place to where the globe has it, seen from the middle of the picture. */
-  private lay(p: Piece) {
-    const F = this.frame, G = p.head.frame, m = p.group.matrix, up = dot(G.u, F.u) - 1; m.set(dot(G.e, F.e), dot(G.u, F.e), dot(G.s, F.e), dot(G.u, F.e) * RADIUS, dot(G.e, F.u), dot(G.u, F.u), dot(G.s, F.u), up * RADIUS, dot(G.e, F.s), dot(G.u, F.s), dot(G.s, F.s), dot(G.u, F.s) * RADIUS, 0, 0, 0, 1);
-    p.group.matrixWorldNeedsUpdate = true; if (p.coast) { p.coast.matrix.copy(m); p.coast.matrixWorldNeedsUpdate = true; }
+  private finish(p: Piece): Piece {
+    const { stage } = this, { yard, group, free } = p; group.visible = false; stage.scene.add(group);
+    if (yard.puffs.length || yard.marks.length) { const fx = (p.fx = new Fx(stage.shared, stage.depth, LOOP)); fx.puff(...yard.puffs); fx.mark(...yard.marks); fx.bend(fall); fx.seal(); stage.smoke.push(fx.puffs); stage.shades.push(fx.shade); stage.marks.push(fx.marks); free.push(() => { for (const [l, m] of [[stage.smoke, fx.puffs], [stage.shades, fx.shade], [stage.marks, fx.marks]] as const) l.splice(l.indexOf(m), 1); fx.dispose(); }); }
+    return p;
   }
+  private drop(p: Piece) { this.crowd.uproot(p.group); p.free.forEach((f) => f()); this.stage.scene.remove(p.group); if (this.pieces.get(p.head.id) === p) this.pieces.delete(p.head.id); }
+  /** The state of the campaign has changed: is this piece still true? */
+  private fresh(p: Piece): Piece { const stands = this.standsOf(p.plots); if (stands.map(wordOf).join(';') === p.word) { p.rev = standsRev; return p; } const n = this.make(p.head); this.drop(p); this.pieces.set(p.head.id, n); return n; }
+  /** Things at sea are few: all of them are made again when one changes. */
+  private rigs() {
+    if (this.afloatRev === standsRev) return; this.afloatRev = standsRev; for (const p of this.afloat) this.drop(p); this.afloat = standsAtSea().map(({ pid, at, list }) => {
+      const [lng, lat] = this.earth.placeOf(at), frame = frameAt(lng, lat), yard = new Yard(); useZones([], STEP); list.forEach((s, i) => { const x = (i - (list.length - 1) / 2) * 16, r = 8; furnish(yard, { id: pid * 100 + i, p: pid, t: 'SEA', step: 0, y: 0, c: [x, 0], r, ring: [[x - r, -r], [x + r, -r], [x + r, r], [x - r, r]], tags: [], kinds: [4, 0, 4, 0, 4, 0, 4, 0], holes: [], edges: new Uint16Array(0), lake: true, main: true }, s, 'rough', this.road); });
+      return this.finish({ head: { id: -pid, lng, lat, frame, z: 0, zn: 0, r: 0, rn: 0 }, group: new THREE.Group(), plots: [], coast: null, used: this.tick, free: [], word: '', rev: standsRev, yard, stands: [], built: new Part(frame, yard.still), fx: null, grown: null, growing: new Yard(), next: 1e9 });
+    }); for (const p of this.afloat) p.group.matrixAutoUpdate = false;
+  }
+  /** Plants of the next zone. */
+  private grow(p: Piece) {
+    if (p.next === 0) useZones(p.plots, STEP); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', this.road);
+    for (const [, l] of one.still) { if (l.puts.length > 400) this.crowd.plant(l.id, l.puts.map((q) => ({ ...q, y: q.y - fall(q.x, q.z) })), l.far, l.puts.length > 900 ? 1 : 0, 0, p.group); else for (const q of l.puts) p.growing.add(l.id, l.far > 200 ? GROW : l.far, q); }
+    if (p.next >= p.plots.length) { p.next = 1e9; p.grown = new Part(p.head.frame, p.growing.still); }
+  }
+  private lay(p: Piece) { const m = p.group.matrix; layOn(this.frame, p.head.frame, m); p.group.matrixWorldNeedsUpdate = true; if (p.coast) { p.coast.matrix.copy(m); p.coast.matrixWorldNeedsUpdate = true; } p.fx?.follow(m); }
+  private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
   /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
   look(eye: Eye, dt: number, moving: boolean): number {
     this.tick++; this.t += dt; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
-    const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still; let need = 0, have = 0; const now: Piece[] = [];
-    for (const { head, d } of near.map((n) => ({ head: n.p, d: n.d }))) { let p = this.pieces.get(head.id); const seen = d < wide + 60; if (!p && performance.now() - from < slice) this.pieces.set(head.id, (p = this.make(head))); if (seen) { need++; if (p) have++; } if (p) { p.used = this.tick; now.push(p); this.lay(p); } }
-    for (const p of this.shown) p.group.visible = false; if (this.shown.length) for (const p of this.shown) if (p.coast) p.coast.visible = false; for (const p of now) { p.group.visible = true; if (p.coast) p.coast.visible = true; } this.shown = now;
+    const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];
+    for (const { p: head, d } of near) { let p = this.pieces.get(head.id); const seen = d < wide + 60; if (!p && time()) this.pieces.set(head.id, (p = this.make(head))); else if (p && p.rev !== standsRev && time() && !swapped) { const n = this.fresh(p); swapped = n !== p; p = n; } if (seen) { need++; if (p) have++; } if (p) { p.used = this.tick; now.push(p); if (seen) clear.push(p); this.lay(p); } }
+    this.rigs(); for (const p of this.afloat) { this.lay(p); const m = p.group.matrix.elements; if (Math.hypot(m[12], m[14]) < wide + 20) { now.push(p); clear.push(p); } }
+    for (const p of this.shown) this.see(p, false); for (const p of now) this.see(p, true, far < SMOKE); this.shown = now;
+    this.behind = need - have + now.filter((p) => p.rev !== standsRev).length; if (far < GROW) for (const p of clear) while (p.next < p.plots.length && time()) { this.grow(p); if (p.next < p.plots.length) this.behind++; }
     if (this.pieces.size > KEEP) for (const p of [...this.pieces.values()].sort((a, b) => a.used - b.used).slice(0, this.pieces.size - KEEP)) if (p.used < this.tick) this.drop(p);
-    this.sea.aim(f, Math.min(900, wide * 1.15)); return need ? have / need : 1;
+    this.stock.show([...clear.map((p) => p.built), ...(far < GROW ? clear.flatMap((p) => (p.grown ? [p.grown] : [])) : [])], f, far, s.pixel); this.sea.aim(f, Math.min(900, wide * 1.15)); return need ? have / need : 1;
   }
-  /** Is there still ground to be made? */
-  get busy() { return this.shown.length < 1; }
-  draw(cover: number) { const { stage, crowd, t } = this, far = stage.at.far; crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); crowd.end(far); stage.shared.uLamps.value = 0; stage.render(t % 40, t, 0, cover); }
+  private behind = 0;
+  /** Is there still something to be made for this view? */
+  get busy() { return this.behind > 0; }
+  /** Does anything here move by itself, so that the picture must go on? */
+  get alive() { return this.moving > 0; }
+  private actors(far: number) {
+    const { crowd, t } = this, on = far < MOVE, v = new THREE.Vector3(); this.moving = 0; const domes: [number, number, number, number][] = [], s = this.stage.shared, lp = s.uLampP.value, lc = s.uLampC.value, dim = 0.35 + 0.65 * s.uNight.value; let k = 0; const lamps: { d: number; x: number; y: number; z: number; r: number; c: readonly number[] }[] = [];
+    for (const p of this.shown) {
+      const m = p.group.matrix, e = m.elements, turn = Math.atan2(e[2], e[0]); if (p.fx && p.fx.puffs.visible) this.moving++;
+      if (on) for (const a of p.yard.moving) { if (a.far && far > a.far) continue; const q = a.pose(t % LOOP); if (!q || (q.size ?? 1) < 0.02) continue; v.set(q.x, q.y - fall(q.x, q.z), q.z).applyMatrix4(m); crowd.put(a.id, { ...q, x: v.x, y: v.y, z: v.z, heading: (q.heading ?? 0) + turn }); this.moving++; }
+      for (const d of p.yard.domes) { v.set(d[0], d[1] - fall(d[0], d[2]), d[2]).applyMatrix4(m); domes.push([v.x, v.y, v.z, d[3]]); }
+      if (far < SHINE) for (const l of p.yard.lamps) { v.set(l.at[0], l.at[1], l.at[2]).applyMatrix4(m); lamps.push({ d: Math.hypot(v.x, v.z), x: v.x, y: v.y, z: v.z, r: l.r, c: l.colour }); }
+    }
+    this.glass.set(domes); for (const l of lamps.sort((a, b) => a.d - b.d)) { if (k >= LAMPS || l.d > far * 0.75 + l.r) break; const b = dim * (0.8 + 0.2 * Math.sin(t * 13)); lp[k].set(l.x, l.y, l.z, l.r); lc[k++].set(l.c[0] * b, l.c[1] * b, l.c[2] * b, 0); } s.uLamps.value = k;
+  }
+  draw(cover: number) { const { stage, crowd, t } = this, far = stage.at.far; crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); this.actors(far); crowd.end(far); stage.render(t % LOOP, t, 0, cover); }
   warm() { return this.stage.warm(); }
-  dispose() { for (const p of [...this.pieces.values()]) this.drop(p); this.sea.dispose(); }
+  dispose() { this.off(); for (const p of [...this.pieces.values(), ...this.afloat]) this.drop(p); this.stock.dispose(); this.sea.dispose(); }
 }
