@@ -730,6 +730,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
       >
         Our debt
       </SectionTitle>
+      {msg && <div role="alert" className="mb-1 text-th-row text-th-war">{msg}</div>}
 
       {financing && (
         <div className="border-b border-th-hair py-2">
@@ -845,7 +846,6 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
 
       {trade.profile.volume > 0 && <TradeNetwork actor={trade.actor} profile={trade.profile} />}
 
-      {msg && <div className="mt-1 text-th-row text-th-war">{msg}</div>}
     </>
   );
 }

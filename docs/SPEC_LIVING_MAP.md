@@ -14,7 +14,10 @@ Written 2026-12-24 from the owner's request and the Pakistan playtest (52 turns,
 
 ## 1. Fewer, bigger zones
 
-**Today:** 15,334 land provinces hold **92,542 zones**. The smallest province still has three; the middle one (4,700 km²) has six.
+**Today:** 15,334 land provinces hold **108,949 zones** (every island its own). The smallest province still has three; the middle one (4,700 km²) has six.
+
+![Today, and by the size of the province](img/living/zones-now-and-new.jpg)
+*The real map around Lahore: 305 zones today, 96 with the new rule. Province and country borders do not change. The lines between zones will be made straighter than in this quick drawing.*
 
 **New rule (recommended): by the size of the province.**
 
@@ -25,7 +28,7 @@ Written 2026-12-24 from the owner's request and the Pakistan playtest (52 turns,
 | under 30,000 km² | 8 | **3** |
 | under 100,000 km² | 8 to 10 | **4** |
 | larger | 10 to 12 | **6** |
-| **The world** | **92,542** | **about 32,000** |
+| **The world** | **108,949** | **about 32,000** |
 
 What follows from it:
 - A 3D piece gets about three times the room, so it can be seen and clicked.
@@ -150,6 +153,7 @@ Recommended first: 1 and 2. They give the most for the living map we are making 
 3. **Oil on the march.** On 2026-12-21 you decided that moving costs nothing extra. Now roads should save oil. Both cannot be true. (a) A march costs oil by distance, less on roads and least by rail; or (b) moving stays free and roads only give speed. *Recommended: a, since roads and oil fields then matter in war.*
 4. **Strikes:** once a turn for each battery and air group, or more often as long as ammunition lasts? *Recommended: once, or the richest side bombs without end in one turn.*
 5. **Old saves:** may they stop working with the new zones? *Recommended: yes, told on the home screen; keeping them would mean two maps.*
+6. **Imports and money.** Today the budget already includes our normal imports, so to stop buying food empties the store but saves almost no money. Keep it (simple, steady), or pay for every unit as it comes, so that each purchase and each new farm shows in the money? *Recommended: pay for every unit; it is what you expect of the header, and it needs the money of all countries balanced anew.*
 
 ## 10. The order of work
 

@@ -55,7 +55,7 @@ Rest the mouse on any figure to read where it comes from.
 2. Click a gold place on the map.
 3. Read the bar at the bottom, then **Confirm** (or Enter). Esc goes back.
 
-**Undo last order** takes back the last thing you ordered, as often as you like until you end the turn. Drag a box to pick several units; name the group to keep it. The right mouse button offers the likeliest orders where you point.
+**Undo last order** takes back the last thing you ordered, as often as you like until you end the turn. Hold Shift and drag a box to pick several units, hold Ctrl or Shift and click to add one, double-click to pick all of a kind; name the group to keep it. The right mouse button offers the likeliest orders where you point.
 
 ---
 

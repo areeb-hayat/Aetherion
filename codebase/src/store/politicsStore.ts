@@ -95,12 +95,12 @@ export interface ProvinceOp {
 }
 
 export const OP_LABEL: Record<OpKind, string> = {
-  police: 'Police Surge',
-  devolve: 'Devolution Statute',
-  suppress: 'Counter-Insurgency',
-  reintegrate_referendum: 'Reintegration Referendum',
-  reintegrate_political: 'Negotiated Reintegration',
-  reintegrate_force: 'Forced Reintegration',
+  police: 'More police',
+  devolve: 'Home rule',
+  suppress: 'Fighting the rebels',
+  reintegrate_referendum: 'The vote on coming back',
+  reintegrate_political: 'Talking them back',
+  reintegrate_force: 'Taking it by force',
 };
 
 /** 0..1 completion of an operation at `now` (gameHours). */

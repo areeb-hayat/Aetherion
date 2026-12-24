@@ -546,3 +546,18 @@ Asked for after the game was played once more: too many bare words were left.
 - **The home screen** is new: the menu left, the name right, one complete daisy, nothing moves.
 - **Two flaws of the branding film are not in ours:** the dust blinked back in its last four pictures, and one stray picture stood where the dust cleared.
 - **Checks:** all of them pass; in the finished app no picture of 2,170 was dropped, and the turn from the last picture to the first costs one refresh of the screen. Pictures: `docs/img/ship/opening/`.
+
+## 2026-12-24, night: the Pakistan playtest answered
+A session played Pakistan by clicks for 52 turns (stopped by the owner): `docs/reports/qa-pakistan/LOG.md`, about 230 notes.
+
+- **The header** says what the *next turn* brings, money and goods alike, and moves at once with a deal, a plant order, a tax, a standing order. New sign for electronics.
+- **War:** beating a country in the field no longer ends the war by itself, we name the terms. A ceasefire silences every gun on land, at sea and in the air. A general attacks only at fair or good odds, with the troops of his own front, and waits longer each time he was thrown back; his units stop when we take command back. The attack box counts the march.
+- **Things that piled up without end:** foreign lies (forty countries took support from 55 to 0 in two weeks) and the outcry at home over bombed civilians. Each further one now counts for less.
+- **Free gifts closed:** Undo takes back what they think of us too; one treaty at a time with the same country; no gift of money from a country when we hold more than it would send.
+- **Words and figures:** growth, budget and header say the same number; a letter is signed by whoever raised it and each answer says what it does; loans and the rescue loan ask first; an empty battle says so.
+- **The world:** Western Sahara and South Sudan stood on the map twice and are one country each. Goals fit into the length of the campaign.
+- **Found on the way:** after three years China attacked Taiwan and 1,039 of its 1,082 provinces rose, through the endless outcry named above. Now 52 provinces in the whole world.
+- **One check was changed in what it measures:** the world after three years is compared for the countries at peace, since a war of a great power moves the mean by itself. Same limit as before.
+- **Left for the spec** (`docs/SPEC_LIVING_MAP.md`, section 7): a Build panel, calming all revolts at once, why a province is angry, marching by rail or air, calling allies, the odds before a war.
+- **Not fixed yet:** 3D pieces that stay among the flat markers when zooming out; the name tag of a place that covers a panel; Escape that needs a second press after a letter; "Cordial" in the list against "neutral" at the deal desk; big buildings bought by one click (Undo works); the money that jumps by about $1.8B in some weeks without a reason given.
+- **Checks:** 7,215 of 7,215 ordinary and 97 of 97 speed checks on the main part; after a last batch of small word and screen fixes, the 1,631 checks of the screens, the government and diplomacy again. In the finished app: Pakistan to turn 5 by clicks. Pictures: `docs/img/qa-fixes/`.

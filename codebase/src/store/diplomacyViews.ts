@@ -33,13 +33,18 @@ export interface RelationView {
 
 export const moodOf = (op: number) => op > 60 ? 'warm' : op > 20 ? 'friendly' : op > -20 ? 'neutral' : op > -60 ? 'cold' : 'hostile';
 
+/** Who may join `x` against `other`: its pact partners and all who swore to defend it. */
+export function defendersOf(x: string, other: string): string[] {
+  const d = useDiplomacyStore.getState();
+  return [...new Set([...pactPartnersOf(x), ...Object.entries(d.treaties).filter(([, l]) => bindsToFight(l)).flatMap(([k]) => k.split('|')).filter((n) => n !== x && bindsToFight(d.treaties[pairKey(x, n)] ?? []))])].filter((n) => n !== other && n !== x);
+}
 export function relationView(a: string, b: string): RelationView {
   const d = useDiplomacyStore.getState();
   const op = d.opinionOf(a, b);
   const treaties = (d.treaties[pairKey(a, b)] ?? []).map((t) => TREATY_LABEL[t]);
   const sanctions = [dirKey(a, b), dirKey(b, a)].flatMap((k) => (d.sanctions[k] ?? []).map((s) => `${SANCTION_LABEL[s]} (${k.startsWith(a) ? 'ours' : 'theirs'})`));
   const atWar = !!d.wars[pairKey(a, b)];
-  const defenders = (x: string, other: string) => [...new Set([...pactPartnersOf(x), ...Object.entries(d.treaties).filter(([, l]) => bindsToFight(l)).flatMap(([k]) => k.split('|')).filter((n) => n !== x && bindsToFight(d.treaties[pairKey(x, n)] ?? []))])].filter((n) => n !== other && n !== x);
+  const defenders = defendersOf;
   const view = diplomacyView();
   const ultimatums = (Object.keys(DEMAND_LABEL) as DemandId[]).filter((x) => x !== 'HALT_ADVANCE').map((demand) => {
     const c = compliance(a, b, demand, view);
