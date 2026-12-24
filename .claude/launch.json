@@ -25,6 +25,20 @@
         "--strictPort"
       ],
       "port": 4180
+    },
+    {
+      "name": "living",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "-C",
+        "codebase",
+        "exec",
+        "vite",
+        "--port",
+        "1431",
+        "--strictPort"
+      ],
+      "port": 1431
     }
   ]
 }
