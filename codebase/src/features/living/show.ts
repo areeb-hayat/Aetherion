@@ -159,7 +159,7 @@ export class Show {
   update(t: number, far: number) {
     const { crowd, stage } = this, s = stage.shared, day = 1 - s.uNight.value; crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); this.actorsDrawn = 0; this.markers.begin();
     for (const a of this.actors) { if (a.far && far > a.far) continue; const p = a.still ?? a.pose(t); if (!p || (p.size ?? 1) < 0.02) continue; const side = p.side; if (a.still) { a.still.side = this.side; crowd.put(a.id, a.still); } else { if (side === undefined) p.side = this.side; crowd.put(a.id, p); this.actorsDrawn++; } }
-    crowd.end(far); if (far < 120) for (const f of this.flags) { const p = f.pose(t); if (p) this.markers.add({ key: f, x: p.x, y: p.y + f.up, z: p.z, side: this.side, sign: f.sign, strength: 1, alpha: 1 }); }
+    crowd.end(far); if (far < (this.real ? 260 : 120)) for (const f of this.flags) { const p = f.pose(t); if (p) this.markers.add({ key: f, x: p.x, y: p.y + f.up, z: p.z, side: this.side, sign: f.sign, strength: 1, alpha: 1 }); }
     let k = 0; const lp = s.uLampP.value, lc = s.uLampC.value, dim = 0.35 + 0.65 * (1 - day), eye = stage.at, lamp = (at: P3, r: number, c: [number, number, number], p: number) => { if (k >= LAMPS || p < 0.01 || Math.hypot(at[0] - eye.x, at[2] - eye.z) > far * 0.75 + r) return; lp[k].set(at[0], at[1], at[2], r); lc[k++].set(c[0] * p * dim, c[1] * p * dim, c[2] * p * dim, 0); };
     for (const [ts, at, r] of this.flashes) if (t >= ts && t < ts + 0.5) lamp(at, r, [7, 4, 1.7], Math.exp(-(t - ts) * 7)); for (const l of this.lamps) lamp(l.at, l.r, l.colour, 0.8 + 0.2 * Math.sin(t * 13)); s.uLamps.value = k;
   }

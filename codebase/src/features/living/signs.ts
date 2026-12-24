@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { RIG } from './kit';
 import { MAT } from './look';
 import { PIECES, type PieceId } from './pieces';
+import made from './signs.json';
+import url from './signs.png';
 
 interface Part { id: PieceId; /** Along, up, away from the eye; metres. */ at?: [number, number, number]; size?: number }
 interface Cut { top?: boolean; /** The gun raised, in radians. */ gun?: number; /** Made taller than it is: long ships would be a line. */ tall?: number; /** Nothing above this height, in metres: no aerials. */ lid?: number; /** A ship: cut at the water, its bow leaning forward. */ sea?: boolean; /** Turned a little to the eye. */ turn?: number; parts?: Part[] }
@@ -51,9 +53,16 @@ function cut(id: PieceId): CanvasRenderingContext2D {
   const flat = (rgb: number[]) => { const f = sheet(W, H); f.drawImage(g.canvas, 0, 0); f.globalCompositeOperation = 'source-in'; f.fillStyle = `rgb(${rgb})`; f.fillRect(0, 0, W, H); return f.canvas; }, ink = flat(INK), paper = flat(PAPER), out = sheet(W, H), ring = (c2: HTMLCanvasElement, r: number, ex = 0, ey = 0) => { for (let i = 0; i < 28; i++) { const w = (i / 28) * Math.PI * 2; out.drawImage(c2, Math.cos(w) * r + ex, Math.sin(w) * r + ey); } };
   ring(ink, 6 * K, 1.6 * K, 1.8 * K); ring(ink, 6 * K); ring(paper, 4.2 * K); ring(paper, 2 * K); ring(ink, 0.7 * K); out.drawImage(g.canvas, 0, 0); return out;
 }
+const COLS = 8;
+/** They never change, so they lie ready in signs.png, in the order of signs.json. `node scripts/play/living-signs.mjs` makes both anew from the models. */
+export function bakeSigns(): { ids: string[]; png: string } { const g = sheet(COLS * SW, Math.ceil(SIGNS.length / COLS) * SH); SIGNS.forEach((id, i) => { g.imageSmoothingQuality = 'high'; g.drawImage(cut(id).canvas, (i % COLS) * SW, Math.floor(i / COLS) * SH, SW, SH); }); return { ids: SIGNS, png: g.canvas.toDataURL('image/png') }; }
 export async function loadSigns() {
-  for (const [layer, id] of SIGNS.entries()) { const g = cut(id), out = sheet(SW, SH); out.imageSmoothingQuality = 'high'; out.translate(0, SH); out.scale(1, -1); out.drawImage(g.canvas, 0, 0, SW, SH); const d = out.getImageData(0, 0, SW, SH).data; for (let i = 0; i < d.length; i += 4) if (!d[i + 3]) { d[i] = INK[0]; d[i + 1] = INK[1]; d[i + 2] = INK[2]; } (CUTS.image.data as Uint8Array).set(d, layer * SW * SH * 4); if (layer % 8 === 7) await new Promise((r) => setTimeout(r)); }
+  const img = new Image(); img.src = url; await img.decode(); const g = sheet(img.naturalWidth, img.naturalHeight), all = CUTS.image.data as Uint8Array; g.drawImage(img, 0, 0);
+  SIGNS.forEach((id, layer) => { const at = (made as string[]).indexOf(id); if (at < 0) return; const d = g.getImageData((at % COLS) * SW, Math.floor(at / COLS) * SH, SW, SH).data; for (let y = 0; y < SH; y++) all.set(d.subarray((SH - 1 - y) * SW * 4, (SH - y) * SW * 4), (layer * SH + y) * SW * 4); });
+  for (let i = 0; i < all.length; i += 4) if (!all[i + 3]) { all[i] = INK[0]; all[i + 1] = INK[1]; all[i + 2] = INK[2]; }
   CUTS.needsUpdate = true;
 }
+/** One of them as a picture for a card. */
+export function signSheet(layer: number): HTMLCanvasElement { const s = sheet(SW, SH), d = s.createImageData(SW, SH), src = CUTS.image.data as Uint8Array; for (let y = 0; y < SH; y++) d.data.set(src.subarray((layer * SH + SH - 1 - y) * SW * 4, (layer * SH + SH - y) * SW * 4), y * SW * 4); s.putImageData(d, 0, 0); return s.canvas; }
 /** All of them on one sheet, to look at. */
-export function sheetOfSigns(cols = 7): string { const n = SIGNS.length, g = sheet(cols * (SW + 20), Math.ceil(n / cols) * (SH + 40)); g.fillStyle = '#b5c878'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.font = '18px sans-serif'; SIGNS.forEach((id, i) => { const s = sheet(SW, SH), d = s.createImageData(SW, SH), src = CUTS.image.data as Uint8Array; for (let y = 0; y < SH; y++) d.data.set(src.subarray((i * SH + SH - 1 - y) * SW * 4, (i * SH + SH - y) * SW * 4), y * SW * 4); s.putImageData(d, 0, 0); const x = (i % cols) * (SW + 20) + 10, y = Math.floor(i / cols) * (SH + 40) + 8; g.drawImage(s.canvas, x, y); g.fillStyle = '#222'; g.fillText(id, x + 6, y + SH + 22); }); return g.canvas.toDataURL('image/png'); }
+export function sheetOfSigns(cols = 7): string { const n = SIGNS.length, g = sheet(cols * (SW + 20), Math.ceil(n / cols) * (SH + 40)); g.fillStyle = '#b5c878'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.font = '18px sans-serif'; SIGNS.forEach((id, i) => { const x = (i % cols) * (SW + 20) + 10, y = Math.floor(i / cols) * (SH + 40) + 8; g.drawImage(signSheet(i), x, y); g.fillStyle = '#222'; g.fillText(id, x + 6, y + SH + 22); }); return g.canvas.toDataURL('image/png'); }
