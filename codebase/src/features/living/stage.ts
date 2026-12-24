@@ -57,6 +57,13 @@ export class Stage {
   /** Ground units in one pixel at the middle of the picture. */
   get pixel() { return (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.look.far * this.deep) / this.h; }
   private go(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, u: Record<string, unknown>) { for (const k in u) m.uniforms[k].value = u[k]; this.quad.material = m; this.renderer.setRenderTarget(to); this.renderer.render(this.flat, this.cam2); }
+  /** Makes every shader ready, all at the same time and without holding up the page. */
+  async warm() {
+    const r = this.renderer, wait: Promise<unknown>[] = [], old = r.getRenderTarget(), one = (o: THREE.Object3D, cam: THREE.Camera, to: THREE.WebGLRenderTarget | null) => { r.setRenderTarget(to); wait.push(r.compileAsync(o, cam)); };
+    this.scene.children.filter((o) => o.visible).forEach((o) => one(o, this.camera, this.main)); for (const m of [...this.marks, ...this.smoke]) one(m, this.camera, this.a);
+    for (const m of [this.mAo, this.mBlur, this.mJoin, this.mDown, this.mUp, this.mPrint]) { this.quad.material = m; one(this.quad, this.cam2, m === this.mPrint ? null : this.a); }
+    r.setRenderTarget(old); await Promise.all(wait);
+  }
   render(t: number, run = t, fade = 0) {
     const { renderer: r, shared: s, camera: c, balance: b, w, h } = this, L = LIGHTS[this.light], px = new THREE.Vector2(1 / w, 1 / h); r.info.reset();
     s.uSun.value.copy(L.sun); s.uSunCol.value.copy(L.sunCol); s.uUp.value.copy(L.up); s.uHor.value.copy(L.hor); s.uBounce.value.copy(L.bounce); s.uEye.value.copy(c.position); s.uTime.value = t; s.uRun.value = run; s.uNight.value = L.night; s.uGrain.value = b.grain; s.uRelief.value = b.relief; s.uFacet.value = b.facet; s.uCut.value = b.cut; s.uShine.value = b.shine; s.uSoft.value = b.soft; s.uDetail.value = b.detail; s.uWater.value = b.water;

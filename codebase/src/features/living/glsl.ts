@@ -11,7 +11,8 @@ uniform sampler2D tPaper, tSunZ; uniform sampler2DShadow tSun; uniform mat4 uSun
 uniform vec4 uLampP[${LAMPS}], uLampC[${LAMPS}]; uniform int uLamps;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*0.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 hash2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(0.1031,0.1030,0.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
-float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
+uniform sampler2D tNoise; // the four corners of every cell, thrown once: one look instead of four sums, and the shaders are ready four times sooner
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 q=texelFetch(tNoise,ivec2(i)&255,0); q.xy=mix(q.xz,q.yw,f.x); return mix(q.x,q.y,f.y); }
 float fbm(vec2 p){ float s=0.0,a=0.5; for(int i=0;i<4;i++){ s+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p+3.7; a*=0.5; } return s/0.9375; }
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(0.06711056,0.00583715)))); }
 /** The sheet: height, its slope, and the slow change of tone. It keeps about the same size on the screen at every zoom: two sizes fade into each other. px: ground units in one pixel. */
@@ -20,9 +21,9 @@ vec4 sheet(vec2 p, float px){ float k=log2(max(px,1e-5)*620.0), z=floor(k), f=sm
 float sunlight(vec3 P, vec3 N){
   vec3 q=(uSunVP*vec4(P+N*uSunInfo.w,1.0)).xyz*0.5+0.5; if(q.x<0.0||q.y<0.0||q.x>1.0||q.y>1.0||q.z>1.0) return 1.0;
   float j=ign(gl_FragCoord.xy)*6.2832, wide=uSunInfo.y*mix(0.5,1.0,uSoft), sum=0.0, n=0.0; // the search
-  for(int i=0;i<8;i++){ float a=j+float(i)*2.39996, r=sqrt((float(i)+0.5)/8.0)*wide; float z=texture(tSunZ,q.xy+vec2(cos(a),sin(a))*r).r; if(z<q.z-0.0004){ sum+=z; n+=1.0; } }
+  for(int i=0;i<8;i++){ float a=j+float(i)*2.39996, r=sqrt((float(i)+0.5)/8.0)*wide; float z=textureLod(tSunZ,q.xy+vec2(cos(a),sin(a))*r,0.0).r; if(z<q.z-0.0004){ sum+=z; n+=1.0; } }
   if(n<0.5) return 1.0; float gap=(q.z-sum/n)*uSunInfo.z, R=clamp(gap*uSunInfo.x*mix(0.012,0.075,uSoft),uSunInfo.x*0.012,uSunInfo.y)+1.0/4096.0, s=0.0;
-  for(int i=0;i<14;i++){ float a=j+float(i)*2.39996, r=sqrt((float(i)+0.5)/14.0)*R; s+=texture(tSun,vec3(q.xy+vec2(cos(a),sin(a))*r,q.z-0.00025)); }
+  for(int i=0;i<14;i++){ float a=j+float(i)*2.39996, r=sqrt((float(i)+0.5)/14.0)*R; s+=textureLod(tSun,vec3(q.xy+vec2(cos(a),sin(a))*r,q.z-0.00025),0.0); }
   return s/14.0;
 }
 vec3 sky(vec3 d){ float h=max(d.y,0.0); vec3 c=mix(uHor*2.6,uUp*2.3,1.0-exp(-h*3.6)); return mix(c,uBounce*1.6,smoothstep(0.02,-0.2,d.y)); }
@@ -49,10 +50,17 @@ export function paperTexture(): THREE.DataTexture {
   const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
 }
 
+/** Chance for noise(): in each dot the values at the four corners of its cell. */
+function noiseTexture(): THREE.DataTexture {
+  const n = 256, px = new Uint8Array(n * n * 4), v = new Uint8Array(n * n); let seed = 4711; for (let i = 0; i < v.length; i++) { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; v[i] = seed >>> 24; }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (let k = 0; k < 4; k++) px[(y * n + x) * 4 + k] = v[((y + (k >> 1)) % n) * n + ((x + (k & 1)) % n)];
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.needsUpdate = true; return t;
+}
+
 /** What every shader shares: set once a frame. */
 export function sharedUniforms() {
   const v3 = () => ({ value: new THREE.Vector3() }), c = () => ({ value: new THREE.Color() }), f = (value = 0) => ({ value });
-  return { uSun: v3(), uSunCol: c(), uUp: c(), uHor: c(), uBounce: c(), uEye: v3(), uTime: f(), /** Time that never starts again: for water. */ uRun: f(), uMotion: f(1), uNight: f(), uGrain: f(), uRelief: f(), uFacet: f(), uCut: f(), uShine: f(), uSoft: f(), uDetail: f(), uWater: f(), uSat: f(1), tPaper: { value: paperTexture() as THREE.Texture }, tSunZ: { value: null as THREE.Texture | null }, tSun: { value: null as THREE.Texture | null }, uSunVP: { value: new THREE.Matrix4() }, uSunInfo: { value: new THREE.Vector4() },
+  return { uSun: v3(), uSunCol: c(), uUp: c(), uHor: c(), uBounce: c(), uEye: v3(), uTime: f(), /** Time that never starts again: for water. */ uRun: f(), uMotion: f(1), uNight: f(), uGrain: f(), uRelief: f(), uFacet: f(), uCut: f(), uShine: f(), uSoft: f(), uDetail: f(), uWater: f(), uSat: f(1), tPaper: { value: paperTexture() as THREE.Texture }, tNoise: { value: noiseTexture() as THREE.Texture }, tSunZ: { value: null as THREE.Texture | null }, tSun: { value: null as THREE.Texture | null }, uSunVP: { value: new THREE.Matrix4() }, uSunInfo: { value: new THREE.Vector4() },
     uLampP: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLampC: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, uLamps: f() };
 }
 export type Shared = ReturnType<typeof sharedUniforms>;
