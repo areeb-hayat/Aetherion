@@ -354,7 +354,7 @@ export function WorksLayer() {
       if (scale && alt < DRAWINGS.zones) for (const { prov } of onScreen) for (const zn of zonesOf(prov.id)) {
         const loops = ringsOfZone(zn).map((ring) => {
           const out: number[] = [];
-          for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], p)) out.push(p.x, p.y);
+          for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], p, zn.id)) out.push(p.x, p.y);
           return out;
         });
         ground.push({ pid: prov.id, id: zn.id, loops, tint: tintOf(zn) });
@@ -374,7 +374,7 @@ export function WorksLayer() {
   const shapes = outline === null ? [] : zonesOf(outline).map((zn) => ({ id: zn.id, d: ringsOfZone(zn).map((ring) => {
     const q = { x: 0, y: 0 };
     let d = '';
-    for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q)) d += `${d ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+    for (let i = 0; i < ring.length; i += 2) if (mapControl.project(ring[i], ring[i + 1], q, zn.id)) d += `${d ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
     return d && `${d}Z`;
   }).join('') }));
   const edges = shapes.map((s) => s.d).join('');
@@ -424,7 +424,7 @@ export function WorksLayer() {
       {view.zones && !living && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && !living && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
       {shieldCover && zonesOnScreen.filter((h) => shieldCover.has(h.pid)).map((h) => <path key={`s${h.id}`} data-testid="shield-cover" d={pathOf(h)} fill="#d9a23b" fillOpacity={0.3} stroke="#231d18" strokeOpacity={0.45} strokeWidth={1} />)}
-      {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f6f0e1" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
+      {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f6f0e1" fillOpacity={living ? 0 : 0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
       {/* a road, rail or canal being laid shows now, dashed, and fills in as the days pass (it used to appear only when finished) */}

@@ -10,6 +10,7 @@ import { Glass } from '../glass';
 import { LAMPS } from '../glsl';
 import { useZones } from '../land';
 import { STEP } from '../look';
+import { PIECES, type PieceId } from '../pieces';
 import { LOOP } from '../site';
 import { Stage } from '../stage';
 import { Earth, fall, frameAt, layOn, RADIUS, type Frame, type Head, type Plot } from './earth';
@@ -18,6 +19,7 @@ import { Sea } from './sea';
 import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
 import { Part, Stock } from './stock';
 import { useLayers } from '@/features/map/layers';
+import { zoneById } from '@/sim/zones';
 import { calm, NEAR } from '../shown';
 import { Troops, type Ground } from './troops';
 import { Ways } from './ways';
@@ -44,7 +46,9 @@ export class World {
     this.stage = new Stage(renderer, true); this.stage.set('P', 'day'); this.sea = new Sea(this.stage.shared); this.stage.scene.add(this.sea.sheet); this.stage.scene.matrixWorldAutoUpdate = true; this.crowd = new Crowd(this.stage.scene, this.stage.shared); this.stage.before = () => this.sea.before(renderer, this.stage.camera);
     this.stock = new Stock(this.crowd); this.stage.scene.add(this.stock.group); this.glass = new Glass(this.stage); this.off = watchStands(wake); this.ways = new Ways(earth, this.stage.scene, this.stage.shared, wake); this.strikes = new Strikes(this.stage, earth, this.troops, wake);
   }
-  static async open(renderer: THREE.WebGLRenderer, owners: Owners, wake: () => void): Promise<World> { const w = new World(renderer, await Earth.load(), owners, wake); w.stage.size(16, 16); return w; }
+  static async open(renderer: THREE.WebGLRenderer, owners: Owners, wake: () => void): Promise<World> { const w = new World(renderer, await Earth.load(), owners, wake); w.stage.size(16, 16); w.rehearse(); return w; }
+  /** The models of a strike are made while nothing happens, so that the first one does not stutter. */
+  private rehearse() { const ids: PieceId[] = ['missile', 'missileBig', 'multirole', 'jetBomber', 'oneWay', 'wake', 'heli', 'attacker', 'wingman', 'tank', 'soldier', 'howitzer']; const next = () => { const id = ids.pop(); if (!id) return; for (let l = 0; l < 2; l++) PIECES[id].geometry(l); setTimeout(next, 120); }; setTimeout(next, 1500); }
   light(l: 'day' | 'night') { this.stage.set('P', l); }
   size(w: number, h: number) { this.stage.size(w, h); this.sea.size(w, h); }
 
@@ -82,6 +86,9 @@ export class World {
   private lay(p: Piece) { const m = p.group.matrix; layOn(this.frame, p.head.frame, m); p.group.matrixWorldNeedsUpdate = true; if (p.coast) { p.coast.matrix.copy(m); p.coast.matrixWorldNeedsUpdate = true; } p.fx?.follow(m); }
   private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
   /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
+  private readonly heights = new Map<number, number>();
+  /** How high a zone lies, in globe radii. */
+  height(zone?: number): number { if (zone === undefined) return 0; let h = this.heights.get(zone); if (h === undefined) { const z = zoneById(zone), p = z && this.earth.piece(z.p); h = p ? (this.earth.plots(p).find((q) => q.id === zone)?.y ?? 0) / RADIUS : 0; this.heights.set(zone, h); } return h; }
   look(eye: Eye, dt: number, moving: boolean): number {
     this.tick++; const still = calm(); this.t = still ? 17 : this.t + dt; this.stage.shared.uMotion.value = still ? 0 : 1; this.step = still ? 0 : dt; this.near = eye.alt < NEAR && useLayers.getState().units; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
     const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];

@@ -56,8 +56,8 @@ function theatrePoint(x: number, y: number): THREE.Vector3 {
 /** The same point ON the ground the fill and borders are drawn on. Anything
  *  drawn over the map (zones, roads, developments, ranges) must use this: a few
  *  kilometres of height slides it off its province when the camera is close. */
-function groundPoint(x: number, y: number): THREE.Vector3 {
-  const [sx, sy, sz] = spherifyPoint(x, y, R.border);
+function groundPoint(x: number, y: number, r: number = R.border): THREE.Vector3 {
+  const [sx, sy, sz] = spherifyPoint(x, y, r);
   return theatreScratch.set(sx, sy, sz);
 }
 
@@ -256,7 +256,7 @@ export class GlobeScene {
       pan: (dx, dy) => { this.cam.rotateByPixels(dx, dy); this.wake(); },
       view: () => this.cam.view(),
       setView: (v) => { this.cam.flyTo(v.lng, v.lat, v.dist); this.wake(); },
-      project: (x, y, out) => this.cam.worldToScreen(groundPoint(x, y), out),
+      project: (x, y, out, zone) => this.cam.worldToScreen(groundPoint(x, y, this.level(zone)), out),
       picture: (w, h) => {
         this.draw(); // the drawing is gone from the canvas after each frame, so it is made again and copied in the same breath
         const c = document.createElement('canvas'), from = this.renderer.domElement; c.width = w; c.height = h;
@@ -266,7 +266,7 @@ export class GlobeScene {
         return c.toDataURL('image/jpeg', 0.8);
       },
       circle: (x, y, km) => {
-        const c = groundPoint(x, y).clone();
+        const c = groundPoint(x, y, this.level()).clone();
         const axis = c.clone().normalize();
         const side = new THREE.Vector3(0, 1, 0).cross(axis).normalize();
         const rim = c.clone().applyAxisAngle(side, km / 6371);
@@ -439,7 +439,10 @@ export class GlobeScene {
     if (c) this.cam.flyTo(c.lng, c.lat, c.dist);
   }
 
+  /** How high the ground lies that is on screen now: the paper map's one height, or the living map's steps. What is drawn over the map, and a click, must land on the ground the player sees. */
+  private level(zone?: number): number { return this.world && this.cover > 0.6 ? GLOBE_R * (1 + this.world.height(zone)) : R.border; }
   private pick(px: number, py: number): number {
+    this.pickScene.scale.setScalar(this.world && this.cover > 0.6 ? GLOBE_R / R.fill : 1);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     this.cam.camera.setViewOffset(w, h, px, py, 1, 1);

@@ -22,8 +22,8 @@ export interface MapCommands {
   setView(v: { lng: number; lat: number; dist: number }): void;
   /** Camera altitude above the ground, in globe radii (0.8 whole view, 0.02 street). */
   altitude(): number;
-  /** Equal-Earth point to canvas px; false when it is beyond the horizon. */
-  project(x: number, y: number, out: { x: number; y: number }): boolean;
+  /** Equal-Earth point to canvas px; false when it is beyond the horizon. With a zone: at the height that zone lies on the living map. */
+  project(x: number, y: number, out: { x: number; y: number }, zone?: number): boolean;
   /** A small picture of the map as it is now (a data address), or null. */
   picture(w: number, h: number): string | null;
   /** A circle `km` around an Equal-Earth point, as canvas path data (hidden parts left out). */
@@ -51,7 +51,7 @@ export const mapControl = {
   pan: (dx: number, dy: number) => commands?.pan(dx, dy),
   view: () => commands?.view() ?? null,
   setView: (v: { lng: number; lat: number; dist: number }) => commands?.setView(v),
-  project: (x: number, y: number, out: { x: number; y: number }) => commands?.project(x, y, out) ?? false,
+  project: (x: number, y: number, out: { x: number; y: number }, zone?: number) => commands?.project(x, y, out, zone) ?? false,
   picture: (w: number, h: number): string | null => commands?.picture(w, h) ?? null,
   circle: (x: number, y: number, km: number): string => commands?.circle(x, y, km) ?? '',
 };
