@@ -149,3 +149,7 @@ All in `codebase/src/features/living/`; the game opens it by one line in `main.t
 - `crowd.ts` draws them all with one material. `flags.ts` flags and markers, `signs.ts` silhouettes (`node scripts/play/living-signs.mjs` cuts them anew), `roundels.ts`.
 - `land.ts`, `roads.ts` ground, water, ways. `fx.ts` smoke, fire, marks. `stage.ts` camera, light, print.
 - Pictures, films, speeds: `node scripts/play/living.mjs` (how is written at its top).
+
+## The small apps
+`docs/living-map/apps/Start.html` opens by a double click, without a server or the internet: Units, Buildings and bases, Resources, Cities and towns, Strikes, Battle, Map, and the film of the strikes. `node scripts/art/living-apps.mjs [folder]` (from `codebase/`) builds them again after a change; the owner's own copy is in `Documents/Daisy Doctrine pieces`.
+The owner approved every piece on 2026-12-24 ("All approved").

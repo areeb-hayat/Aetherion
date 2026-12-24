@@ -2,6 +2,7 @@
  * The page of the living map, to look at and approve: `?living` (nothing of the campaign is loaded). Drag to move, wheel to go nearer or farther.
  * For tools: ?living&scene=board|hills|attacks|fight&light=night&t=22&x=5&z=16&far=34&still=1&bare=1&load=10, and window.__living.
  */
+import type { Group } from './sites';
 import * as THREE from 'three';
 import { BALANCES, type BalanceId, type LightId, type Side } from './look';
 import { personOf } from '@/features/theatre/stubData';
@@ -13,9 +14,11 @@ import { ROUND, Sample } from './sample';
 import { Show, type Scenery } from './show';
 import { FAR, NEAR, Stage, TILT, type View } from './stage';
 
-export function open(root: HTMLElement) {
-  const ask = new URLSearchParams(location.search), num = (k: string, d: number) => (ask.has(k) ? Number(ask.get(k)) : d), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  root.innerHTML = ''; document.title = 'Daisy Doctrine: living map'; const canvas = document.createElement('canvas'); Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', display: 'block', touchAction: 'none', cursor: 'grab' }); root.append(canvas);
+/** `app`: one of the small apps, to look at and not to answer: what it asks for, its name and the groups it lists. */
+export interface App { ask: string; name: string; groups?: Group[] }
+export function open(root: HTMLElement, app?: App) {
+  const ask = new URLSearchParams(app?.ask ?? location.search), num = (k: string, d: number) => (ask.has(k) ? Number(ask.get(k)) : d), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  root.innerHTML = ''; document.title = app ? `Daisy Doctrine: ${app.name}` : 'Daisy Doctrine: living map'; const canvas = document.createElement('canvas'); Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', display: 'block', touchAction: 'none', cursor: 'grab' }); root.append(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: ask.has('still') }), stage = new Stage(renderer);
   const fit = () => { const k = Math.min(2, window.devicePixelRatio || 1); stage.size(Math.round(innerWidth * k), Math.round(innerHeight * k)); }; fit(); addEventListener('resize', fit);
   let balance = (ask.get('b') as BalanceId) in BALANCES ? (ask.get('b') as BalanceId) : 'P', light: LightId = ask.get('light') === 'night' ? 'night' : 'day', t = num('t', 0), run = t, playing = !ask.has('still') && !calm, last = 0; if (calm) t = num('t', 17);
@@ -28,7 +31,7 @@ export function open(root: HTMLElement) {
   const ready = Promise.all([loadFlags(), stage.warm()]).then(() => { word.remove(); if (ask.has('still')) draw(); return 1; });
 
 
-  if (!ask.has('bare')) void ready.then(() => mockup(root, { scene: scene as Scene, show, go: (x, z, far) => { const strike = scene === 'attacks', wide = strike ? Math.min(far * 1.15, 69) : far; /* a strike runs from side to side: it goes between the list and the card */ Object.assign(want, { x: x + (strike ? ((stage.pixel * stage.w) / stage.at.far) * wide * 0.05 : far * 0.012), z, far: wide }); if (strike) t = calm ? 9 : 0.5; }, night: () => light === 'night', setNight: (on) => { light = on ? 'night' : 'day'; stage.set(balance, light); }, side: () => (show ? show.side : 1), setSide: (n) => { if (show) show.side = n as Side; }, markers: () => !plain, setMarkers: (on) => { plain = !on; }, again: () => { t = 9; } }));
+  if (!ask.has('bare')) void ready.then(() => mockup(root, { app, scene: scene as Scene, show, go: (x, z, far) => { const strike = scene === 'attacks', wide = strike ? Math.min(far * 1.15, 69) : far; /* a strike runs from side to side: it goes between the list and the card */ Object.assign(want, { x: x + (strike ? ((stage.pixel * stage.w) / stage.at.far) * wide * 0.05 : far * 0.012), z, far: wide }); if (strike) t = calm ? 9 : 0.5; }, night: () => light === 'night', setNight: (on) => { light = on ? 'night' : 'day'; stage.set(balance, light); }, side: () => (show ? show.side : 1), setSide: (n) => { if (show) show.side = n as Side; }, markers: () => !plain, setMarkers: (on) => { plain = !on; }, again: () => { t = 9; } }));
 
   let hold: [number, number] | null = null; canvas.onpointerdown = (e) => { hold = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'grabbing'; }; canvas.onpointerup = canvas.onpointercancel = () => { hold = null; canvas.style.cursor = 'grab'; };
   canvas.onpointermove = (e) => { if (!hold) return; const k = stage.pixel * (stage.h / innerHeight), dx = (e.clientX - hold[0]) * k, dz = ((e.clientY - hold[1]) * k) / Math.sin(TILT); hold = [e.clientX, e.clientY]; want.x = view.x = Math.max(-190, Math.min(190, view.x - dx)); want.z = view.z = Math.max(-190, Math.min(190, view.z - dz)); };
