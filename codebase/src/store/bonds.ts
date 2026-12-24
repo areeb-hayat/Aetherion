@@ -26,9 +26,18 @@ const read = (kind: Kind, k: string, h: number): number => {
   const f = useBonds.getState()[kind][k];
   return f ? f.v * KEEP[kind] ** (Math.max(0, h - f.at) / YEAR_HOURS) : 0;
 };
+/** Somebody holds the maps as they are now (store/undo, before an order): the next write goes to copies, so taking the order back finds them untouched. */
+let held = false;
+export const holdBonds = (): void => { held = true; };
+function own(): void {
+  if (!held) return;
+  held = false;
+  useBonds.setState((s) => ({ good: { ...s.good }, trust: { ...s.trust }, dread: { ...s.dread }, last: { ...s.last } }));
+}
 /** Written in place, like the diplomacy store's daily cooling: the maps hold every pair anyone acted on. */
 function add(kind: Kind, a: string, b: string, by: number): void {
   if (!by) return;
+  own();
   const k = `${a}>${b}`, h = hours(), [lo, hi] = LIMIT[kind], v = Math.max(lo, Math.min(hi, read(kind, k, h) + by));
   const m = useBonds.getState()[kind];
   if (Math.abs(v) < 0.05) delete m[k]; else m[k] = { v, at: h };
@@ -53,6 +62,7 @@ export function freshness(actor: string, them: string, verb: string): number {
 export function feel(actor: string, them: string, verb: string, friendly: boolean, bend = 1): number {
   const row = VERBS[verb];
   if (!row) return 1;
+  own();
   const k = `${actor}>${them}:${verb}`, last = useBonds.getState().last, l = last[k], share = freshness(actor, them, verb);
   last[k] = { at: hours(), n: share < 1 && l ? l.n + 1 : 0 };
   if (friendly) { warm(them, actor, (row.regard ?? 0) * share * bend); warm(actor, them, (row.ours ?? 0) * share); }
@@ -62,6 +72,7 @@ export function feel(actor: string, them: string, verb: string, friendly: boolea
 }
 /** A new leader keeps only this share of what was felt about others. */
 export function forget(nation: string, keep: number): void {
+  own();
   const s = useBonds.getState(), head = `${nation}>`;
   for (const m of [s.good, s.trust, s.dread]) for (const k of Object.keys(m)) if (k.startsWith(head)) m[k] = { v: m[k].v * keep, at: m[k].at };
   useBonds.setState((x) => ({ dreadRev: x.dreadRev + 1 }));

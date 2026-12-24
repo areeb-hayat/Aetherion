@@ -17,6 +17,7 @@ import { useOverseasStore } from '@/store/overseas';
 import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { choose, dilemmas } from '@/store/dilemmas';
+import { optionChips } from '@/store/dilemmaChips';
 import { MADE_NOTICE, madeButton } from '@/store/plants';
 import { WORN_NOTICE, wornChoices } from '@/store/aging';
 import type { UnitType } from '@/config/units';
@@ -48,7 +49,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // a question at home: its answers are the buttons
   if (e.id.startsWith('decide:')) {
     const id = e.id.slice(7), d = dilemmas().find((x) => x.id === id);
-    for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: o.says, run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
+    for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: [o.says, optionChips(d!, o.id).map((c) => c.text).join(', ')].filter(Boolean).join(' '), run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
     return out;
   }
 

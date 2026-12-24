@@ -41,7 +41,7 @@ import { BLOCKADE, COMPETENCE, SEA_WAR, WAR_SCORE, type Skill, WEATHER } from '@
 import { freshlyDrilled, unsureOf } from '@/store/training';
 import { COVER } from '@/config/combat';
 import { landmass } from '@/sim/graph';
-import { useUnitStore, mapEnemies, coBelligerents, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, gunsQuiet, coBelligerents, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
 import { mapWars, score, seenBy, sideOf, frontierWith } from '@/store/landWar';
 import { capitalProvinceOf } from '@/sim/territory';
 import { playerActor } from '@/store/diplomacyStore';
@@ -151,7 +151,7 @@ export function navalWarDay(gameHours: number) {
     const nations = [...new Set(here.map((u) => u.nation))].sort();
     for (let i = 0; i < nations.length; i++) {
       for (let j = i + 1; j < nations.length; j++) {
-        if (!mapEnemies(nations[i], nations[j])) continue;
+        if (!mapEnemies(nations[i], nations[j]) || gunsQuiet(nations[i], nations[j])) continue;
         const a = here.filter((u) => u.nation === nations[i]);
         const b = here.filter((u) => u.nation === nations[j]);
         const skyA = skyOver(cell, (n) => n === nations[i] || coBelligerents(n, nations[i])), skyB = skyOver(cell, (n) => n === nations[j] || coBelligerents(n, nations[j]));

@@ -76,6 +76,12 @@ export function influenceIn(host: string, investor: string): number {
   return gdp > 0 ? Math.min(INVEST.influenceCap, (total / gdp) * 100 * INVEST.influencePerPctGdp) : 0;
 }
 
+/** What our stakes abroad pay between two hours of the campaign: once a month, so most turns nothing. */
+export function nextStakes(nation: string, from: number, to: number): number {
+  const s = useOverseasStore.getState(), months = Math.max(0, Math.floor(to / MONTH_H) - Math.max(s.lastMonth, Math.floor(from / MONTH_H)));
+  return months ? months * s.stakes.reduce((n, x) => n + (x.investor === nation && !x.frozen ? (x.amount * (INVEST.baseYield + INVEST.poorerBonus * (1 - devIndex(perCapitaFor(x.host))))) / 12 : 0), 0) : 0;
+}
+
 export const useOverseasStore = create<State>()(
   persist(
     (set, get) => ({

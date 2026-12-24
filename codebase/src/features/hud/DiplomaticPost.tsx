@@ -118,7 +118,7 @@ export function DiplomaticPost() {
                 ))}
               </AnimatePresence>
               <p className="pt-1 text-th-micro leading-snug text-th-muted">
-                No answer counts as a no.
+                No answer counts as a no, unless the letter says otherwise.
               </p>
             </div>
           )}
@@ -134,7 +134,7 @@ function Deadline({ expires, now }: { expires: number; now: number }) {
     <span
       className="text-th-row tabular-nums"
       style={{ color: urgent ? tc.war : tc.muted }}
-      title="Turns left to answer. No answer counts as a no."
+      title="Turns left to answer"
     >
       {turnWord(days)}
     </span>

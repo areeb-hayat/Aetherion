@@ -129,7 +129,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   }
 
   const terms = termsOf(talks, war);
-  const outlook = peaceOutlook(war, talks, playerNation);
+  const outlook = peaceOutlook(war, talks, playerNation), ratifyLeft = Math.max(0, PEACE.ratification.days - (gameHours - talks.since) / 24);
   const shame = humiliation(terms, playerNation);
   const conceding = talks.stage === 'FRAMEWORK';
 
@@ -228,7 +228,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
 
       {talks.stage === 'RATIFICATION' && (
         <p className="mt-1 text-th-micro leading-snug text-th-muted">
-          The text is agreed and goes to be ratified.{' '}
+          The text is agreed and the guns are silent. Both parliaments vote on it {ratifyLeft > 0 ? `in ${turnWord(ratifyLeft)}` : 'this turn'}.{' '}
           {shame > 0.5
             ? 'It gives away a great deal, and it will be read at home as a surrender.'
             : shame > 0
@@ -350,7 +350,7 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
         const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
         return (
           <div key={`${w.attacker}|${w.defender}`} className="py-2">
-            <p className="mb-2 text-th-row text-th-muted">{attacking ? `We attacked ${name}` : `${name} attacked us`}, {turnWord((useSimStore.getState().gameHours - w.since) / 24)} ago</p>
+            <p className="mb-2 text-th-row text-th-muted">{attacking ? `We attacked ${name}` : `${name} attacked us`}, {useSimStore.getState().gameHours - w.since < 168 ? 'this turn' : `${turnWord((useSimStore.getState().gameHours - w.since) / 24)} ago`}</p>
             <Tug score={ours} leftLeft={1 - mineTired} rightLeft={1 - theirsTired} colors={colorsOf(playerNation, foe)}
               left={<Flag iso2={useWorldStore.getState().nations.get(playerNation)?.flag ?? null} className="h-5" />} right={<span className="flex items-center gap-2 text-th-row font-semibold">{name}<Flag iso2={useWorldStore.getState().nations.get(foe)?.flag ?? null} className="h-5" /></span>} />
             <p className="mt-1 text-center text-th-label text-th-muted">The columns show the will to fight on.</p>

@@ -84,11 +84,11 @@ export function Tug({ left, right, score, leftLeft, rightLeft, colors }: { left:
       {col(leftLeft, colors[0], 'We')}
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex items-center justify-between">{left}{right}</div>
-        <div className="relative h-4" role="img" aria-label={s > 3 ? `We are ahead by ${Math.round(s)}` : s < -3 ? `They are ahead by ${Math.round(-s)}` : 'Neither side is ahead'}>
+        <div className="relative h-4" role="img" aria-label={s > 3 ? 'The front runs our way' : s < -3 ? 'The front runs their way' : 'Neither side is ahead'}>
           <span className="absolute inset-y-1 left-0 transition-all duration-th" style={{ width: `${x}%`, background: colors[0] }} /><span className="absolute inset-y-1 right-0 rounded-r-full transition-all duration-th" style={{ width: `${100 - x}%`, background: colors[1] }} />
           <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-th-ink opacity-60" /><span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 border-2 border-th-panel bg-th-ink transition-all duration-th" style={{ left: `${x}%` }} />
         </div>
-        <p className="mt-2 text-center text-th-row font-semibold">{s > 3 ? `We are ahead by ${Math.round(s)}` : s < -3 ? `They are ahead by ${Math.round(-s)}` : 'Neither side is ahead'}</p>
+        <p className="mt-2 text-center text-th-row font-semibold">{s > 60 ? 'We hold most of the ground that matters' : s > 3 ? 'We are gaining ground' : s < -60 ? 'They hold most of the ground that matters' : s < -3 ? 'They are gaining ground' : 'Neither side holds the other’s ground'}</p>
       </div>
       {col(rightLeft, colors[1], 'They')}
     </div>

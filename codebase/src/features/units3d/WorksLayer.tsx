@@ -540,7 +540,7 @@ export function WorksLayer() {
         const k = Math.max(1, Math.min(1.4, (WIDTH * s.s) / 52)), up = 40 * k;
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
-            onClick={() => { if (side === 'own') clickUnit(ids); }}>
+            onClick={(e) => { if (side === 'own') clickUnit(ids, e.ctrlKey || e.metaKey || e.shiftKey); }}>
             <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} side={side as Side} strip={useWorldStore.getState().nations.get(useUnitStore.getState().units.find((u) => u.id === ids[0])?.nation ?? '')?.color} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
               <g transform={`translate(${-(28 * k + 10)} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>

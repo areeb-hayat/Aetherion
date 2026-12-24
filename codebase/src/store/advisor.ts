@@ -23,7 +23,7 @@ import { useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { useStanding } from '@/store/standing';
 import { stockView } from '@/store/stockpiles';
-import { nextTurnMoney } from '@/store/turnAccount';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { fearOfList } from '@/store/fear';

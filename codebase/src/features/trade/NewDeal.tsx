@@ -82,11 +82,11 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
     if (r.ok) setDeal((x) => ({ ...x, give: [], get: [] }));
     changed();
   };
-  const price = () => { const p = namePrice(deal); if (p) change(p); else setSaid({ text: 'No sum of money would settle this.', bad: true }); };
+  const price = () => { const p = namePrice(deal); if (p) change(p); else { const a = quoteDeal(deal); setSaid({ text: [`Money alone would not settle this. ${a.says}.`, ...a.why.map((w) => `${w.title}: ${w.says}`)].join(' '), bad: true }); } };
   return (
     <div data-testid="new-deal" className="flex flex-col gap-2 border border-th-hair bg-th-panel p-2 shadow-th-card">
       <Line label="Country">
-        <select aria-label="Country" value={deal.partner} onChange={(e) => change({ partner: e.target.value, give: [], get: [] })} className={`${field} flex-1`}>
+        <select aria-label="Country" value={deal.partner} onChange={(e) => { const own = (l: DealItem[]) => l.filter((i) => i.kind === 'money' || i.kind === 'goods'); change({ partner: e.target.value, give: own(deal.give), get: own(deal.get) }); }} className={`${field} flex-1`}>
           <option value="">Choose a country</option>
           {others.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>

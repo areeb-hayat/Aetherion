@@ -105,7 +105,7 @@ export const HARM = {
   condemnEvery: 2000,
   /** Opinion lost with each nation friendly to the victim at each condemnation. */
   opinion: -5,
-  /** Unrest at home for the attacker at each condemnation. */
+  /** Unrest at home for the attacker at the first condemnation; the second brings half of it, the third a third, and so on. */
   unrest: 2,
   /** Infamy (what the world holds against a country) and prestige lost at each condemnation. */
   infamy: 3, prestige: 3,

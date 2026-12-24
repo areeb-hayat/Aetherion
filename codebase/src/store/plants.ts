@@ -153,6 +153,19 @@ const tell = (severity: 'INFO' | 'MEDIUM', headline: string, detail: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', kind: 'works', severity, headline, detail, quiet: severity === 'INFO' });
 const at = (s: Site) => useWorldStore.getState().provinces.get(s.pid)?.name ?? 'one of our provinces';
 
+/** What the plants of `nation` should cost next turn: the same sum tickPlants will pay, with the designs and orders as they stand. */
+export function nextPlantMoney(nation: string): number {
+  const end = now() + HOURS;
+  let sum = 0;
+  for (const s of plantsOf(nation)) {
+    const l = lineOf(s.id), set = l.toolUntil !== undefined && l.toolUntil <= end; // set up in time to start this week
+    if (l.level === 0 || (!set && idle(s)) || (set && (useBuildingStore.getState().hurt[s.id] || controllerOf(s.pid) !== s.nation || stoppedBySiege(s.pid, s.zone)))) continue;
+    const d = DESIGNS[l.design], full = d.perTurn * l.level * shortage(nation, l.design).share * atHome(nation).arms;
+    sum += Math.max(0, Math.min(full, goalOf(nation, l) - heldOf(nation, l.design) - l.part)) * d.cost * costsFor(nation);
+  }
+  return sum;
+}
+
 /** One turn's work of every plant (store/stockpiles, once the turn's goods have been shared out). */
 export function tickPlants(count = 1): void {
   const me = playerActor(), t = now();

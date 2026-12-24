@@ -80,7 +80,7 @@ export const DIALS: Record<PolicyId, PolicyDial> = {
     max: 2,
     lowName: 'Police state',
     highName: 'Open society',
-    about: 'Repression quiets the streets and buys the army, at the price of the thinking classes. Openness does the reverse.',
+    about: 'Repression quiets the streets and buys the army, at the price of the thinking classes. Openness does the reverse: thinkers and clergy calm down, everybody else speaks up, so unrest can rise.',
   },
 };
 

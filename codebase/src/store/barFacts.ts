@@ -16,7 +16,7 @@ import { prestigeOf } from '@/store/prestige';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
 import { stockView, type StockRow } from '@/store/stockpiles';
-import { nextTurnMoney } from '@/store/turnAccount';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { useWorldStore } from '@/store/worldStore';
 
 export type ValueId = 'money' | 'people' | 'unrest' | 'support' | 'prestige' | 'soldiers';

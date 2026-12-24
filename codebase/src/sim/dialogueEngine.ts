@@ -371,7 +371,7 @@ function demandAgainst(
   if (Object.values(d.annexations).some((a) => a.from === issuer && a.to === target)) {
     return 'RETURN_LAND';
   }
-  if ((d.pairMods(target, issuer).sanctions ?? []).length > 0) return 'LIFT_SANCTIONS';
+  if ((d.sanctions[`${target}>${issuer}`] ?? []).length > 0) return 'LIFT_SANCTIONS';
   // Money is only demanded where there is already a quarrel. Otherwise every
   // great power would be shaking down every small one every month.
   if (d.hasCasusBelli(issuer, target)) return 'TRIBUTE';

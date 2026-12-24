@@ -13,7 +13,8 @@ import { noticeChoices } from '@/features/notifications/noticeChoices';
 import { useNotificationStore } from '@/store/notificationStore';
 import { usePaperStore } from './paperStore';
 import { asPersonality, speakerFor } from './people';
-import { peopleEvents, personality } from '@/store/peopleViews';
+import { officeHolder, peopleEvents, personality } from '@/store/peopleViews';
+import { useDilemmas } from '@/store/dilemmas';
 import type { DepartmentId, ExpressionId, MessageAction, PaperMessage } from './types';
 
 const home = () => useSessionStore.getState().playerNation ?? 'HOME';
@@ -22,6 +23,9 @@ const noted: MessageAction = { id: 'ok', label: 'Noted' };
 /** Who delivers an event: the person it is about when it is news of a person
  *  (their successor, if there is one), else our own office holder for the subject. */
 export function speakerOfEvent(e: GameEvent) {
+  // a question is signed by whoever put it on the desk
+  const asked = e.id.startsWith('decide:') ? useDilemmas.getState().list.find((d) => d.id === e.id.slice(7)) : undefined;
+  if (asked) return asPersonality(officeHolder(asked.nation, asked.slot));
   const news = e.detail ? peopleEvents({ limit: 200 }).find((p) => p.text === e.detail) : undefined;
   const who = news && personality(news.successorId ?? news.personId);
   return who ? asPersonality(who) : speakerFor(toneOfEvent(e).department, home());
@@ -53,7 +57,7 @@ export function eventMessage(e: GameEvent): PaperMessage {
     body: e.detail && !e.report ? e.detail.split('\n') : [],
     sections: e.report,
     actions: [],
-    stacked: /^(offer|act):/.test(e.id),
+    stacked: /^(offer|act|decide):/.test(e.id),
   };
   return { ...base, actions: [...choices, { ...noted, kind: choices.length ? 'secondary' : undefined, run: clear }] };
 }

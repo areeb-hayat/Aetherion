@@ -100,30 +100,31 @@ export interface CovertEffects {
   loyalty: number;
 }
 
+/** What each further operation of one kind against one country is worth, of the one before it. */
+const CROWD = 1 / 3;
 export const NO_EFFECTS: CovertEffects = { agitation: 0, legitimacy: 0, electionSwing: 0, insurgencyBoost: 0, loyalty: 0 };
 
-/** Sum the live operations against each target. Two powers running the same
- *  operation against one country both count: a country can be everybody's
- *  battleground at once. */
+/** The live operations against each target. Two powers running the same operation against one country both count, but the tenth liar says what the first
+ *  has said: each further one of a kind adds a third of the one before it (playtest 2026-12-24: forty countries at -5 each took support from 55 to 0 in two weeks). */
 export function effectsOf(ops: readonly Operation[], now: number): Map<string, CovertEffects> {
-  const out = new Map<string, CovertEffects>();
-  for (const op of ops) {
-    if (!isLive(op, now)) continue;
-    const e = { ...(out.get(op.target) ?? NO_EFFECTS) };
+  const out = new Map<string, CovertEffects>(), nth = new Map<string, number>();
+  for (const op of ops.filter((o) => isLive(o, now)).sort((a, b) => b.reach - a.reach)) {
+    const e = { ...(out.get(op.target) ?? NO_EFFECTS) }, key = `${op.target}|${op.kind}`, before = nth.get(key) ?? 0, share = CROWD ** before;
+    nth.set(key, before + 1);
     const r = clamp01(op.reach);
     switch (op.kind) {
       case 'DISINFORMATION':
-        e.agitation += R.disinformationAgitation * r;
-        e.legitimacy += R.disinformationLegitimacy * r;
+        e.agitation += R.disinformationAgitation * r * share;
+        e.legitimacy += R.disinformationLegitimacy * r * share;
         break;
       case 'ELECTION':
-        e.electionSwing += R.electionSwing * r;
+        e.electionSwing += R.electionSwing * r * share;
         break;
       case 'INSURGENCY':
-        e.insurgencyBoost += R.insurgencyBoost.min + (R.insurgencyBoost.max - R.insurgencyBoost.min) * r;
+        e.insurgencyBoost += (R.insurgencyBoost.min + (R.insurgencyBoost.max - R.insurgencyBoost.min) * r) * share;
         break;
       case 'COUP':
-        e.loyalty += R.coupLoyalty * r;
+        e.loyalty += R.coupLoyalty * r * share;
         break;
     }
     out.set(op.target, e);

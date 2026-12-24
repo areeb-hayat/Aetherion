@@ -17,6 +17,7 @@ import { distanceKm } from '@/sim/movement';
 import { pairKey } from '@/sim/diplomacy';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { useAiCampaign } from '@/store/aiCampaign';
+import { assaultPlan } from '@/store/assault';
 import { assignCommander, COMMAND_SLOTS } from '@/store/command';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { frontierWith, planOffensive } from '@/store/landWar';
@@ -30,7 +31,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { gameDate, money } from '@/lib/format';
 
 const TURN = TURN_DAYS * 24;
-export interface Front { foe: string; slot: SlotId; aim: FrontAim; /** The province to take. */ target?: number; since: number }
+export interface Front { foe: string; slot: SlotId; aim: FrontAim; /** The province to take. */ target?: number; since: number; /** Units he has sent off: they stop when we take command back. */ sent?: string[]; /** Where he has attacked: how often, and when last. */ tried?: Record<number, { n: number; at: number }> }
 export type Rule = { id: string; kind: 'units'; type: UnitType; keep: number; stuck?: string } | { id: string; kind: 'stock'; res: StockId; above: number; stuck?: string };
 interface State {
   fronts: Front[]; rules: Rule[];
@@ -66,7 +67,12 @@ export function giveFront(foe: string, slot: SlotId, aim: FrontAim, target?: num
   useStanding.setState((s) => ({ fronts: [...s.fronts.filter((f) => f.foe !== foe), { foe, slot, aim, target: aim === 'take' ? target : undefined, since: now() }] }));
   return { ok: true };
 }
-export const takeBackFront = (foe: string): void => useStanding.setState((s) => ({ fronts: s.fronts.filter((f) => f.foe !== foe) }));
+/** Ours again: the units he sent off stop where they are and wait for our word. */
+export const takeBackFront = (foe: string): void => {
+  const sent = new Set(S().fronts.find((f) => f.foe === foe)?.sent ?? []), us = me();
+  useStanding.setState((s) => ({ fronts: s.fronts.filter((f) => f.foe !== foe) }));
+  for (const u of U().units) if (sent.has(u.id) && u.nation === us && u.order?.kind === 'MOVE') U().halt(u.id);
+};
 /** Keep these units together under a name (the same name again: the new list). */
 export const keepGroup = (name: string, ids: readonly string[]): void => useStanding.setState((s) => ({ groups: [...s.groups.filter((g) => g.name !== name), { name, ids: [...ids] }] }));
 export const dropGroup = (name: string): void => useStanding.setState((s) => ({ groups: s.groups.filter((g) => g.name !== name) }));
@@ -92,7 +98,9 @@ function runFront(us: string, f: Front): string[] {
   const edge = frontierWith(us, f.foe).filter((p) => controllerOf(p) === us);
   if (!edge.length) return [];
   const bases = usableBases(us, 'ACADEMY').map((b) => b.province), closest = (from: number, list: readonly number[]) => [...list].filter((p) => landmass(p) === landmass(from)).sort((a, b) => distanceKm(from, a) - distanceKm(from, b) || a - b)[0];
-  const near = (u: Unit) => edge.some((p) => landmass(p) === landmass(u.location));
+  // the troops of this front: no garrison from the other end of the country, and none that stands on another border we fight on (playtest 2026-12-24)
+  const others = new Set(Object.values(useDiplomacyStore.getState().wars).filter((w) => w.attacker === us || w.defender === us).map((w) => (w.attacker === us ? w.defender : w.attacker)).filter((n) => n !== f.foe).flatMap((n) => frontierWith(us, n)));
+  const near = (u: Unit) => !others.has(u.location) && edge.some((p) => landmass(p) === landmass(u.location) && distanceKm(p, u.location) <= STANDING.reachKm);
   let moves = 0;
   const go = (u: Unit, to: number) => { if (moves >= STANDING.moves || !store.order(u.id, to)) return false; moves++; took.add(u.id); return true; };
   // tired units go back
@@ -103,13 +111,18 @@ function runFront(us: string, f: Front): string[] {
   if (f.aim !== 'hold') {
     if (f.aim === 'take' && f.target !== undefined && controllerOf(f.target) === f.foe) useAiCampaign.setState((s) => ({ goals: { ...s.goals, [`${us}>${f.foe}`]: { pid: f.target!, at: now(), left: 1 } } }));
     let sent = 0;
-    const at: string[] = [];
-    for (const plan of planOffensive(us, f.foe, [], (u) => ours(u) && !took.has(u.id))) {
+    const at: string[] = [], tried = { ...f.tried };
+    for (const plan of planOffensive(us, f.foe, [], (u) => ours(u) && !took.has(u.id) && near(u))) {
+      // the same forecast we are shown ourselves; and where he was thrown back he waits longer each time before he tries again
+      const odds = assaultPlan([...plan.units], plan.target), last = tried[plan.target];
+      if (!odds.ok || (odds.verdict !== 'strong' && odds.verdict !== 'fair')) continue;
+      if (last && now() - last.at < last.n * STANDING.again * TURN) continue;
       const before = sent;
       for (const id of plan.units) if (store.order(id, plan.target)) { sent++; took.add(id); }
-      if (sent > before) at.push(place(plan.target));
+      if (sent > before) { at.push(place(plan.target)); tried[plan.target] = { n: (last?.n ?? 0) + 1, at: now() }; }
     }
     if (sent) said.push(`${sent} ${sent === 1 ? 'unit attacks' : 'units attack'} ${at.slice(0, 2).join(' and ')}${at.length > 2 ? ` and ${at.length - 2} more places` : ''}`);
+    f = { ...f, tried };
   }
   // then the gaps in the line
   const held = new Map<number, number>();
@@ -131,6 +144,8 @@ function runFront(us: string, f: Front): string[] {
   if (f.aim === 'hold') for (const u of U().units) if (ours(u) && !took.has(u.id) && edge.includes(u.location) && !u.posture && ROLES[u.type]?.holds) store.setPosture(u.id, 'ENTRENCH');
   if (f.aim !== 'hold') for (const u of U().units) if (ours(u) && u.posture === 'ENTRENCH' && edge.includes(u.location)) store.setPosture(u.id, 'HOLD');
   if (took.size) assignCommander([...took], who.id);
+  const marching = new Set(U().units.filter((u) => u.order?.kind === 'MOVE').map((u) => u.id)), sentNow = [...new Set([...(f.sent ?? []), ...took])].filter((id) => marching.has(id));
+  useStanding.setState((s) => ({ fronts: s.fronts.map((x) => (x.foe === f.foe ? { ...x, sent: sentNow, tried: f.tried } : x)) }));
   if (f.aim === 'take' && f.target !== undefined && controllerOf(f.target) === us) { said.push(`${place(f.target)} is taken`); giveFront(f.foe, f.slot, 'hold'); }
   return said.length ? [`${who.name}, against ${nm(f.foe)}: ${said.join('; ')}.`] : [];
 }

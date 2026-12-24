@@ -11,7 +11,7 @@ import { Button } from '@/ui/kit';
 import { Dial, Folk, Line, Stacks } from '@/ui/kit/pictures';
 import { TaxDial } from './TaxDial';
 import { moodOf } from '@/store/barFacts';
-import { nextTurnMoney } from '@/store/turnAccount';
+import { nextTurnMoney } from '@/store/nextTurn';
 import { useStatsStore } from '@/store/statsStore';
 import { useTimeline } from '@/store/timeline';
 import { themed as color } from '@/config/themeColor';
@@ -30,6 +30,7 @@ import { GOODS, GOOD_ORDER } from '@/config/industry';
 import { industryNow, makerShare, outputOf } from '@/sim/industry';
 import { YEAR_HOURS } from '@/config/economy';
 import { IMF, BILATERAL, BOND } from '@/config/finance';
+import { useUIStore } from '@/store/uiStore';
 import { imfEligible } from '@/sim/finance';
 import { yearsElapsed } from '@/sim/growth';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
@@ -473,7 +474,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
 
 export function Budget({ ledger }: { ledger: NationLedger }) {
   const r = ledger.revenue;
-  const s = ledger.spending, next = nextTurnMoney(), extra = next.lines.slice(3).filter((l) => Math.abs(l.amount) > 1e5), debt = next.total - ledger.balance / 52 - extra.reduce((n, l) => n + l.amount, 0);
+  const s = ledger.spending, next = nextTurnMoney(), extra = next.lines.filter((l) => !l.budget && Math.abs(l.amount) > 1e5), debt = next.total - ledger.balance / 52 - extra.reduce((n, l) => n + l.amount, 0);
   const others = [...extra, ...(Math.abs(debt) > 1e6 ? [{ label: debt > 0 ? 'Borrowed' : 'Debt paid back', amount: debt }] : [])];
   return (
     <>
@@ -738,7 +739,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
           </div>
           <Bar value={Math.min(1, ledger.debtToGdp / 1.2)} color={ledger.debtToGdp > 0.9 ? tc.war : tc.action} className="mt-2" height={5} />
           <div className="mt-1 flex justify-between text-th-micro text-th-muted">
-            <span>{pct(ledger.debtToGdp)} of a year of output</span>
+            <span>{pct(ledger.debtToGdp)} of a year of output{finance.loans.length ? `, and ${money(finance.loans.reduce((n, l) => n + l.outstanding, 0))} in loans below` : ''}</span>
             <span>{ledger.creditRating} · {pct(ledger.interestRate, 1)} a year</span>
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 border-t border-th-hair pt-2">
@@ -752,7 +753,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
             </span>
             {sovereign && (
               <FinanceButton
-                label="Buy back"
+                label={`Buy back ${money(bondChunk)}`}
                 onClick={() => run(eco.repayBonds)}
                 disabled={ledger.debt <= 0 || treasury < bondChunk}
                 title={`Pay back ${money(bondChunk)} of our debt (${Math.round(BOND.repayChunkFrac * 100)}% of it) now`}
@@ -787,7 +788,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
                 <FinanceButton
                   label="Walk away"
                   tone="crimson"
-                  onClick={() => run(eco.exitImfProgram)}
+                  onClick={() => useUIStore.getState().setConfirm({ title: 'Walk away from the rescue loan', detail: `The cuts stop and no more money comes. The ${money(imf.disbursed)} we took costs ${pct(IMF.earlyExit.penaltyRate, 0)} a year, and Western countries like us less.`, go: () => run(eco.exitImfProgram) })}
                   title={`End it: the cuts stop and no more money comes. The ${money(imf.disbursed)} we took costs ${pct(IMF.earlyExit.penaltyRate, 0)} a year, and Western countries like us less`}
                 />
               </div>
@@ -801,7 +802,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
               <FinanceButton
                 label="Request"
                 tone="gold"
-                onClick={() => run(eco.takeImfProgram)}
+                onClick={() => useUIStore.getState().setConfirm({ title: `Borrow ${money(quota)} from the world fund`, detail: `Paid out in ${IMF.tranches} parts, ${pct(IMF.rate, 1)} a year. While it runs: welfare down ${Math.round((1 - IMF.austerity.socialMult) * 100)}%, offices down ${Math.round((1 - IMF.austerity.adminMult) * 100)}%, unrest up ${IMF.austerity.unrest}. Leaving early costs more.`, go: () => run(eco.takeImfProgram) })}
                 disabled={!eligible}
                 title={
                   eligible
@@ -829,7 +830,7 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
                 </div>
                 <FinanceButton
                   label="Borrow"
-                  onClick={() => run(() => sendDeal(o.deal))}
+                  onClick={() => useUIStore.getState().setConfirm({ title: `Borrow ${money(o.amount)} from ${lenderName(o.lender)}`, detail: `${pct(o.rate, 1)} a year, paid back over ${o.turns} turns.`, go: () => run(() => sendDeal(o.deal)) })}
                   title={`${money(o.amount)} now, paid back with interest over ${o.turns} turns. Their rivals will not like it. For a smaller sum, or to pledge something for a better rate, use Trade, Deals.`}
                 />
               </div>

@@ -1,0 +1,104 @@
+/** What the playtest of 2026-12-24 found (docs/reports/qa-pakistan/LOG.md), each kept from coming back. */
+import { dirKey, pairKey } from '@/sim/diplomacy';
+import { effectsOf, type Operation } from '@/sim/covert';
+import { newWar } from '@/sim/war';
+import { useEmblemStore } from '@/store/emblemStore';
+import { civiliansKilled } from '@/store/warfare';
+import { assaultPlan } from '@/store/assault';
+import { frontierWith } from '@/store/landWar';
+import { controllerOf, gunsQuiet, mapEnemies, useUnitStore } from '@/store/unitStore';
+import { provincesOf } from '@/store/worldStore';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { nextTurnMoney } from '@/store/nextTurn';
+import { lineOf, plantsOf, usePlants } from '@/store/plants';
+import { useSimStore } from '@/store/simStore';
+import { setBuyOrder, useMarket } from '@/store/stockTrade';
+import { stockView } from '@/store/stockpiles';
+import type { StockId } from '@/config/stockpiles';
+import { order, undoLast } from '@/store/undo';
+
+type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void };
+const m = (n: number) => `${Math.round(n / 1e6)}m`;
+
+export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
+  const D = () => useDiplomacyStore.getState(), cash = () => useSimStore.getState().treasury;
+
+  run('qa: undo takes back what they think of us too, not only the money', () => {
+    freshCampaign('PAK'); useSimStore.setState({ treasury: 2e10 });
+    for (let i = 0; i < 2; i++) {
+      const regard = D().opinionOf('SAU', 'PAK'), had = cash(), raw = D().deltas[dirKey('SAU', 'PAK')] ?? 0;
+      order('Improve relations', () => D().act('improve', 'SAU'));
+      const up = D().opinionOf('SAU', 'PAK');
+      ok(up > regard && cash() < had, `it costs ${m(had - cash())} and warms them from ${regard.toFixed(1)} to ${up.toFixed(1)}`);
+      undoLast();
+      ok(Math.abs(cash() - had) < 1 && Math.abs(D().opinionOf('SAU', 'PAK') - regard) < 1e-6, `undone: ${m(cash() - had)} and ${D().opinionOf('SAU', 'PAK').toFixed(1)} (deltas ${raw} to ${D().deltas[dirKey('SAU', 'PAK')] ?? 0})`);
+    }
+  });
+
+  run('qa: the header says what the next turn brings, and moves with a deal and a plant order at once', () => {
+    freshCampaign('PAK');
+    const before = nextTurnMoney().total;
+    useMarket.setState((s) => ({ contracts: [...s.contracts, { id: 'qa', partner: 'CHN', give: { bag: { RARE: 1 } }, get: { money: 5e7 }, turnsLeft: 13, since: s.turn, arrives: 1 } as never] }));
+    const deal = nextTurnMoney().total; ok(Math.abs(deal - before - 5e7) < 1, `a deal that pays 50m a turn shows at once (${m(deal - before)})`);
+    const p = plantsOf('PAK').find((x) => lineOf(x.id).level > 0);
+    ok(!!p, 'there is a plant');
+    if (p) { usePlants.setState((s) => ({ lines: { ...s.lines, [p.id]: { ...lineOf(p.id), keep: 999, toolUntil: undefined } } })); ok(nextTurnMoney().total < deal - 1e6, `a plant put to work shows at once (${m(nextTurnMoney().total - deal)})`); }
+  });
+
+  run('qa: the goods on the header look ahead too: a deal and a standing order show at once', () => {
+    freshCampaign('PAK'); play(28 / 360);
+    const change = (id: StockId) => { const r = stockView('PAK').find((x) => x.id === id)!; return r.made - r.used - r.sold; }, food = change('FOOD'), oil = change('OIL');
+    setBuyOrder('FOOD', false, 0.15 as never); ok(change('FOOD') < food - 100, `no food bought any more: ${food.toFixed(0)} a turn becomes ${change('FOOD').toFixed(0)}`);
+    setBuyOrder('FOOD', true, 0.15 as never); ok(Math.abs(change('FOOD') - food) < 1, 'and back');
+    useMarket.setState((s) => ({ contracts: [...s.contracts, { id: 'qa2', partner: 'SAU', give: { money: 1e6 }, get: { bag: { OIL: 40 } }, turnsLeft: 9, since: s.turn, arrives: 1 } as never] }));
+    ok(change('OIL') > oil, `40 oil a turn by a deal: ${oil.toFixed(0)} becomes ${change('OIL').toFixed(0)}`);
+  });
+
+  run('qa: forty liars are not forty times one', () => {
+    const op = (actor: string): Operation => ({ id: actor, actor, target: 'PAK', kind: 'DISINFORMATION', at: 0, until: 100, reach: 1, sight: 0 }) as unknown as Operation;
+    const one = effectsOf([op('IND')], 1).get('PAK')!, many = effectsOf(Array.from({ length: 40 }, (_, i) => op(`N${i}`)), 1).get('PAK')!;
+    ok(one.legitimacy > 0 && many.legitimacy > one.legitimacy && many.legitimacy <= one.legitimacy * 1.5 + 1e-9, `one country costs us ${one.legitimacy.toFixed(1)} points of support, forty ${many.legitimacy.toFixed(1)}`);
+  });
+
+  run('qa: beaten in the field, their country is ours to deal with: the war does not end by itself', () => {
+    freshCampaign('PAK'); useSimStore.setState({ treasury: 5e10, gameHours: 24 * 400 });
+    const pk = pairKey('PAK', 'AFG'), h = useSimStore.getState().gameHours, land = provincesOf('AFG').length;
+    useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pk]: { ...newWar('PAK', 'AFG', h - 24 * 300), front: 100 } }, lastWarTick: h } as never));
+    for (let i = 1; i <= 21; i++) { useSimStore.setState({ gameHours: h + i * 24 }); D().tickWars(h + i * 24); }
+    ok(!!D().wars[pk], 'the war is still ours to end'); ok(provincesOf('AFG').length === land, 'no land has changed hands behind our back');
+  });
+
+  run('qa: a ceasefire stops the guns', () => {
+    freshCampaign('PAK'); useSimStore.setState({ gameHours: 24 * 400 });
+    const pk = pairKey('PAK', 'AFG'), h = useSimStore.getState().gameHours;
+    useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pk]: newWar('PAK', 'AFG', h - 24 * 100) }, lastWarTick: h } as never));
+    const mine = useUnitStore.getState().units.filter((u) => u.nation === 'PAK' && u.type === 'INFANTRY').map((u) => u.id), goal = frontierWith('AFG', 'PAK').find((p) => controllerOf(p) === 'AFG')!;
+    ok(mapEnemies('PAK', 'AFG') && !gunsQuiet('PAK', 'AFG') && assaultPlan(mine, goal).ok, 'at war we may attack');
+    ok(D().tableAgreed(pk, { items: [], binding: true, by: 'AFG' }, h), 'terms are agreed');
+    ok(gunsQuiet('PAK', 'AFG') && !assaultPlan(mine, goal).ok, `now: "${assaultPlan(mine, goal).reason}"`);
+  });
+
+  run('qa: a bombing campaign angers our people, it does not end the country', () => {
+    freshCampaign('CHN'); useEmblemStore.setState({ impulses: [] });
+    for (let i = 0; i < 13; i++) civiliansKilled('CHN', 'TWN', 2000);
+    const felt = useEmblemStore.getState().impulses.filter((i) => i.nation === 'CHN').reduce((n, i) => n + i.points, 0);
+    ok(felt > 4 && felt < 8, `13 outcries add ${felt.toFixed(1)} points of unrest, not 26`);
+  });
+
+  run('qa: one treaty at a time with the same country', () => {
+    freshCampaign('PAK'); useSimStore.setState({ treasury: 1e11 });
+    const all = ['trade_agreement', 'defence_pact', 'alliance'], signed = all.filter((id) => D().act(id, 'TUR').ok);
+    ok(signed.length === 1, `signed in one turn: ${signed.join(', ') || 'none'}; next: "${D().availability(all.find((x) => !signed.includes(x))!, 'TUR').reason ?? ''}"`);
+  });
+
+  run('qa: what the header promised is what the turn did', () => {
+    freshCampaign('PAK');
+    let said: number | null = null, had = 0, worst = 0, off = 0, weeks = 0, moved = 0; const list: string[] = [];
+    play(0.5, (d) => {
+      if (d % 7 !== 0) return;
+      if (said !== null && d > 14) { const real = cash() - had, miss = Math.abs(real - said); weeks++; off += miss; moved += Math.abs(real); worst = Math.max(worst, miss); if (list.length < 30) list.push(`${m(said)}/${m(real)}`); }
+      said = nextTurnMoney().total; had = cash();
+    });
+    ok(weeks > 15 && off / weeks < 6e7, `over ${weeks} turns the header was off by ${m(off / weeks)} a turn on average, ${m(worst)} at worst: ${list.join(' ')}`);
+  });
+}

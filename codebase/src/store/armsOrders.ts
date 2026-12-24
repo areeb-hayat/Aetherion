@@ -150,6 +150,21 @@ export function callOffOrder(id: string): { ok: boolean; reason?: string } {
   return { ok: true };
 }
 
+/** Arms that should change hands next turn: what we are paid, less what we pay. */
+export function nextArmsMoney(): number {
+  const us = me(), h = hours() + TURN_H;
+  let n = 0;
+  for (const o of dealsNow().arms) {
+    if (o.seller !== us && o.buyer !== us) continue;
+    const lot = Math.min(lotOf(o.design), o.left), bill = lot * o.price;
+    if (h < o.from || cutOff(o.seller, o.buyer) || purse(o.buyer) < bill) continue;
+    // what the plants add this week counts: it is made before it is handed over
+    const made = plantsFor(o.seller, o.design).reduce((x, s) => { const l = lineOf(s.id); return x + (l.design === o.design && !(l.toolUntil && l.toolUntil > h) ? DESIGNS[o.design].perTurn * l.level + l.part : 0); }, 0);
+    if (heldOf(o.seller, o.design) + Math.floor(made) >= lot) n += o.seller === us ? bill : -bill;
+  }
+  return n;
+}
+
 /** Hand over what is ready; tell off who is late. */
 export function armsTurn(h: number): void {
   const us = me();

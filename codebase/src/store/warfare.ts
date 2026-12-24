@@ -300,7 +300,8 @@ export function civiliansKilled(by: string, victim: string, dead: number): numbe
     const friends = [...useWorldStore.getState().nations.keys()].filter((n) => n !== by && n !== victim && isSovereign(n) && d.opinionAbove(n, victim, 20));
     d.applyDeltas(friends, by, HARM.opinion);
     d.applyDelta(victim, by, HARM.opinion * 2);
-    pushUnrest(by, HARM.unrest);
+    // the first outcry is the loudest: without this a few weeks of bombing put nearly every province of the attacker in revolt
+    pushUnrest(by, HARM.unrest / (1 + Math.floor(before / HARM.condemnEvery)));
     const me = playerActor(), crime = before + dead >= HARM.crimeAt;
     statecraft().shame(by, HARM.infamy);
     if (by === me) losePrestige(HARM.prestige, 'killed civilians');

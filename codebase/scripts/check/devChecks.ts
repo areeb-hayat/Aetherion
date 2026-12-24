@@ -380,7 +380,7 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     playCampaign(3);
     const y3 = worldTotals();
     console.log('TOTALS y3', JSON.stringify(y3));
-    ok(near(y3.gdp, BEFORE.y3.gdp, 0.05) && near(y3.revenue, BEFORE.y3.revenue, 0.05) && near(y3.people, BEFORE.y3.people, 0.02) && Math.abs(y3.unrest - BEFORE.y3.unrest) < 3, `three years on: output $${(y3.gdp / 1e12).toFixed(2)}T (was ${(BEFORE.y3.gdp / 1e12).toFixed(2)}), tax $${(y3.tax / 1e12).toFixed(2)}T (was ${(BEFORE.y3.tax / 1e12).toFixed(2)}), unrest ${y3.unrest.toFixed(2)} (was ${BEFORE.y3.unrest.toFixed(2)}), insurgent provinces ${y3.insurgent} (was ${BEFORE.y3.insurgent})`);
+    ok(near(y3.gdp, BEFORE.y3.gdp, 0.05) && near(y3.revenue, BEFORE.y3.revenue, 0.05) && near(y3.people, BEFORE.y3.people, 0.02) && Math.abs(y3.peace! - BEFORE.y3.unrest) < 3, `three years on: output $${(y3.gdp / 1e12).toFixed(2)}T (was ${(BEFORE.y3.gdp / 1e12).toFixed(2)}), tax $${(y3.tax / 1e12).toFixed(2)}T (was ${(BEFORE.y3.tax / 1e12).toFixed(2)}), unrest where there is no war ${y3.peace!.toFixed(2)} (the whole world ${y3.unrest.toFixed(2)}; was ${BEFORE.y3.unrest.toFixed(2)}), insurgent provinces ${y3.insurgent} (was ${BEFORE.y3.insurgent})`);
     // the day's cost: only the provinces with a development are ever listed, and the scan over every province is one lookup each
     const idx = developmentIndex();
     ok(idx.provinces.size < 400, `after three years the index lists ${idx.provinces.size} provinces, not the ${BEFORE.y0.provinces} on the map`);

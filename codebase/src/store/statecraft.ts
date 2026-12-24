@@ -13,7 +13,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { CALL, GROUNDS, LEADER, MEDIATE, PACT, PACTS, SCORE, TABLE, ULTIMATUM, VERBS, WAR_COST, WORLD, type GroundId } from '@/config/diplomacyDictionary';
-import { TREATY_LABEL, bindsToFight, givesPassage, type TreatyType } from '@/config/diplomacy';
+import { ACTION_BY_ID, TREATY_LABEL, bindsToFight, givesPassage, type TreatyType } from '@/config/diplomacy';
 import { WAR_SCORE } from '@/config/combatDictionary';
 import { DIALOGUE } from '@/config/dialogue';
 import { WAR_RULES } from '@/config/war';
@@ -69,7 +69,7 @@ import type { Severity } from '@/types';
 const TURN_H = TURN_DAYS * 24;
 const turns = (n: number) => turnWord(n * TURN_DAYS);
 
-export interface PactRec { since: number; /** Hour it runs out; null: open-ended. */ until: number | null; notice?: { by: string; ends: number }; lord?: string; asked?: boolean }
+export interface PactRec { /** We offered it ourselves this campaign. */ ours?: true; since: number; /** Hour it runs out; null: open-ended. */ until: number | null; notice?: { by: string; ends: number }; lord?: string; asked?: boolean }
 export interface Ultimatum { id: string; from: string; to: string; demands: Demand[]; sentAt: number; answerAt: number; deadline: number; state: 'sent' | 'countered' | 'refused'; /** Refused: the hour by which we must act, or be seen not to. */ actBy?: number }
 export interface Aims { who: string; demands: Demand[]; told?: boolean }
 export interface Coalition { target: string; members: string[]; since: number; until: number }
@@ -151,10 +151,19 @@ const revoltsIn = (n: string): number => { const w = useWorldStore.getState().pr
 /** Is a country in trouble: attacked, coming apart, or hungry? */
 export const inCrisis = (n: string): boolean => Object.values(D().wars).some((w) => w.defender === n) || unmetOf(n, 'FOOD') > 0.1 || revoltsIn(n) >= 3;
 
+/** One treaty at a time: after a signing the two countries let it settle before the next (playtest 2026-12-24: a pact, a treaty and an alliance with a great power in one turn, for nothing). */
+const PAPER_REST = 4;
+function paperRest(actor: string, them: string): string | null {
+  if (actor !== me()) return null;
+  const last = Math.max(-Infinity, ...(D().treaties[pairKey(actor, them)] ?? []).map((t) => (() => { const r = pactOf(actor, them, t); return r?.ours ? r.since : -Infinity; })())), left = Math.ceil((last + PAPER_REST * TURN_H - now()) / TURN_H);
+  return left > 0 ? `We have just signed one treaty with them: ask again in ${turns(left)}` : null;
+}
 function verbBlock(actor: string, them: string, verb: string): string | null {
   switch (verb) {
+    case 'non_aggression': if (bindsToFight(D().pairMods(actor, them).treaties)) return 'We are sworn to defend each other already'; return paperRest(actor, them);
+    case 'trade_agreement': case 'alliance': case 'defence_pact': case 'transit': return paperRest(actor, them);
     case 'crisis_aid': return inCrisis(them) ? null : 'They are not in trouble: send a gift instead';
-    case 'request_help': return !inCrisis(actor) && useSimStore.getState().treasury > 0 ? 'We are not in trouble' : D().opinionOf(them, actor) < CALL.supplyAt ? 'They do not like us enough to pay' : null;
+    case 'request_help': return !inCrisis(actor) && useSimStore.getState().treasury > 0 ? 'We are not in trouble' : actor === me() && useSimStore.getState().treasury > gdp(them) * CALL.supplies ? `We hold more than the ${money(gdp(them) * CALL.supplies)} they would send` : D().opinionOf(them, actor) < CALL.supplyAt ? 'They do not like us enough to pay' : null;
     case 'share_intel': return D().opinionOf(them, actor) < 0 ? 'They would not believe a word of it' : null;
     case 'show_of_force': return reachBetween(actor, them) > WAR_RULES.ai.reachLimit ? 'Too far away to frighten anyone' : forcesOf(actor).total < 0.5 * forcesOf(them).total ? 'We are too weak for it to frighten them' : null;
     case 'asylum': return shelters(actor, them) ? 'We shelter them already' : revoltsIn(them) === 0 && displacedFrom(useRefugeeStore.getState().camps, them) < REFUGEES.asylum.least ? 'Nobody is fleeing them' : null;
@@ -165,6 +174,8 @@ function verbBlock(actor: string, them: string, verb: string): string | null {
   }
 }
 function verbDone(actor: string, them: string, verb: string): void {
+  const paper = ACTION_BY_ID.get(verb)?.effect.addTreaty;
+  if (paper && actor === me()) setPact(pactKey(actor, them, paper), { ...freshPact(paper, now()), ours: true });
   tradeVerbDone(actor, them, verb);
   if (verb === 'request_help' && actor === me()) {
     const m = gdp(them) * CALL.supplies;
@@ -233,6 +244,16 @@ export function renewPact(a: string, b: string, t: TreatyType): void {
   const k = pactKey(a, b, t), r = S().pacts[k], row = PACTS[t];
   if (!r || !row.turns) return;
   setPact(k, { since: r.since, until: Math.max(now(), r.until ?? now()) + row.turns * TURN_H });
+}
+/** Tribute due next turn: what those under us pay, less what we pay our own overlord. */
+export function nextTribute(nation: string): number {
+  let n = 0;
+  for (const [k, r] of Object.entries(S().pacts)) {
+    if (!r.lord || !k.endsWith('|VASSAL')) continue;
+    const [a, b] = k.split('|'), v = r.lord === a ? b : a, pay = gdp(v) * PACT.tribute * TURN_H / YEAR_HOURS;
+    if (r.lord === nation) n += pay; else if (v === nation) n -= pay;
+  }
+  return n;
 }
 function pactTurn(h: number): void {
   const treaties = D().treaties, pacts = { ...S().pacts };

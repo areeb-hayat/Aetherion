@@ -134,7 +134,7 @@ export function Tooltip({ tip, children, side = 'bottom' }: { tip: ReactNode; ch
     <span className="relative inline-flex" onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onClick={() => setOn(false)} onFocus={(e) => setOn(e.target.matches(':focus-visible'))} onBlur={() => setOn(false)}>
       {children}
       {on && (
-        <span role="tooltip" className={`pointer-events-none absolute z-50 w-max max-w-[16rem] ${tipAt[side]} whitespace-normal border-th border-th-line bg-th-panel px-3 py-2 text-left text-th-label text-th-ink shadow-th-card`}>
+        <span role="tooltip" className={`pointer-events-none absolute z-50 w-max max-w-[19rem] ${tipAt[side]} whitespace-normal border-th border-th-line bg-th-panel px-3 py-2 text-left text-th-label text-th-ink shadow-th-card`}>
           {tip}
         </span>
       )}

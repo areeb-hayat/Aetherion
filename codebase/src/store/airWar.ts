@@ -53,7 +53,7 @@ import { isSea } from '@/sim/naval';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
-import { useUnitStore, recoveryPerDay, mapEnemies, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
+import { useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { mapWars, mapFoesOf, score, seenBy } from '@/store/landWar';
 import { goalsOf } from '@/store/aiCampaign';
@@ -168,6 +168,10 @@ interface Package {
  *  nation fighting one war — that war's enemy. A nation in several wars
  *  strikes the one whose ground or forces it is aiming at. */
 function defenderAt(side: string, target: number): string | null {
+  const foe = foeAt(side, target);
+  return foe && gunsQuiet(foe, side) ? null : foe;
+}
+function foeAt(side: string, target: number): string | null {
   const holder = controllerOf(target);
   if (mapEnemies(holder, side)) return holder;
   const there = useUnitStore.getState().units.find((u) => u.location === target && mapEnemies(u.nation, side));
@@ -662,7 +666,7 @@ function skyDay(units: readonly Unit[], gameHours: number, on: { combine: (id: s
   const worth = worthOf(units);
   const shares = new Map(flying.map((u) => [u.id, sortieShare(u, stationOf(u), gameHours)]));
   const hostile = new Map<string, boolean>();
-  const foes = (a: string, b: string) => { const k = a < b ? `${a}|${b}` : `${b}|${a}`; let x = hostile.get(k); if (x === undefined) hostile.set(k, x = a !== b && mapEnemies(a, b)); return x; };
+  const foes = (a: string, b: string) => { const k = a < b ? `${a}|${b}` : `${b}|${a}`; let x = hostile.get(k); if (x === undefined) hostile.set(k, x = a !== b && mapEnemies(a, b) && !gunsQuiet(a, b)); return x; };
   const early = units.filter((u) => u.type === 'AEW' && canFly(u));
   const patrols: Patrol[] = flying.map((u) => {
     const at = stationOf(u), bad = badWeather(at, gameHours);

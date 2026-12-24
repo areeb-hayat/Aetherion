@@ -258,7 +258,7 @@ function EarnBox({ code, pid, zone, says }: { code: string; pid: number; zone?: 
         ))}
         {e.lines.length === 0 && <li className="text-th-muted">Nothing it earns by itself.</li>}
       </ul>
-      {e.lines.length > 0 && <p className="mt-1 flex justify-between border-t border-th-hair pt-1"><span>To the treasury</span><b>{e.net >= 0 ? '+' : '-'}{money(Math.abs(e.net))}a turn</b></p>}
+      {e.lines.length > 0 && <p className="mt-1 flex justify-between border-t border-th-hair pt-1"><span>To the treasury</span><b>{e.net >= 0 ? '+' : '-'}{money(Math.abs(e.net))} a turn</b></p>}
       {e.lines.length > 0 && <p className="text-th-muted">It starts small when it opens and pays in full {turnWord(BUILD_RULES_OF.rampDays)} later.</p>}
     </div>
   );
