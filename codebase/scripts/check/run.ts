@@ -25,6 +25,7 @@ import { MODEL_FILES } from '../art/model-files.mjs';
 import { execFileSync } from 'node:child_process';
 import { falloutUnrest, contaminationView, contaminationOf } from '@/sim/nuclearChannel';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
+import { useMoods as useMoodsCk } from '@/store/moods';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -541,7 +542,7 @@ function freshCampaign(nationId: string) {
   useMemoryStore.getState().reset();
   useWwpiStore.getState().reset();
   useOrgStore.getState().reset();
-  resetPrestige();
+  resetPrestige(); useMoodsCk.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -5782,7 +5783,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let before = 0;
     let revBefore = 0;
     let struckDay = -1;
-    playCampaign(4 / 12, (day) => {
+    playCampaign(8 / 12, (day) => { // (2026-12-24: the state eats its eight weeks of stores first, and people sour slowly)
       const now = useSimStore.getState().gameHours;
       if (day === 30) {
         before = labourers(popsFor('EGY', now));
@@ -5792,7 +5793,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       if (day > 30 && struckDay < 0 && labourers(popsFor('EGY', now)) >= POPS.ladder.strike) struckDay = day;
     });
     const after = popsFor('EGY', useSimStore.getState().gameHours);
-    ok(struckDay > 0 && struckDay - 30 <= 90, `drop Egypt's food imports and the labourers strike within three months (day ${struckDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
+    ok(struckDay > 0 && struckDay - 30 <= 180 && struckDay - 30 > 40, `drop Egypt's food imports and the labourers strike within half a year, but not while the granaries last (day ${struckDay - 30}: ${before.toFixed(0)} → ${labourers(after).toFixed(0)})`);
     ok(popOf(after, 'OLIGARCHS').militancy < POPS.ladder.strike, 'while the oligarchs stay at work');
     ok(strikeLoss(after) > POPS.protestRevenueLoss, `the strike costs more than a protest would (${pct(strikeLoss(after), 1)})`);
     const revAfter = useEconomyStore.getState().ledger?.revenue.total ?? 0;

@@ -130,7 +130,7 @@ export const COVERT_RULES = {
   /* -- what each operation does at FULL reach (scaled by ours, 0..1) ------ */
 
   /** Militancy points of agitation, before each class's sensitivity. */
-  disinformationAgitation: 20,
+  disinformationAgitation: 12,
   /** Legitimacy points the government loses while it runs. */
   disinformationLegitimacy: 5,
   /** Points off the incumbent's margin at the vote. */

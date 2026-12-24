@@ -14,6 +14,7 @@
  */
 import { POPS, POP_CLASSES, type PopClass } from '@/config/pops';
 import type { PolicyEffects } from '@/sim/policy';
+import { hardship, PRIDE, prideWords, soften } from '@/sim/moods';
 
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -51,6 +52,8 @@ export interface PopFacts {
   /** Militancy points of foreign disinformation aimed at this nation (GDD
    *  19.1, `sim/covert`). Optional so a caller that has none need not say so. */
   agitation?: number;
+  /** How proud of its wars the country is, or ashamed (sim/moods PRIDE). */
+  pride?: number;
   /** What this government's policy dials are doing to the classes (GDD 13/21,
    *  `sim/policy`). Absent is the same as every dial at its customary setting. */
   policy?: PolicyEffects;
@@ -143,6 +146,14 @@ function grievances(cls: PopClass, f: PopFacts): number {
 
   return v;
 }
+/** The same, by cause: what one class minds, in plain words. */
+export function grievanceParts(cls: PopClass, f: PopFacts): { label: string; points: number }[] {
+  const one = (label: string, on: Partial<PopFacts>) => ({ label, points: grievances(cls, { ...f, foodShock: 0, taxShare: 0, austerity: false, atWar: false, purge: 0, agitation: 0, governanceGrievance: 0, ...on }) });
+  return [
+    one('Bread', { foodShock: f.foodShock }), one('Taxes', { taxShare: f.taxShare }), one('The terms of the rescue loan', { austerity: f.austerity }),
+    one('The war', { atWar: f.atWar }), one('The purge of the officers', { purge: f.purge }), one('Foreign lies', { agitation: f.agitation }), one('How we are governed', { governanceGrievance: f.governanceGrievance }),
+  ];
+}
 
 export function popsOf(f: PopFacts): PopState[] {
   const sh = shares(f.dev);
@@ -156,7 +167,7 @@ export function popsOf(f: PopFacts): PopState[] {
       esol,
       asol,
       militancy: clamp(
-        (gap + grievances(cls, f) + (f.policy?.militancyAdd[cls] ?? 0) + (f.mood?.(cls) ?? 0)) * (f.policy?.militancyScale ?? 1),
+        (gap + soften(grievances(cls, f), POPS.soften.knee, POPS.soften.share) * hardship(f.pride ?? 0) - (f.pride ?? 0) * PRIDE.classes[cls] + (f.policy?.militancyAdd[cls] ?? 0) + (f.mood?.(cls) ?? 0)) * (f.policy?.militancyScale ?? 1),
         0,
         100,
       ),
@@ -184,6 +195,25 @@ export function cloutMilitancy(pops: readonly PopState[], family: PopFacts['fami
     weight += w[p.cls];
   }
   return weight > 0 ? sum / weight : 0;
+}
+
+/** Why the country is as angry as it is: every cause with its points, weighed like `cloutMilitancy`, so that together they make the figure in the bar (`now`). Largest first. */
+export function angerCauses(f: PopFacts, now: number): { label: string; points: number }[] {
+  const w = POPS.clout[f.family], total = POP_CLASSES.reduce((s, c) => s + w[c], 0), sum = new Map<string, number>();
+  const add = (label: string, points: number, cls: PopClass) => sum.set(label, (sum.get(label) ?? 0) + (points * w[cls]) / total);
+  for (const cls of POP_CLASSES) {
+    const parts = grievanceParts(cls, f), raw = parts.reduce((s, x) => s + x.points, 0), share = raw > 0 ? (soften(raw, POPS.soften.knee, POPS.soften.share) * hardship(f.pride ?? 0)) / raw : 1, scale = f.policy?.militancyScale ?? 1;
+    const at = asolOf(cls, f.dev), hurt = asolOf(cls, f.dev, f.goodsShock * (1 - (f.policy?.shockRelief ?? 0))), hope = esolOf(cls, f.dev);
+    add('They live worse than they hoped', Math.max(0, hope - at) * POPS.gapToMilitancy * scale, cls);
+    add('Goods that no longer come in', (Math.max(0, hope - hurt) - Math.max(0, hope - at)) * POPS.gapToMilitancy * scale, cls);
+    for (const p of parts) add(p.label, p.points * share * scale, cls);
+    add(prideWords(f.pride ?? 0), -(f.pride ?? 0) * PRIDE.classes[cls] * scale, cls);
+    add('Our laws', (f.policy?.militancyAdd[cls] ?? 0) * scale, cls);
+    add('What we did or did not do for them', (f.mood?.(cls) ?? 0) * scale, cls);
+  }
+  const out = [...sum].map(([label, points]) => ({ label, points })), left = now - out.reduce((s, x) => s + x.points, 0);
+  if (Math.abs(left) >= 0.5) out.push({ label: left < 0 ? 'Still to come: people change their mind slowly' : 'Still to fade: people forget slowly', points: left });
+  return out.filter((x) => Math.abs(x.points) >= 0.5).sort((a, b) => b.points - a.points);
 }
 
 /** The angriest class, and how angry. What a briefing should name. */

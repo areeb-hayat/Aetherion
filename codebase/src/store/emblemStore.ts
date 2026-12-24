@@ -31,6 +31,7 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
+import { soften } from '@/sim/moods';
 
 const MONTH_H = 30 * 24;
 
@@ -209,6 +210,8 @@ export const useEmblemStore = create<State>()(
         if (live.length !== get().impulses.length) set({ impulses: live });
         const by = new Map<string, number>();
         for (const i of live) by.set(i.nation, (by.get(i.nation) ?? 0) + i.points * (1 - (gameHours - i.at) / span));
+        // the tenth bad week no longer counts like the first
+        for (const [n, v] of by) by.set(n, Math.min(FLAGS.impulseSoft.most, soften(v, FLAGS.impulseSoft.knee, FLAGS.impulseSoft.share)));
         setFlagUnrest(by);
       },
 

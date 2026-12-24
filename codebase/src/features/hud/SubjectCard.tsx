@@ -10,7 +10,8 @@ import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
 import { nextTurnMoney } from '@/store/nextTurn';
-import { popsFor } from '@/sim/popsView';
+import { popFactsFor, popsFor } from '@/sim/popsView';
+import { angerCauses } from '@/sim/pops';
 import { POP_LABEL } from '@/config/pops';
 import { stockView, flowsNow } from '@/store/stockpiles';
 import { STOCK_IDS } from '@/config/stockpiles';
@@ -86,6 +87,7 @@ function Value({ id }: { id: ValueId }) {
     <CardFrame title={v.label} icon={<Painted name={v.icon} size={32} />} onClose={close}>
       <p className="mb-3 text-th-title font-semibold">{text}</p>
       {id === 'money' && (() => { const lines = nextTurnMoney().lines, top = Math.max(1, ...lines.map((l) => Math.abs(l.amount))); return lines.map((l) => <BarRow key={l.label} icon={l.amount < 0 ? 'council' : 'money'} label={l.label} value={Math.abs(l.amount)} of={top} text={signedMoney(l.amount)} tone={l.amount < 0 ? 'war' : 'good'} />); })()}
+      {id === 'unrest' && (() => { const parts = angerCauses(popFactsFor(me, h), now.unrest), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return <><h3 className="mb-1 text-th-row font-semibold">Why</h3>{parts.map((x) => <BarRow key={x.label} icon={x.points > 0 ? 'grumbling' : 'calm'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points > 0 ? 'war' : 'good'} />)}<Head>Who is angry</Head></>; })()}
       {(id === 'unrest' || id === 'people') && popsFor(me, h).map((p) => <BarRow key={p.cls} icon={id === 'people' ? 'people' : p.militancy >= 40 ? 'protest' : p.militancy >= 20 ? 'grumbling' : 'calm'} label={POP_LABEL[p.cls]} value={id === 'people' ? p.share * 100 : p.militancy} of={100} text={id === 'people' ? compact(p.share * now.people) : String(Math.round(p.militancy))} tone={id === 'people' ? 'info' : p.militancy >= 40 ? 'war' : 'muted'} />)}
       {id === 'support' && (() => { const parts = legitimacyParts(useRegimeStore.getState().factsFor(me, h)).filter((x) => Math.abs(x.points) >= 0.5), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return parts.map((x) => <BarRow key={x.label} icon={x.points < 0 ? 'grumbling' : 'support'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points < 0 ? 'war' : 'good'} />); })()}
       {id === 'prestige' && (() => { const log = usePrestige.getState().log.slice(-6).reverse(); return log.length ? log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b className={e.delta < 0 ? 'text-th-war' : 'text-th-good'}>{e.delta < 0 ? '−' : '+'}{Math.abs(Math.round(e.delta * 10) / 10)}</b></p>) : <p className="text-th-row text-th-muted">Nothing has moved it yet.</p>; })()}

@@ -28,6 +28,7 @@ import { useRefugeeStore } from '@/store/refugees';
 import { onRegimeChange, useTransition } from '@/store/transition';
 import { useSecurity } from '@/store/security';
 import { useObjectives } from '@/store/objectives';
+import { prideOf } from '@/sim/moods';
 import { useDilemmas } from '@/store/dilemmas';
 import { expireShadow, aiShadowMonth } from '@/store/shadow';
 import { resolveCoup, onCoupWon, onCoupFailed } from '@/store/coups';
@@ -286,7 +287,10 @@ export const useRegimeStore = create<RegimeState>()(
           ? useSimStore.getState().treasury <= 0
           : (ledger?.balance ?? 0) < 0 && (ledger?.debtToGdp ?? 0) > 1;
 
+        const sore = d.regimeEffects[id], still = sore && gameHours < sore.until ? sore.amount * (sore.span ? (sore.until - gameHours) / sore.span : 1) : 0;
+
         return {
+          who: id,
           government: governmentFor(id),
           dev: devIndex(perCapitaFor(id)),
           growth,
@@ -302,10 +306,7 @@ export const useRegimeStore = create<RegimeState>()(
           boughtLoyalty: (get().loyalty[id] ?? 0) + policyEffects(id).loyalty,
           policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy + effectsOf(id).legitimacy + siegeLegitimacy(id, gameHours),
           earned: homePolitics().credit(id),
-          humiliation: (() => {
-            const e = d.regimeEffects[id];
-            return e && gameHours < e.until ? e.amount : 0;
-          })(),
+          humiliation: still, badWar: !!sore?.war, pride: prideOf(id),
           // Who would actually do it (GDD Ch.13).
           officerMilitancy: officerMilitancy(popsFor(id, gameHours)),
           // Foreign operations against it (GDD 19.1), off the runtime channel

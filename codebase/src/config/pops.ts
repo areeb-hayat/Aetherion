@@ -354,9 +354,13 @@ export const POPS = {
    *  way. So only the excess above `unrestFloor` reaches it, which is zero for
    *  an ordinary country and is the whole point: this term exists to make a
    *  food shock or a purge visible where a flat sum would average it away. */
-  unrestFloor: 45,
-  unrestWeight: 0.35,
-  unrestMax: 18,
+  unrestFloor: 48,
+  unrestWeight: 0.3,
+  unrestMax: 12,
+  /** Grievances add up ever more slowly: past `knee` points each further one counts for `share` of one. */
+  soften: { knee: 18, share: 0.5 },
+  /** How much of a stopped food import is felt while the stores still feed everybody: dearer bread, not hunger. */
+  dearBread: 0.7,
 
   /** How far a gap in standards of living turns into anger. One point of
    *  militancy per point of unmet expectation is the natural scale, and the

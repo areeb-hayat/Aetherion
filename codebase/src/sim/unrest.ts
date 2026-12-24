@@ -33,6 +33,7 @@ import type { Province, InfraLevels } from '@/types';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
 import { autonomyTier } from '@/sim/sovereignty';
 import { baseInfra, mergeLevels } from '@/sim/infrastructure';
+import { hardship, PRIDE, prideWords, soften } from '@/sim/moods';
 
 const U = POLITICS.unrest;
 
@@ -67,6 +68,12 @@ export interface UnrestContext {
    *  exhaustion, so a long war is what breaks a country, not the declaration
    *  (diplomacyStore.warWeariness). */
   warWeariness?: number;
+  /** The other side began it: people stand together at first. */
+  attacked?: boolean;
+  /** How proud of its wars the country is, or ashamed (sim/moods PRIDE). */
+  pride?: number;
+  /** What the state of the nation adds, as people feel it today (store/politicsStore nationPressure). Without it, it is worked out from the fields here, at full weight. */
+  nation?: number;
   /** Unrest points for a province living under a flag it did not choose, from
    *  sim/territory — full weight at the annexation, gone in a generation. This
    *  is what makes conquered ground a liability before it is an asset. */
@@ -108,58 +115,85 @@ function hotspot(provinceId: number): number {
   return ((h >>> 10) % (U.hotspotMax * 10)) / 10;
 }
 
-/** Unrest 0..100 for a populated land province. Sea/empty provinces return 0. */
-export function provinceUnrest(p: Province, ctx: UnrestContext): number {
+/** One cause of unrest and its points, in plain words. */
+export interface UnrestPart { label: string; points: number }
+
+/** What the state of the nation adds to every one of its provinces, before people get used to it: the war, blood on the government's hands, the classes, the money. */
+export function nationShould(ctx: Pick<UnrestContext, 'atWar' | 'warWeariness' | 'attacked' | 'pride' | 'purge' | 'popPressure' | 'austerity' | 'fiscalCrisis'>, parts?: UnrestPart[]): number {
+  let u = 0;
+  const bear = hardship(ctx.pride ?? 0), add = (label: string, full: number) => { const points = full > 0 ? full * bear : full; if (points) { u += points; parts?.push({ label, points }); } }; // winners bear hardship
+  // The declaration costs a little; the grind costs the rest.
+  if (ctx.atWar) { add('The war', U.warWearinessWeight + (ctx.warWeariness ?? 0) * U.warGrind); if (ctx.attacked) add('We were attacked: people stand together', -U.attackedRally * Math.max(0, 1 - (ctx.warWeariness ?? 0) / 4)); }
+  // Loyalty bought with fear, blood abroad, a vote thrown out: whatever still rankles.
+  add('Anger that lingers', ctx.purge ?? 0);
+  if (ctx.pride) add(prideWords(ctx.pride), -ctx.pride * PRIDE.unrest);
+  // ...and whatever the classes are angry about beyond all of the above (GDD Ch.13). Zero in an ordinary country by construction.
+  add('Classes that suffer more than the rest', ctx.popPressure ?? 0);
+  // Fiscal climate: austerity cuts and visibly empty coffers radiate anger.
+  if (ctx.austerity) add('The terms of the rescue loan', U.austerityUnrest);
+  if (ctx.fiscalCrisis) add('An empty treasury', U.fiscalCrisisUnrest);
+  return u;
+}
+
+/** Unrest 0..100 for a populated land province. Sea/empty provinces return 0. `parts` is filled with the causes, for whoever asks why. */
+export function provinceUnrest(p: Province, ctx: UnrestContext, parts?: UnrestPart[]): number {
   if (p.isSea || !p.nationId || (p.data.population || 0) <= 0) return 0;
+  const was = { u: 8 }, note = (label: string) => { if (parts && Math.abs(u - was.u) > 1e-9) parts.push({ label, points: u - was.u }); was.u = u; };
 
   let u = 8; // ambient grievance
+  parts?.push({ label: 'There is always some', points: 8 });
 
   // Underdevelopment: the strongest structural driver.
   u += (1 - Math.max(0, Math.min(1, ctx.nationDev))) * U.underdevWeight;
+  note('Poverty');
 
   // Tax strain, discounted by development (taxes with services are consented).
   const strain = Math.max(0, Math.min(1, (ctx.taxShare - 0.14) / 0.2));
   u += strain * U.taxWeight * (1 - ctx.nationDev * 0.8);
+  note('Taxes');
 
   // Governance grievance (weak or repressive archetypes).
   if (ctx.government) u += U.govUnrest[ctx.government] ?? 0;
+  note('How we are governed');
 
-  // War weariness. The declaration costs a little; the grind costs the rest.
-  if (ctx.atWar) u += U.warWearinessWeight + (ctx.warWeariness ?? 0);
-
-  // A purged officer corps. Loyalty bought with fear is paid for in the streets.
-  u += ctx.purge ?? 0;
-
-  // ...and whatever the classes are angry about beyond all of the above
-  // (GDD Ch.13). Zero in an ordinary country by construction.
-  u += ctx.popPressure ?? 0;
+  // The war, the classes, the money: as people feel it today.
+  if (ctx.nation !== undefined) { u += ctx.nation; note('The state of the nation'); } else { u += nationShould(ctx, parts); was.u = u; }
 
   // Conquered ground resents its new flag, and goes on resenting it long after
   // the war that took it is over.
   u += ctx.occupation ?? 0;
+  note('A flag they did not choose');
 
   // Living in the ash of a nuclear strike.
   u += ctx.fallout ?? 0;
+  note('Living in the ash');
 
   // Dependencies simmer by tier (an administered territory resents distance).
   u += AUTONOMY[autonomyTier(p.nationId)].unrestBias * 30;
+  note('Ruled from far away');
 
   // Latent separatist identity + slow seasonal breathing.
   u += hotspot(p.id);
+  note('A people that wants its own country');
   u += seasonalDrift(p.id, ctx.gameHours);
+  note('The season');
 
   // Reintegration residue (resentment seethes; goodwill calms). Decays.
   u += ctx.resentment ?? 0;
+  note((ctx.resentment ?? 0) < 0 ? 'Glad to be back' : 'Old grudges');
 
-  // Fiscal climate: austerity cuts and visibly empty coffers radiate anger.
-  if (ctx.austerity) u += U.austerityUnrest;
-  if (ctx.fiscalCrisis) u += U.fiscalCrisisUnrest;
+  // One trouble makes a people angry; the tenth no longer makes them ten times as angry.
+  u = soften(u, U.soften.knee, U.soften.share);
+  note('They cannot get much angrier');
 
   // Relief: built infrastructure, policing (temporary), autonomy (permanent).
   const levels = ctx.levels ?? mergeLevels(baseInfra(p, ctx.nationDev));
   u -= Math.min(U.infraReliefMax, levels.infrastructure * U.infraReliefPerTier);
+  note('Roads and power');
   u -= ctx.policeRelief ?? 0;
+  note('More police');
   if (ctx.autonomyGranted) u -= U.autonomyRelief;
+  note('Home rule');
 
   // Investment hope: works underway are a promise people can see...
   if (ctx.activeProjectProgress?.length) {
@@ -168,12 +202,14 @@ export function provinceUnrest(p: Province, ctx: UnrestContext): number {
       hope += U.investmentHopeBase + U.investmentHopeRamp * Math.max(0, Math.min(1, t));
     }
     u -= Math.min(U.investmentHopeMax, hope);
+    note('Works under way');
   }
   // ...and delivered economic development is the durable answer.
   if (ctx.builtEconTiers) u -= Math.min(U.devReliefMax, ctx.builtEconTiers * U.devReliefPerTier);
+  note('What we built here');
   // ...and every other development, by what the table says it does here
   u += ctx.devUnrest ?? 0;
-
+  note('Jobs, bases and how the region is run');
 
   return Math.max(0, Math.min(100, Math.round(u)));
 }

@@ -59,6 +59,8 @@ import { composeBriefing } from '@/sim/briefing';
 import { coalitionTick } from '@/sim/coalition';
 import { statecraftDay } from '@/store/statecraft';
 import { SECESSION } from '@/config/diplomacyDictionary';
+import { POLITICS } from '@/config/autonomy';
+import { useMoods } from '@/store/moods';
 import { TURN_DAYS } from '@/config/stockpiles';
 import '@/store/peaceTable';
 import '@/store/dealDesk';
@@ -156,15 +158,17 @@ function scanUnrest(ids: number[], from: number, count: number): number {
   const n = ids.length;
   if (n === 0) return 0;
   let scanned = 0;
-  // A country comes apart a province at a time (spec 20.6): whoever lost one this turn loses no other until the next.
+  // A country comes apart a province at a time (spec 20.6): whoever lost one keeps the others for the next turns (config/autonomy revoltEvery).
   let torn: Map<string, number> | null = null;
-  const turn = useSimStore.getState().gameHours - TURN_DAYS * 24;
+  const turn = useSimStore.getState().gameHours - POLITICS.unrest.revoltEvery * TURN_DAYS * 24;
   for (let i = 0; i < Math.min(count, n); i++) {
     const p = world.provinces.get(ids[(from + i) % n]);
     if (!p) continue;
     scanned++;
     const u = politics.unrestOf(p);
-    if (isInsurgencyLevel(u) && !politics.breakaways[p.id]) {
+    const over = isInsurgencyLevel(u);
+    if (!over && politics.boiling[p.id] === undefined) continue;
+    if (!politics.breakaways[p.id] && politics.boil(p.id, over)) {
       if (!torn) {
         torn = new Map();
         for (const [id, b] of Object.entries(politics.breakaways)) if (b.since > turn) { const o = world.provinces.get(Number(id))?.nationId ?? ''; torn.set(o, (torn.get(o) ?? 0) + 1); }
@@ -316,6 +320,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
   // ramps filling, sovereign finance accruing: bonds, loans, IMF tranches).
   push(() => usePoliticsStore.getState().tickPolitics(gameHours, dt));
   push(() => useDiplomacyStore.getState().tickWars(gameHours));
+  push(() => useMoods.getState().tick(gameHours));
   push(() => useEconomyStore.getState().tickEconomy(gameHours));
 
   // Budgeted daily pass (catch up at most 3 days per call after a long stall).

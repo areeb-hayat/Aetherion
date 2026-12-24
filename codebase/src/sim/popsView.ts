@@ -14,12 +14,15 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { POLITICS } from '@/config/autonomy';
 import { nationLedger } from '@/sim/nationLedger';
 import { governmentFor } from '@/sim/economy';
-import { familyOf, purgeUnrestOf, isAustere } from '@/sim/regime';
+import { familyOf, officerPurgeOf, isAustere } from '@/sim/regime';
 import { popsOf, type PopFacts, type PopState } from '@/sim/pops';
 import { liveFoodShock, liveGoodsShock } from '@/sim/trade';
 import { covertEffectsOf } from '@/sim/covert';
 import { policyEffects } from '@/sim/policy';
 import { homePolitics } from '@/sim/homeChannel';
+import { unmetOf } from '@/sim/stockChannel';
+import { POPS } from '@/config/pops';
+import { felt, prideOf } from '@/sim/moods';
 
 /** The pressures a nation's classes are living under. */
 export function popFactsFor(id: string, gameHours: number): PopFacts {
@@ -47,14 +50,16 @@ export function popFactsFor(id: string, gameHours: number): PopFacts {
     family: familyOf(government),
     governanceGrievance: POLITICS.unrest.govUnrest[government] ?? 0,
     // GDD 11.1's import shock, as Ch.11 measures it: what somebody stopped.
-    foodShock: liveFoodShock(id),
+    // hunger is what the stores could not give; an import that stops while they last only makes bread dearer
+    foodShock: Math.max(unmetOf(id, 'FOOD'), POPS.dearBread * liveFoodShock(id)),
     goodsShock: liveGoodsShock(id),
     austerity: isAustere(id),
     atWar,
     warWeariness: weariness,
     front,
-    purge: purgeUnrestOf(id),
+    purge: officerPurgeOf(id),
     agitation: covertEffectsOf(id).agitation,
+    pride: prideOf(id),
     policy: policyEffects(id, familyOf(government)),
     mood: (cls) => homePolitics().mood(id, cls),
   };
@@ -69,6 +74,8 @@ export function popFactsFor(id: string, gameHours: number): PopFacts {
 let day = -1;
 const cache = new Map<string, PopState[]>();
 
+/** What the classes should feel by the state of things, before they get used to it. */
+export const rawPopsFor = (id: string, gameHours: number): PopState[] => popsOf(popFactsFor(id, gameHours));
 export function popsFor(id: string, gameHours: number): PopState[] {
   const today = Math.floor(gameHours / 24);
   if (today !== day) {
@@ -77,7 +84,7 @@ export function popsFor(id: string, gameHours: number): PopState[] {
   }
   let pops = cache.get(id);
   if (!pops) {
-    pops = popsOf(popFactsFor(id, gameHours));
+    pops = rawPopsFor(id, gameHours).map((p) => ({ ...p, militancy: felt('anger', `${id}:${p.cls}`, p.militancy) }));
     cache.set(id, pops);
   }
   return pops;

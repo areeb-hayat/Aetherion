@@ -3,6 +3,15 @@ import { dirKey, pairKey } from '@/sim/diplomacy';
 import { effectsOf, type Operation } from '@/sim/covert';
 import { newWar } from '@/sim/war';
 import { useEmblemStore } from '@/store/emblemStore';
+import { nationMilitancy, usePoliticsStore } from '@/store/politicsStore';
+import { useRegimeStore } from '@/store/regimeStore';
+import { legitimacyOf, legitimacyParts } from '@/sim/regime';
+import { useWorldStore } from '@/store/worldStore';
+import { useEconomyStore } from '@/store/economyStore';
+import { gloried, mourned, useWarMood } from '@/store/warMood';
+import { angerCauses } from '@/sim/pops';
+import { popFactsFor } from '@/sim/popsView';
+import { prideOf } from '@/sim/moods';
 import { civiliansKilled } from '@/store/warfare';
 import { assaultPlan } from '@/store/assault';
 import { frontierWith } from '@/store/landWar';
@@ -100,5 +109,43 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
       said = nextTurnMoney().total; had = cash();
     });
     ok(weeks > 15 && off / weeks < 6e7, `over ${weeks} turns the header was off by ${m(off / weeks)} a turn on average, ${m(worst)} at worst: ${list.join(' ')}`);
+  });
+
+  /* the mood engine (2026-12-24): slow to anger, one crisis at a time, a war that is won lifts the country */
+  const meanUnrest = (id: string): number => { const P = usePoliticsStore.getState(); let n = 0, w = 0; for (const p of useWorldStore.getState().provinces.values()) if (p.nationId === id && !p.isSea && p.data.population > 0) { n += P.unrestOf(p) * p.data.population; w += p.data.population; } return n / Math.max(1, w); };
+  run('qa mood: a war declared is not a revolution, and the anger comes slowly', () => {
+    freshCampaign('PAK'); let first = 0, prev = 0, worst = 0, late = 0;
+    play(0.35, (d) => {
+      if (d === 28) { first = meanUnrest('PAK'); useDiplomacyStore.getState().act('declare_war', 'IRN'); }
+      if (d % 7) return;
+      const u = meanUnrest('PAK'); if (d > 35) worst = Math.max(worst, u - prev); prev = u; if (d === 84) late = u;
+    });
+    ok(worst < 8, `the worst turn adds ${worst.toFixed(1)} points of unrest`);
+    ok(late - first < 20, `eight turns into a war of choice unrest went ${first.toFixed(0)} → ${late.toFixed(0)}`);
+    ok(!Object.keys(usePoliticsStore.getState().breakaways).some((k) => useWorldStore.getState().provinces.get(+k)?.nationId === 'PAK'), 'and no province has risen');
+  });
+  run('qa mood: a country that is winning is glad, one that is losing is not', () => {
+    const go = (win: boolean) => {
+      freshCampaign('PAK'); const before = { u: 0, s: 0 }, h = () => useSimStore.getState().gameHours, sup = () => legitimacyOf(useRegimeStore.getState().factsFor('PAK', h()));
+      play(0.32, (d) => {
+        if (d === 28) { before.u = meanUnrest('PAK'); before.s = sup(); useDiplomacyStore.getState().act('declare_war', 'IRN'); }
+        if (d > 42 && d % 7 === 0) { gloried(win ? 'PAK' : 'IRN', win ? 'IRN' : 'PAK', 11); mourned('PAK', win ? 900 : 4000); }
+      });
+      return { was: before, u: meanUnrest('PAK'), s: sup(), causes: angerCauses(popFactsFor('PAK', h()), nationMilitancy('PAK', h())), bar: nationMilitancy('PAK', h()), parts: legitimacyParts(useRegimeStore.getState().factsFor('PAK', h())) };
+    };
+    const won = go(true), lost = go(false);
+    ok(won.u < won.was.u, `winning, unrest falls: ${won.was.u.toFixed(0)} → ${won.u.toFixed(0)}`);
+    ok(lost.u > lost.was.u + 5, `losing, it climbs: ${lost.was.u.toFixed(0)} → ${lost.u.toFixed(0)}`);
+    ok(won.s >= won.was.s - 3 && won.s > lost.s + 15, `support ${won.was.s.toFixed(0)}: ${won.s.toFixed(0)} when winning, ${lost.s.toFixed(0)} when losing`);
+    ok(won.causes.some((c) => c.label === 'Pride in our victories' && c.points < 0) && won.parts.some((c) => c.label === 'Pride in our victories' && c.points > 0), 'both cards name the pride');
+    ok(Math.abs(won.causes.reduce((n, c) => n + c.points, 0) - won.bar) < 4, 'and the causes add up to the figure in the bar');
+    const high = prideOf('PAK'); useWarMood.setState({ pride: { PAK: 15 } });
+    useWarMood.getState().fade(() => 0); const calm = prideOf('PAK'); useWarMood.setState({ pride: { PAK: 15 } }); useWarMood.getState().fade(() => 1e3); const worn = prideOf('PAK');
+    ok(worn < calm && calm < 15, `joy fades, and faster in a long war (15 → ${calm.toFixed(1)}, worn out ${worn.toFixed(1)}; after the lost war it stood at ${high.toFixed(1)})`);
+  });
+  run('qa mood: a rescue loan is counted once, and a full granary means no hunger', () => {
+    freshCampaign('PAK'); let a = 0; play(0.16, (d) => { if (d === 21) { a = meanUnrest('PAK'); useEconomyStore.getState().takeImfProgram(); } });
+    const b = meanUnrest('PAK'); ok(b - a < 9, `the loan costs ${(b - a).toFixed(1)} points`);
+    ok(popFactsFor('PAK', useSimStore.getState().gameHours).foodShock < 0.1, 'nobody goes hungry with food in store');
   });
 }

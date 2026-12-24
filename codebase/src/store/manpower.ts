@@ -28,6 +28,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
 import { landBorder, useUnitStore } from '@/store/unitStore';
 import { useWarLedger } from '@/store/warLedger';
+import { mourned } from '@/store/warMood';
 import { useWorldStore } from '@/store/worldStore';
 import { gameDate, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
@@ -96,6 +97,7 @@ export function poolShort(n: string, type: UnitType): string | null {
 
 /** What battles cost in soldiers (store/timeline, as a battle ends). */
 export function soldiersLost(n: string, men: number, war?: string): void {
+  mourned(n, men);
   if (men <= 0 || !n) return;
   const p = poolOf(n), dead = men * SERVICE.dead;
   useManpower.setState((s) => ({ lost: { ...s.lost, [n]: { v: p.lost + dead, at: now() } }, ...(war ? { fallen: { ...s.fallen, [`${n}|${war}`]: (s.fallen[`${n}|${war}`] ?? 0) + dead } } : {}) }));
