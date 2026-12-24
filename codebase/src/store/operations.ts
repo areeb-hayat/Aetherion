@@ -23,6 +23,7 @@ import { COMBAT, ROLES } from '@/config/combat';
 import { caught } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
 import { resolveRaid, counterBatteryLoss } from '@/sim/raid';
+import { shelterOf } from '@/store/bunkers';
 import { digIn, stoodDays, wearOn } from '@/sim/hold';
 import { groundOf } from '@/sim/terrain';
 import { neighbours } from '@/sim/graph';
@@ -146,7 +147,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
       finished.add(u.id);
       tired.add(u.id);
     }
-    for (const u of soft) hit(u.id, r.softLoss);
+    for (const u of soft) hit(u.id, r.softLoss * (1 - (shelterOf(u)?.saves ?? 0)));
     if (r.ratio > 0.5) pillage(target, 'raid', gameHours);
     if (r.disruptDays >= 1) {
       disrupted[target] = Math.max(disrupted[target] ?? 0, gameHours + r.disruptDays * DAY);
@@ -180,8 +181,8 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
     // what the guns do is the spec dictionary's: their damage on each target's class, shared among what they found, softened by the dig
     const gunEffect = effectiveness(g);
     for (const u of targets) {
-      const dug = digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) / 0.5;
-      const loss = Math.min(FIRE.maxLoss, shareLost(shoreFire(g, classOf(u), gunEffect) / targets.length, u)) * (1 - Math.min(0.8, dug));
+      const shelter = shelterOf(u), dug = Math.max(shelter?.cover ?? 0, digIn(stoodDays(u, gameHours), u.posture, groundOf(u.location).scores.building) / 0.5);
+      const loss = Math.min(FIRE.maxLoss, shareLost(shoreFire(g, classOf(u), gunEffect) / targets.length, u)) * (1 - Math.min(0.8, dug)) * (1 - (shelter?.saves ?? 0));
       hit(u.id, loss);
       lines.push(`${unitName(u)} -${Math.round(loss * u.strength * 100)}% strength`);
       suppressed.add(u.id); // shelled troops cannot dig

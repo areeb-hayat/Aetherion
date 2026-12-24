@@ -276,7 +276,7 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
 
   /** A city of `holder` with land all round, ringed by `by`; its garrison `inside` strong. */
   const siege = (holder: string, by: string, hold: number, ring: number, coast = false) => {
-    const pid = provincesOf(holder).filter((p) => { const z = cityZone(p); return z && z.g.includes('coast') === coast && (!coast || portCell(p) !== null) && z.nb.filter((n) => zoneProvince(n) === p).length >= (coast ? 2 : 3) && (coast || z.nb.every((n) => zoneProvince(n) === p)); }).sort((a, b) => centreWeightOf(b) - centreWeightOf(a) || a - b)[0];
+    const pid = provincesOf(holder).filter((p) => { const z = cityZone(p); return z && z.g.includes('coast') === coast && (!coast || portCell(p) !== null) && z.nb.filter((n) => zoneProvince(n) === p).length >= 2 && (coast || new Set(z.nb.map(zoneProvince)).size <= 2); }).sort((a, b) => centreWeightOf(b) - centreWeightOf(a) || a - b)[0];
     const z = cityZone(pid)!, outs = z.nb.filter((n) => zoneProvince(n) === pid), g = land(holder).filter((u) => u.type === 'INFANTRY').slice(0, hold), r = land(by).filter((u) => u.type === 'INFANTRY').slice(0, ring);
     for (const u of g) put(u.id, { location: pid, zone: z.id, order: undefined, strength: 1, posture: undefined });
     r.forEach((u, i) => put(u.id, { location: pid, zone: outs[i % outs.length], order: undefined, strength: 1, posture: undefined }));

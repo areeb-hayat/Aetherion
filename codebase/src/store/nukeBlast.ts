@@ -16,6 +16,7 @@ import { controllerOf, mapEnemies, publishInfra, useUnitStore } from '@/store/un
 import { useNotificationStore } from '@/store/notificationStore';
 import { useWorldStore } from '@/store/worldStore';
 import { gameDate } from '@/lib/format';
+import { shelterOf } from '@/store/bunkers';
 import { standsOn, strikerOf, zoneReach } from '@/store/zoneStrike';
 
 const far = (a: Zone, b: Zone) => Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]);
@@ -67,7 +68,7 @@ export function applyBlast(by: string, kind: StrikeKind, zones: readonly Zone[],
   let infra = { ...useUnitStore.getState().infra };
   zones.forEach((z, i) => {
     dead.set(z.p, (dead.get(z.p) ?? 0) + Math.round(peopleOf(z) * B.dead[i ? 1 : 0]));
-    for (const u of there(z)) hurt.set(u.id, Math.max(hurt.get(u.id) ?? 0, B.units[i ? 1 : 0]));
+    for (const u of there(z)) hurt.set(u.id, Math.max(hurt.get(u.id) ?? 0, B.units[i ? 1 : 0] * (1 - (shelterOf(u)?.saves ?? 0))));
     for (const b of baseZones(z.p)) if (b.zone === z.id) { lostBases.add(`${z.p}:${b.kind}`); delete infra[`${z.p}:${WORKS_AS[b.kind]}`]; }
     infra = { ...infra, [`${z.p}:RAIL`]: { health: 0, until: h + FIRST_USE.roadDays * 24 } };
   });

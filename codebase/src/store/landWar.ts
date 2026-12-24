@@ -49,7 +49,7 @@ import { DESIGNS, pieces, unitOf } from '@/config/armsDictionary';
 import { addMade } from '@/store/plants';
 import { supportAt } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
-import { pillage } from '@/sim/buildingChannel';
+import { pillage, work } from '@/sim/buildingChannel';
 import { commandSteadies, commandSupply } from '@/sim/commandChannel';
 import { recordBattle } from '@/store/timeline';
 import { note, noteTurn, weigh, type Side, type StoryKey } from '@/sim/battleReport';
@@ -86,6 +86,7 @@ import { tiesFrom, coverage } from '@/sim/intelligence';
 import { yearsElapsed } from '@/sim/growth';
 import { supplyField, supplyLevel, supplyFactor, reachFrom, type SupplyLines } from '@/sim/supply';
 import { isKnockedOut, knockedOut } from '@/sim/damageChannel';
+import { bunkerTier } from '@/store/bunkers';
 import { RAIL_SEVERED_SUPPLY, SAM_RANGE_KM } from '@/config/air';
 import { TERRITORY } from '@/config/territory';
 import { dayOfBattle, terrainClassOf, groundOfBattle, type Fighter, type BattleExtras } from '@/sim/combat';
@@ -314,11 +315,12 @@ function hubs(n: string, ok: (pid: number) => boolean): number[] {
 /** A garrison and logistics hub feeds further than an ordinary depot. */
 const hubHead = (n: string) => (pid: number): number => (leaseAt(pid, n, 'ACADEMY') ? OUT.reach.leased - OUT.reach.depot : 0);
 
+/** What the ground has been made into, in fort levels: the forts, the field works, and the bunkers (store/bunkers). Battles, sieges and raids read it. */
 function fortTier(pid: number): number {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p) return 0;
   const built = p.nationId === playerActor() ? (useEconomyStore.getState().built[pid]?.fortification ?? 0) : 0;
-  return baseInfra(p, devIndex(perCapitaFor(p.nationId))).fortification + built + (useUnitStore.getState().works[pid] ?? 0);
+  return baseInfra(p, devIndex(perCapitaFor(p.nationId))).fortification + built + (useUnitStore.getState().works[pid] ?? 0) + bunkerTier(pid);
 }
 
 export const fortTierOf = (pid: number): number => fortTier(pid);
@@ -634,7 +636,8 @@ export function landWarDay(gameHours: number) {
       // shut in a surrounded city it lives on the city's stores, and on nothing once they are gone (S4)
       const ration = rationOf(u.id);
       if (ration !== undefined) { supplyOf.set(u.id, { level: ration, cutDays: ration > 0 ? 0 : (u.cutDays ?? 0) + 1, fed: true }); continue; }
-      let level = supplyLevel(lineTo(field, u.location));
+      const km = lineTo(field, u.location);
+      let level = supplyLevel(km && Math.max(0, km - work.closer(n, u.location)));
       // A logistician's lines hold a thinner line up (store/command).
       if (level > 0 && level < 1) level = Math.min(1, level * (1 + commandSupply(u.id)));
       // A beachhead is supplied over the beach while our side's warships

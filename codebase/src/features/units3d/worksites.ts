@@ -60,7 +60,8 @@ export function sitesOf(p: Province, all = false): Site[] {
     const zone = (bu.baseAt[p.id] !== undefined ? zoneById(bu.baseAt[p.id]) : undefined) ?? zonesOf(p.id).find((z) => !taken.has(z.id)) ?? null;
     add(`${BASE_ART[kind]}|${bu.building[p.id] - now > 14 * 24 ? 1 : 2}`, zone);
   }
-  for (const d of devs) {
+  // air defence and bunkers share their zone: the building there comes first, they stand small beside it
+  for (const d of [...devs].sort((a, b) => Number(!!a.level) - Number(!!b.level))) {
     if (CITY_KINDS.includes(d.kind) && d.state !== 'building') continue; // the province's one cluster shows these
     if ((d.hiddenBy && !all) || (d.code === null && d.state === 'intact' && (slotTier(lv, d.kind) < (SHOW_FROM[d.kind] ?? 1) || out.some((s) => s.kind.startsWith(d.kind))))) continue;
     add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);

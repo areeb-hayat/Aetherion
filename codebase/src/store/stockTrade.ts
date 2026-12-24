@@ -19,6 +19,7 @@ import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
 import { reachBetween } from '@/sim/war';
 import { SECTOR_ORDER, SMUGGLE, type Sector } from '@/config/tradeRules';
 import { sanctionedSectors, sectorOfStock, useTradeState } from '@/store/tradeState';
+import { work } from '@/sim/buildingChannel';
 import { ways } from '@/store/tradeLanes';
 import { dirKey, pairKey } from '@/sim/diplomacy';
 import { HONOUR } from '@/config/dealsDictionary';
@@ -122,7 +123,7 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
       const imp = Math.min(have, imported[id]?.[r] ?? 0);
       s.made[k] = f.made[k];
       s.use[k] = f.base[k] + f.extra[k];
-      s.cap[k] = capOf(f, k);
+      s.cap[k] = capOf(f, k) + work.room(id, STOCK_IDS[k]);
       s.imp[k] = imp;
       s.own[k] = have - imp;
     });

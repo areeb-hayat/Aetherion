@@ -88,7 +88,7 @@ export class World {
   /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
   private readonly heights = new Map<number, number>();
   /** How high a zone lies, in globe radii. */
-  height(zone?: number): number { if (zone === undefined) return 0; let h = this.heights.get(zone); if (h === undefined) { const z = zoneById(zone), p = z && this.earth.piece(z.p); h = p ? (this.earth.plots(p).find((q) => q.id === zone)?.y ?? 0) / RADIUS : 0; this.heights.set(zone, h); } return h; }
+  height(zone?: number): number { if (zone === undefined) return 0; let h = this.heights.get(zone); if (h === undefined) { h = 0; const z = zoneById(zone); if (z) for (const { p } of this.earth.near(this.earth.up(z.c), 150)) { const on = this.earth.plots(p).find((q) => q.id === zone); if (on) { h = on.y / RADIUS; break; } } this.heights.set(zone, h); } return h; }
   look(eye: Eye, dt: number, moving: boolean): number {
     this.tick++; const still = calm(); this.t = still ? 17 : this.t + dt; this.stage.shared.uMotion.value = still ? 0 : 1; this.step = still ? 0 : dt; this.near = eye.alt < NEAR && useLayers.getState().units; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
     const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];

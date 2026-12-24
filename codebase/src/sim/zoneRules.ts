@@ -5,12 +5,13 @@
  */
 import { BUILDING_BY_NAME, groundReason } from '@/config/buildings';
 import { TERRAIN_NAMES } from '@/config/terrain';
-import { LAKES, waterNeed } from '@/config/zones';
+import { LAKES, TOWN, waterNeed } from '@/config/zones';
+import { lineOfKind } from '@/config/levels';
 import type { Zone } from '@/sim/zones';
 
 export function zoneWhyNot(kind: string, z: Zone): string | null {
-  // a city's zone is the city's: nothing else is raised on it
-  if (z.g.includes('urban')) return `${z.n ?? 'The city'} stands here`;
+  // a city's zone is the city's: only what belongs in a town is raised in it, on any ground the town itself stands on
+  if (z.g.includes('urban')) return TOWN.kinds.includes(kind) || lineOfKind(kind) ? null : `${z.n ?? 'The city'} stands here`;
   if (z.g.includes('water')) return LAKES.builds.includes(kind) ? null : `${kind} cannot be built on a lake`;
   const g = groundReason(kind, z.t, TERRAIN_NAMES);
   if (g) return g;
@@ -23,7 +24,7 @@ export function zoneWhyNot(kind: string, z: Zone): string | null {
 
 /** Why no zone of the province can take the kind: the reason the biggest zone gives, or null when one can. */
 export function provinceZoneBlock(kind: string, zones: readonly Zone[]): string | null {
-  const open = zones.filter((z) => !z.g.includes('urban'));
+  const open = zones.filter((z) => !z.g.includes('urban') || TOWN.kinds.includes(kind));
   if (!open.length) return null;
   let first: string | null = null;
   for (const z of open.sort((a, b) => b.a - a.a)) {

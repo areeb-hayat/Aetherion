@@ -76,6 +76,8 @@ function drawingOf(kind: string, key: string): { name: string; stage: Stage; tie
 }
 /** The wash a development's own zone gets: its own colour, faint. */
 const washOf = (kind: string): string => (kind.startsWith('CITY|') ? mapArt.town.stone : kind.startsWith('RAW|') ? resourceColor(kind.slice(4)) : colourOf(kind.split('|')[0]));
+/** Where the second, third... thing on a zone stands, in clear radii from its middle. */
+const BESIDE = [[0.62, 0.42], [-0.62, 0.42], [0.62, -0.42], [-0.62, -0.42]] as const;
 /** Models are drawn about this wide at scale 1. */
 const WIDTH = 100;
 
@@ -237,8 +239,11 @@ export function WorksLayer() {
           if (sprites.length >= MAX) break;
           let sites = cache.current.get(prov.id);
           if (!sites) cache.current.set(prov.id, (sites = sitesOf(prov)));
+          const onZone = new Map<number, number>();
           for (const { kind, zone } of sites) {
             const [name, stage = ''] = kind.split('|');
+            const nth = zone ? onZone.get(zone.id) ?? 0 : 0;
+            if (zone) onZone.set(zone.id, nth + 1);
             if (name === 'CITY') {
               if (!zone) continue;
               const spot = spotOf(zone), rad = radius(spot);
@@ -264,6 +269,10 @@ export function WorksLayer() {
               if (rad === null || rad.r < TINY) continue;
               px = rad.x; py = rad.y; zoneR = rad.r;
               wide = widthFor(rad.r, DRAW.dev);
+              if (nth) { // the second and later things on a zone: small marks round the first
+                const [dx, dy] = BESIDE[(nth - 1) % BESIDE.length];
+                px += dx * rad.r; py += dy * rad.r; wide = Math.min(DRAW.beside, rad.r * 0.7);
+              }
             }
             let drawn = kind;
             // waterside things stand on the map's own shore or river bank
@@ -278,9 +287,9 @@ export function WorksLayer() {
             // never on top of one another: shrink to the room left, then a small mark, then nothing
             const room = Math.min(Infinity, ...placed.map((o) => Math.hypot(o.x - px, o.y - py) - o.r));
             wide = Math.min(wide, room * 2.2);
-            const chip = wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
+            const chip = nth > 0 || wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
             if ((chip && room < DRAW.chip / 2) || sprites.length >= MAX || covered(px, py, chip ? DRAW.chip / 2 : wide / 2)) continue;
-            sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
+            sprites.push({ key: at, kind: drawn, x: px, y: py, s: nth ? Math.max(DRAW.least, wide) / WIDTH : chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
             placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
           }
         }
@@ -382,7 +391,7 @@ export function WorksLayer() {
   // numbered as in the lists that pick them
   const marks = outline === null ? [] : zonesOf(outline).flatMap((zn, i) => {
     const q = { x: 0, y: 0 };
-    return mapControl.project(zn.c[0], zn.c[1], q) ? [{ id: zn.id, n: i + 1, x: q.x, y: q.y }] : [];
+    return mapControl.project(zn.c[0], zn.c[1], q, zn.id) ? [{ id: zn.id, n: i + 1, x: q.x, y: q.y }] : [];
   });
   // the ground a development stands on is washed in what it is for (field gold, water blue, ore grey), like a patch of cut paper
   const washes = scale ? sprites.flatMap((s) => {

@@ -29,7 +29,7 @@ export function ensureArsenals(nation: string, installations: readonly Installat
   const pids = [...new Set(mine.map((i) => i.province))].slice(0, AMMO_RULES.startFactories);
   const t = useSimStore.getState().gameHours;
   for (const pid of pids) {
-    const zone = freeZone(def.name, pid).zone?.id;
+    const zone = freeZone(def.name, pid, true).zone?.id;
     useBuildingStore.setState((s) => ({ seq: s.seq + 1, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `${pid}:${FACTORY}#${s.seq + 1}`, code: FACTORY, pid, nation, since: t, doneAt: t, zone, cost: def.cost, days: def.days, seed: true }] } }));
   }
 }
@@ -63,7 +63,7 @@ function startWorks(nation: string): void {
     for (let n = 0; n < count; n++) {
       // the next big province with ground and a free zone for it
       for (let tries = 0; tries < 2 * homes.length; tries++) {
-        const p = homes[at++ % homes.length], free = freeZone(def.name, p.id);
+        const p = homes[at++ % homes.length], free = freeZone(def.name, p.id, true);
         // a crowded city keeps room for what its owner wants there, unless the whole country is crowded
         if (code === PLANTS.SHIP.code && ((ports.size && !ports.has(p.id)) || (useBuildingStore.getState().sites[p.id] ?? []).some((s) => s.code === code))) continue;
         if (groundWhyNot(def.name, p) || (hasZones() && (!free.zone || zoneChoices(def.code, p.id).filter((z) => !z.reason).length <= (tries < homes.length ? START_ROOM : 0)))) continue;

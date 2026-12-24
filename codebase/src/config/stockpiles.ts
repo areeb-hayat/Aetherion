@@ -127,6 +127,10 @@ export const URANIUM_LOT: Record<string, number> = { CARRIER: 40 };
  */
 export const ORDER_MULT = 3;
 
+/** What one supply depot adds to the stores (units of config/realGoods): two million barrels of oil, half a million tonnes of gas and coal, 200,000 of food, 100,000 of materials, 2,000 of ammunition.
+ *  A tank farm and its sheds of that size cost about what the depot does. Our picks. */
+export const DEPOT_ROOM: Partial<Record<StockId, number>> = { OIL: 2000, POWER: 500, FOOD: 200, METAL: 100, AMMO: 2000 };
+
 /** What a shortage does, in the plain words of the notice that comes before it. */
 export const SHORT_BITES: Partial<Record<StockId, string>> = {
   OIL: 'Units will slow down, and sorties and sailing will be refused.',

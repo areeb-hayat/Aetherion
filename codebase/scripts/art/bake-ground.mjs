@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import clip from 'polygon-clipping';
 const D = 'public/data/map/', json = (f) => JSON.parse(fs.readFileSync(D + f)), floats = (f) => new Float32Array(new Uint8Array(fs.readFileSync(D + f)).buffer);
-export const SCALE = 5000, CELL = 0.024, DOT = 64, RIVER = 1.05; const t0 = Date.now();
+export const SCALE = 5000, CELL = 0.024, DOT = 48, RIVER = 1.05; const t0 = Date.now();
 const { zones } = json('zones.json'), poly = floats('zones_poly.bin'), rivers = floats('rivers_zone.bin'), steps = fs.readFileSync(D + 'steps.bin');
 
 // -- from the flat map to the globe (src/map/data/sphere.ts) --

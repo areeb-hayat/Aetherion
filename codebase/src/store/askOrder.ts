@@ -71,7 +71,8 @@ export function strikeSays(p: StrikePlan): string {
     if (p.units.length > 3) parts.push(`and ${p.units.length - 3} more units`);
     if (p.base) parts.push(`${p.base.name}: ${pct(p.base.lo)} to ${pct(Math.min(1, p.base.hi))}% of its health (now ${pct(p.base.health)}%)`);
     if (p.building) parts.push(`${p.building.name}: ${pct(Math.max(p.building.out, p.building.gone))}% chance to put it out of work${p.building.gone >= 0.01 ? `, ${pct(p.building.gone)}% to destroy it` : ''}`);
-    if (!p.units.length && !p.base && !p.building) parts.push(p.road ? 'Only a road stands there that we know of' : 'Nothing we know of stands there');
+    if (p.shares?.length) parts.push(`also hits the ${p.shares.map((x) => x.toLowerCase()).join(' and the ')} there`);
+    if (!p.units.length && !p.base && !p.building && !p.shares?.length) parts.push(p.road ? 'Only a road stands there that we know of' : 'Nothing we know of stands there');
     if (p.aircraft) parts.push(p.aircraft.lost < 0.5 ? 'hardly an aircraft lost' : `about ${Math.round(p.aircraft.lost)} of ${p.aircraft.of} aircraft lost`);
     if (p.early) parts.push('it would go home before the job is done');
     if (p.missiles) parts.push(p.missiles.stopped ? `about ${p.missiles.stopped} of ${p.missiles.fired} missiles stopped` : `${p.missiles.fired} missiles, none stopped`);

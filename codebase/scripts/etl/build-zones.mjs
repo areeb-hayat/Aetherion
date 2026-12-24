@@ -2,7 +2,8 @@
  * BUILD-ZONES — cut every land province into straight-edged building zones.
  * (P-042, docs/PROVINCES_AND_ZONES.md section 2)
  *
- * A province of A km2 gets 3..12 zones (table below). The cuts are the straight
+ * A province gets 2 to 9 zones by its size, its people and its deposits (ZONE_COUNTS
+ * in src/config/zones.ts, the one table). The cuts are the straight
  * bisectors between zone SEEDS (a Voronoi cut of the province outline), so every
  * new edge is a straight segment; the outer edge is the province's own outline,
  * point for point, so fill, borders, zones and clicks share one shape. Seeds come from weighted k-means over the
@@ -13,15 +14,15 @@
  * NO RIVER CROSSES A ZONE (owner rule): zone borders are shared exactly between
  * neighbours, and every river line is then re-laid along those borders
  * (rivers_zone.bin, what the map draws). Both banks carry the 'river' tag.
- * Every CITY has its own extra zone, tagged 'urban' and named, and every
- * province has at least one: the first urban zone is its centre.
+ * The largest cities have a zone of their own among these, tagged 'urban' and named
+ * (townsFor), and every province has at least one: the first urban zone is its centre.
  *
  * Each zone stores: its centre (the middle of its largest circle) and that
  * circle's radius, the polygon (rings of straight runs), neighbours (inside and
  * across the border), its OWN terrain (from the elevation of the ground under
  * it, on the province's dominant class), and tags coast / river / lake / frontier.
  *
- *   zone id = province id * 16 + k      (k = 0..11; a stable derivation)
+ *   zone id = province id * 16 + k      (k = 0..8; a stable derivation)
  *
  * Output (public/data/map/):
  *   zones.json      { meta, zones: [{id,p,k,c:[x,y],r,a,t,g[],nb[],e,rv,po,pr[]}] }
@@ -40,12 +41,11 @@ import jpeg from 'jpeg-js';
 import { PATHS } from './config.mjs';
 import { equalEarth, invEqualEarth } from './lib/projection.mjs';
 import { log } from './lib/util.mjs';
+import { townsFor, zoneCountFor } from '../../src/config/zones.ts';
 
 const W = 8192, H = 4096;
 const KM = 6371;
 const RIVER_MIN = 0.2 * 255; // the smallest river a zone edge follows
-const ZONES = [[500, 3], [2000, 4], [10000, 6], [50000, 8]]; // area km2 up to -> zones; above: 10..12
-const MAX_ZONES = 12;
 /** DEM steps (0..255, ocean 0). Calibrated by the table the run prints. */
 const T = { alpine: 130, mountain: 75, highland: 45, hill: 28, hillRelief: 25 };
 const HEIGHT = new Set(['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS']);
@@ -53,11 +53,6 @@ const KEEP = new Set(['POLAR', 'TUNDRA']);
 
 const readF32 = (n) => { const b = fs.readFileSync(path.join(PATHS.mapOut, n)); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const readU32 = (n) => { const b = fs.readFileSync(path.join(PATHS.mapOut, n)); return new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-
-export const zoneCountFor = (km2) => {
-  for (const [lim, n] of ZONES) if (km2 < lim) return n;
-  return Math.min(MAX_ZONES, 10 + Math.floor((km2 - 50000) / 100000));
-};
 
 /* -- a tiny deterministic hash, so a re-bake is identical -------------------------------- */
 const hash = (n) => { let h = (n ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -168,11 +163,20 @@ export function buildZones() {
     let A = 0;
     for (let j = 0; j < m; j++) { const t = triList[a0 + j]; const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; cx[j] = (X(a) + X(b) + X(c)) / 3; cy[j] = (Y(a) + Y(b) + Y(c)) / 3; w[j] = Math.abs(triArea(t)); A += w[j]; }
     provArea[id] = A;
-    const km2 = A * KM * KM; const k = zoneCountFor(km2);
-    const S = [], fixed = [];
+    const km2 = A * KM * KM, kinds = Object.values(p.data.resources ?? {}).filter((v) => v > 0).length, k = zoneCountFor(km2, p.data.population, kinds);
+    const S = [], fixed = [], home = [];
+    // each large city has a zone of its own; every province has a centre: its largest city first, else its own town
+    const towns = (cityOf.get(id) ?? []).slice().sort((a, b) => b.pop - a.pop), apart = 0.45 * Math.sqrt(A / k);
+    if (!towns.length) towns.push({ name: p.name, x: p.centroid[0], y: p.centroid[1] });
+    for (const c of towns) {
+      if (S.length >= townsFor(k, kinds)) break;
+      if (S.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < apart)) continue; // a suburb is part of the city
+      urban.set(id * 16 + S.length, c.name); home[S.length] = [c.x, c.y];
+      S.push([c.x, c.y]); fixed.push(true);
+    }
     // a river chord: mirror one seed pair about the straight fit of the province's streams
     const o = id * 6, n = rs[o];
-    if (k >= 4 && n >= 8) {
+    if (k - S.length >= 2 && n >= 8) {
       const mx = rs[o + 1] / n, my = rs[o + 2] / n;
       const sxx = rs[o + 3] / n - mx * mx, sxy = rs[o + 4] / n - mx * my, syy = rs[o + 5] / n - my * my;
       const tr = sxx + syy, det = sxx * syy - sxy * sxy, d = Math.sqrt(Math.max(0, tr * tr / 4 - det));
@@ -187,7 +191,6 @@ export function buildZones() {
       }
     }
     // farthest-point init for the rest (deterministic), then Lloyd
-    if (!S.length) { let bi = 0; for (let j = 1; j < m; j++) if (w[j] > w[bi]) bi = j; S.push([cx[bi], cy[bi]]); fixed.push(false); }
     const dmin = new Float64Array(m).fill(Infinity);
     const upd = (s) => { for (let j = 0; j < m; j++) { const d = (cx[j] - s[0]) ** 2 + (cy[j] - s[1]) ** 2; if (d < dmin[j]) dmin[j] = d; } };
     for (const s of S) upd(s);
@@ -199,17 +202,15 @@ export function buildZones() {
     for (let it = 0; it < 8; it++) {
       const sx = new Float64Array(k), sy = new Float64Array(k), sw = new Float64Array(k);
       for (let j = 0; j < m; j++) { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (cx[j] - S[z][0]) ** 2 + (cy[j] - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } sx[bz] += cx[j] * w[j]; sy[bz] += cy[j] * w[j]; sw[bz] += w[j]; }
-      for (let z = 0; z < k; z++) if (!fixed[z] && sw[z] > 0) S[z] = [sx[z] / sw[z], sy[z] / sw[z]];
-    }
-    // each city of the province gets a zone of its own, on top of the building zones
-    // Every province has a centre: its largest city first, else its own town.
-    const towns = (cityOf.get(id) ?? []).slice().sort((a, b) => b.pop - a.pop);
-    if (!towns.length) towns.push({ name: p.name, x: p.centroid[0], y: p.centroid[1] });
-    for (const c of towns.slice(0, 16 - S.length)) {
-      urban.set(id * 16 + S.length, c.name);
-      let x = c.x;
-      while (S.some((q) => Math.hypot(q[0] - x, q[1] - c.y) < 2e-5)) x += 5e-5;
-      S.push([x, c.y]);
+      for (let z = 0; z < k; z++) {
+        if (!(sw[z] > 0)) continue;
+        const mid = [sx[z] / sw[z], sy[z] / sw[z]], own = home[z];
+        if (!fixed[z]) { S[z] = mid; continue; }
+        if (!own) continue;
+        // the town's zone grows round the town, not away from it: the town itself stays inside
+        const to = [(own[0] + mid[0]) / 2, (own[1] + mid[1]) / 2], d = (to[0] - own[0]) ** 2 + (to[1] - own[1]) ** 2;
+        if (S.every((q, j) => j === z || (q[0] - own[0]) ** 2 + (q[1] - own[1]) ** 2 > d * 1.1)) S[z] = to;
+      }
     }
     seeds[id] = S; zonesTotal += S.length;
   }
@@ -395,7 +396,7 @@ function openSimplify(p, eps) {
 /** Re-lay every river along zone borders (shortest way that stays near its course)
  *  and tag the zones on both banks. Stretches with no border near (lakes, sea) keep their course. */
 function relayRivers(lines, zones, polyOut) {
-  const CELL = 0.01, FAR = 0.02; // ~64 km, ~127 km on the ground
+  const CELL = 0.01, FAR = 0.02, CORNER = 0.0006, EVERY = 0.012; // ~64 km, ~127 km; a corner counts as ~4 km more; a way-point every ~76 km
   const ids = new Map(), X = [], Y = [], adj = [], grid = new Map(), owners = new Map();
   const cellKey = (x, y) => (Math.floor(x / CELL) + 1000) * 4096 + Math.floor(y / CELL) + 1000;
   const node = (x, y) => {
@@ -438,7 +439,7 @@ function relayRivers(lines, zones, polyOut) {
       if (done.has(n)) continue; done.add(n);
       for (const m of adj[n]) {
         const len = Math.hypot(X[m] - X[n], Y[m] - Y[n]);
-        const v = g.get(n) + len * (1 + 150 * segDist((X[m] + X[n]) / 2, (Y[m] + Y[n]) / 2, P, Q));
+        const v = g.get(n) + len * (1 + 60 * segDist((X[m] + X[n]) / 2, (Y[m] + Y[n]) / 2, P, Q)) + CORNER; // long pieces before many short ones
         if (v < (g.get(m) ?? Infinity)) { g.set(m, v); from.set(m, n); push([v + h(m), m]); }
       }
     }
@@ -449,7 +450,7 @@ function relayRivers(lines, zones, polyOut) {
   for (const { imp, pts } of lines) {
     // one way-point every few km, so the route has a course to hold to
     const way = [pts[0]];
-    for (let i = 1; i < pts.length; i++) { const l = way[way.length - 1]; if (i === pts.length - 1 || Math.hypot(pts[i][0] - l[0], pts[i][1] - l[1]) >= 0.006) way.push(pts[i]); }
+    for (let i = 1; i < pts.length; i++) { const l = way[way.length - 1]; if (i === pts.length - 1 || Math.hypot(pts[i][0] - l[0], pts[i][1] - l[1]) >= EVERY) way.push(pts[i]); }
     let line = [], nodes = [];
     const flush = () => { if (line.length >= 2) { out.push(line.length, imp); for (const [x, y] of line) out.push(x, y); } line = []; nodes = []; };
     let pn = near(way[0][0], way[0][1]);

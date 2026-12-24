@@ -51,6 +51,8 @@ export class Earth {
   }
   /** Longitude and latitude of a point of the flat map. */
   placeOf(at: readonly [number, number]) { return invEqualEarth(at[0], at[1]); }
+  /** Where a point of the flat map lies on the ball. */
+  up(c: readonly [number, number]): V3 { return onBall(...invEqualEarth(c[0], c[1])); }
   piece(id: number) { return this.byId.get(id); }
   /** The pieces whose middle lies within `reach` ground units of a place, nearest first. */
   near(up: V3, reach: number): { p: Head; d: number }[] { const least = Math.cos(Math.min(3, reach / RADIUS)), out: { p: Head; d: number }[] = []; for (const p of this.pieces) { const c = dot(p.frame.u, up); if (c >= least) out.push({ p, d: Math.acos(Math.min(1, c)) * RADIUS }); } return out.sort((a, b) => a.d - b.d); }

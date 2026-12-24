@@ -182,7 +182,10 @@ export const DEVS: DevSpec[] = [
   B('PWR-06', 'decades',  1500,  0.10,   0.4, { run: { POWER: 15 } }),
   /* -- military sites ----------------------------------------------------------------------------------------------------- */
   B('MIL-03', 'service',   160, -0.03,   0.3, { stock: { RARE: 3 } }),
-  B('MIL-04', 'service',   350, -0.02,   0.2, { stock: { RARE: 2 } }),
+  B('MIL-04', 'service',   150, -0.01,   0.1, { note: 'Air defence, level 1: gun crews. Materials only to build, so a destroyed one can always be rebuilt.' }),
+  B('MIL-09', 'service',    20,  0.00,   0.05, { note: 'Bunkers, level 1: spades and timber.' }),
+  B('MIL-10', 'service',    60, -0.01,   0.1, { note: 'Bunkers, level 2: concrete, and a small crew to look after it.' }),
+  B('MIL-11', 'service',   180, -0.01,   0.15, { note: 'Bunkers, level 3: a town under ground, with its own power and stores.' }),
   B('MIL-07', 'service',   220, -0.01,   0.15, { note: 'The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.' }),
   B('MIL-08', 'service',   600, -0.03,   0.3, { note: 'The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.' }),
   B('MIL-06', 'service',   800,  0.02,   0.3, { run: { METAL: 0.8, POWER: 0.4 }, note: 'Steel, brass and powder go in, and 400 tonnes of shells a turn come out.' }),

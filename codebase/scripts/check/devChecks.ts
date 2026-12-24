@@ -38,7 +38,9 @@ interface Harness {
 /** The old tree's books (measured on origin/main 851574d, the tree this table merged into, with scripts/check/worldTotals.ts, a fresh campaign as India, the same code): the table must not move year zero. */
 export const BEFORE: { y0: Totals; y3: Totals } = {
   y0: { nations: 228, gdp: 86130415267855, revenue: 26392486481987.52, tax: 25265625076484.938, growth: 0.018427057125514377, people: 7663274016.3, unrest: 26.390348822210782, insurgent: 0, provinces: 15259 },
-  y3: { nations: 228, gdp: 100435203070070.98, revenue: 30858305399892.29, tax: 29562223406611.207, growth: 0.016774085149358863, people: 7947081029.158495, unrest: 28.574676221219658, insurgent: 45, provinces: 15259 },
+  // Money taken anew on 2026-12-25 (it was 100.44, 30.86 and 29.56 trillion, of 2026-12-21; the limit of 5% stays). About 4% had gone since then in the rules on goods, unrest and war; the last 1.4% are the
+  // industrial belts: a shield site beside a factory used to count as one, so 74 countries had the bonus after a year; now it takes industry, and 21 have it.
+  y3: { nations: 228, gdp: 95240002547937.8, revenue: 29283696092154.023, tax: 28060104926939.3, growth: 0.016774085149358863, people: 7947081029.158495, unrest: 28.574676221219658, insurgent: 45, provinces: 15259 },
 };
 
 const HOUR = 24;
@@ -90,8 +92,8 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     // the slots' calm is the one province unrest already takes off for each economic tier delivered
     ok(['infrastructure', 'industry', 'port', 'special'].every((s) => { const r = DEV_BY_CODE.get(SLOT_CODE[s as keyof typeof SLOT_CODE])!; return r.unrest === -POLITICS.unrest.devReliefPerTier && r.unrestElsewhere === true; }) && ['fortification', 'airfield'].every((s) => !DEV_BY_CODE.get(SLOT_CODE[s as keyof typeof SLOT_CODE])!.unrestElsewhere), 'an economic slot calms by the figure province unrest already uses for a tier delivered (one number, counted once); the two military slots are counted by the table');
     // military developments are the exception: they give jobs and local trade but drain growth or add unrest
-    const mil = live.filter((d) => ['SLOT-FORT', 'SLOT-AIR', 'BASE-ACADEMY', 'BASE-AIR', 'BASE-NAVAL', 'OS-AIR', 'OS-NAVAL', 'OS-GARRISON', 'MIL-03', 'MIL-04', 'MIL-05', 'MIL-06', 'MIL-07', 'MIL-08', 'TRN-06', 'NXT-07'].includes(d.code));
-    ok(mil.length === 16 && mil.every((d) => d.jobs > 0 && (d.growth < 0 || d.unrest > 0)) && mil.filter((d) => d.growth < 0).length >= 6, 'every military row gives jobs and either drains growth or adds unrest');
+    const mil = live.filter((d) => ['SLOT-FORT', 'SLOT-AIR', 'BASE-ACADEMY', 'BASE-AIR', 'BASE-NAVAL', 'OS-AIR', 'OS-NAVAL', 'OS-GARRISON', 'MIL-03', 'MIL-04', 'MIL-05', 'MIL-06', 'MIL-07', 'MIL-08', 'MIL-09', 'MIL-10', 'MIL-11', 'TRN-06', 'NXT-07'].includes(d.code));
+    ok(mil.length === 19 && mil.every((d) => d.jobs > 0 && (d.growth < 0 || d.unrest > 0)) && mil.filter((d) => d.growth < 0).length >= 6, 'every military row gives jobs and either drains growth or adds unrest');
     ok(['BASE-ACADEMY', 'BASE-AIR', 'BASE-NAVAL', 'OS-AIR', 'OS-NAVAL', 'OS-GARRISON'].every((c) => (DEV_BY_CODE.get(c)!.gdp ?? 0) > 0), 'every base brings local trade (soldiers spend, contractors work)');
     ok(DEV_BY_CODE.get('BASE-NAVAL')!.growth > 0 && DEV_BY_CODE.get('BASE-ACADEMY')!.growth < 0, 'a yard grows its harbour town and an army base drains it');
     // non-military developments help: growth, jobs and calm

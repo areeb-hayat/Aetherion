@@ -2,6 +2,8 @@
  * Crises and stories (docs/SPEC_SHIP.md 9): one chain at a time, set off by the real state of the world. A question of it is asked like any other decision
  * (store/dilemmas); the answer decides the next one, some turns later. How it ended is remembered: by the people, in the chronicle, and in the words of the next one.
  */
+import { WORK } from '@/config/buildingWork';
+import { workingAt } from '@/store/buildingWork';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -65,9 +67,9 @@ export function ripe(id: StoryId, n: string, h: number): Ripe | null {
   const growth = growthRate(n, yearsElapsed(h)) / growthPace(), month = new Date(Date.UTC(2026, 0, 1) + h * 3.6e6).getUTCMonth(), south = city.centroid[1] < 0, cool = Math.abs(latitudeOf(city.id)) > 30, people = (x: string) => getNationStat(x)?.population ?? 0;
   switch (id) {
     case 'drought': { const farm = siteFor(n, 'farm'), dry = own.filter((p) => DRY.has(w.get(p)?.data.terrain ?? '')).length / Math.max(1, own.length), food = row('FOOD'); return farm && (dry > 0.08 || food?.turnsLeft !== null) ? at(0.4 + dry + (food?.short ? 1.5 : food?.turnsLeft !== null ? 0.7 : 0), farm.id) : null; }
-    case 'flood': { const r = riverSite(n); return r ? at(0.6, r.id) : null; }
+    case 'flood': { const r = riverSite(n); return r ? at(0.6 * (workingAt(n, WORK.dam.code).includes(r.id) ? WORK.dam.floods : 1), r.id) : null; }
     case 'strike': return at(0.4 + Math.max(0, 55 - support(n)) / 30 + (growth < 0 ? 0.6 : 0), second());
-    case 'sickness': return at(0.45 + (1 - l.development) * 0.5, second());
+    case 'sickness': { const pid = second(); return at((0.45 + (1 - l.development) * 0.5) * (workingAt(n, WORK.hospital.code).includes(pid) ? WORK.hospital.fever : 1), pid); }
     case 'refugees': { const here = refugeesOf(n).hostedFrom[0], war = near().find((x) => Object.values(d.wars).some((y) => y.attacker === x || y.defender === x)), weak = near().sort((a, b) => coupView(b).pressure - coupView(a).pressure)[0], other = here?.from ?? war ?? (weak && coupView(weak).pressure > 0.2 ? weak : undefined); return other ? at(here || war ? 1.4 : 0.6, edge(n, other) ?? city.id, other) : null; }
     case 'scandal': return at(0.35 + Math.max(0, 55 - support(n)) / 25);
     case 'plot': { const p = coupView(n).pressure; return p > 0.08 ? at(0.3 + p * 4) : null; }

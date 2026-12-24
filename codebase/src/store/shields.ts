@@ -2,8 +2,8 @@
  * ============================================================================
  *  AETHERION — SHIELD SITES  (the air defence, as buildings)
  * ============================================================================
- *  The air-defence batteries were units. They are buildings now: a Shield site (about 30 km) or a Large shield site (about 150 km),
- *  raised on a zone of a province like any other building (store/buildings, config/buildings MIL-07 / MIL-08). The air war
+ *  The air-defence batteries were units. They are a building now, raised level by level (config/levels): guns over their own province, a Shield
+ *  site (about 30 km), a Large shield site (about 150 km). It shares its zone (store/buildings, config/buildings MIL-04 / MIL-07 / MIL-08). The air war
  *  (store/airWar), the land war's reading of the sky (store/landWar) and the arms mix (features/units/ArmsMix) read the sites here.
  *
  *  Each site has its own HEALTH (share of whole, 0..1) and EFFECTIVENESS (what it does today):
@@ -16,7 +16,9 @@
  *  Starting nations still field some old battery units (SAM_SHORT / SAM_LONG): they keep working until they are lost or replaced
  *  (docs/DECISIONS_WHILE_AWAY.md). The air war reads both.
  */
-import { SHIELD } from '@/config/air';
+import { SAM_RANGE_KM, SHIELD } from '@/config/air';
+import { rangeFactor } from '@/config/models';
+import { levelOf } from '@/config/levels';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { RETIRED_SPEC_BY_CODE as SPEC_BY_CODE } from '@/config/unitSpecs';
 import { gameDate } from '@/lib/format';
@@ -25,7 +27,8 @@ import { freshRecord, type Unit } from '@/sim/units';
 import { distanceKm } from '@/sim/movement';
 import { nationLedger } from '@/sim/nationLedger';
 import { isSovereign } from '@/sim/sovereignty';
-import { build, publish, useBuildingStore } from '@/store/buildings';
+import { build, publish, upgrade, useBuildingStore } from '@/store/buildings';
+import { aiBunkers } from '@/store/bunkers';
 import { playerActor } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
@@ -34,7 +37,7 @@ import { getProvince, useWorldStore } from '@/store/worldStore';
 
 const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
-export type ShieldTier = 'small' | 'large';
+export type ShieldTier = 'guns' | 'small' | 'large';
 
 export interface Shield {
   /** The site's id in store/buildings. */
@@ -55,11 +58,13 @@ export interface Shield {
   /** The spec row it takes its figures from (ADA-02 / ADA-03). */
   spec: string;
   type: typeof SHIELD.small.type | typeof SHIELD.large.type;
+  /** What it does against a battery of its kind. */
+  power: number;
 }
 
-const TIERS = [['small', SHIELD.small], ['large', SHIELD.large]] as const;
-export const isShieldCode = (code: string) => code === SHIELD.small.code || code === SHIELD.large.code;
-const tierOfCode = (code: string): ShieldTier | null => (code === SHIELD.small.code ? 'small' : code === SHIELD.large.code ? 'large' : null);
+const TIERS = [['guns', SHIELD.guns], ['small', SHIELD.small], ['large', SHIELD.large]] as const;
+const tierOfCode = (code: string): ShieldTier | null => TIERS.find(([, t]) => t.code === code)?.[0] ?? null;
+export const isShieldCode = (code: string) => tierOfCode(code) !== null;
 
 /** Effectiveness of a site of this health, `hours` after it was last hit (null: never). */
 export function effectivenessOf(health: number, hitAt: number | null, t: number): number {
@@ -84,7 +89,7 @@ export function shields(nation?: string): Shield[] {
   const t = now();
   const s = useBuildingStore.getState();
   const out: Shield[] = [];
-  for (const x of sitesCalled(s.sites, SHIELD.small.code, SHIELD.large.code)) {
+  for (const x of sitesCalled(s.sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code)) {
     const tier = tierOfCode(x.code);
     if (!tier || t < x.doneAt || (nation !== undefined && x.nation !== nation)) continue;
     const rec = s.shieldHp[x.id];
@@ -93,7 +98,7 @@ export function shields(nation?: string): Shield[] {
     const t0 = TIERS.find(([k]) => k === tier)![1];
     out.push({
       id: x.id, pid: x.pid, zone: x.zone, nation: x.nation, tier, name: BUILDING_BY_CODE.get(x.code)?.name ?? t0.name, km: t0.km, health,
-      effectiveness: effectivenessOf(health, rec?.hitAt ?? null, t), hitDaysAgo: rec ? Math.floor((t - rec.hitAt) / DAY) : null, spec: t0.spec, type: t0.type,
+      effectiveness: effectivenessOf(health, rec?.hitAt ?? null, t), hitDaysAgo: rec ? Math.floor((t - rec.hitAt) / DAY) : null, spec: t0.spec, type: t0.type, power: t0.power,
     });
   }
   return out;
@@ -121,11 +126,15 @@ export function coverOf(pid: number, km: number): number[] {
 /** How many other provinces lie inside a radius: how a reach is told to the player. */
 export const provincesReached = (pid: number, km: number): number => coverOf(pid, Math.round(km)).length - 1;
 
+/** A site as the air war sees it; `km` is how far it reaches, which its kind of battery alone does not say. */
+type StandIn = Unit & { km: number };
+/** How far an air-defence battery or site reaches, km; undefined for a unit that is neither. */
+export const samKm = (u: Unit): number | undefined => (u as StandIn).km ?? (SAM_RANGE_KM[u.type] === undefined ? undefined : SAM_RANGE_KM[u.type]! * rangeFactor(u));
 /** The shield as a stand-in battery unit, for the air war to count like any other (`strength` is what it does today). */
-export function shieldUnits(): Unit[] {
+export function shieldUnits(): StandIn[] {
   return workingShields().filter((x) => x.effectiveness > 0).map((x) => ({
-    id: `${SHIELD_ID}${x.id}`, nation: x.nation, type: x.type, model: x.spec, number: 1, location: x.pid, zone: x.zone,
-    strength: x.effectiveness, record: freshRecord(0), awards: [],
+    id: `${SHIELD_ID}${x.id}`, nation: x.nation, type: x.type, model: x.spec, number: 1, location: x.pid, zone: x.zone, km: x.km,
+    strength: x.effectiveness * x.power, record: freshRecord(0), awards: [],
   }));
 }
 export const SHIELD_ID = 'shield:';
@@ -146,7 +155,8 @@ export function shieldBurn(): Map<string, { oil: number; ammo: number; food: num
     const u = SPEC_BY_CODE.get(x.spec)?.upkeep;
     if (!u) continue;
     const row = out.get(x.nation) ?? { oil: 0, ammo: 0, food: 0, metal: 0, rare: 0 };
-    row.oil += u.oil * x.health; row.ammo += u.ammo * x.health; row.food += u.food * x.health; row.metal += u.metal * x.health; row.rare += u.rare * x.health;
+    const k = x.health * x.power;
+    row.oil += u.oil * k; row.ammo += u.ammo * k; row.food += u.food * k; row.metal += u.metal * k; row.rare += u.rare * k;
     out.set(x.nation, row);
   }
   return out;
@@ -207,7 +217,7 @@ export function tickShields(t: number): void {
   }
   if (next) useBuildingStore.setState({ shieldHp: next });
   const month = Math.floor(day / 30);
-  if (month !== lastMonth) { lastMonth = month; aiShields(month); }
+  if (month !== lastMonth) { lastMonth = month; aiShields(); aiBunkers(); }
 }
 /** A new campaign starts its own days. */
 export function resetShields(): void { lastDay = -1; lastMonth = -1; coverCache.clear(); }
@@ -217,23 +227,24 @@ export function resetShields(): void { lastDay = -1; lastMonth = -1; coverCache.
 /** How many sites a nation of this output wants. */
 export const aiWants = (gdp: number): number => Math.min(SHIELD.aiMaxSites, 1 + Math.floor((gdp / 1e12) * SHIELD.aiSitesPerTrillion));
 
-function aiShields(month: number): void {
+/** Once a month: raise one it has, start one it lacks. The rich raise every other one to the long-range level. */
+function aiShields(): void {
   const player = playerActor();
   const world = useWorldStore.getState();
-  const mine = new Map<string, number>();
+  const mine = new Map<string, { id: string; level: number }[]>();
   const stands = new Set<number>();
-  for (const list of Object.values(useBuildingStore.getState().sites)) for (const x of list) if (isShieldCode(x.code)) { mine.set(x.nation, (mine.get(x.nation) ?? 0) + 1); stands.add(x.pid); }
+  for (const x of sitesCalled(useBuildingStore.getState().sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code)) { (mine.get(x.nation) ?? mine.set(x.nation, []).get(x.nation)!).push({ id: x.id, level: levelOf(x.code) }); stands.add(x.pid); }
   for (const n of world.nations.keys()) {
     if (n === player || !isSovereign(n)) continue;
     const gdp = nationLedger(n)?.gdp ?? 0;
-    if (gdp < BUILD_RULES_OF.aiMinGdp || (mine.get(n) ?? 0) >= aiWants(gdp)) continue;
-    // its most populous district that holds none yet; large first when it is rich, and where a large one cannot stand, a small one
+    if (gdp < BUILD_RULES_OF.aiMinGdp) continue;
+    const have = mine.get(n) ?? [];
+    have.some((x, i) => x.level < (gdp >= SHIELD.largeGdp && i % 2 === 0 ? 3 : 2) && upgrade(x.id, n).ok);
+    if (have.length >= aiWants(gdp)) continue;
+    // its most populous district that holds none yet
     const held = [...world.provinces.values()].filter((p) => p.nationId === n && !p.isSea && controllerOf(p.id) === n && !stands.has(p.id)).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
-    const codes = gdp >= SHIELD.largeGdp && (mine.get(n) ?? 0) % 2 === 0 ? [SHIELD.large.code, SHIELD.small.code] : [SHIELD.small.code, SHIELD.large.code];
-    let done = false;
-    for (const p of held.slice(0, 6)) { for (const code of codes) if (build(code, p.id, n).ok) { done = true; break; } if (done) break; }
+    for (const p of held.slice(0, 6)) if (build(SHIELD.guns.code, p.id, n).ok) break;
   }
-  void month;
 }
 
 /** What a site is doing, in plain business words (the zone card). */

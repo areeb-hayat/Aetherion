@@ -79,6 +79,7 @@ import { landWarDay } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
 import { tickBuildings } from '@/store/buildings';
 import { tickShields } from '@/store/shields';
+import '@/store/buildingWork';
 import { tickResearch } from '@/store/research';
 import { tickWarfare } from '@/store/warfare';
 import { useStatsStore } from '@/store/statsStore';

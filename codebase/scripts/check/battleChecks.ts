@@ -79,7 +79,7 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
 
   run('lakes are zones: only what stands in water is built there, and what lies between provinces still goes with the list of neighbours', () => {
     const lakes = [...useWorldStore.getState().provinces.keys()].flatMap((p) => zonesOf(p)).filter(isLake);
-    ok(lakes.length > 300, `${lakes.length} zones are open water`);
+    ok(lakes.length > 150, /* the owner's 55,000 zones of 2026-12-24: half as many, twice as large */ `${lakes.length} zones are open water`);
     const kinds = BUILDINGS.map((b) => b.name), z = lakes[0], can = kinds.filter((k) => !zoneWhyNot(k, z));
     ok(can.length > 0 && can.every((k) => LAKES.builds.includes(k)) && !!zoneWhyNot('Factory', z) && !!zoneWhyNot('Army base', z), `on a lake: ${can.join(', ')}, and nothing else of ${kinds.length} kinds`);
     const adj = readFileSync('public/data/map/adjacency.bin'), edge = readFileSync('public/data/map/terrain_edge.bin'), max = adj.readUInt32LE(0);

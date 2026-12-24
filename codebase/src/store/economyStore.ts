@@ -70,7 +70,7 @@ import {
   buildTimeDays,
   buildBlock,
 } from '@/sim/infrastructure';
-import { effectsOf, outputOf, anyHurt } from '@/sim/buildingChannel';
+import { effectsOf, outputOf, anyHurt, work } from '@/sim/buildingChannel';
 import { occupationMult } from '@/sim/occupationChannel';
 import { controllerOf } from '@/store/unitStore';
 import { raisedUpkeepPerYear, manpowerDrag } from '@/store/recruit';
@@ -496,7 +496,8 @@ export const useEconomyStore = create<EconomyState>()(
           spending: {
             ...base.spending,
             infrastructure: base.spending.infrastructure + extraUpkeep,
-            total: base.spending.total + extraUpkeep,
+            debtInterest: base.spending.debtInterest * work.interest(pid), // a central bank (config/buildingWork)
+            total: base.spending.total + extraUpkeep - base.spending.debtInterest * (1 - work.interest(pid)),
           },
           balance: 0,
         };

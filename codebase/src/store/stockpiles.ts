@@ -19,6 +19,7 @@ import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { shieldBurn } from '@/store/shields';
+import { work } from '@/sim/buildingChannel';
 import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
@@ -374,7 +375,7 @@ export function stockView(nation: string): StockRow[] {
       listed: listedNow(nation, id),
       turnsLeft: net < -1e-3 * Math.max(1, used) && stock > 0 ? Math.ceil(stock / -net) : null,
       short: fill < STOCK_RULES.shortBelow || (stock <= 0 && net < -(1 - STOCK_RULES.shortBelow) * Math.max(1, used)),
-      cap: f ? capOf(f, k) : 0,
+      cap: f ? capOf(f, k) + work.room(nation, id) : 0,
     };
   });
 }
@@ -456,7 +457,7 @@ export function spendBag(nation: string, bag: Bag): void {
   const held = useStockpiles.getState().stock[nation];
   const cur: Depot = {};
   // a depot that has never been written keeps its ammunition as the flows give it (ammunition arrives as a nation's factories open; frozen at the first spend it would stay what it was that day)
-  for (const id of STOCK_IDS) if (held || id !== 'AMMO' || bag[id]) cur[id] = stockOf(nation, id);
+  for (const id of STOCK_IDS) if (held?.[id] !== undefined || id !== 'AMMO' || bag[id]) cur[id] = stockOf(nation, id);
   for (const id of STOCK_IDS) if (bag[id]) cur[id] = Math.max(0, cur[id]! - bag[id]!);
   useStockpiles.setState((s) => ({ stock: { ...s.stock, [nation]: cur } }));
 }
