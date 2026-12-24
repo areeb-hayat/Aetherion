@@ -59,10 +59,11 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
       const z = cityZone(pid);
       if (!z || z.g.includes('coast') !== !!o.coast || (o.coast && portCell(pid) === null)) return false;
       const own = z.nb.filter((n) => zoneProvince(n) === pid).length;
-      return own >= (o.coast ? 2 : 3) && (o.coast || z.nb.every((n) => zoneProvince(n) === pid || world.get(zoneProvince(n))?.nationId === a));
+      return own >= 2 && (o.coast || outside(pid) <= 1); // spare brigades patrol the road from the next province
     };
+    const outside = (pid: number) => new Set(cityZone(pid)!.nb.map(zoneProvince).filter((q) => q !== pid && world.get(q)?.nationId !== a)).size;
     const border = (pid: number) => [...neighbours(pid)].some((q) => world.get(q)?.nationId === a);
-    const pid = provincesOf(d).filter(fits).sort((x, y) => Number(border(y)) - Number(border(x)) || x - y)[0];
+    const pid = provincesOf(d).filter(fits).sort((x, y) => outside(x) - outside(y) || Number(border(y)) - Number(border(x)) || x - y)[0];
     const z = cityZone(pid)!;
     const free = z.nb.filter((n) => zoneProvince(n) === pid);
     const brig = (n: string) => U().units.filter((u) => u.nation === n && domainOfType(u.type) === 'land').sort((x, y) => (x.id < y.id ? -1 : 1));

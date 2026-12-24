@@ -86,7 +86,7 @@ function fit(kind: CovertOp, them: string, reach: number, now: number, facts: ()
 /** What `actor` believes `them` would see of this operation: the truth, as
  *  well as `actor` can see `them`. A service that is blind to its target is
  *  blind to how well it is watched. */
-function estimatedSight(actor: string, them: string, kind: CovertOp, years: number, ties: Ties): number {
+export function estimatedSight(actor: string, them: string, kind: CovertOp, years: number, ties: Ties): number {
   const truth = sightFor(actor, them, kind, years, ties);
   return truth * coverage(actor, them, COVERT[kind].caughtBy, years, ties);
 }

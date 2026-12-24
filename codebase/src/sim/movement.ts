@@ -17,7 +17,6 @@ import {
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { MAP } from '@/config/gameConfig';
 import { hopCost, seasonOf } from '@/sim/zoneMove';
-import { zoneCountFor } from '@/config/zones';
 import { specOf } from '@/config/unitSpecs';
 import { groundOf } from '@/sim/terrain';
 
@@ -91,10 +90,13 @@ export function speedInto(type: UnitType, from: number, to: number, built?: Buil
   return base * m * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
 }
 
-/** Zones between two neighbouring provinces' centres (supply and reach are counted in zones). */
+/** Supply stages between two neighbouring provinces' centres (supply and reach are counted in stages). */
 export const zonesBetween = (a: number, b: number): number => distanceKm(a, b) / ((zoneWidth(a) + zoneWidth(b)) / 2);
 
-/** The width of one zone of a province, km: a province is cut into zoneCountFor(area) zones of about equal size (spec 16). */
+/** Stages of supply across a province, by its size in km2. (Until 2026-12-25 this was the number of its building zones; those are fewer and larger now, and how far a lorry gets did not change with them.) */
+const STAGES: readonly (readonly [number, number])[] = [[500, 3], [2000, 4], [10000, 6], [50000, 8]];
+const stagesIn = (km2: number): number => STAGES.find(([most]) => km2 < most)?.[1] ?? Math.min(12, 10 + Math.floor((km2 - 50000) / 100000));
+/** The length of one stage in a province, km (spec 16). */
 const widths = new Map<number, number>();
 let widthsFor: unknown = null;
 const zoneWidth = (pid: number): number => {
@@ -106,7 +108,7 @@ const zoneWidth = (pid: number): number => {
 };
 const widthOf = (pid: number): number => {
   const a = (useWorldStore.getState().provinces.get(pid)?.data.area ?? 0) * KM_PER_UNIT * KM_PER_UNIT;
-  return a > 0 ? Math.sqrt(a / zoneCountFor(a)) : 40;
+  return a > 0 ? Math.sqrt(a / stagesIn(a)) : 40;
 };
 
 /** What the season does to a leg into `to` at `gameHours`: mud in spring and autumn, snow in winter, heat on the desert (config/combatDictionary SEASON_MOVE) over the same ground in summer. Applied where a leg starts, so a leg is the same hours however many times it is asked about. */

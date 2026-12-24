@@ -4,6 +4,7 @@
  * cyber attacks and civilian harm. The player and the AI go through the same
  * functions. Persisted ('aetherion-warfare').
  */
+import { work } from '@/sim/buildingChannel';
 import { skyClosed } from '@/store/tradeState';
 import { hosts } from '@/sim/leaseChannel';
 import { givesPassage } from '@/config/diplomacy';
@@ -193,8 +194,9 @@ export function overflightBlocker(nation: string, from: number, to: number): str
 
 /* -- electronic warfare ----------------------------------------------------- */
 
-/** A working support brigade of `nation`'s side with this role near `pid`. */
+/** A working support brigade of `nation`'s side with this role near `pid`, or a radar station. */
 export const nearSupport = (units: readonly Unit[], nation: string, pid: number, role: 'jam' | 'radar'): boolean =>
+  (role === 'radar' && work.warned(nation, pid)) ||
   units.some((u) => u.nation === nation && u.type === 'SUPPORT' && u.strength > 0 && isActive(u) && supportRole(u) === role && distanceKm(u.location, pid) <= EW.km);
 
 /** What `side`'s package meets from `defender`'s air defence around `pid`, as

@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-77 developments, one row each: 65 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+80 developments, one row each: 68 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -50,9 +50,12 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | PWR-05 | Dam | Power | $5bn | 1.5% | 103 | 2,000 | 450 | +0.15 | +0.8 | 6y → 40% | – | 1.5% | – | 200 materials, 12 STEEL | – | service | never | 1,000,000 | 1 | only hills, highlands, mountains, alpine peaks, forest, taiga; navigable river | living +0.3, power +0.8 GW, defence -10% |
 | PWR-06 | Refinery | Power | $6bn | 4% | 63 | 3,927 | 1,500 | +0.1 | +0.4 | none | – | 10% | 4% | 240 materials | 15 gas+coal | decades | 25.0 | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +12, power -0.15 GW |
 | MIL-03 | Missile silo | Military | $500M | 5% | 31 | 667 | 160 | -0.03 | +0.3 | none | – | – | – | 20 materials, 3 rare, 6 STEEL | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove, rainforest | security +0.2, defence +5% |
-| MIL-04 | Air defence site | Military | $800M | 5% | 16 | 2,133 | 350 | -0.02 | +0.2 | none | – | – | – | 32 materials, 2 rare, 3 STEEL | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | power -0.02 GW, defence +8% |
-| MIL-07 | Shield site | Military | $400M | 7% | 8 | 2,057 | 220 | -0.01 | +0.15 | none | – | – | – | 16 materials | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove | power -0.01 GW, defence +4% |
-| MIL-08 | Large shield site | Military | $1.6bn | 9% | 16 | 4,267 | 600 | -0.03 | +0.3 | none | – | – | – | 64 materials, 5 STEEL | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove | power -0.04 GW, defence +6% |
+| MIL-04 | Air defence site | Military | $150M | 5% | 4 | 1,543 | 150 | -0.01 | +0.1 | none | – | – | – | 6 materials | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | defence +2% |
+| MIL-09 | Trenches | Military | $40M | 3% | 2 | 823 | 20 | – | +0.05 | none | – | – | – | 2 materials | – | service | never | 1,000,000 | 4 | not wetland, swamp, mangrove | defence +2% |
+| MIL-10 | Bunkers | Military | $250M | 3% | 7 | 1,607 | 60 | -0.01 | +0.1 | none | – | – | – | 10 materials, 2 STEEL | – | service | never | 1,000,000 | 4 | not wetland, swamp, mangrove | defence +5% |
+| MIL-11 | Deep bunkers | Military | $1bn | 3% | 13 | 3,214 | 180 | -0.01 | +0.15 | none | – | – | – | 40 materials, 6 STEEL | – | service | never | 1,000,000 | 4 | not wetland, swamp, mangrove | power -0.01 GW, defence +10% |
+| MIL-07 | Shield site | Military | $400M | 7% | 8 | 2,057 | 220 | -0.01 | +0.15 | none | – | – | – | 16 materials | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | power -0.01 GW, defence +4% |
+| MIL-08 | Large shield site | Military | $1.6bn | 9% | 16 | 4,267 | 600 | -0.03 | +0.3 | none | – | – | – | 64 materials, 5 STEEL | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove | power -0.04 GW, defence +6% |
 | MIL-06 | Ammunition factory | Military | $600M | 4% | 4 | 7,714 | 800 | +0.02 | +0.3 | none | – | – | – | 24 materials, 3 STEEL | 0.8 materials, 0.4 gas+coal | service | never | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | power -0.03 GW |
 | MIL-05 | Radar station | Military | $300M | 4% | 12 | 1,080 | 100 | – | +0.1 | none | – | – | – | 12 materials | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove | security +0.3, power -0.01 GW |
 | IND-01 | Steelworks | Industry | $1.4bn | 4% | 18 | 3,360 | 3,200 | +0.05 | +0.4 | none | – | 2% | 2% | 56 materials | 1.6 materials, 0.8 gas+coal | decades | 27.1 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +9, power -0.12 GW |
@@ -105,6 +108,10 @@ Notes on the rows:
 - **Coal power station** (PWR-01): Burns about 40,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt.
 - **Nuclear power station** (PWR-02): The first fuel load is bought with the plant; refuelling is not counted.
 - **Dam** (PWR-05): A valley is flooded and its people moved: the anger is real and wears off in about six years.
+- **Air defence site** (MIL-04): Air defence, level 1: gun crews. Materials only to build, so a destroyed one can always be rebuilt.
+- **Trenches** (MIL-09): Bunkers, level 1: spades and timber.
+- **Bunkers** (MIL-10): Bunkers, level 2: concrete, and a small crew to look after it.
+- **Deep bunkers** (MIL-11): Bunkers, level 3: a town under ground, with its own power and stores.
 - **Shield site** (MIL-07): The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.
 - **Large shield site** (MIL-08): The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.
 - **Ammunition factory** (MIL-06): Steel, brass and powder go in, and 400 tonnes of shells a turn come out.
@@ -199,7 +206,10 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Dam**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.8 points. The anger fades to 40% over 6 years. Quickens the province's growth by 0.2 points a year, for 8 years.
 - **Refinery**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 15.0K t of gas and coal a turn.
 - **Missile silo**: Gives work to about 160 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
-- **Air defence site**: Gives work to about 350 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
+- **Air defence site**: Gives work to about 150 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Slows the province's growth by 0 points a year, for 8 years.
+- **Trenches**: Gives work to about 20 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points.
+- **Bunkers**: Gives work to about 60 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Slows the province's growth by 0 points a year, for 8 years.
+- **Deep bunkers**: Gives work to about 180 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Shield site**: Gives work to about 220 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Large shield site**: Gives work to about 600 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Ammunition factory**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 800 t of materials and 400 t of gas and coal a turn.

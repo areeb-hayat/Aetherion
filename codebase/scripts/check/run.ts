@@ -44,7 +44,12 @@ import { useUnitStore, controllerOf as controllerOfFn, mapSides as mapSidesFn, m
 import { BUILDING_BY_CODE as BUILDING_BY_CODE_CHECK } from '@/config/buildings';
 import { RETIRED_SPEC_BY_CODE as RETIRED_SPEC_BY_CODE_CK } from '@/config/unitSpecs';
 import { SHIELD as SHIELD_CHECK, SAM_RANGE_KM as SAM_RANGE_KM_CHECK } from '@/config/air';
-import { shields as shieldsFn, shieldOnZone as shieldOnZoneFn, shieldBurn as shieldBurnFn, coverOf as coverOfFn, hitShield as hitShieldFn, conditionWords as conditionWordsFn, aiWants as aiWantsFn } from '@/store/shields';
+import { estimatedSight as estimatedSightCK } from '@/sim/aiCovert';
+import { blownWithinRun as blownWithinRunCK, sightFor as sightForCK } from '@/sim/covert';
+import { levelOf as levelOfCK, nextOf as nextOfCK } from '@/config/levels';
+import { upgrade as upgradeCK } from '@/store/buildings';
+import { levelChecks } from './levelChecks';
+import { isShieldCode as isShieldCK, shieldUnits as shieldUnitsCK, shields as shieldsFn, shieldOnZone as shieldOnZoneFn, shieldBurn as shieldBurnFn, coverOf as coverOfFn, hitShield as hitShieldFn, conditionWords as conditionWordsFn, aiWants as aiWantsFn } from '@/store/shields';
 import { buildingUpkeepOf as buildingUpkeepOfFn } from '@/store/buildings';
 import { buildingDays as buildingDaysFn } from '@/sim/buildings';
 import { useAssaults as useAssaultsFn, assaultPlan as assaultPlanFn, launchAssault as launchAssaultFn, tickAssaults as tickAssaultsFn } from '@/store/assault';
@@ -272,9 +277,9 @@ import { pillage as pillageFn, outputOf as bOutputOfFn } from '@/sim/buildingCha
 import { researchSelfCheck, techTree as techTreeFn, researchRate as researchRateFn, startResearch as startResearchFn, tickResearch as tickResearchFn, knows as knowsFn, useResearchStore } from '@/store/research';
 import { canalLift as canalLiftFn, linkSupplyCost as linkSupplyCostFn } from '@/sim/roads';
 import { setCities, cityPeople, setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zoneByIdFn, allZones as allZonesFn, ringsOfZone as ringsOfZoneFn, gate as gateFn, linkZones as linkZonesFn, zonesSelfCheck } from '@/sim/zones';
-import { zoneCountFor as zoneCountForFn } from '@/config/zones';
+import { zoneCountFor as zoneCountForFn, townsFor as townsForFn, TOWN as TOWN_FN } from '@/config/zones';
 import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
-import { useBuildingStore, slotLayout as slotLayoutFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
+import { useBuildingStore, slotLayout as slotLayoutFn, townRoom as townRoomFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
 import { reachesAt as reachesAtFn } from '@/sim/reaches';
 import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, useRiverPorts } from '@/store/riverPorts';
 import { freeZone as freeZoneFn, yearlyGain as yearlyGainFn } from '@/store/buildings';
@@ -2012,9 +2017,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const view = (o: Operation) => intelCoverage(o.actor, o.target, COVERT[o.kind].caughtBy, 0, ties);
     const blind = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) < 0.4);
     const sighted = ops.filter((o) => o.kind !== 'DISINFORMATION' && view(o) >= 0.4);
-    // A rate over a handful of operations says nothing: compared only with 20 or more on each side.
-    ok(blind.length > 0 && (sighted.length < 20 || rate(blind) > rate(sighted)),
-      `the blind are caught more than the sighted (${pct(rate(blind), 0)} of ${blind.length} vs ${pct(rate(sighted), 0)} of ${sighted.length})`);
+    // The plain share caught says nothing about judgement: the blind mostly work against states that watch badly themselves (over six worlds, 2026-12-25: 39% of 123 blind
+    // caught, 61% of 114 sighted; this used to be compared in one world and passed by luck). So: where the target WOULD catch them, who goes in all the same?
+    const walksIn = { blind: [0, 0], sighted: [0, 0] }, states = [...new Set(ops.flatMap((o) => [o.actor, o.target]))];
+    for (const a of states) for (const b of states) if (a !== b) for (const kind of new Set(ops.map((o) => o.kind))) {
+      if (kind === 'DISINFORMATION' || !blownWithinRunCK(kind, sightForCK(a, b, kind, 0, ties))) continue;
+      const w = walksIn[intelCoverage(a, b, COVERT[kind].caughtBy, 0, ties) < 0.4 ? 'blind' : 'sighted']; w[1]++; if (!blownWithinRunCK(kind, estimatedSightCK(a, b, kind, 0, ties))) w[0]++;
+    }
+    const share = (w: number[]) => w[0] / Math.max(1, w[1]);
+    ok(walksIn.blind[1] >= 100 && walksIn.sighted[1] >= 100 && share(walksIn.blind) > share(walksIn.sighted) + 0.1 && rate([...blind, ...sighted]) > 0.1,
+      `against a target that would catch them, ${pct(share(walksIn.blind), 0)} of the blind think it safe (of ${walksIn.blind[1]} cases), ${pct(share(walksIn.sighted), 0)} of the sighted (of ${walksIn.sighted[1]}); caught in this world: ${pct(rate(blind), 0)} and ${pct(rate(sighted), 0)}`);
   });
 
   /* -- 5n. Coup detection (GDD 26.6) — "never too late" ------------------- */
@@ -3816,7 +3828,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!!mountain && !!plain, 'the world has mountains and grassland');
     if (mountain && plain) {
       ok(!!groundWhyNotFn('Airfield', mountain) && groundWhyNotFn('Airfield', plain) === null, 'no air base on mountains, one on grassland');
-      ok(/mountains/i.test(groundWhyNotFn('Hospital', mountain) ?? ''), 'the reason names the ground');
+      ok(/mountains/i.test(groundWhyNotFn('Steelworks', mountain) ?? ''), 'the reason names the ground');
+      ok(groundWhyNotFn('Hospital', mountain) === null, 'but a hospital stands in the town, wherever the town is');
       ok(buildBlockFn(mountain, 'airfield', 0) !== null && buildBlockFn(plain, 'airfield', 0) === null, 'the airfield slot reads the same rule (canBuild)');
       ok(!canBuildFn(mountain, 'airfield', 0), 'canBuild refuses an airfield on mountains');
       ok(groundWhyNotFn('Tunnel', plain) !== null && /only on/.test(groundWhyNotFn('Tunnel', plain) ?? ''), 'a tunnel only goes through high ground');
@@ -3824,7 +3837,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('IND');
     useSimStore.setState({ treasury: 1e13 });
     const mine = land.filter((p) => p.nationId === 'IND' && controllerOfFn(p.id) === 'IND');
-    const site = mine.filter((p) => groundWhyNotFn('Hospital', p) === null).sort((x, y) => y.data.population - x.data.population)[0];
+    const site = mine.filter((p) => groundWhyNotFn('Hospital', p) === null && groundWhyNotFn('Fusion power station', p) === null).sort((x, y) => y.data.population - x.data.population)[0];
     ok(!!site, 'India has ground that takes a hospital');
     // Whole spans at once (these systems read the clock, not the day loop): a year of aiTick would take a minute.
     const advance = (n: number) => {
@@ -3840,7 +3853,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!lock.ok && /research/i.test(lock.reason ?? ''), `a fusion plant waits on research (${lock.reason})`);
     ok(!buildFn('XXX-99', site.id).ok, 'unknown code refused');
     const opts = buildOptionsFn(site.id);
-    ok(opts.length === BUILDINGS_CFG.length && opts.some((o) => o.ok) && opts.some((o) => !o.ok && !!o.reason), 'the build menu says what can be built and why not');
+    ok(opts.length === BUILDINGS_CFG.filter((b) => levelOfCK(b.code) < 2).length && opts.some((o) => o.ok) && opts.some((o) => !o.ok && !!o.reason), 'the build menu says what can be built and why not');
     // Build a hospital.
     const t0 = useSimStore.getState().treasury;
     const b = buildFn('CIV-01', site.id);
@@ -3953,19 +3966,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const land = [...world.provinces.values()].filter((p) => !p.isSea);
     // The bake
     every(land, 'every land province has zones, ids province*16+k', (p) => zonesOfFn(p.id).length >= 1 && zonesOfFn(p.id).every((z) => z.id === p.id * 16 + z.k && z.p === p.id), (p) => p.name);
-    // a city has a zone of its own on top of the building zones
-    const built = (pid: number) => zonesOfFn(pid).filter((z) => !z.g.includes('urban'));
-    every(land, 'zones never outnumber the table (12 at most), and big provinces have several', (p) => built(p.id).length <= 12 && (p.data.area * 6371 * 6371 < 2000 || zonesOfFn(p.id).length >= 3), (p) => `${p.name} ${zonesOfFn(p.id).length}`);
-    const tableOk = land.filter((p) => { const n = built(p.id).length; return p.data.area > 1e-6 && n === zoneCountForFn(p.data.area * 6371 * 6371); }).length;
+    // the owner's choice of 2026-12-24: about 55,000 in the world, by size, by people and by deposits; towns are counted among them
+    const kindsOf = (p: (typeof land)[number]) => Object.values(p.data.resources ?? {}).filter((v) => v > 0).length, townsOf = (pid: number) => zonesOfFn(pid).filter((z) => z.g.includes('urban')).length;
+    every(land, 'zones never outnumber the table (9 at most), and big provinces have several', (p) => zonesOfFn(p.id).length <= 9 && (p.data.area * 6371 * 6371 < 2000 || zonesOfFn(p.id).length >= 2), (p) => `${p.name} ${zonesOfFn(p.id).length}`);
+    const tableOk = land.filter((p) => p.data.area > 1e-6 && zonesOfFn(p.id).length === zoneCountForFn(p.data.area * 6371 * 6371, p.data.population, kindsOf(p))).length;
     ok(tableOk > land.length * 0.8, `most provinces have exactly the table's zone count (${tableOk} of ${land.length})`);
-    ok(zoneCountForFn(100) === 3 && zoneCountForFn(1000) === 4 && zoneCountForFn(5000) === 6 && zoneCountForFn(30000) === 8 && zoneCountForFn(60000) === 10 && zoneCountForFn(1e7) === 12, 'the zone count table');
+    ok(zoneCountForFn(100) === 2 && zoneCountForFn(100, 100_000) === 3 && zoneCountForFn(1500) === 3 && zoneCountForFn(6000) === 4 && zoneCountForFn(20000) === 5 && zoneCountForFn(60000) === 6 && zoneCountForFn(1e7) === 7 && zoneCountForFn(1e7, 5e6) === 9
+      && zoneCountForFn(100, 5e6) === 4 && zoneCountForFn(100, 0, 4) === 5 && zoneCountForFn(100, 0, 20) === 9, 'the zone count table: by size, by people, and never fewer than a zone for each deposit and one to spare');
+    const total = [...allZonesFn()].length;
+    ok(Math.abs(total - 55_000) < 2000, `about 55,000 zones in the world (${total})`);
+    const bare = land.filter((p) => !townsOf(p.id)).length;
+    ok(bare < 40, `every province has a town but a few specks of land (${bare})`);
+    every(land, 'and no more towns than its zones carry', (p) => townsOf(p.id) <= Math.max(2, townsForFn(zonesOfFn(p.id).length, 0)), (p) => `${p.name} ${townsOf(p.id)} of ${zonesOfFn(p.id).length}`);
     // (Province data.area is stale on split provinces after the 2026-12-16 rebuild, so the world total is checked, not each province.)
     const worldKm2 = land.reduce((t, p) => t + p.data.area * 6371 * 6371, 0), zoneKm2 = [...allZonesFn()].reduce((t, z) => t + z.a, 0);
     ok(Math.abs(zoneKm2 - worldKm2) / worldKm2 < 0.12, `zone areas add up to the world's land (${(zoneKm2 / 1e6).toFixed(1)}M vs ${(worldKm2 / 1e6).toFixed(1)}M km2)`);
     const all = [...allZonesFn()];
     every(all, 'every zone has a centre, a radius, a real terrain and valid tags', (z) => z.r > 0 && Number.isFinite(z.c[0]) && (TERRAINS_ART as readonly string[]).includes(z.t) && z.g.every((g) => ['coast', 'river', 'lake', 'water', 'frontier', 'urban'].includes(g)), (z) => String(z.id));
     const urban = all.filter((z) => z.g.includes('urban'));
-    ok(urban.length > 6000 && urban.every((z) => !!z.n && !!zoneWhyNotFn('Barracks', z)), `every city has its own named zone that nothing else is built on (${urban.length})`);
+    ok(urban.length > 6000 && urban.every((z) => !!z.n && !!zoneWhyNotFn('Barracks', z) && !!zoneWhyNotFn('Industry', z) && !zoneWhyNotFn('Hospital', z) && !zoneWhyNotFn('Rail hub', z)), `every city has its own named zone, and only what belongs in a town is built in it (${urban.length})`);
     every(all, 'neighbours exist and are mutual', (z) => z.nb.every((n) => zoneByIdFn(n)?.nb.includes(z.id)), (z) => String(z.id));
     ok(all.some((z) => z.g.includes('coast')) && all.some((z) => z.g.includes('river')) && all.some((z) => z.g.includes('lake')) && all.some((z) => z.g.includes('frontier')), 'coast, river, lake and frontier zones all exist');
     const mixed = land.filter((p) => new Set(zonesOfFn(p.id).map((z) => z.t)).size >= 2).length;
@@ -3973,15 +3992,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const rings = all.slice(0, 2000).every((z) => ringsOfZoneFn(z).length === z.pr.length && ringsOfZoneFn(z).every((r, i) => r.length === 2 * z.pr[i]));
     ok(rings, 'the polygon file matches the zones');
     // Rules ask the zone: a mountain province with a plain zone can hold an airfield
-    const mixedMtn = land.find((p) => { const zs = zonesOfFn(p.id); return p.data.terrain === 'MOUNTAINS' && zs.some((z) => !zoneWhyNotFn('Airfield', z)) && zs.some((z) => !!zoneWhyNotFn('Airfield', z)); });
+    const mixedMtn = land.find((p) => { const zs = zonesOfFn(p.id); return p.data.terrain === 'MOUNTAINS' && zs.some((z) => !zoneWhyNotFn('Airfield', z)) && zs.some((z) => !z.g.includes('urban') && !!zoneWhyNotFn('Airfield', z)); });
     ok(!!mixedMtn, 'a mountain province has both airfield-fit and unfit zones');
     if (mixedMtn) {
       const good = zonesOfFn(mixedMtn.id).find((z) => !zoneWhyNotFn('Airfield', z))!;
-      const bad = zonesOfFn(mixedMtn.id).find((z) => !!zoneWhyNotFn('Airfield', z))!;
+      const bad = zonesOfFn(mixedMtn.id).find((z) => !z.g.includes('urban') && !!zoneWhyNotFn('Airfield', z))!;
       ok(canBuildFn(mixedMtn, 'airfield', 0), 'so the province can build one');
       ok(/cannot be built/.test(zoneWhyNotFn('Airfield', bad) ?? '') && !zoneWhyNotFn('Airfield', good), 'the unfit zone says why');
     }
-    const coastZone = all.find((z) => z.g.includes('coast'))!; const dry = all.find((z) => !z.g.includes('coast') && !z.g.includes('river') && !z.g.includes('lake'))!;
+    const coastZone = all.find((z) => z.g.includes('coast') && !z.g.includes('urban') && z.t !== 'POLAR')!; const dry = all.find((z) => !z.g.includes('urban') && !z.g.includes('coast') && !z.g.includes('river') && !z.g.includes('lake'))!;
     ok(!zoneWhyNotFn('Port', coastZone) || /ground|built/.test(zoneWhyNotFn('Port', coastZone) ?? ''), 'a port can stand on a coast zone');
     ok(/coast/.test(zoneWhyNotFn('Port', dry) ?? ''), 'but not inland');
     ok(/river/.test(zoneWhyNotFn('River port', dry) ?? ''), 'a river port needs a river zone');
@@ -4007,20 +4026,25 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useSimStore.setState({ treasury: 1e13 });
     const mine = land.filter((p) => p.nationId === 'IND' && controllerOfFn(p.id) === 'IND' && zonesOfFn(p.id).length >= 4);
     const site = mine.sort((x, y) => y.data.population - x.data.population)[0];
-    const first = buildFn('LIF-02', site.id);
+    const first = buildFn('SOC-01', site.id);
     ok(first.ok && first.zone !== undefined && zoneByIdFn(first.zone)!.p === site.id, 'a building is given a zone of its province');
     const used = new Set<number>([first.zone!]);
-    for (let i = 0; i < 12; i++) { const r = buildFn('LIF-02', site.id); if (!r.ok) break; ok(!used.has(r.zone!), 'each building has a zone of its own'); used.add(r.zone!); }
+    for (let i = 0; i < 12; i++) { const r = buildFn('SOC-01', site.id); if (!r.ok) break; ok(!used.has(r.zone!), 'each building has a zone of its own'); used.add(r.zone!); }
+    // what belongs in a town stands in the town, several together, and costs the province no zone
+    const market = buildFn('LIF-02', site.id), school = buildFn('LIF-01', site.id), inTown = zoneByIdFn(market.zone ?? -1);
+    ok(market.ok && school.ok && !!inTown?.g.includes('urban') && !!zoneByIdFn(school.zone ?? -1)?.g.includes('urban'), `a market and a school stand in the town (${market.reason ?? ''} ${school.reason ?? ''})`);
+    ok(townRoomFn(site.id, inTown!.id)! < TOWN_FN.room && townRoomFn(site.id, first.zone!) === null, 'and the town says how much room is left');
     const opts = buildOptionsFn(site.id);
     ok(used.size <= zonesOfFn(site.id).length, 'never more buildings than zones');
-    const lay = slotLayoutFn(site.id);
-    ok(new Set([...used, ...Object.values(lay)]).size === used.size + Object.keys(lay).length, 'no zone holds two developments');
+    const perZone = (pid: number) => { const n = new Map<number, number>(); for (const d of developmentsAtFn(pid)) if (d.zone !== null) n.set(d.zone, (n.get(d.zone) ?? 0) + 1); return [...n]; };
+    ok(perZone(site.id).every(([z, n]) => n <= (zoneByIdFn(z)!.g.includes('urban') ? TOWN_FN.room : 1)), 'no open zone holds two developments, and no town more than it has room for');
     // Fill the province: nothing more can be built, and it says why
     for (const o of opts) if (o.ok) for (let i = 0; i < 6; i++) if (!buildFn(o.code, site.id).ok) break;
+    ok(perZone(site.id).every(([z, n]) => n <= (zoneByIdFn(z)!.g.includes('urban') ? TOWN_FN.room : 1)), 'and still so when everything that can be built is built');
     const left = buildOptionsFn(site.id).filter((o) => o.ok);
     const g = growthOfFn(site.id);
     ok(g.zones.length === zonesOfFn(site.id).length && g.zones.reduce((a, z) => a + z.people, 0) > 0, 'growth: people are spread over the zones');
-    if (g.full) ok(left.length === 0 && buildOptionsFn(site.id).every((o) => !o.ok), 'a full district offers nothing');
+    if (g.full) ok(left.every((o) => TOWN_FN.kinds.includes(o.name)), `a full district offers nothing outside its towns (${left.map((o) => o.name).join()})`);
     const town = zonesOfFn(site.id).filter((z) => cityPeople(z) > 0);
     ok(town.every((z) => g.zones.find((q) => q.zone === z.id)!.people >= Math.min(cityPeople(z), 1) && g.zones.find((q) => q.zone === z.id)!.people <= cityPeople(z)), `city people are counted on the urban zone (${town.length} in this district)`);
     const rural = g.zones.filter((q) => cityPeople(zoneByIdFn(q.zone)!) === 0);
@@ -4890,11 +4914,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     /* -- the rows: tiers, radius, health, money, stock -------------------------------------- */
     const sm = BUILDING_BY_CODE_CHECK.get(SHIELD_CHECK.small.code)!, lg = BUILDING_BY_CODE_CHECK.get(SHIELD_CHECK.large.code)!;
-    ok(!!sm && !!lg && sm.name === 'Shield site' && lg.name === 'Large shield site' && sm.group === 'Military', 'two shield sites are in the build list under Military: a small one and a large one');
+    const gu = BUILDING_BY_CODE_CHECK.get(SHIELD_CHECK.guns.code)!;
+    /** The same site at a higher level, without the wait. */
+    const lift = (id: string, code: string) => useBuildingStore.setState((s) => ({ sites: Object.fromEntries(Object.entries(s.sites).map(([k, l]) => [k, l.map((x) => (x.id === id ? { ...x, code } : x))])) }));
+    // the owner's change of 2026-12-24: one development with three levels, not three developments
+    ok(!!gu && !!sm && !!lg && nextOfCK(gu.code) === sm.code && nextOfCK(sm.code) === lg.code && nextOfCK(lg.code) === undefined && gu.group === 'Military', 'air defence is one development with three levels: guns, a shield site, a large shield site');
     ok(SHIELD_CHECK.small.km === 30 && SHIELD_CHECK.large.km === 150 && SAM_RANGE_KM_CHECK.SAM_SHORT === 30 && SAM_RANGE_KM_CHECK.SAM_LONG === 150, 'their radii are about 30 km and about 150 km, the same as the old batteries reached');
     const spS = RETIRED_SPEC_BY_CODE_CK.get(SHIELD_CHECK.small.spec)!, spL = RETIRED_SPEC_BY_CODE_CK.get(SHIELD_CHECK.large.spec)!;
     ok(Math.abs(sm.upkeep - spS.upkeep.money) < 1e-9 && Math.abs(lg.upkeep - spL.upkeep.money) < 1e-9, `each site pays the money upkeep of its spec row (${(sm.upkeep * 100).toFixed(0)}% and ${(lg.upkeep * 100).toFixed(0)}% of its price a year)`);
-    ok(spS.hp > 0 && spL.hp > 0 && spL.upkeep.metal >= 0 && lg.cost > sm.cost, 'the large site has its own health and costs more than the small one');
+    ok(spS.hp > 0 && spL.hp > 0 && spL.upkeep.metal >= 0 && lg.cost > sm.cost && sm.cost > gu.cost, 'the large site has its own health, and each level costs more than the one below');
     ok(AIR_WAR_CK.shotChance.CRUISE[SHIELD_CHECK.small.type] > 0 && (AIR_WAR_CK.shotChance.BALLISTIC[SHIELD_CHECK.small.type] ?? 0) === 0 && AIR_WAR_CK.shotChance.BALLISTIC[SHIELD_CHECK.large.type] > 0 && AIR_WAR_CK.shotChance.BALLISTIC[SHIELD_CHECK.large.type] < AIR_WAR_CK.shotChance.CRUISE[SHIELD_CHECK.large.type], 'interception effectiveness is still config/air: the small shield stops cruise missiles only, the large one ballistic missiles badly');
 
     /* -- built like any other building: a zone, a site under construction, then finished -------- */
@@ -4904,18 +4932,26 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const legacy = units().filter((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_SHORT')).length;
     ok(legacy > 0, `the starting nations keep their old batteries working until they are lost (Pakistan fields ${legacy}); only new air defences are sites`);
     const ownGround = provincesOf('PAK').filter((pid) => zonesOfFn(pid).length >= 2);
-    const home = ownGround.find((pid) => zoneChoices(sm.code, pid).some((c) => !c.reason))!;
-    const free = zoneChoices(sm.code, home).find((c) => !c.reason)!;
+    const home = ownGround.find((pid) => zoneChoices(gu.code, pid).some((c) => !c.reason))!;
+    const free = zoneChoices(gu.code, home).find((c) => !c.reason)!;
     const t0 = useSimStore.getState().gameHours;
-    const b1 = buildFn(sm.code, home, 'PAK', free.zone.id);
-    ok(b1.ok && b1.zone === free.zone.id && sitesOf(sm.code).length === 1, `a shield site is started on a chosen zone of ${world.provinces.get(home)?.name}`);
-    ok(shieldsFn().length === 0 && developmentsAtFn(home).some((x) => x.code === sm.code && x.state === 'building' && x.zone === free.zone.id), 'while it is built it shows as under construction on that zone and shields nothing');
-    ok(!buildFn(sm.code, home, 'PAK', free.zone.id).ok, 'the zone is taken: a second site cannot go on the same zone');
+    ok(!buildFn(sm.code, home, 'PAK', free.zone.id).ok, 'the higher levels are raised to, not started');
+    const b1 = buildFn(gu.code, home, 'PAK', free.zone.id);
+    ok(b1.ok && b1.zone === free.zone.id && sitesOf(gu.code).length === 1, `air defence is started on a chosen zone of ${world.provinces.get(home)?.name}`);
+    ok(shieldsFn().length === 0 && developmentsAtFn(home).some((x) => x.code === gu.code && x.state === 'building' && x.zone === free.zone.id), 'while it is built it shows as under construction on that zone and shields nothing');
+    ok(!buildFn(gu.code, home, 'PAK', free.zone.id).ok, 'a second one cannot go on the same zone');
     ok(Math.abs((useSimStore.getState().treasury as number) - (1e11 - b1.cost!)) < 1, `it is paid for from the treasury (${b1.cost! / 1e6 >> 0} million)`);
     finish(b1.id!);
     publishBuildingsFn(useSimStore.getState().gameHours);
-    const site = shieldsFn()[0];
-    ok(shieldsFn().length === 1 && site.pid === home && site.zone === free.zone.id && site.tier === 'small' && site.health === 1 && site.effectiveness === 1 && shieldOnZoneFn(home, free.zone.id)?.id === site.id, 'finished, it stands on its zone at full health and effectiveness');
+    const g0 = shieldsFn()[0];
+    ok(shieldsFn().length === 1 && g0.tier === 'guns' && coverOfFn(home, g0.km).length === 1, 'finished, the guns cover their own province');
+    const gunUnit = shieldUnitsCK()[0].strength, purse = useSimStore.getState().treasury as number, up = upgradeCK(b1.id!, 'PAK');
+    ok(up.ok && (useSimStore.getState().treasury as number) < purse && shieldsFn()[0].tier === 'guns' && !upgradeCK(b1.id!, 'PAK').ok, `it is raised for its own price, goes on working meanwhile, and only once at a time (${up.reason ?? 'ok'})`);
+    useBuildingStore.setState((s) => ({ sites: { ...s.sites, [home]: s.sites[home].map((x) => (x.id === b1.id ? { ...x, up: { ...x.up!, doneAt: useSimStore.getState().gameHours + 1 } } : x)) } }));
+    advance(1);
+    ok(shieldUnitsCK().find((x) => x.nation === 'PAK')!.strength === gunUnit * 2, 'and at the next level it hits twice as often');
+    const site = shieldsFn('PAK')[0];
+    ok(shieldsFn('PAK').length === 1 && site.pid === home && site.zone === free.zone.id && site.tier === 'small' && site.health === 1 && site.effectiveness === 1 && shieldOnZoneFn(home, free.zone.id)?.id === site.id, 'finished, it stands on its zone at full health and effectiveness');
     ok(buildingUpkeepOfFn(sm.code, home) > 0, 'and it costs upkeep money every turn');
     const burn = shieldBurnFn().get('PAK');
     ok(!!burn && Math.abs(burn.metal - spS.upkeep.metal) < 1e-9 && Math.abs(burn.food - spS.upkeep.food) < 1e-9, 'and burns the stock its spec row names each turn, at its health');
@@ -4935,16 +4971,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const strikers = units().filter((x) => x.nation === 'IND' && x.type === 'STRIKE');
     const here = (pid: number) => strikers.filter((x) => distanceKmFn(x.location, pid) <= 700);
     const pakOpen = provincesOf('PAK').filter((pid) => !world.provinces.get(pid)!.isSea && here(pid).length > 0 && !units().some((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_SHORT') && distanceKmFn(x.location, pid) <= 150)
-      && zoneChoices(sm.code, pid).some((c) => !c.reason));
+      && zoneChoices(gu.code, pid).some((c) => !c.reason));
     const tgt = pakOpen[0];
     ok(tgt !== undefined, 'a Pakistani district in reach of Indian strike aircraft has no old battery near it');
     if (tgt !== undefined) {
       const ids = here(tgt).map((x) => x.id);
       const s0 = forecastStrike(ids, [], tgt, 'AUTO')?.sams ?? -1;
-      const q = buildFn(sm.code, tgt, 'PAK');
+      const q = buildFn(gu.code, tgt, 'PAK');
       ok(q.ok || q.reason !== undefined, 'Pakistan starts a site there');
       // the site was started by the AI path (no treasury): finish it
-      finish(q.id!);
+      finish(q.id!); lift(q.id!, sm.code);
       const s1 = forecastStrike(ids, [], tgt, 'AUTO')?.sams ?? -1;
       ok(s1 === s0 + 1, `a finished site over the target is one more battery in the air defence the strike meets (${s0} -> ${s1})`);
       // a small shield's 30 km does not reach a district further off; a large one's 150 km does
@@ -4952,9 +4988,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       if (far !== undefined) {
         const f0 = forecastStrike(here(far).map((x) => x.id), [], far, 'AUTO')?.sams ?? -1;
         ok(f0 === (forecastStrike(here(far).map((x) => x.id), [], far, 'AUTO')?.sams ?? -2) && (shieldsFn('PAK').filter((x) => x.pid === tgt).length === 1), `a district ${distanceKmFn(tgt, far).toFixed(0)} km away is outside a small site's 30 km`);
-        const big = buildFn(lg.code, tgt, 'PAK');
+        const big = buildFn(gu.code, tgt, 'PAK');
         if (big.ok) {
-          finish(big.id!);
+          finish(big.id!); lift(big.id!, lg.code);
           const f1 = forecastStrike(here(far).map((x) => x.id), [], far, 'AUTO')?.sams ?? -1;
           ok(f1 === f0 + 1, `and inside a large site's 150 km (${f0} -> ${f1})`);
         } else ok(true, `(no room for a large site in ${world.provinces.get(tgt)?.name}: ${big.reason})`);
@@ -4979,7 +5015,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       void h0;
       ok(hitShieldFn(id, 0.99), 'an attack that takes almost everything destroys it');
       ok(!shieldsFn('PAK').some((x) => x.id === id) && !sitesOf().some((x) => x.id === id) && !developmentsAtFn(tgt).some((x) => x.id === id), 'it is gone from the district and the map');
-      const again = buildFn(sm.code, tgt, 'PAK');
+      const again = buildFn(gu.code, tgt, 'PAK');
       ok(again.ok, `and has to be built again (${again.reason ?? 'ok'})`);
 
       /* -- a real air strike on the site ---------------------------------------------------------------------------------------------------------- */
@@ -4998,12 +5034,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- computer-controlled nations build them too -------------------------------------------------------------------------------------------------- */
     freshCampaign('IND');
     advance(130);
-    const aiSites = sitesOf().filter((x) => (x.code === sm.code || x.code === lg.code) && x.nation !== 'IND');
+    const aiSites = sitesOf().filter((x) => isShieldCK(x.code) && x.nation !== 'IND');
+    ok(aiSites.some((x) => x.up || x.code !== gu.code), 'and raise them');
     const aiNations = new Set(aiSites.map((x) => x.nation));
     ok(aiNations.size >= 5, `computer-controlled nations raised shield sites within a few months (${aiSites.length} sites for ${aiNations.size} nations)`);
     ok(aiWantsFn(5e11) >= 1 && aiWantsFn(5e12) > aiWantsFn(5e11) && aiWantsFn(1e15) <= SHIELD_CHECK.aiMaxSites, 'a richer nation wants more of them, up to a limit');
     advance(10);
-    ok([...aiNations].every((n) => sitesOf().filter((x) => x.nation === n && (x.code === sm.code || x.code === lg.code)).length <= SHIELD_CHECK.aiMaxSites), 'and none raises more than the limit');
+    ok([...aiNations].every((n) => sitesOf().filter((x) => x.nation === n && isShieldCK(x.code)).length <= SHIELD_CHECK.aiMaxSites), 'and none raises more than the limit');
   });
 
   /* -- 6h. The war model, slice 7b: detection and ambush ---------------------- */
@@ -7118,14 +7155,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(calm === 0 && coupPressure(f0) >= calm && coupPressure(f0) <= angry, 'pressure rises with the loyalty deficit and is zero when the army is bought');
     // one building does not turn a town into a city
     freshCampaign('USA');
-    const prov = [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === 'USA' && p.data.population > 300_000 && p.data.population < 1_500_000 && zonesOfFn(p.id).length >= 6 && growthOfFn(p.id).zones.every((z) => !z.developed));
+    const prov = [...useWorldStore.getState().provinces.values()].find((p) => !p.isSea && p.nationId === 'USA' && p.data.population > 300_000 && p.data.population < 1_500_000 && zonesOfFn(p.id).length >= 4 && buildOptionsFn(p.id).some((o) => o.ok && o.code.startsWith('PWR')));
     if (prov) {
       const before = growthOfFn(prov.id);
       const opt = buildOptionsFn(prov.id).find((o) => o.ok && o.code.startsWith('PWR'));
       const res = opt ? buildFn(opt.code, prov.id) : { ok: false };
       if (res.ok) {
         const after = growthOfFn(prov.id);
-        const z = after.zones.find((q) => q.developed)!;
+        const z = after.zones.find((q) => q.zone === (res as { zone?: number }).zone)!; // (the town is developed from the start: it holds the rail hub)
         const was = before.zones.find((q) => q.zone === z.zone)!;
         ok(z.people <= was.people * 1.6 + 1, `one building lifts its zone's people by under 60% (${was.people} to ${z.people})`);
         const rank = (s: string) => ['empty', 'village', 'town', 'city'].indexOf(s);
@@ -7956,14 +7993,17 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState((s) => ({ units: [...s.units.map((u) => (u.id === ship.id ? { ...u, location: sea, order: undefined, strength: 1 } : u)), { ...s.units.find((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land')!, id: 'PAK-shore', location: coast!.id, strength: 1, order: undefined }], rev: s.rev + 1 }));
     ok(shellsByClickFn(ship.type) && strikesByClickFn(ship.type) && !shellsByClickFn('CARRIER'), `a ${ship.type.toLowerCase()} shells by click and is also a missile silo; a carrier is neither`);
     (seenByFn('IND') as Set<string> | undefined)?.add('PAK-shore');
-    const c1 = clickStrike(ship.id, coast!.id);
-    ok(c1.handled && c1.ok, `one click on ${coast!.name} from the sea cell beside it orders the shelling (${c1.reason ?? 'ordered'})`);
+    // a click names a zone and the guns fire at once, once a turn: first the zone the unit stands on, then the one with the development
+    const shoreZone = () => useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.zone, devZone = developmentsAtFn(coast!.id).find((d) => d.state === 'intact')!.zone!;
+    const shore0 = useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')!.strength;
+    const c1 = clickStrike(ship.id, coast!.id, shoreZone());
+    ok(c1.handled && c1.ok, `one click on ${coast!.name} from the sea cell beside it shells the zone (${c1.reason ?? 'fired'})`);
     let unitLost = 0, devs = 0;
     const dev0 = developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length;
-    for (let i = 0; i < 14 && !(unitLost && devs); i++) { day++; useSimStore.setState({ gameHours: day * 24 }); operationsDayFn(day * 24, seenByFn); unitLost = 1 - (useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.strength ?? 1); devs = dev0 - developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length; }
+    for (let i = 0; i < 40 && !(unitLost && devs); i++) { unitLost ||= shore0 - (useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.strength ?? 0); day += 7; useSimStore.setState({ gameHours: day * 24 }); clickStrike(ship.id, coast!.id, unitLost > 0 ? devZone : shoreZone()); devs = dev0 - developmentsAtFn(coast!.id).filter((d) => d.state === 'intact').length; }
     console.log('SHORE', JSON.stringify({ unitLost: +unitLost.toFixed(3), devs }));
     ok(unitLost > 0 && devs >= 1, `the guns hurt the unit there (-${Math.round(unitLost * 100)}%) and damaged ${devs} development(s), each on its own`);
-    ok(useNotificationStore.getState().log.some((n) => /shells/.test(n.headline) && /development/.test(n.detail ?? '')), 'and report each day what they hit');
+    ok(useNotificationStore.getState().log.some((n) => /We struck/.test(n.headline) && /out of work|destroyed/.test(n.detail ?? '')), 'and the report says what they hit');
     // a missile ship strikes inland from the sea
     const inland = reach(ship.id)!;
     ok(inland.km === 400 || inland.km === 900, `a missile ship's ring: ${inland.why}, ${inland.provinces.length} provinces`);
@@ -8414,7 +8454,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const world = useWorldStore.getState();
     const gain = (code: string) => {
       freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 });
-      const site = [...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea).sort((x, y) => y.data.population - x.data.population).find((p) => buildOptionsFn(p.id).find((o) => o.code === code)?.ok)!;
+      const site = [...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea).sort((x, y) => y.data.population - x.data.population).find((p) => p.data.terrain !== 'SWAMP' && buildOptionsFn(p.id).find((o) => o.code === code)?.ok)!; // (towns hold these on any ground now; on a swamp they cost twice, so the site stays the one this always measured)
       const b = buildFn(code, site.id);
       const h = (b.days! + 200) * 24;
       useSimStore.setState({ gameHours: h }); tickBuildingsFn(h); publishBuildingsFn(h); useEconomyStore.getState().recompute();
@@ -8499,7 +8539,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 });
     const world = useWorldStore.getState();
     const site = [...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea).sort((x, y) => y.data.population - x.data.population)[0];
-    for (const code of ['LIF-02', 'LIF-02', 'LIF-02', 'SOC-02', 'LIF-01', 'LIF-05']) buildFn(code, site.id);
+    // markets and schools share the town's one zone now; a belt is works side by side on open ground
+    const belt = [site, ...[...world.provinces.values()].filter((p) => p.nationId === 'IND' && !p.isSea).sort((x, y) => y.data.population - x.data.population)].find((p) => zoneChoices('IND-01', p.id).filter((c) => !c.reason).length >= 3)!;
+    for (const c of zoneChoices('IND-01', belt.id).filter((x) => !x.reason)) for (const code of ['IND-01', 'PWR-01', 'IND-02', 'IND-03', 'PWR-02', 'TRN-04']) if (buildFn(code, belt.id, 'IND', c.zone.id).ok) break;
     let h = 0;
     for (let k = 0; k < 16; k++) { h += 24 * 30; useSimStore.setState({ gameHours: h }); tickBuildingsFn(h); }
     publishBuildingsFn(h);
@@ -8747,6 +8789,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });
   homeChecks({ run, ok, freshCampaign, play: playCampaign });
   strikeChecks({ run, ok, freshCampaign });
+  levelChecks({ run, ok, freshCampaign });
   winChecks(run, ok, { freshCampaign, play: playCampaign });
   storyChecks({ run, ok, freshCampaign, play: playCampaign });
   ageChecks(run, ok, { freshCampaign });

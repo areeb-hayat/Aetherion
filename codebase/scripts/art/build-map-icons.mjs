@@ -28,7 +28,7 @@ export const PLACES = {
   'Freight train': 'coal-wagon', 'River barge': ['cargo-ship', { clip: 372 }],
   'Coal power station': 'power-generator', 'Nuclear power station': ['nuclear-plant', { above: 205 }], 'Solar farm': ['solar-power', { drop: [1] }], 'Wind farm': 'wind-turbine',
   Dam: 'dam', Refinery: 'refinery', 'Offshore rig': ['oil-rig', { above: 130 }], 'Offshore wind farm': 'wind-turbine',
-  Barracks: 'barracks-tent', 'Naval base': 'anchor', 'Missile silo': 'round-silo', 'Air defence site': 'anti-aircraft-gun', 'Shield site': 'anti-aircraft-gun', 'Large shield site': 'anti-aircraft-gun', 'Radar station': 'radar-dish',
+  Barracks: 'barracks-tent', 'Naval base': 'anchor', 'Missile silo': 'round-silo', 'Air defence site': 'anti-aircraft-gun', 'Shield site': 'missile-pod', 'Large shield site': 'missile-swarm', Trenches: 'trench-spade', Bunkers: 'bunker', 'Deep bunkers': 'fallout-shelter', 'Radar station': 'radar-dish',
   Steelworks: 'metal-bar', Smelter: 'melting-metal', 'Electronics plant': 'processor', 'Explosives works': 'chemical-tank', 'Missile factory': 'missile-launcher', 'Aircraft factory': 'jet-fighter', 'Naval shipyard': 'cargo-crane', 'Tank and gun factory': 'tank',
   Hospital: 'hospital', University: 'greek-temple', 'Refugee camp': 'camping-tent',
   Village: 'village', Suburb: 'family-house', 'Informal settlement': 'huts-village', 'City skyline': 'modern-city',

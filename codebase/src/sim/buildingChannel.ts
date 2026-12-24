@@ -32,6 +32,18 @@ export const publishHurt = (m: ReadonlyMap<number, ReadonlyMap<string, number>>)
 export const outputOf = (pid: number, kind: string): number => hurt.get(pid)?.get(kind) ?? 1;
 export const anyHurt = (): boolean => hurt.size > 0;
 
+/** What certain buildings do besides money and mood (config/buildingWork; store/buildingWork answers). Asked through here, so that the stores, the wars and the spies need not load the buildings. */
+export interface BuildingWork {
+  /** Room supply depots add to a nation's store of a good. */ room: (nation: string, id: string) => number;
+  /** How many times as fast brigades here get their losses back. */ heal: (nation: string, pid: number) => number;
+  /** km closer to home that troops here are fed. */ closer: (nation: string, pid: number) => number;
+  /** A radar station watches the sky here. */ warned: (nation: string, pid: number) => boolean;
+  /** Share of the interest on its debt a state still pays. */ interest: (nation: string) => number;
+  /** What police, prisons and cyber commands add to the chance of catching foreign agents. */ guard: (nation: string) => number;
+}
+export const work: BuildingWork = { room: () => 0, heal: () => 1, closer: () => 0, warned: () => false, interest: () => 1, guard: () => 0 };
+export const setBuildingWork = (w: BuildingWork) => { Object.assign(work, w); };
+
 export type PillageCause = 'capture' | 'raid' | 'strike' | 'sabotage' | 'nuke';
 let handler: (pid: number, cause: PillageCause, gameHours: number) => number | void = () => {};
 export const onPillage = (fn: typeof handler) => { handler = fn; };

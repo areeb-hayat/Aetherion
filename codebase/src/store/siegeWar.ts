@@ -129,7 +129,12 @@ const peopleOf = (z: Zone, pid: number): number => {
   return Math.min(pop, cityPeople(z) || pop * SIEGE.townShare);
 };
 
-/** Every way into the city and who has it, for units standing where `zoneOf` puts them. */
+/** The zones beside this one, the city left out. */
+const touching = (z: Zone) => (id: number): number[] => zoneById(id)?.nb.filter((n) => n !== z.id) ?? [];
+const provincesIn = (zones: readonly number[]): number => new Set(zones.map(zoneProvince)).size;
+
+/** Every way into the city and who has it, for units standing where `zoneOf` puts them. Many a city lies at the edge of its province, so roads come in from the
+ *  next one: once every road of its own province is shut, a brigade the ring can spare patrols those of one province beside it. */
 function approachesOf(z: Zone, holder: string, near: readonly Unit[], zoneOf: (u: Unit) => number | undefined): Approach[] {
   const foe = new Set<number>(), own = new Set<number>();
   for (const u of near) {
@@ -138,12 +143,17 @@ function approachesOf(z: Zone, holder: string, near: readonly Unit[], zoneOf: (u
     if (mapEnemies(u.nation, holder)) { if (ROLES[u.type]?.holds && u.posture !== 'WITHDRAW') foe.add(at); }
     else if (sameSide(u.nation, holder)) own.add(at);
   }
-  return z.nb.flatMap((id) => {
+  const ways = z.nb.flatMap((id): Approach[] => {
     const a = zoneById(id);
     if (!a || isLake(a)) return []; // nobody comes over the lake
     const c = controllerOf(zoneProvince(id));
     return [{ id, enemyOn: foe.has(id), enemyBeside: a.nb.some((n) => foe.has(n)), shutGround: !sameSide(c, holder), ownOn: own.has(id) }];
   });
+  const open = waysOpen(ways), stand = [...foe].filter((q) => zoneProvince(q) === z.p), touch = touching(z);
+  if (!open.length || !stand.length || open.some((q) => zoneProvince(q) === z.p || own.has(q))) return ways;
+  const men = near.filter((u) => { const q = zoneOf(u); return q !== undefined && stand.includes(q) && mapEnemies(u.nation, holder) && ROLES[u.type]?.holds && u.posture !== 'WITHDRAW'; }).length;
+  const ring = ringPlan(ways.map((w) => w.id).filter((q) => stand.includes(q) || touch(q).some((n) => stand.includes(n))), stand, touch)?.length ?? stand.length;
+  return men - Math.max(1, ring) < provincesIn(open) ? ways : ways.map((w) => (open.includes(w.id) ? { ...w, enemyBeside: true } : w));
 }
 
 /** The zones a side's brigades in the province would take to close the ring, by brigade; null when they are too few or a way in runs through ground beyond them. */
@@ -151,8 +161,11 @@ function closeRing(z: Zone, holder: string, brigades: readonly Unit[], near: rea
   const movable = new Set(brigades.map((u) => u.id));
   const open = waysOpen(approachesOf(z, holder, near.filter((u) => !movable.has(u.id)), (u) => u.zone));
   if (!open.length) return new Map();
-  const plan = ringPlan(open, landZones(z.p).filter((q) => q.id !== z.id).map((q) => q.id), (id) => zoneById(id)?.nb.filter((n) => n !== z.id) ?? []);
-  if (!plan || plan.length > brigades.length) return null;
+  const stand = landZones(z.p).filter((q) => q.id !== z.id).map((q) => q.id), touch = touching(z);
+  const near1 = (q: number) => stand.includes(q) || touch(q).some((n) => stand.includes(n)), far = open.filter((q) => !near1(q));
+  const plan = ringPlan(open.filter(near1), stand, touch);
+  if (plan && !plan.length && stand.length) plan.push(stand[0]); // somebody has to stand there for the patrols to ride out from
+  if (!plan?.length || far.some((q) => zoneProvince(q) === z.p) || plan.length + provincesIn(far) > brigades.length) return null;
   const out = new Map<string, number>();
   const list = [...brigades].sort((a, b) => (a.id < b.id ? -1 : 1));
   // whoever already stands where a brigade is wanted stays there

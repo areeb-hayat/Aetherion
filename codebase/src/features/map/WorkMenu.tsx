@@ -16,6 +16,7 @@ import { SLOT_KIND } from '@/config/buildings';
 import { money } from '@/lib/format';
 import { z } from '@/config/tokens';
 import { Button } from '@/ui/kit';
+import { BunkerWords, Raise } from '@/features/district/Raise';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 
 const useMenu = create<{ at: { pid: number; zone: number; x: number; y: number } | null }>(() => ({ at: null }));
@@ -64,7 +65,7 @@ export function WorkMenu() {
         const blocked = slot ? buildBlock(p, slot, level) : null;
         return (
           <div key={d.id} className="space-y-1">
-            <p className="text-th-row font-semibold">{d.kind}{slot ? `, level ${level}` : ''}</p>
+            <p className="text-th-row font-semibold">{d.kind}{slot || d.level ? `, level ${d.level ?? level}` : ''}</p>
             <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
             {ours && d.state === 'building' && (
               <div className="flex gap-1">
@@ -76,6 +77,8 @@ export function WorkMenu() {
             {ours && d.state === 'pillaged' && (
               <Button kind="primary" className="w-full" onClick={() => report(order(`${d.gone ? 'Build again' : 'Repair'} ${d.kind.toLowerCase()} in ${p.name}`, () => repair(d.id)))}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
             )}
+            <BunkerWords d={d} />
+            {ours && <Raise d={d} place={p.name} onSay={setMsg} />}
             {ours && slot && d.state === 'intact' && (project
               ? <p className="text-th-label">Level {level + 1} is being built.</p>
               : level >= DEV_SLOTS[slot].maxTier ? <p className="text-th-label text-th-muted">As high as it goes.</p>

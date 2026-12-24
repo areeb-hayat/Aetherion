@@ -18,9 +18,10 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Building | Steel |
 |---|---|
 | Missile silo | 6 |
-| Air defence site | 3 |
 | Ammunition factory | 3 |
 | Large shield site | 5 |
+| Bunkers | 2 |
+| Deep bunkers | 6 |
 | Smelter | 4 |
 | Electronics plant | 3 |
 | Explosives works | 4 |

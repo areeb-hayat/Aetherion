@@ -112,7 +112,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
 
   scene('02-siege', 'a city is ringed, runs out of food and falls', () => {
     const foe = 'NPL'; start('IND'); U().ensureOrbat(foe); day(); war(foe);
-    const fits = (pid: number) => { const z = cityZone(pid); return !!z && !z.g.includes('coast') && z.nb.filter((n) => zoneProvince(n) === pid).length >= 3 && z.nb.every((n) => [foe, 'IND'].includes(W().provinces.get(zoneProvince(n))?.nationId ?? '')); };
+    const fits = (pid: number) => { const z = cityZone(pid); return !!z && !z.g.includes('coast') && z.nb.filter((n) => zoneProvince(n) === pid).length >= 2 && z.nb.every((n) => [foe, 'IND'].includes(W().provinces.get(zoneProvince(n))?.nationId ?? '')); };
     const pid = provincesOf(foe).filter((p) => p !== capitalProvinceOf(foe) && fits(p)).sort((a, b) => a - b)[0], z = cityZone(pid)!, free = z.nb.filter((n) => zoneProvince(n) === pid);
     const foot = own('IND', (u) => u.type === 'INFANTRY' || u.type === 'MECHANISED').slice(0, 9).map((u) => u.id), inside = own(foe, land).slice(0, 2).map((u) => u.id);
         post(foot, (i) => ({ location: pid, zone: free[Math.floor(i / 3) % free.length] })); post(inside, () => ({ location: pid, zone: z.id }));

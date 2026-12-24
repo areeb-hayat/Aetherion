@@ -561,3 +561,14 @@ A session played Pakistan by clicks for 52 turns (stopped by the owner): `docs/r
 - **Left for the spec** (`docs/SPEC_LIVING_MAP.md`, section 7): a Build panel, calming all revolts at once, why a province is angry, marching by rail or air, calling allies, the odds before a war.
 - **Not fixed yet:** 3D pieces that stay among the flat markers when zooming out; the name tag of a place that covers a panel; Escape that needs a second press after a letter; "Cordial" in the list against "neutral" at the deal desk; big buildings bought by one click (Undo works); the money that jumps by about $1.8B in some weeks without a reason given.
 - **Checks:** 7,215 of 7,215 ordinary and 97 of 97 speed checks on the main part; after a last batch of small word and screen fixes, the 1,631 checks of the screens, the government and diplomacy again. In the finished app: Pakistan to turn 5 by clicks. Pictures: `docs/img/qa-fixes/`.
+
+## 2026-12-25: 55,000 zones, defences with levels, buildings that keep their word
+- **Zones:** 55,316 instead of 108,949, each larger. 85% of the provinces keep two or more free ones after the start; 4 of 17,588 starting developments found no room. Rivers run along zone borders. A country earns within 2% of what it did (a balanced bot over five years, old map against new, in four countries).
+- **Towns** hold several town buildings on one zone.
+- **Air defence and bunkers** take no zone: they stand beside what is there and are raised level by level: guns, shield site, large shield site; trenches, bunkers, deep bunkers. A base or a fort still takes the whole zone. The others build and raise them too, bunkers along the front once at war.
+- **A city at the edge of its province** can be surrounded: once its own roads are shut, spare brigades patrol those from next door.
+- **Buildings that promised something nothing did** now do it: hospital (brigades recover faster, fewer fevers), dam (fewer floods), supply depot (more room for oil, food and shells, and longer supply), radar station (no surprise from the air, better air defence), central bank (a tenth less interest), police, prison and cyber command (more foreign agents caught).
+- **The others build with sense:** what they have least of, in the largest of their provinces without one. Before it was the first thing on a list, always in the capital: 305 hospitals in three years, up to four in one city.
+- **Found on the way:** a second purchase of ammunition on the first day left a country with none for good, so wars between others stood still. Put right.
+- **Checks changed in what they measure:** the world after three years has a new reference (95.2 trillion, was 100.4; the limit of 5% stays). The last 1.4% are industrial belts, which used to count shield sites as industry. The check on spies now asks whether the blind misjudge the risk, not who happened to be caught in one world.
+- **Old saves** do not open any more (another set of zones); the home screen says so.

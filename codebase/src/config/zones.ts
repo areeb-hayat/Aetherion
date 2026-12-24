@@ -10,12 +10,21 @@
  */
 import type { BuildingDef } from '@/config/buildings';
 
-/** Province area (km2, upper bound) -> zones. Above the last: 10 + 1 per 100,000 km2, at most 12. */
-export const ZONE_COUNTS: readonly (readonly [number, number])[] = [[500, 3], [2000, 4], [10000, 6], [50000, 8]];
-export const ZONE_MAX = 12;
-export const zoneCountFor = (km2: number): number => {
-  for (const [lim, n] of ZONE_COUNTS) if (km2 < lim) return n;
-  return Math.min(ZONE_MAX, 10 + Math.floor((km2 - 50000) / 100000));
+/** How many zones a province has (the owner's choice of 2026-12-24, about 55,000 in the world): two (three where `crowd` people live), one more past each of these sizes (km2) and each of these
+ *  numbers of people, never fewer than one for each kind of deposit and one to spare. The baker (scripts/etl/build-zones.mjs) reads this very table. */
+export const ZONE_COUNTS = { least: 2, crowd: 100_000, area: [1500, 6000, 20000, 60000, 200000], people: [1_000_000, 5_000_000], most: 9 } as const;
+export const zoneCountFor = (km2: number, people = 0, deposits = 0): number => {
+  const n = ZONE_COUNTS.least + ZONE_COUNTS.area.filter((a) => km2 >= a).length + ZONE_COUNTS.people.filter((p) => people >= p).length;
+  return Math.min(ZONE_COUNTS.most, Math.max(n, people >= ZONE_COUNTS.crowd ? ZONE_COUNTS.least + 1 : 0, deposits + 1));
+};
+/** Of so many zones, how many may be towns: one always, two from five zones, three from nine. */
+export const townsFor = (zones: number, deposits = 0): number => Math.max(1, Math.min(Math.ceil(zones / 4), zones - deposits));
+
+/** A town's zone holds what belongs in a town, several together: the station, the hospital, the schools. None of them costs the province a zone. */
+export const TOWN = {
+  room: 5,
+  kinds: ['Rail hub', 'City district', 'City skyline', 'Hospital', 'University', 'Parliament', 'Presidential palace', 'Police station', 'Prison', 'Central bank', 'Cyber command',
+    'School', 'Market', 'Stadium', 'Place of worship', 'Arcology', 'Vertical farm', 'Data centre'] as readonly string[],
 };
 
 /** zone id = province id * ZONE_SHIFT + k */

@@ -24,7 +24,7 @@ export const WORKS_BY_CODE = new Map(MADE.map((id) => [WORKS[id].code, id]));
 /** A country starts with one works of each kind for every step its output passes (dollars a year). The smallest have none and buy. */
 export const START_WORKS = [0.25e12, 2e12, 8e12];
 /** Zones that must stay free in a province after a starting works takes one. */
-export const START_ROOM = 3;
+export const START_ROOM = 2;
 /** Of each made stock: what every depot holds at the start, however small the country (a first base or two), and the least a depot can hold. */
 export const MADE_DEPOT = { opening: 20, least: 300 };
 
@@ -33,7 +33,7 @@ export const WORK_MARKUP = 1.6;
 
 /** Steel in the big things a state builds, on top of materials. The steelworks itself needs none, so nobody is locked out. */
 export const STEEL_IN: Record<string, number> = {
-  'MIL-03': 6, 'MIL-04': 3, 'MIL-06': 3, 'MIL-08': 5, 'IND-02': 4, 'IND-03': 3, 'IND-04': 4, 'IND-05': 6, 'IND-06': 8, 'IND-07': 15, 'IND-08': 8, 'PWR-02': 20, 'PWR-05': 12,
+  'MIL-03': 6, 'MIL-06': 3, 'MIL-08': 5, 'MIL-10': 2, 'MIL-11': 6, 'IND-02': 4, 'IND-03': 3, 'IND-04': 4, 'IND-05': 6, 'IND-06': 8, 'IND-07': 15, 'IND-08': 8, 'PWR-02': 20, 'PWR-05': 12,
   'BASE-ACADEMY': 2, 'BASE-AIR': 5, 'BASE-NAVAL': 10,
 };
 

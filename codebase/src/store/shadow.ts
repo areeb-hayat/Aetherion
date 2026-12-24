@@ -15,6 +15,7 @@
  *  lost, a scandal is in the feed. The same acts are open to AI powers against
  *  each other and against the player (monthly, rare, by a hash, not a die).
  */
+import { work } from '@/sim/buildingChannel';
 import { SHADOW, type ShadowOp, type AssassinationType } from '@/config/shadow';
 import { ROLE_BY_SLOT } from '@/config/people';
 import { unit } from '@/sim/people';
@@ -39,7 +40,7 @@ const money = (n: number) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}bn` : `$${Math
 export function counterIntel(nation: string): number {
   const intel = holderOf(nation, 'intel');
   const spy = holderOf(nation, 'spyChief');
-  const m = SHADOW.counterBase + SHADOW.counterComp * intel.stats.competence + (intel.skills.includes('spymaster') || spy.skills.includes('spymaster') ? SHADOW.counterSpy : 0);
+  const m = SHADOW.counterBase + SHADOW.counterComp * intel.stats.competence + (intel.skills.includes('spymaster') || spy.skills.includes('spymaster') ? SHADOW.counterSpy : 0) + work.guard(nation);
   return Math.max(0, Math.min(1, m));
 }
 

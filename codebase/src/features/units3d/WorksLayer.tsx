@@ -86,6 +86,8 @@ function drawingOf(kind: string, key: string): { name: string; stage: Stage; tie
 const washOf = (kind: string): string => (kind.startsWith('CITY|') ? mapArt.town.stone : kind.startsWith('RAW|') ? resourceColor(kind.slice(4)) : colourOf(kind.split('|')[0]));
 const SLOT_SITE: Record<string, string> = { industry: 'Industry', port: 'Port', airfield: 'Airfield', fortification: 'Fortification', special: 'City district', infrastructure: 'Rail hub' };
 
+/** Where the second, third... thing on a zone stands, in clear radii from its middle. */
+const BESIDE = [[0.62, 0.42], [-0.62, 0.42], [0.62, -0.42], [-0.62, -0.42]] as const;
 /** Models are drawn about this wide at scale 1. */
 const WIDTH = 100;
 
@@ -127,7 +129,8 @@ function sitesOf(p: Province): Site[] {
     const zone = (bu.baseAt[p.id] !== undefined ? zoneById(bu.baseAt[p.id]) : undefined) ?? zonesOf(p.id).find((z) => !taken.has(z.id)) ?? null;
     add(`${BASE_ART[kind]}|${bu.building[p.id] - now > 14 * 24 ? 1 : 2}`, zone);
   }
-  for (const d of devs) {
+  // air defence and bunkers share their zone: the building there is drawn first, they stand small beside it
+  for (const d of [...devs].sort((a, b) => Number(!!a.level) - Number(!!b.level))) {
     if (CITY_KINDS.includes(d.kind) && d.state !== 'building') continue; // the province's one cluster shows these
     if (d.hiddenBy || (d.code === null && d.state === 'intact' && (slotTier(lv, d.kind) < (SHOW_FROM[d.kind] ?? 1) || out.some((s) => s.kind.startsWith(d.kind))))) continue;
     add(`${d.kind}${stageOf(d)}`, d.zone === null ? null : zoneById(d.zone) ?? null);
@@ -299,8 +302,11 @@ export function WorksLayer() {
           if (sprites.length >= MAX) break;
           let sites = cache.current.get(prov.id);
           if (!sites) cache.current.set(prov.id, (sites = sitesOf(prov)));
+          const onZone = new Map<number, number>();
           for (const { kind, zone } of sites) {
             const [name, stage = ''] = kind.split('|');
+            const nth = zone ? onZone.get(zone.id) ?? 0 : 0;
+            if (zone) onZone.set(zone.id, nth + 1);
             if (name === 'CITY') {
               if (!zone) continue;
               const spot = spotOf(zone), rad = radius(spot);
@@ -326,6 +332,10 @@ export function WorksLayer() {
               if (rad === null || rad.r < TINY) continue;
               px = rad.x; py = rad.y; zoneR = rad.r;
               wide = widthFor(rad.r, DRAW.dev);
+              if (nth) { // the second and later things on a zone: small marks round the first
+                const [dx, dy] = BESIDE[(nth - 1) % BESIDE.length];
+                px += dx * rad.r; py += dy * rad.r; wide = Math.min(DRAW.beside, rad.r * 0.7);
+              }
             }
             let drawn = kind;
             // waterside things stand on the map's own shore or river bank
@@ -340,9 +350,9 @@ export function WorksLayer() {
             // never on top of one another: shrink to the room left, then a small mark, then nothing
             const room = Math.min(Infinity, ...placed.map((o) => Math.hypot(o.x - px, o.y - py) - o.r));
             wide = Math.min(wide, room * 2.2);
-            const chip = wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
+            const chip = nth > 0 || wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
             if ((chip && room < DRAW.chip / 2) || sprites.length >= MAX || covered(px, py, chip ? DRAW.chip / 2 : wide / 2)) continue;
-            sprites.push({ key: at, kind: drawn, x: px, y: py, s: chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
+            sprites.push({ key: at, kind: drawn, x: px, y: py, s: nth ? Math.max(DRAW.least, wide) / WIDTH : chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
             placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
           }
         }

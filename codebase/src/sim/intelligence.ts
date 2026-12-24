@@ -15,6 +15,7 @@
  *  is declared, and importing it back would be a cycle. `sim/intelView` builds
  *  the live one for everyone else.
  */
+import { work } from '@/sim/buildingChannel';
 import { bindsToFight, type TreatyType } from '@/config/diplomacy';
 import { INTEL, RECON_SATELLITES, DISCIPLINES, type Discipline } from '@/config/intelligence';
 import { devIndex } from '@/config/economy';
@@ -123,7 +124,7 @@ function ownCoverage(a: string, b: string, d: Discipline, years: number, ties: T
  *  watches everyone, so its budget counts for more — by exactly the factor
  *  its permeability keeps foreign agents out, read from the other side. */
 export function counterIntel(home: string, foreign: string, years: number): number {
-  return contest(intelBudget(home, years) / permeabilityOf(home), intelBudget(foreign, years));
+  return Math.min(1, contest(intelBudget(home, years) / permeabilityOf(home), intelBudget(foreign, years)) + work.guard(home));
 }
 
 /** How well `home`'s service watches its own officers, 0..1 (GDD 26.6).

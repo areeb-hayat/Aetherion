@@ -58,8 +58,10 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
 import { isSovereign } from '@/sim/sovereignty';
-import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, type Zone, cityPeople } from '@/sim/zones';
-import { SETTLEMENT, SETTLE_PULL, ECONOMIC } from '@/config/zones';
+import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone, cityPeople } from '@/sim/zones';
+import { LINES, WHOLE_ZONE, levelOf, lineOf, lineOfKind, nextOf } from '@/config/levels';
+import { baseZones } from '@/store/baseZones';
+import { SETTLEMENT, SETTLE_PULL, ECONOMIC, TOWN, waterNeed } from '@/config/zones';
 import { neighbours } from '@/sim/graph';
 import { useRoadStore } from '@/store/roadStore';
 import { provinceZoneBlock } from '@/sim/zoneRules';
@@ -81,6 +83,8 @@ export interface Site {
   zone?: number;
   cost: number;
   days: number;
+  /** Being raised to its next level (config/levels): it goes on working at the old one until that is done. */
+  up?: { code: string; since: number; doneAt: number };
   /** One of the starting factories and works (store/arsenals): already inside the nation's figures, so it adds no output, jobs, upkeep or belt. */
   seed?: boolean;
 }
@@ -115,6 +119,9 @@ export interface DevelopmentView {
   cause?: PillageCause;
   repairCost?: number;
   repairDays?: number;
+  /** Its level, of the kinds that have levels (config/levels), and the next one while it is being raised. */
+  level?: number;
+  raising?: { name: string; daysLeft: number; progress: number };
   /** Destroyed: to be built again, not repaired. */
   gone?: true;
   /** Days until it is finished or put right. */
@@ -207,6 +214,8 @@ export function developmentsAt(pid: number): DevelopmentView[] {
     const view = viewOf(s.id, pid, s.code, def.name, def.says, v, t);
     if (v.state === 'building') view.daysLeft = Math.max(0, Math.ceil((s.doneAt - t) / DAY));
     view.zone = s.zone ?? null;
+    if (lineOf(s.code)) view.level = levelOf(s.code);
+    if (s.up) view.raising = { name: BUILDING_BY_CODE.get(s.up.code)!.name, daysLeft: Math.max(0, Math.ceil((s.up.doneAt - t) / DAY)), progress: Math.max(0, Math.min(1, (t - s.up.since) / Math.max(1, s.up.doneAt - s.up.since))) };
     out.push(view);
   }
   for (const [kind, level] of Object.entries(slotLevels(pid))) {
@@ -224,46 +233,87 @@ export function developmentsAt(pid: number): DevelopmentView[] {
   return out;
 }
 
-/* -- zones: one development per zone ---------------------------------------------------- */
+/* -- zones: one development per zone, several in a town ---------------------------------- */
 
+/** How many developments stand on each used zone of the province. */
+type Use = Map<number, number>;
+const put = (use: Use, zone: number) => use.set(zone, (use.get(zone) ?? 0) + 1);
+const isTown = (z: Zone) => z.g.includes('urban');
+/** So full that not even what shares a zone fits: a base or a fort stands there. */
+const WHOLE = 99;
+/** What shares its zone (air defence, bunkers) on this one. */
+const sharing = (z: Zone): Site[] => (st().sites[z.p] ?? []).filter((s) => s.zone === z.id && !!lineOf(s.code));
+/** Whether one more can stand on this zone: open ground takes one, a town takes several; air defence and bunkers share it with anything but a base or a fort. */
+const hasRoom = (z: Zone, use: Use, kind?: string) => {
+  const line = kind ? lineOfKind(kind) : undefined, n = use.get(z.id) ?? 0;
+  if (line) return n < WHOLE && !isLake(z) && !sharing(z).some((s) => lineOf(s.code) === line);
+  return n < (isTown(z) ? TOWN.room : 1) && !(kind && WHOLE_ZONE.includes(kind) && sharing(z).length);
+};
 /** Zones of the province already used by a placed building. */
-const siteZones = (pid: number): Set<number> => {
-  const out = new Set((st().sites[pid] ?? []).map((s) => s.zone).filter((z): z is number => z !== undefined));
+const siteZones = (pid: number): Use => {
+  const out: Use = new Map();
+  for (const s of st().sites[pid] ?? []) if (s.zone !== undefined && !lineOf(s.code)) put(out, s.zone);
   const port = useRiverPorts.getState().built[pid]?.zone;
-  if (port !== undefined) out.add(port);
-  for (const z of leasedZones(pid)) out.add(z); // given up to a foreign base for as long as it stands (S7b)
+  if (port !== undefined) put(out, port);
+  for (const z of leasedZones(pid)) out.set(z, WHOLE); // given up to a foreign base for as long as it stands (S7b)
   return out;
 };
+/** The same with the six slot developments laid out among them. */
+const usedZones = (pid: number): Use => {
+  const out = siteZones(pid);
+  for (const [kind, z] of Object.entries(slotLayout(pid))) if (WHOLE_ZONE.includes(kind)) out.set(z, WHOLE); else put(out, z);
+  return out;
+};
+/** The same, and the zones of the bases with it: what the player and the others may still build on. */
+const openZones = (pid: number): Use => {
+  const out = usedZones(pid);
+  for (const b of baseZones(pid)) out.set(b.zone, WHOLE);
+  return out;
+};
+/** Whether anything at all can still be put on this zone: a building of its own, a town building, air defence or bunkers beside what stands there. */
+export function canTake(pid: number, zone: number): boolean {
+  const z = zoneById(zone), use = openZones(pid);
+  if (!z || (use.get(zone) ?? 0) >= WHOLE) return false;
+  return hasRoom(z, use) || (!isLake(z) && sharing(z).length < LINES.length);
+}
+/** Room left in a town's zone for what belongs in a town, or null when the zone is no town. */
+export function townRoom(pid: number, zone: number): number | null {
+  const z = zoneById(zone);
+  return z && isTown(z) ? Math.max(0, TOWN.room - (usedZones(pid).get(zone) ?? 0)) : null;
+}
 
 /** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
-function bestZone(kind: string, pid: number, taken: ReadonlySet<number>, whyNot = placeWhyNot): Zone | null {
+function bestZone(kind: string, pid: number, use: Use, whyNot = placeWhyNot): Zone | null {
   let best: Zone | null = null;
   // left to choose, nothing is raised on top of a raw resource while other ground will do
   const held = new Set(depositsOf(pid).map((d) => d.zone));
-  const ok = zonesOf(pid).filter((z) => !taken.has(z.id) && !whyNot(kind, pid, z));
+  const ok = zonesOf(pid).filter((z) => hasRoom(z, use, kind) && !whyNot(kind, pid, z));
+  // what belongs in a town goes to a town, the emptiest first
+  const towns = ok.filter(isTown);
+  if (towns.length) return towns.reduce((a, b) => ((use.get(b.id) ?? 0) < (use.get(a.id) ?? 0) ? b : a));
   for (const z of ok.some((z) => !held.has(z.id)) ? ok.filter((z) => !held.has(z.id)) : ok) if (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id)) best = z;
   return best;
 }
 
+const anyGround = (kind: string, _pid: number, z: Zone) => (isTown(z) || isLake(z) || waterNeed(kind) ? 'Not here' : null);
 /** Where the six slot developments stand: laid out deterministically around the placed buildings, one zone each. */
 export function slotLayout(pid: number): Record<string, number> {
   const out: Record<string, number> = {};
   if (!hasZones()) return out;
-  const taken = siteZones(pid);
+  const use = siteZones(pid);
   for (const [kind, level] of Object.entries(slotLevels(pid))) {
     if (level <= 0) continue;
-    const z = bestZone(kind, pid, taken, soilWhyNot); // it stood there before the ground was hot, and its ruin still does
-    if (z) { out[kind] = z.id; taken.add(z.id); }
+    // it stood there before the ground was hot, and its ruin still does; the works a country starts with stand somewhere even where the ground is poor
+    const z = bestZone(kind, pid, use, soilWhyNot) ?? bestZone(kind, pid, use, anyGround);
+    if (z) { out[kind] = z.id; put(use, z.id); }
   }
   return out;
 }
 
 /** Zones of a province that are free for a new building of this kind, with the reason when there are none. */
-export function freeZone(kind: string, pid: number): { zone: Zone | null; reason?: string } {
+export function freeZone(kind: string, pid: number, open = false): { zone: Zone | null; reason?: string } {
   if (!hasZones()) return { zone: null };
-  const taken = siteZones(pid);
-  for (const z of Object.values(slotLayout(pid))) taken.add(z);
-  const z = bestZone(kind, pid, taken);
+  const z = bestZone(kind, pid, open ? openZones(pid) : usedZones(pid));
   if (z) return { zone: z };
   const block = provinceZoneBlock(kind, zonesOf(pid));
   return { zone: null, reason: block ?? 'Every zone in this province is already built on' };
@@ -277,12 +327,12 @@ function ensureZones(): boolean {
   for (const [pidS, list] of Object.entries(sites)) {
     if (list.every((s) => s.zone !== undefined)) continue;
     const pid = Number(pidS);
-    const taken = siteZones(pid);
+    const use = siteZones(pid);
     sites[pid] = list.map((s) => {
       if (s.zone !== undefined) return s;
       const def = BUILDING_BY_CODE.get(s.code)!;
-      const z = bestZone(def.name, pid, taken) ?? zonesOf(pid).find((q) => !taken.has(q.id)) ?? zonesOf(pid)[0];
-      if (z) { taken.add(z.id); changed = true; return { ...s, zone: z.id }; }
+      const z = bestZone(def.name, pid, use) ?? zonesOf(pid).find((q) => hasRoom(q, use)) ?? zonesOf(pid)[0];
+      if (z) { put(use, z.id); changed = true; return { ...s, zone: z.id }; }
       return s;
     });
   }
@@ -294,19 +344,19 @@ function ensureZones(): boolean {
 export function zoneChoices(code: string, pid: number): { zone: Zone; reason: string | null }[] {
   const def = BUILDING_BY_CODE.get(code);
   if (!def || !hasZones()) return [];
-  const taken = siteZones(pid);
-  for (const z of Object.values(slotLayout(pid))) taken.add(z);
-  const lent = leasedZones(pid);
-  return zonesOf(pid).map((zone) => ({ zone, reason: lent.includes(zone.id) ? 'A foreign base stands on it' : taken.has(zone.id) ? 'Already built on' : placeWhyNot(def.name, pid, zone) }));
+  const use = openZones(pid), lent = leasedZones(pid), line = lineOfKind(def.name), bases = new Set(baseZones(pid).map((b) => b.zone));
+  return zonesOf(pid).map((zone) => {
+    const ground = placeWhyNot(def.name, pid, zone);
+    return { zone, reason: lent.includes(zone.id) ? 'A foreign base stands on it' : bases.has(zone.id) ? 'A base takes the whole zone' : line ? ground ?? (hasRoom(zone, use, def.name) ? null : isLake(zone) ? 'Open water' : sharing(zone).length ? `${line.name} here already` : 'A fort takes the whole zone') : isTown(zone) ? ground ?? (hasRoom(zone, use) ? null : 'The town is full') : hasRoom(zone, use) ? ground : 'Already built on' };
+  });
 }
 
 /** A free zone of the province a foreign base could stand on: not the city, nothing built or based there, ground that suits it, no raw resource while other ground will do. */
 export function leaseZone(kind: string, pid: number, also: ReadonlySet<number>): Zone | null {
   if (!hasZones()) return null;
-  const taken = siteZones(pid);
-  for (const z of Object.values(slotLayout(pid))) taken.add(z);
-  for (const z of zonesOf(pid)) if (also.has(z.id) || z.g.includes('urban')) taken.add(z.id);
-  return bestZone(kind, pid, taken);
+  const use = usedZones(pid);
+  for (const z of zonesOf(pid)) if (also.has(z.id) || isTown(z)) use.set(z.id, TOWN.room);
+  return bestZone(kind, pid, use);
 }
 
 /** The building kinds that can be started in this province now, with a plain reason when not. */
@@ -314,7 +364,8 @@ export interface BuildOption { code: string; name: string; group: string; cost: 
 export function buildOptions(pid: number, nation?: string): BuildOption[] {
   const p = getProvince(pid);
   const who = nation ?? playerActor() ?? '';
-  return BUILDINGS.map((def) => {
+  // the higher levels are raised to, not started
+  return BUILDINGS.filter((def) => levelOf(def.code) < 2).map((def) => {
     const base = { code: def.code, name: def.name, group: def.group, says: def.says, tech: def.tech };
     if (!p || !!p.isSea !== !!def.atSea) return { ...base, cost: def.cost, days: def.days, ok: false, reason: def.atSea ? 'Only at sea' : 'Not land' };
     const cost = buildingCost(def, p);
@@ -328,6 +379,8 @@ export function buildOptions(pid: number, nation?: string): BuildOption[] {
 function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   const p = getProvince(pid);
   if (!p || !!p.isSea !== !!def.atSea) return def.atSea ? 'Only at sea' : 'Not land';
+  const line = lineOf(def.code);
+  if (levelOf(def.code) > 1) return `Raise ${BUILDING_BY_CODE.get(line!.codes[levelOf(def.code) - 2])!.name.toLowerCase()} to it`;
   // our own ground while we hold it, and ground we have captured
   if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
   const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' ? null : groundWhyNot(def.name, p);
@@ -340,8 +393,9 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   const lack = bagShort(nation, stockToBuild(def.code));
   if (lack) return lack;
   // resource works are limited by their deposits (one to a deposit zone), the rest by the table
+  if (line && (st().sites[pid] ?? []).filter((s) => lineOf(s.code) === line).length >= line.most) return `At most ${line.most} here`;
   if (def.group !== 'Resources' && (st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
-  const fz = freeZone(def.name, pid);
+  const fz = freeZone(def.name, pid, true);
   if (!def.atSea && hasZones() && !fz.zone) return def.group === 'Resources' ? 'Every deposit here is already taken' : fz.reason ?? 'No free zone';
   return null;
 }
@@ -391,7 +445,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const t = now();
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
-  const zone = at ?? freeZone(def.name, pid).zone?.id;
+  const zone = at ?? freeZone(def.name, pid, true).zone?.id;
   spendBag(who, stockToBuild(code));
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(realDays(who, days))}.${slowWhy(who) ? ` ${slowWhy(who)}` : ''}`);
@@ -416,6 +470,31 @@ export function speedUp(id: string): { ok: boolean; reason?: string } {
   const keep = Math.ceil(left / 2);
   useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].map((q) => (q.id === id ? { ...q, doneAt: now() + keep * 7 * DAY } : q)) } }));
   return { ok: true };
+}
+
+/** What raising a site to its next level takes, or null when it has no next level. */
+export interface Raise { code: string; name: string; level: number; cost: number; days: number; reason: string | null; says: string }
+export function raiseOf(id: string, nation?: string): Raise | null {
+  const site = siteById(id), code = site && nextOf(site.code), def = code ? BUILDING_BY_CODE.get(code) : undefined, p = site && getProvince(site.pid);
+  if (!site || !def || !p) return null;
+  const who = nation ?? playerActor() ?? '', cost = buildingCost(def, p), days = buildingDays(def, p);
+  const reason = site.up ? 'Already being raised' : now() < site.doneAt ? 'Finish it first' : controllerOf(site.pid) !== who ? 'We do not hold it' : st().hurt[id] ? 'Repair it first'
+    : def.tech && !knows(who, def.tech) ? `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`
+    : bagShort(who, stockToBuild(def.code)) ?? (who === playerActor() && useSimStore.getState().treasury < cost ? `It costs ${money(cost)}, more than we have` : null);
+  return { code: def.code, name: def.name, level: levelOf(def.code), cost, days, reason, says: def.says };
+}
+/** Raise a site to its next level. It works at the old one until the new one stands. */
+export function upgrade(id: string, nation?: string): { ok: boolean; reason?: string; cost?: number; days?: number } {
+  const who = nation ?? playerActor() ?? '', r = raiseOf(id, who), site = siteById(id);
+  if (!r || !site) return { ok: false, reason: 'As high as it goes' };
+  if (r.reason) return { ok: false, reason: r.reason };
+  if (who === playerActor()) spendTreasury(r.cost, 'build');
+  else if (!aiPay(who, r.cost)) return { ok: false, reason: `Needs ${money(r.cost)}: the treasury is short` };
+  spendBag(who, stockToBuild(r.code));
+  const t = now();
+  useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].map((q) => (q.id === id ? { ...q, up: { code: r.code, since: t, doneAt: t + r.days * DAY } } : q)) } }));
+  if (who === playerActor()) noteQuiet(`${BUILDING_BY_CODE.get(site.code)!.name} in ${getProvince(site.pid)!.name} is being raised`, `${r.name}: ${money(r.cost)}; done in ${turnWord(realDays(who, r.days))}.`);
+  return { ok: true, cost: r.cost, days: r.days };
 }
 
 /** Stop a build and get half the price back. */
@@ -675,6 +754,18 @@ export function tickBuildings(t: number): boolean {
       }
     }
   }
+  // what was being raised stands at its new level
+  for (const [pidS, list] of Object.entries(sites)) {
+    if (!list.some((x) => x.up && t >= x.up.doneAt)) continue;
+    changed = true;
+    sites[Number(pidS)] = list.map((x) => {
+      if (!x.up || t < x.up.doneAt) return x;
+      const def = BUILDING_BY_CODE.get(x.up.code)!, pid = Number(pidS);
+      if (x.nation === player) note('INFO', `${def.name} ready in ${getProvince(pid)?.name}`, def.says);
+      const { up, ...rest } = x;
+      return { ...rest, code: up.code, cost: buildingCost(def, getProvince(pid)!), days: buildingDays(def, getProvince(pid)!) };
+    });
+  }
   // A finished site's first day: tell the player.
   if (player) for (const list of Object.values(s.sites)) for (const x of list) if (!x.seed && x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '));
   if (changed) useBuildingStore.setState({ hurt, sites });
@@ -807,23 +898,18 @@ export function buildingEffectsView(nation: string) {
 /* -- a light AI: rich nations build something now and then -------------------- */
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
 const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'NXT-06', 'PWR-01'];
+const AI_PROVINCES = 5;
 function aiBuild(month: number): void {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
   for (const n of nations) {
     if (hash(`${n}:build:${month}`) * BUILD_RULES_OF.aiEveryMonths >= 1) continue;
     if ((nationLedger(n)?.gdp ?? 0) < BUILD_RULES_OF.aiMinGdp) continue;
-    // Its biggest district it holds, the first thing on the list it can build there.
-    let best: number | null = null;
-    let bestPop = -1;
-    for (const pid of provincesOf(n)) {
-      const p = getProvince(pid);
-      if (!p || p.data.population <= bestPop || controllerOf(p.id) !== n) continue;
-      bestPop = p.data.population;
-      best = p.id;
-    }
-    if (best === null) continue;
-    for (const code of AI_WANTS) if (build(code, best, n).ok) break;
+    // What the country has least of comes first (the order of the list between equals), in the biggest of its five largest provinces that has none: not a fourth hospital in the capital.
+    const big = provincesOf(n).filter((pid) => controllerOf(pid) === n).sort((a, b) => (getProvince(b)?.data.population ?? 0) - (getProvince(a)?.data.population ?? 0)).slice(0, AI_PROVINCES);
+    const has = (pid: number, code: string) => (st().sites[pid] ?? []).some((s) => s.code === code), grid = effectsOf(n).powerRatio;
+    const wants = AI_WANTS.map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(grid >= 1 && (BUILDING_BY_CODE.get(w.code)!.eff.power ?? 0) > 0)).sort((a, b) => a.have - b.have || a.i - b.i);
+    build: for (const w of wants) for (const pid of big) if (!has(pid, w.code) && build(w.code, pid, n).ok) break build;
   }
 }
 
@@ -845,7 +931,7 @@ export function growthOf(pid: number): GrowthView {
   const p = getProvince(pid);
   const zs = zonesOf(pid);
   const used = new Map<number, string>();
-  for (const s of st().sites[pid] ?? []) if (s.zone !== undefined) used.set(s.zone, BUILDING_BY_CODE.get(s.code)!.name);
+  for (const s of st().sites[pid] ?? []) if (s.zone !== undefined && !lineOf(s.code)) used.set(s.zone, BUILDING_BY_CODE.get(s.code)!.name);
   for (const [k, z] of Object.entries(slotLayout(pid))) used.set(z, k);
   const pop = p?.data.population ?? 0;
   // City people live in their city's own zone (never more than the province holds); the rest settle the other zones.
@@ -859,10 +945,10 @@ export function growthOf(pid: number): GrowthView {
     const stage = [...SETTLEMENT].reverse().find((s) => people >= s.from)!.id;
     return { zone: z.id, people, stage, developed: used.has(z.id), kind: used.get(z.id) ?? null };
   });
-  const full = zs.length > 0 && used.size >= zs.length;
+  const full = zs.length > 0 && zs.every((z) => used.has(z.id) || isTown(z));
   const spillsTo = !full || !p ? [] : [...neighbours(pid)].filter((q) => {
     const n = getProvince(q);
-    return n && !n.isSea && n.nationId === p.nationId && zonesOf(q).some((z) => !used.has(z.id) && !siteZones(q).has(z.id));
+    return n && !n.isSea && n.nationId === p.nationId && zonesOf(q).some((z) => !isTown(z) && !used.has(z.id) && !siteZones(q).has(z.id));
   }).sort((a, b) => a - b);
   return { pid, zones, full, spillsTo };
 }
@@ -887,7 +973,7 @@ export function economicZones(nation: string, withSlots = true, by: SitesBy = si
   if (!hasZones()) return [];
   const dev = new Set<number>();
   for (const [pid, list] of by.get(nation) ?? []) {
-    const built = list.filter((s) => !s.seed); // the first works are no new belt
+    const built = list.filter((s) => !s.seed && !lineOf(s.code)); // the first works are no new belt, and nor is a trench
     if (!built.length && !withSlots) continue;
     for (const s of built) if (s.zone !== undefined) dev.add(s.zone);
     for (const z of Object.values(slotLayout(pid))) dev.add(z);

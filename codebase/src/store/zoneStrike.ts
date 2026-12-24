@@ -35,11 +35,14 @@ import { oilRefusal } from '@/sim/stockChannel';
 import { baseZones } from '@/store/baseZones';
 import { hitBase } from '@/store/baseHealth';
 import { ruin, developmentsAt, pillageAt } from '@/store/buildings';
+import { BUILDING_BY_CODE } from '@/config/buildings';
 import { canFly, defenceOver, missileShield, onNeutralGround, resolve, trained } from '@/store/airWar';
 import { playerActor } from '@/store/diplomacyStore';
 import { score, seenBy } from '@/store/landWar';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useRoadStore } from '@/store/roadStore';
+import { shelterOf } from '@/store/bunkers';
+import { BUNKER, lineOf } from '@/config/levels';
 import { hitShield, isShieldCode, isShieldUnit, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { cityShelled } from '@/store/siegeWar';
 import { doneFiring, isSilo, launcherById } from '@/store/silos';
@@ -124,7 +127,7 @@ export function enemyAt(z: Zone, side: string): string | null {
 /** Whether anything of theirs is known to be there: a unit we have seen, a base, a building that works. */
 export function knownOn(z: Zone, side: string): boolean {
   const seen = seenBy(side), on = whatIsOn(z, side);
-  return !!on.base || !!on.site?.intact || on.units.some((u) => domainOfType(u.type) !== 'land' || !seen || seen.has(u.id));
+  return !!on.base || !!on.site?.intact || on.shares.some((x) => x.intact) || on.units.some((u) => domainOfType(u.type) !== 'land' || !seen || seen.has(u.id));
 }
 /** Every zone of a province this striker could be aimed at. */
 export function zonesFor(u: Unit, pid: number, r = zoneReach(u)): Zone[] {
@@ -134,20 +137,25 @@ export function zonesFor(u: Unit, pid: number, r = zoneReach(u)): Zone[] {
 
 /* -- what is on a zone ----------------------------------------------------------------------------------------------------------- */
 
-interface OnZone { units: Unit[]; site?: { id: string; name: string; code: string | null; intact: boolean }; base?: { kind: InstallationKind; nation: string }; road: boolean }
+interface Site { id: string; name: string; code: string | null; intact: boolean }
+/** `shares`: air defence and bunkers that share the zone with the building. */
+interface OnZone { units: Unit[]; site?: Site; shares: Site[]; base?: { kind: InstallationKind; nation: string }; road: boolean }
 function roadIn(z: Zone): boolean {
   for (const k of Object.keys(useRoadStore.getState().links)) { const [a, b] = k.split('|').map(Number); if ((a === z.p || b === z.p) && linkZones(a, b).includes(z.id)) return true; }
   return false;
 }
+/** What a building cost, to choose between several on one zone (a town holds more than one). */
+const worthOf = (code: string | null) => (code ? BUILDING_BY_CODE.get(code)?.cost ?? 0 : 1e9);
 function whatIsOn(z: Zone, side: string): OnZone {
-  const d = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).find((x) => x.zone === z.id && x.state !== 'building') : undefined;
+  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id && x.state !== 'building').map((x) => ({ id: x.id, name: x.kind, code: x.code, intact: x.state === 'intact' })) : [];
+  const shares = all.filter((x) => x.code && lineOf(x.code)), d = all.filter((x) => !shares.includes(x)).sort((a, b) => Number(b.intact) - Number(a.intact) || worthOf(b.code) - worthOf(a.code))[0];
   const b = baseZones(z.p).find((x) => x.zone === z.id && mapEnemies(x.nation, side));
-  return { units: foesOn(z, side), site: d && { id: d.id, name: d.kind, code: d.code, intact: d.state === 'intact' }, base: b && { kind: b.kind, nation: b.nation }, road: roadIn(z) };
+  return { units: foesOn(z, side), site: d, shares, base: b && { kind: b.kind, nation: b.nation }, road: roadIn(z) };
 }
 /** "Amritsar", "the air base in Amritsar", "zone 3 of Amritsar". */
 export function zoneWords(z: Zone, side?: string): string {
   const name = useWorldStore.getState().provinces.get(z.p)?.name ?? 'there', b = baseZones(z.p).find((x) => x.zone === z.id);
-  const d = b ? undefined : developmentsAt(z.p).find((x) => x.zone === z.id);
+  const here = b || z.n ? [] : developmentsAt(z.p).filter((x) => x.zone === z.id), d = here.find((x) => !x.level) ?? here[0];
   void side;
   return b ? `the ${INSTALLATION_LABEL[b.kind].toLowerCase()} in ${name}` : d ? `the ${d.kind.toLowerCase()} in ${name}` : z.n ? (z.n === name ? name : `${z.n}, ${name}`) : `zone ${zonesOf(z.p).findIndex((x) => x.id === z.id) + 1} of ${name}`;
 }
@@ -172,7 +180,7 @@ function fitOf(u: Unit, t: Unit): number {
 function coverOf(t: Unit, z: Zone, h: number): number {
   const d = domainOfType(t.type);
   if (d === 'air' || d === 'naval') return STRIKE.sheltered;
-  return z.g.includes('urban') ? 1 : Math.min(1, digIn(stoodDays(t, h), t.posture, groundOf(t.location).scores.building) / DIG.max);
+  return z.g.includes('urban') ? 1 : Math.max(shelterOf(t)?.cover ?? 0, Math.min(1, digIn(stoodDays(t, h), t.posture, groundOf(t.location).scores.building) / DIG.max));
 }
 const between = (r: readonly [number, number], x: number) => r[0] + (r[1] - r[0]) * x;
 /** The share a row takes off this unit, at its least (0) or most (1). */
@@ -183,9 +191,9 @@ interface Sums { row: Striker; who: Unit[]; escorts: Unit[]; foe: string; z: Zon
 function hits(s: Omit<Sums, 'units'>, h: number, x: (id: string) => number): Sums['units'] {
   const list = [...s.on.units].sort((a, b) => UNIT_TYPES[b.type].weight * b.strength - UNIT_TYPES[a.type].weight * a.strength || (a.id < b.id ? -1 : 1));
   return list.map((t, i) => {
-    const cover = coverOf(t, s.z, h);
+    const cover = coverOf(t, s.z, h), shelter = domainOfType(t.type) === 'land' ? 1 - (shelterOf(t)?.saves ?? 0) : 1;
     const left = s.who.reduce((keep, u) => { const row = STRIKES[s.row]; return keep * (1 - Math.min(0.9, shareOf(row, cover, x(t.id)) * (i ? row.others : 1) * qualityOf(u, h) * fitOf(u, t) * s.through)); }, 1);
-    return { t, loss: 1 - left, cover };
+    return { t, loss: (1 - left) * shelter, cover };
   });
 }
 
@@ -195,7 +203,7 @@ export interface StrikePlan {
   /** Units we know of on the zone, with what they would lose. */
   units: { id: string; name: string; lo: number; hi: number; dug: boolean }[];
   /** Units there that we have not seen: said as a guess, never counted. */
-  building?: { name: string; out: number; gone: number }; base?: { name: string; lo: number; hi: number; health: number }; road: boolean;
+  building?: { name: string; out: number; gone: number }; /** Air defence and bunkers there, hit along with the rest. */ shares?: string[]; base?: { name: string; lo: number; hi: number; health: number }; road: boolean;
   /** Aircraft we may lose, of how many; missiles stopped of those fired. */
   aircraft?: { lost: number; of: number }; missiles?: { fired: number; stopped: number };
   /** In the way. */
@@ -266,7 +274,8 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
   return {
     ok: !lack, reason: lack ? `Cannot supply it. ${lack}` : undefined, zone: z, where: zoneWords(z), foe: w.foe, strikers: w.who.map((u) => u.id), escorts: w.escorts.map((u) => u.id),
     units: lo.flatMap((x, i) => (domainOfType(x.t.type) === 'land' && seen && !seen.has(x.t.id) ? [] : [{ id: x.t.id, name: unitName(x.t), lo: x.loss, hi: hi[i].loss, dug: x.cover > 0.5 }])),
-    building: w.on.site?.intact ? { name: w.on.site.name, out: many(row.out * (isShieldCode(w.on.site.code ?? '') ? 0 : 1), push), gone: many(row.gone, push) } : undefined,
+    building: w.on.site?.intact ? { name: w.on.site.name, out: many(row.out, push), gone: many(row.gone, push) } : undefined,
+    shares: w.on.shares.filter((x) => x.intact).map((x) => x.name),
     base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], lo: row.base[0] * push, hi: row.base[1] * push * Math.max(1, w.push * 0.75), health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1 },
     road: w.on.road, aircraft, missiles, sites, fighters, through, early, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
   };
@@ -336,8 +345,11 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   const push = 1 - w.who.reduce((k, u) => k * (1 - Math.min(1, qualityOf(u, h) * through)), 1), blast = between(row.base, dice('blast')) * push * Math.max(1, w.push * 0.75);
   let points = 0;
   const site = w.on.site;
-  if (site && isShieldCode(site.code ?? '')) { if (blast > 0.005) { hitShield(site.id, blast * 1.5, h); done.push(`${site.name} -${Math.round(blast * 150)}% health`); } }
-  else if (site?.intact) {
+  for (const x of w.on.shares) {
+    if (isShieldCode(x.code ?? '')) { if (blast > 0.005) { hitShield(x.id, blast * 1.5, h); done.push(`${x.name} -${Math.round(Math.min(1, blast * 1.5) * 100)}% health`); } }
+    else if (x.intact && dice('bunker') < many(row.out, push) * BUNKER.tough && pillageAt(pid, 'strike', h, x.id)) { done.push(`${x.name} broken open`); points++; }
+  }
+  if (site?.intact) {
     const x = dice('works');
     if (x < many(row.gone, push) && ruin(site.id, h, 'strike')) { done.push(`${site.name} destroyed`); points++; }
     else if (x < many(row.out, push) && pillageAt(pid, 'strike', h, site.id)) { done.push(`${site.name} out of work`); points++; }
@@ -417,7 +429,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
 export function bestZone(u: Unit, pid: number, aim?: 'AIR_DEFENCE' | 'AIRBASE' | 'UNITS', r = zoneReach(u)): Zone | null {
   const seen = seenBy(u.nation), h = now(), row = STRIKES[strikerOf(u) ?? 'strike'], held = mapEnemies(controllerOf(pid), u.nation);
   const works = new Map<number, number>();
-  if (held && aim !== 'UNITS') for (const d of developmentsAt(pid)) if (d.zone !== null && d.state === 'intact') works.set(d.zone, isShieldCode(d.code ?? '') ? (aim === 'AIR_DEFENCE' ? 5 : 0.6) : 0.5);
+  if (held && aim !== 'UNITS') for (const d of developmentsAt(pid)) if (d.zone !== null && d.state === 'intact') works.set(d.zone, Math.max(works.get(d.zone) ?? 0, isShieldCode(d.code ?? '') ? (aim === 'AIR_DEFENCE' ? 5 : 0.6) : lineOf(d.code ?? '') ? 0.2 : 0.5));
   if (aim !== 'UNITS') for (const b of baseZones(pid)) if (mapEnemies(b.nation, u.nation)) works.set(b.zone, (works.get(b.zone) ?? 0) + (b.kind === 'AIR_BASE' ? (aim === 'AIRBASE' ? 5 : 0.9) : 0.6));
   let best: Zone | null = null, top = 0;
   for (const z of zonesFor(u, pid, r)) {

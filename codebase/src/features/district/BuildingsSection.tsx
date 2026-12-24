@@ -15,6 +15,7 @@ import { assetByCode } from '@/features/units3d/catalog';
 import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
+import { BunkerWords, Raise } from './Raise';
 import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf, revenueOf } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
 import { realDays, slowWhy } from '@/sim/stockChannel';
@@ -155,6 +156,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
           {openDev === d.id && d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
+          {openDev === d.id && mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={setMsg} /></>}
           {openDev === d.id && d.code && mine && <PlantCard id={d.id} />}
           {openDev === d.id && d.code === STATION && mine && d.state === 'intact' && <StationCard />}
           {openDev === d.id && d.code === SILO.code && mine && <SiloCard site={d.id} />}

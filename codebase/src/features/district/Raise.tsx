@@ -1,0 +1,31 @@
+/** Raising air defence or bunkers to the next level: the button, and what is under way. */
+import { Button, Meter } from '@/ui/kit';
+import { raiseOf, upgrade, type DevelopmentView } from '@/store/buildings';
+import { order } from '@/store/undo';
+import { playerActor } from '@/store/diplomacyStore';
+import { realDays } from '@/sim/stockChannel';
+import { turnWord } from '@/lib/turnText';
+import { money } from '@/lib/format';
+import { BUNKER, lineOf } from '@/config/levels';
+
+export function Raise({ d, place, onSay }: { d: DevelopmentView; place: string; onSay: (why: string) => void }) {
+  if (!d.level) return null;
+  if (d.raising) return <div className="mt-1 text-th-label">Being raised to {d.raising.name.toLowerCase()}, {turnWord(realDays(playerActor() ?? '', d.raising.daysLeft))} left <Meter value={d.raising.progress} /></div>;
+  const r = d.state === 'intact' ? raiseOf(d.id) : null;
+  if (!r) return d.state === 'intact' ? <p className="mt-1 text-th-label text-th-muted">As high as it goes.</p> : null;
+  return (
+    <div className="mt-1">
+      <Button className="w-full" disabled={!!r.reason} title={r.reason ?? r.says} onClick={() => { const x = order(`Raise ${d.kind.toLowerCase()} in ${place}`, () => upgrade(d.id)); onSay(x.ok ? '' : x.reason ?? 'Not possible'); }}>
+        Raise to {r.name.toLowerCase()}: {money(r.cost)}, {turnWord(realDays(playerActor() ?? '', r.days))}
+      </Button>
+      {r.reason && <p className="text-th-label text-th-muted">{r.reason}</p>}
+    </div>
+  );
+}
+
+/** What bunkers of this level do for whoever stands there, in words; nothing for the other kinds. */
+export function BunkerWords({ d }: { d: DevelopmentView }) {
+  if (!d.level || lineOf(d.code ?? '')?.id !== 'bunkers' || d.state !== 'intact') return null;
+  const b = BUNKER.levels[d.level - 1];
+  return <p className="mt-1 text-th-label" data-testid="bunker-words">Our brigades here lose {Math.round(b.saves * 100)}% less to strikes and shells. The province holds {Math.round(b.fort * 25)}% better.</p>;
+}

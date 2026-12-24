@@ -121,12 +121,14 @@ export const SAM_RANGE_KM: Partial<Record<UnitType, number>> = {
   SAM_SHORT: 30,
 };
 
-/** SHIELD SITES: the air-defence batteries are no longer units but buildings in a map zone (store/shields). Two tiers; the radius, the
- *  health, the money and the stock they burn are the rows of config/unitSpecs (ADA-02 small, ADA-03 large); how well each stops each
+/** SHIELD SITES: the air-defence batteries are no longer units but buildings in a map zone (store/shields). One development with three levels; the radius, the
+ *  health, the money and the stock they burn are the rows of config/unitSpecs (ADA-02 guns and small, ADA-03 large); how well each stops each
  *  missile is config/combatDictionary AIR_WAR.shotChance, keyed by the tier's old battery type. The rest are our picks. */
 export const SHIELD = {
-  small: { code: 'MIL-07', name: 'Shield site', type: 'SAM_SHORT', spec: 'ADA-02', km: 30 },
-  large: { code: 'MIL-08', name: 'Large shield site', type: 'SAM_LONG', spec: 'ADA-03', km: 150 },
+  // `power`: what it does against a battery of its kind; guns hit half as often as the missiles that replace them
+  guns: { code: 'MIL-04', name: 'Air defence site', type: 'SAM_SHORT', spec: 'ADA-02', km: 10, power: 0.5 },
+  small: { code: 'MIL-07', name: 'Shield site', type: 'SAM_SHORT', spec: 'ADA-02', km: 30, power: 1 },
+  large: { code: 'MIL-08', name: 'Large shield site', type: 'SAM_LONG', spec: 'ADA-03', km: 150, power: 1 },
   /** A hit leaves the site this shaken (share of its effectiveness lost), and the shock fades over this many days. */
   shock: 0.4, shockDays: 14,
   /** Share of full health it mends a turn (a week), when nothing has hit it for a turn. */

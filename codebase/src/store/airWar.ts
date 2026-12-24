@@ -42,7 +42,7 @@ import { doneFiring, launcherById, loadSilo, missileFor, readySilos, siloUnits }
 import { bestZone, strikerWhyNot, strikeZone } from '@/store/zoneStrike';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
-import { resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
+import { samKm, resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
@@ -206,8 +206,8 @@ export function defenceOver(all: readonly Unit[], defender: string, target: numb
   const scramble = units.filter((u) => u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
   const aew = units.some((u) => u.type === 'AEW' && canFly(u) && inReach(u, target));
   // A battery whose province's power grid is down is dark (GDD 18.3).
-  const sams: Unit[] = units.filter((u) => isActive(u) && u.strength > 0 && SAM_RANGE_KM[u.type] !== undefined
-    && distanceKm(u.location, target) <= SAM_RANGE_KM[u.type]! * rangeFactor(u) && !isKnockedOut(u.location, 'POWER'));
+  const sams: Unit[] = units.filter((u) => isActive(u) && u.strength > 0 && samKm(u) !== undefined
+    && distanceKm(u.location, target) <= samKm(u)! && !isKnockedOut(u.location, 'POWER'));
   // At sea (slice 7c): the fleet's own air defence fires like a SAM belt.
   const fleet = units.filter((u) => u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
   if (fleet.length) sams.push(...fleet);
@@ -232,11 +232,11 @@ function onTheWay(units: readonly Unit[], pkg: Package, atTarget: readonly Unit[
   const flying = pkg.strikers.reduce((n, u) => n + u.strength, 0);
   const out: { u: Unit; share: number }[] = [];
   for (const u of units) {
-    const km = SAM_RANGE_KM[u.type];
+    const km = samKm(u);
     if (km === undefined || already.has(u.id) || !isActive(u) || u.strength <= 0 || !mapEnemies(u.nation, pkg.side) || isKnockedOut(u.location, 'POWER')) continue;
     const at = provinces.get(u.location)?.centroid;
     if (!at) continue;
-    const pass = pkg.strikers.reduce((n, x) => { const from = provinces.get(x.location)?.centroid; return n + (from && crosses(from, to, at, (km * rangeFactor(u)) / KM_PER_UNIT, MAP.worldPeriod) ? x.strength : 0); }, 0);
+    const pass = pkg.strikers.reduce((n, x) => { const from = provinces.get(x.location)?.centroid; return n + (from && crosses(from, to, at, km / KM_PER_UNIT, MAP.worldPeriod) ? x.strength : 0); }, 0);
     if (pass > 0 && flying > 0) out.push({ u, share: pass / flying });
   }
   return out;
@@ -783,10 +783,10 @@ function openers(side: string, foes: ReadonlySet<string>, target: number): { pid
   const units = useUnitStore.getState().units, out: { pid: number; aim: StrikeTarget; most: number }[] = [];
   const cover = new Map<number, number>();
   for (const u of [...units, ...shieldUnits()]) {
-    const km = SAM_RANGE_KM[u.type];
+    const km = samKm(u);
     // (batteries are no secret: our own forecast of a strike counts them too, whether or not anybody stands near)
     if (km === undefined || !foes.has(u.nation) || u.strength <= 0 || !isActive(u) || isKnockedOut(u.location, 'POWER')) continue;
-    if (distanceKm(u.location, target) <= km * rangeFactor(u)) cover.set(u.location, (cover.get(u.location) ?? 0) + u.strength);
+    if (distanceKm(u.location, target) <= km) cover.set(u.location, (cover.get(u.location) ?? 0) + u.strength);
   }
   const guns = [...cover].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   if (guns.reduce((n, [, s]) => n + s, 0) >= AI_AIR.shieldsFirst) out.push({ pid: guns[0][0], aim: 'AIR_DEFENCE', most: 2 });

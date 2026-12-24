@@ -20,6 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { work } from '@/sim/buildingChannel';
 import { poolShort, resetManpower } from '@/store/manpower';
 import { resetOccupation } from '@/store/occupation';
 import { resetRegions } from '@/store/regions';
@@ -1567,7 +1568,7 @@ export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {
   return useUnitStore.getState().installations.some((i) => i.nation === u.nation && i.province === u.location && i.kind === kind);
 }
 /** Strength a unit regains in a day standing idle on friendly ground (config/combat RECOVERY): faster on a base. */
-export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (onBase(u) ? RECOVERY.onBase * (domainOfType(u.type) === 'naval' ? NAVAL.yardMend : 1) : 1);
+export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (domainOfType(u.type) === 'land' ? work.heal(u.nation, u.location) : 1) * (onBase(u) ? RECOVERY.onBase * (domainOfType(u.type) === 'naval' ? NAVAL.yardMend : 1) : 1);
 
 /** Why a squadron, battery or silo cannot go for this target, or null. */
 export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, strike?: StrikeTarget): string | null {
