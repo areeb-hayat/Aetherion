@@ -21,7 +21,7 @@ function Levels({ icon, label, count, value, onPick, says }: { icon: PaintedName
       <Painted name={icon} size={32} />
       <span className="min-w-0 flex-1"><b className="block">{label}</b><span className="block text-th-label text-th-muted">{says}</span></span>
       {Array.from({ length: count }, (_, n) => (
-        <button key={n} aria-label={`${label}: ${n} of ${count - 1}`} aria-pressed={n === value} onClick={() => onPick(n)} className="flex h-9 w-7 items-end justify-center rounded-th pb-1 hover:bg-th-hair"><span className={`w-5 rounded-th-chip ${n <= value ? 'bg-th-action' : 'bg-th-hair ring-1 ring-th-line'}`} style={{ height: 8 + n * 6 }} /></button>
+        <button key={n} aria-label={`${label}: ${n} of ${count - 1}`} aria-pressed={n === value} onClick={() => onPick(n)} className="flex h-9 w-7 items-end justify-center pb-1 hover:bg-th-hair"><span className={`w-5 ${n <= value ? 'bg-th-action' : 'bg-th-hair ring-1 ring-th-line'}`} style={{ height: 8 + n * 6 }} /></button>
       ))}
     </div>
   );

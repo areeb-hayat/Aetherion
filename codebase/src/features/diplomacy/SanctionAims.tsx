@@ -26,7 +26,7 @@ export function SanctionAims({ target, onDone }: { target: string; onDone: (msg:
         </label>
       ))}
       <p className="text-th-label">{v.block ?? v.says}</p>
-      <Button className="min-h-9" disabled={!!v.block} onClick={() => { const r = aimSanctions(target, want); onDone(r.ok ? null : r.reason); }}>{want.length ? 'Set these sanctions' : 'Lift our sanctions'}</Button>
+      <Button disabled={!!v.block} onClick={() => { const r = aimSanctions(target, want); onDone(r.ok ? null : r.reason); }}>{want.length ? 'Set these sanctions' : 'Lift our sanctions'}</Button>
     </div>
   );
 }

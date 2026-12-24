@@ -7,6 +7,7 @@ import { turnWord, yearsWord } from '@/lib/turnText';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
+import { Button } from '@/ui/kit';
 import { Dial, Folk, Line, Stacks } from '@/ui/kit/pictures';
 import { TaxDial } from './TaxDial';
 import { moodOf } from '@/store/barFacts';
@@ -242,7 +243,7 @@ export function RegimeSection({ playerNation }: { playerNation: string }) {
       </div>
 
       {plotAt != null ? (
-        <div className="mt-2 rounded-th-chip border border-th-war bg-th-chip-war-bg p-2">
+        <div className="mt-2 border border-th-war bg-th-chip-war-bg p-2">
           <div className="text-th-row text-th-war">
             Officers plan to take power: {turnWord(daysLeft)}
           </div>
@@ -429,7 +430,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
                   ? 'A funded campaign is already building support'
                   : 'Pay for a campaign. Support grows over several turns, and the country that rules us will not like it'
               }
-              className={`rounded-th-chip border px-1 py-1 text-th-micro transition-colors ${
+              className={`btn text-th-row ${
                 campaign
                   ? 'border-th-hair bg-th-header text-th-muted'
                   : 'border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink'
@@ -447,7 +448,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
                     ? `Call a vote in ${turnWord(POLITICS.timing.referendumLeadDays)}. Support on the day decides it`
                     : `Needs ${POLITICS.independence.referendumThreshold}% support`
               }
-              className={`rounded-th-chip border px-1 py-1 text-th-micro transition-colors ${
+              className={`btn text-th-row ${
                 !pending && canCallReferendum(support)
                   ? 'border-th-action bg-th-action text-th-onAction hover:bg-th-action'
                   : 'border-th-hair bg-th-header text-th-muted'
@@ -458,7 +459,7 @@ export function AutonomySection({ playerNation }: { playerNation: string }) {
             <button
               onClick={() => run(politics.declareIndependence)}
               title="Fight a war for our independence"
-              className="rounded-th-chip border border-th-war bg-th-chip-war-bg px-1 py-1 text-th-row text-th-war transition-colors hover:bg-th-chip-war-bg"
+              className="border border-th-war bg-th-chip-war-bg px-1 py-1 text-th-row text-th-war transition-colors hover:bg-th-chip-war-bg"
             >
               Declare
             </button>
@@ -502,7 +503,7 @@ const CATEGORY_LABEL: Record<string, string> = {
 /** Dearer to the right, cheaper to the left; the whole bar is a tenth either way. */
 function Swing({ by }: { by: number }) {
   const w = Math.min(1, Math.abs(by) / 0.1) * 50;
-  return <span aria-hidden className="relative h-2 w-20 shrink-0 rounded-full bg-th-hair"><span className="absolute top-0 h-full rounded-full" style={{ left: `${by >= 0 ? 50 : 50 - w}%`, width: `${w}%`, background: by >= 0 ? tc.war : tc.good }} /><span className="absolute left-1/2 top-0 h-full w-px bg-th-ink" /></span>;
+  return <span aria-hidden className="relative h-2 w-20 shrink-0 bg-th-hair"><span className="absolute top-0 h-full" style={{ left: `${by >= 0 ? 50 : 50 - w}%`, width: `${w}%`, background: by >= 0 ? tc.war : tc.good }} /><span className="absolute left-1/2 top-0 h-full w-px bg-th-ink" /></span>;
 }
 
 export function CommodityMarket({ playerNation }: { playerNation: string }) {
@@ -629,23 +630,7 @@ export function FinanceButton({
   title?: string;
   tone?: 'steel' | 'gold' | 'crimson';
 }) {
-  const cls = disabled
-    ? 'border-th-hair bg-th-header text-th-muted'
-    : tone === 'gold'
-      ? 'border-th-action bg-th-action text-th-onAction hover:bg-th-action'
-      : tone === 'crimson'
-        ? 'border-th-war bg-th-chip-war-bg text-th-war hover:bg-th-chip-war-bg'
-        : 'border-th-hair bg-th-header text-th-ink hover:border-th-ink hover:text-th-ink';
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={`rounded-th-chip border px-2 py-1 text-th-row transition-colors ${cls}`}
-    >
-      {label}
-    </button>
-  );
+  return <Button kind={tone === 'gold' ? 'primary' : tone === 'crimson' ? 'danger' : 'secondary'} className="shrink-0" onClick={onClick} disabled={disabled} title={title}>{label}</Button>;
 }
 
 export function LoanRow({
@@ -793,10 +778,10 @@ export function SovereignFinance({ ledger, playerNation }: { ledger: NationLedge
               </div>
               <Bar value={imf.disbursed / imf.total} color={color.codeBlue} className="mt-1" height={3} />
               <div className="mt-1 flex flex-wrap gap-1">
-                <span className="rounded-full bg-th-header px-2 py-1 text-th-micro text-th-war ring-1 ring-th-hair">Welfare −{Math.round((1 - IMF.austerity.socialMult) * 100)}%</span>
-                <span className="rounded-full bg-th-header px-2 py-1 text-th-micro text-th-war ring-1 ring-th-hair">Offices −{Math.round((1 - IMF.austerity.adminMult) * 100)}%</span>
-                <span className="rounded-full bg-th-header px-2 py-1 text-th-micro text-th-war ring-1 ring-th-hair">Unrest +{IMF.austerity.unrest}</span>
-                <span className="rounded-full bg-th-header px-2 py-1 text-th-micro text-th-good ring-1 ring-th-hair">Credit at least  {IMF.ratingFloor}</span>
+                <span className="bg-th-header px-2 py-1 text-th-micro text-th-war ring-1 ring-th-hair">Welfare −{Math.round((1 - IMF.austerity.socialMult) * 100)}%</span>
+                <span className="bg-th-header px-2 py-1 text-th-micro text-th-war ring-1 ring-th-hair">Offices −{Math.round((1 - IMF.austerity.adminMult) * 100)}%</span>
+                <span className="bg-th-header px-2 py-1 text-th-micro text-th-war ring-1 ring-th-hair">Unrest +{IMF.austerity.unrest}</span>
+                <span className="bg-th-header px-2 py-1 text-th-micro text-th-good ring-1 ring-th-hair">Credit at least  {IMF.ratingFloor}</span>
               </div>
               <div className="mt-2 flex justify-end">
                 <FinanceButton

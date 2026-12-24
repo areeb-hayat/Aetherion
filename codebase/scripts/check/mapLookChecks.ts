@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import colours from '@/config/countryColours.json';
 import { countryColour } from '@/config/countryColours';
-import { LOOK, STEPS } from '@/config/mapLook';
+import { LOOK, MAP_LIGHT, STEPS } from '@/config/mapLook';
 import { cbLab, dist, lab } from '@/map/art/colourMaths.mjs';
 import { KINDS, readSteps } from '@/map/land/Steps';
 import { equalEarth } from '@/map/data/sphere';
@@ -37,7 +37,7 @@ export function mapLookChecks({ run, ok, freshCampaign }: Tools) {
     ok(dark >= 6, `neighbours differ in light and dark too, so they part without colour (least ${dark.toFixed(1)})`);
     const loud = Object.entries(of).filter(([, [h]]) => { const [, a, b] = lab(h), hue = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360; return Math.hypot(a, b) > (hue > 170 && hue < 250 ? 52 : hue > 315 && hue < 350 ? 64 : 88); });
     ok(loud.length === 0, `paint, not neon (${loud.map(([id]) => id).join(', ') || 'none too loud'})`);
-    const sea = [LOOK.sea.deep, LOOK.sea.mid].map((h) => lab(h)), drowned = Object.entries(of).filter(([, [h]]) => sea.some((s) => dist(lab(h), s) < 12));
+    const { day } = MAP_LIGHT, sea = [day.sea, ...day.shelf].map((h) => lab(h)), drowned = Object.entries(of).filter(([, [h]]) => sea.some((s) => dist(lab(h), s) < 12));
     ok(drowned.length === 0, `no country looks like the sea (${drowned.map(([id]) => id).join(', ') || 'none'})`);
     ok([...world.provinces.values()].every((p) => p.isSea || !p.nationId || countryColour(p.nationId, false) !== ''), 'every place on land has an owner with a colour');
   });

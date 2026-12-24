@@ -52,7 +52,7 @@ function Side({ who, title, items, partner, res, standing, set }: { who: 'us' | 
           {i.kind === 'units' && num('How many', i.count, (n) => put(k, { ...i, count: Math.max(1, Math.floor(n)) }))}
           {i.kind === 'made' && <>{num('How many', i.count, (n) => put(k, { ...i, count: Math.max(1, Math.floor(n)) }), lotOf(i.design))}<span>{designWord(i.count, i.design)}, built new, at</span>{num('Millions of dollars for one', i.price / 1e6, (n) => put(k, { ...i, price: n * 1e6 }), 0.1)}<span>million dollars each as they arrive</span></>}
           {i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'loan' && i.kind !== 'made' && (i.kind !== 'base' || i.renew) && <span className="min-w-0 flex-1">{things.find((t) => same(t.item, i.kind === 'units' ? { ...i, count: 1 } : i))?.text ?? 'No longer possible'}</span>}
-          <Button className="min-h-8" onClick={() => set(items.filter((_, q) => q !== k))}>Remove</Button>
+          <Button onClick={() => set(items.filter((_, q) => q !== k))}>Remove</Button>
         </div>
       ))}
       <select aria-label={`Add to what ${who === 'us' ? 'we give' : 'we get'}`} value="" className={field} disabled={!partner}
@@ -84,7 +84,7 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
   };
   const price = () => { const p = namePrice(deal); if (p) change(p); else setSaid({ text: 'No sum of money would settle this.', bad: true }); };
   return (
-    <div data-testid="new-deal" className="flex flex-col gap-2 rounded-th border border-th-hair bg-th-panel p-2 shadow-th-card">
+    <div data-testid="new-deal" className="flex flex-col gap-2 border border-th-hair bg-th-panel p-2 shadow-th-card">
       <Line label="Country">
         <select aria-label="Country" value={deal.partner} onChange={(e) => change({ partner: e.target.value, give: [], get: [] })} className={`${field} flex-1`}>
           <option value="">Choose a country</option>
@@ -99,14 +99,14 @@ export function NewDeal({ me, res, partner: first, start, done }: { me: string; 
           <Note bad={!answer.ok}>{answer.says}.</Note>
           {answer.why.map((w) => <p key={w.title} className="text-th-label"><b>{w.title}:</b> {w.says}</p>)}
           {answer.counters.length > 0 && <p className="mt-1 text-th-label font-semibold">They would sign this instead:</p>}
-          {answer.counters.map((c) => <Button key={c.says} className="mt-1 min-h-9 w-full" title={`We give ${dealWords(c.deal).give}. We get ${dealWords(c.deal).get}.`} onClick={() => change(c.deal)}>{c.says}</Button>)}
+          {answer.counters.map((c) => <Button key={c.says} className="mt-1 w-full" title={`We give ${dealWords(c.deal).give}. We get ${dealWords(c.deal).get}.`} onClick={() => change(c.deal)}>{c.says}</Button>)}
         </div>
       )}
       {said && <Note bad={said.bad}>{said.text}</Note>}
       <div className="flex justify-end gap-2">
-        <Button className="min-h-9" onClick={done}>Close</Button>
-        <Button className="min-h-9" disabled={!deal.partner || empty} onClick={price}>Let them name the price</Button>
-        <Button kind="primary" className="min-h-9 px-4" disabled={!answer} onClick={send}>Send</Button>
+        <Button onClick={done}>Close</Button>
+        <Button disabled={!deal.partner || empty} onClick={price}>Let them name the price</Button>
+        <Button kind="primary" disabled={!answer} onClick={send}>Send</Button>
       </div>
     </div>
   );

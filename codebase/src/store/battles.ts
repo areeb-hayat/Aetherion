@@ -8,7 +8,7 @@ import { distanceKm } from '@/sim/movement';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 import { ROLES } from '@/config/combat';
-import { LAND_STACK_CAP } from '@/store/unitStore';
+import { ZONE_CAP } from '@/config/combatDictionary';
 
 export interface Slot { id: string; nation: string; type: string; strength: number; shaken: boolean }
 export interface BattleView {
@@ -21,7 +21,7 @@ export interface BattleView {
 }
 
 const slot = (u: Unit, now: number): Slot => ({ id: u.id, nation: u.nation, type: u.type, strength: u.strength, shaken: (u.shaken ?? 0) > now });
-const four = (list: Slot[]): (Slot | null)[] => Array.from({ length: LAND_STACK_CAP }, (_, i) => list[i] ?? null);
+const four = (list: Slot[]): (Slot | null)[] => Array.from({ length: ZONE_CAP }, (_, i) => list[i] ?? null);
 
 export function battleView(pid: number): BattleView | null {
   const b = battleAt(pid);

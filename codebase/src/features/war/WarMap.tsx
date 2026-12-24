@@ -93,7 +93,7 @@ export function WarMap({ signs }: { signs: boolean }) {
 /** The thin line from a marker that had to stand aside to the place it belongs to; under every marker. */
 const Tie = ({ m }: { m: Mark }) => (
   <Pinned at={m.at} style={{ width: 0, height: 0 }}>
-    <svg className="absolute overflow-visible" width={1} height={1} aria-hidden><path d={`M0 0L${m.dx} ${m.dy}`} stroke={WAR.ink} strokeWidth={3} opacity={0.75} /><path d={`M0 0L${m.dx} ${m.dy}`} stroke={WAR.light} strokeWidth={1.2} /><circle r={2.6} fill={WAR.light} stroke={WAR.ink} /></svg>
+    <svg className="absolute overflow-visible" width={1} height={1} aria-hidden><path d={`M0 0L${m.dx} ${m.dy}`} stroke={WAR.ink} strokeWidth={3} opacity={0.75} /><path d={`M0 0L${m.dx} ${m.dy}`} stroke={WAR.light} strokeWidth={1.2} /><path d="M-3-3h6v6h-6z" fill={WAR.light} stroke={WAR.ink} strokeWidth={1.5} /></svg>
   </Pinned>
 );
 
@@ -114,7 +114,7 @@ const Btn = ({ children, ...rest }: { children: ReactNode } & React.ButtonHTMLAt
 /** Brigades: a plate in the country's colour. Ours has square shoulders, theirs is cut to points, so they differ without the colour. */
 function Brigades({ m }: { m: UnitMark }) {
   const [w, h] = SIZE.units, art = UNIT_ART[m.icon], own = m.side === 'own', n = m.ids.length, fill = Math.max(0.04, Math.min(1, m.strength / Math.max(1, n)));
-  const plate = own ? `M4 1H${w - 4}Q${w - 1} 1 ${w - 1} 4V${h - 4}Q${w - 1} ${h - 1} ${w - 4} ${h - 1}H4Q1 ${h - 1} 1 ${h - 4}V4Q1 1 4 1Z` : `M8 1H${w - 8}L${w - 1} ${h / 2}L${w - 8} ${h - 1}H8L1 ${h / 2}Z`;
+  const plate = own ? `M1 1H${w - 1}V${h - 1}H1Z` : `M8 1H${w - 8}L${w - 1} ${h / 2}L${w - 8} ${h - 1}H8L1 ${h / 2}Z`;
   const says = `${own ? 'Ours' : nationName(m.nation)}: ${m.label}, ${Math.round(fill * 100)}% strength${m.short ? '. Short of supply' : ''}`;
   return (
     <Btn title={says} aria-label={says} data-unitcounter={own ? '' : undefined} data-picked={m.picked ? '1' : undefined} data-side={m.side}
@@ -138,11 +138,11 @@ function Front({ m }: { m: StretchMark }) {
   const [w, h] = SIZE.stretch, a = Math.round(m.share * (w - 12)), says = `Front with ${nationName(m.them)}: ${m.ours} of our brigades, ${m.theirs ? `at least ${m.theirs}` : 'none'} of theirs in sight`;
   return (
     <Btn title={says} aria-label={says} data-testid="front-marker" onClick={() => { const c = useWorldStore.getState().provinces.get(m.pid)?.centroid; if (c) mapControl.focus(c[0], c[1]); }}>
-      <span className="absolute inset-0" style={{ background: WAR.ground, border: `1px solid ${WAR.ink}`, boxShadow: `0 0 0 1px ${WAR.edge}` }} />
-      <span className="absolute flex items-center gap-1" style={{ left: 5, right: 5, top: 3, height: 16, color: WAR.light, fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+      <span className="absolute inset-0" style={{ background: WAR.ground, border: 'var(--th-outline)', boxShadow: 'var(--th-shadow-btn)' }} />
+      <span className="absolute flex items-center gap-1" style={{ left: 5, right: 5, top: 3, height: 16, color: WAR.on, fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
         <Flag iso2={flagOf(m.us)} className="h-3" /><span>{m.ours}</span><span className="flex-1" /><span>{m.theirs ? `${m.theirs}+` : '?'}</span><Flag iso2={flagOf(m.them)} className="h-3" />
       </span>
-      <svg className="absolute" style={{ left: 5, bottom: 3 }} width={w - 10} height={6} aria-hidden><rect width={w - 10} height={6} fill={WAR.ink} /><rect x={1} y={1} width={Math.max(0, a)} height={4} fill={colourOf(m.us)} /><rect x={a + 1} y={1} width={Math.max(0, w - 12 - a)} height={4} fill={colourOf(m.them)} /><rect x={a} width={2} height={6} fill={WAR.light} /></svg>
+      <svg className="absolute" style={{ left: 5, bottom: 3 }} width={w - 10} height={6} aria-hidden><rect width={w - 10} height={6} fill={WAR.on} /><rect x={1} y={1} width={Math.max(0, a)} height={4} fill={colourOf(m.us)} /><rect x={a + 1} y={1} width={Math.max(0, w - 12 - a)} height={4} fill={colourOf(m.them)} /><rect x={a} width={2} height={6} fill={WAR.ground} /></svg>
       <span className="sr-only">{h}</span>
     </Btn>
   );
@@ -150,31 +150,27 @@ function Front({ m }: { m: StretchMark }) {
 
 /** A national project: its picture grows with it; a row of stages under it while it is being built. */
 function Project({ m }: { m: ProjectMark }) {
-  // a round of paper; its rim is the stages, and fills as the work goes on
-  const own = m.nation === playerActor(), going = m.stage < m.stages, c = m.w / 2, r = c - 3, round = 2 * Math.PI * r, part = round / m.stages, gap = going ? 3 : 0, gold = own ? ON_MAP.picked : WAR.light;
+  // a square of paper; the bar at its foot is the stages, and fills as the work goes on
+  const own = m.nation === playerActor(), going = m.stage < m.stages, bar = 6, each = m.w / m.stages;
   return (
     <Btn title={m.says} aria-label={m.says} data-testid="project-marker" data-stage-of={String(m.stage)} onClick={() => (own ? openTopic('build.projects') : useUIStore.getState().select(m.pid))}>
-      <span className="on-paper absolute inset-0 rounded-full bg-th-panel" style={{ boxShadow: `0 0 0 1px ${WAR.ink}, 0 2px 6px ${WAR.ink}` }} />
-      <svg className="absolute inset-0" width={m.w} height={m.h} aria-hidden fill="none" strokeWidth={5}>
-        <circle cx={c} cy={c} r={r} stroke={going ? WAR.ground : gold} />
-        {going && Array.from({ length: m.stages }, (_, i) => { const full = i < m.stage ? 1 : i === m.stage ? m.part : 0; return full > 0 && <circle key={i} cx={c} cy={c} r={r} stroke={gold} strokeDasharray={`${(part - gap) * full} ${round}`} transform={`rotate(${-90 + (360 * i) / m.stages} ${c} ${c})`} />; })}
-        <circle cx={c} cy={c} r={c - 0.75} stroke={WAR.ink} strokeWidth={1.5} />
-      </svg>
-      <span className="absolute inset-0 grid place-items-center"><Painted name={m.icon} size={m.art} /></span>
+      <span className={`absolute inset-0 border-th border-th-line text-th-ink shadow-th-btn ${own && !going ? 'bg-th-action !text-th-onAction' : 'bg-th-panel'}`} />
+      <span className="absolute inset-x-0 top-0 grid place-items-center" style={{ height: going ? m.h - bar : m.h, color: own && !going ? 'var(--th-on-action)' : 'var(--th-ink)' }}><Painted name={m.icon} size={m.art} /></span>
+      {going && <svg className="absolute bottom-0 left-0" width={m.w} height={bar + 1} aria-hidden>{Array.from({ length: m.stages }, (_, i) => { const full = i < m.stage ? 1 : i === m.stage ? m.part : 0; return <g key={i}><rect x={i * each} width={each} height={bar + 1} fill="var(--th-header)" /><rect x={i * each} width={each * full} height={bar + 1} fill="var(--th-action)" /><rect x={i * each + 1} y={0.75} width={each - 2} height={bar - 0.5} fill="none" stroke="var(--th-ink)" strokeWidth={1.5} /></g>; })}</svg>}
     </Btn>
   );
 }
 
-/** A battle: a round marker, its ring split like the odds. */
+/** A battle: a square marker, crossed swords over a bar split like the odds. */
 function Fight({ m }: { m: BattleMark }) {
-  const R = 16, C = 2 * Math.PI * R, name = useWorldStore.getState().provinces.get(m.pid)?.name ?? '', says = `Battle at ${name}: ${nationName(m.attacker)} attacks ${nationName(m.defender)}`;
+  const w = 36, a = Math.round(m.share * w), name = useWorldStore.getState().provinces.get(m.pid)?.name ?? '', says = `Battle at ${name}: ${nationName(m.attacker)} attacks ${nationName(m.defender)}`;
   return (
     <Btn title={says} aria-label={says} data-testid="battle-marker" onClick={() => showBattle(m.pid)}>
-      <svg width={40} height={40} viewBox="-20 -20 40 40" aria-hidden>
-        <circle r={19} fill={WAR.ink} /><circle r={R} fill="none" stroke={colourOf(m.defender)} strokeWidth={5} /><circle r={R} fill="none" stroke={colourOf(m.attacker)} strokeWidth={5} strokeDasharray={`${C * m.share} ${C}`} transform="rotate(90)" />
-        <circle r={12.5} fill={WAR.ground} stroke={WAR.light} strokeWidth={1.2} />
-        <g stroke={WAR.light} strokeWidth={2.2} strokeLinecap="round"><path d="M-6.500-6.500 5 5M6.500-6.500-5 5" /><path d="M2 6.500 6.500 2M-2 6.500-6.500 2" stroke={ON_MAP.picked} /></g>
+      <svg width={40} height={40} className="absolute inset-0 overflow-visible" aria-hidden>
+        <path d="M4 4h38v38H4z" fill={WAR.ink} opacity={0.85} /><path d="M1 1h38v38H1z" fill={WAR.trouble} stroke={WAR.ink} strokeWidth={2} />
+        <rect x={2} y={31} width={a} height={7} fill={colourOf(m.attacker)} /><rect x={2 + a} y={31} width={w - a} height={7} fill={colourOf(m.defender)} /><path d={`M1 30h38M${2 + a} 30v9`} stroke={WAR.ink} strokeWidth={2} />
       </svg>
+      <span className="absolute left-2 top-1" style={{ color: WAR.light }}><Painted name="war" size={24} /></span>
     </Btn>
   );
 }
@@ -184,19 +180,20 @@ function Sign({ m }: { m: SignMark }) {
   const me = playerActor();
   if (m.kind === 'base') {
     const leased = leasesAt(m.pid).some((l) => l.owner === me);
-    return <Btn data-testid="base-marker" title={`${m.says}: ${leased ? 'leased' : 'recruit'}`} aria-label={m.says} onClick={() => (leased ? useUIStore.getState().select(m.pid) : openBase(m.pid))}><Round r={13} fill={WAR.ground} edge={WAR.edge} n={m.count}><Icon name={KIND_ICON[m.bases![0]]} size={14} style={{ color: WAR.light }} /></Round></Btn>;
+    return <Btn data-testid="base-marker" title={`${m.says}: ${leased ? 'leased' : 'recruit'}`} aria-label={m.says} onClick={() => (leased ? useUIStore.getState().select(m.pid) : openBase(m.pid))}><Round r={13} fill={WAR.ground} edge={WAR.edge} n={m.count}><Icon name={KIND_ICON[m.bases![0]]} size={14} style={{ color: WAR.on }} /></Round></Btn>;
   }
   if (m.kind === 'rebels') return (
     <Btn data-testid="rebel-marker" title={m.says} aria-label={m.says} onClick={() => useUIStore.getState().select(m.pid)}>
-      <Round r={14} fill={WAR.trouble} edge={WAR.light} n={m.count}><svg width={18} height={18} viewBox="0 0 24 24" aria-hidden><path d="M5 22V2" stroke={WAR.light} strokeWidth={2.4} strokeLinecap="round" /><path d="M6 3h14l-3 3 3 2-4 1 2 3-4-1-1 3-3-3-4 2z" fill={WAR.light} /></svg></Round>
+      <Round r={14} fill={WAR.trouble} edge={WAR.ink} n={m.count}><span style={{ color: WAR.light }}><Painted name="revolt" size={20} /></span></Round>
     </Btn>
   );
-  return <Btn data-testid="pulse" title={m.says} aria-label={m.says} onClick={() => m.need && goNeed(m.need)}><Round r={16} fill={m.bad ? WAR.trouble : ON_MAP.picked} edge={m.bad ? WAR.light : WAR.ink}><Icon name={m.bad ? 'alert' : 'check'} size={17} style={{ color: m.bad ? WAR.light : WAR.ink }} /></Round></Btn>;
+  return <Btn data-testid="pulse" title={m.says} aria-label={m.says} onClick={() => m.need && goNeed(m.need)}><Round r={16} fill={m.bad ? WAR.trouble : WAR.calm} edge={WAR.ink}><Icon name={m.bad ? 'alert' : 'check'} size={17} style={{ color: m.bad ? WAR.light : WAR.ink }} /></Round></Btn>;
 }
+/** The square a sign stands on, with how many there are at its corner. */
 function Round({ r, fill, edge, n = 1, children }: { r: number; fill: string; edge: string; n?: number; children: ReactNode }) {
   return (
     <>
-      <svg width={r * 2} height={r * 2} className="absolute inset-0 overflow-visible" aria-hidden><circle cx={r} cy={r} r={r - 0.5} fill={WAR.ink} /><circle cx={r} cy={r} r={r - 2} fill={fill} stroke={edge} strokeWidth={1.4} />{n > 1 && <text x={r * 2 - 1} y={6} fontSize={12} fontWeight={600} textAnchor="middle" fill={WAR.light} stroke={WAR.ink} strokeWidth={3} paintOrder="stroke">{n}</text>}</svg>
+      <svg width={r * 2} height={r * 2} className="absolute inset-0 overflow-visible" aria-hidden><path d={`M3 3H${r * 2 + 2}V${r * 2 + 2}H3Z`} fill={WAR.ink} opacity={0.85} /><path d={`M1 1H${r * 2 - 1}V${r * 2 - 1}H1Z`} fill={fill} stroke={edge} strokeWidth={2} />{n > 1 && <text x={r * 2 - 1} y={6} fontSize={12} fontWeight={600} textAnchor="middle" fill={WAR.light} stroke={WAR.ink} strokeWidth={3} paintOrder="stroke">{n}</text>}</svg>
       <span className="absolute inset-0 grid place-items-center">{children}</span>
     </>
   );

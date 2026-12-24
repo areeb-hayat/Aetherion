@@ -1,9 +1,6 @@
 /** The open market, contracts and AI offers (docs/SPEC_MARKET.md). Every number here is "our pick" unless said otherwise. */
 export type Markup = -0.3 | -0.15 | 0 | 0.15 | 0.3 | 0.5;
-export type Share = 1 | 0.5 | 0.25;
 export const MARKUPS: readonly Markup[] = [-0.3, -0.15, 0, 0.15, 0.3, 0.5];
-export const SHARES: readonly Share[] = [1, 0.5, 0.25];
-export const LISTING_TURNS: readonly (number | null)[] = [1, 4, 13, 26, null];
 export const CONTRACT_TURNS: readonly number[] = [1, 4, 13, 26, 52];
 
 export const MARKET_RULES = {
@@ -39,6 +36,11 @@ export const MARKET_RULES = {
   keepCap: 25,
   offerTurns: 13,
   offerMinOpinion: -10,
+  /** What we put up for sale (owner, December 2026): it is posted, the world answers at the end of the turn, and we choose who gets it. At most `bids` countries come
+   *  forward for one offer. Each wants `turns` turns of what it lacks, and as much again for every step the price lies under the most it would pay (never past `most`),
+   *  and offers a price half way between ours and that. A sale worth a turn of their need or more earns `regard`.
+   *  `feeling`: a country that cannot stand us pays this much more (few others would sell to it), one that likes us that much less. */
+  post: { bids: 4, turns: 2, most: 8, regard: 1, atMost: 6, feeling: 0.2 },
   /** A player's buy order starts on, up to this step. */
   buyCeiling: 0.15 as Markup,
 };

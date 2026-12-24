@@ -5,12 +5,13 @@
  */
 import { BUILDING_BY_NAME, groundReason } from '@/config/buildings';
 import { TERRAIN_NAMES } from '@/config/terrain';
-import { waterNeed } from '@/config/zones';
+import { LAKES, waterNeed } from '@/config/zones';
 import type { Zone } from '@/sim/zones';
 
 export function zoneWhyNot(kind: string, z: Zone): string | null {
   // a city's zone is the city's: nothing else is raised on it
   if (z.g.includes('urban')) return `${z.n ?? 'The city'} stands here`;
+  if (z.g.includes('water')) return LAKES.builds.includes(kind) ? null : `${kind} cannot be built on a lake`;
   const g = groundReason(kind, z.t, TERRAIN_NAMES);
   if (g) return g;
   const need = waterNeed(kind, BUILDING_BY_NAME.get(kind));

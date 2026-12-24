@@ -446,5 +446,5 @@ export function spendBag(nation: string, bag: Bag): void {
 export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type, model) });
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
-export { deals, cancelDeal, renewDeal, marketView, listingsFor, myListing, setListing, cancelListing, buy, buyOrder, setBuyOrder, tradeReport } from '@/store/stockTrade';
-export type { Sale, BuyOrder, MarketRow, Listing, TradeReport } from '@/store/stockTrade';
+export { deals, cancelDeal, renewDeal, marketView, listingsFor, posts, post, reprice, withdraw, sellTo, askOf, canPost, buy, buyOrder, setBuyOrder, tradeReport } from '@/store/stockTrade';
+export type { Post, Bid, BuyOrder, MarketRow, Listing, TradeReport } from '@/store/stockTrade';

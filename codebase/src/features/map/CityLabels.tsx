@@ -33,14 +33,16 @@ export function CityLabels() {
   if (!shown || !all.length) return null;
   const panels = hudRects(), alt = mapControl.altitude(), st = useUnitMarkerStore.getState();
   const picked = st.selectedUnit ? st.markers.find((m) => m.unitIds.includes(st.selectedUnit!)) : undefined;
+  // a name half faded in reads as a smudge: it comes when it can be read
+  const seen = (l: CityLabel) => l.alpha * (l.cls === 3 ? townAlpha(alt) : 1);
   const near = (l: CityLabel) => !!picked && Math.abs(picked.x - l.x) < 40 && Math.abs(picked.y - l.y) < 30;
   return (
     <MapSheet style={{ zIndex: z.mapLabels, fontFamily: font.sans }}>
-      {all.filter((l) => !panels.some((r) => underPanel(l, r)) && !near(l) && (l.cls !== 3 || townAlpha(alt) > 0)).map((l) => (
-        <Pinned key={l.id} at={l.at} style={{ opacity: Math.round(l.alpha * (l.cls === 3 ? townAlpha(alt) : 1) * 20) / 20 }}>
+      {all.filter((l) => !panels.some((r) => underPanel(l, r)) && !near(l) && seen(l) >= 0.4).map((l) => (
+        <Pinned key={l.id} at={l.at} style={{ opacity: Math.round(seen(l) * 20) / 20 }}>
           {l.cls === 1
             ? <svg viewBox="-7 -7 14 14" width={14} height={14} className="absolute -left-[7px] -top-[7px]" aria-hidden><path d="M0-6 1.7-2 6-1.7 2.7 1.1 3.8 5.3 0 3-3.8 5.3-2.7 1.1-6-1.7-1.7-2Z" fill={ON_MAP.capital} stroke={ON_MAP.edge} strokeWidth={1.4} strokeLinejoin="round" paintOrder="stroke" /></svg>
-            : <i className="absolute rounded-full" style={{ width: l.cls === 2 ? 6 : 5, height: l.cls === 2 ? 6 : 5, left: -3, top: -3, background: ON_MAP.text, boxShadow: `0 0 0 1px ${ON_MAP.edge}` }} />}
+            : <i className="absolute" style={{ width: l.cls === 2 ? 6 : 5, height: l.cls === 2 ? 6 : 5, left: -3, top: -3, background: ON_MAP.text, boxShadow: `0 0 0 1px ${ON_MAP.edge}` }} />}
           <span className="absolute whitespace-nowrap" style={{ ...PLACE[l.side], fontSize: SIZE[l.cls], fontWeight: WEIGHT[l.cls], lineHeight: 1.2, color: ON_MAP.text, textShadow: ON_MAP.halo }}>{l.name}</span>
         </Pinned>
       ))}

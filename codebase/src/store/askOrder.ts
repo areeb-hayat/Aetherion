@@ -116,7 +116,7 @@ export function askWhere(code = '', name = 'a new building'): void {
   } });
 }
 
-/** A brass ring on the map: the bar says what it costs and gives, and builds it on the word. */
+/** An ochre ring on the map: the bar says what it costs and gives, and builds it on the word. */
 export function askBuild(c: Chance): void {
   const at = useWorldStore.getState().provinces.get(c.pid)?.centroid;
   if (at) mapControl.focus(at[0], at[1]);

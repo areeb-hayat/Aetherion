@@ -17,9 +17,9 @@ import { useWorldStore } from '@/store/worldStore';
 import { BODY_RULES, EFFECTS, KIND_LABEL, PROGRAMME_LABEL, RULE_LABEL, UNSC, VOTING, type Programme, type ResolutionKind } from '@/config/orgs';
 import type { Resolution, Vote } from '@/sim/orgs';
 
-const btn = 'min-h-9 rounded-th border border-th-hair bg-th-panel px-2 text-th-label font-semibold text-th-ink hover:bg-th-header';
-const sel = 'min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-label text-th-ink';
-const head = 'mb-1 mt-3 text-th-row font-semibold text-th-ink';
+const btn = 'btn bg-th-header text-th-row text-th-ink hover:bg-th-panel';
+const sel = 'min-h-9 w-full border border-th-hair bg-th-panel px-2 text-th-label text-th-ink';
+const head = 'mb-1 mt-4 text-th-row font-semibold text-th-ink';
 const SAID: Record<Vote, string> = { YES: 'for', NO: 'against', ABSTAIN: 'undecided' };
 
 export function UnTab() {
@@ -55,12 +55,12 @@ export function UnTab() {
     const sits = !!me && members.includes(me);
     const subject = r.target ? name(r.target) : r.war ? warName(r.war) : r.programme ? PROGRAMME_LABEL[r.programme].split(':')[0].toLowerCase() : '';
     return (
-      <div key={r.id} className="mb-2 rounded-th-chip border border-th-hair bg-th-header p-2">
+      <div key={r.id} className="mb-2 border border-th-hair bg-th-header p-2">
         <div className="flex items-start gap-2 text-th-row text-th-ink">
           {r.proposer === 'UN' ? <Painted name="council" size={24} /> : <Flag iso2={nations.get(r.proposer)?.flag ?? null} className="mt-1 h-4" />}<span>
           <span className="text-th-ink">{r.body === 'ORG' ? allOrgs(st.custom).find((o) => o.id === r.org)?.name : r.body === 'UNSC' ? 'Security Council' : 'General Assembly'}</span> · {r.proposer === 'UN' ? 'The Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}</span>
         </div>
-        <div role="img" aria-label={`${yes} yes, ${no} no, ${members.length - yes - no} undecided`} className="my-1 flex h-2 overflow-hidden rounded-full bg-th-hair"><span className="bg-th-good" style={{ width: `${(yes / Math.max(1, members.length)) * 100}%` }} /><span className="ml-auto bg-th-war" style={{ width: `${(no / Math.max(1, members.length)) * 100}%` }} /></div>
+        <div role="img" aria-label={`${yes} yes, ${no} no, ${members.length - yes - no} undecided`} className="my-1 flex h-2 overflow-hidden bg-th-hair"><span className="bg-th-good" style={{ width: `${(yes / Math.max(1, members.length)) * 100}%` }} /><span className="ml-auto bg-th-war" style={{ width: `${(no / Math.max(1, members.length)) * 100}%` }} /></div>
         <div className="text-th-micro text-th-muted">
           today: {yes} yes, {no} no, {members.length - yes - no} undecided · the vote closes in {turnWord(Math.max(0, (r.closes - hours) / 24))}
           {r.body === 'UNSC' && UNSC.permanent.some((p) => votes[p] === 'NO') && <span className="flex items-center gap-2 text-th-war">Veto by <FlagRow ids={UNSC.permanent.filter((p) => votes[p] === 'NO')} /></span>}
@@ -98,8 +98,8 @@ export function UnTab() {
       <div className={head}>Security Council · respected {Math.round(st.credibility * 100)}%</div>
       <div className="flex flex-wrap items-center gap-2" data-picture="council">
         {[...council].sort((x, y) => Number(UNSC.permanent.includes(y)) - Number(UNSC.permanent.includes(x))).map((c) => (
-          <span key={c} role="img" aria-label={name(c)} title={`${name(c)}${UNSC.permanent.includes(c) ? ', can veto' : ''}${st.vetoes[c] ? ` (${st.vetoes[c]} so far)` : ''}`} className={UNSC.permanent.includes(c) ? 'rounded-th-chip ring-2 ring-th-action' : ''}>
-            <Flag iso2={nations.get(c)?.flag ?? null} className="h-5 rounded-th-chip" />
+          <span key={c} role="img" aria-label={name(c)} title={`${name(c)}${UNSC.permanent.includes(c) ? ', can veto' : ''}${st.vetoes[c] ? ` (${st.vetoes[c]} so far)` : ''}`} className={UNSC.permanent.includes(c) ? 'ring-2 ring-th-action' : ''}>
+            <Flag iso2={nations.get(c)?.flag ?? null} className="h-5" />
           </span>
         ))}
       </div>

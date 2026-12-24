@@ -15,7 +15,7 @@ export function PingLayer() {
     <MapSheet style={{ zIndex: z.mapTheatres + 1 }}>
       {toasts.filter((t) => provinces.get(t.pid!)?.centroid).map((t) => (
         <Pinned key={t.id} at={provinces.get(t.pid!)!.centroid}><button data-testid="ping" title={t.headline} onClick={() => locate(t.pid!)}
-          className={`on-bar pointer-events-auto absolute grid h-8 w-8 -translate-x-1/2 -translate-y-10 place-items-center rounded-full bg-th-panel shadow-th-card ring-2 ${t.severity === 'CRITICAL' || t.severity === 'HIGH' ? 'ring-th-war' : 'ring-th-action'}`}>
+          className={`pointer-events-auto absolute grid h-8 w-8 -translate-x-1/2 -translate-y-10 place-items-center bg-th-panel text-th-ink shadow-th-card ring-2 ${t.severity === 'CRITICAL' || t.severity === 'HIGH' ? 'ring-th-war' : 'ring-th-action'}`}>
           <Painted name={NOTICE_FACE[kindOf(t)].icon} size={20} />
         </button></Pinned>
       ))}

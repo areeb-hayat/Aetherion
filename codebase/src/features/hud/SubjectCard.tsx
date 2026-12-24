@@ -2,7 +2,10 @@
 import { STOCKS, SHORT_BITES, type StockId } from '@/config/stockpiles';
 import { compact, money, signedMoney } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
-import { netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
+import { MAP_LIGHT } from '@/config/mapLook';
+import { askedOf } from '@/store/asked';
+import { useSettingsStore } from '@/store/settingsStore';
+import { isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
 import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
@@ -36,13 +39,19 @@ export function BarRow({ icon, label, value, of, text, tone }: { icon: PaintedNa
   return (
     <div title={label} className="flex min-h-10 items-center gap-3">
       <Painted name={icon} size={20} title={label} />
-      <span className="min-w-0 flex-1"><span className="mb-1 flex items-baseline justify-between gap-2"><span className="text-th-micro text-th-muted">{label}</span><b className="shrink-0 whitespace-nowrap text-th-row">{text}</b></span><span className="block h-2 rounded-full bg-th-hair"><span className={`block h-2 rounded-full ${FILL[tone]}`} style={{ width: `${Math.max(value > 0 ? 3 : 0, Math.min(100, (100 * value) / Math.max(1e-9, of)))}%` }} /></span></span>
+      <span className="min-w-0 flex-1"><span className="mb-1 flex items-baseline justify-between gap-2"><span className="text-th-micro text-th-muted">{label}</span><b className="shrink-0 whitespace-nowrap text-th-row">{text}</b></span><span className="block h-2 bg-th-hair"><span className={`block h-2 ${FILL[tone]}`} style={{ width: `${Math.max(value > 0 ? 3 : 0, Math.min(100, (100 * value) / Math.max(1e-9, of)))}%` }} /></span></span>
     </div>
   );
 }
+/** What the colours on the map say. */
+function Key({ id }: { id: StockId }) {
+  const { made, could } = askedOf({ kind: 'stock', id }), A = MAP_LIGHT[useSettingsStore((s) => s.light)].asked;
+  const line = (color: string, n: number, text: string) => <p className="flex min-h-6 items-center gap-2 text-th-row"><span aria-hidden className="h-4 w-4 shrink-0 border-th border-th-line" style={{ background: color }} /><b>{n}</b>{text}</p>;
+  return <div data-testid="map-key" className="mb-3 border-b border-th-hair pb-3">{line(A.made, made.size, isNatural(id) ? ' places with works on it' : ' places make it')}{isNatural(id) && line(A.could, could.size, ' have it and give little: no works yet')}</div>;
+}
 const Head = ({ children }: { children: string }) => <h3 className="mb-1 mt-4 border-t border-th-hair pt-3 text-th-row font-semibold">{children}</h3>;
 function PlaceRow({ pid, text, onClick }: { pid: number; text: string; onClick?: () => void }) {
-  return <button data-noorder onClick={onClick ?? (() => showPlace(pid))} className="flex min-h-8 w-full items-center justify-between gap-2 rounded-th bg-transparent px-2 text-left text-th-row hover:bg-th-header"><span className="min-w-0 truncate">{place(pid)}</span><b className="shrink-0">{text}</b></button>;
+  return <button data-noorder onClick={onClick ?? (() => showPlace(pid))} className="flex min-h-8 w-full items-center justify-between gap-2 bg-transparent px-2 text-left text-th-row hover:bg-th-header"><span className="min-w-0 truncate">{place(pid)}</span><b className="shrink-0">{text}</b></button>;
 }
 
 function Stock({ id }: { id: StockId }) {
@@ -51,6 +60,7 @@ function Stock({ id }: { id: StockId }) {
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
       <p className="mb-3 text-th-row"><b className="text-th-title">{compact(r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.5 ? ', and growing' : ', and steady'}</p>
+      <Key id={id} />
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${compact(r.mined)}`} tone="good" />
       <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${compact(abroad)}`} tone="info" />
       <BarRow icon="people" label="The country uses" value={home} of={top} text={less(home)} tone="muted" />
@@ -59,7 +69,7 @@ function Stock({ id }: { id: StockId }) {
       <p className="mt-2 text-th-micro text-th-muted">A turn. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
       <Head>More of it</Head>
       {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${compact(c.gain)}`} onClick={() => askBuild(c)} />)}
-      <p className="px-2 text-th-micro text-th-muted">{chances.length ? 'Brass rings on the map: click one to build there.' : noChanceWhy(id)}</p>
+      <p className="px-2 text-th-micro text-th-muted">{chances.length ? 'Click one here or on the map to build there.' : noChanceWhy(id)}</p>
       <Button className="mt-2 w-full" onClick={() => openTrade(id)}>Buy or sell {STOCKS[id].label.toLowerCase()}</Button>
       {supplies.length > 0 && <><Head>From abroad</Head>{supplies.slice(0, 4).map((s) => <p key={s.from} className="flex min-h-8 items-center justify-between gap-2 px-2 text-th-row" title={s.trouble ?? undefined}><span className="min-w-0 truncate">{nameOf(s.from)}<span className="text-th-micro text-th-muted"> {s.deal ? 'deal' : 'market'}, {s.trouble ? 'way in trouble' : s.by === 'sea' ? 'by sea' : 'by land'}</span></span><b>+{compact(s.amount)}</b></p>)}</>}
       {sources.length > 0 && <><Head>Our best places</Head>{sources.slice(0, 4).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={`+${compact(s.amount)}`} />)}</>}

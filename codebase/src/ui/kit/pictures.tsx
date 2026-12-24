@@ -40,11 +40,11 @@ export function Stacks({ rows, show }: { rows: readonly { title: string; total: 
       {rows.map((r) => (
         <div key={r.title}>
           <p className="mb-1 flex items-baseline justify-between text-th-row font-semibold"><span>{r.title}</span><span>{r.total}</span></p>
-          <div className="flex h-6 gap-px overflow-hidden rounded-th-chip" role="img" aria-label={r.parts.map((p) => `${p.label} ${show(p.value)}`).join(', ')}>
+          <div className="flex h-6 gap-px overflow-hidden" role="img" aria-label={r.parts.map((p) => `${p.label} ${show(p.value)}`).join(', ')}>
             {r.parts.filter((p) => p.value > 0).map((p) => <span key={p.label} title={`${p.label}: ${show(p.value)}`} className="h-full transition-all duration-th" style={{ width: `${(100 * p.value) / top}%`, background: p.color }} />)}
           </div>
           <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
-            {r.parts.filter((p) => p.value > 0).map((p) => <li key={p.label} className="flex items-baseline gap-2 text-th-label"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} /><span className="min-w-0 flex-1 leading-tight">{p.label}</span><b>{show(p.value)}</b></li>)}
+            {r.parts.filter((p) => p.value > 0).map((p) => <li key={p.label} className="flex items-baseline gap-2 text-th-label"><span className="h-2 w-2 shrink-0" style={{ background: p.color }} /><span className="min-w-0 flex-1 leading-tight">{p.label}</span><b>{show(p.value)}</b></li>)}
           </ul>
         </div>
       ))}
@@ -70,7 +70,7 @@ export function FlagRing({ me, flags, onPick }: { me: ReactNode; flags: readonly
         <circle cx={C} cy={C} r={rOf(30)} fill="var(--th-chip-good-bg)" stroke="var(--th-good)" strokeWidth={1} />
       </svg>
       <span className="absolute grid -translate-x-1/2 -translate-y-1/2 place-items-center" style={{ left: C, top: C }}>{me}</span>
-      {places.map(({ f, x, y }) => <button key={f.id} data-noorder title={`${f.name}: ${f.says}`} aria-label={`${f.name}: ${f.says}`} onClick={() => onPick(f.id)} className="absolute -translate-x-1/2 -translate-y-1/2 rounded-th-chip bg-transparent p-1 transition-transform duration-th hover:z-10 hover:scale-125" style={{ left: x, top: y }}>{f.flag}</button>)}
+      {places.map(({ f, x, y }) => <button key={f.id} data-noorder title={`${f.name}: ${f.says}`} aria-label={`${f.name}: ${f.says}`} onClick={() => onPick(f.id)} className="absolute -translate-x-1/2 -translate-y-1/2 bg-transparent p-1 transition-transform duration-th hover:z-10 hover:scale-125" style={{ left: x, top: y }}>{f.flag}</button>)}
       <span className="pointer-events-none absolute bottom-1 left-1 text-th-label text-th-muted">Near: friends. Far: hostile.</span>
     </div>
   );
@@ -78,15 +78,15 @@ export function FlagRing({ me, flags, onPick }: { me: ReactNode; flags: readonly
 
 /** A war as a rope: the knot stands where it goes; the two columns are what each side has left before it is tired of it. */
 export function Tug({ left, right, score, leftLeft, rightLeft, colors }: { left: ReactNode; right: ReactNode; /** -100 to 100, from the left side. */ score: number; leftLeft: number; rightLeft: number; colors: [string, string] }) {
-  const s = Math.max(-100, Math.min(100, score)), x = 50 + s / 2, col = (v: number, c: string, who: string) => <span className="relative h-16 w-3 shrink-0 overflow-hidden rounded-full bg-th-hair" role="img" aria-label={`${who}: ${Math.round(v * 100)}% of the will to fight is left`} title={`${who}: ${Math.round(v * 100)}% of the will to fight is left`}><span className="absolute inset-x-0 bottom-0 rounded-full transition-all duration-th" style={{ height: `${Math.max(4, v * 100)}%`, background: v < 0.3 ? 'var(--th-war)' : c }} /></span>;
+  const s = Math.max(-100, Math.min(100, score)), x = 50 + s / 2, col = (v: number, c: string, who: string) => <span className="relative h-16 w-3 shrink-0 overflow-hidden bg-th-hair" role="img" aria-label={`${who}: ${Math.round(v * 100)}% of the will to fight is left`} title={`${who}: ${Math.round(v * 100)}% of the will to fight is left`}><span className="absolute inset-x-0 bottom-0 transition-all duration-th" style={{ height: `${Math.max(4, v * 100)}%`, background: v < 0.3 ? 'var(--th-war)' : c }} /></span>;
   return (
     <div data-picture="tug" className="flex items-center gap-3">
       {col(leftLeft, colors[0], 'We')}
       <div className="min-w-0 flex-1">
         <div className="mb-2 flex items-center justify-between">{left}{right}</div>
         <div className="relative h-4" role="img" aria-label={s > 3 ? `We are ahead by ${Math.round(s)}` : s < -3 ? `They are ahead by ${Math.round(-s)}` : 'Neither side is ahead'}>
-          <span className="absolute inset-y-1 left-0 rounded-l-full transition-all duration-th" style={{ width: `${x}%`, background: colors[0] }} /><span className="absolute inset-y-1 right-0 rounded-r-full transition-all duration-th" style={{ width: `${100 - x}%`, background: colors[1] }} />
-          <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-th-ink opacity-60" /><span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-th-panel bg-th-ink transition-all duration-th" style={{ left: `${x}%` }} />
+          <span className="absolute inset-y-1 left-0 transition-all duration-th" style={{ width: `${x}%`, background: colors[0] }} /><span className="absolute inset-y-1 right-0 rounded-r-full transition-all duration-th" style={{ width: `${100 - x}%`, background: colors[1] }} />
+          <span className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-th-ink opacity-60" /><span className="absolute top-1/2 h-5 w-5 -translate-x-1/2 -translate-y-1/2 border-2 border-th-panel bg-th-ink transition-all duration-th" style={{ left: `${x}%` }} />
         </div>
         <p className="mt-2 text-center text-th-row font-semibold">{s > 3 ? `We are ahead by ${Math.round(s)}` : s < -3 ? `They are ahead by ${Math.round(-s)}` : 'Neither side is ahead'}</p>
       </div>
@@ -101,7 +101,7 @@ export function OddsBar({ share, left, right, colors, says }: { share: number; l
   return (
     <span data-picture="odds" className="flex items-center gap-2" title={says}>
       {left}
-      <span role="img" aria-label={says} className="relative flex h-4 min-w-24 flex-1 overflow-hidden rounded-full"><span className="h-full transition-all duration-th" style={{ width: `${w}%`, background: colors[0] }} /><span className="h-full w-0.5 bg-th-panel" /><span className="h-full flex-1" style={{ background: colors[1] }} /></span>
+      <span role="img" aria-label={says} className="relative flex h-4 min-w-24 flex-1 overflow-hidden"><span className="h-full transition-all duration-th" style={{ width: `${w}%`, background: colors[0] }} /><span className="h-full w-0.5 bg-th-panel" /><span className="h-full flex-1" style={{ background: colors[1] }} /></span>
       {right}
     </span>
   );
@@ -127,23 +127,20 @@ export function Line({ points, marks = [], show, label }: { points: readonly { t
   );
 }
 
-const FACE: Record<'calm' | 'grumbling' | 'protest' | 'riot' | 'revolt', { fill: string; mouth: string; brow: string }> = {
-  calm: { fill: '#8fbf9a', mouth: 'M12 19q4 4 8 0', brow: '' }, grumbling: { fill: '#e2c56b', mouth: 'M12 21h8', brow: '' },
-  protest: { fill: '#e09a4e', mouth: 'M12 22q4-3 8 0', brow: 'M10 11l4 1.500M22 11l-4 1.500' }, riot: { fill: '#cf5a45', mouth: 'M12 22q4-4 8 0z', brow: 'M9.500 10l5 2.500M22.500 10l-5 2.500' }, revolt: { fill: '#a8342b', mouth: 'M12 22q4-5 8 0z', brow: 'M9 9.500l6 3.500M23 9.500l-6 3.500' },
-};
-/** A face that shows a mood. */
+/** Five moods, each its own sign on its own ground, so they differ without the colour. */
+const FACE: Record<'calm' | 'grumbling' | 'protest' | 'riot' | 'revolt', string> = { calm: '#9fc0a0', grumbling: '#dcc684', protest: '#dda05c', riot: '#cc6b51', revolt: '#a8402f' };
+/** The sign of a mood. */
 export function Face({ mood, size = 32 }: { mood: keyof typeof FACE; size?: number }) {
-  const f = FACE[mood];
-  return <svg viewBox="4 4 24 24" width={size} height={size} role="img" aria-label={mood} className="shrink-0"><circle cx={16} cy={16} r={11} fill={f.fill} stroke="#2a251b" strokeWidth={1} /><circle cx={12.500} cy={14.500} r={1.500} fill="#2a251b" /><circle cx={19.500} cy={14.500} r={1.500} fill="#2a251b" /><path d={f.mouth} fill="none" stroke="#2a251b" strokeWidth={1.800} strokeLinecap="round" />{f.brow && <path d={f.brow} fill="none" stroke="#2a251b" strokeWidth={1.800} strokeLinecap="round" />}</svg>;
+  return <span role="img" aria-label={mood} className="grid shrink-0 place-items-center border-th border-th-line text-[#1d1915]" style={{ width: size, height: size, background: FACE[mood] }}><Painted name={mood} size={size > 28 ? 24 : 16} /></span>;
 }
 /** A class of people: as many figures as its share, the face shows the mood. */
 export function Folk({ label, share, mood, anger, title }: { label: string; share: number; mood: keyof typeof FACE; anger: number; title?: string }) {
-  const n = Math.max(1, Math.round(share * 20)), f = FACE[mood];
+  const n = Math.max(1, Math.round(share * 20)), fill = FACE[mood];
   return (
     <div data-picture="folk" title={title} className="flex min-h-10 items-center gap-3 border-b border-th-hair py-1 last:border-b-0">
       <Face mood={mood} />
       <span className="min-w-0 flex-1"><span className="block text-th-row">{label} <span className="text-th-label text-th-muted">{Math.max(1, Math.round(share * 100))}%</span></span>
-        <svg viewBox={`0 0 ${20 * 9} 12`} className="block h-3" style={{ width: 180 }} aria-hidden>{Array.from({ length: n }, (_, i) => <g key={i} transform={`translate(${i * 9} 0)`} fill={f.fill} stroke="#2a251b" strokeWidth={0.6}><circle cx={4} cy={3} r={2.300} /><path d="M0.800 12q0-6 3.200-6t3.200 6z" /></g>)}</svg></span>
+        <svg viewBox={`0 0 ${20 * 9} 12`} className="block h-3" style={{ width: 180 }} aria-hidden>{Array.from({ length: n }, (_, i) => <g key={i} transform={`translate(${i * 9} 0)`} fill={fill} stroke="var(--th-ink)" strokeWidth={0.8}><path d="M2 1h4v4H2zM0.800 12V6h6.400v6z" /></g>)}</svg></span>
       <b className="w-8 shrink-0 text-right text-th-row" title="Anger, out of 100">{Math.round(anger)}</b>
     </div>
   );
@@ -168,9 +165,9 @@ export function Tree({ nodes, picked, onPick }: { nodes: readonly TreeNode[]; pi
       <div className="relative" style={{ width: W, height: H }}>
         <svg className="absolute inset-0" width={W} height={H} aria-hidden>{nodes.flatMap((n) => n.needs.filter((x) => pos.has(x)).map((x) => { const a = pos.get(x)!, b = pos.get(n.id)!, x0 = a.x + NW, y0 = a.y + NH / 2, y1 = b.y + NH / 2, m = b.x - GX / 2; return <path key={`${x}${n.id}`} d={`M${x0} ${y0}H${m}V${y1}H${b.x}`} fill="none" stroke={by.get(x)!.state === 'known' ? 'var(--th-good)' : 'var(--th-line)'} strokeWidth={2} />; }))}</svg>
         {nodes.map((n) => { const p = pos.get(n.id)!; return (
-          <button key={n.id} data-noorder data-tech={n.id} aria-pressed={picked === n.id} onClick={() => onPick(n.id)} title={n.name} className={`absolute flex items-center gap-2 rounded-th border px-2 text-left ${skin[n.state]} ${picked === n.id ? 'ring-2 ring-th-action' : ''}`} style={{ left: p.x, top: p.y, width: NW, height: NH }}>
+          <button key={n.id} data-noorder data-tech={n.id} aria-pressed={picked === n.id} onClick={() => onPick(n.id)} title={n.name} className={`absolute flex items-center gap-2 border px-2 text-left ${skin[n.state]} ${picked === n.id ? 'ring-2 ring-th-action' : ''}`} style={{ left: p.x, top: p.y, width: NW, height: NH }}>
             <Painted name={n.icon} size={24} /><span className="min-w-0 flex-1 leading-tight"><span className="line-clamp-2 text-th-label font-semibold">{n.name}</span><span className="block text-th-label text-th-muted">{n.sub}</span></span>
-            {n.state === 'researching' && <span className="absolute inset-x-0 bottom-0 h-1 overflow-hidden rounded-b-th bg-th-hair"><span className="block h-full bg-th-action" style={{ width: `${n.progress * 100}%` }} /></span>}
+            {n.state === 'researching' && <span className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-th-hair"><span className="block h-full bg-th-action" style={{ width: `${n.progress * 100}%` }} /></span>}
           </button>); })}
       </div>
     </div>

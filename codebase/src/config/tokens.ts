@@ -56,17 +56,17 @@ export const color = {
  * ------------------------------------------------------------------------ */
 export const font = {
   sans: "'Inter', system-ui, -apple-system, sans-serif",
-  /** Country names on the map, and the titles of cards. */
-  title: "'Source Serif 4', Georgia, serif",
+  /** Titles and the names of countries: the same face, heavier. */
+  title: "'Inter', system-ui, -apple-system, sans-serif",
 } as const;
 
-export const fontWeight = { medium: 500, semibold: 600 } as const;
+export const fontWeight = { medium: 500, semibold: 600, heavy: 800 } as const;
 
 /* --------------------------------------------------------------------------
  * 3. SPACING / RADIUS / BORDER  (kept on a small, predictable scale)
  * ------------------------------------------------------------------------ */
-/** Bars have none, buttons and small boxes 8, cards and panels 12; `full` for the round buttons and the dots. */
-export const radius = { none: '0px', button: '8px', card: '12px', full: '9999px' } as const;
+/** Every corner is square (index.css holds that for the odd inline one too). */
+export const radius = { none: '0px', button: '0px', card: '0px', full: '0px' } as const;
 
 export const border = {
   hairline: '0.5px',
@@ -377,49 +377,49 @@ export const mapViz = {
 
 
 /* --------------------------------------------------------------------------
- * 4. THE TWO GROUNDS (docs/SPEC_SHIP.md 4): dark steel bars round the map, and paper cards on it. The same names in both, so a
- *    component says `bg-th-panel text-th-ink` and takes the ground it stands on: `.on-bar` round it makes it a bar (config/cssVars).
- *    Brass is the one accent; good and war always come with a sign or a shape as well.
+ * 4. PAPER, BY DAY AND BY NIGHT (docs/DESIGN.md). One ground for everything on the screen: textured paper with an ink outline and a
+ *    hard shadow. The same names in both lights, so a component says `bg-th-panel text-th-ink` and follows (config/cssVars).
+ *    Ochre is the one accent; good and war always come with a sign or a shape as well.
  * ------------------------------------------------------------------------ */
-export type GroundName = 'paper' | 'bar';
+export type LightName = 'day' | 'night';
+export const LIGHTS: readonly LightName[] = ['day', 'night'];
 export const theme = {
-  paper: {
-    page: '#ece3cb', panel: '#f6efdc', header: '#ebe2c9',
-    ink: '#2a251b', muted: '#6b614c', hair: '#d8cdb0', line: '#b9ab87',
-    action: '#e9b949', onAction: '#1b1508', actionText: '#7a5200',
-    good: '#27702f', war: '#a8322c', info: '#2f5c91',
-    chipGoodBg: '#d5e6cc', chipGoodText: '#1f5c2d',
-    chipInfoBg: '#d6e2ef', chipInfoText: '#264d7c',
-    chipWarBg: '#f3d3c8', chipWarText: '#8a2620',
-    chipNeutralBg: '#e6dcc0', chipNeutralText: '#5a5140',
-    iconEdge: '#2a251b55',
+  day: {
+    page: '#ece4d2', panel: '#f6f0e1', header: '#e8dfc8',
+    ink: '#2b2622', muted: '#5f5546', hair: '#d3c8ae', line: '#2b2622', shadow: '#2b2622d9',
+    action: '#d9a23b', onAction: '#2b2622', actionText: '#7a5200',
+    good: '#27675f', war: '#9d3f27', info: '#355f8c',
+    chipGoodBg: '#cfe6df', chipGoodText: '#1f5f56',
+    chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
+    chipWarBg: '#f2d6cc', chipWarText: '#8a3a24',
+    chipNeutralBg: '#e9e1cc', chipNeutralText: '#5f5546',
   },
-  bar: {
-    page: '#0e151b', panel: '#141d24', header: '#1f2b34',
-    ink: '#f1ead9', muted: '#a9b1b3', hair: '#2b3842', line: '#3d4c57',
-    action: '#e9b949', onAction: '#1b1508', actionText: '#e9b949',
-    good: '#7fd08a', war: '#ff8d7a', info: '#8fc1ee',
-    chipGoodBg: '#1d4028', chipGoodText: '#a9e6b1',
-    chipInfoBg: '#1f3a56', chipInfoText: '#bcd8f5',
-    chipWarBg: '#5a221c', chipWarText: '#ffc3b7',
-    chipNeutralBg: '#2f3c46', chipNeutralText: '#c4cbcc',
-    iconEdge: '#ffffff66',
+  night: {
+    page: '#1f2228', panel: '#2b2f37', header: '#363b45',
+    ink: '#f1efe8', muted: '#b4b8bf', hair: '#4a505b', line: '#f1efe8', shadow: '#0f1114',
+    action: '#f0b93a', onAction: '#16181d', actionText: '#f0b93a',
+    good: '#4cc2a8', war: '#f99283', info: '#7db4ea',
+    chipGoodBg: '#1b4a42', chipGoodText: '#a6efdd',
+    chipInfoBg: '#233f5e', chipInfoText: '#bcd8f5',
+    chipWarBg: '#5a2a21', chipWarText: '#f8c4b6',
+    chipNeutralBg: '#3d424c', chipNeutralText: '#c3c7ce',
   },
-} as const satisfies Record<GroundName, Record<string, string>>;
+} as const satisfies Record<LightName, Record<string, string>>;
 
 /** Theme-aware colours for inline styles (style={{ color: tc.war }}): CSS variables,
- *  so they follow the ground they stand on. Use these in UI code; `color` is for shaders and fixed hex. */
+ *  so they follow the light. Use these in UI code; `color` is for shaders and fixed hex. */
 export const tc = {
   ink: 'var(--th-ink)', muted: 'var(--th-muted)', hair: 'var(--th-hair)', panel: 'var(--th-panel)', header: 'var(--th-header)',
   action: 'var(--th-action)', actionText: 'var(--th-action-text)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
 } as const;
 
-/** The shape of things, on both grounds. */
+/** The shape of things, in both lights: 2px ink outlines, square corners, hard shadows down and to the right. */
 export const shape = {
-  outline: '1px', hairline: '1px', meterHeight: '8px',
+  outline: '2px', hairline: '1px', meterHeight: '10px',
   /** The five sizes of text (px). micro and label are one size: the small one. */
   text: { micro: '12px', label: '12px', row: '14px', title: '18px', screen: '24px', display: '34px' },
-  shadow: { card: '0 8px 24px rgba(0,0,0,.4)', panel: '0 8px 24px rgba(0,0,0,.4)', button: 'none' },
+  /** How far each hard shadow falls. */
+  offset: { panel: '4px', card: '4px', button: '2px' },
   durationMs: 120,
 } as const;
 
@@ -427,7 +427,7 @@ export const shape = {
 export const space = [4, 8, 12, 16, 24, 32] as const;
 export const size = {
   edge: 24, top: 56, sub: 40, row: 32, button: 40, end: 64, round: 56, notice: 48,
-  card: 320, panel: 400, table: 720, mini: { w: 288, h: 160 },
+  card: 320, panel: 400, table: 720, /** The block of controls at the bottom left. */ controls: 292, mini: { w: 288, h: 160 },
 } as const;
 
 /** Map art: the colours the 2D unit and building icons are drawn in (features/paper). Real-world material colours, muted to sit

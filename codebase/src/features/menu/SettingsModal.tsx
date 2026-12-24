@@ -4,6 +4,7 @@ import { Modal, Button, Slider, Toggle, Tabs } from '@/ui/kit';
 import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
 import type { Graphics } from '@/config/ui';
+import { LIGHTS, type LightName } from '@/config/tokens';
 import { SIZES } from '@/lib/interfaceSize';
 import { SpeedTest } from '@/features/menu/SpeedTest';
 import { Credits } from '@/features/menu/Credits';
@@ -57,6 +58,10 @@ export function SettingsBody() {
         {tab === 'display' && (
           <>
             <div className="space-y-1">
+              <div className="text-th-label text-th-muted">Paper</div>
+              {choice<LightName>(LIGHTS, st.light, (light) => st.set({ light }))}
+            </div>
+            <div className="space-y-1">
               <div className="text-th-label text-th-muted">Size of the interface</div>
               <div className="flex flex-wrap gap-2" data-testid="interface-size">{SIZES.map((n) => <Button key={n} kind={n === st.size ? 'primary' : 'secondary'} onClick={() => st.set({ size: n })}>{n ? `${n}%` : 'Automatic'}</Button>)}</div>
             </div>
@@ -84,7 +89,7 @@ export function SettingsBody() {
             {(Object.keys(DEFAULT_KEYS) as KeyAction[]).map((a) => (
               <div key={a} className="flex items-center justify-between border-b border-th-hair pb-1 text-th-row">
                 <span>{KEY_LABELS[a]}</span>
-                <Button className="min-w-[7rem] " onClick={() => { setNote(''); setCapturing(a); }}>
+                <Button onClick={() => { setNote(''); setCapturing(a); }}>
                   {capturing === a ? 'press a key…' : keyFace(KEYS[a])}
                 </Button>
               </div>

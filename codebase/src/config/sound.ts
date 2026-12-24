@@ -62,6 +62,7 @@ export const CREDITS: readonly Credit[] = [
   { what: 'Height of the land', who: 'GEBCO, by way of NASA Earth Observatory', licence: 'Public domain', link: 'https://www.gebco.net' },
   { what: 'Provinces and districts', who: 'geoBoundaries (Runfola and others, 2020)', licence: 'CC BY 4.0; the shapes of some countries: ODbL 1.0', link: 'https://www.geoboundaries.org' },
   { what: 'Drawings of units and buildings, recoloured, cut and combined', who: 'Lorc, Delapouite, Skoll and others (game-icons.net)', licence: 'CC BY 3.0', link: 'https://creativecommons.org/licenses/by/3.0/' },
+  { what: 'Signs of the interface, cut and combined', who: 'Pictogrammers (Material Design Icons) and Google (Material Symbols)', licence: 'Apache Licence 2.0', link: 'https://www.apache.org/licenses/LICENSE-2.0' },
   { what: 'Flags', who: 'Flagpedia', licence: 'Public domain', link: 'https://flagpedia.net' },
-  { what: 'Typefaces Inter and Source Serif 4', who: 'Rasmus Andersson; Adobe (Frank Grießhammer)', licence: 'SIL Open Font Licence 1.1', link: 'https://openfontlicense.org' },
+  { what: 'Typeface Inter', who: 'Rasmus Andersson', licence: 'SIL Open Font Licence 1.1', link: 'https://openfontlicense.org' },
 ];

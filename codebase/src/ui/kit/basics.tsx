@@ -1,5 +1,5 @@
-/** The building blocks (docs/SPEC_SHIP.md 4): paper cards, buttons, rows, bars. Every colour, size and corner is a th-* class from
- *  config/tokens; the same block turns dark inside `.on-bar`. */
+/** The building blocks (docs/DESIGN.md): paper cards with an ink outline and a hard shadow, buttons, rows, bars. Every colour, size and
+ *  corner is a th-* class from config/tokens, so all of it follows day and night. */
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
@@ -13,7 +13,7 @@ const chipTone: Record<Tone, string> = {
 };
 const toneFill: Record<Tone, string> = { good: 'bg-th-good', war: 'bg-th-war', info: 'bg-th-info', neutral: 'bg-th-muted' };
 
-/** A paper card: soft corners, a shadow, a serif title. */
+/** A paper card: an ink outline, a hard shadow, a heavy title. */
 export function Panel({
   title, headerRight, footer, children, className = '', card = false, bodyClassName = '',
 }: {
@@ -23,10 +23,10 @@ export function Panel({
   return (
     <section
       data-hud
-      className={`pointer-events-auto rounded-card bg-th-panel text-th-ink ${card ? 'shadow-th-card' : 'shadow-th-panel'} ${className}`}
+      className={`pointer-events-auto border-th border-th-line bg-th-panel text-th-ink ${card ? 'shadow-th-card' : 'shadow-th-panel'} ${className}`}
     >
       {title !== undefined && (
-        <header className="flex min-h-12 items-center justify-between gap-2 border-b border-th-hair px-4 py-2">
+        <header className="flex min-h-12 items-center justify-between gap-2 border-b-th border-th-line bg-th-header px-4 py-2">
           <h2 className="min-w-0 font-title text-th-title">{title}</h2>
           {headerRight}
         </header>
@@ -60,23 +60,23 @@ export function Row({
 
 export function Chip({ tone = 'neutral', children }: { tone?: Tone; children: ReactNode }) {
   return (
-    <span className={`inline-flex min-h-5 items-center whitespace-nowrap rounded-th-chip px-2 text-th-label ${chipTone[tone]}`}>{children}</span>
+    <span className={`inline-flex min-h-5 items-center whitespace-nowrap border border-current px-2 text-th-label font-semibold ${chipTone[tone]}`}>{children}</span>
   );
 }
 
 type BtnKind = 'primary' | 'secondary' | 'danger';
 const btnKind: Record<BtnKind, string> = {
-  primary: 'bg-th-action text-th-onAction hover:brightness-105',
-  secondary: 'border border-th-line bg-th-header text-th-ink hover:border-th-muted',
+  primary: 'btn-primary bg-th-action text-th-onAction hover:brightness-105',
+  secondary: 'bg-th-header text-th-ink hover:bg-th-panel',
   danger: 'bg-th-chip-war-bg text-th-chip-war-text hover:brightness-95',
 };
-/** primary = brass (one on a card), secondary = quiet, danger = red tint. */
+/** primary = ochre (one on a card), secondary = paper, danger = red tint. Size and frame: `.btn` in index.css. */
 export function Button({
   kind = 'secondary', icon, className = '', children, ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: BtnKind; /** Its picture, before the words. */ icon?: PaintedName }) {
   return (
     <button
-      className={`min-h-8 select-none rounded-th px-3 py-1 text-th-row font-semibold transition duration-th ease-expo-out active:scale-[0.98] disabled:cursor-default disabled:opacity-50 disabled:active:scale-100 ${btnKind[kind]} ${icon ? 'inline-flex items-center justify-center gap-2' : ''} ${className}`}
+      className={`btn select-none text-th-row transition duration-th ease-expo-out disabled:cursor-default ${btnKind[kind]} ${className}`}
       {...rest}
     >
       {icon && <Painted name={icon} size={20} />}{children}
@@ -90,8 +90,8 @@ export function Meter({ value, tone = 'good', label }: { value: number; tone?: T
   return (
     <div className="flex items-center gap-2 text-th-label">
       {label && <span className="w-20 shrink-0 text-th-muted">{label}</span>}
-      <div className="h-[var(--th-meter-h)] flex-1 overflow-hidden rounded-full bg-th-hair" role="meter" aria-valuemin={0} aria-valuemax={1} aria-valuenow={v}>
-        <div className={`h-full rounded-full ${toneFill[tone]}`} style={{ width: `${v * 100}%` }} />
+      <div className="h-[var(--th-meter-h)] flex-1 overflow-hidden border border-th-line bg-th-panel" role="meter" aria-valuemin={0} aria-valuemax={1} aria-valuenow={v}>
+        <div className={`h-full ${toneFill[tone]}`} style={{ width: `${v * 100}%` }} />
       </div>
       <span className="w-8 text-right font-semibold">{Math.round(v * 100)}</span>
     </div>
@@ -103,15 +103,15 @@ export function Tabs<T extends string>({
   tabs, value, onChange,
 }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <div role="tablist" className="flex flex-wrap gap-1 rounded-th bg-th-header p-1">
+    <div role="tablist" className="flex flex-wrap border-th border-th-line bg-th-header">
       {tabs.map((t) => (
         <button
           key={t.id}
           role="tab" data-noorder
           aria-selected={t.id === value}
           onClick={() => onChange(t.id)}
-          className={`min-h-8 flex-1 whitespace-nowrap rounded-th-chip px-2 text-th-row transition-colors duration-th ${
-            t.id === value ? 'bg-th-panel font-semibold text-th-ink' : 'bg-transparent text-th-muted hover:text-th-ink'
+          className={`min-h-8 flex-1 whitespace-nowrap px-2 text-th-row font-semibold transition-colors duration-th ${
+            t.id === value ? 'bg-th-ink text-th-panel' : 'bg-transparent text-th-ink hover:bg-th-panel'
           }`}
         >
           {t.label}
@@ -134,7 +134,7 @@ export function Tooltip({ tip, children, side = 'bottom' }: { tip: ReactNode; ch
     <span className="relative inline-flex" onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onClick={() => setOn(false)} onFocus={(e) => setOn(e.target.matches(':focus-visible'))} onBlur={() => setOn(false)}>
       {children}
       {on && (
-        <span role="tooltip" className={`pointer-events-none absolute z-50 w-max max-w-[16rem] ${tipAt[side]} on-paper whitespace-normal rounded-th bg-th-panel px-3 py-2 text-left text-th-label text-th-ink shadow-th-card`}>
+        <span role="tooltip" className={`pointer-events-none absolute z-50 w-max max-w-[16rem] ${tipAt[side]} whitespace-normal border-th border-th-line bg-th-panel px-3 py-2 text-left text-th-label text-th-ink shadow-th-card`}>
           {tip}
         </span>
       )}
@@ -151,17 +151,17 @@ export function Slider({
       {label && <span className="w-24 shrink-0 text-th-muted">{label}</span>}
       <input type="range"
         disabled={disabled} className="th-slider flex-1" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
-      <span className="w-12 text-right font-semibold">{show ? show(value) : Math.round(value * 100)}</span>
+      <span className="min-w-12 shrink-0 whitespace-nowrap text-right font-semibold">{show ? show(value) : Math.round(value * 100)}</span>
     </label>
   );
 }
 
-/** A switch: brass when on. */
+/** A switch: ochre when on. */
 export function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label?: ReactNode }) {
   return (
     <button role="switch" aria-checked={on} onClick={() => onChange(!on)} data-plain className="flex min-h-8 items-center gap-2 text-left text-th-row">
-      <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full px-1 transition-colors duration-th ${on ? 'justify-end bg-th-action' : 'justify-start bg-th-line'}`}>
-        <span className={`h-3 w-3 rounded-full ${on ? 'bg-th-onAction' : 'bg-th-panel'}`} />
+      <span className={`inline-flex h-5 w-9 shrink-0 items-center border-th border-th-line transition-colors duration-th ${on ? 'justify-end bg-th-action' : 'justify-start bg-th-header'}`}>
+        <span className={`h-full w-3 bg-th-line`} />
       </span>
       {label}
     </button>

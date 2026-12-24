@@ -26,7 +26,7 @@ export function StoryRuns() {
   const now = storyNow();
   if (!now || now.turns === null) return null;
   return (
-    <button data-noorder data-plain data-testid="story-runs" onClick={() => showPlace(now.pid)} title="Show it on the map" className="mb-3 flex w-full items-center gap-3 rounded-th bg-th-header p-3 text-left">
+    <button data-noorder data-plain data-testid="story-runs" onClick={() => showPlace(now.pid)} title="Show it on the map" className="mb-3 flex w-full items-center gap-3 bg-th-header p-3 text-left">
       <Painted name={now.icon} size={32} />
       <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{now.label}</b><span className="block text-th-label text-th-muted">{now.path.join(', then ')}</span></span>
       <span className="shrink-0 text-th-label text-th-muted">goes on in {turnsText(now.turns)}</span>

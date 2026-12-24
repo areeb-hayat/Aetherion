@@ -15,7 +15,7 @@ import { adoptDoctrine, doctrineCost, doctrineOf, drillPrice, drillWatchers, dri
 import type { Unit } from '@/sim/units';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
-const pick = 'min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-1 text-th-row';
+const pick = 'min-h-9 w-full border border-th-hair bg-th-panel px-1 text-th-row';
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
@@ -68,9 +68,9 @@ export function DoctrinePicker() {
       {DOCTRINE_IDS.map((id) => {
         const d = DOCTRINES[id], ours = now.id === id;
         return (
-          <div key={id} className={`rounded-th border border-th-hair p-2 ${ours ? 'bg-th-header' : 'bg-th-panel'}`}>
+          <div key={id} className={`border border-th-hair p-2 ${ours ? 'bg-th-header' : 'bg-th-panel'}`}>
             <div className="flex items-center gap-2"><Painted name={DOCTRINE_ICON[id]} size={32} /><b className="flex-1">{d.name}</b>{ours ? <span className="text-th-label">{now.learnt < 1 ? `Ours, ${Math.round(now.learnt * 100)}% learnt` : 'Ours'}</span> : <Button disabled={now.locked > 0 || short} title={now.locked ? `In ${turnsText(now.locked)}` : short ? 'We have too little money' : undefined} onClick={() => { const r = adoptDoctrine(id); setSaid(r.ok ? `The army begins to learn ${d.name.toLowerCase()}` : r.reason ?? 'Not possible'); }}>Adopt</Button>}</div>
-            <p className="text-th-label">{d.says}</p>
+            <p className="mt-2 text-th-label">{d.says}</p>
             <p className="text-th-label text-th-muted">{cap(Object.entries(d.skills).map(([k, v]) => `${SKILL_LABELS[k as Skill].toLowerCase()} ${signed(v)}`).join(', '))}</p>
           </div>
         );

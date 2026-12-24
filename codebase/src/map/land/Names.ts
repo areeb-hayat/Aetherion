@@ -11,7 +11,7 @@ import { neighbours } from '@/sim/graph';
 import { spherifyPoint } from '@/map/data/sphere';
 
 const EM = 64, ROW = 88, SHEET = 4096, STEPS = 14, R = 1.0011;
-const FONT = `600 ${EM}px "Source Serif 4", Georgia, serif`;
+const FONT = `700 ${EM}px Inter, system-ui, sans-serif`;
 
 const vert = /* glsl */ `
   attribute vec2 aUv; attribute vec3 aMid; attribute float aSize;   // the middle of the name; letter height on the ground, globe radii
@@ -27,13 +27,13 @@ const vert = /* glsl */ `
   }
 `;
 const frag = /* glsl */ `
-  uniform sampler2D uText; uniform float uShow;
+  uniform sampler2D uText; uniform float uShow; uniform vec3 uInk, uEdge;
   varying vec2 vUv; varying float vSeen;
   void main() {
-    float t = texture2D(uText, vUv).r, halo = max(texture2D(uText, vUv, 2.0).r, texture2D(uText, vUv, 3.2).r * 0.9);
-    float a = max(t, min(1.0, halo * 1.25) * 0.55) * vSeen * uShow;
+    float t = texture2D(uText, vUv).r, halo = max(texture2D(uText, vUv, 2.0).r, texture2D(uText, vUv, 3.0).r);
+    float a = max(t, min(1.0, halo * 1.6) * 0.8) * vSeen * uShow;
     if (a < 0.01) discard;
-    gl_FragColor = vec4(mix(vec3(0.05, 0.08, 0.10), vec3(1.0, 0.985, 0.95), smoothstep(0.15, 0.75, t)), a);
+    gl_FragColor = vec4(mix(uEdge, uInk, smoothstep(0.15, 0.75, t)), a);
   }
 `;
 
@@ -76,11 +76,13 @@ export class Names {
     const idx: number[] = [];
     nations.forEach((x, i) => { this.slot.set(x.id, i); for (let k = 0; k < STEPS; k++) { const q = i * per + k * 2; idx.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } });
     this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); this.geo.setAttribute('aMid', new THREE.BufferAttribute(this.mid, 3)); this.geo.setAttribute('aUv', new THREE.BufferAttribute(this.uv, 2)); this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1)); this.geo.setIndex(idx);
-    this.mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: { uText: { value: null }, uPx: { value: 1 }, uShow: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    this.mat = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: { uText: { value: null }, uPx: { value: 1 }, uShow: { value: 1 }, uInk: { value: new THREE.Vector3() }, uEdge: { value: new THREE.Vector3() } }, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     this.geo.boundingSphere = wholeGlobe();
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false;
     void this.write();
   }
+
+  setLight(ink: THREE.Vector3, edge: THREE.Vector3) { (this.mat.uniforms.uInk.value as THREE.Vector3).copy(ink); (this.mat.uniforms.uEdge.value as THREE.Vector3).copy(edge); this.onChange(); }
 
   /** Every name written once on one sheet. */
   private async write() {

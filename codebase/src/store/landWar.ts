@@ -29,7 +29,7 @@ import { turnWord } from '@/lib/turnText';
 import { phaseOf, flankBonus, reserveFire, pursuitLoss, retreatMorale, formClusters, clusterCap, stalemate, type Phase } from '@/sim/battle';
 import { seasonOf, supplyState, refusal, type SupplyMob } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
-import { SEASON_MOVE, WEATHER, SUPPLY as OUT, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
+import { SEASON_MOVE, WEATHER, SUPPLY as OUT, ZONE_CAP, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
 import { BATTLE, MORALE, COMPETENCE, UNIT_STATE } from '@/config/combatDictionary';
 import { SCORE } from '@/config/diplomacyDictionary';
 import { swing, engagementSeed, roll, upset } from '@/sim/luck';
@@ -100,7 +100,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { resetRouteMemo, registerBattleProbe, useUnitStore, recoveryPerDay, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, LAND_STACK_CAP, stackFull, routeImpossible } from '@/store/unitStore';
+import { resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -479,12 +479,6 @@ export function resetLandWar() {
   publishFronts();
 }
 
-/** The fights decide how many units a zone holds (store/unitStore zoneCap); set before each day, not at load (the stores sit in an import cycle). */
-const battleCap = (pid: number): number => {
-  if (!battles.has(pid)) return 0;
-  const g = groundOf(pid);
-  return g.urban ? ZONE_URBAN_CAP : g.terrain ? ZONE_BATTLE_CAP[g.terrain] : 0;
-};
 /** With no war on the map nothing contests a crossing: a brigade shipped to a base of ours docks when it is due (S7b), and one bound for a beach we have no quarrel with now stays home. */
 function dockInPeace(gameHours: number) {
   const due = useUnitStore.getState().units.filter((u) => u.order?.kind === 'LANDING' && gameHours >= u.order.until);
@@ -499,7 +493,6 @@ function dockInPeace(gameHours: number) {
 }
 
 export function landWarDay(gameHours: number) {
-  registerBattleProbe(battleCap);
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
@@ -1093,7 +1086,7 @@ export function landWarDay(gameHours: number) {
     const z = cityZone(u.location);
     if (!z || u.zone === z.id) return undefined;
     const there = next.filter((x) => x.location === u.location && x.zone === z.id && x.strength > 0 && x.id !== u.id && !surrendered.has(x.id)).length + [...intoCity.values()].filter((q) => q === z.id).length;
-    return there < LAND_STACK_CAP ? z.id : undefined;
+    return there < ZONE_CAP ? z.id : undefined;
   };
   // GDD 18.2: "mass surrender ... within 21 Daily Ticks" without supply.
   // A garrison is not counted here: its city gives up, or does not, by the rules of its siege.

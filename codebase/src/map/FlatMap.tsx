@@ -62,7 +62,7 @@ export function FlatMap() {
             <div className="flex flex-col items-center gap-4">
               <Logo size={88} />
               <div className=" text-th-screen font-semibold text-th-ink">AETHERION</div>
-              <div className="h-[10px] w-56 overflow-hidden rounded-th-chip border-2 border-th-ink bg-th-panel">
+              <div className="h-[10px] w-56 overflow-hidden border-2 border-th-ink bg-th-panel">
                 <div className="h-full bg-th-action" style={{ animation: 'th-load 2.4s ease-in-out infinite' }} />
               </div>
               <div className="text-th-row text-th-muted">Loading the world</div>

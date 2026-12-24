@@ -2,7 +2,8 @@
  *  can stand only there. Deterministic from the province, so nothing is saved. */
 import { sortedDeposits, resourceById } from '@/config/resources';
 import { BUILDINGS, BUILDING_BY_NAME } from '@/config/buildings';
-import { zonesOf, type Zone } from '@/sim/zones';
+import { LAKES } from '@/config/zones';
+import { isLake, zonesOf, type Zone } from '@/sim/zones';
 import { zoneWhyNot } from '@/sim/zoneRules';
 import { useWorldStore } from '@/store/worldStore';
 
@@ -28,8 +29,9 @@ export function depositsOf(pid: number): Deposit[] {
   for (const { def, size } of sortedDeposits(p)) {
     const works = WORKS_FOR[def.id];
     // the ground that suits it first; a deposit where no ground suits is still there, and worked where it lies
+    const wet = !!works && LAKES.builds.includes(works);
     const suits = (z: Zone) => (works && !zoneWhyNot(works, z) ? 0 : 1);
-    const free = zones.filter((z) => !taken.has(z.id)).sort((a, b) => suits(a) - suits(b) || scatter(`${def.id}${a.id}`) - scatter(`${def.id}${b.id}`));
+    const free = zones.filter((z) => !taken.has(z.id) && (wet || !isLake(z))).sort((a, b) => suits(a) - suits(b) || scatter(`${def.id}${a.id}`) - scatter(`${def.id}${b.id}`));
     const fitting = free.filter((z) => suits(z) === 0);
     for (const z of (fitting.length ? fitting : free).slice(0, Math.min(free.length - (free.length > 2 ? 1 : 0), Math.ceil(size * 0.75)))) { out.push({ zone: z.id, res: def.id }); taken.add(z.id); }
   }

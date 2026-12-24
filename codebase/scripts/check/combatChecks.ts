@@ -1,6 +1,6 @@
 /** Slices D1 (the combat dictionary) and S1 (seeded luck, unit state, competence, the war ledger). Registered from run.ts like devChecks. */
 import { readFileSync } from 'node:fs';
-import { SPEED, HOP_COST, HOP_LINK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, SUPPLY, LUCK, COMPETENCE, SKILLS, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, SEASON_MOVE } from '@/config/combatDictionary';
+import { SPEED, HOP_COST, HOP_LINK, ZONE_CAP, LETHALITY, SUPPLY, LUCK, COMPETENCE, SKILLS, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, SEASON_MOVE } from '@/config/combatDictionary';
 import { TERRAINS } from '@/config/terrain';
 import { COMBAT } from '@/config/combat';
 import { SPECS } from '@/config/unitSpecs';
@@ -56,11 +56,10 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
   });
 
   run('combat dictionary: ground, zones, lethality, supply, luck and competence stay inside the rules', () => {
-    ok(TERRAINS.every((t) => HOP_COST[t] >= 1 && ZONE_BATTLE_CAP[t] >= ZONE_QUIET_CAP), 'every ground costs at least one hop and holds at least the quiet cap in a battle');
+    ok(TERRAINS.every((t) => HOP_COST[t] >= 1), 'every ground costs at least one hop');
     ok(HOP_COST.GRASSLAND === 1 && HOP_COST.HILLS === 1.5 && HOP_COST.FOREST === 1.5 && HOP_COST.DESERT === 1.25 && HOP_COST.TUNDRA === 1.4 && HOP_COST.MOUNTAINS === 2 && HOP_COST.RAINFOREST === 2 && HOP_COST.SWAMP === 2, 'hop costs are the spec: open 1, hills and forest 1.5, desert 1.25, snow 1.4, mountain, jungle and swamp 2');
     ok(HOP_LINK.rail < HOP_LINK.road && HOP_LINK.road < 1 && HOP_LINK.road === 0.67 && HOP_LINK.rail === 0.5, 'a road leaves 0.67 and a railway 0.5 of the cost');
-    ok(ZONE_QUIET_CAP === 3 && ZONE_BATTLE_CAP.GRASSLAND === 6 && ZONE_BATTLE_CAP.HILLS === 4 && ZONE_BATTLE_CAP.MOUNTAINS === 3 && ZONE_URBAN_CAP === 8, 'a zone holds 3 in quiet; in a battle open ground 6, hills 4, mountains 3, a city 8');
-    ok(ZONE_BATTLE_CAP.MOUNTAINS <= ZONE_BATTLE_CAP.HILLS && ZONE_BATTLE_CAP.HILLS <= ZONE_BATTLE_CAP.GRASSLAND && ZONE_URBAN_CAP >= Math.max(...Object.values(ZONE_BATTLE_CAP)), 'rougher ground holds fewer; a city holds the most');
+    ok(ZONE_CAP === 3, 'a zone holds three units of a country, in peace and in battle (owner, December 2026)');
     // lethality: the engine's own daily loss for an even fight is inside the owner's band; a breakthrough is worse
     ok(COMBAT.dailyLoss >= LETHALITY.fairPerDay[0] && COMBAT.dailyLoss <= LETHALITY.fairPerDay[1], `an even fight costs each side ${COMBAT.dailyLoss * 100}% a day, inside ${LETHALITY.fairPerDay[0] * 100}% to ${LETHALITY.fairPerDay[1] * 100}%`);
     ok(LETHALITY.breakthrough >= 0.1 && LETHALITY.breakthrough > LETHALITY.fairPerDay[1] && LETHALITY.surviveShare >= 0.8, 'a breakthrough costs 10% or more a day, and most units survive a battle');

@@ -5,7 +5,7 @@ import { startLit } from '@/store/lit';
 import { nextNeed } from '@/features/map/Pulses';
 import { HowToPlay, Welcome } from '@/features/menu/Welcome';
 import { Dock } from '@/features/hud/Dock';
-import { Corner, OrderBar, OrderNotes, Views, doAdvice } from '@/features/hud/Shell';
+import { Controls, OrderBar, OrderNotes, doAdvice } from '@/features/hud/Shell';
 import { Notices } from '@/features/hud/Notices';
 import { SubjectMap } from '@/features/hud/SubjectMap';
 import { TopBar } from '@/features/hud/TopBar';
@@ -119,6 +119,7 @@ export default function App() {
   const playerNation = useSessionStore((s) => s.playerNation);
   const worldLoaded = useWorldStore((s) => s.loaded);
   const [hudVisible, setHudVisible] = useState(true);
+  const asked = useUIStore((s) => s.subject !== null);
 
   // The clock belongs to a campaign: it is set when one opens and stands still until a turn is ended.
   useEffect(() => {
@@ -264,7 +265,7 @@ export default function App() {
       {playing && <Travellers />}
       {playing && <RangeRings />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
-      {playing && <WarMap signs={hudVisible} />}
+      {playing && !asked && <WarMap signs={hudVisible} />}
       {playing && hudVisible && <SubjectMap />}
       {playing && <AltMenu />}
       {playing && <NavKeys />}
@@ -285,13 +286,11 @@ export default function App() {
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: z.hud }}
           >
-            {/* two bars on top, round views bottom left, one panel from the left, notices right, the small map and End turn bottom right: the rest is map (docs/SPEC_SHIP.md 5) */}
-            <TopBar onMenu={openGameMenu} />
-            <div className="absolute bottom-6 left-6"><Views /></div>
-            <div className="pointer-events-none absolute bottom-6 left-24 top-28 z-10 flex items-start"><Dock /></div>
-            <div className="absolute right-6 top-28 z-20"><Notices /></div>
-            <div className="absolute bottom-6 right-6 z-10"><Corner /></div>
-            <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 pl-[31rem] pr-[24rem] max-xl:bottom-64 max-xl:pl-8 max-xl:pr-6"><WeekCard /><Welcome /><OrderBar /></div>
+            {/* figures on top, everything we press at the bottom left, what a click opens at the right with the notices: the rest is map (docs/DESIGN.md) */}
+            <TopBar />
+            <div className="absolute bottom-6 left-6 z-10"><Controls onMenu={openGameMenu} /></div>
+            <div className="pointer-events-none absolute bottom-6 right-6 top-28 z-10 flex items-start justify-end gap-4"><Notices /><Dock /></div>
+            <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 pl-[21rem] pr-[29rem] max-xl:pr-[22rem]"><WeekCard /><Welcome /><OrderBar /></div>
             <OrderNotes />
           </motion.div>
         )}

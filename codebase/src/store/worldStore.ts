@@ -44,6 +44,8 @@ interface WorldState {
 }
 
 /** Flags we carry that the map data leaves out. */
+/** What people call them, where the map data gives the full name of the state. */
+const NAME_OF: Record<string, string> = { USA: 'United States', TZA: 'Tanzania', SRB: 'Serbia', COD: 'DR Congo', COG: 'Congo', FSM: 'Micronesia' };
 const FLAG_OF: Record<string, string> = { ESH: 'eh', SSD: 'ss', XKX: 'xk' };
 
 export const useWorldStore = create<WorldState>((set, get) => ({
@@ -63,7 +65,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     }
     set({
       loaded: true,
-      nations: new Map(data.nations.map((n) => [n.id, n.flag || !FLAG_OF[n.id] ? n : { ...n, flag: FLAG_OF[n.id] }])),
+      nations: new Map(data.nations.map((n) => [n.id, { ...n, name: NAME_OF[n.id] ?? n.name, flag: n.flag || FLAG_OF[n.id] || n.flag }])),
       provinces: new Map(data.provinces.map((p) => [p.id, p])),
       cities,
       provinceCount: data.provinces.length,

@@ -17,7 +17,7 @@ const unit = (x: number, y: number): [number, number] => {
 
 /** The rivers as the map draws them (along zone borders), as segments. */
 let drawn: number[] | null = null;
-void fetch('/data/map/rivers_zone.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => {
+void fetch('/data/map/rivers_dry.bin').then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => {
   if (!buf) return;
   const v = new Float32Array(buf), out: number[] = [];
   for (let o = 0; o + 1 < v.length;) {

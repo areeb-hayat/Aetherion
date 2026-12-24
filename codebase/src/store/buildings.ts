@@ -18,6 +18,7 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { UNIT_TYPES } from '@/config/units';
 import { depositsOf, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
 import { PLANTS } from '@/config/armsDictionary';
@@ -211,7 +212,7 @@ export function developmentsAt(pid: number): DevelopmentView[] {
     if (h && h.state === 'pillaged') out[out.length - 1].repairCost = repairCost(h.cost);
   }
   // A unit standing on a zone hides what is built there; it is not damaged or switched off (P-042).
-  const stand = useUnitStore.getState().units.filter((u) => u.zone !== undefined && u.location === pid && u.strength > 0);
+  const stand = useUnitStore.getState().units.filter((u) => u.zone !== undefined && u.location === pid && u.strength > 0 && UNIT_TYPES[u.type].domain === 'land');
   if (stand.length) for (const d of out) if (d.zone !== null) d.hiddenBy = stand.find((u) => u.zone === d.zone)?.id;
   return out;
 }

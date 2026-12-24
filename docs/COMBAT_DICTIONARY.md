@@ -6,7 +6,7 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 
 1. **Speed is zones a turn, per model.** Foot 2; mechanised 4 to 5; towed guns 2; self-propelled and rocket guns 3; helicopters 8; surface ships 4 to 8; carriers 4 to 5; submarines 3 to 6. A wheeled carrier is never slower than a tracked tank.
 2. **Ground slows a hop**; a road leaves 67% of the cost and a railway 50%; a river with no bridge costs 1 extra hop; below half strength or out of supply a unit is 30% slower.
-3. **A zone holds 3 units in quiet**, and in a battle the terrain's limit, the same for both sides (a city 8).
+3. **A zone holds 3 units of a country**, whatever they are (brigades, air defences, missiles, aircraft), in peace and in battle. Ships lie on the water.
 4. **Lethality is a realistic grind**: a fair fight costs each side 2% to 6% of its strength a day, a decisive breakthrough 10% or more, and at least 80% of units survive an ordinary battle.
 5. **Supply**: ammunition runs out before fuel or food (2 turns); a push out of supply collapses in 3 to 8 turns, never one; mechanised bleeds faster than foot.
 6. **Luck is small and bounded** (at most 20% on a day's fire), seeded, and independent; an upset needs lined-up factors and then happens 1% of the time; no single cause is worth more than 25%.
@@ -57,22 +57,22 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 
 | Ground | Hop cost | Units in a battle |
 |---|---|---|
-| Grassland | ×1 | 6 |
-| Steppe | ×1 | 6 |
-| Savanna | ×1 | 6 |
-| Hills | ×1.5 | 4 |
-| Highlands | ×1.5 | 4 |
-| Forest | ×1.5 | 5 |
-| Taiga | ×1.5 | 5 |
-| Desert | ×1.25 | 6 |
-| Tundra | ×1.4 | 5 |
-| Polar ice | ×1.4 | 4 |
-| Mountains | ×2 | 3 |
-| Alpine peaks | ×2 | 3 |
-| Rainforest | ×2 | 4 |
-| Swamp | ×2 | 3 |
-| Wetland | ×2 | 4 |
-| Mangrove | ×2 | 4 |
+| Grassland | ×1 |
+| Steppe | ×1 |
+| Savanna | ×1 |
+| Hills | ×1.5 |
+| Highlands | ×1.5 |
+| Forest | ×1.5 |
+| Taiga | ×1.5 |
+| Desert | ×1.25 |
+| Tundra | ×1.4 |
+| Polar ice | ×1.4 |
+| Mountains | ×2 |
+| Alpine peaks | ×2 |
+| Rainforest | ×2 |
+| Swamp | ×2 |
+| Wetland | ×2 |
+| Mangrove | ×2 |
 
 Entrenchment: 10% of cover a turn held, capped by ground (open 60%, broken 80%, hard 40%, city 90%), worth 35% more defence at the top, lost on moving.
 

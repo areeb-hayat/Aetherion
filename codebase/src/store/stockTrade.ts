@@ -8,7 +8,7 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { STOCK_IDS, STOCKS, MADE_OF, type Bag, type StockId, AMMO_RULES } from '@/config/stockpiles';
 import { isMade, MADE_DEPOT } from '@/config/armsDictionary';
-import { MARKET_RULES as R, type Markup, type Share } from '@/config/stockMarket';
+import { MARKET_RULES as R, type Markup } from '@/config/stockMarket';
 import { RESOURCE } from '@/config/economy';
 import { standardPrice, wantedOf, spareOf, aiCeiling, aiMarkup, burn, match, deliveredPrice, type Link, type Fill, type Seller, type Buyer } from '@/sim/stockMarket';
 import { worldMaking, capOf, openingOf, type Flow } from '@/sim/stockpiles';
@@ -41,12 +41,15 @@ const K = STOCK_IDS.length;
 
 /* ---- shapes the screens see ---------------------------------------------------------------------------------------- */
 
-export interface Sale { res: StockId; amount: Share; markup: Markup; turnsLeft: number | null }
+/** A country that wants what we posted: so many units, at this price each. `regard`: they will think better of us for it. */
+export interface Bid { nation: string; units: number; each: number; arrives: number; regard: boolean }
+/** Goods of ours up for sale. `bids` is null until the first turn has passed; empty: nobody wants it at this price. */
+export interface Post { id: string; res: StockId; units: number; markup: Markup; since: number; bids: Bid[] | null }
 export interface BuyOrder { res: StockId; on: boolean; maxMarkup: Markup }
 export interface MarketRow { id: StockId; price: number | null; change: number; sellers: number; offered: number; wanted: number; says: string }
 export interface Listing { id: string; seller: string; res: StockId; units: number; markup: Markup; price: number; delivered: number; arrives: number; ok: boolean; reason?: string }
 export interface TradeReport {
-  sold: { to: string; res: StockId; units: number; money: number }[];
+  sold: { to: string; res: StockId; units: number; money: number; byHand?: boolean }[];
   bought: { from: string; res: StockId; units: number; money: number; byHand?: boolean }[];
   allowance: number;
   ended: { partner: string; why: string }[];
@@ -59,8 +62,8 @@ const termOf = (c: Contract): number => Math.max(1, c.term ?? useMarket.getState
 const cancelCostOf = (c: Contract): number => Math.round(R.cancelOpinion * Math.max(R.cancelFloor, Math.min(1, c.turnsLeft / termOf(c)))) || R.cancelOpinion;
 
 interface State {
-  /** The player's standing listings and buy orders; absent = the default (on). null = switched off. */
-  sales: Partial<Record<StockId, Omit<Sale, 'res'> | null>>;
+  /** What the player has up for sale, and its standing buy orders (absent = the default, on). */
+  posts: Post[];
   orders: Partial<Record<StockId, Omit<BuyOrder, 'res'>>>;
   contracts: Contract[];
   seq: number;
@@ -91,7 +94,7 @@ interface State {
 
 const noReport = (): TradeReport => ({ sold: [], bought: [], allowance: 0, ended: [] });
 const fresh = (): State => ({
-  sales: {}, orders: {}, contracts: [], seq: 0, turn: 0, price: null, last: null,
+  posts: [], orders: {}, contracts: [], seq: 0, turn: 0, price: null, last: null,
   sellers: [], offered: [], wanted: [], aiStep: [], n0: null, opening: null, openingFor: null, arrived: {}, left: {}, imported: {}, taken: {}, allowanceLeft: [], report: noReport(),
 });
 export const useMarket = create<State>()(persist(() => fresh(), { name: 'aetherion-market', version: 1, storage: deferredStorage<State>() }));
@@ -285,10 +288,10 @@ const contractFlow = (me: string | null, n: string, k: number, side: 'out' | 'in
   return total;
 };
 
-const saleOf = (res: StockId): Omit<Sale, 'res'> | null => {
-  const s = useMarket.getState().sales[res];
-  return s === undefined ? { amount: 1, markup: 0, turnsLeft: null } : s;
-};
+/** Units of ours up for sale. */
+const posted = (res: StockId): number => useMarket.getState().posts.reduce((n, p) => n + (p.res === res ? p.units : 0), 0);
+/** Whoever sells the world what we could have and did not: others dig deeper, so one country that keeps its goods starves nobody. */
+const ELSEWHERE = '';
 const orderOf = (res: StockId): Omit<BuyOrder, 'res'> => useMarket.getState().orders[res] ?? { on: true, maxMarkup: R.buyCeiling };
 
 /** The market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
@@ -300,19 +303,18 @@ const wantOf = (me: string | null, s: Side, k: number): number => {
   return wantedOf(s.use[k] - extra, s.flow.home[k], contractFlow(me, s.id, k, 'in'), extra > 1e-9 ? Infinity : s.own[k] + s.imp[k]);
 };
 
-/** Units `s` has on the market this turn: nothing while it is itself short of the thing. */
+/** Units `s` has to spare for the market this turn: nothing while it is itself short of the thing. An AI offers all of it; ours is only what we could post. */
 function listed(me: string | null, s: Side, k: number): number {
   if (wantOf(me, s, k) > 1e-9 || contractFlow(me, s.id, k, 'in') > 0) return 0;
   const id = STOCK_IDS[k];
-  const sale = s.id === me ? saleOf(id) : { amount: 1 as Share };
-  if (!sale) return 0;
   // uranium, ammunition and what is made have no home use: a nation's opening stock is its reserve
   const reserve = id === 'URANIUM' || id === 'AMMO' || isMade(id) ? (s.id === me ? 0 : Math.max(openingOf(s.flow, k), id === 'AMMO' ? AMMO_RULES.depot : 0)) : undefined;
-  return sale.amount * spareOf(s.own[k], s.made[k], s.use[k], contractFlow(me, s.id, k, 'out'), reserve);
+  return spareOf(s.own[k], s.made[k], s.use[k], contractFlow(me, s.id, k, 'out'), reserve);
 }
 
 /** Units a nation has on the market this turn (the top bar and the trade screen). */
 export function listedNow(nation: string, res: StockId): number {
+  if (nation === playerActor()) return posted(res);
   const s = sideOf(nation);
   return s ? listed(playerActor(), s, STOCK_IDS.indexOf(res)) : 0;
 }
@@ -441,7 +443,8 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
   ready();
   const me = playerActor();
   const byHand = useMarket.getState().report.bought.filter((b) => b.byHand).map(({ byHand: _, ...b }) => b);
-  useMarket.setState({ report: { ...noReport(), bought: byHand }, taken: {}, turn: useMarket.getState().turn + 1, allowanceLeft: [...(useMarket.getState().opening ?? new Array<number>(K).fill(0))] });
+  const soldByHand = useMarket.getState().report.sold.filter((b) => b.byHand).map(({ byHand: _, ...b }) => b);
+  useMarket.setState({ report: { ...noReport(), bought: byHand, sold: soldByHand }, taken: {}, turn: useMarket.getState().turn + 1, allowanceLeft: [...(useMarket.getState().opening ?? new Array<number>(K).fill(0))] });
   closeForbidden();
 
   const world = sides(flows, stock);
@@ -453,10 +456,6 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
   /** What trade brings each nation this turn. */
   const came0 = new Map([...world.keys()].map((n) => [n, new Array<number>(K).fill(0)]));
   const report = useMarket.getState().report;
-  const gapValue = (s: Side) => s.use.reduce((n, u, k) => n + Math.max(0, u - s.made[k]) * p0[k], 0);
-  /** What each AI can still pay the player this turn. */
-  const purse = new Map<string, number>();
-  const purseOf = (n: string) => purse.get(n) ?? (purse.set(n, gapValue(world.get(n)!) + R.aiMoneyShare * weeklyRevenue(n)), purse.get(n)!);
   /** Own goods (depot, then this turn's making) still there to leave. */
   const free = (s: Side, k: number) => s.own[k] + made.get(s.id)![k] - out.get(s.id)![k];
 
@@ -498,7 +497,6 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
       spendTreasury(-receive, 'goods');
       const gave = STOCK_IDS.find((id) => (c.give.bag?.[id] ?? 0) > 0);
       if (gave) report.sold.push({ to: c.partner, res: gave, units: c.give.bag![gave]!, money: receive });
-      purse.set(c.partner, Math.max(0, purseOf(c.partner) - receive));
     }
     useMarket.setState({ contracts: useMarket.getState().contracts.map((x) => (x.id === c.id ? { ...x, arrives: l.arrives } : x)) });
     if (lacking) { dropContract(c, `${nameOf(c.partner)} did not have the goods`); wordBroken(c.partner, c); }
@@ -510,11 +508,10 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
   STOCK_IDS.forEach((id, k) => {
     const price = prices[k];
     if (price === null) return;
-    const sale = saleOf(id);
     const sellers: Seller[] = [], buyers: Buyer[] = [];
     for (const s of world.values()) {
       const units = Math.min(listed(me, s, k), Math.max(0, free(s, k)));
-      if (units > 0) sellers.push({ id: s.id, units, markup: s.id === me ? sale!.markup : aiStep[k] });
+      if (units > 0) sellers.push({ id: s.id === me ? ELSEWHERE : s.id, units, markup: aiStep[k] });
       const want = wantOf(me, s, k);
       if (want <= 1e-9) continue;
       const cover = s.use[k] > 0 ? (s.own[k] + s.imp[k]) / s.use[k] : Infinity;
@@ -523,9 +520,9 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
         if (order.on) buyers.push({ id: s.id, want: Math.min(want, Math.max(0, s.cap[k] - s.own[k] - s.imp[k] + s.use[k])), ceiling: order.maxMarkup, money: Math.max(0, treasury()), cover });
       } else buyers.push({ id: s.id, want, ceiling: aiCeiling(cover), money: Infinity, cover });
     }
-    const fills: Fill[] = match(buyers, sellers, price, links(id), me && sale ? { seller: me, limit: purseOf } : undefined);
+    const way = links(id), fills: Fill[] = match(buyers, sellers, price, (a, b) => (b !== ELSEWHERE ? way(a, b) : { blocked: a === me ? 'Ours' : null, distance: 1, bloc: false, sanctioned: false, arrives: 1 }));
     for (const f of fills) {
-      out.get(f.seller)![k] += f.units;
+      if (f.seller !== ELSEWHERE) out.get(f.seller)![k] += f.units;
       world.get(f.buyer)!.imp[k] += f.units;
       came0.get(f.buyer)![k] += f.units;
       if (f.buyer === me) {
@@ -534,11 +531,6 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
         const back = allowance(k, f.units, f.paid, Math.max(0, mine!.use[k] - mine!.made[k]));
         if (back > 0) { spendTreasury(-back, 'goods'); report.allowance += back; }
         report.bought.push({ from: f.seller, res: id, units: f.units, money });
-      } else if (f.seller === me) {
-        const money = f.units * f.ask;
-        spendTreasury(-money, 'goods');
-        purse.set(f.buyer, Math.max(0, purseOf(f.buyer) - money));
-        report.sold.push({ to: f.buyer, res: id, units: f.units, money });
       }
     }
   });
@@ -581,14 +573,10 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
     if (c.turnsLeft === 2) note('MEDIUM', `Deal with ${nameOf(c.partner)} ends in 2 turns`, undefined, `deal-end:${c.id}`);
     if (c.turnsLeft <= 0) st.report.ended.push({ partner: c.partner, why: 'The term is over' });
   }
-  const sales: State['sales'] = { ...st.sales };
-  for (const id of STOCK_IDS) {
-    const s = sales[id];
-    if (s && s.turnsLeft !== null) sales[id] = s.turnsLeft > 1 ? { ...s, turnsLeft: s.turnsLeft - 1 } : null;
-  }
-  useMarket.setState({ imported, arrived, left, contracts: contracts.filter((c) => c.turnsLeft > 0), sales });
+  useMarket.setState({ imported, arrived, left, contracts: contracts.filter((c) => c.turnsLeft > 0) });
   const after = sides(flows, { ...stock, ...next });
   setPrices(after);
+  callBids(after);
   return { stock: next, unmet };
 }
 
@@ -631,28 +619,109 @@ export function listingsFor(buyer: string, res: StockId): Listing[] {
   const link = links(res);
   const rows: Listing[] = [];
   for (const s of sides().values()) {
-    if (s.id === buyer) continue;
+    if (s.id === buyer || s.id === me) continue;
     // buying now takes from what is already in their depot: this turn's making is not there yet
     const units = Math.max(0, Math.min(listed(me, s, k) - (st.taken[`${s.id}|${res}`] ?? 0), s.own[k]));
     if (units < 1) continue;
     const l = link(buyer, s.id);
-    const markup = s.id === me ? saleOf(res)!.markup : (st.aiStep[k] ?? 0);
+    const markup = st.aiStep[k] ?? 0;
     const ask = price * (1 + markup);
     rows.push({ id: `${s.id}|${res}`, seller: s.id, res, units, markup, price: ask, delivered: deliveredPrice(ask, l), arrives: l.arrives, ok: !l.blocked && l.arrives > 0, reason: l.blocked ?? (l.arrives > 0 ? undefined : 'A blockade lets nothing through') });
   }
   return rows.sort((a, b) => Number(b.ok) - Number(a.ok) || a.delivered - b.delivered || a.seller.localeCompare(b.seller));
 }
 
-export const myListing = (res: StockId): Sale | null => { const s = saleOf(res); return s ? { res, ...s } : null; };
+/* ---- what we put up for sale ------------------------------------------------------------------------------------------- */
 
-export function setListing(res: StockId, amount: Share, markup: Markup, turns: number | null): Result {
+/** The price a unit of a post asks for today. */
+export const askOf = (res: StockId, markup: Markup): number => { ready(); const k = STOCK_IDS.indexOf(res); return (useMarket.getState().price?.[k] ?? openingPrices()[k]) * (1 + markup); };
+export const posts = (): readonly Post[] => useMarket.getState().posts;
+/** Units of our own we could still post (what was bought abroad is never sold on). */
+export function canPost(res: StockId): number {
+  const me = playerActor(), s = me ? sideOf(me) : undefined;
+  return s ? Math.max(0, Math.floor(s.own[STOCK_IDS.indexOf(res)] - posted(res) + 1e-6)) : 0;
+}
+/** Put goods up for sale. Buyers come forward at the end of the turn. */
+export function post(res: StockId, units: number, markup: Markup): Result {
   ready();
-  useMarket.setState((s) => ({ sales: { ...s.sales, [res]: { amount, markup, turnsLeft: turns } } }));
-  setPrices();
+  const st = useMarket.getState(), n = Math.floor(units);
+  if (n < 1) return { ok: false, reason: 'Pick an amount' };
+  if (n > canPost(res)) return { ok: false, reason: 'We do not have that much of our own' };
+  if (st.posts.length >= R.post.atMost) return { ok: false, reason: `${R.post.atMost} offers are up already: take one down first` };
+  useMarket.setState({ seq: st.seq + 1, posts: [...st.posts, { id: `P${st.seq + 1}`, res, units: n, markup, since: st.turn, bids: null }] });
+  touchStockpiles();
   return { ok: true };
 }
-export function cancelListing(res: StockId): void {
-  useMarket.setState((s) => ({ sales: { ...s.sales, [res]: null } }));
+/** Ask another price: whoever had come forward goes, and the world answers anew at the end of the turn. */
+export function reprice(id: string, markup: Markup): void {
+  useMarket.setState((s) => ({ posts: s.posts.map((p) => (p.id === id ? { ...p, markup, bids: null } : p)) }));
+  useNotificationStore.getState().dismiss(`post:${id}`);
+}
+export function withdraw(id: string): void {
+  useMarket.setState((s) => ({ posts: s.posts.filter((p) => p.id !== id) }));
+  useNotificationStore.getState().dismiss(`post:${id}`);
+  touchStockpiles();
+}
+
+/** What a country would buy from us: what it lacks each turn, and shells and explosives while a war eats them. */
+const lacks = (me: string, s: Side, k: number): number => {
+  const war = s.flow.extra[k] - Math.max(0, s.made[k] - (s.use[k] - s.flow.extra[k]));
+  return Math.max(wantOf(me, s, k), STOCK_IDS[k] === 'AMMO' || STOCK_IDS[k] === 'BLAST' ? war : 0);
+};
+/** The end of a turn: who wants what we have up, and what each would pay. */
+function callBids(world: Map<string, Side>): void {
+  const me = playerActor(), st = useMarket.getState();
+  if (!me || !st.posts.length) return;
+  const p0 = openingPrices(), mine = world.get(me), opinion = useDiplomacyStore.getState().opinionOf;
+  const next = st.posts.flatMap((p): Post[] => {
+    const k = STOCK_IDS.indexOf(p.res), price = st.price?.[k] ?? p0[k], link = links(p.res), bids: Bid[] = [];
+    const units = Math.min(p.units, Math.floor((mine?.own[k] ?? 0) + 1e-6)); // the country may have used some of it since
+    if (units < 1) { note('LOW', `Our ${STOCKS[p.res].label.toLowerCase()} is no longer for sale`, 'We have used what we had put up.', `unsold:${p.id}`); return []; }
+    for (const s of world.values()) {
+      if (s.id === me) continue;
+      const need = lacks(me, s, k);
+      if (need < 0.5) continue;
+      const l = link(s.id, me);
+      if (l.blocked || l.arrives <= 0) continue;
+      const cover = s.use[k] > 0 ? (s.own[k] + s.imp[k]) / s.use[k] : Infinity, top = aiCeiling(cover) - (l.sanctioned ? R.sanction : 0) - (l.duty ?? 0);
+      if (top < p.markup - 1e-9) continue;
+      const each = Math.max(price * (1 + p.markup), price * (1 + (p.markup + top) / 2) * (1 - (R.post.feeling * opinion(s.id, me)) / 100)), turns = Math.min(R.post.most, R.post.turns * (1 + Math.floor((top - p.markup) / 0.15 + 1e-6)));
+      // what it lacks is in its budget already; past that it can put in a small part of a week's income
+      const purse = s.use.reduce((n, u, i) => n + Math.max(0, u - s.made[i]) * p0[i], 0) + R.aiMoneyShare * weeklyRevenue(s.id);
+      const n = Math.floor(Math.min(units, need * turns, Math.max(0, s.cap[k] - s.own[k] - s.imp[k]) || need, purse / each));
+      if (n >= 1) bids.push({ nation: s.id, units: n, each, arrives: l.arrives, regard: cover < 4 && n >= Math.min(units, need) });
+    }
+    bids.sort((a, b) => b.units * b.each - a.units * a.each || (a.nation < b.nation ? -1 : 1));
+    const best = bids.slice(0, R.post.bids), what = STOCKS[p.res].label.toLowerCase();
+    if (best.length) note('MEDIUM', `${best.length === 1 ? `${nameOf(best[0].nation)} wants` : `${best.length} countries want`} our ${what}`, 'Choose who gets it.', `post:${p.id}`);
+    else { useNotificationStore.getState().dismiss(`post:${p.id}`); if (p.bids === null) note('LOW', `Nobody wants our ${what} at this price`, 'It stays up. A lower price brings more buyers.', `unsold:${p.id}`); }
+    return [{ ...p, units, bids: best }];
+  });
+  useMarket.setState({ posts: next });
+}
+/** Sell to one of those who came forward: the goods go and the money comes now. What is left stays up for the others. */
+export function sellTo(id: string, nation: string): Result {
+  const me = playerActor(), st = useMarket.getState(), p = st.posts.find((x) => x.id === id), b = p?.bids?.find((x) => x.nation === nation);
+  if (!me || !p || !b) return { ok: false, reason: 'That offer is gone' };
+  const l = links(p.res)(nation, me), k = STOCK_IDS.indexOf(p.res);
+  if (l.blocked) return { ok: false, reason: l.blocked };
+  const units = Math.min(b.units, p.units, Math.floor((sides().get(me)?.own[k] ?? 0) + 1e-6));
+  if (units < 1) return { ok: false, reason: 'We do not have it any more' };
+  const money = units * b.each, left = p.units - units;
+  spendTreasury(-money, 'goods');
+  ship(me, nation, p.res, units, units * l.arrives);
+  if (b.regard) keepRegard(nation, R.post.regard);
+  const others = p.bids!.filter((x) => x.nation !== nation).map((x) => ({ ...x, units: Math.min(x.units, left) }));
+  // what they needed they have now: they step back from our other posts of the same goods too
+  const back = (x: Post): Post => (x.res === p.res && x.bids ? { ...x, bids: x.bids.filter((y) => y.nation !== nation) } : x);
+  useMarket.setState((s) => ({
+    posts: s.posts.filter((x) => x.id !== id || left >= 1).map((x) => (x.id === id ? { ...x, units: left, bids: others } : back(x))),
+    report: { ...s.report, sold: [...s.report.sold, { to: nation, res: p.res, units, money, byHand: true }] },
+  }));
+  const open = new Set(useMarket.getState().posts.filter((x) => x.bids?.length).map((x) => x.id));
+  for (const x of st.posts) if (!open.has(x.id)) useNotificationStore.getState().dismiss(`post:${x.id}`);
+  touchStockpiles();
+  return { ok: true };
 }
 
 /** Buy from one listing now, at the fixed price. */

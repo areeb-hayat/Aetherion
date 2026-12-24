@@ -58,7 +58,7 @@ export function AbroadTab({ nation }: { nation: string }) {
   return (
     <>
       <Section title="Invest or station forces">
-        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="rounded-th border border-th-hair bg-th-panel px-2 py-1 text-th-row text-th-ink">
+        <select value={host} onChange={(e) => { setHost(e.target.value); setWhere(undefined); setNote(''); }} aria-label="Country" className="border border-th-hair bg-th-panel px-2 py-1 text-th-row text-th-ink">
           {countriesFor(nation).map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
         {note && <p role="status" className="text-th-row font-semibold">{note}</p>}
@@ -70,7 +70,7 @@ export function AbroadTab({ nation }: { nation: string }) {
             {stake.ok ? (
               <>
                 <Slider value={share} onChange={setShare} label="Amount" show={() => money(amount)} />
-                <Button onClick={() => report(invest(host, amount), `Invested ${money(amount)} in ${stake.name}`)}>Invest</Button>
+                <Button className="mt-2" onClick={() => report(invest(host, amount), `Invested ${money(amount)} in ${stake.name}`)}>Invest</Button>
               </>
             ) : <p className="text-th-label">{stake.reason}</p>}
           </div>
@@ -79,7 +79,7 @@ export function AbroadTab({ nation }: { nation: string }) {
           <div className="border-b border-th-hair py-3" data-testid="lease-options">
             <p className="text-th-row font-semibold">Lease land for a base</p>
             <p className="text-th-label text-th-muted">We pay to build it, then rent and running costs every turn. Other terms: Trade, Deals.</p>
-            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="my-2 block min-h-9 w-full min-w-0 rounded-th border border-th-hair bg-th-panel px-2 py-1 text-th-row text-th-ink">
+            <select value={where ?? ''} onChange={(e) => setWhere(e.target.value ? Number(e.target.value) : undefined)} aria-label="Where" className="my-2 block min-h-9 w-full min-w-0 border border-th-hair bg-th-panel px-2 py-1 text-th-row text-th-ink">
               <option value="">Wherever suits it best</option>
               {[...new Map((['AIR', 'NAVAL', 'GARRISON'] as const).flatMap((k) => sitesFor(host, k)).map((s) => [s.province, s.name])).entries()].map(([pid, n]) => <option key={pid} value={pid}>{n}</option>)}
             </select>

@@ -5,6 +5,10 @@
  * during the fade, nothing re-uploaded on the globe geometry.
  */
 import { useLit } from '@/store/lit';
+import { useAsked } from '@/store/asked';
+import { MAP_LIGHT } from '@/config/mapLook';
+import { playerActor } from '@/store/diplomacyStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import * as THREE from 'three';
 import type { Nation, OverlayId, WorldData } from '@/types';
 import { getOverlay } from '@/config/overlays';
@@ -96,7 +100,14 @@ export class OverlayController {
     buf[1] = ocean.g;
     buf[2] = ocean.b;
     buf[3] = 1;
-    const lit = useLit.getState().ok, gold = hexToRgb(tokenColor.goldLight);
+    const lit = useLit.getState().ok, light = MAP_LIGHT[useSettingsStore.getState().light].asked, gold = hexToRgb(light.lit), dull = hexToRgb(light.far);
+    // a question on the map: who makes it, who could, and grey for the rest
+    const asked = lit ? null : useAsked.getState().asked;
+    if (asked) {
+      const A = MAP_LIGHT[useSettingsStore.getState().light].asked, made = hexToRgb(A.made), could = hexToRgb(A.could), rest = hexToRgb(A.rest), far = hexToRgb(A.far), me = playerActor();
+      for (const p of this.provinces) { const c = asked.made.has(p.id) ? made : asked.could.has(p.id) ? could : p.nationId === me ? rest : far, o = p.id * 4; buf[o] = c.r; buf[o + 1] = c.g; buf[o + 2] = c.b; buf[o + 3] = p.isSea ? 0 : 1; }
+      return;
+    }
     for (const p of this.provinces) {
       const c = hexToRgb(overlay.colorFor(p, { nationsById: this.nationsById }));
       const o = p.id * 4;
@@ -106,8 +117,8 @@ export class OverlayController {
       // Ownerless International Waters carry no tint — the open ocean reads as
       // one living sea, not a Voronoi patchwork (cells stay hover/selectable).
       buf[o + 3] = p.isSea && !p.nationId ? 0 : 1;
-      if (lit && !lit.has(p.id)) { const g = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b, k = 0.82; buf[o] = g * k + 0.62 * (1 - k); buf[o + 1] = g * k + 0.61 * (1 - k); buf[o + 2] = g * k + 0.58 * (1 - k); }
-      // every place the order can go to is gold, whatever map is up: the words on the screen say "click a gold place"
+      if (lit && !lit.has(p.id)) { const k = 0.9; buf[o] = c.r * (1 - k) + dull.r * k; buf[o + 1] = c.g * (1 - k) + dull.g * k; buf[o + 2] = c.b * (1 - k) + dull.b * k; }
+      // every place the order can go to is gold, whatever map is up: the words on the screen say "click a lit place"
       else if (lit) { const k = p.isSea && !p.nationId ? 1 : 0.9; buf[o] = c.r * (1 - k) + gold.r * k; buf[o + 1] = c.g * (1 - k) + gold.g * k; buf[o + 2] = c.b * (1 - k) + gold.b * k; buf[o + 3] = 1; }
     }
   }

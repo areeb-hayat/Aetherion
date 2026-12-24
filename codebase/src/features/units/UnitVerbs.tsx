@@ -1,4 +1,4 @@
-/** What the picked unit can be told now, in words, on its card (S13): the same orders store/ring lists. Moving and attacking need no button: a click on a gold place is the order. */
+/** What the picked unit can be told now, in words, on its card (S13): the same orders store/ring lists. Moving and attacking need no button: a click on a lit place is the order, and the bar at the bottom says so. */
 import type { PaintedName } from '@/ui/icons/Painted';
 import { useEffect, useState } from 'react';
 import { ringOrders, type FanItem } from '@/store/ring';
@@ -26,9 +26,8 @@ export function UnitVerbs({ unit: u }: { unit: Unit }) {
   if (BLOCKADE.worth[u.type]) list.push({ icon: 'borderShut', label: 'Blockade', sub: 'Shut a port or a strait', run: () => (useWorldStore.getState().provinces.get(u.location)?.isSea ? showPlace(u.location) : useUIStore.getState().openTopic('army.sea')) });
   return (
     <div data-testid="unit-verbs" className="space-y-2">
-      <p className="text-th-label">{land ? 'To move or attack, click a gold place on the map.' : domainOfType(u.type) === 'naval' ? 'To sail or shell, click a gold place on the map.' : 'To strike or change base, click a gold place on the map.'}</p>
       <Verbs list={list} />
-      {fan && <div data-testid="verb-choices" className="flex flex-wrap gap-1 border-b border-th-hair py-3">{fan.items.map((f) => <Button key={f.id} className="min-h-9" onClick={() => { setFan(null); f.run(); }}>{f.label}</Button>)}</div>}
+      {fan && <div data-testid="verb-choices" className="flex flex-wrap gap-1 border-b border-th-hair py-3">{fan.items.map((f) => <Button key={f.id} onClick={() => { setFan(null); f.run(); }}>{f.label}</Button>)}</div>}
     </div>
   );
 }

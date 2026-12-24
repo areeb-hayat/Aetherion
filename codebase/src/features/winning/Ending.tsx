@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { PROJECTS, type ProjectId } from '@/config/projects';
 import { VICTORIES } from '@/config/victories';
-import { LOOK } from '@/config/mapLook';
+import { MAP_LIGHT } from '@/config/mapLook';
+import { useSettingsStore } from '@/store/settingsStore';
 import { compact, gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { mapControl } from '@/map/mapControl';
@@ -33,7 +34,7 @@ function World({ owner, label }: { owner: (pid: number) => string; label: string
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, timer = 0;
     for (const { centroid: [x, y] } of all) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
     const k = Math.min((W - 12) / (x1 - x0), (H - 12) / (y1 - y0)), ox = (W - (x1 - x0) * k) / 2, oy = (H - (y1 - y0) * k) / 2;
-    g.setTransform(RES, 0, 0, RES, 0, 0); g.fillStyle = LOOK.sea.mid; g.fillRect(0, 0, W, H); g.lineWidth = 0.3;
+    g.setTransform(RES, 0, 0, RES, 0, 0); g.fillStyle = MAP_LIGHT[useSettingsStore.getState().light].sea; g.fillRect(0, 0, W, H); g.lineWidth = 0.3;
     const paint = (from: number) => {
       for (const p of all.slice(from, from + STEP)) {
         const c = nations.get(owner(p.id))?.color ?? '#8a8a80'; g.fillStyle = c; g.strokeStyle = c; g.beginPath();
@@ -45,7 +46,7 @@ function World({ owner, label }: { owner: (pid: number) => string; label: string
     paint(0);
     return () => window.clearTimeout(timer);
   }, [owner]);
-  return <figure className="min-w-0 flex-1"><canvas ref={ref} width={W * RES} height={H * RES} role="img" aria-label={label} className="block w-full rounded-th border border-th-line" /><figcaption className="mt-1 text-center text-th-label font-semibold">{label}</figcaption></figure>;
+  return <figure className="min-w-0 flex-1"><canvas ref={ref} width={W * RES} height={H * RES} role="img" aria-label={label} className="block w-full border border-th-line" /><figcaption className="mt-1 text-center text-th-label font-semibold">{label}</figcaption></figure>;
 }
 
 const RANKS: [number, string][] = [[85, 'One for the history books'], [70, 'A great government'], [55, 'A good government'], [40, 'Remembered with mixed feelings'], [0, 'Better forgotten']];
@@ -72,14 +73,14 @@ export function Ending() {
   return (
     <Modal title={us ? `We win ${V.won}` : `${nameOf(won.nation)} wins ${V.won}`} width="62rem" footer={
       <div className="flex w-full items-center gap-3">
-        <span className="flex flex-1 gap-2" aria-label={`Page ${page + 1} of ${PAGES.length}`}>{PAGES.map((p, i) => <button key={p} data-noorder onClick={() => setPage(i)} aria-current={i === page} className={`min-h-8 rounded-th px-3 text-th-label ${i === page ? 'bg-th-ink text-th-panel' : 'text-th-muted hover:bg-th-header'}`}>{p}</button>)}</span>
-        <Button data-noorder className="min-h-10" onClick={() => useSessionStore.getState().quitToMenu()}>Main menu</Button>
-        <Button data-noorder className="min-h-10" kind={last ? 'primary' : 'secondary'} onClick={playOn}>Play on</Button>
-        {!last && <Button data-noorder kind="primary" className="min-h-10" onClick={() => setPage(page + 1)}>Next</Button>}
+        <span className="flex flex-1 gap-2" aria-label={`Page ${page + 1} of ${PAGES.length}`}>{PAGES.map((p, i) => <button key={p} data-noorder onClick={() => setPage(i)} aria-current={i === page} className={`min-h-8 px-3 text-th-label ${i === page ? 'bg-th-ink text-th-panel' : 'text-th-muted hover:bg-th-header'}`}>{p}</button>)}</span>
+        <Button data-noorder onClick={() => useSessionStore.getState().quitToMenu()}>Main menu</Button>
+        <Button data-noorder kind={last ? 'primary' : 'secondary'} onClick={playOn}>Play on</Button>
+        {!last && <Button data-noorder kind="primary" onClick={() => setPage(page + 1)}>Next</Button>}
       </div>}>
       <div data-testid="ending" className="min-h-[22rem]">
         {page === 0 && <div className="flex gap-6">
-          <CharacterRenderer person={asPersonality(officeHolder(won.nation, 'head'))} bust expression={us ? 'happy' : 'smug'} className="h-80 w-72 shrink-0 rounded-th border border-th-line bg-th-header" />
+          <CharacterRenderer person={asPersonality(officeHolder(won.nation, 'head'))} bust expression={us ? 'happy' : 'smug'} className="h-80 w-72 shrink-0 border border-th-line bg-th-header" />
           <div className="min-w-0 flex-1 space-y-4">
             <p className="flex items-center gap-3"><Painted name={V.icon} size={48} /><FlagOf n={won.nation} className="h-10" /></p>
             <p className="font-title text-th-screen leading-tight">{gameDate(won.at)}: {us ? 'the world looks to us.' : `the world looks to ${nameOf(won.nation)}.`}</p>

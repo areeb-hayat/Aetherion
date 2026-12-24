@@ -56,7 +56,7 @@ export function SpeedTest() {
       {text && (
         <>
           <p role="status" className={`text-th-row font-semibold ${ok ? 'text-th-good' : 'text-th-war'}`}>{ok ? 'Fast enough: at least 60 pictures a second everywhere.' : 'Slower than we promise. Please send us these lines.'}</p>
-          <pre className="select-text whitespace-pre-wrap rounded-th bg-th-header p-3 text-th-label">{text}</pre>
+          <pre className="select-text whitespace-pre-wrap bg-th-header p-3 text-th-label">{text}</pre>
           <Button onClick={() => { void navigator.clipboard.writeText(text).then(() => setCopied(true)).catch(() => {}); }}>{copied ? 'Copied' : 'Copy the lines'}</Button>
         </>
       )}

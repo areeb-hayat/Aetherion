@@ -20,7 +20,7 @@ export function RiverCard({ pid }: { pid: number }) {
   return (
     <div className="space-y-2 text-th-row">
       <p>Ships can sail this river.</p>
-      <div className="flex items-center gap-2 rounded-th bg-th-header px-2 py-1">
+      <div className="flex items-center gap-2 bg-th-header px-2 py-1">
         <span className="min-w-0 flex-1">
           Bank: <b>{bank?.name ?? '?'}</b>
           {port && <span className="block text-th-label text-th-muted">River port: {port.tier ? `step ${port.tier}` : 'none'}</span>}

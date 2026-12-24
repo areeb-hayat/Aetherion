@@ -16,7 +16,7 @@ export function TierPips({
       {Array.from({ length: max }, (_, i) => (
         <span
           key={i}
-          className="h-[5px] w-2.5 rounded-th-chip"
+          className="h-[5px] w-2.5"
           style={{ backgroundColor: i < level ? color : 'var(--th-hair)' }}
         />
       ))}

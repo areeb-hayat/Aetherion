@@ -13,8 +13,8 @@ body,
 }
 
 body {
-  background: var(--c-navy, #0d1b2a);
-  color: var(--c-off-white, #f0f4f8);
+  background: var(--th-page, #ece4d2);
+  color: var(--th-ink, #2b2622);
   font-family: 'Inter', system-ui, sans-serif;
   overflow: hidden;
   font-weight: 500;
@@ -24,11 +24,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* App backdrop: a subtle vignette from deep navy to near-black "space". */
-.bg-app {
-  background:
-    radial-gradient(ellipse at 50% 40%, #11263b 0%, #0a1520 45%, #05090f 100%);
-}
+/* Behind everything: a bare sheet. */
+.bg-app { background: var(--th-page) var(--th-paper); }
+
+/* Paper: every surface is the same sheet, in its own colour. */
+.bg-th-page, .bg-th-panel, .bg-th-header, .bg-th-action { background-image: var(--th-paper); }
+
+/* Every corner is square. */
+*, *::before, *::after { border-radius: 0 !important; }
 
 /* Thin, on-theme scrollbars for any scrolling surface. */
 *::-webkit-scrollbar {
@@ -37,7 +40,6 @@ body {
 }
 *::-webkit-scrollbar-thumb {
   background: var(--th-line, #b9ab87);
-  border-radius: 9999px;
 }
 *::-webkit-scrollbar-track {
   background: transparent;
@@ -59,14 +61,13 @@ body {
 }
 .hud-scroll::-webkit-scrollbar-thumb {
   background: transparent;
-  border-radius: 9999px;
 }
 .hud-scroll:hover::-webkit-scrollbar-thumb {
   background: var(--th-line);
 }
 
-b, strong { font-weight: 600; }
-.font-title { font-weight: 600; letter-spacing: -0.005em; }
+b, strong { font-weight: 700; }
+.font-title { font-weight: 800; letter-spacing: -0.01em; }
 
 /* Cut-paper cursors, drawn by the system so they never lag: arrow, the yellow
  * arrow over anything clickable, a target while picking a place on the map. */
@@ -96,11 +97,10 @@ body.picking canvas {
 }
 .th-slider::-webkit-slider-thumb {
   appearance: none;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--th-on-action);
+  width: 12px;
+  height: 20px;
+  border: 2px solid var(--th-line);
   background: var(--th-action);
-  border-radius: 9999px;
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -118,17 +118,29 @@ body.picking canvas {
 }
 @keyframes march { from { translate: 0 0; } to { translate: 0 -2px; } }
 
-/* A button written bare gets the quiet frame of the rest. */
-button:not([class*='border']):not([class*='bg-']):not([class*='underline']):not([data-plain]),
-[role='button']:not([class*='border']):not([class*='bg-']):not([data-plain]) {
-  border: 1px solid var(--th-line);
-  border-radius: var(--th-radius);
-  background: var(--th-header);
-  padding: 4px 12px;
-  min-height: 32px;
+/* Buttons. One look, two heights: 36 for a button that does something, 32 for a line in a list or a tab.
+   - `.btn` (ui/kit Button) is framed in ink with a hard shadow and sinks when pressed.
+   - Buttons side by side share the width between them, so no two in a row differ.
+   - A button written bare gets the same frame. */
+.btn, button:not([class*='border']):not([class*='bg-']):not([class*='underline']):not([data-plain]) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 36px; min-width: 96px; padding: 0 10px;
+  border: var(--th-outline); background-image: var(--th-paper);
+  box-shadow: var(--th-shadow-btn); font-weight: 700; white-space: nowrap;
 }
-button:not(:disabled):active { filter: brightness(0.94); }
-:focus-visible { outline: 2px solid var(--th-action); outline-offset: 2px; }
+button:not([class*='bg-']):not([class*='border']):not([class*='underline']):not([data-plain]) { background-color: var(--th-header); }
+button.border:not([data-plain]) { border: var(--th-outline); }
+.btn:not(:disabled):active { translate: 2px 2px; box-shadow: none; }
+.btn:disabled { box-shadow: none; opacity: 0.5; }
+.flex:not(.flex-col):has(> .btn ~ .btn) { flex-wrap: wrap; }
+.flex:not(.flex-col):has(> .btn ~ .btn) > .btn { flex: 1 1 96px; min-width: max-content; }
+/* what one types in or picks from: as high as a button, in the same ink frame, without the shadow */
+select, input:not([type]):not(.cells input), input[type='text']:not(.cells input), input[type='search']:not(.cells input), input[type='number']:not(.cells input) { min-height: 36px; border: var(--th-outline) !important; }
+/* filled buttons that are not of the kit: the same ink frame */
+button.bg-th-action:not([data-plain]), button.bg-th-header:not([data-plain]) { border: var(--th-outline); }
+/* cells of one frame, parted by ink */
+.cells { display: grid; background: var(--th-line); border: var(--th-outline); gap: 2px; box-shadow: var(--th-shadow-panel); }
+:focus-visible { outline: 3px solid var(--th-action); outline-offset: 1px; }
 tr.cursor-pointer:hover { background: var(--th-header); }
 
 /* While a place is being asked for, markers let the click through to the ground under the mouse. */
@@ -139,7 +151,7 @@ tr.cursor-pointer:hover { background: var(--th-header); }
 @keyframes roll-in { from { transform: translateY(-40%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .roll-in { animation: none; } }
 
-/* the first steps: the one thing to look at breathes in brass */
+/* the first steps: the one thing to look at breathes in ochre */
 @keyframes hud-lit { 50% { box-shadow: 0 0 0 10px rgb(from var(--th-action) r g b / 0.35); } }
 .hud-lit { box-shadow: 0 0 0 3px var(--th-action); animation: hud-lit 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .hud-lit { animation: none; } }

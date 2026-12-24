@@ -31,9 +31,9 @@ export function ResearchTab({ nation }: { nation: string }) {
   return (
     <>
       <p className="mb-3 text-th-row">{now ? <>Studying <b>{now.name}</b>, {yearsWord(now.years ?? 0)} to go.</> : <b className="text-th-war">Nothing is being studied.</b>} <span className="text-th-muted">{Math.round(researchRate(nation))} points a year; universities add more.</span></p>
-      <div role="tablist" className="mb-3 flex gap-1">{(Object.keys(SIDES) as Side[]).map((s) => <button key={s} role="tab" data-noorder aria-selected={s === side} onClick={() => { setSide(s); setAt(null); }} className={`min-h-8 flex-1 rounded-th px-2 text-th-row ${s === side ? 'bg-th-header font-semibold' : 'bg-transparent text-th-muted hover:text-th-ink'}`}>{SIDES[s].label}</button>)}</div>
+      <div role="tablist" className="mb-3 grid grid-cols-3 gap-1">{(Object.keys(SIDES) as Side[]).map((s) => <button key={s} role="tab" data-noorder aria-selected={s === side} onClick={() => { setSide(s); setAt(null); }} className={`h-8 border-th border-th-line px-2 text-th-row font-semibold ${s === side ? 'bg-th-ink text-th-panel' : 'bg-th-panel hover:bg-th-header'}`}>{SIDES[s].label}</button>)}</div>
       {pick && ids.has(pick.id) && (
-        <div data-testid="tech" className="mb-3 rounded-th bg-th-header p-3">
+        <div data-testid="tech" className="mb-3 bg-th-header p-3">
           <p className="flex items-baseline justify-between gap-2"><b className="text-th-row">{pick.name}</b><span className="shrink-0 text-th-label text-th-muted">{wait(pick)}</span></p>
           <p className="text-th-row">{pick.says}</p>
           {opens(pick.unlocks) && <p className="text-th-label text-th-muted">Opens: {opens(pick.unlocks)}</p>}

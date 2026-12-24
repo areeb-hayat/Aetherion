@@ -1,20 +1,17 @@
+import type { LightName } from './tokens';
+
 /**
- * How the map looks (docs/SPEC_SHIP.md section 7), every number in one place.
- * Far out the countries are flat rich colours on a dark sea. Closer, the land rises in flat cut steps along the zones; closer
- * still each zone shows its kind of land in our own flat colours, and the country's colour thins to a glow along its borders. Distances are camera altitude in globe radii (one is
- * 6,371 km), widths are screen pixels at 100%, so a line is as thick at every zoom.
+ * How the map looks, every number in one place: a sheet of cut paper, by day and by night.
+ * Far out the countries are flat colours on a flat sea. Closer, the land rises in flat cut steps along the zones, and each zone is one
+ * solid colour, by its kind of land; the country's colour stays as a glow along its borders. No photographs and no painted nature (the
+ * owner, 2026-12-24). Distances are camera altitude in globe radii (one is 6,371 km), widths are screen pixels at 100%, so a line is as
+ * thick at every zoom.
  */
 export const LOOK = {
-  sea: { deep: '#1b465d', mid: '#24566f', shelf: '#3a7a90' },
-  space: '#0b141b',
-  /** The depth of the sea, light over the shelves (NASA; see CREDITS.md). */
-  floor: '/data/map/sea_floor.webp',
-  lake: '#2a6079',
   /** Rivers run in curves; widths are screen px from a tributary to a great river, seen below the two heights. */
-  river: { water: '#2f7391', bank: '#17404f', least: 0.4, curve: 1.3, px: [1, 4.2], bankPx: 0.55, scaleAt: 0.24, scale: [0.6, 1.7], minor: 0.34, major: 1.1 },
-  ink: '#10181d',
-  /** The kind of land (STEPS.kinds): nothing above `start`, all of it at `full`. `tint` is how much of the country's colour stays on it everywhere. */
-  ground: { start: 0.3, full: 0.12, tint: 0.3 },
+  river: { least: 0.4, curve: 1.3, px: [1, 4.2], bankPx: 0.55, scaleAt: 0.24, scale: [0.6, 1.7], minor: 0.34, major: 1.1 },
+  /** The kind of land (STEPS.kinds): nothing above `start`, all of it at `full`. `tint` is how much of the country's colour stays on it everywhere: none, a zone is one solid colour. */
+  ground: { start: 0.3, full: 0.12, tint: 0 },
   /** The country's colour along its land borders and its coast, once the ground shows. */
   band: { land: 34, coast: 12, strength: 0.86 },
   line: {
@@ -26,13 +23,42 @@ export const LOOK = {
   },
   hover: 0.16,
   picked: 0.24,
-  /** How dark the map goes while a stock or another question is shown on it. */
-  dim: 0.45,
+  /** Steps of flat water along the coast: how near the shore each begins (0 to 1). */
+  shelf: [0.5, 0.86],
+  /** The grain of the paper on the map: its strength, and how many screen px one sheet covers. */
+  grain: { strength: 0.055, sheet: 256 },
   /** Names of countries, letter height on the screen in px: not shown under `least`, never larger than `most`; the camera has gone inside
    *  the country when the letters would be `leave` to `gone` high, and the name fades out. */
-  names: { least: 11, full: 15, most: 54, leave: 190, gone: 290 },
+  names: { least: 11, full: 12, most: 54, leave: 190, gone: 290 },
   rebels: '#3b2a26',
 } as const;
+
+/** The colours of the map in each light. `fill` is how a country's flag colour becomes paint: how much of it stays, the tone it is mixed towards, and the least light it may have (so a name in ink reads on it). */
+interface MapColours {
+  space: string; sea: string; shelf: readonly [string, string]; lake: string; river: string; bank: string; ink: string;
+  name: string; nameEdge: string; picked: string;
+  fill: { keep: number; tone: string; mix: number; least: number }; /** Zones: how bright they stand. */ level: number;
+  /** A question is shown on the map: places that make it, places that could, and all the rest. */
+  asked: { made: string; could: string; rest: string; far: string; /** A place an order can go to. */ lit: string };
+  /** What is drawn over the map (as --map-* variables). */
+  marks: Record<'text' | 'edge' | 'halo' | 'capital' | 'onCapital' | 'picked' | 'plate', string>;
+}
+export const MAP_LIGHT: Record<LightName, MapColours> = {
+  day: {
+    space: '#ece4d2', sea: '#b3ccd1', shelf: ['#c0d6d8', '#cfe0de'], lake: '#b3ccd1', river: '#7fb0c0', bank: '#2b2622', ink: '#2b2622',
+    name: '#2b2622', nameEdge: '#f6f0e1', picked: '#d9a23b',
+    fill: { keep: 0.62, tone: '#dccfaa', mix: 0.28, least: 0.56 }, level: 1,
+    asked: { made: '#d9a23b', could: '#e8cf93', rest: '#b9b3a6', far: '#cbc6ba', lit: '#e6bf62' },
+    marks: { text: '#2b2622', edge: '#f6f0e1', halo: '0 0 2px #f6f0e1, 0 0 2px #f6f0e1, 0 0 3px #f6f0e1, 0 0 4px #f6f0e1', capital: '#d9a23b', onCapital: '#2b2622', picked: '#d9a23b', plate: '#f6f0e1' },
+  },
+  night: {
+    space: '#14171c', sea: '#1a2b3a', shelf: ['#203549', '#284156'], lake: '#1a2b3a', river: '#3f7391', bank: '#0c0e11', ink: '#0c0e11',
+    name: '#f1efe8', nameEdge: '#0c0e11', picked: '#f0b93a',
+    fill: { keep: 0.66, tone: '#2b2f37', mix: 0.34, least: 0 }, level: 0.56,
+    asked: { made: '#f0b93a', could: '#8a7340', rest: '#3d424b', far: '#2f333b', lit: '#a5812f' },
+    marks: { text: '#f1efe8', edge: '#0c0e11', halo: '0 0 2px #0c0e11, 0 0 2px #0c0e11, 0 1px 3px #0c0e11, 0 0 5px #0c0e11', capital: '#f0b93a', onCapital: '#16181d', picked: '#f0b93a', plate: '#2b2f37' },
+  },
+};
 
 /**
  * The land as cut steps: every zone is one flat piece, as high as its ground (scripts/art/build-steps.mjs), with a darker side face, an
@@ -49,26 +75,23 @@ export const STEPS = {
   lift: 0.045, light: '#f3e9d2',
   ink: 0.3,
   kinds: {
-    GRASSLAND: '#a5ba72', STEPPE: '#c6b87c', SAVANNA: '#bdb163', DESERT: '#e0c68c', FOREST: '#6b9560', RAINFOREST: '#4c8456', TAIGA: '#668d7d', TUNDRA: '#aab199', POLAR: '#e2e8e6',
+    GRASSLAND: '#a3b47b', STEPPE: '#c5b786', SAVANNA: '#bbae6e', DESERT: '#e0c68c', FOREST: '#6b9560', RAINFOREST: '#4c8456', TAIGA: '#668d7d', TUNDRA: '#aab199', POLAR: '#e2e8e6',
     WETLAND: '#86ab93', SWAMP: '#77956f', MANGROVE: '#649577', HILLS: '#ab9d6a', HIGHLANDS: '#9d8763', MOUNTAINS: '#93877b', ALPINE: '#cdd2d3',
   },
   /** Only read when the steps are baked: how many steps high each terrain may stand (any other is flat, so what is drawn matches what the rules use), and how the height map is read. */
   bake: { grid: { w: 8192, h: 4096 }, smooth: 1.6, local: 9, ownShare: 0.45, minRange: 0.025, steps: { HILLS: 2.8, HIGHLANDS: 4, MOUNTAINS: 6.6, ALPINE: 7 } },
 } as const;
 
-/** Words and marks written straight on the map: light with a dark edge, readable on every country's colour and on the ground. */
+/** Words and marks written straight on the map, in the light of the day (config/cssVars writes the variables). */
 export const ON_MAP = {
-  text: '#fffaf0',
-  edge: '#10181d',
-  capital: '#ffd466',
-  picked: '#e9b949',
-  halo: '0 0 2px #10181d, 0 0 2px #10181d, 0 1px 3px #10181dcc, 0 0 5px #10181d99',
+  text: 'var(--map-text)', edge: 'var(--map-edge)', halo: 'var(--map-halo)', capital: 'var(--map-capital)', onCapital: 'var(--map-on-capital)', picked: 'var(--map-picked)', plate: 'var(--map-plate)',
 } as const;
 
 /** The markers of the war and of what needs us. */
 export const WAR = {
-  ink: '#10171c', ground: '#141d24', edge: '#4a5a64', light: '#f1ead9', nobody: '#8c8a82', trouble: '#c8402f',
+  /** Outlines and light figures on a country's colour are the same by day and by night; plates are paper. */
+  ink: '#1d1915', light: '#fbf6ea', nobody: '#8c8a82', trouble: '#b5402f', ground: 'var(--th-panel)', on: 'var(--th-ink)', edge: 'var(--th-ink)', calm: 'var(--th-action)', onCalm: 'var(--th-on-action)',
   /** The colour of the odds; poor and hopeless ones also have a broken edge. */
-  odds: { strong: '#7fd08a', fair: '#e9b949', thin: '#f08a4b', hopeless: '#e0503f' },
-  way: { march: '#f1ead9', attack: '#e9b949', sail: '#9fd0ea', fire: '#ffb08a' },
+  odds: { strong: '#4f9a5b', fair: '#d9a23b', thin: '#d5743a', hopeless: '#b5402f' },
+  way: { march: '#f6f0e1', attack: '#d9a23b', sail: '#a9cfe0', fire: '#eba27c' },
 } as const;

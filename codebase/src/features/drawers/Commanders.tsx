@@ -16,7 +16,7 @@ export function Commanders({ me }: { me: string }) {
         const v = officeHolder(me, slot), c = commandOf(v.id), who = asPersonality(v);
         return (
           <div key={slot} className="flex gap-3 border-b border-th-hair py-3">
-            <CharacterRenderer person={who} bust expression="neutral" className="h-16 w-14 shrink-0 rounded-th bg-th-header" />
+            <CharacterRenderer person={who} bust expression="neutral" className="h-16 w-14 shrink-0 bg-th-header" />
             <div className="min-w-0 flex-1">
               <p className="flex items-baseline justify-between gap-2 text-th-row"><b className="truncate">{v.name}</b><span className={c && c.count > c.span ? 'text-th-war' : 'text-th-muted'}>{c?.count ?? 0} of {c?.span ?? 0} units</span></p>
               {(c?.effects ?? []).slice(0, 2).map((e) => <p key={e} className="text-th-label text-th-muted">{e}</p>)}

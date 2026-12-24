@@ -169,6 +169,8 @@ export const freshRecord = (formed = 0): ServiceRecord => ({
 });
 
 export const domainOfType = (t: UnitType): Domain => UNIT_TYPES[t].domain;
+/** Takes up room on a zone: everything but ships, what they carry, and satellites. */
+export const takesGround = (u: Pick<Unit, 'type' | 'carrier'>): boolean => domainOfType(u.type) !== 'naval' && !u.carrier && !u.type.endsWith('SAT');
 
 const ordinal = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'];

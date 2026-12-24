@@ -3,6 +3,7 @@
  * quiet type (no chip), and a name gives way to a city's own label, to a panel, and to a name already placed. The province you have
  * picked is always named. Switched off with the "Province names" chip in the Show menu.
  */
+import { isLake, landZones, zonesOf, type Zone } from '@/sim/zones';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useLayers } from './layers';
@@ -28,6 +29,20 @@ export const useNames = create<{ held: boolean }>(() => ({ held: false }));
 const MOST = 900;
 interface Named { dy: number; id: number; name: string; at: [number, number]; x: number; y: number; w: number }
 
+/** Where a province's name stands: its middle, or, where part of it is a lake, the dry zone nearest to the middle. */
+const spots = new Map<number, [number, number] | null>();
+function nameSpot(pid: number, middle: [number, number]): [number, number] | null {
+  let s = spots.get(pid);
+  if (s === undefined) {
+    const all = zonesOf(pid);
+    s = middle;
+    const off = (q: { c: readonly number[] }) => Math.hypot(q.c[0] - middle[0], q.c[1] - middle[1]);
+    if (all.some(isLake)) s = (landZones(pid).reduce<Zone | null>((a, b) => (a && off(a) <= off(b) ? a : b), null)?.c as [number, number] | undefined) ?? null;
+    if (all.length) spots.set(pid, s);
+  }
+  return s;
+}
+
 export function ProvinceNames() {
   const on = useLayers((s) => s.names);
   const picked = useUIStore((s) => s.selectedProvinceId);
@@ -47,7 +62,7 @@ export function ProvinceNames() {
 
   const held = useNames((s) => s.held), alt = mapControl.altitude();
   if (!held && (!on || alt >= SHOW_BELOW)) return null;
-  const alpha = held ? 1 : Math.min(1, (SHOW_BELOW - alt) / (SHOW_BELOW - LOD.near));
+  const shade = Math.min(1, (SHOW_BELOW - alt) / (SHOW_BELOW - LOD.near)), alpha = held ? 1 : shade < 0.4 ? 0 : shade; // half faded in it is a smudge
 
   const W = window.innerWidth, H = window.innerHeight;
   const out = { x: 0, y: 0 };
@@ -55,8 +70,9 @@ export function ProvinceNames() {
   const win = windowOnMap();
   if (!win) return null;
   for (const q of placesNear(win.x, win.y, win.reach)) {
-    if (!q.name || !mapControl.project(q.centroid[0], q.centroid[1], out) || out.x < 20 || out.x > W - 20 || out.y < 60 || out.y > H - 20) continue;
-    seen.push({ dy: 0, id: q.id, name: q.name, at: q.centroid as [number, number], x: out.x, y: out.y, w: q.name.length * SIZE * 0.6 + 8 });
+    const spot = nameSpot(q.id, q.centroid as [number, number]);
+    if (!q.name || !spot || !mapControl.project(spot[0], spot[1], out) || out.x < 20 || out.x > W - 20 || out.y < 60 || out.y > H - 20) continue;
+    seen.push({ dy: 0, id: q.id, name: q.name, at: spot, x: out.x, y: out.y, w: q.name.length * SIZE * 0.6 + 8 });
   }
   const here = placeAt(win.x, win.y, 0.2); // the place under the middle of the screen, named even when it is bigger than the screen
 
@@ -76,12 +92,13 @@ export function ProvinceNames() {
 
   const country = here ? useWorldStore.getState().nations.get(here.nationId)?.name : '';
   return (
-    <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels - 1 }} data-testid="province-names">
+    <>
       {here && (
-        <div className="absolute left-1/2 -translate-x-1/2 rounded-th border border-th-hair bg-th-panel px-2 py-1 shadow-th-card" style={{ top: 152, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
+        <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 border border-th-hair bg-th-panel px-2 py-1 shadow-th-card" style={{ zIndex: z.mapLabels + 1, top: 152, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
           {here.name}{country ? <span style={{ fontWeight: 600 }}> · {country}</span> : null}
         </div>
       )}
+    <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels - 1 }} data-testid="province-names">
       <MapSheet>{shown.map((n) => (
         <Pinned
           key={n.id}
@@ -98,5 +115,6 @@ export function ProvinceNames() {
         </Pinned>
       ))}</MapSheet>
     </div>
+    </>
   );
 }

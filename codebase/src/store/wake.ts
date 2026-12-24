@@ -3,6 +3,7 @@
  * to arrive, who governs) and some of those were made while the save was still being read: with no clock, no map, nobody's trade. Everything is
  * made once more here, when all of it is in, so an opened game says the same as the one that was saved.
  */
+import { settleUnits } from '@/store/unitStore';
 import { publishTradeView } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 import { resetPops } from '@/sim/popsView';
@@ -23,6 +24,7 @@ export function wakeCampaign(): void {
   useCovertStore.getState().publish();
   useArmsStore.getState().publish();
   useNuclearStore.getState().publish();
+  settleUnits(); // a save from before the rule of three stands by it too
   publishEvents();
   publishTradeView(tradeView());
   tradeBooks();

@@ -20,7 +20,7 @@ export function OrderHint() {
   const says = picked && hover !== null ? previewOrder(hover) : null;
   if (!says) return null;
   return (
-    <div ref={el} className="pointer-events-none fixed left-0 top-0 rounded-th border border-th-hair bg-th-action px-2 py-1 text-th-label font-semibold text-th-onAction shadow-th-card" style={{ zIndex: z.tooltip }}>
+    <div ref={el} className="pointer-events-none fixed left-0 top-0 border border-th-hair bg-th-action px-2 py-1 text-th-label font-semibold text-th-onAction shadow-th-card" style={{ zIndex: z.tooltip }}>
       {says}
       {unit && hover !== null && <span className="ml-1 "><BagChips bag={orderCost(unit, hover)} /></span>}
     </div>

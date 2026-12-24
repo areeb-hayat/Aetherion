@@ -10,7 +10,7 @@
  *  3-million city is 1.35, a capital 1 more.
  */
 import { CENTRE } from '@/config/hardWar';
-import { hasZones, zonesOf, ringsOfZone, type Zone } from '@/sim/zones';
+import { hasZones, landZones, ringsOfZone, type Zone } from '@/sim/zones';
 
 export const centreWeight = (population: number, capital: boolean): number =>
   CENTRE.minWeight + Math.min(1, Math.max(0, population) / CENTRE.bigCityPop) + (capital ? CENTRE.capital : 0);
@@ -32,7 +32,7 @@ const memo = new Map<string, number>();
 /** The urban centre zone of a province whose centroid (its largest city) is at `at`, or null when zones are not loaded. */
 export function centreOf(pid: number, at: [number, number] | undefined): Zone | null {
   if (!hasZones() || !at) return null;
-  const zs = zonesOf(pid);
+  const zs = landZones(pid);
   if (!zs.length) return null;
   const key = `${pid}:${at[0].toFixed(4)},${at[1].toFixed(4)}:${zs.length}`;
   const hit = memo.get(key);

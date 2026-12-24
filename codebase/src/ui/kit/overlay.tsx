@@ -23,7 +23,7 @@ export function Modal({
         <Panel
           title={title}
           footer={footer}
-          headerRight={onClose && <button onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-th bg-transparent text-th-muted hover:bg-th-header hover:text-th-ink"><Icon name="close" size={16} /></button>}
+          headerRight={onClose && <button onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center bg-transparent text-th-muted hover:bg-th-header hover:text-th-ink"><Icon name="close" size={16} /></button>}
           bodyClassName="max-h-[70vh] overflow-y-auto p-4"
         >
           {children}
@@ -43,7 +43,7 @@ export function Toast({ tone = 'neutral', tag, title, detail, onClose }: { tone?
           <div className="font-semibold">{title}</div>
           {detail && <div className="mt-1 text-th-label text-th-muted">{detail}</div>}
         </div>
-        {onClose && <button onClick={onClose} aria-label="Dismiss" className="grid h-8 w-8 place-items-center rounded-th bg-transparent text-th-muted hover:bg-th-header"><Icon name="close" size={16} /></button>}
+        {onClose && <button onClick={onClose} aria-label="Dismiss" className="grid h-8 w-8 place-items-center bg-transparent text-th-muted hover:bg-th-header"><Icon name="close" size={16} /></button>}
       </div>
     </Panel>
   );

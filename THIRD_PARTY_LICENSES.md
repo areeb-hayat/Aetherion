@@ -19,6 +19,6 @@ Considered from the brief and **not** included (nothing copied from them): Paper
 | framer-motion | 11.18.2 | MIT |
 | three | 0.169.0 | MIT |
 | earcut | 3.0.2 | ISC |
-| @fontsource/inter, @fontsource/source-serif-4 | 5.x | OFL-1.1 |
+| @fontsource/inter | 5.x | OFL-1.1 |
 
 Map data and map art have their own notes in `docs/`.

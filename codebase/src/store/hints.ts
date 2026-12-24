@@ -1,4 +1,4 @@
-/** Advice without a bar for it (docs/SPEC_SHIP.md 5): the thing itself wears a brass ring, and its tooltip says why. Space does the first of them. */
+/** Advice without a bar for it (docs/SPEC_SHIP.md 5): the thing itself wears an ochre ring, and its tooltip says why. Space does the first of them. */
 import { panelOf, type LensId, type TopicId } from '@/config/hud';
 import { topicOf } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';

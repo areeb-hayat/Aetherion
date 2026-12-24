@@ -43,7 +43,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
         const done = !blown && gameHours >= o.until;
         const left = Math.max(0, Math.ceil((o.until - gameHours) / 24));
         return (
-          <div key={o.id} className="mb-1 rounded-th-chip bg-th-header px-2 py-1">
+          <div key={o.id} className="mb-1 bg-th-header px-2 py-1">
             <div className="flex items-baseline justify-between">
               <span className="flex items-center gap-2 text-th-row text-th-ink"><Painted name={OP_ICON[o.kind]} size={24} />{COVERT[o.kind].label}</span>
               <span className="text-th-row" style={{ color: blown ? tc.war : done ? tc.muted : tc.good }}>
@@ -90,7 +90,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
                   setMsg(r.ok ? null : (r.reason ?? 'Not possible now'));
                 }}
                 title={p.ok ? `${def.about} Runs ${turnWord(def.days)}.` : p.reason}
-                className={`shrink-0 rounded-th-chip border px-2 py-1 text-th-micro transition-colors ${
+                className={`btn shrink-0 text-th-row ${
                   p.ok
                     ? 'border-th-ink bg-th-header text-th-ink hover:bg-th-header'
                     : 'border-th-hair bg-th-header text-th-muted'
@@ -109,7 +109,7 @@ export function CovertOps({ targetNationId }: { targetNationId: string }) {
               </span>
             </div>
             {kind === 'SABOTAGE' && assets.length > 0 && (
-              <select aria-label="What they go for" value={goal} onChange={(e) => setAim(e.target.value as SabotageAim)} className="mt-1 min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-row">
+              <select aria-label="What they go for" value={goal} onChange={(e) => setAim(e.target.value as SabotageAim)} className="mt-1 min-h-9 w-full border border-th-hair bg-th-panel px-2 text-th-row">
                 {assets.map((a) => <option key={a.aim} value={a.aim}>{SABOTAGE.aims[a.aim].label}</option>)}
               </select>
             )}

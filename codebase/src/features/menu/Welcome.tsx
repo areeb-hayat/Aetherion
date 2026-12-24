@@ -23,7 +23,7 @@ export function StepList() {
     <ol className="flex flex-col gap-3">
       {steps().map((s, i) => (
         <li key={s.t} className="grid grid-cols-[2rem_1fr] gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-th-header text-th-row font-semibold">{i + 1}</span>
+          <span className="grid h-8 w-8 place-items-center bg-th-header text-th-row font-semibold">{i + 1}</span>
           <div><div className="text-th-row font-semibold">{s.t}</div><div className="text-th-row text-th-muted">{s.b}</div></div>
         </li>
       ))}
@@ -42,8 +42,8 @@ export function Welcome() {
   useEffect(() => { const c = lit?.chance && useWorldStore.getState().provinces.get(lit.chance.pid)?.centroid; if (c) mapControl.focus(c[0], c[1]); }, [lit?.step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lit) return null;
   return (
-    <div data-hud role="status" data-testid="welcome" data-step={lit.step} className="on-bar pointer-events-auto flex max-w-full items-center gap-4 rounded-card bg-th-panel px-4 py-2 text-th-ink shadow-th-card">
-      <span aria-hidden className="flex shrink-0 gap-1">{FIRST_STEPS.map((s, i) => <span key={s.id} className={`h-2 w-2 rounded-full ${i < lit.step ? 'bg-th-good' : i === lit.step ? 'bg-th-action' : 'bg-th-hair'}`} />)}</span>
+    <div data-hud role="status" data-testid="welcome" data-step={lit.step} className="pointer-events-auto flex max-w-full items-center gap-4 border-th border-th-line bg-th-panel px-4 py-2 text-th-ink shadow-th-card">
+      <span aria-hidden className="flex shrink-0 gap-1">{FIRST_STEPS.map((s, i) => <span key={s.id} className={`h-2 w-2 ${i < lit.step ? 'bg-th-good' : i === lit.step ? 'bg-th-action' : 'bg-th-hair'}`} />)}</span>
       <span className="text-th-row font-semibold">{lit.text}</span>
       <Button data-testid="welcome-close" data-noorder className="shrink-0" onClick={skipFirstSteps}>Skip</Button>
     </div>

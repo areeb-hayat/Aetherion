@@ -5,17 +5,20 @@ Any Claude can take over from this file. Last updated 2026-12-24.
 ## 1. What it is, and where it stands
 A **turn-based** game of leading one real country on a map of the whole world, one week a turn. Vite, React, TypeScript, Three.js, Zustand, Tailwind, in a Tauri 2 Windows app. Code in `codebase/`, branch `main`.
 
-- **The target is `docs/SPEC_SHIP.md`** (approved by the owner 2026-12-23). It wins over every older paper: `SPEC_HUD.md`, `DESIGN.md`, and the history below.
+- **The target is `docs/SPEC_SHIP.md`** (approved by the owner 2026-12-23), **as changed by its section 0** (the owner's word of 2026-12-24 on the look, the market, lakes and units). Together they win over every older paper and the history below.
 - **Slices 1 to 16 are built** (version 0.9.0). Reports, speeds and what is not proven: the end of `docs/RUN_LOG.md`. Choices made while the owner was away: `docs/DECISIONS_WHILE_AWAY.md`.
 - **Next is slice 17:** the owner and friends play it. Nobody can do that for them.
 - What friends get: `release/` (made by `pnpm release`; never published by us). The one-page guide: `docs/guide.html`.
 
 ## 1b. How it looks (the owner's word, latest first)
-- **The land is our own stepped terrain**, flat pieces with a side face, an inked edge and a hard shadow, under the colours that glow along the borders. No photographs (owner, 2026-12-23).
-- **A picture before a word:** a country in a list has its flag (`ui/Country.tsx`), an act or order its painted icon, an amount a bar. The checks "pictures: 1" to "6" hold this.
-- Dark war-room bars with cream paper cards; strong country colours taken from the flags; painted coloured icons; Source Serif 4 for names and titles, Inter for the rest.
-- A two-layer bar at the top with amounts and change a turn; a click on a stock shows where it comes from and where more could be made.
-- Units are flat side drawings of real equipment, facing right. No grey fog with hidden enemies.
+- **Textured paper and neo-brutalism are the identity of the game** (owner, 2026-12-24): ink outlines, hard shadows, square corners, one ochre accent. **Serious, never cartoonish.** One light for everything on the screen: day or night (the sun and moon button). Never a dark bar over white cards. Colours: `theme` in `config/tokens.ts`.
+- **Signs are one ink, one family** (`ui/icons/art.ts`). Units and works on the map are dark cuts with a paper edge; natural goods stand on a small paper plate. No coloured toys, no stickers.
+- **Everything we press is at the bottom left** (`Controls` in `Shell.tsx`): search, four views, undo, orders, light, menu, small map, End turn. **What a click opens is at the right**, and so are the notices.
+- **Zones are one solid colour by their ground**, on our own stepped terrain. No painted or photographed ground.
+- **Buttons side by side share one width, height and gap.** Tabs stand in an even grid.
+- A two-row bar at the top. The second row is parted in **Natural** and **Made**. A click on a good asks the map: places that make it are lit, places that could are dimmer, all the rest is grey.
+- A picture before a word: a country has its flag, an act its sign, an amount a bar. The checks "pictures: 1" to "6" hold this.
+- Inter for all text.
 
 ## 1c. How to work on it
 - Checks, from `codebase/`: `node_modules/.bin/tsc --noEmit -p .`; one part: `node --expose-gc scripts/check.mjs --only "ship:|start:"` (parts of names, no patterns); everything: `sh scripts/full.sh 6 quick` (10 minutes); speed, alone on a quiet computer: `node --expose-gc scripts/check.mjs --timing` (6 minutes). Do not edit `src` while everything runs: some checks read it.

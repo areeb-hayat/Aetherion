@@ -1,4 +1,4 @@
-/** Several units picked by a box: a click on a gold place sends them together (the bar at the bottom says the odds and asks). Here: what they are, a raid, the guns, and a name to keep them under. */
+/** Several units picked by a box: a click on a lit place sends them together (the bar at the bottom says the odds and asks). Here: what they are, a raid, the guns, and a name to keep them under. */
 import { useState } from 'react';
 import { turnWord } from '@/lib/turnText';
 import { Button, Meter, Section } from '@/ui/kit';
@@ -34,7 +34,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
   return (
     <CardFrame title={kept?.name ?? `${n} units together`} onClose={() => useUnitMarkerStore.getState().setGroup([])}>
       <div className="space-y-2" data-testid="group-card">
-        <p className="text-th-label">Click a gold place to send them: ours to march, the enemy's to attack.</p>
+        <p className="text-th-label">Click a lit place to send them: ours to march, the enemy's to attack.</p>
         <Meter label="Strength" value={units.reduce((s, u) => s + u.strength, 0) / Math.max(1, n)} tone="good" />
         {slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
         <Verbs list={[
@@ -42,10 +42,10 @@ export function GroupCard({ ids }: { ids: string[] }) {
           { icon: 'gun', label: 'Shell', sub: 'The guns fire from where they stand', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => ask('Click the province to shell', (pid) => shellGroup(ids, pid), (pid, r) => `${r.done} guns shell ${place(pid)}`) },
         ]} />
         <ArmsMix units={units} />
-        {kept ? <Button className="min-h-10 w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (
+        {kept ? <Button className="w-full" onClick={() => dropGroup(kept.name)}>Forget this group</Button> : (
           <div className="flex gap-2">
-            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') keep(); }} maxLength={28} placeholder="Name the group" aria-label="Name the group" className="min-h-10 min-w-0 flex-1 rounded-th border border-th-hair bg-th-panel px-2 text-th-row" />
-            <Button className="min-h-10" title="Find it again under Military, My forces" onClick={keep}>Keep it</Button>
+            <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') keep(); }} maxLength={28} placeholder="Name the group" aria-label="Name the group" className="min-h-10 min-w-0 flex-1 border border-th-hair bg-th-panel px-2 text-th-row" />
+            <Button title="Find it again under Military, My forces" onClick={keep}>Keep it</Button>
           </div>
         )}
         <Section id="group.list" picture="soldiers" title="Units" summary={String(n)} defaultOpen>

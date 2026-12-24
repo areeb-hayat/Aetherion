@@ -35,7 +35,7 @@ const Says = ({ children }: { children: React.ReactNode }) => <p className="text
 const Line = ({ label, value, tone = '' }: { label: string; value: string; tone?: string }) => <div className="flex justify-between gap-2 text-th-row"><span>{label}</span><b className={`text-right ${tone}`}>{value}</b></div>;
 const Pick = <T extends string | number>({ value, options, onPick, label }: { value: T | ''; options: { id: T; label: string }[]; onPick: (v: T) => void; label: string }) => (
   <select aria-label={label} value={value} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => { const o = options.find((x) => String(x.id) === e.target.value); if (o) onPick(o.id); }}
-    className="min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-1 text-th-row text-th-ink">
+    className="min-h-9 w-full border border-th-hair bg-th-panel px-1 text-th-row text-th-ink">
     {value === '' && <option value="">{label}</option>}
     {options.map((o) => <option key={String(o.id)} value={String(o.id)}>{o.label}</option>)}
   </select>
@@ -72,8 +72,8 @@ function RegionCard({ id, most, open, onOpen }: { id: string; /** What the riche
               <Pick label="Budget" value={budgets.findIndex((b) => Math.abs(b - post.budget) < 1) >= 0 ? budgets.findIndex((b) => Math.abs(b - post.budget) < 1) : ''} options={budgets.map((b, i) => ({ id: i, label: `${money(b)} a year` }))} onPick={(i) => R.setBudget(id, budgets[i])} />
               <Pick<Policy> label="What to do first" value={post.policy} options={(Object.entries(MINISTER.policies) as [Policy, string][]).map(([k, label]) => ({ id: k, label }))} onPick={(p) => R.setPolicyOf(id, p)} />
               <div className="flex gap-2">
-                <Button className="min-h-9 flex-1" disabled={!!a && 'until' in a} onClick={() => did(R.audit(id))} title="Auditors look through the books">{a && 'until' in a ? 'Auditors at work' : `Audit, ${money(R.auditPrice(id))}`}</Button>
-                <Button className="min-h-9 flex-1" kind={sure ? 'danger' : 'secondary'} onClick={() => { if (!sure) return setSure(true); setSure(false); did(R.letGo(id)); }} title="Some unrest there; friends of theirs may hit back">{sure ? 'Yes, let them go' : 'Take it back'}</Button>
+                <Button className="flex-1" disabled={!!a && 'until' in a} onClick={() => did(R.audit(id))} title="Auditors look through the books">{a && 'until' in a ? 'Auditors at work' : `Audit, ${money(R.auditPrice(id))}`}</Button>
+                <Button className="flex-1" kind={sure ? 'danger' : 'secondary'} onClick={() => { if (!sure) return setSure(true); setSure(false); did(R.letGo(id)); }} title="Some unrest there; friends of theirs may hit back">{sure ? 'Yes, let them go' : 'Take it back'}</Button>
               </div>
             </>
           ) : (
@@ -82,18 +82,18 @@ function RegionCard({ id, most, open, onOpen }: { id: string; /** What the riche
               {R.candidates(id).map(({ salt, person }) => (
                 <div key={salt} className="flex items-center justify-between gap-2">
                   <span className="min-w-0 text-th-label"><b className="block truncate text-th-row">{person.name}</b>{word(person.stats.competence, ['Poor hand', 'Able', 'Skilled'])}, {word(person.stats.loyalty, ['not ours', 'loyal enough', 'loyal'])}, {word(person.stats.ambition, ['modest', 'ambitious', 'very ambitious'])}</span>
-                  <Button className="min-h-9 shrink-0" onClick={() => did(R.appoint(id, salt, budgets[1]))} title={`${money(budgets[1])} a year; change it afterwards`}>Appoint, {money(budgets[1])} a year</Button>
+                  <Button className="shrink-0" onClick={() => did(R.appoint(id, salt, budgets[1]))} title={`${money(budgets[1])} a year; change it afterwards`}>Appoint, {money(budgets[1])} a year</Button>
                 </div>
               ))}
             </>
           )}
           <div className="flex gap-2">
-            <input aria-label="Name of the region" value={name ?? r.name} maxLength={28} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setName(e.target.value)} className="min-h-9 min-w-0 flex-1 rounded-th border border-th-hair bg-th-panel px-2 text-th-row" />
-            <Button className="min-h-9" disabled={name === null || name === r.name} onClick={() => { const x = R.renameRegion(id, name ?? ''); did(x); if (x.ok) setName(null); }}>Rename</Button>
+            <input aria-label="Name of the region" value={name ?? r.name} maxLength={28} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setName(e.target.value)} className="min-h-9 min-w-0 flex-1 border border-th-hair bg-th-panel px-2 text-th-row" />
+            <Button disabled={name === null || name === r.name} onClick={() => { const x = R.renameRegion(id, name ?? ''); did(x); if (x.ok) setName(null); }}>Rename</Button>
           </div>
           <div className="flex gap-2">
             <div className="min-w-0 flex-1"><Pick label="Join it with" value="" options={near.map((x) => ({ id: x.id, label: `${x.name} joins it` }))} onPick={(b) => did(R.mergeRegions(id, b))} /></div>
-            <Button className="min-h-9" disabled={r.pids.length < 2} onClick={() => did(R.splitRegion(id))}>Split</Button>
+            <Button disabled={r.pids.length < 2} onClick={() => did(R.splitRegion(id))}>Split</Button>
           </div>
           {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
         </div>
@@ -123,21 +123,21 @@ export function PeopleForWar({ me }: { me: string }) {
       <p className="text-th-row font-semibold">How far we call up</p>
       <div className="flex gap-2">
         {MOBILISE.levels.map((l, i) => (
-          <Button key={l.label} icon={(['calm', 'recruit', 'soldiers'] as const)[i]} className="min-h-9 flex-1" kind={(going?.to ?? lv) === i ? 'primary' : 'secondary'} title={`${l.says}${l.output ? ` Output falls ${Math.round(l.output * 1000) / 10}%, units form faster, neighbours grow afraid.` : ''}`}
+          <Button key={l.label} icon={(['calm', 'recruit', 'soldiers'] as const)[i]} className="flex-1" kind={(going?.to ?? lv) === i ? 'primary' : 'secondary'} title={`${l.says}${l.output ? ` Output falls ${Math.round(l.output * 1000) / 10}%, units form faster, neighbours grow afraid.` : ''}`}
             onClick={() => { const x = mobilise(i as Level); setMsg(x.ok ? null : x.reason ?? null); }}>{l.label}</Button>
         ))}
       </div>
       <Says>{going ? `${MOBILISE.levels[lv].label} now; the next step comes in ${turnWord(Math.max(0, (going.at - h) / 24))}.` : MOBILISE.levels[lv].says}</Says>
       <div className="flex items-center justify-between gap-2">
         <span className="text-th-row font-semibold">Factories</span>
-        <Button icon={w?.to ? 'shopping' : 'AMMO'} className="min-h-9" onClick={() => { const x = warFactories(!(w?.to ?? false)); setMsg(x.ok ? null : x.reason ?? null); }}
+        <Button icon={w?.to ? 'shopping' : 'AMMO'} onClick={() => { const x = warFactories(!(w?.to ?? false)); setMsg(x.ok ? null : x.reason ?? null); }}
           title={`Arms ${Math.round((WAR_ECONOMY.arms - 1) * 100)}% and shells ${Math.round((WAR_ECONOMY.shells - 1) * 100)}% faster; output ${Math.round(WAR_ECONOMY.output * 100)}% lower, and unrest that grows`}>{w?.to ? 'Back to peacetime work' : 'Turn to war work'}</Button>
       </div>
       <Says>{w && w.on !== w.to ? `They change over in ${turnWord(Math.max(0, (w.at - h) / 24))}.` : w?.on ? 'They work for the war: more arms and shells, fewer goods.' : 'They work for the shops.'}</Says>
       <p className="text-th-row font-semibold">What we tell our people</p>
       <div className="flex gap-2">
         {PROPAGANDA.modes.map((x, i) => (
-          <Button key={x.label} icon={(['talk', 'denounce', 'goal'] as const)[i]} className="min-h-9 flex-1" kind={storyOf(me) === i ? 'primary' : 'secondary'} title={x.says} onClick={() => { const r = tellPeople(i as Story); setMsg(r.ok ? null : r.reason ?? null); }}>{x.label}</Button>
+          <Button key={x.label} icon={(['talk', 'denounce', 'goal'] as const)[i]} className="flex-1" kind={storyOf(me) === i ? 'primary' : 'secondary'} title={x.says} onClick={() => { const r = tellPeople(i as Story); setMsg(r.ok ? null : r.reason ?? null); }}>{x.label}</Button>
         ))}
       </div>
       <Says>{PROPAGANDA.modes[storyOf(me)].says}</Says>
@@ -176,10 +176,10 @@ function Front({ foe }: { foe: string }) {
       <p className="text-th-row font-semibold"><Country id={foe}>Against {nm(foe)}</Country></p>
       <Pick<SlotId> label="Who runs it" value={f?.slot ?? slot} options={generals().map((g) => ({ id: g.slot, label: g.name }))} onPick={(s) => { setSlot(s); if (f) give(f.aim, f.target, s); }} />
       <div className="flex gap-2">
-        {(Object.keys(AIMS) as FrontAim[]).map((k) => <Button key={k} icon={AIM_ICON[k]} className="min-h-9 flex-1" kind={f?.aim === k ? 'primary' : 'secondary'} title={AIMS[k].says} onClick={() => (k === 'take' ? pick() : give(k))}>{AIMS[k].label}</Button>)}
+        {(Object.keys(AIMS) as FrontAim[]).map((k) => <Button key={k} icon={AIM_ICON[k]} className="flex-1" kind={f?.aim === k ? 'primary' : 'secondary'} title={AIMS[k].says} onClick={() => (k === 'take' ? pick() : give(k))}>{AIMS[k].label}</Button>)}
       </div>
       <Says>{f ? `${AIMS[f.aim].says}${f.target !== undefined ? ` The place: ${place(f.target)}.` : ''}` : 'We command it ourselves.'}</Says>
-      {f && <Button className="min-h-9 w-full" onClick={() => takeBackFront(foe)}>Take command back</Button>}
+      {f && <Button className="w-full" onClick={() => takeBackFront(foe)}>Take command back</Button>}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
     </div>
   );
@@ -194,7 +194,7 @@ export function Fronts({ me }: { me: string }) {
 export function KeepApart({ id }: { id: string }) {
   const on = useStanding((s) => !!s.apart[id]), any = useStanding((s) => s.fronts.length > 0);
   if (!any && !on) return null;
-  return <Button className="min-h-9 w-full" onClick={() => keepApart(id, !on)} title="No general moves a unit we keep for ourselves">{on ? 'Let the generals have it' : 'Keep it under our own hand'}</Button>;
+  return <Button className="w-full" onClick={() => keepApart(id, !on)} title="No general moves a unit we keep for ourselves">{on ? 'Let the generals have it' : 'Keep it under our own hand'}</Button>;
 }
 
 export function StandingOrders() {
@@ -209,13 +209,13 @@ export function StandingOrders() {
       {rules.map((r) => (
         <div key={r.id} className="flex items-center justify-between gap-2 border-b border-th-hair pb-1 text-th-row">
           <Painted name={r.kind === 'units' ? 'recruit' : 'stocks'} size={24} /><span className="min-w-0 flex-1"><b className="block truncate">{ruleWords(r)}</b><span className="block text-th-label text-th-muted">{r.stuck ? `Waits: ${r.stuck}` : r.kind === 'units' ? `${haveOf(r.type)} now` : 'Kept up'}</span></span>
-          <Button className="min-h-9" aria-label={`Stop: ${ruleWords(r)}`} onClick={() => dropRule(r.id)}>Stop</Button>
+          <Button aria-label={`Stop: ${ruleWords(r)}`} onClick={() => dropRule(r.id)}>Stop</Button>
         </div>
       ))}
       <div className="flex gap-2">
         <div className="min-w-0 flex-1"><Pick label="What to keep" value={what} options={options} onPick={(v) => { setWhat(v); setN(v in STOCKS ? '200' : '4'); }} /></div>
-        <input aria-label="How many" type="number" min={1} value={n} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setN(e.target.value)} className="min-h-9 w-16 rounded-th border border-th-hair bg-th-panel px-1 text-right text-th-row" />
-        <Button className="min-h-9" onClick={add}>Keep</Button>
+        <input aria-label="How many" type="number" min={1} value={n} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setN(e.target.value)} className="min-h-9 w-16 border border-th-hair bg-th-panel px-1 text-right text-th-row" />
+        <Button onClick={add}>Keep</Button>
       </div>
       {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
       {done.length > 0 && <><p className="text-th-row font-semibold">This turn</p>{done.map((d) => <Says key={d}>{d}</Says>)}</>}
@@ -232,7 +232,7 @@ export function OccupiedLand({ me }: { me: string }) {
   return (
     <div className="space-y-2" data-testid="occupied-land">
       <p className="text-th-row font-semibold">Who keeps order in what we take</p>
-      <div className="flex gap-2">{G.map((g, i) => <Button key={g.id} icon={GUARD_ICON[i]} className="min-h-9 flex-1" kind={standing === i ? 'primary' : 'secondary'} title={g.says} onClick={() => setStandingGuard(i as Guard)}>{g.label}</Button>)}</div>
+      <div className="flex gap-2">{G.map((g, i) => <Button key={g.id} icon={GUARD_ICON[i]} className="flex-1" kind={standing === i ? 'primary' : 'secondary'} title={g.says} onClick={() => setStandingGuard(i as Guard)}>{g.label}</Button>)}</div>
       {mine.length > 0 && <Line label={`${mine.length} ${mine.length === 1 ? 'province' : 'provinces'} held`} value={`${money(guardBill(me) / 52)} a turn`} />}
       {mine.length > 0 && <Says>The bar is how angry the people there are.</Says>}
       {mine.sort((a, b) => b[1].anger - a[1].anger).slice(0, every ? undefined : 8).map(([k, h]) => (
@@ -251,13 +251,13 @@ export function OccupiedBlock({ pid }: { pid: number }) {
   if (!h || h.by !== playerActor()) return null;
   const mood = moodOf(pid), haul = haulOf(pid), offer = annexOffer(pid), risk = revoltChance(h.anger, mood.troops), bag = Object.entries(haul.bag).map(([k, v]) => `${Math.round(v!)} ${STOCKS[k as StockId].label.toLowerCase()}`).join(', ');
   return (
-    <div className="mt-2 space-y-2 rounded-th border border-th-hair p-2" data-testid="occupied">
+    <div className="mt-2 space-y-2 border border-th-hair p-2" data-testid="occupied">
       <Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} label="Anger" />
       <Says>{risk > 0 ? `Rebels may take it back: ${Math.max(1, Math.round(risk * 100))} in 100 each turn.` : mood.troops ? 'Our soldiers there keep it quiet.' : 'Too calm to rise.'} {Math.round(mood.level) === Math.round(h.anger) ? 'It stays there.' : `It is heading to ${Math.round(mood.level)}.`}</Says>
       <ul className="text-th-label text-th-muted">{mood.parts.map((p) => <li key={p.label} className="flex justify-between"><span>{p.label}</span><span>{p.points > 0 ? '+' : '−'}{Math.abs(Math.round(p.points))}</span></li>)}</ul>
-      <div className="flex gap-2">{G.map((g, i) => <Button key={g.id} icon={GUARD_ICON[i]} className="min-h-9 flex-1" kind={h.guard === i ? 'primary' : 'secondary'} title={`${g.says} ${money(guardCost(pid, i as Guard) / 52)} a turn`} onClick={() => setGuard(pid, i as Guard)}>{g.label}</Button>)}</div>
-      <Button icon="stocks" className="min-h-9 w-full" disabled={!haul.ok} title={haul.reason ?? 'Their people, the world and our own streets will remember it'} onClick={() => { if (sure !== 'take') return setSure('take'); setSure(null); const x = requisition(pid); setMsg(x.ok ? `Taken: ${money(x.money)}${bag ? `, ${bag}` : ''}` : x.reason ?? null); }}>{sure === 'take' ? 'Yes, take it' : `Take ${money(haul.money)}${bag ? ` and ${bag}` : ''}`}</Button>
-      <Button icon="country" className="min-h-9 w-full" kind={sure === 'annex' ? 'danger' : 'secondary'} disabled={!offer.ok} title={offer.reason ?? (offer.quiet ? 'The world has got used to it' : 'The world will call it theft')} onClick={() => { if (sure !== 'annex') return setSure('annex'); setSure(null); const x = annex(pid); setMsg(x.ok ? null : x.reason ?? null); }}>{sure === 'annex' ? 'Yes, make it ours' : offer.price ? `Make it ours, ${money(offer.price)}` : 'Make it ours, for nothing'}</Button>
+      <div className="flex gap-2">{G.map((g, i) => <Button key={g.id} icon={GUARD_ICON[i]} className="flex-1" kind={h.guard === i ? 'primary' : 'secondary'} title={`${g.says} ${money(guardCost(pid, i as Guard) / 52)} a turn`} onClick={() => setGuard(pid, i as Guard)}>{g.label}</Button>)}</div>
+      <Button icon="stocks" className="w-full" disabled={!haul.ok} title={haul.reason ?? 'Their people, the world and our own streets will remember it'} onClick={() => { if (sure !== 'take') return setSure('take'); setSure(null); const x = requisition(pid); setMsg(x.ok ? `Taken: ${money(x.money)}${bag ? `, ${bag}` : ''}` : x.reason ?? null); }}>{sure === 'take' ? 'Yes, take it' : `Take ${money(haul.money)}${bag ? ` and ${bag}` : ''}`}</Button>
+      <Button icon="country" className="w-full" kind={sure === 'annex' ? 'danger' : 'secondary'} disabled={!offer.ok} title={offer.reason ?? (offer.quiet ? 'The world has got used to it' : 'The world will call it theft')} onClick={() => { if (sure !== 'annex') return setSure('annex'); setSure(null); const x = annex(pid); setMsg(x.ok ? null : x.reason ?? null); }}>{sure === 'annex' ? 'Yes, make it ours' : offer.price ? `Make it ours, ${money(offer.price)}` : 'Make it ours, for nothing'}</Button>
       {!offer.ok && offer.reason && <Says>{offer.reason}.</Says>}
       {msg && <p role="status" className="text-th-label">{msg}.</p>}
     </div>

@@ -37,7 +37,7 @@ let byProv = new Map<number, Zone[]>();
 let poly: Float32Array = new Float32Array(0);
 
 export function setZones(file: ZoneFile | null, polygons?: ArrayBuffer | null) {
-  byId = new Map(); byProv = new Map();
+  byId = new Map(); byProv = new Map(); dryBy = new Map();
   poly = polygons ? new Float32Array(polygons) : new Float32Array(0);
   if (!file) return;
   for (const z of file.zones) {
@@ -60,6 +60,15 @@ export function setCities(list: readonly { name: string; pop: number; province: 
 export const cityPeople = (z: Zone): number => (z.n ? cityPops.get(`${z.p}:${z.n}`) ?? 0 : 0);
 export const zoneById = (id: number): Zone | undefined => byId.get(id);
 export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
+/** A zone of open water: a lake. */
+export const isLake = (z: Zone): boolean => z.g.includes('water');
+let dryBy = new Map<number, readonly Zone[]>();
+/** The zones of a province a unit can stand on or a road can cross: all but its lakes. */
+export function landZones(pid: number): readonly Zone[] {
+  let l = dryBy.get(pid);
+  if (!l) { const all = zonesOf(pid); l = all.some(isLake) ? all.filter((z) => !isLake(z)) : all; dryBy.set(pid, l); }
+  return l;
+}
 export const allZones = (): IterableIterator<Zone> => byId.values();
 export { ZONE_SHIFT, zoneProvince };
 
@@ -78,9 +87,9 @@ export type ZoneRule = (zone: Zone) => string | null;
  *  (the nearest pair of neighbouring zones, centre to centre; ties by id). Null if the zones never touch. */
 export function gate(a: number, b: number): { from: Zone; to: Zone } | null {
   let best: { from: Zone; to: Zone; d: number } | null = null;
-  for (const za of zonesOf(a)) for (const n of za.nb) {
+  for (const za of landZones(a)) for (const n of za.nb) {
     const zb = byId.get(n);
-    if (!zb || zb.p !== b) continue;
+    if (!zb || zb.p !== b || isLake(zb)) continue;
     const d = Math.hypot(za.c[0] - zb.c[0], za.c[1] - zb.c[1]);
     if (!best || d < best.d - 1e-12 || (Math.abs(d - best.d) <= 1e-12 && za.id < best.from.id)) best = { from: za, to: zb, d };
   }
@@ -93,14 +102,14 @@ export function linkZones(a: number, b: number): number[] {
   const g = gate(a, b);
   if (!g) return [];
   const chain = (pid: number, to: Zone): number[] => {
-    const zs = zonesOf(pid);
+    const zs = landZones(pid);
     const start = zs.reduce((m, z) => (z.a > m.a ? z : m), zs[0]);
     if (start.id === to.id) return [start.id];
     const prev = new Map<number, number>([[start.id, -1]]);
     const q = [start.id];
     for (let i = 0; i < q.length; i++) {
       const z = byId.get(q[i])!;
-      for (const n of z.nb) if (!prev.has(n) && zoneProvince(n) === pid) { prev.set(n, z.id); q.push(n); }
+      for (const n of z.nb) if (!prev.has(n) && zoneProvince(n) === pid && !isLake(byId.get(n)!)) { prev.set(n, z.id); q.push(n); }
       if (prev.has(to.id)) break;
     }
     const out: number[] = [];
@@ -132,7 +141,7 @@ export function connectorKm(pid: number, from: number, to: readonly number[]): n
     const z = byId.get(q[i]);
     if (!z) continue;
     for (const n of z.nb) {
-      if (prev.has(n) || zoneProvince(n) !== pid) continue;
+      if (prev.has(n) || zoneProvince(n) !== pid || isLake(byId.get(n)!)) continue;
       prev.set(n, q[i]);
       if (goal.has(n)) { hit = n; break; }
       q.push(n);

@@ -27,12 +27,12 @@ export function AgeStrip() {
   const h = useSimStore((s) => Math.floor(s.gameHours / 24) * 24); useWorldEvents((s) => s.past);
   const now = ageAt(h), turns = paceNow().turns, turn = h / 168, next = now < 2 ? ((now + 1) as AgeId) : null;
   return (
-    <div data-testid="ages" className="mb-3 rounded-th bg-th-header p-3">
+    <div data-testid="ages" className="mb-3 bg-th-header p-3">
       <div className="flex gap-1">
         {AGES.map((a, i) => { const from = ageStart(i), to = i < 2 ? ageStart(i + 1) : turns; return (
           <div key={a.label} style={{ flexGrow: to - from, flexBasis: 0 }} className="min-w-0">
             <span className={`flex items-center gap-1 text-th-label ${i === now ? 'font-semibold' : 'text-th-muted'}`}><Painted name={a.icon} size={16} />{a.short}</span>
-            <span className="mt-1 block h-2 rounded-full bg-th-hair"><span className="block h-full rounded-full bg-th-action" style={{ width: `${Math.max(0, Math.min(1, (turn - from) / (to - from))) * 100}%` }} /></span>
+            <span className="mt-1 block h-2 bg-th-hair"><span className="block h-full bg-th-action" style={{ width: `${Math.max(0, Math.min(1, (turn - from) / (to - from))) * 100}%` }} /></span>
           </div>); })}
       </div>
       <p className="mt-2 text-th-label text-th-muted">{next ? `${AGES[next].label} begins in ${turnsText(turnsUntil(next, h))}` : AGES[2].says}</p>

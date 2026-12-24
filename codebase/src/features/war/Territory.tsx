@@ -54,7 +54,7 @@ export function TerritoryBanner({ pid }: { pid: number }) {
       {mine.map((g) => {
         const bad = g.owner === me || (g.by !== me && g.taking !== null);
         return (
-          <div key={g.taking === null ? 'held' : 'taking'} className={`rounded-th border border-th-hair p-2 text-th-label ${bad ? 'bg-th-chip-war-bg text-th-chip-war-text' : 'bg-th-header text-th-ink'}`}>
+          <div key={g.taking === null ? 'held' : 'taking'} className={`border border-th-hair p-2 text-th-label ${bad ? 'bg-th-chip-war-bg text-th-chip-war-text' : 'bg-th-header text-th-ink'}`}>
             {g.taking === null ? (
               <>
                 <p className="text-th-row font-semibold">{g.by === me ? 'Captured by us' : 'Occupied'}</p>
@@ -92,7 +92,7 @@ export function TerritoryList({ onOpen }: { onOpen: (pid: number) => void }) {
   return (
     <>
       {groups.filter(([, list]) => list.length).map(([title, list]) => (
-        <div key={title} className="mb-1">
+        <div key={title} className="mt-3">
           <p className="text-th-label font-semibold">{title} ({list.length})</p>
           {list.map((g) => (
             <button key={g.pid} className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => onOpen(g.pid)}>

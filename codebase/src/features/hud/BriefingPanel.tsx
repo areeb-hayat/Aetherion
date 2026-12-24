@@ -88,7 +88,7 @@ export function BriefingPanel() {
                 </span>
                 <span className="flex items-center gap-2 text-th-micro tabular-nums text-th-muted">
                   {b.date}
-                  <Button className="!py-0 !text-th-label" onClick={() => usePaperStore.getState().open(briefingMessage(b))}>Hear it</Button>
+                  <Button onClick={() => usePaperStore.getState().open(briefingMessage(b))}>Hear it</Button>
                 </span>
               </div>
 

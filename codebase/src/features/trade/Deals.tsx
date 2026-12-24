@@ -49,13 +49,13 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
           </div>
           {sure === d.id ? (
             <>
-              <Button kind="danger" className="min-h-9 shrink-0" title="They will think less of us" onClick={() => { cancelDeal(d.id); setSure(null); changed(); }}>End it</Button>
-              <Button className="min-h-9 shrink-0" onClick={() => setSure(null)}>Keep</Button>
+              <Button kind="danger" className="shrink-0" title="They will think less of us" onClick={() => { cancelDeal(d.id); setSure(null); changed(); }}>End it</Button>
+              <Button className="shrink-0" onClick={() => setSure(null)}>Keep</Button>
             </>
           ) : (
             <>
-              <Button className="min-h-9 shrink-0" title="Run on for another term, same terms" onClick={() => { const r = renewStanding(d.id); setSaid(r.ok ? null : r.reason ?? 'They will not renew'); changed(); }}>Renew</Button>
-              <Button className="min-h-9 shrink-0" onClick={() => setSure(d.id)}>Cancel</Button>
+              <Button className="shrink-0" title="Run on for another term, same terms" onClick={() => { const r = renewStanding(d.id); setSaid(r.ok ? null : r.reason ?? 'They will not renew'); changed(); }}>Renew</Button>
+              <Button className="shrink-0" onClick={() => setSure(d.id)}>Cancel</Button>
             </>
           )}
         </div>
@@ -66,8 +66,8 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
         ? <NewDeal key={asked ?? 'new'} me={me} res={res} partner={asked} start={start} done={() => { setAdding(false); setStart(undefined); useTrade.setState({ partner: undefined }); }} />
         : (
           <div className="flex gap-2">
-            <Button kind="primary" icon="trade" className="min-h-9 px-4" onClick={() => setAdding(true)}>New deal</Button>
-            <Button className="min-h-9 px-4" title="Our advisor looks for a deal somebody would sign now" onClick={() => { const i = dealIdea(); if (i) { setStart(i.deal); setAdding(true); setSaid(null); } else setSaid('Our advisor sees no good deal now.'); }}>Suggest one</Button>
+            <Button kind="primary" icon="trade" onClick={() => setAdding(true)}>New deal</Button>
+            <Button title="Our advisor looks for a deal somebody would sign now" onClick={() => { const i = dealIdea(); if (i) { setStart(i.deal); setAdding(true); setSaid(null); } else setSaid('Our advisor sees no good deal now.'); }}>Suggest one</Button>
           </div>
         )}
     </div>

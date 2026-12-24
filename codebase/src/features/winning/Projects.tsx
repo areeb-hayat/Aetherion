@@ -27,7 +27,7 @@ function Ways({ what, onPick, blocked }: { what: ProjectId; onPick: (w: Way) => 
   return (
     <div className="grid grid-cols-3 gap-2" data-testid="ways">
       {(Object.keys(WAYS) as Way[]).map((w) => { const { cost, turns } = stageOf(me, what, w), short = treasury < cost; return (
-        <button key={w} disabled={!!blocked || short} title={blocked ?? (short ? `Needs ${money(cost)}` : WAYS[w].says)} onClick={() => onPick(w)} className="rounded-th border border-th-line bg-th-panel p-2 text-left leading-tight enabled:hover:border-th-action disabled:opacity-50">
+        <button key={w} disabled={!!blocked || short} title={blocked ?? (short ? `Needs ${money(cost)}` : WAYS[w].says)} onClick={() => onPick(w)} className="border border-th-line bg-th-panel p-2 text-left leading-tight enabled:hover:border-th-action disabled:opacity-50">
           <b className="block text-th-row">{WAYS[w].label}</b><span className="block text-th-label">{turnsText(turns)}</span><span className="block text-th-label tabular-nums">{money(cost)}</span><span className={`block text-th-label ${WAYS[w].risk ? 'text-th-war' : 'text-th-good'}`}>{WAYS[w].risk ? `${Math.round(WAYS[w].risk * 100)}% risk` : 'No risk'}</span>
         </button>); })}
     </div>
@@ -36,9 +36,9 @@ function Ways({ what, onPick, blocked }: { what: ProjectId; onPick: (w: Way) => 
 function RunCard({ r }: { r: Run }) {
   const d = PROJECTS[r.what], [msg, setMsg] = useState<string | null>(null), [sure, setSure] = useState(false), left = Math.max(1, Math.ceil((r.until - useSimStore.getState().gameHours) / 168));
   return (
-    <div data-testid="project" className={`rounded-th p-3 ${r.waits !== undefined ? 'border border-th-action' : 'bg-th-header'}`}>
+    <div data-testid="project" className={`p-3 ${r.waits !== undefined ? 'border border-th-action' : 'bg-th-header'}`}>
       <button data-noorder data-plain onClick={() => showPlace(r.pid)} title="Show it on the map" className="flex w-full items-center gap-3 text-left"><Painted name={d.icon} size={32} /><span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{d.label}</b><span className="block text-th-label text-th-muted">{place(r.pid)}</span></span></button>
-      <ol className="mt-3 flex gap-1" aria-label={`Stage ${r.stage + 1} of ${d.stages.length}`}>{d.stages.map((s, i) => <li key={s} title={s} className="h-2 flex-1 overflow-hidden rounded-full bg-th-hair"><span className="block h-full rounded-full bg-th-good transition-all duration-th" style={{ width: `${i < r.stage ? 100 : i === r.stage ? partOf(r) * 100 : 0}%` }} /></li>)}</ol>
+      <ol className="mt-3 flex gap-1" aria-label={`Stage ${r.stage + 1} of ${d.stages.length}`}>{d.stages.map((s, i) => <li key={s} title={s} className="h-2 flex-1 overflow-hidden bg-th-hair"><span className="block h-full bg-th-good transition-all duration-th" style={{ width: `${i < r.stage ? 100 : i === r.stage ? partOf(r) * 100 : 0}%` }} /></li>)}</ol>
       <p className="mt-2 flex justify-between gap-2 text-th-label"><span><b>{d.stages[r.stage]}</b>{r.hitch ? ', after a setback' : ''}</span><span className="text-th-muted">{r.waits !== undefined ? 'Waits for our word' : `${turnsText(left)} left`}</span></p>
       {r.waits !== undefined && <div className="mt-2"><Ways what={r.what} onPick={(w) => order(`${d.label}: ${WAYS[w].label.toLowerCase()}`, () => { const x = nextStage(r.id, w); setMsg(x.ok ? null : x.reason ?? null); return x; })} /><p className="mt-1 text-th-label text-th-muted">Say nothing for {PROJECT.waits} turns, and it goes on the safe way.</p></div>}
       <div className="mt-2 flex gap-2"><Button data-noorder={!sure || undefined} kind={sure ? 'danger' : 'secondary'} title="Half of what is not used yet comes back. People remember it." onClick={() => (sure ? order(`Give up ${d.label}`, () => dropProject(r.id)) : setSure(true))}>{sure ? 'Yes, give it up' : 'Give it up'}</Button></div>

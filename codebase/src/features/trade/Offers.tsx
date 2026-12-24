@@ -23,8 +23,8 @@ export function Offers() {
           <p className="flex items-start gap-2 text-th-row font-semibold"><FlagRow ids={[o.partner]} /><span>{o.says}</span></p>
           <p className="text-th-label text-th-muted">{o.terms || o.favour || o.deal.give.some((i) => i.kind === 'made') ? '' : `${dealWords(o.deal).runs} · `}the offer goes away in {o.expiresIn} turn{o.expiresIn === 1 ? '' : 's'}</p>
           <div className="mt-1 flex justify-end gap-2">
-            <Button className="min-h-9" onClick={() => answer(o.id, false)}>Decline</Button>
-            <Button kind={i === 0 ? 'primary' : 'secondary'} className="min-h-9 px-4" onClick={() => answer(o.id, true)}>Accept</Button>
+            <Button onClick={() => answer(o.id, false)}>Decline</Button>
+            <Button kind={i === 0 ? 'primary' : 'secondary'} onClick={() => answer(o.id, true)}>Accept</Button>
           </div>
         </article>
       ))}

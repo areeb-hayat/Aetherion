@@ -7,8 +7,8 @@ import { createRoot } from 'react-dom/client';
 // Self-hosted fonts (no external CDN — works offline in the desktop build).
 import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
-import '@fontsource/source-serif-4/600.css';
-// Display serif (wordmark, panel titles) + cartographic serif (map labels).
+import '@fontsource/inter/700.css';
+import '@fontsource/inter/800.css';
 
 import './index.css';
 import { injectCssVariables } from '@/config/cssVars';

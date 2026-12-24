@@ -1,4 +1,4 @@
-/** The one panel (docs/SPEC_SHIP.md 5): it slides in from the left with whatever is asked for (a place, a unit, a battle, a country, a stock, one of the twelve
+/** The one panel (docs/SPEC_SHIP.md 5): it slides in from the right with whatever is asked for (a place, a unit, a battle, a country, a stock, one of the twelve
  *  panels) and goes with Esc or a click on the map. Nothing asked for, nothing there. */
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -29,23 +29,23 @@ export function PanelCard({ topic }: { topic: TopicId }) {
   const go = (x: PanelId) => openTopic(PANELS[x].topics[0]);
   return (
     <section data-card-title={p.title} aria-label={p.title} className="flex min-h-0 flex-col text-th-ink">
-      <header className="shrink-0 border-b border-th-hair px-4 pb-3 pt-3">
+      <header className="shrink-0 border-b-th border-th-line bg-th-header px-4 pb-3 pt-3">
         <div className="flex items-center gap-1">
           {viewPanels(p.view).map((x) => (
             <Tooltip key={x} tip={PANELS[x].title}>
               <button data-noorder data-panel={x} aria-label={PANELS[x].title} aria-pressed={x === id} onClick={() => go(x)}
-                className={`flex h-10 items-center gap-2 rounded-th px-2 ${x === id ? 'bg-transparent' : `bg-transparent opacity-60 hover:opacity-100 ${PANELS[x].topics.some((t) => hints.topics.has(t)) ? 'opacity-100 ring-2 ring-th-action' : ''}`}`}>
+                className={`flex h-10 items-center gap-2 px-2 ${x === id ? 'bg-transparent' : `bg-transparent opacity-60 hover:opacity-100 ${PANELS[x].topics.some((t) => hints.topics.has(t)) ? 'opacity-100 ring-2 ring-th-action' : ''}`}`}>
                 <Painted name={PANELS[x].icon} size={24} />{x === id && <h2 className="font-title text-th-title">{p.title}</h2>}
               </button>
             </Tooltip>
           ))}
-          <button data-noorder aria-label="Close" title="Close (Esc)" onClick={close} className="-mr-2 ml-auto grid h-8 w-8 place-items-center rounded-th bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button>
+          <button data-noorder aria-label="Close" title="Close (Esc)" onClick={close} className="-mr-2 ml-auto grid h-8 w-8 place-items-center bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button>
         </div>
         {p.topics.length > 1 && (
-          <div role="tablist" className="mt-2 flex flex-wrap gap-1">
+          <div role="tablist" className="mt-2 grid gap-1" style={{ gridTemplateColumns: `repeat(${p.topics.length > 6 || p.topics.length === 4 ? 4 : Math.min(3, p.topics.length)}, minmax(0, 1fr))` }}>
             {p.topics.map((t) => (
               <button key={t} role="tab" data-noorder data-topic={t} aria-selected={t === topic} title={hints.topics.get(t) ?? topicOf(t).says} onClick={() => openTopic(t)}
-                className={`h-8 whitespace-nowrap rounded-th px-2 text-th-row ${t === topic ? 'bg-th-ink font-semibold text-th-panel' : `bg-th-header hover:text-th-ink ${hints.topics.has(t) ? 'ring-2 ring-th-action' : 'text-th-muted'}`}`}>{topicOf(t).tab ?? topicOf(t).title}</button>
+                className={`h-8 whitespace-nowrap border-th border-th-line px-0 text-th-row font-semibold ${t === topic ? 'bg-th-ink text-th-panel' : `bg-th-panel hover:bg-th-header ${hints.topics.has(t) ? 'ring-2 ring-th-action' : ''}`}`}>{topicOf(t).tab ?? topicOf(t).title}</button>
             ))}
           </div>
         )}
@@ -56,6 +56,8 @@ export function PanelCard({ topic }: { topic: TopicId }) {
 }
 
 type What = { key: string; wide: 'card' | 'panel' | 'table'; card: JSX.Element } | null;
+/** Is anything open at the right? (The notices fold up beside it.) */
+export const useOpenCard = (): boolean => useWhat() !== null;
 function useWhat(): What {
   const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId), subject = useUIStore((s) => s.subject);
   const base = useBasePanel((s) => s.pid), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
@@ -79,8 +81,8 @@ function useClear(what: What): void {
     if (key !== 'unit' && key !== 'group' && key !== 'place' && key !== 'thing-battle') return;
     const u = key === 'unit' || key === 'group' ? useUnitStore.getState().units.find((x) => x.id === (unit ?? useUnitMarkerStore.getState().group[0])) : undefined, at = useWorldStore.getState().provinces.get(u?.location ?? pid ?? -1)?.centroid, p = { x: 0, y: 0 };
     if (!at || !mapControl.project(at[0], at[1], p)) return;
-    const card = document.querySelector('[data-testid=dock]')?.getBoundingClientRect().right ?? 420, far = Math.min(card + 240, window.innerWidth / 2) - p.x;
-    if (far <= 0 || p.x < 0) return;
+    const card = document.querySelector('[data-testid=dock]')?.getBoundingClientRect().left ?? window.innerWidth - 440, far = Math.max(card - 240, window.innerWidth / 2) - p.x;
+    if (far >= 0 || p.x > window.innerWidth) return;
     let gone = 0, raf = 0; const from = performance.now();
     const step = (t: number) => { const k = Math.min(1, (t - from) / 200), to = far * (1 - (1 - k) ** 3); mapControl.pan(to - gone, 0); gone = to; if (k < 1) raf = requestAnimationFrame(step); };
     raf = requestAnimationFrame(step); return () => cancelAnimationFrame(raf);
@@ -92,8 +94,8 @@ export function Dock() {
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {what && (
-        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: -24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -24, opacity: 0 }} transition={{ duration: M.duration.base, ease: M.ease.out }}
-          className={`on-paper pointer-events-auto flex max-h-full flex-col overflow-hidden rounded-card bg-th-panel shadow-th-card ${WIDTH[what.wide]}`}>
+        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: M.duration.base, ease: M.ease.out }}
+          className={`pointer-events-auto flex max-h-full flex-col overflow-hidden border-th border-th-line bg-th-panel shadow-th-panel ${WIDTH[what.wide]}`}>
           <div data-testid="card" className="hud-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{what.card}</div>
         </motion.aside>
       )}

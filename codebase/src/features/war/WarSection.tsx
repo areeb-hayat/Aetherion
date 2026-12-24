@@ -72,7 +72,7 @@ export function WarSection({ pid, part, to }: { pid: number; part?: 'connect'; t
           ))}
         </div>
       )}
-      {cut && <p className="mt-1 rounded-th border border-th-war bg-th-chip-war-bg px-2 py-1 text-th-label text-th-ink">Supply to units here is cut by a raid.</p>}
+      {cut && <p className="mt-1 border border-th-war bg-th-chip-war-bg px-2 py-1 text-th-label text-th-ink">Supply to units here is cut by a raid.</p>}
       {(v.works > 0 || v.fortTier > 0) && <p className="mt-1 text-th-label text-th-muted">Defences: {FORT_WORD[Math.min(3, v.fortTier)] ?? 'Fortified'}.</p>}
       {v.obstacles > 0 || mine ? (
         <div className="mt-1 flex items-center gap-2">

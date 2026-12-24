@@ -1,6 +1,6 @@
 /** The way across the land zone by zone: from one zone to another through the
  *  zones between them, as the points a marching unit passes. */
-import { zoneById, zonesOf, type Zone } from '@/sim/zones';
+import { isLake, landZones, zoneById, type Zone } from '@/sim/zones';
 import { neighbours } from '@/sim/graph';
 import { centreOf } from '@/sim/centre';
 import { useWorldStore } from '@/store/worldStore';
@@ -12,7 +12,7 @@ type XY = [number, number];
 export function homeZone(pid: number): Zone | undefined {
   const c = useWorldStore.getState().provinces.get(pid)?.centroid;
   const named = c && centreOf(pid, c);
-  return (named && zoneById(named.id)) || [...zonesOf(pid)].sort((a, b) => b.a - a.a)[0];
+  return (named && zoneById(named.id)) || [...landZones(pid)].sort((a, b) => b.a - a.a)[0];
 }
 
 const cache = new Map<string, XY[] | null>();
@@ -32,7 +32,7 @@ export function zoneRoute(from: Zone, to: Zone): XY[] | null {
       const a = zoneById(n)!;
       for (const m of a.nb) {
         const b = zoneById(m);
-        if (!b || !ok.has(b.p)) continue;
+        if (!b || !ok.has(b.p) || isLake(b)) continue;
         const d = dist.get(n)! + Math.hypot(a.c[0] - b.c[0], a.c[1] - b.c[1]);
         if (d < (dist.get(m) ?? Infinity)) { dist.set(m, d); prev.set(m, n); }
       }

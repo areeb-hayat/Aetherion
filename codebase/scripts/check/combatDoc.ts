@@ -1,6 +1,6 @@
 /** The generated combat dictionary document (docs/COMBAT_DICTIONARY.md): the tables of config/combatDictionary in words, and the rules the checks hold them to. */
 import { modelByCode } from '@/config/models';
-import { UNIT_LIFE, COMMANDERS, COMMANDER_SKILLS, DOCTRINES, DOCTRINE_CHANGE, DRILL, DRILL_AI, DRILL_FRIENDS, type Skill, BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_QUIET_CAP, ZONE_BATTLE_CAP, ZONE_URBAN_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
+import { UNIT_LIFE, COMMANDERS, COMMANDER_SKILLS, DOCTRINES, DOCTRINE_CHANGE, DRILL, DRILL_AI, DRILL_FRIENDS, type Skill, BLOCKADE, SEA_WAR, SEA_CALIBRATION, SPEED, HOP_COST, HOP_LINK, HOP_WEAK, ZONE_CAP, LETHALITY, ENTRENCH, SEASON_MOVE, WEATHER, SUPPLY, LUCK, COMPETENCE, SKILL_LABELS, SKILLS_OF, MORALE, CALIBRATION, UNIT_STATE, BATTLE, SIEGE, WAR_SCORE, AIR_WAR, AIR_CALIBRATION } from '@/config/combatDictionary';
 import { SPECS } from '@/config/unitSpecs';
 import { VERBS } from '@/config/diplomacyDictionary';
 import { SKILLS as PEOPLE_SKILLS, type SkillId } from '@/config/people';
@@ -18,7 +18,7 @@ export function combatDictionaryMarkdown(): string {
   L.push('## Rules this table obeys', '');
   L.push(`1. **Speed is zones a turn, per model.** Foot ${CALIBRATION.foot}; mechanised ${CALIBRATION.mechanised[0]} to ${CALIBRATION.mechanised[1]}; towed guns ${CALIBRATION.towed}; self-propelled and rocket guns ${CALIBRATION.selfPropelled}; helicopters ${CALIBRATION.helicopter}; surface ships ${CALIBRATION.surfaceShips[0]} to ${CALIBRATION.surfaceShips[1]}; carriers ${CALIBRATION.carriers[0]} to ${CALIBRATION.carriers[1]}; submarines ${CALIBRATION.submarines[0]} to ${CALIBRATION.submarines[1]}. A wheeled carrier is never slower than a tracked tank.`);
   L.push(`2. **Ground slows a hop**; a road leaves ${Math.round(HOP_LINK.road * 100)}% of the cost and a railway ${Math.round(HOP_LINK.rail * 100)}%; a river with no bridge costs ${HOP_LINK.riverCrossing} extra hop; below half strength or out of supply a unit is ${Math.round((1 - HOP_WEAK) * 100)}% slower.`);
-  L.push(`3. **A zone holds ${ZONE_QUIET_CAP} units in quiet**, and in a battle the terrain's limit, the same for both sides (a city ${ZONE_URBAN_CAP}).`);
+  L.push(`3. **A zone holds ${ZONE_CAP} units of a country**, whatever they are (brigades, air defences, missiles, aircraft), in peace and in battle. Ships lie on the water.`);
   L.push(`4. **Lethality is a realistic grind**: a fair fight costs each side ${LETHALITY.fairPerDay[0] * 100}% to ${LETHALITY.fairPerDay[1] * 100}% of its strength a day, a decisive breakthrough ${LETHALITY.breakthrough * 100}% or more, and at least ${LETHALITY.surviveShare * 100}% of units survive an ordinary battle.`);
   L.push(`5. **Supply**: ammunition runs out before fuel or food (${SUPPLY.ammoTurns} turns); a push out of supply collapses in ${SUPPLY.collapseTurns[0]} to ${SUPPLY.collapseTurns[1]} turns, never one; mechanised bleeds faster than foot.`);
   L.push(`6. **Luck is small and bounded** (at most ${LUCK.maxSwing * 100}% on a day's fire), seeded, and independent; an upset needs lined-up factors and then happens ${LUCK.upsetRate * 100}% of the time; no single cause is worth more than ${LUCK.singleFactorCap * 100}%.`);
@@ -26,7 +26,7 @@ export function combatDictionaryMarkdown(): string {
   L.push('## Speed, zones a turn', '', '| Model | Speed |', '|---|---|');
   for (const s of SPECS) L.push(`| ${name(s.code)} | ${SPEED[s.code]} |`);
   L.push('', '## Ground', '', '| Ground | Hop cost | Units in a battle |', '|---|---|---|');
-  for (const t of Object.keys(HOP_COST) as TerrainId[]) L.push(`| ${TERRAIN_NAMES[t]} | ×${HOP_COST[t]} | ${ZONE_BATTLE_CAP[t]} |`);
+  for (const t of Object.keys(HOP_COST) as TerrainId[]) L.push(`| ${TERRAIN_NAMES[t]} | ×${HOP_COST[t]} |`);
   L.push('', `Entrenchment: ${ENTRENCH.perTurn * 100}% of cover a turn held, capped by ground (open ${ENTRENCH.cap.open * 100}%, broken ${ENTRENCH.cap.broken * 100}%, hard ${ENTRENCH.cap.hard * 100}%, city ${ENTRENCH.cap.urban * 100}%), worth ${ENTRENCH.defenceBonus * 100}% more defence at the top, lost on moving.`, '');
   L.push('## Seasons', '', '| Season | Snow | Mud | Desert | Other | Bad-weather days |', '|---|---|---|---|---|---|');
   for (const s of Object.keys(SEASON_MOVE) as (keyof typeof SEASON_MOVE)[]) L.push(`| ${s} | ×${SEASON_MOVE[s].snow} | ×${SEASON_MOVE[s].mud} | ×${SEASON_MOVE[s].desert} | ×${SEASON_MOVE[s].other} | ${WEATHER.badDayChance[s] * 100}% |`);

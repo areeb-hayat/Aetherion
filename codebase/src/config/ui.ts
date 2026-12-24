@@ -36,10 +36,13 @@ export const DEFAULT_DIFFICULTY: Difficulty = 'normal';
 
 export type Graphics = 'auto' | 'high' | 'low';
 
+import type { LightName } from './tokens';
 export const SETTINGS_DEFAULTS = {
   masterVolume: 0.8,
   musicVolume: 0.6,
   sfxVolume: 0.8,
   graphics: 'auto' as Graphics,
   showTutorial: true,
+  /** Paper by day or by night (config/tokens theme). */
+  light: 'day' as LightName,
 };

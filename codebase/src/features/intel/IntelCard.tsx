@@ -49,7 +49,7 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
   const stage = STAGES[Math.min(5, known) as 1 | 2 | 3 | 4 | 5];
   const can = useNuclearStore.getState().canDemand(them);
   return (
-    <div className="mt-2 rounded-th-chip border border-th-war bg-th-chipWarBg px-2 py-1 text-th-row text-th-ink" title={stage.about}>
+    <div className="mt-2 border border-th-war bg-th-chipWarBg px-2 py-1 text-th-row text-th-ink" title={stage.about}>
       <span className="text-th-row text-th-war">Weapons programme</span>{' '}
       , as far as we know: {stage.label.toLowerCase()} (stage {known} of 5){p.halted ? ', frozen' : ''}.
       {known < 4 && (
@@ -61,8 +61,8 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
               const r = useNuclearStore.getState().demandHalt(them);
               setMsg(!r.ok ? (r.reason ?? 'Not possible now') : r.outcome === 'comply' ? 'They will take it apart.' : r.outcome === 'negotiate' ? 'They freeze it, and keep what they built.' : 'They refuse. We have grounds for war.');
             }}
-            className={`rounded-th-chip border px-2 py-1 text-th-micro transition-colors ${
-              can.ok ? 'border-th-war text-th-war hover:bg-th-chipWarBg' : 'border-th-hair text-th-muted'
+            className={`btn text-th-row ${
+              can.ok ? 'bg-th-header text-th-war hover:bg-th-panel' : 'bg-th-header text-th-muted'
             }`}
           >
             Demand they give it up
@@ -98,7 +98,7 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
       ))}
       <div className="mt-2 grid grid-cols-2 gap-2">
         <div
-          className="rounded-th-chip bg-th-header px-2 py-1"
+          className="bg-th-header px-2 py-1"
           title="How much warning we would get if they attacked us. Without it our troops are caught off guard."
         >
           <div className=" text-th-micro text-th-muted">Warning of their attack</div>
@@ -107,7 +107,7 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
           </div>
         </div>
         <div
-          className="rounded-th-chip bg-th-header px-2 py-1"
+          className="bg-th-header px-2 py-1"
           title="How much warning they would get if we attacked them."
         >
           <div className=" text-th-micro text-th-muted">Their warning of ours</div>

@@ -1,6 +1,6 @@
 # Aetherion — Design Spec ("Calm Brutal")
 
-> Map look and corners have since changed: square corners, contour paper map. See docs/HANDOVER.md section 3, which wins.
+> The look of the game again since 2026-12-24 (owner). Colours, sizes and corners as they stand: `codebase/src/config/tokens.ts`. Where things are placed: `docs/HANDOVER.md` 1b. Where this paper differs from those two, they win.
 
 Approved by the owner. A neobrutalist, game-y look that stays easy on the eyes because the game is information-dense. Two themes: **Day** (warm parchment) and **Night** (neutral charcoal grey, no brown tint, never pure black). Same shapes in both; only the tints change.
 

@@ -3,6 +3,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { SETTINGS_DEFAULTS, type Graphics } from '@/config/ui';
+import { applyLight } from '@/config/cssVars';
+import type { LightName } from '@/config/tokens';
 import { applyBindings, type KeyAction, type KeyMap } from '@/config/keybindings';
 
 interface SettingsState {
@@ -11,6 +13,8 @@ interface SettingsState {
   sfxVolume: number;
   graphics: Graphics;
   showTutorial: boolean;
+  /** Paper by day or by night. */
+  light: LightName;
   /** The second set of country colours, for red-green colour blindness. */
   colourBlind: boolean;
   /** The interface, in hundredths of its usual size; 0 goes by the screen (lib/interfaceSize). */
@@ -28,7 +32,7 @@ export const useSettingsStore = create<SettingsState>()(
       colourBlind: false,
       size: 0,
       bindings: {},
-      set: (patch) => set(patch),
+      set: (patch) => { if (patch.light) applyLight(patch.light); set(patch); },
       bind: (a, code) => {
         const bindings = { ...get().bindings, [a]: code };
         applyBindings(bindings);
@@ -41,12 +45,12 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: 'aetherion.settings.v1',
-      // v3: there is one look now, no day and night
-      version: 3,
-      migrate: (old) => { const s = { ...(old as Record<string, unknown>) }; delete s.theme; return s as unknown as SettingsState; },
+      // v4: day and night are back (v3 had taken them away), and everyone starts by day
+      version: 4,
+      migrate: (old) => { const s = { light: 'day', ...(old as Record<string, unknown>) } as Record<string, unknown>; delete s.theme; return s as unknown as SettingsState; },
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (s) => {
-        applyBindings(s?.bindings ?? {});
+        applyBindings(s?.bindings ?? {}); applyLight(s?.light ?? 'day');
       },
     },
   ),

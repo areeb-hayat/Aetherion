@@ -63,13 +63,17 @@ export function barValues(): BarValue[] {
   });
 }
 
-/** In the order the eye should land. */
-export const STOCK_GROUPS: readonly (readonly StockId[])[] = [['OIL', 'FOOD', 'POWER', 'AMMO'], ['STEEL', 'METAL', 'RARE', 'BLAST'], ['ALLOY', 'CHIPS', 'URANIUM']];
+/** What the ground gives, and what our works make of it: two things, shown apart. */
+export const STOCK_GROUPS: readonly { id: 'natural' | 'made'; label: string; says: string; list: readonly StockId[] }[] = [
+  { id: 'natural', label: 'Natural', says: 'Natural resources: they come out of the ground', list: ['OIL', 'POWER', 'FOOD', 'METAL', 'RARE', 'URANIUM'] },
+  { id: 'made', label: 'Made', says: 'Goods: our works make them out of natural resources', list: ['AMMO', 'BLAST', 'STEEL', 'ALLOY', 'CHIPS'] },
+];
+export const isNatural = (id: StockId): boolean => STOCK_GROUPS[0].list.includes(id);
 export const netOf = (r: StockRow): number => r.made - r.used - r.sold;
 export interface BarStock { id: StockId; text: string; change: string; tone: 1 | 0 | -1; /** Under four turns left, or already short. */ bad: boolean; /** How much of the last four turns is left, for the ring. */ left: number; says: string }
 export function barStocks(me: string): BarStock[][] {
   const rows = new Map(stockView(me).map((r) => [r.id, r]));
-  return STOCK_GROUPS.map((g) => g.map((id) => {
+  return STOCK_GROUPS.map((g) => g.list.map((id) => {
     const r = rows.get(id)!, net = netOf(r), still = Math.abs(net) < 0.5, bad = r.short || (r.turnsLeft !== null && r.turnsLeft < 4);
     return {
       id, text: compact(r.stock), change: still ? '0' : signed(net, compact), tone: still ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),

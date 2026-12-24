@@ -24,13 +24,13 @@
     "etl:elev": "node --max-old-space-size=8192 scripts/etl/build-elevation.mjs",
     "etl:adj": "node --max-old-space-size=8192 scripts/etl/build-adjacency.mjs",
     "etl:look": "node scripts/art/close-holes.mjs && node scripts/art/build-lines.mjs && node scripts/art/build-colours.mjs",
+    "etl:lakes": "node --max-old-space-size=8192 scripts/art/build-lakes.mjs",
     "etl:steps": "node --max-old-space-size=8192 scripts/art/build-steps.mjs",
     "etl:zones": "node --max-old-space-size=8192 scripts/etl/build-zones.mjs && node scripts/etl/build-river-zones.mjs",
     "etl:ter": "node --max-old-space-size=8192 scripts/etl/build-terrain.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",
-    "@fontsource/source-serif-4": "^5.3.2",
     "@types/earcut": "^3.0.0",
     "earcut": "^3.0.2",
     "framer-motion": "^11.11.0",
@@ -41,6 +41,8 @@
   },
   "devDependencies": {
     "@iconify-json/game-icons": "^1.2.4",
+    "@iconify-json/material-symbols": "^1.2.103",
+    "@iconify-json/mdi": "1.2.3",
     "@tauri-apps/cli": "^2.1.0",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",

@@ -9,7 +9,7 @@ export class SafetyNet extends Component<{ children: ReactNode }, { broke: boole
   render() {
     if (!this.state.broke) return this.props.children;
     return (
-      <Modal title="The game tripped" footer={<Button kind="primary" className="min-h-10" onClick={() => location.reload()}>Open it again</Button>}>
+      <Modal title="The game tripped" footer={<Button kind="primary" onClick={() => location.reload()}>Open it again</Button>}>
         <div data-testid="safety-net" className="space-y-2 text-th-row text-th-ink">
           <p>Something could not be shown. Nothing is lost: the campaign is saved after every turn.</p>
           <p>Open the game again and press Continue. If it trips at the same place, choose Load and take the turn before.</p>

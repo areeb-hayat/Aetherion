@@ -40,7 +40,7 @@ export function MapTooltip() {
           className="pointer-events-none fixed z-30"
         >
           <div>
-            <div className="min-w-[168px] rounded-th border border-th-hair bg-th-panel px-3 py-2 shadow-th-card">
+            <div className="min-w-[168px] border border-th-hair bg-th-panel px-3 py-2 shadow-th-card">
               <div className=" text-th-row font-medium leading-tight text-th-ink">
                 {province.name}
               </div>
@@ -48,7 +48,7 @@ export function MapTooltip() {
                 {nation?.flag ? (
                   <Flag iso2={nation.flag} className="h-2.5" />
                 ) : (
-                  <span className="h-2 w-2 rounded-th-chip" style={{ backgroundColor: nation?.color }} />
+                  <span className="h-2 w-2" style={{ backgroundColor: nation?.color }} />
                 )}
                 <span className="">{nation?.name ?? 'Open sea'}</span>
               </div>
@@ -65,7 +65,7 @@ export function MapTooltip() {
                   {deposits.map(({ def }) => (
                     <span
                       key={def.id}
-                      className="h-1.5 w-1.5 rounded-full ring-1 ring-th-hair"
+                      className="h-1.5 w-1.5 ring-1 ring-th-hair"
                       style={{ backgroundColor: resourceColor(def.id) }}
                     />
                   ))}

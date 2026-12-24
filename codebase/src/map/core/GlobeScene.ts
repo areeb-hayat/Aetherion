@@ -16,7 +16,9 @@ import { OverlayController } from './OverlayController';
 import { OrbitCamera } from '@/map/core/OrbitCamera';
 import { detectQuality } from './quality';
 import { mapViz } from '@/config/tokens';
-import { LOOK } from '@/config/mapLook';
+import { useAsked } from '@/store/asked';
+import { MAP_LIGHT } from '@/config/mapLook';
+import type { LightName } from '@/config/tokens';
 import { colourWorld } from '@/config/countryColours';
 import { LandLayer } from '@/map/land/LandLayer';
 import { Names } from '@/map/land/Names';
@@ -135,7 +137,7 @@ export class GlobeScene {
     this.most = q.tier.pixelRatio;
     this.sharp = this.full = Math.min(window.devicePixelRatio || 1, this.most);
     this.renderer.setPixelRatio(this.sharp);
-    this.renderer.setClearColor(LOOK.space, 1);
+    this.renderer.setClearColor(this.space, 1);
     if (import.meta.env.DEV) console.info(`[globe] GPU="${q.gpu}" → ${q.name} quality`);
 
     this.cam = new OrbitCamera();
@@ -164,7 +166,7 @@ export class GlobeScene {
       shore.value = tex; shoreOn.value = 1; this.wake();
     }, undefined, () => void 0);
     this.land = new LandLayer({
-      fillGeo, provinces: data.world.provinces, nations: data.world.nations, ocean, lake, shore, shoreOn, strong: q.name === 'high',
+      fillGeo, provinces: data.world.provinces, nations: data.world.nations, ocean, lake, shore, shoreOn, strong: q.name === 'high', light: useSettingsStore.getState().light,
       palette: { value: this.overlay.texture }, paletteW: { value: this.overlay.width }, hoverId: this.hoverId, selId: this.selId, hiNation: this.hiNation, nationTex: { value: nationTex },
     }, () => this.wake());
     this.scene.add(this.land.group);
@@ -183,6 +185,7 @@ export class GlobeScene {
 
     this.names = new Names(data.world.provinces, data.world.nations, { positions: fillGeo.getAttribute('position').array as Float32Array, ids: data.fillId, index: data.fillIdx }, () => this.wake());
     this.scene.add(this.names.mesh);
+    this.setLight(useSettingsStore.getState().light);
 
     this.cityAt = data.cities.map((c) => [c.x, c.y]);
     for (const c of data.cities) { const [x, y, z] = spherifyPoint(c.x, c.y, R.city); this.cityWorld.push(new THREE.Vector3(x, y, z)); }
@@ -192,6 +195,7 @@ export class GlobeScene {
     const repaint = () => { this.overlay.setOverlay(useUIStore.getState().activeOverlay); this.wake(); };
     this.unsub.push(
       useSettingsStore.subscribe((s, prev) => {
+        if (s.light !== prev.light) { this.setLight(s.light); repaint(); }
         if (s.colourBlind === prev.colourBlind) return;
         colourWorld(data.world, s.colourBlind); this.land.sides.repaint(); useWorldStore.setState((w) => ({ sovereigntyRev: w.sovereigntyRev + 1 }));
       }),
@@ -217,6 +221,7 @@ export class GlobeScene {
         if (s.control !== prev.control && useUIStore.getState().activeOverlay === 'sides') repaint();
       }),
       usePoliticsStore.subscribe((s, prev) => { if (s.breakaways !== prev.breakaways) this.syncLand(); }),
+      useAsked.subscribe((s) => { this.land.setAsked(!!s.asked); repaint(); }),
       useLit.subscribe((s, prev) => { if (s.rev !== prev.rev) { this.lit.value = s.ok ? 1 : 0; repaint(); } }),
       useNuclearStore.subscribe((s, prev) => { if (s.fallout !== prev.fallout && useUIStore.getState().activeOverlay === 'fallout') repaint(); }),
       // a peace has moved a border: every map is painted by owner
@@ -228,7 +233,7 @@ export class GlobeScene {
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
-    canvas.addEventListener('pointerleave', () => useUIStore.getState().setHovered(null));
+    canvas.addEventListener('pointerleave', () => { useUIStore.getState().setHovered(null); this.hoverId.value = -1; this.wake(); }); // the light under the pointer goes with it
     canvas.dataset.map = '';
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('resize', this.resize);
@@ -250,7 +255,6 @@ export class GlobeScene {
       view: () => this.cam.view(),
       setView: (v) => { this.cam.flyTo(v.lng, v.lat, v.dist); this.wake(); },
       project: (x, y, out) => this.cam.worldToScreen(groundPoint(x, y), out),
-      dim: (on) => this.land.setDim(on),
       picture: (w, h) => {
         this.draw(); // the drawing is gone from the canvas after each frame, so it is made again and copied in the same breath
         const c = document.createElement('canvas'), from = this.renderer.domElement; c.width = w; c.height = h;
@@ -278,6 +282,11 @@ export class GlobeScene {
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = this;
   }
 
+  private space = MAP_LIGHT[useSettingsStore.getState().light].space;
+  private setLight(light: LightName) {
+    const M = MAP_LIGHT[light], v = (h: string) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
+    this.space = M.space; this.renderer.setClearColor(M.space, 1); this.land.setLight(light); this.names.setLight(v(M.name), v(M.nameEdge)); this.wake();
+  }
   private lit = { value: 0 };
   private stale: 'fronts' | 'any' | 'owners' | null = null;
   /** The land is read again once, before the next picture, however many places changed in between. */
@@ -418,7 +427,7 @@ export class GlobeScene {
     this.renderer.render(this.pickScene, this.cam.camera);
     this.renderer.readRenderTargetPixels(this.pickTarget, 0, 0, 1, 1, this.pickBuffer);
     this.renderer.setRenderTarget(null);
-    this.renderer.setClearColor(LOOK.space, 1);
+    this.renderer.setClearColor(this.space, 1);
     this.cam.camera.clearViewOffset();
     const [r, g, b] = this.pickBuffer;
     return r | (g << 8) | (b << 16);
@@ -524,7 +533,7 @@ export class GlobeScene {
     const band = (b: { start: number; end: number }) => Math.max(0, Math.min(1, (b.start - alt) / (b.start - b.end)));
     const bCap = band(GLOBE.capitalReveal), bMaj = band(GLOBE.cityReveal), bTown = band(GLOBE.townReveal);
     this.fading = this.land.render(this.renderer, this.cam.camera, alt, w, h);
-    this.names.render((2 * Math.tan((this.cam.camera.fov * Math.PI) / 360) * alt) / h, this.mode !== 'menu' && useLayers.getState().names);
+    this.names.render((2 * Math.tan((this.cam.camera.fov * Math.PI) / 360) * alt) / h, this.mode !== 'menu' && useLayers.getState().names && !useAsked.getState().asked);
     this.draw();
     placePins(this.cam.camera, w, h, dt);
     mapFrameDrawn();

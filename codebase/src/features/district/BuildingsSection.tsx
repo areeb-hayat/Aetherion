@@ -162,7 +162,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           <div className="mb-1 grid grid-cols-3 gap-1" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
             {['Earners', ...Object.keys(TABS)].map((g) => (
               <button key={g} role="tab" aria-selected={kind === g} onClick={() => setGroup(g)}
-                className={`min-h-8 overflow-hidden rounded-th border border-th-hair text-th-row font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
+                className={`min-h-8 overflow-hidden border border-th-hair text-th-row font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
             ))}
           </div>
           {kind === 'Military' && <BasesBlock pid={pid} at={at} />}

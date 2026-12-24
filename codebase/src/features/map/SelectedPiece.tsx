@@ -7,7 +7,8 @@ import { mapControl, onMapFrame } from '@/map/mapControl';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { waterZone } from '@/sim/waterZones';
-import { LOOK, ON_MAP } from '@/config/mapLook';
+import { ON_MAP, MAP_LIGHT } from '@/config/mapLook';
+import { useSettingsStore } from '@/store/settingsStore';
 import { z } from '@/config/tokens';
 
 export function SelectedPiece() {
@@ -38,7 +39,7 @@ export function SelectedPiece() {
   if (pid === null || pid === undefined) return null;
   // Open sea: its outline would run over the land; the wash on the water (under the coast) marks it.
   if (!river && useWorldStore.getState().provinces.get(pid)?.isSea) return null;
-  const strokes: [string, number][] = river ? [[ON_MAP.edge, 13], [ON_MAP.picked, 10], [LOOK.river.water, 5]] : [[ON_MAP.edge, 5.5], [ON_MAP.picked, 2.8]];
+  const strokes: [string, number][] = river ? [[ON_MAP.edge, 13], [ON_MAP.picked, 10], [MAP_LIGHT[useSettingsStore.getState().light].river, 5]] : [[ON_MAP.edge, 5.5], [ON_MAP.picked, 2.8]];
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden fill="none" strokeLinejoin="round" strokeLinecap="round">
       {strokes.map(([stroke, w], i) => <path key={i} ref={(el) => { paths.current[i] = el; }} stroke={stroke} strokeWidth={w} />)}

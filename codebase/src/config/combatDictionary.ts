@@ -42,17 +42,9 @@ export const HOP_LINK = { road: 0.67, rail: 0.5, riverCrossing: 1 };
 export const HOP_WEAK = 0.7;
 
 /* -- zones: how many units stand in one ----------------------------------------------------------------------------------------------------- */
-/** At most this many units in a zone while no battle is on (peacetime and quiet). */
-export const ZONE_QUIET_CAP = 3;
-/** The terrain limit while a battle is on, the same for both sides: units beyond it wait in an adjacent zone as reserves. */
-export const ZONE_BATTLE_CAP: Record<TerrainId, number> = {
-  GRASSLAND: 6, STEPPE: 6, SAVANNA: 6, DESERT: 6,
-  HILLS: 4, HIGHLANDS: 4, FOREST: 5, TAIGA: 5, TUNDRA: 5, POLAR: 4,
-  MOUNTAINS: 3, ALPINE: 3,
-  RAINFOREST: 4, SWAMP: 3, WETLAND: 4, MANGROVE: 4,
-};
-/** A city zone holds this many in a fight, whatever the ground round it. */
-export const ZONE_URBAN_CAP = 8;
+/** A zone holds this many units of one country, whatever they are and whatever goes on there: brigades, air defences, missiles, aircraft (owner, December 2026; it took the
+ *  place of a limit that grew in a battle). Ships lie on the water, and a yard berths as many (config/installations). The rest wait in the next zone. */
+export const ZONE_CAP = 3;
 
 /* -- lethality (owner: realistic grind) ------------------------------------------------------------------------------------------------------- */
 export const LETHALITY = {

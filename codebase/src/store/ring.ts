@@ -82,7 +82,7 @@ export function ringOrders(u: Unit): RingOrder[] {
     }
     if (u.type === 'AIRBORNE') {
       const base = usableBases(u.nation, 'AIR_BASE').some((i) => i.province === u.location);
-      out.push({ id: 'drop', label: 'Parachute', icon: 'strike', enabled: base && !u.order, why: u.order ? 'Under orders already' : 'It must stand at an air base of ours', run: () => askOver(u, 'air', `Click a gold place for ${name} to come down`, (pid) => `${name} takes off for ${pname(pid)}`) });
+      out.push({ id: 'drop', label: 'Parachute', icon: 'strike', enabled: base && !u.order, why: u.order ? 'Under orders already' : 'It must stand at an air base of ours', run: () => askOver(u, 'air', `Click a lit place for ${name} to come down`, (pid) => `${name} takes off for ${pname(pid)}`) });
     }
   } else if (domain === 'naval') {
     const yards = usableBases(u.nation, RAISED_AT.naval);

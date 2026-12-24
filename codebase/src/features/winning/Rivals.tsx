@@ -16,15 +16,15 @@ import { Button, Section } from '@/ui/kit';
 import { FlagOf, nameOf } from './Winning';
 
 type Mood = 'neutral' | 'worried' | 'smug';
-const Leader = ({ n, mood = 'neutral' }: { n: string; mood?: Mood }) => <CharacterRenderer person={asPersonality(officeHolder(n, 'head'))} bust expression={mood} className="h-14 w-12 shrink-0 rounded-th border border-th-hair bg-th-header" />;
+const Leader = ({ n, mood = 'neutral' }: { n: string; mood?: Mood }) => <CharacterRenderer person={asPersonality(officeHolder(n, 'head'))} bust expression={mood} className="h-14 w-12 shrink-0 border border-th-hair bg-th-header" />;
 
 function RaceCard({ r }: { r: Race }) {
   const [said, setSaid] = useState<string | null>(null), l = lanes(r), me = playerActor() ?? '', go = raceGo(r), left = Math.max(1, Math.ceil((r.until - useSimStore.getState().gameHours) / 168));
   const act = (label: string, f: () => { ok: boolean; reason?: string; says?: string }) => { let x: ReturnType<typeof f> = { ok: false }; order(label, () => { x = f(); return x; }); setSaid(x.says ?? x.reason ?? null); };
   const lane = (n: string, v: number, us: boolean) => (
     <div className="flex items-center gap-2" role="img" aria-label={`${us ? 'We' : nameOf(n)}: ${Math.round(v * 100)} of 100`}>
-      <span className="relative h-6 min-w-0 flex-1 rounded-full bg-th-hair">
-        <span className={`absolute inset-y-0 left-0 rounded-full transition-all duration-th ${us ? 'bg-th-good' : 'bg-th-war'}`} style={{ width: `calc(${v * 100}% + ${(1 - v) * 24}px)`, opacity: 0.75 }} />
+      <span className="relative h-6 min-w-0 flex-1 bg-th-hair">
+        <span className={`absolute inset-y-0 left-0 transition-all duration-th ${us ? 'bg-th-good' : 'bg-th-war'}`} style={{ width: `calc(${v * 100}% + ${(1 - v) * 24}px)`, opacity: 0.75 }} />
         <span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-all duration-th" style={{ left: `calc(${v * 100}% + ${(0.5 - v) * 28}px)` }}><FlagOf n={n} className="h-4" /></span>
       </span>
       <b className="w-9 text-right text-th-label tabular-nums">{Math.round(v * 100)}%</b>
@@ -32,7 +32,7 @@ function RaceCard({ r }: { r: Race }) {
   );
   const no = whyNotHinder(r), ask = r.offer !== undefined ? null : whyNotShare(r);
   return (
-    <div data-testid="race" className={`rounded-th p-3 ${r.offer !== undefined || (r.cheat && !r.cheat.tried) ? 'border border-th-action' : 'bg-th-header'}`}>
+    <div data-testid="race" className={`p-3 ${r.offer !== undefined || (r.cheat && !r.cheat.tried) ? 'border border-th-action' : 'bg-th-header'}`}>
       <div className="flex gap-3">
         <Leader n={r.rival} mood={l.them > l.us + 0.15 ? 'smug' : l.us > l.them + 0.15 ? 'worried' : 'neutral'} />
         <div className="min-w-0 flex-1 leading-tight"><p className="text-th-label text-th-muted">{RACES[r.kind].label} · {turnsText(left)} left</p><p className="mt-1 text-th-row font-semibold">{raceSays(r)}</p><p className="mt-1 text-th-label">Against {nameOf(r.rival)}</p></div>
@@ -67,7 +67,7 @@ export function Rivals() {
             <span className="min-w-0 flex-1 leading-tight">
               <span className="flex items-center gap-2 text-th-row"><FlagOf n={r.id} className="h-3" /><b className="truncate">{nameOf(r.id)}</b></span>
               <span className="mt-1 block text-th-label">Wants to win {VICTORIES[r.aim].won}</span>
-              <span className="mt-1 block h-1 rounded-full bg-th-hair" role="img" aria-label={`${Math.round(p * 100)} of 100`}><span className={`block h-full rounded-full ${p >= 0.8 ? 'bg-th-war' : 'bg-th-muted'}`} style={{ width: `${p * 100}%` }} /></span>
+              <span className="mt-1 block h-1 bg-th-hair" role="img" aria-label={`${Math.round(p * 100)} of 100`}><span className={`block h-full ${p >= 0.8 ? 'bg-th-war' : 'bg-th-muted'}`} style={{ width: `${p * 100}%` }} /></span>
               {won.length > 0 && <span className="mt-1 block text-th-label text-th-muted">Races: we won {us}, they won {them}</span>}
             </span>
           </button>

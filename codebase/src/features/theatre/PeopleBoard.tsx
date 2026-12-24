@@ -14,10 +14,10 @@ const pct = (v: number) => `${Math.round(v * 100)}%`;
 function CoupPanel({ nation }: { nation: string }) {
   const c = coupView(nation);
   return (
-    <section className="rounded-th border border-th-hair bg-th-header p-2">
+    <section className="border border-th-hair bg-th-header p-2">
       <h3 className="text-th-label font-semibold">Danger of a coup</h3>
       <div className="flex items-center gap-2">
-        <span className="h-3 flex-1 rounded-th border border-th-hair bg-th-panel"><span className="block h-full bg-th-action" style={{ width: pct(c.pressure) }} /></span>
+        <span className="h-3 flex-1 border border-th-hair bg-th-panel"><span className="block h-full bg-th-action" style={{ width: pct(c.pressure) }} /></span>
         <b>{pct(c.pressure)}</b>
       </div>
       <p>{c.plotting ? 'Officers are talking.' : 'The army is quiet.'}{c.progress !== null && ` A plot is ${pct(c.progress)} of the way.`}</p>
@@ -43,7 +43,7 @@ export function PeopleBoard() {
   return (
     <div className="flex flex-col gap-3 text-th-row text-th-ink">
       <label className="flex items-center gap-2">Country
-        <select value={nation} onChange={(e) => setPicked(e.target.value)} className="rounded-th border border-th-hair bg-th-panel px-1 py-1">
+        <select value={nation} onChange={(e) => setPicked(e.target.value)} className="border border-th-hair bg-th-panel px-1 py-1">
           {!all.some((n) => n.id === nation) && <option value={nation}>{nations.get(nation)?.name ?? nation}</option>}
           {all.map((n) => <option key={n.id} value={n.id}>{n.name}</option>)}
         </select>
@@ -53,7 +53,7 @@ export function PeopleBoard() {
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2">
         {personalitiesOf(nation).map((v) => (
           <li key={v.id}>
-            <button onClick={() => open(v.id)} className="flex w-full flex-col items-center rounded-th border border-th-hair bg-th-panel p-1 text-center hover:bg-th-header">
+            <button onClick={() => open(v.id)} className="flex w-full flex-col items-center border border-th-hair bg-th-panel p-1 text-center hover:bg-th-header">
               <CharacterRenderer person={asPersonality(v)} bust expression="neutral" className="h-32 w-28" />
               <b className="line-clamp-1">{v.name}</b>
               <span className="line-clamp-2 min-h-[2lh] text-th-label text-th-muted">{v.role}</span>

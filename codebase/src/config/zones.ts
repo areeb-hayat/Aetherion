@@ -22,7 +22,15 @@ export const zoneCountFor = (km2: number): number => {
 export const ZONE_SHIFT = 16;
 export const zoneProvince = (zid: number): number => Math.floor(zid / ZONE_SHIFT);
 
-export type ZoneTag = 'coast' | 'river' | 'lake' | 'frontier' | 'urban';
+export type ZoneTag = 'coast' | 'river' | 'lake' | 'water' | 'frontier' | 'urban';
+
+/** A lake is made of whole zones (tag 'water', scripts/art/build-lakes.mjs): one at least `share` under water. No land unit stands on it or crosses it;
+ *  only `builds` can be raised there, and `looks` says what they are drawn as on water. */
+export const LAKES = {
+  share: 0.5,
+  builds: ['Oil field', 'Gas works', 'Fishing harbour', 'Wind farm'] as readonly string[],
+  looks: { 'Oil field': 'Offshore rig', 'Gas works': 'Offshore rig', 'Wind farm': 'Offshore wind farm' } as Record<string, string>,
+};
 
 /** Plain kinds that need water on their own zone, beyond what BUILDINGS say (legacy and slot kinds). */
 export const ZONE_WATER: Record<string, 'coast' | 'river' | 'water'> = {

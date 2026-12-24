@@ -33,7 +33,7 @@ export function Questions({ nation }: { nation: string }) {
           {stepOf(d.tpl) ? <p className="mt-1 text-th-row">{d.body}</p> : <details className="text-th-label text-th-muted"><summary className="cursor-pointer font-semibold">Why? {d.raisedBy}, {d.raisedByRole}</summary><p className="mt-1 text-th-row">{d.body}</p></details>}
           <div className="mt-2 grid grid-cols-2 gap-2">
             {d.options.map((o) => (
-              <button key={o.id} title={o.says} className="flex flex-col items-start gap-1 rounded-th bg-th-header p-3 text-left last:odd:col-span-2 hover:ring-2 hover:ring-th-action" onClick={() => { const r = choose(d.id, o.id); setResult(r.ok ? `${stepOf(d.tpl) ? d.title : shortTitle(d.title)}: ${r.result}` : r.reason ?? ''); }}>
+              <button key={o.id} title={o.says} className="flex flex-col items-start gap-1 bg-th-header p-3 text-left last:odd:col-span-2 hover:ring-2 hover:ring-th-action" onClick={() => { const r = choose(d.id, o.id); setResult(r.ok ? `${stepOf(d.tpl) ? d.title : shortTitle(d.title)}: ${r.result}` : r.reason ?? ''); }}>
                 <span className="text-th-row font-semibold">{o.label}</span>
                 {stepOf(d.tpl) && <span className="text-th-label text-th-muted">{o.says}</span>}
                 <span className="flex flex-wrap gap-1">{optionChips(d, o.id).map((c) => <Chip key={c.text} tone={c.tone === 'good' ? 'good' : c.tone === 'bad' ? 'war' : 'neutral'}>{c.text}</Chip>)}</span>

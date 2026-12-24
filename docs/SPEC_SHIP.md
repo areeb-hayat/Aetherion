@@ -10,6 +10,17 @@ Kept: plain words, the war, arms, diplomacy and development rules, seeded luck, 
 
 ---
 
+## 0. The owner's word of 2026-12-24 (wins over the rest of this paper)
+1. **The look:** paper texture and neo-brutalism back, serious signs, light and dark for the whole screen. Replaces "look 3", the dark bars and the coloured painted icons.
+2. **The map:** solid zone colours by ground on our own stepped terrain. No natural terrain picture.
+3. **The screen:** all buttons, the small map and End turn on the left. What a click opens is on the right.
+4. **Goods:** ammunition, explosives, steel, aluminium and electronics are made, not natural. A click on any good lights the provinces that make it; for a natural one, those that could are dimmer; the rest is grey.
+5. **The market:** we post goods at a price. Next turn buyers come, or nobody does. We choose whom to sell to. Nothing of ours is sold by itself any more.
+6. **Three units to a zone, always,** for every kind that stands on land, the starting armies too. No exception in a battle (this replaces 6 in the open and 8 in a city).
+7. **Lakes are zones:** units go round them. Only an oil or gas rig, a fishing harbour or a wind farm can be built there.
+8. **Every unit card says what the unit can do.**
+9. **The name, the logo and the brand** are being chosen in a session of their own.
+
 ## 1. What the owner decided
 
 | Topic | Decision |

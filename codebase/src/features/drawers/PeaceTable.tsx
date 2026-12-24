@@ -26,7 +26,7 @@ export function PeaceTable({ pk, us }: { pk: string; us: string }) {
   const hand = war ? handOf(pk, us) : null;
   if (!war || !hand) return null;
   const { foe } = hand, name = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id, land = (p: number) => useWorldStore.getState().provinces.get(p)?.name ?? '?';
-  if (!open) return <div className="mt-1 flex flex-wrap gap-1"><Button onClick={() => setOpen(true)}>Peace table</Button>{canSettle(pk, us) && <Button onClick={() => { const r = settle(pk); setSaid(r.ok ? 'They agree to stop' : r.reason ?? ''); }}>We have what we came for: offer to stop</Button>}{said && <span className="text-th-label">{said}</span>}</div>;
+  if (!open) return <div className="mb-3 mt-1 flex flex-wrap gap-2"><Button onClick={() => setOpen(true)}>Peace table</Button>{canSettle(pk, us) && <Button onClick={() => { const r = settle(pk); setSaid(r.ok ? 'They agree to stop' : r.reason ?? ''); }}>We have what we came for: offer to stop</Button>}{said && <span className="text-th-label">{said}</span>}</div>;
   const has = (t: TermItem) => items.some((x) => same(x, t));
   const flip = (t: TermItem) => setItems((l) => (l.some((x) => same(x, t)) ? l.filter((x) => !same(x, t)) : [...l.filter((x) => !(t.kind === 'reparations' && x.kind === 'reparations')), t]));
   const heldBy = (owner: string, holder: string) => provincesOf(owner).filter((p) => controllerOf(p) === holder).sort((a, b) => valueOf(b) - valueOf(a)).slice(0, 24);

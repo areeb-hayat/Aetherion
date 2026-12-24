@@ -103,12 +103,13 @@ export class Lines {
   private ends = new Float32Array(0);
   private left = new Uint32Array(0); private right = new Uint32Array(0);
   private dead = false;
+  private ink = new THREE.Vector3();
+  setInk(ink: THREE.Vector3) { this.ink.copy(ink); }
   /** Lines of the front, for the drawings that sit on it (numbers in the file). */
   front: number[] = [];
 
   constructor(private sides: Sides, onChange: () => void) {
-    const colours = { value: sides.colours }, ink = new THREE.Color(LOOK.ink), v = new THREE.Vector3(ink.r, ink.g, ink.b);
-    const c = parseInt(LOOK.ink.slice(1), 16); v.set((c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255);
+    const colours = { value: sides.colours }, v = this.ink;
     const mat = (fragmentShader: string, view: { value: THREE.Vector2 }, more: object = {}) => new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader, uniforms: { uView: view, uHalf: { value: 1 }, uAlpha: { value: 1 }, uInk: { value: v }, uColours: colours, uTime: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...more });
     const soft = { blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false };
     const halfView = { value: this.half };

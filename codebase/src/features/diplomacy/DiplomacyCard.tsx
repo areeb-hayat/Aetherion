@@ -76,9 +76,9 @@ function DealVerbs({ them }: { them: string }) {
   return (
     <div data-testid="deal-verbs" className="mt-2 border-t border-th-hair pt-1">
       <p className="text-th-label">They treat us as: <b>{v.tier.toLowerCase()}</b></p>
-      <div className="flex flex-wrap gap-1 py-1">{v.verbs.map((x) => <span key={x.id} role="img" aria-label={`${x.label}${x.why ? `: ${x.why}` : ''}`} title={`${x.label}${x.why ? `: ${x.why}` : ''}`} className="grid h-9 w-9 place-items-center rounded-th bg-th-header"><Painted name={DEAL_ICON[x.id]} size={24} className={x.ok ? '' : 'opacity-40 grayscale'} /></span>)}</div>
+      <div className="flex flex-wrap gap-1 py-1">{v.verbs.map((x) => <span key={x.id} role="img" aria-label={`${x.label}${x.why ? `: ${x.why}` : ''}`} title={`${x.label}${x.why ? `: ${x.why}` : ''}`} className="grid h-9 w-9 place-items-center bg-th-header"><Painted name={DEAL_ICON[x.id]} size={24} className={x.ok ? '' : 'opacity-40 grayscale'} /></span>)}</div>
       <p className="text-th-label text-th-muted">In grey: what they would not talk about yet.</p>
-      <Button icon="trade" className="mt-1 min-h-9 w-full" onClick={() => { openTrade('OIL', 'deals'); useTrade.setState({ partner: them }); }}>Make a deal</Button>
+      <Button icon="trade" className="mt-1 w-full" onClick={() => { openTrade('OIL', 'deals'); useTrade.setState({ partner: them }); }}>Make a deal</Button>
     </div>
   );
 }
@@ -92,7 +92,7 @@ function Tiles({ list, go }: { list: readonly CountryAct[]; go: (a: CountryAct) 
   return (
     <div className="grid grid-cols-3 gap-2">
       {list.map((a) => (
-        <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-24 flex-col items-center gap-1 rounded-th bg-th-header px-1 py-2 text-center leading-tight transition duration-th hover:brightness-95">
+        <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-24 flex-col items-center gap-1 bg-th-header px-1 py-2 text-center leading-tight transition duration-th hover:brightness-95">
           <Painted name={a.def.icon} size={32} />
           <b className="text-th-label">{a.def.label}</b>
           <span className="mt-auto text-th-label text-th-muted">{price(a)}</span>
@@ -110,10 +110,10 @@ function Acts({ group, list, go }: { group: ActGroup; list: readonly CountryAct[
     <div data-acts={group} className="space-y-2 pt-1">
       {can.length > 0 && <Tiles list={can} go={go} />}
       {war.length > 0 && (
-        <div data-testid="acts-war" className="space-y-2 rounded-th border-2 border-th-war p-2">
+        <div data-testid="acts-war" className="space-y-2 border-2 border-th-war p-2">
           <p className="text-th-label font-semibold text-th-war">War. It asks once more before it begins.</p>
           {war.map((a) => (
-            <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-12 w-full items-center gap-3 rounded-th bg-th-chip-war-bg px-3 py-1 text-left leading-tight text-th-chip-war-text transition duration-th hover:brightness-95">
+            <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-12 w-full items-center gap-3 bg-th-chip-war-bg px-3 py-1 text-left leading-tight text-th-chip-war-text transition duration-th hover:brightness-95">
               <Painted name={a.def.icon} size={32} /><b className="flex-1 text-th-row">{a.def.label}</b><span className="text-th-label">{price(a)}</span>
             </button>
           ))}
@@ -124,7 +124,7 @@ function Acts({ group, list, go }: { group: ActGroup; list: readonly CountryAct[
           <p className="text-th-label text-th-muted">Not now. Click one to see why.</p>
           <div className="flex flex-wrap gap-1 pt-1">
             {cannot.map((a) => (
-              <button key={a.def.id} data-act={a.def.id} aria-label={`${a.def.label}: ${whyNot(a)}`} title={`${a.def.label}: ${whyNot(a)}`} aria-pressed={asked === a.def.id} onClick={() => setAsked(asked === a.def.id ? null : a.def.id)} className={`grid h-9 w-9 place-items-center rounded-th border hover:bg-th-header ${asked === a.def.id ? 'border-th-ink bg-th-header' : 'border-th-hair'}`}>
+              <button key={a.def.id} data-act={a.def.id} aria-label={`${a.def.label}: ${whyNot(a)}`} title={`${a.def.label}: ${whyNot(a)}`} aria-pressed={asked === a.def.id} onClick={() => setAsked(asked === a.def.id ? null : a.def.id)} className={`grid h-9 w-9 place-items-center border hover:bg-th-header ${asked === a.def.id ? 'border-th-ink bg-th-header' : 'border-th-hair'}`}>
                 <Painted name={a.def.icon} size={24} className="opacity-50 grayscale" />
               </button>
             ))}
@@ -177,8 +177,8 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
       {dep && <p className="text-th-label text-th-muted">{nations.get(targetNationId)?.name}: {dep}. Its foreign affairs are run from {themNation.name}.</p>}
       <View label="They see us as" value={store.opinionOf(them, actor)} />
       <View label="We see them as" value={store.opinionOf(actor, them)} />
-      {facts.length > 0 && <p className="flex flex-wrap gap-1 py-1">{facts.map((f) => <span key={f.says} className="inline-flex items-center gap-1 rounded-th-chip bg-th-header px-2 py-1 text-th-label font-semibold"><Painted name={f.icon} size={20} />{f.says}</span>)}</p>}
-      {atWar && <Button kind="primary" className="my-1 min-h-10 w-full" onClick={() => openTopic('army.war')}>Ceasefire and peace</Button>}
+      {facts.length > 0 && <p className="flex flex-wrap gap-1 py-1">{facts.map((f) => <span key={f.says} className="inline-flex items-center gap-1 bg-th-header px-2 py-1 text-th-label font-semibold"><Painted name={f.icon} size={20} />{f.says}</span>)}</p>}
+      {atWar && <Button kind="primary" className="my-1 w-full" onClick={() => openTopic('army.war')}>Ceasefire and peace</Button>}
       <div className="grid grid-cols-2 gap-2 py-1">{who('Close to', world.friends)}{who('At odds with', world.rivals)}</div>
       {msg && <p role="status" className="py-1 text-th-label font-semibold text-th-war">{msg}</p>}
       {closed ? <p className="bg-th-header p-2 text-th-label">{nations.get(sovereignOf(playerNation))?.name ?? 'Another country'} runs our foreign affairs. Win independence to run them ourselves.</p> : (<>

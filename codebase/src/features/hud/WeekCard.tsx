@@ -33,15 +33,15 @@ export function WeekCard() {
     <AnimatePresence>
       {sheet && !running && (
         <motion.section key={sheet.turn} data-hud data-testid="week-card" aria-label={`Turn ${sheet.turn}`} initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 12, opacity: 0 }} transition={{ duration: M.duration.base, ease: M.ease.out }}
-          className="on-paper pointer-events-auto w-[400px] rounded-card bg-th-panel text-th-ink shadow-th-card">
+          className="pointer-events-auto w-[400px] border-th border-th-line bg-th-panel text-th-ink shadow-th-card">
           <header className="flex min-h-12 items-center gap-2 border-b border-th-hair px-4"><h2 className="min-w-0 flex-1 font-title text-th-title">The week</h2><span className="text-th-row text-th-muted">{sheet.date}</span>
-            <button data-noorder aria-label="Close" title="Close (Esc)" onClick={closeWeek} className="-mr-2 grid h-8 w-8 place-items-center rounded-th bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button></header>
+            <button data-noorder aria-label="Close" title="Close (Esc)" onClick={closeWeek} className="-mr-2 grid h-8 w-8 place-items-center bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button></header>
           <ul className="p-2">
             {sheet.lines.map((l, i) => (
-              <li key={i}><button data-noorder data-testid="week-line" onClick={() => go(l)} className="flex min-h-11 w-full items-center gap-3 rounded-th bg-transparent px-2 py-1 text-left hover:bg-th-header">
+              <li key={i}><button data-noorder data-testid="week-line" onClick={() => go(l)} className="flex min-h-11 w-full items-center gap-3 bg-transparent px-2 py-1 text-left hover:bg-th-header">
                 <Painted name={l.icon} size={32} /><span className="line-clamp-2 min-w-0 flex-1 text-th-row leading-tight">{l.says}</span>
                 {l.value && <b className={`shrink-0 text-right text-th-row ${TONE[l.tone]}`}>{l.value}</b>}
-                {l.ask && <span className="shrink-0 rounded-th bg-th-action px-3 py-1 text-th-row font-semibold text-th-onAction">{l.ask}</span>}
+                {l.ask && <span className="btn btn-primary shrink-0 bg-th-action text-th-row text-th-onAction">{l.ask}</span>}
               </button></li>
             ))}
           </ul>

@@ -16,7 +16,7 @@ export function Bar({
   const w = Math.max(0, Math.min(1, value)) * 100;
   return (
     <div
-      className={`w-full overflow-hidden rounded-th-chip border border-th-hair ${className}`}
+      className={`w-full overflow-hidden border border-th-hair ${className}`}
       style={{ height, backgroundColor: track }}
     >
       <div className="h-full transition-[width] duration-th ease-out" style={{ width: `${w}%`, backgroundColor: color }} />

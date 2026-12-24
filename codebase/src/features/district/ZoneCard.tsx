@@ -1,4 +1,5 @@
 /** The zone picked on the map: what stands there and what can be done with it. */
+import { ZONE_CAP } from '@/config/combatDictionary';
 import { depositOn, worksFor } from '@/store/deposits';
 import { RawIcon } from '@/features/paper/RawIcon';
 import { resourceById } from '@/config/resources';
@@ -12,7 +13,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { realDays } from '@/sim/stockChannel';
-import { zonesOf } from '@/sim/zones';
+import { isLake, zonesOf } from '@/sim/zones';
 import { unitName } from '@/sim/units';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { money } from '@/lib/format';
@@ -33,10 +34,11 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
   const seen = foreign ? new Set(useUnitMarkerStore.getState().markers.flatMap((m) => m.unitIds)) : null;
   const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.zone === zone && u.strength > 0 && (!seen || seen.has(u.id)));
   const deposit = depositOn(pid, zone);
-  const tags = [TERRAIN_NAMES[z.t]?.toLowerCase(), z.g.includes('urban') && 'city', z.g.includes('coast') && 'coast', z.g.includes('river') && 'river'].filter(Boolean).join(', ');
+  const lake = isLake(z), tags = lake ? 'lake' : [TERRAIN_NAMES[z.t]?.toLowerCase(), z.g.includes('urban') && 'city', z.g.includes('coast') && 'coast', z.g.includes('river') && 'river', z.g.includes('lake') && 'by a lake'].filter(Boolean).join(', ');
   return (
-    <div className="mb-2 rounded-th border-b border-th-hair py-3">
+    <div className="mb-2 border-b border-th-hair py-3">
       <div className="text-th-row"><b>Zone {n + 1}</b> <span className="text-th-muted">{tags}</span></div>
+      {lake && <p className="mt-1 text-th-label text-th-muted">Open water. Units go round it. A rig, a fishing harbour or a wind farm can stand here.</p>}
       {deposit && (
         <p className="mt-1 flex items-center gap-2 text-th-row">
           <RawIcon res={deposit.res} /> <b>{resourceById.get(deposit.res)?.name}</b>
@@ -65,6 +67,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
           })()}
         </div>
       ))}
+      {!foreign && units.length > 0 && <p data-testid="zone-room" className="mt-2 text-th-label text-th-muted">{units.length} of {ZONE_CAP} places taken by units</p>}
       {units.map((u) => (foreign && u.nation !== playerActor()
         ? <p key={u.id} className="mt-1 text-th-row text-th-war">{unitName(u)}</p>
         : <Button key={u.id} className="mt-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>

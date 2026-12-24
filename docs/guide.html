@@ -2,16 +2,16 @@
 <html lang="en"><head><meta charset="utf-8"><title>Aetherion: the guide</title>
 <style>
 @page{size:A4;margin:10mm}
-*{box-sizing:border-box}body{margin:0;background:#141d24;color:#2b2a26;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
-main{max-width:920px;margin:32px auto;background:#f6efdc;border-radius:12px;overflow:hidden}
-header{display:flex;align-items:baseline;gap:16px;background:#1d2831;color:#f6efdc;padding:24px 32px}
-h1{margin:0;font-size:34px;letter-spacing:.02em}header span{color:#b9c0c4}header .v{margin-left:auto}
-img{display:block;width:100%}
+*{box-sizing:border-box}body{margin:0;background:#ece4d2;color:#2b2622;font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:920px;margin:32px auto;background:#f6f0e1;border:2px solid #2b2622;box-shadow:4px 4px 0 #2b2622}
+header{display:flex;align-items:baseline;gap:16px;background:#d9a23b;border-bottom:2px solid #2b2622;padding:24px 32px}
+h1{margin:0;font-size:34px;letter-spacing:.02em}header span{color:#2b2622}header .v{margin-left:auto}
+img{display:block;width:100%;border-bottom:2px solid #2b2622}
 .in{display:grid;grid-template-columns:1fr 1fr;gap:0 32px;padding:8px 32px 28px}
-h2{font-size:18px;margin:20px 0 4px;border-bottom:1px solid #d8cca9;padding-bottom:4px}
+h2{font-size:18px;margin:20px 0 4px;border-bottom:1px solid #d3c8ae;padding-bottom:4px}
 ul,ol{margin:0;padding-left:20px}li{margin:4px 0}p{margin:4px 0}b{font-weight:650}
 @media(max-width:760px){.in{grid-template-columns:1fr}}
-@media print{body{background:#fff;font-size:11.5px}main{margin:0;max-width:none;border-radius:0}img{height:52mm;object-fit:cover}h2{margin-top:10px;font-size:14px}.in{padding-bottom:8px}header{padding:12px 32px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{body{background:#fff;font-size:11.5px}main{margin:0;max-width:none;border:0;box-shadow:none}img{height:52mm;object-fit:cover}h2{margin-top:10px;font-size:14px}.in{padding-bottom:8px}header{padding:12px 32px;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body><main>
 <header><h1>Aetherion</h1><span>One real country. The whole world.</span><span class="v">Version {{VERSION}}</span></header>
 <img src="{{PICTURE}}" alt="The map of the game over Egypt, with the card for oil open">
@@ -37,9 +37,9 @@ ul,ol{margin:0;padding-left:20px}li{margin:4px 0}p{margin:4px 0}b{font-weight:65
 <li>One turn is <b>one week</b>. Nothing happens until you end it.</li>
 <li>Click a thing on the map: its card shows what you can do, what it costs and how long it takes.</li>
 <li><b>Click any figure at the top</b> to see where it comes from and where more could be made.</li>
-<li>The four round buttons on the left: the map, building, war, the world.</li>
-<li>What waits for your answer stands on the right.</li>
-<li>Any order can be taken back until you end the turn: the bent arrow at the top.</li>
+<li>The block at the bottom left holds every button: search, the four views (map, building, war, the world), the small map and <b>End turn</b>.</li>
+<li>What you click opens on the right, and what waits for your answer stands there too.</li>
+<li>Any order can be taken back until you end the turn: the bent arrow in the same block.</li>
 </ul>
 </section>
 <section>
@@ -57,6 +57,7 @@ ul,ol{margin:0;padding-left:20px}li{margin:4px 0}p{margin:4px 0}b{font-weight:65
 <ul>
 <li>Keys: <b>Enter</b> ends the turn, <b>1</b> to <b>4</b> change the view, <b>Space</b> follows the advisor, <b>Tab</b> goes to what needs you, <b>Esc</b> goes back.</li>
 <li>Drag to move the map, turn the wheel to come closer.</li>
+<li><b>To sell goods</b>, post them on the market at your price. Next turn you see who wants them, and you choose the buyer.</li>
 <li>A war you can win still costs people, money and trust. Look at the odds before you attack.</li>
 </ul>
 

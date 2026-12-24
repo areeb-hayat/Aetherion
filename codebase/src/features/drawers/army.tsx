@@ -71,8 +71,8 @@ export function ForceBar({ label, value, of, tint, icon }: { icon: PaintedName; 
           {Math.round(value).toLocaleString('en-US')}
         </span>
       </div>
-      <div className="mt-1 h-[3px] rounded-full bg-th-header">
-        <div className="h-full rounded-full" style={{ width: `${share * 100}%`, background: tint }} />
+      <div className="mt-1 h-[3px] bg-th-header">
+        <div className="h-full" style={{ width: `${share * 100}%`, background: tint }} />
       </div>
     </div>
   );
@@ -278,7 +278,7 @@ function Release({ foe }: { foe: string }) {
   const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
 
   return (
-    <div className="mt-2 rounded-th-chip border border-th-war bg-th-chip-war-bg px-2 py-2">
+    <div className="mt-2 border border-th-war bg-th-chip-war-bg px-2 py-2">
       <p className="mb-1 text-th-row font-semibold">Nuclear weapons against {name}</p>
       <div className="flex flex-wrap items-center gap-2">
         {(['TACTICAL', 'STRATEGIC'] as const).map((kind) => {
@@ -352,7 +352,7 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
           <div key={`${w.attacker}|${w.defender}`} className="py-2">
             <p className="mb-2 text-th-row text-th-muted">{attacking ? `We attacked ${name}` : `${name} attacked us`}, {turnWord((useSimStore.getState().gameHours - w.since) / 24)} ago</p>
             <Tug score={ours} leftLeft={1 - mineTired} rightLeft={1 - theirsTired} colors={colorsOf(playerNation, foe)}
-              left={<Flag iso2={useWorldStore.getState().nations.get(playerNation)?.flag ?? null} className="h-5 rounded-th-chip" />} right={<span className="flex items-center gap-2 text-th-row font-semibold">{name}<Flag iso2={useWorldStore.getState().nations.get(foe)?.flag ?? null} className="h-5 rounded-th-chip" /></span>} />
+              left={<Flag iso2={useWorldStore.getState().nations.get(playerNation)?.flag ?? null} className="h-5" />} right={<span className="flex items-center gap-2 text-th-row font-semibold">{name}<Flag iso2={useWorldStore.getState().nations.get(foe)?.flag ?? null} className="h-5" /></span>} />
             <p className="mt-1 text-center text-th-label text-th-muted">The columns show the will to fight on.</p>
             {/* Who else is in it. A war with a coalition in it is a different
                 war, and the front bar alone cannot say so. */}
@@ -477,7 +477,7 @@ export function Procurement() {
       <p className="mb-2 text-th-row text-th-muted">Not pieces, but a lasting contract: another country equips part of our forces and keeps them in spare parts.</p>
       <div className="grid grid-cols-3 gap-2">
         {ARMS_ORDER.map((c) => (
-          <button key={c} aria-pressed={c === category} title={ARMS_CATEGORIES[c].examples} onClick={() => setCategory(c)} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-th px-1 py-2 text-center text-th-label leading-tight ${c === category ? 'bg-th-hair font-semibold ring-2 ring-th-action' : 'bg-th-header hover:brightness-95'}`}>
+          <button key={c} aria-pressed={c === category} title={ARMS_CATEGORIES[c].examples} onClick={() => setCategory(c)} className={`flex min-h-16 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-th-label leading-tight ${c === category ? 'bg-th-hair font-semibold ring-2 ring-th-action' : 'bg-th-header hover:brightness-95'}`}>
             <Painted name={BRANCH_ICON[c]} size={32} />{ARMS_CATEGORIES[c].label}
           </button>
         ))}
@@ -491,8 +491,8 @@ export function Procurement() {
           <button
             key={v}
             onClick={() => setSize(v)}
-            className={`rounded-th-chip border px-2 py-1 text-th-micro ${
-              v === size ? 'border-th-action bg-th-action text-th-onAction' : 'border-th-hair text-th-muted hover:text-th-ink'
+            className={`btn text-th-row ${
+              v === size ? 'border-th-action bg-th-action text-th-onAction' : 'bg-th-header text-th-ink hover:bg-th-panel'
             }`}
           >
             {money(v)}
@@ -566,7 +566,7 @@ export function Procurement() {
                       <button
                         key={lv}
                         onClick={() => arms.pullLever(l.buyer, lv, !on)}
-                        aria-pressed={on} className={`flex min-h-9 items-center gap-1 rounded-th border px-2 py-1 text-th-label ${on ? 'border-th-war text-th-war' : 'border-th-hair hover:bg-th-header'}`}
+                        aria-pressed={on} className={`flex min-h-9 items-center gap-1 border px-2 py-1 text-th-label ${on ? 'border-th-war text-th-war' : 'border-th-hair hover:bg-th-header'}`}
                       >
                         <Painted name={LEVER_ICON[lv]} size={20} />{LEVER_LABEL[lv]}
                       </button>
@@ -602,13 +602,13 @@ export function OrderOfBattle() {
         ); })}
       </div>}
       <div className="mb-1 grid grid-cols-3 gap-1">
-        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`flex min-h-10 items-center justify-center gap-2 rounded-th border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}><Painted name={DOMAIN_ICON[d]} size={24} />{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
+        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`flex min-h-10 items-center justify-center gap-2 border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}><Painted name={DOMAIN_ICON[d]} size={24} />{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
       </div>
       {!shown.length && <p className="text-th-row text-th-muted">None of this kind.</p>}
       {[...new Set(shown.map((u) => u.type))].map((type) => { const of = shown.filter((u) => u.type === type); return (
         <div key={type}>
           <button aria-expanded={open === type} onClick={() => setOpen(open === type ? null : type)} className={row}>
-            <span className="w-10 shrink-0"><UnitIcon glyph={UNIT_TYPES[type].icon} size={18} /></span><span className="min-w-0 flex-1 truncate font-semibold">{UNIT_TYPES[type].label}</span><span className="tabular-nums">{of.length}</span>
+            <span className="w-10 shrink-0"><UnitIcon glyph={UNIT_TYPES[type].icon} size={22} /></span><span className="min-w-0 flex-1 truncate font-semibold">{UNIT_TYPES[type].label}</span><span className="tabular-nums">{of.length}</span>
           </button>
           {open === type && of.map((u) => (
             <button key={u.id} title="Show it on the map and give orders" onClick={() => showUnit(u.id)} className="flex min-h-10 w-full flex-col justify-center border-b border-th-hair pl-6 text-left leading-tight hover:bg-th-header">

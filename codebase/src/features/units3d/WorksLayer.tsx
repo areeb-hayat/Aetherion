@@ -26,7 +26,8 @@ import { create } from 'zustand';
 import { developmentsAt, freeZone, useBuildingStore, type DevelopmentView } from '@/store/buildings';
 import { useUnitStore } from '@/store/unitStore';
 import { useSessionStore } from '@/store/sessionStore';
-import { ringsOfZone, zoneById, zonesOf, type Zone } from '@/sim/zones';
+import { ringsOfZone, zoneById, zonesOf, type Zone, isLake } from '@/sim/zones';
+import { LAKES } from '@/config/zones';
 import { zonePath } from './zonePaths';
 import { resourceById, resourceColor } from '@/config/resources';
 import { z } from '@/config/tokens';
@@ -106,10 +107,11 @@ function sitesOf(p: Province): Site[] {
   const add = (kind: string, zone: Zone | null) => {
     const name = kind.split('|')[0];
     // without a zone file the province is one place and the ground is the province's
-    const free = zone ?? (zonesOf(p.id).length ? zonesOf(p.id).filter((z) => !taken.has(z.id)).find((z) => allowed(name, z.t)) ?? null : null);
+    const free = zone ?? (zonesOf(p.id).length ? zonesOf(p.id).filter((z) => !taken.has(z.id)).find((z) => (isLake(z) ? LAKES.builds.includes(name) : allowed(name, z.t))) ?? null : null);
     if (!drawable(name) || (zonesOf(p.id).length ? !free : !allowed(name, terrain))) return;
     if (free) taken.add(free.id);
-    out.push({ kind, zone: free });
+    const look = free && isLake(free) ? LAKES.looks[name] : undefined; // a rig stands on the water, not a field
+    out.push({ kind: look && drawable(look) ? kind.replace(name, look) : kind, zone: free });
   };
   const devs = developmentsAt(p.id);
   for (const d of devs) if (d.zone !== null) taken.add(d.zone);
@@ -149,7 +151,7 @@ const TINT: Record<string, string> = {
   FOREST: '#5f8a4a', TAIGA: '#5f8a4a', RAINFOREST: '#3f7a4a', MANGROVE: '#4a8a6a', GRASSLAND: '#9bb85a', STEPPE: '#b9b36a', SAVANNA: '#c4b25a',
   DESERT: '#e0c27a', MOUNTAINS: '#8f8a84', ALPINE: '#b8c4cc', HIGHLANDS: '#9c9a78', HILLS: '#a39b6a', TUNDRA: '#b8c0b0', POLAR: '#e6eef2', WETLAND: '#6fa08e', SWAMP: '#5f8a7a',
 };
-const tintOf = (zn: Zone) => (zn.g.includes('urban') ? '#b8aea0' : TINT[zn.t]);
+const tintOf = (zn: Zone) => (isLake(zn) ? undefined : zn.g.includes('urban') ? '#b8aea0' : TINT[zn.t]);
 /** The zones drawn right now, in screen pixels: what a click can land on. */
 export const zonesOnScreen: ZoneHit[] = [];
 /** Hovering a shield site lights the provinces inside its radius (the rest of the map goes grey, as when a unit is picked). */
@@ -364,7 +366,7 @@ export function WorksLayer() {
           // every arm stands somewhere, so every arm can be clicked: aircraft at their air base, ships in their yard or at sea
           const dom = domainOfType(u.type);
           if (u.carrier || u.type.endsWith('SAT') || u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || useStanding.getState().hopping.includes(u.id)) continue;
-          const home = dom === 'land' ? u.zone ?? null : baseZones(u.location).find((b) => b.kind === (dom === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'))?.zone ?? null;
+          const home = dom === 'land' ? u.zone ?? null : (dom === 'naval' ? undefined : u.zone) ?? baseZones(u.location).find((b) => b.kind === (dom === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'))?.zone ?? null;
           const k = `${u.location}-${home ?? ''}-${m.side}${dom === 'land' ? '' : `-${dom}`}`;
           (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: home, side: m.side }).get(k)!).units.push(u);
         }
@@ -475,7 +477,7 @@ export function WorksLayer() {
         <g strokeLinejoin="miter" fill="none">
           <pattern id="shut" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="2" height="7" fill="#231d18" opacity="0.45" /></pattern>
           {pick && shapes.map((s) => reasons?.[s.id] && <path key={s.id} d={s.d} fill="url(#shut)" />)}
-          {picked && <path d={picked} fill="#f2b705" fillOpacity={0.5} stroke="#231d18" strokeWidth={3.5} />}
+          {picked && <path d={picked} fill="#d9a23b" fillOpacity={0.5} stroke="#231d18" strokeWidth={3.5} />}
           {hovered && <path d={hovered} fill="#fff6dc" fillOpacity={0.45} stroke="#231d18" strokeWidth={2.5} strokeDasharray="6 4" />}
           <path d={edges} stroke="#231d18" strokeWidth={1.1} />
         </g>
@@ -483,8 +485,8 @@ export function WorksLayer() {
       {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={w.c} fillOpacity={0.3 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
       {view.zones && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
-      {shieldCover && zonesOnScreen.filter((h) => shieldCover.has(h.pid)).map((h) => <path key={`s${h.id}`} data-testid="shield-cover" d={pathOf(h)} fill="#f2b705" fillOpacity={0.3} stroke="#231d18" strokeOpacity={0.45} strokeWidth={1} />)}
-      {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f2b705" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
+      {shieldCover && zonesOnScreen.filter((h) => shieldCover.has(h.pid)).map((h) => <path key={`s${h.id}`} data-testid="shield-cover" d={pathOf(h)} fill="#d9a23b" fillOpacity={0.3} stroke="#231d18" strokeOpacity={0.45} strokeWidth={1} />)}
+      {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f6f0e1" fillOpacity={0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />
       {/* a road, rail or canal being laid shows now, dashed, and fills in as the days pass (it used to appear only when finished) */}
@@ -513,9 +515,9 @@ export function WorksLayer() {
           return (
             <g key={s.key} transform={`translate(${s.x} ${s.y}) scale(${s.s})`} data-testid="raw">
               <rect x={-11} y={-11} width={26} height={26} fill={PAPER_INK} opacity={0.2} />
-              <rect x={-13} y={-13} width={26} height={26} fill={theme.paper.panel} stroke={PAPER_INK} strokeWidth={1.5} />
-              <g transform="translate(-10 -10) scale(0.84)"><RawArt res={res} /></g>
-              {s.s > 1 && <text y={25} textAnchor="middle" fontSize={9} fontWeight={700} fill={PAPER_INK} stroke={theme.paper.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(res)?.name}</text>}
+              <rect x={-13} y={-13} width={26} height={26} fill={theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />
+              <g transform="translate(-10 -10) scale(0.84)" color={PAPER_INK}><RawArt res={res} /></g>
+              {s.s > 1 && <text y={25} textAnchor="middle" fontSize={9} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(res)?.name}</text>}
             </g>
           );
         }
@@ -539,12 +541,12 @@ export function WorksLayer() {
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={() => { if (side === 'own') clickUnit(ids); }}>
-            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} detail side={side as Side} strip={useWorldStore.getState().nations.get(useUnitStore.getState().units.find((u) => u.id === ids[0])?.nation ?? '')?.color} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
+            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} side={side as Side} strip={useWorldStore.getState().nations.get(useUnitStore.getState().units.find((u) => u.id === ids[0])?.nation ?? '')?.color} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
               <g transform={`translate(${-(28 * k + 10)} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>
                 <rect x={-6} y={-6} width={18} height={18} fill={PAPER_INK} opacity={0.2} />
-                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? theme.paper.action : theme.paper.panel} stroke={PAPER_INK} strokeWidth={1.5} />
+                <rect x={-9} y={-9} width={18} height={18} fill={peek.current.has(s.key) ? theme.day.action : theme.day.panel} stroke={PAPER_INK} strokeWidth={1.5} />
                 <path d="M-5 5V-1L0 -6L5 -1V5Z" fill={PAPER_INK} />
               </g>
             )}
@@ -565,9 +567,9 @@ export function WorksLayer() {
               const d = depositOn(outline!, m.id);
               return d && (
                 <g transform="translate(0 -23)">
-                  <rect x={-13} y={-13} width={26} height={26} fill={theme.paper.action} stroke={PAPER_INK} strokeWidth={1.5} />
+                  <rect x={-13} y={-13} width={26} height={26} fill={theme.day.action} stroke={PAPER_INK} strokeWidth={1.5} />
                   <g transform="translate(-10 -10) scale(0.84)"><RawArt res={d.res} /></g>
-                  <text y={-17} textAnchor="middle" fontSize={10} fontWeight={700} fill={PAPER_INK} stroke={theme.paper.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(d.res)?.name}</text>
+                  <text y={-17} textAnchor="middle" fontSize={10} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(d.res)?.name}</text>
                 </g>
               );
             })()}

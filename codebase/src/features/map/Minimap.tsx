@@ -14,7 +14,10 @@ import { mapControl, onMapFrame } from '@/map/mapControl';
 import { equalEarth } from '@/map/data/sphere';
 import { placeAt } from '@/map/nearby';
 import { GLOBE } from '@/config/gameConfig';
-import { LOOK } from '@/config/mapLook';
+import { MAP_LIGHT } from '@/config/mapLook';
+import { theme } from '@/config/tokens';
+import { useSettingsStore } from '@/store/settingsStore';
+import { landPaint } from '@/lib/color';
 
 const W = 288, PAD = 4, RES = 2, CHUNK = 2500;
 const SHEET = 10; // the whole world is painted once at this many pixels a minimap unit, and cut from for each zoom
@@ -22,10 +25,12 @@ const MAX_ZOOM = 10;
 
 interface Crop { x: number; y: number; zoom: number }
 interface Name { name: string; x: number; y: number; size: number }
-const SEA = LOOK.sea.mid, INK = '#141d24', ENEMY = '#d4513c', GOLD = '#d9a441';
+const ENEMY = '#b5402f';
+/** What it is drawn with, by day and by night. */
+const inks = () => { const l = useSettingsStore.getState().light, M = MAP_LIGHT[l]; return { SEA: M.sea, INK: M.ink, PAPER: M.nameEdge, WORD: M.name, GOLD: M.picked, frame: theme[l].ink, fill: M.fill }; };
 
 export function Minimap() {
-  const on = useNav((s) => s.minimap);
+  const on = useNav((s) => s.minimap), light = useSettingsStore((s) => s.light);
   const day = useSimStore((s) => Math.floor(s.gameHours / 24));
   const running = useTurns((s) => s.running);
   const loaded = useWorldStore((s) => s.provinces.size);
@@ -76,9 +81,9 @@ export function Minimap() {
       else if (cache.size < provs.length / 2) timer = window.setTimeout(() => cut(0), 500);
       else paint();
     };
-    const colourOf = (p: (typeof provs)[number], me: string) => (mapEnemies(controllerOf(p.id), me) ? ENEMY : p.color || '#ccc');
+    const colourOf = (p: (typeof provs)[number], me: string) => (mapEnemies(controllerOf(p.id), me) ? ENEMY : landPaint(p.color || '#cccccc', inks().fill));
     const paint = () => {
-      const me = playerActor() ?? '', cache = shapes.current;
+      const me = playerActor() ?? '', cache = shapes.current, { SEA, INK } = inks();
       g.setTransform(SHEET, 0, 0, SHEET, 0, 0);
       g.fillStyle = SEA; g.fillRect(0, 0, W, h);
       g.lineJoin = 'round';
@@ -136,7 +141,7 @@ export function Minimap() {
     };
     cut(0);
     return () => { window.clearTimeout(timer); refresh.current = () => {}; };
-  }, [on, loaded]);
+  }, [on, loaded, light]);
 
   // the sheet keeps up with the world once a turn is over, never while it runs
   useEffect(() => { if (on && !running) refresh.current(); }, [on, running, day]);
@@ -153,7 +158,7 @@ export function Minimap() {
       if (!force && sig === last) return;
       last = sig;
       const g = c.getContext('2d'); if (!g) return;
-      const b = box.current;
+      const b = box.current, { INK, GOLD, PAPER, WORD } = inks();
       const lng = ((((v.lng + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
       const at = (a: number, t: number): [number, number] => { const [x, y] = equalEarth(a, Math.max(-1.45, Math.min(1.45, t))); return [PAD + (x - b.x0) * b.k, b.h - PAD - (y - b.y0) * b.k]; };
       const tall = alt * Math.tan((GLOBE.fov * Math.PI) / 360);
@@ -175,7 +180,7 @@ export function Minimap() {
       const inset = win.zoom > 1.5, iw = 58, ih = (iw * b.h) / W;
       if (inset) {
         // the countries round us, by name
-        g.font = '600 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5; g.strokeStyle = INK; g.fillStyle = '#f2ead8';
+        g.font = '700 12px Inter, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 2.5; g.strokeStyle = PAPER; g.fillStyle = WORD;
         const used: [number, number, number, number][] = [[0, 0, iw + 2, ih + 2]];
         for (const n of names.current) {
           if (used.length > 10) break;
@@ -216,7 +221,7 @@ export function Minimap() {
     mapControl.focus(b.x0 + (x - PAD) / b.k, b.y0 + (b.h - PAD - y) / b.k, 'keep');
   };
   return (
-    <div data-hud data-testid="minimap" title="Small map (M): click or drag to look there" className="on-bar pointer-events-auto relative overflow-hidden rounded-card bg-th-panel text-th-ink shadow-th-card">
+    <div data-testid="minimap" title="$1" className="relative overflow-hidden bg-th-panel">
       <div className="relative cursor-pointer touch-none"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current = true; go(e); }}
         onPointerUp={() => { held.current = false; redraw.current(); }}
@@ -224,10 +229,10 @@ export function Minimap() {
         onPointerMove={(e) => { if (e.buttons & 1) go(e); }}>
         <canvas ref={cv} width={W * RES} height={149 * RES} className="block" style={{ width: W }} />
         <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden">
-          <g ref={eye} fill="none"><path stroke={INK} strokeWidth={3.5} /><path stroke="#fff" strokeWidth={1.2} /></g>
+          <g ref={eye} fill="none"><path stroke="var(--th-panel)" strokeWidth={4} /><path stroke="var(--th-ink)" strokeWidth={2} /></g>
         </svg>
       </div>
-      <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate rounded-tr-th bg-th-panel px-2 py-1 text-th-micro" data-testid="minimap-where">{where}</p>
+      <p className="pointer-events-none absolute bottom-0 left-0 max-w-full truncate border-r-th border-t-th border-th-line bg-th-panel px-2 py-1 text-th-micro font-semibold" data-testid="minimap-where">{where}</p>
     </div>
   );
 }

@@ -102,7 +102,7 @@ export class PaperRivers {
   }
 
   private async load(onChange: () => void) {
-    const res = await fetch('/data/map/rivers_zone.bin');
+    const res = await fetch('/data/map/rivers_dry.bin');
     const data = new Float32Array(await res.arrayBuffer());
     if (this.dead) return;
     const R = LOOK.river;

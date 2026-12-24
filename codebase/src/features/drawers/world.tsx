@@ -88,11 +88,11 @@ export function Relations() {
   return (
     <>
       {view.delegated && (
-        <p className="mb-2 rounded-th-chip bg-th-header px-2 py-2 text-th-micro leading-snug text-th-muted">
+        <p className="mb-2 bg-th-header px-2 py-2 text-th-micro leading-snug text-th-muted">
           Our foreign affairs are run by {nations.get(view.actor)?.name ?? view.actor} . These are its relations, and ours by law.
         </p>
       )}
-      <FlagRing me={<Flag iso2={nations.get(view.actor)?.flag ?? null} className="h-8 rounded-th-chip" />} flags={view.ring.map((r) => ({ id: r.id, name: nations.get(r.id)?.name ?? '', opinion: r.v, says: stance(r.v).label.toLowerCase(), flag: <Flag iso2={nations.get(r.id)?.flag ?? null} className="h-4 rounded-th-chip" /> }))} onPick={showNation} />
+      <FlagRing me={<Flag iso2={nations.get(view.actor)?.flag ?? null} className="h-8" />} flags={view.ring.map((r) => ({ id: r.id, name: nations.get(r.id)?.name ?? '', opinion: r.v, says: stance(r.v).label.toLowerCase(), flag: <Flag iso2={nations.get(r.id)?.flag ?? null} className="h-4" /> }))} onPick={showNation} />
 
       {view.wars.length > 0 && (
         <>

@@ -413,7 +413,7 @@ import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as 
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP } from '@/sim/stockpiles';
-import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, cancelListing, marketView, listingsFor, deals as dealsMK, buy as buyMK, setListing, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
+import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, marketView, listingsFor, deals as dealsMK, buy as buyMK, post as postMK, posts as postsMK, sellTo as sellToMK, reprice as repriceMK, withdraw as withdrawMK, canPost as canPostMK, askOf as askOfMK, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
 import { quoteDeal, sendDeal, itemsOf } from '@/store/dealDesk';
 import { moveTrust as moveTrustMK } from '@/store/bonds';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
@@ -3935,7 +3935,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const worldKm2 = land.reduce((t, p) => t + p.data.area * 6371 * 6371, 0), zoneKm2 = [...allZonesFn()].reduce((t, z) => t + z.a, 0);
     ok(Math.abs(zoneKm2 - worldKm2) / worldKm2 < 0.12, `zone areas add up to the world's land (${(zoneKm2 / 1e6).toFixed(1)}M vs ${(worldKm2 / 1e6).toFixed(1)}M km2)`);
     const all = [...allZonesFn()];
-    every(all, 'every zone has a centre, a radius, a real terrain and valid tags', (z) => z.r > 0 && Number.isFinite(z.c[0]) && (TERRAINS_ART as readonly string[]).includes(z.t) && z.g.every((g) => ['coast', 'river', 'lake', 'frontier', 'urban'].includes(g)), (z) => String(z.id));
+    every(all, 'every zone has a centre, a radius, a real terrain and valid tags', (z) => z.r > 0 && Number.isFinite(z.c[0]) && (TERRAINS_ART as readonly string[]).includes(z.t) && z.g.every((g) => ['coast', 'river', 'lake', 'water', 'frontier', 'urban'].includes(g)), (z) => String(z.id));
     const urban = all.filter((z) => z.g.includes('urban'));
     ok(urban.length > 6000 && urban.every((z) => !!z.n && !!zoneWhyNotFn('Barracks', z)), `every city has its own named zone that nothing else is built on (${urban.length})`);
     every(all, 'neighbours exist and are mutual', (z) => z.nb.every((n) => zoneByIdFn(n)?.nb.includes(z.id)), (z) => String(z.id));
@@ -3958,7 +3958,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/coast/.test(zoneWhyNotFn('Port', dry) ?? ''), 'but not inland');
     ok(/river/.test(zoneWhyNotFn('River port', dry) ?? ''), 'a river port needs a river zone');
     // Water rules: ports only on SEA coast zones, river ports and dams only on river zones (P-050)
-    const lakeOnly = all.find((z) => z.g.includes('lake') && !z.g.includes('coast') && !z.g.includes('urban') && !z.g.includes('river'));
+    const lakeOnly = all.find((z) => z.g.includes('lake') && !z.g.includes('water') && !z.g.includes('coast') && !z.g.includes('urban') && !z.g.includes('river'));
     if (lakeOnly) ok(/coast/.test(zoneWhyNotFn('Port', lakeOnly) ?? '') && /coast/.test(zoneWhyNotFn('Naval yard', lakeOnly) ?? ''), 'a lake shore is not a sea coast: no port or yard');
     const dryRiver = all.find((z) => !z.g.includes('river') && !z.g.includes('urban') && ['HILLS', 'HIGHLANDS', 'MOUNTAINS'].includes(z.t));
     ok(/river/.test(zoneWhyNotFn('Dam', dryRiver!) ?? ''), 'a dam needs a river zone');
@@ -4000,8 +4000,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // A unit on a zone hides what is built there
     const dev = developmentsAtFn(site.id).find((d) => d.zone !== null)!;
     const unit = useUnitStore.getState().units.find((u) => u.nation === 'IND' && domainOfType(u.type) === 'land')!;
-    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === unit.id ? { ...u, location: site.id } : u)) }));
-    ok(useUnitStore.getState().placeOnZone(unit.id, dev.zone).ok, 'a unit stands on a zone');
+    useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.location !== site.id || u.id === unit.id).map((u) => (u.id === unit.id ? { ...u, location: site.id } : u)) }));
+    { const r = useUnitStore.getState().placeOnZone(unit.id, dev.zone); ok(r.ok, `a unit stands on a zone${r.ok ? '' : `: ${r.reason}, zone tags ${zoneByIdFn(dev.zone!)?.g}`}`); }
     ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.hiddenBy === unit.id, 'and hides the development there');
     ok(developmentsAtFn(site.id).find((d) => d.id === dev.id)!.state === dev.state, 'without damaging it');
     ok(!useUnitStore.getState().placeOnZone(unit.id, mine.find((q) => q.id !== site.id)!.id * 16).ok, 'but not on a zone of another province');
@@ -7049,18 +7049,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(issues.length === 9 && issues.some((i) => i.headlines.length > 0) && issues.every((i) => ['friendly', 'neutral', 'hostile'].includes(i.tone)), 'a digest per region, with tone and linked entries');
   });
 
-  run('menu: the paper and the bars are complete and legible', () => {
-    const keys = (t: 'paper' | 'bar') => Object.keys(THEME[t]).sort().join();
-    ok(keys('paper') === keys('bar'), 'paper and bar define exactly the same tokens');
+  run('menu: the paper by day and by night is complete and legible', () => {
+    const keys = (t: 'day' | 'night') => Object.keys(THEME[t]).sort().join();
+    ok(keys('day') === keys('night'), 'day and night define exactly the same tokens');
     const css = themeCss();
-    ok(['.on-paper', '.on-bar'].every((t) => css.includes(`${t}{`)) && !css.includes('undefined'), 'the stylesheet carries both grounds, no gaps');
+    ok(['[data-theme=day]', '[data-theme=night]'].every((t) => css.includes(`${t}{`)) && !css.includes('undefined'), 'the stylesheet carries both lights, no gaps');
     const lum = (hex: string) => {
       const n = parseInt(hex.slice(1), 16);
       const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; });
       return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
     };
     const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-    for (const t of ['paper', 'bar'] as const) {
+    for (const t of ['day', 'night'] as const) {
       const c = THEME[t];
       ok(ratio(c.ink, c.panel) >= 7, `${t}: text on a panel is easy to read (${ratio(c.ink, c.panel).toFixed(1)}:1)`);
       ok(ratio(c.muted, c.panel) >= 4.5, `${t}: secondary text passes AA (${ratio(c.muted, c.panel).toFixed(1)}:1)`);
@@ -8024,10 +8024,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const art = JSON.parse(/UNIT_ART[^=]*= (\{.*\});/.exec(mi)![1]) as Record<string, unknown>;
     const undrawn = [...readFileSync('src/config/units.ts', 'utf8').matchAll(/icon: '([^']+)'/g)].map((m) => m[1]).filter((g) => !art[g]);
     ok(/game-icons\.net/.test(mi) && /CC BY 3\.0/.test(mi) && undrawn.length === 0, 'every unit type is drawn with an open-source game-icons.net icon (' + (undrawn.join(' ') || 'all drawn') + ')');
-    ok(!/fill=\{?["']?#(4a78a8|3f8f86)/i.test(pa) && /unitColour\(glyph\)/.test(pa), 'units are drawn in their own material colours, not the side blue or a country colour (side shows as a strip)');
+    ok(!/fill=\{?["']?#(4a78a8|3f8f86)/i.test(pa) && !/unitColour|colourOf\(name\)/.test(pa) && !/detail/.test(readFileSync('src/features/paper/modelArt.ts', 'utf8')), 'units and works are dark cuts with a paper edge, one ink for all of them; whose a unit is shows as a strip');
   });
 
-  run('stacks and turns: four land units to a province; guns shell by click; air strikes can aim; time moves on End turn', () => {
+  run('stacks and turns: three units to a zone; guns shell by click; air strikes can aim; time moves on End turn', () => {
     freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
     const land = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && !u.order && u.strength > 0.9);
     const dest = land[0].location;
@@ -8639,7 +8639,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const src = f.ink ? ['../aetherion-assets/assets/ink/' + id + '.svg', '../aetherion-assets/assets/ink-silhouette/' + id + '.svg'] : ['../aetherion-assets/assets/paper/' + f.paper];
       ok(src.every(existsSync), x.code + ': source art exists (' + id + ')');
       ok(existsSync('src/features/paper/unitArt/flat-' + id + '.png'), x.code + ': zoomed-out standee is baked (flat-' + id + '.png)');
-      ok(!f.ink ? existsSync('src/features/paper/unitArt/detail-' + id + '.png') : true, x.code + ': zoomed-in art exists');
       ok(table.includes('"' + x.code + '":{"id":"' + id + '"'), x.code + ': is in the generated modelArt table');
     }
     ok(Object.keys(MODEL_FILES).every((c) => SPEC_BY_CODE.has(c)), 'no drawing is mapped to a model that is not live');
@@ -8809,16 +8808,32 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('market: buying and selling move money and goods, and an asked price does not move the standard', () => {
     freshCampaign('RUS');
     const before = marketView('RUS').find((r) => r.id === 'OIL')!;
-    setListing('OIL', 1, 0.5, null);
-    ok(marketView('RUS').find((r) => r.id === 'OIL')!.price === before.price, 'listing at +50% leaves the standard price where it was');
-    ok(listedNow('RUS', 'OIL') > 0, 'Russia has oil on the market');
-    setListing('OIL', 1, 0, null);
+    ok(listedNow('RUS', 'OIL') === 0 && postsMK().length === 0, 'nothing of ours is sold unless we post it');
+    const spare = canPostMK('OIL');
+    ok(!postMK('OIL', spare + 1, 0).ok && !postMK('OIL', 0, 0).ok, 'we cannot post more than we hold, or nothing');
+    ok(postMK('OIL', 200, 0.5).ok && postMK('POWER', 400, -0.15).ok && listedNow('RUS', 'OIL') === 200 && canPostMK('OIL') === spare - 200, 'what is posted is up, and is not posted twice');
+    ok(marketView('RUS').find((r) => r.id === 'OIL')!.price === before.price, 'asking +50% leaves the standard price where it was');
+    ok(postsMK().every((p) => p.bids === null), 'nobody has answered before the turn ends');
     const money = useSimStore.getState().treasury;
     weeks(1, 1);
-    const rep = tradeReport();
-    const sold = rep.sold.reduce((n, s) => n + s.money, 0), paid = rep.bought.reduce((n, s) => n + s.money, 0);
-    ok(sold > 0, `Russia's oil and gas find buyers (${Math.round(sold / 1e6)}M)`);
+    const rep = tradeReport(), sold = rep.sold.reduce((n, s) => n + s.money, 0), paid = rep.bought.reduce((n, s) => n + s.money, 0);
+    ok(sold === 0, 'the turn sells nothing by itself');
     ok(Math.abs(useSimStore.getState().treasury - money - (sold - paid + rep.allowance)) < 1, 'the treasury moves by sales less purchases plus the import allowance');
+    const [dear, cheap] = [postsMK().find((p) => p.res === 'OIL')!, postsMK().find((p) => p.res === 'POWER')!];
+    ok(dear.bids!.length === 0, 'at +50% nobody in a quiet world wants our oil: it stays up without a buyer');
+    ok(cheap.bids!.length >= 2 && cheap.bids!.length <= 4 && cheap.bids!.every((b) => b.units >= 1 && b.units <= 400 && b.each >= askOfMK('POWER', -0.15) - 1e-6), `below the standard price ${cheap.bids!.length} countries want our gas, none under what we ask`);
+    ok(new Set(cheap.bids!.map((b) => Math.round(b.each))).size > 1, 'and they do not all offer the same');
+    const pick = cheap.bids![1], had = useSimStore.getState().treasury, ourStock = stockOfSP('RUS', 'POWER'), theirStock = stockOfSP(pick.nation, 'POWER');
+    ok(sellToMK(cheap.id, pick.nation).ok, 'we choose one of them');
+    ok(Math.abs(useSimStore.getState().treasury - had - pick.units * pick.each) < 1 && Math.abs(ourStock - stockOfSP('RUS', 'POWER') - pick.units) < 1e-6 && Math.abs(stockOfSP(pick.nation, 'POWER') - theirStock - pick.units * pick.arrives) < 1e-6, 'the money comes and the goods go at once');
+    const left = postsMK().find((p) => p.id === cheap.id);
+    ok(pick.units >= 400 ? !left : left!.units === 400 - pick.units && left!.bids!.every((b) => b.nation !== pick.nation && b.units <= left!.units), 'what is left stays up for the others');
+    ok(!sellToMK(cheap.id, pick.nation).ok, 'the same buyer is not served twice');
+    repriceMK(dear.id, -0.3); ok(postsMK().find((p) => p.id === dear.id)!.bids === null, 'another price asks the world anew');
+    weeks(2, 2); ok(postsMK().find((p) => p.id === dear.id)!.bids!.length > 0, 'and at a third off they come');
+    postsMK().map((p) => p.id).forEach(withdrawMK); postMK('POWER', 300, -0.15); postMK('POWER', 300, -0.15); weeks(3, 3);
+    const twice = postsMK()[1].bids!.find((b) => postsMK()[0].bids!.some((x) => x.nation === b.nation)); ok(!!twice && sellToMK(postsMK()[0].id, twice.nation).ok && postsMK().every((p) => !p.bids!.some((b) => b.nation === twice.nation)), 'a country that has bought steps back from our other posts of the same goods');
+    postsMK().map((p) => p.id).forEach(withdrawMK); ok(postsMK().length === 0 && listedNow('RUS', 'OIL') === 0, 'an offer can be taken down');
     freshCampaign('JPN');
     const seller = listingsFor('JPN', 'OIL').find((l) => l.ok && l.units * l.arrives >= 10)!;
     const t0 = useSimStore.getState().treasury, s0 = stockOfSP('JPN', 'OIL'), theirs = stockOfSP(seller.seller, 'OIL');
@@ -8918,8 +8933,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(peaceful.length === 0, `no nation that stayed out of war is short after three years (${peaceful.slice(0, 5).join(', ') || 'none'}; ${short.length} short in all, all of them at war: ${short.slice(0, 5).join(', ') || 'none'})`);
     const oil = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
     ok(oil.stock <= oil.cap + 1e-6, `Russia's depot stays inside its cap: ${Math.round(oil.stock)} of ${Math.round(oil.cap)}`);
-    // selling starts switched on; an exporter that stops selling piles up, to the cap and no further
-    STOCK_IDS_SP.forEach((id) => cancelListing(id));
+    // an exporter that posts nothing piles up, to the cap and no further
     const held = stockOfSP('RUS', 'OIL');
     for (let w = 1; w <= 40; w++) { const h = useSimStore.getState().gameHours + 168; useSimStore.setState({ gameHours: h }); tickStockpilesSP(h); }
     const full = stockViewSP('RUS').find((r) => r.id === 'OIL')!;

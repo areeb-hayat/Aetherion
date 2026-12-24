@@ -569,3 +569,12 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **War acts sit in a red frame under Force**, one below the other, never beside a friendly act.
 - **Acts that are not possible stay on the card as small grey pictures** that say why, so that a player learns what exists.
 - **Some acts got shorter names:** "Stop all trade" for the embargo, "Attack without a warning" for the attack without a declaration.
+
+## 2026-12-24, evening (the paper look, the market, lakes)
+- **Nothing of ours is sold by itself any more.** You post it or it stays in the depot. Before, spare goods were sold every turn.
+- **Three to a zone holds in a battle too.** The older rule let 6 stand in the open and 8 in a city during a fight. You said "make this a rule", so the exception is gone.
+- **Ships and satellites do not count** towards the three; aircraft, missiles and drones ashore do.
+- **A post stays two turns** without buyers before you are told to change the price. At most eight at once.
+- **On a lake:** oil field, gas works, fishing harbour, wind farm. Nothing else.
+- **Two provinces that touch only across a lake are no longer neighbours**, except where that would cut a piece of land off from the rest.
+- **Short names for six countries:** United States, Tanzania, Serbia, DR Congo, Congo, Micronesia.

@@ -70,7 +70,7 @@ const most = Math.ceil(Math.max(...Object.values(B.steps))), sum = new Float64Ar
 for (let i = 0; i < N; i++) if (cell[i] >= 0) { sum[cell[i]] += raw[i]; n[cell[i]]++; }
 zones.forEach((z, i) => {
   head[i * 2 + 1] = kinds.indexOf(z.t) + 1; if (!head[i * 2 + 1]) throw new Error(`no colour for ${z.t}`);
-  const cap = B.steps[z.t] ?? 0; if (!cap || rings[i].wide) return;
+  const cap = z.g.includes('water') ? 0 : B.steps[z.t] ?? 0; if (!cap || rings[i].wide) return;
   let v = n[i] ? sum[i] / n[i] : 0;
   if (!n[i]) { const [s, k] = rings[i].rs[0]; let x = 0, y = 0; for (let j = 0; j < k; j++) { x += gx[s + j]; y += gy[s + j]; } v = raw[Math.min(H - 1, Math.max(0, Math.floor(y / k))) * W + Math.min(W - 1, Math.max(0, Math.floor(x / k)))]; }
   head[i * 2] = Math.max(0, Math.min(most, Math.floor(v + 0.5)));

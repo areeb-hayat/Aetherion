@@ -45,13 +45,13 @@ export function Spark({ x, y, p }: { x: number; y: number; p: number }) {
   return <polygon points={pts.join(' ')} fill={RED} stroke={INK} strokeWidth={1.5} strokeLinejoin="miter" />;
 }
 
-/** The square marker: what is happening here, as one of the game's painted icons. */
+/** The square marker: what is happening here, as one of the game's signs. */
 export function Marker({ x, y, icon, fill }: { x: number; y: number; icon: PaintedName; fill: string }) {
   return (
     <g data-fx={icon} transform={`translate(${x} ${y})`}>
       <rect x={-13} y={-13} width={30} height={30} fill={INK} />
       <rect x={-15} y={-15} width={30} height={30} fill={fill} stroke={INK} strokeWidth={2} />
-      <g transform="translate(-12 -12) scale(0.75)" dangerouslySetInnerHTML={{ __html: `<g stroke="${INK}" stroke-width="2" stroke-linejoin="round">${ART[icon]}</g>${ART[icon]}` }} />
+      <g transform="translate(-12 -12) scale(0.75)" color={INK} dangerouslySetInnerHTML={{ __html: ART[icon] }} />
     </g>
   );
 }

@@ -89,6 +89,12 @@ export class Steps {
     void this.load();
   }
 
+  /** Day or night: how bright the kinds of land stand, and the ink round them. */
+  setLight(level: number, ink: THREE.Vector3) {
+    const u = this.uniforms, of = (h: string) => { const c = rgb(h), grey = c.x * 0.3 + c.y * 0.59 + c.z * 0.11; return level === 1 ? c : c.lerp(new THREE.Vector3(grey, grey, grey), 0.2).multiplyScalar(level); };
+    u.uKinds.value = [STEPS.kinds.GRASSLAND, ...Object.values(STEPS.kinds)].map(of); u.uLight.value = rgb(STEPS.light).multiplyScalar(level === 1 ? 1 : level + 0.14); u.uStepLine.value = ink.clone();
+  }
+
   private async load() {
     const xy = zoneCorners(), n = xy.length / 2;
     const [head, bin] = await Promise.all([fetch('/data/map/steps.json').then((r) => r.json() as Promise<Head>), fetch('/data/map/steps.bin').then((r) => r.arrayBuffer())]);

@@ -238,5 +238,5 @@ export function routePlan(unitId: string, dest: number): RoutePlanView {
 
 /** Brigades standing on a zone of a province (garrisoning its centre). */
 function mannedCount(pid: number, zone: number): number {
-  return useUnitStore.getState().units.filter((u) => u.zone === zone && u.location === pid && u.strength > 0).length;
+  return useUnitStore.getState().units.filter((u) => u.zone === zone && u.location === pid && u.strength > 0 && domainOfType(u.type) === 'land').length;
 }

@@ -12,7 +12,7 @@ export function ReignEnd() {
   useEffect(() => { if (end && speed !== 0) useSimStore.getState().setSpeed(0); }, [end, speed]);
   if (!end) return null;
   return (
-    <Modal title={`${TITLE[end.cause]}, ${end.date}`} width="30rem" footer={<Button kind="primary" className="min-h-10" onClick={() => useSessionStore.getState().quitToMenu()}>Main menu</Button>}>
+    <Modal title={`${TITLE[end.cause]}, ${end.date}`} width="30rem" footer={<Button kind="primary" onClick={() => useSessionStore.getState().quitToMenu()}>Main menu</Button>}>
       <div className="space-y-2 text-th-row text-th-ink">
         <p>{end.why}</p>
         {end.view.summary.map((s) => <p key={s}>{s}</p>)}

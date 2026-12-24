@@ -24,11 +24,12 @@ import { publishSieges, publishStrain, type SiegeEffect } from '@/sim/siegeChann
 import { moraleOf } from '@/sim/competence';
 import { roll } from '@/sim/luck';
 import { centreOf } from '@/sim/centre';
-import { zoneById, zoneProvince, zonesOf, cityPeople, type Zone } from '@/sim/zones';
+import { isLake, landZones, zoneById, zoneProvince, cityPeople, type Zone } from '@/sim/zones';
 import { neighbours } from '@/sim/graph';
 import { portCell } from '@/sim/naval';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
-import { useUnitStore, controllerOf, mapEnemies, coBelligerents, LAND_STACK_CAP } from '@/store/unitStore';
+import { useUnitStore, controllerOf, mapEnemies, coBelligerents } from '@/store/unitStore';
+import { ZONE_CAP } from '@/config/combatDictionary';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -139,7 +140,7 @@ function approachesOf(z: Zone, holder: string, near: readonly Unit[], zoneOf: (u
   }
   return z.nb.flatMap((id) => {
     const a = zoneById(id);
-    if (!a) return [];
+    if (!a || isLake(a)) return []; // nobody comes over the lake
     const c = controllerOf(zoneProvince(id));
     return [{ id, enemyOn: foe.has(id), enemyBeside: a.nb.some((n) => foe.has(n)), shutGround: !sameSide(c, holder), ownOn: own.has(id) }];
   });
@@ -150,7 +151,7 @@ function closeRing(z: Zone, holder: string, brigades: readonly Unit[], near: rea
   const movable = new Set(brigades.map((u) => u.id));
   const open = waysOpen(approachesOf(z, holder, near.filter((u) => !movable.has(u.id)), (u) => u.zone));
   if (!open.length) return new Map();
-  const plan = ringPlan(open, zonesOf(z.p).filter((q) => q.id !== z.id).map((q) => q.id), (id) => zoneById(id)?.nb.filter((n) => n !== z.id) ?? []);
+  const plan = ringPlan(open, landZones(z.p).filter((q) => q.id !== z.id).map((q) => q.id), (id) => zoneById(id)?.nb.filter((n) => n !== z.id) ?? []);
   if (!plan || plan.length > brigades.length) return null;
   const out = new Map<string, number>();
   const list = [...brigades].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -161,8 +162,8 @@ function closeRing(z: Zone, holder: string, brigades: readonly Unit[], near: rea
   const on = new Map<number, number>();
   for (const q of out.values()) on.set(q, (on.get(q) ?? 0) + 1);
   for (const u of list) {
-    if (out.has(u.id) || (u.zone !== undefined && u.zone !== z.id && (on.get(u.zone) ?? 0) < LAND_STACK_CAP && !plan.includes(u.zone))) continue;
-    const q = plan.find((x) => (on.get(x) ?? 0) < LAND_STACK_CAP);
+    if (out.has(u.id) || (u.zone !== undefined && u.zone !== z.id && (on.get(u.zone) ?? 0) < ZONE_CAP && !plan.includes(u.zone))) continue;
+    const q = plan.find((x) => (on.get(x) ?? 0) < ZONE_CAP);
     if (q !== undefined) { out.set(u.id, q); on.set(q, (on.get(q) ?? 0) + 1); }
   }
   return out;

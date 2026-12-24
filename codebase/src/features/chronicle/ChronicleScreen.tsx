@@ -49,7 +49,7 @@ export function ChronicleScreen() {
           <div className="mt-2 flex flex-wrap gap-1">
             {KINDS.map((k) => (
               <button key={k} onClick={() => { setKind(k); setLimit(PAGE); }} aria-pressed={kind === k}
-                className={`rounded-th-chip border border-th-hair px-2 py-1 text-th-label font-semibold capitalize ${kind === k ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink'}`}>
+                className={`btn text-th-row capitalize ${kind === k ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink'}`}>
                 {k}
               </button>
             ))}
@@ -76,7 +76,7 @@ const month = (at: number) => gameDate(at).split(' ').slice(1).join(' ');
 
 function Item({ e }: { e: TimelineEntry }) {
   return (
-    <details className={`mb-1 rounded-th border border-th-hair bg-th-panel px-2 py-1 ${e.importance === 3 ? 'shadow-th-card' : ''}`}>
+    <details className={`mb-1 border border-th-hair bg-th-panel px-2 py-1 ${e.importance === 3 ? 'shadow-th-card' : ''}`}>
       <summary className="cursor-pointer list-none">
         <span className="flex items-baseline justify-between gap-2">
           <b className="text-th-row text-th-ink">{e.name}</b>
@@ -108,7 +108,7 @@ function War({ e, w, all }: { e: TimelineEntry; w: WarRecord; all: TimelineEntry
   const side = (main: string, allies: string[]) => [main, ...allies].map(nationName).join(', ');
   const battles = all.filter((x) => w.battles.includes(x.id));
   return (
-    <article className="rounded-th border border-th-hair bg-th-panel p-2 shadow-th-card">
+    <article className="border border-th-hair bg-th-panel p-2 shadow-th-card">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-th-title font-semibold text-th-ink">{e.name}</h3>
         <Chip tone={over ? 'neutral' : 'war'}>{over ? w.resolution ?? 'Over' : 'Being fought'}</Chip>

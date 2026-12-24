@@ -15,14 +15,14 @@ export function UnitGallery() {
     <div data-hud onClick={() => setOpen(false)} className="pointer-events-auto absolute inset-0 z-50 overflow-auto bg-th-page p-3">
       <div className="mb-2 flex flex-wrap gap-2">
         {Object.values(UNIT_TYPES).map((u) => (
-          <figure key={u.label} className="rounded-th border border-th-hair bg-th-panel p-1 shadow-th-card"><StandeeSvg glyph={u.icon} /><figcaption className="text-th-label text-th-ink">{u.label}</figcaption></figure>
+          <figure key={u.label} className="border border-th-hair bg-th-panel p-1 shadow-th-card"><StandeeSvg glyph={u.icon} /><figcaption className="text-th-label text-th-ink">{u.label}</figcaption></figure>
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
         {NAMES.map((n) => (
-          <figure key={n} className="rounded-th border border-th-hair bg-th-panel shadow-th-card"><DevGlyph name={n} size={150} /><figcaption className="border-t border-th-line px-2 py-1 text-th-label font-semibold text-th-ink">{n}</figcaption></figure>
+          <figure key={n} className="border border-th-hair bg-th-panel shadow-th-card"><DevGlyph name={n} size={150} /><figcaption className="border-t border-th-line px-2 py-1 text-th-label font-semibold text-th-ink">{n}</figcaption></figure>
         ))}
-        {STAGES.filter(Boolean).map((s) => <figure key={s} className="rounded-th border border-th-hair bg-th-panel shadow-th-card"><DevGlyph name="Industry" size={150} stage={s} /><figcaption className="border-t border-th-line px-2 py-1 text-th-label font-semibold text-th-ink">stage {s}</figcaption></figure>)}
+        {STAGES.filter(Boolean).map((s) => <figure key={s} className="border border-th-hair bg-th-panel shadow-th-card"><DevGlyph name="Industry" size={150} stage={s} /><figcaption className="border-t border-th-line px-2 py-1 text-th-label font-semibold text-th-ink">stage {s}</figcaption></figure>)}
       </div>
     </div>
   );

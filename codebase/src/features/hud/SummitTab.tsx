@@ -22,8 +22,8 @@ import { locksForDeclaring, locksForNextStep } from '@/sim/escalationNow';
 import type { Lock } from '@/sim/escalation';
 import { Meter, Section } from '@/ui/kit';
 
-const btn = 'min-h-8 shrink-0 rounded-th border border-th-hair px-2 text-th-row hover:bg-th-header';
-const sel = 'min-h-9 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-row text-th-ink';
+const btn = 'btn shrink-0 bg-th-header text-th-row hover:bg-th-panel';
+const sel = 'min-h-9 w-full border border-th-hair bg-th-panel px-2 text-th-row text-th-ink';
 const head = 'mb-1 mt-4 border-t border-th-hair pt-3 text-th-row font-semibold';
 
 const BAND_WORDS: Record<Band, { title: string; does: string[] }> = {

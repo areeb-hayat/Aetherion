@@ -31,9 +31,9 @@ export function Owed() {
       {s.lent.map((l) => (
         <div key={l.id} className="flex flex-wrap items-center gap-2 border-b border-th-hair pb-1 text-th-row">
           <span className="min-w-0 flex-1"><b><Country id={l.borrower} /></b> owes us {money(l.owed)} at {(l.rate * 100).toFixed(1)}% a year{l.stopped ? ' and has stopped paying' : `, paying ${money(paymentOf(l).part + paymentOf(l).interest)} a turn`}</span>
-          {l.stopped && <Button className="min-h-9" title="Part of it is written off, the rest is paid over longer" onClick={() => act(easeLent(l.id))}>New terms</Button>}
-          <Button className="min-h-9" title={`They will think ${Math.round(thanksFor(l))} points better of us`} onClick={() => act(forgiveLent(l.id))}>Forgive</Button>
-          {l.stopped && <Button kind="danger" className="min-h-9" title="Take goods, put sanctions on them, and gain a reason for war" onClick={() => act(punishLent(l.id))}>Make them pay</Button>}
+          {l.stopped && <Button title="Part of it is written off, the rest is paid over longer" onClick={() => act(easeLent(l.id))}>New terms</Button>}
+          <Button title={`They will think ${Math.round(thanksFor(l))} points better of us`} onClick={() => act(forgiveLent(l.id))}>Forgive</Button>
+          {l.stopped && <Button kind="danger" title="Take goods, put sanctions on them, and gain a reason for war" onClick={() => act(punishLent(l.id))}>Make them pay</Button>}
         </div>
       ))}
       {lines.map((l) => <p key={l.id} className="text-th-row">{l.text}</p>)}

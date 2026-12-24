@@ -8,6 +8,7 @@ const config: Config = {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      gap: { line: '2px' }, // the ink between two cells of one frame
       colors: {
         navy: color.navy,
         steel: color.steel,

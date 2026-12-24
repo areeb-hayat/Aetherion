@@ -9,6 +9,7 @@ import { VARIANTS } from './MessageThemeResolver';
 import { cutPath, DEFAULT_PAPER, MATERIALS, PaperDefs, Piece, type Light, type MaterialId, type PaperLook } from './PaperMaterialSystem';
 import { Foreground, PaperScene } from './PaperScene';
 import { usePaperStore } from './paperStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import type { PaperMessage } from './types';
 import './theatre.css';
 
@@ -41,7 +42,7 @@ export function MessageStage({
   message, onClose, options = {}, scale,
 }: { message: PaperMessage; onClose: () => void; options?: StageOptions; scale?: number }) {
   const id = useId().replace(/:/g, '');
-  const theme = options.theme ?? 'day';
+  const light = useSettingsStore((s) => s.light), theme = options.theme ?? light;
   const staging = VARIANTS[message.variant];
   const material = MATERIALS[options.material ?? staging.material][theme];
   const paper = options.paper ?? DEFAULT_PAPER;

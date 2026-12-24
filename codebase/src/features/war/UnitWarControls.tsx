@@ -22,14 +22,14 @@ export function UnitWarControls({ u }: { u: Unit }) {
   } });
 
   return (
-    <div className="mt-1 space-y-1 rounded-th border border-th-hair bg-th-header p-2">
+    <div className="mt-1 space-y-1 border border-th-hair bg-th-header p-2">
       <div className="flex items-center gap-2 text-th-label">
         <span className="text-th-muted">Stance</span>
         <select
           value={v.posture}
           onChange={(e) => say(store.setPosture(u.id, e.target.value as typeof v.posture))}
           title={v.postureReason}
-          className="min-w-0 flex-1 rounded-th-chip rounded-th border border-th-hair bg-th-panel px-1 py-1 text-th-ink"
+          className="min-w-0 flex-1 border border-th-hair bg-th-panel px-1 py-1 text-th-ink"
         >
           {v.postures.map((p) => (
             <option key={p.id} value={p.id} disabled={!p.allowed} title={p.reason}>{p.label}</option>

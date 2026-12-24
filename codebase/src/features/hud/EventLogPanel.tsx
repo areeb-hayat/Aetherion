@@ -45,7 +45,7 @@ export function EventLogPanel() {
                   <div className="flex items-start gap-2">
                     <Painted name={CATEGORY_ICON[e.category] ?? 'notice'} size={24} title={e.category[0] + e.category.slice(1).toLowerCase()} />
                     <span className="min-w-0 flex-1 text-th-label font-semibold leading-snug text-th-ink">{e.headline}</span>
-                    <span className="flex shrink-0 items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="rounded-th border border-th-hair bg-th-header px-2 text-th-row font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
+                    <span className="flex shrink-0 items-center gap-1">{e.pid !== undefined && <span role="button" title="Show on the map" className="border border-th-hair bg-th-header px-2 text-th-row font-semibold text-th-ink" onClick={(ev) => { ev.stopPropagation(); locate(e.pid!); }}>Show</span>}<span className="text-th-micro tabular-nums text-th-muted">{e.gameDate}</span></span>
                   </div>
                   {e.detail && <div className="pl-8 text-th-micro leading-snug text-th-muted">{e.detail}</div>}
                 </button>

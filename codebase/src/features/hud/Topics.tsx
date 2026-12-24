@@ -74,7 +74,7 @@ function useLedger() {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   return { me: me ?? '', ledger: me ? (stored && stored.id === me ? stored : nationLedger(me)) : null };
 }
-const Big = ({ icon, children, onClick }: { icon?: PaintedName; children: ReactNode; onClick: () => void }) => <Button icon={icon} className="min-h-10 w-full" onClick={onClick}>{children}</Button>;
+const Big = ({ icon, children, onClick }: { icon?: PaintedName; children: ReactNode; onClick: () => void }) => <Button icon={icon} className="w-full" onClick={onClick}>{children}</Button>;
 const Quiet = ({ children }: { children: ReactNode }) => <p className="text-th-row text-th-muted">{children}</p>;
 
 /** Every country, with how it sees us; picking one opens its card. */
@@ -88,7 +88,7 @@ function Countries({ me }: { me: string }) {
   }, [nations, me, rev]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Find a country" aria-label="Find a country" className="mb-1 min-h-10 w-full rounded-th border border-th-hair bg-th-panel px-2 text-th-row text-th-ink" />
+      <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.stopPropagation()} placeholder="Find a country" aria-label="Find a country" className="mb-1 min-h-10 w-full border border-th-hair bg-th-panel px-2 text-th-row text-th-ink" />
       {rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())).map((r, i, all) => (<Fragment key={r.id}>
         {all[i - 1]?.group !== r.group && <h4 className="mt-3 border-b border-th-hair pb-1 text-th-label font-semibold text-th-muted">{['At war with us', 'Our neighbours', 'The rest, strongest first'][r.group]}</h4>}
         <button className="flex min-h-9 w-full items-center gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => showNation(r.id)}>

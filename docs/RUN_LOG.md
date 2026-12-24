@@ -526,3 +526,16 @@ Asked for after the game was played once more: too many bare words were left.
 - **Build:** new `Aetherion.exe` and `release/Aetherion-0.9.0-windows.zip` (87 MB, not published). The finished app was started with saves of its own and played eleven weeks as India: a week 1.54 s, no stop over 50 ms, 144 pictures a second.
 - **Seen, not touched:** South Sudan is in the map data twice, and the second one has no people.
 - Pictures: `docs/img/ship/look3/15` to `19`.
+
+## 2026-12-24, evening: the owner's word on the look (SPEC_SHIP section 0)
+- **The look:** textured paper and neo-brutalism are back, by day and by night, for the whole screen at once. 146 signs in one ink; units, works and goods on the map in the same ink. No coloured toys left.
+- **The screen:** search, views, undo, orders, light, menu, small map and End turn in one block at the bottom left. Cards and notices at the right.
+- **The map:** zones in one solid colour by their ground, on our own stepped terrain. A click on a good lights who makes it, dims who could, greys the rest. The bar is parted in Natural and Made.
+- **Lakes** are 362 zones in 214 provinces (`scripts/art/build-lakes.mjs`). 177 borders that ran only over water are shut, so units go round.
+- **The market:** post goods at a price, choose among the buyers next turn. A country that cannot stand us offers more, as few others sell to it; one that likes us offers less; one that runs short thanks us.
+- **Three units to a zone** for every kind ashore. All starting armies of the world fit.
+- **Unit cards** are filled for all kinds.
+- **A fault found by the checks:** the file of what lies between provinces (ridges, rivers) goes by the order of the list of neighbours. Shutting borders over lakes moved one and not the other, and mountains and rivers were lost to the rules. Both are now made together, and a check holds them together.
+- **A slowdown found by the speed checks:** units were placed anew over the whole world at every change; now only where something changed.
+- **Seen only in the finished app, and put right:** the squares for reports were blank by day (light sign on light paper); a sea area stayed lit after the pointer had left the map; places a unit can go to hardly stood out up close; town names showed as grey smudges while fading in; the same buyer could be sold to twice over two posts of the same goods.
+- **Checks:** the ordinary run in seven parts, and 97 of 97 speed checks. Pictures: `docs/img/ship/look4/`.

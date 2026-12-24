@@ -44,7 +44,7 @@ export function Drawer({ title, icon, onClose, headerRight, children, className 
       headerRight={
         <span className="flex items-center gap-1">
           {headerRight}
-          <button onClick={onClose} aria-label="Close" className="-mr-2 grid h-8 w-8 place-items-center rounded-th bg-transparent hover:bg-th-header">
+          <button onClick={onClose} aria-label="Close" className="-mr-2 grid h-8 w-8 place-items-center bg-transparent hover:bg-th-header">
             <Icon name="close" size={16} />
           </button>
         </span>
@@ -64,7 +64,7 @@ export function IconButton({ icon, label, tip, side, active, badge, showLabel, c
       <button
         aria-label={label}
         aria-pressed={active}
-        className={`relative flex min-h-10 min-w-10 flex-col items-center justify-center gap-1 rounded-th px-1 text-th-micro font-semibold ${
+        className={`relative flex min-h-10 min-w-10 flex-col items-center justify-center gap-1 border-th border-th-line px-1 text-th-micro font-semibold ${
           active ? 'bg-th-action text-th-onAction' : 'bg-th-panel text-th-ink hover:bg-th-header'
         } ${className}`}
         {...rest}
@@ -88,14 +88,14 @@ export function Tile({ art, name, meta, locked, selected, onClick }: {
         onClick={locked ? undefined : onClick}
         aria-disabled={!!locked}
         aria-pressed={selected}
-        className={`flex w-full min-w-0 flex-col items-center gap-1 rounded-th p-2 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink hover:brightness-95'} ${locked ? 'cursor-default opacity-45' : ''}`}
+        className={`flex w-full min-w-0 flex-col items-center gap-1 p-2 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink hover:brightness-95'} ${locked ? 'cursor-default opacity-45' : ''}`}
       >
         {art && <span className="grid h-12 w-full place-items-center overflow-hidden">{art}</span>}
         <span className="line-clamp-2 w-full text-th-label font-semibold leading-tight">{name}</span>
         <span className="flex w-full items-center justify-center gap-1 text-th-micro text-th-muted">{locked && <Icon name="lock" size={10} />}{meta}</span>
       </button>
       {hover && locked && (
-        <span role="tooltip" className="pointer-events-none absolute bottom-full left-0 z-50 mb-1 w-44 rounded-th bg-th-panel px-3 py-2 text-th-label shadow-th-card">{locked}</span>
+        <span role="tooltip" className="pointer-events-none absolute bottom-full left-0 z-50 mb-1 w-44 border-th border-th-line bg-th-panel px-3 py-2 text-th-label shadow-th-card">{locked}</span>
       )}
     </span>
   );

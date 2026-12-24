@@ -1,4 +1,12 @@
 /** Slice S3: ground battles in phases, flanks, reserves, pursuit, clusters. Registered from run.ts. */
+import { readFileSync } from 'node:fs';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { LAKES } from '@/config/zones';
+import { BUILDINGS } from '@/config/buildings';
+import { UNIT_TYPES } from '@/config/units';
+import { zoneWhyNot } from '@/sim/zoneRules';
+import { Abilities } from '@/features/units/Abilities';
 import { BATTLE, MORALE } from '@/config/combatDictionary';
 import { phaseOf, flankBonus, reserveFire, decide, stalemate, pursuitLoss, retreatMorale, clusterCap, formClusters, PHASE_LABEL } from '@/sim/battle';
 import { battleAt, battlePids, battleClusters, controlState } from '@/store/landWar';
@@ -8,7 +16,10 @@ import { aiTick } from '@/sim/aiScheduler';
 import { neighbours } from '@/sim/graph';
 import { legHours, seasonLeg, latitudeOf } from '@/sim/movement';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
-import { useUnitStore, zoneCap } from '@/store/unitStore';
+import { useUnitStore, stackFull } from '@/store/unitStore';
+import { ZONE_CAP } from '@/config/combatDictionary';
+import { takesGround, type Unit } from '@/sim/units';
+import { isLake, landZones, zoneById, zonesOf } from '@/sim/zones';
 import { useStatsStore } from '@/store/statsStore';
 import { domainOfType } from '@/sim/units';
 
@@ -35,6 +46,56 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     ok(JSON.stringify(formClusters([11, 10, 3, 2, 1, 4], nb, () => false, () => 4)) === JSON.stringify(free), 'the same fights always make the same clusters');
   });
 
+  /** The fullest zone in the world, and how many units ashore stand on none (or in a lake, or in a province that is not theirs). */
+  const overfull = () => {
+    const n = new Map<string, number>(); let off = 0;
+    for (const u of useUnitStore.getState().units) {
+      if (u.strength <= 0 || u.order?.kind === 'MOVE' || !takesGround(u)) continue;
+      const z = u.zone === undefined ? undefined : zoneById(u.zone);
+      if (!z || z.p !== u.location || isLake(z)) { if (landZones(u.location).length) off++; continue; }
+      n.set(`${u.nation}|${z.id}`, (n.get(`${u.nation}|${z.id}`) ?? 0) + 1);
+    }
+    return { most: Math.max(0, ...n.values()), loose: off };
+  };
+  run('three to a zone: every starting army in the world stands by the rule, whatever the unit, and a fourth is refused', () => {
+    freshCampaign('IND');
+    for (const id of useWorldStore.getState().nations.keys()) useUnitStore.getState().ensureOrbat(id);
+    const all = useUnitStore.getState().units, o = overfull();
+    ok(all.length > 4000 && o.most === ZONE_CAP && o.loose === 0, `${all.length} units of every country: at most ${o.most} on a zone, ${o.loose} without one`);
+    // put four on one zone by force: the fourth is moved to the next
+    const pid = [...new Set(all.map((u) => u.location))].find((p) => landZones(p).length >= 3)!, z = landZones(pid)[0].id;
+    const four = Array.from({ length: 4 }, (_, k) => ({ ...all.find((u) => takesGround(u))!, id: `T${k}`, nation: 'IND', type: k < 2 ? 'INFANTRY' : k < 3 ? 'SAM_SHORT' : 'FIGHTER', location: pid, zone: z, order: undefined, carrier: undefined }) as Unit);
+    useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.location !== pid), ...four], rev: s.rev + 1 }));
+    ok(useUnitStore.getState().units.filter((u) => u.zone === z).length === ZONE_CAP && overfull().loose === 0, 'four of different kinds put on one zone: three stay, the fourth stands on the next');
+    const many = Array.from({ length: landZones(pid).length * ZONE_CAP }, (_, k) => ({ ...four[0], id: `F${k}` }));
+    useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.location !== pid), ...many], rev: s.rev + 1 }));
+    ok(stackFull(useUnitStore.getState().units, 'IND', pid, 'none') && overfull().most === ZONE_CAP, 'a province with three on every zone is full');
+    const lake = [...useWorldStore.getState().provinces.keys()].flatMap((p) => zonesOf(p)).find(isLake)!, afloat = { ...four[0], id: 'L', location: lake.p, zone: lake.id };
+    useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.location !== lake.p), afloat], rev: s.rev + 1 }));
+    const at = useUnitStore.getState().units.find((u) => u.id === 'L')!.zone;
+    ok(at === undefined ? landZones(lake.p).length === 0 : !isLake(zoneById(at)!), 'and nobody is left standing in a lake');
+    useUnitStore.getState().reset();
+  });
+
+  run('lakes are zones: only what stands in water is built there, and what lies between provinces still goes with the list of neighbours', () => {
+    const lakes = [...useWorldStore.getState().provinces.keys()].flatMap((p) => zonesOf(p)).filter(isLake);
+    ok(lakes.length > 300, `${lakes.length} zones are open water`);
+    const kinds = BUILDINGS.map((b) => b.name), z = lakes[0], can = kinds.filter((k) => !zoneWhyNot(k, z));
+    ok(can.length > 0 && can.every((k) => LAKES.builds.includes(k)) && !!zoneWhyNot('Factory', z) && !!zoneWhyNot('Army base', z), `on a lake: ${can.join(', ')}, and nothing else of ${kinds.length} kinds`);
+    const adj = readFileSync('public/data/map/adjacency.bin'), edge = readFileSync('public/data/map/terrain_edge.bin'), max = adj.readUInt32LE(0);
+    ok(edge.readUInt32LE(0) === adj.length / 4 - max - 3 && edge.length === 4 + edge.readUInt32LE(0) * 5, 'every border has its ground, in the same order');
+  });
+
+  run('unit cards: every kind of unit says what it is for, what it hurts or sees, and its figures', () => {
+    freshCampaign('IND');
+    const at = provincesOf('IND').find((p) => !p.isSea)!.id, bare: string[] = [];
+    for (const type of Object.keys(UNIT_TYPES) as Unit['type'][]) {
+      const u = { id: 'C', nation: 'IND', type, location: at, strength: 1, xp: 0 } as unknown as Unit, page = renderToStaticMarkup(createElement(Abilities, { u, units: [u] }));
+      if (!/data-testid="unit-role">[^<]{20,}</.test(page) || !/unit-spec/.test(page)) bare.push(type);
+    }
+    ok(!bare.length, bare.length ? `empty: ${bare.join(', ')}` : `all ${Object.keys(UNIT_TYPES).length} kinds are filled`);
+  });
+
   const us0 = () => useUnitStore.getState().units[0].location;
   run('ground battles: the war model records a phase, reserves and clusters (S3 engine)', () => {
     freshCampaign('IND');
@@ -42,14 +103,14 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     d.addCasusBelli('IND', 'PAK', 'testing');
     d.act('declare_war', 'PAK');
     const seen = new Set<string>();
-    let fights = 0, clusterOk = true, flagged = 0, capQuiet = 0, capFight = 0;
+    let fights = 0, clusterOk = true, flagged = 0, worst = 0, loose = 0;
     for (let day = 1; day <= 90; day++) {
       const h = useSimStore.getState().gameHours + 24;
       useSimStore.setState({ gameHours: h });
       aiTick(h);
       const pids = battlePids();
       fights = Math.max(fights, pids.length);
-      for (const p of pids) capFight = Math.max(capFight, zoneCap(p));
+      { const o = overfull(); worst = Math.max(worst, o.most); loose = Math.max(loose, o.loose); }
       for (const p of pids) { const b = battleAt(p)!; seen.add(b.phase); if (b.reserves > 0 || b.stalemate) flagged++; }
       const cl = battleClusters();
       const all = cl.flatMap((c) => c.pids).sort((a, b) => a - b);
@@ -60,8 +121,7 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     ok(clusterOk, 'every fight is in exactly one cluster, within the cap');
     ok(battlePids().length === 0 || battlePids().every((p) => controlState(p).state === 'contested'), 'a province with a fight in it reads as contested');
     ok(['held', 'contested', 'cut off'].includes(controlState(us0()).state), 'every province reads held, contested or cut off');
-    capQuiet = zoneCap(1);
-    ok(capQuiet === 3 && capFight > 3, `a zone holds ${capQuiet} in peace and up to ${capFight} while a battle is on (the terrain's limit)`);
+    ok(worst <= ZONE_CAP && loose === 0, `through ninety days of war no zone ever holds more than three units of a country (${worst} at the most), and nothing ashore stands off a zone (${loose})`);
     const us = useUnitStore.getState().units;
     ok(us.some((u) => u.skills && u.skillsAt), 'units that fought have learnt in their skills');
     ok(us.some((u) => (u.wear ?? 0) > 0), 'and have worn');

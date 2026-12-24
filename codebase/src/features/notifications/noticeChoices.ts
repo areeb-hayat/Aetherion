@@ -9,7 +9,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
 import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
 import { openTrade, showNation } from '@/store/askOrder';
-import { deals } from '@/store/stockpiles';
+import { useTrade } from '@/features/trade/common';
+import { deals, posts } from '@/store/stockpiles';
 import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
 import { closeBase, renewal, renewLease } from '@/store/leases';
 import { useOverseasStore } from '@/store/overseas';
@@ -68,6 +69,12 @@ export function noticeChoices(e: GameEvent): Choice[] {
       out.push({ id: 'trade-yes', label: 'Accept', hint: o.says, run: () => { const r = answerOffer(o.id, true); return r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
       out.push({ id: 'trade-no', label: 'Decline', kind: 'secondary', run: () => { answerOffer(o.id, false); return 'Declined'; } });
     } else out.push({ id: 'trade-gone', label: 'It has lapsed', kind: 'secondary', run: () => undefined });
+  }
+
+  // buyers for what we put up: the best of them here, all of them in the market
+  if (e.id.startsWith('post:') || e.id.startsWith('unsold:')) {
+    const p = posts().find((x) => x.id === e.id.slice(e.id.indexOf(':') + 1));
+    if (p) out.push({ id: 'post-see', label: p.bids?.length ? 'See the buyers' : 'Change the price', run: () => { openTrade(p.res); useTrade.setState({ side: 'sell' }); } });
   }
 
   // a deal about to end: run it on

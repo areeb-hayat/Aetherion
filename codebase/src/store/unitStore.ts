@@ -31,8 +31,8 @@ import { resetVictories } from '@/store/victories';
 import { resetStories } from '@/store/stories';
 import { resetWorldEvents } from '@/store/worldEvents';
 import { ensureArsenals, ensureWorks } from '@/store/arsenals';
-import { zonesOf } from '@/sim/zones';
-import { sameGround, settleOnZones } from '@/store/zonePlace';
+import { isLake, landZones } from '@/sim/zones';
+import { changedGround, settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
 import { AIRLIFT_KM, modelByCode, rangeFactor, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
 import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
@@ -107,7 +107,7 @@ import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
-import { ZONE_QUIET_CAP } from '@/config/combatDictionary';
+import { ZONE_CAP } from '@/config/combatDictionary';
 import { findRoute, legHours, seasonLeg, distanceKm, type Route } from '@/sim/movement';
 import { effectiveSpeed } from '@/sim/zoneMove';
 import { isShutIn } from '@/sim/siegeChannel';
@@ -121,7 +121,7 @@ import { SEA_WAR } from '@/config/combatDictionary';
 import { seaLift } from '@/sim/seaFight';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
-import { CLOCK, earnedAwards, unitName, domainOfType, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
+import { CLOCK, earnedAwards, unitName, domainOfType, takesGround, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
@@ -359,7 +359,7 @@ function shipping(u: Unit, dest: number): { hours: number } | { reason: string }
   if (toCell === null) return { reason: 'That base is inland, and no road of ours leads there' };
   const lift = liftOf(units, u.nation);
   if (units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air).length >= lift) return { reason: `Our shipping is all at sea: it carries ${lift} brigades at once. Each amphibious ship carries ${SEA_WAR.convoy.perShip} more.` };
-  if (stackFull(units, u.nation, dest, u.id)) return { reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
+  if (stackFull(units, u.nation, dest, u.id)) return { reason: NO_ROOM };
   if (!seaOpen(units, toCell, u.nation)) return { reason: 'The enemy holds the sea off that port' };
   const route = seaRoute(fromCell, toCell);
   if (!route) return { reason: 'No way there by sea' };
@@ -580,18 +580,12 @@ function marchable(nation: string): (pid: number) => boolean {
 }
 
 /** The road tiers the player has built, for its own marches. */
-/** At most this many land units of one nation stand in (or are marching to) one province: a battle is fought by all of them together,
- *  and reinforcements queue for room. */
-export const LAND_STACK_CAP = ZONE_QUIET_CAP;
+/** Why nothing more can go to a province. */
+const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
 const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
-/** Set by the war model: is a battle going in this province (store/landWar owns the fights; this store cannot import it). */
-let battleCap: (pid: number) => number = () => 0;
-export const registerBattleProbe = (f: (pid: number) => number): void => { battleCap = f; };
-/** Units one zone of `pid` holds: three in peace and quiet; while a battle is on, the terrain's limit, the same for both sides (a city zone eight). The rest wait in the next zone as reserves. */
-export function zoneCap(pid: number): number {
-  return battleCap(pid) || LAND_STACK_CAP;
-}
+/** Units of one country a province has room for: three on each zone of dry land. */
+export const roomIn = (pid: number): number => ZONE_CAP * Math.max(1, landZones(pid).length);
 /** One unit by its id. The first question about a list walks it; the next about the same list finds a table ready (an army sent to the front asks for every brigade it has). */
 let byId: { units: readonly Unit[]; table: Map<string, Unit> | null } = { units: [], table: null };
 export function unitById(units: readonly Unit[], id: string): Unit | undefined {
@@ -603,23 +597,21 @@ export function unitById(units: readonly Unit[], id: string): Unit | undefined {
 export function stackFull(units: readonly Unit[], nation: string, dest: number, except: string): boolean {
   let n = 0;
   for (const x of units) {
-    if (x.id === except || x.nation !== nation || x.strength <= 0 || domainOfType(x.type) !== 'land') continue;
+    if (x.id === except || x.nation !== nation || x.strength <= 0 || !takesGround(x)) continue;
     if (x.order?.kind === 'MOVE' ? x.order.path[x.order.path.length - 1] === dest : x.location === dest) n++;
   }
-  // the cap is per ZONE: a province with several zones takes that many stacks of three
-  return n >= zoneCap(dest) * Math.max(1, zonesOf(dest).length);
+  return n >= roomIn(dest);
 }
 
 /** Any province over its cap (a base that raised units, a conquest, an old save): the idle extras walk to the nearest own province with room. */
 export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
   const here = new Map<string, Unit[]>(), counts = new Map<string, number>();
-  for (const u of units) if (u.strength > 0 && domainOfType(u.type) === 'land') counts.set(`${u.nation}|${u.location}`, (counts.get(`${u.nation}|${u.location}`) ?? 0) + 1);
+  for (const u of units) if (u.strength > 0 && takesGround(u)) counts.set(`${u.nation}|${u.location}`, (counts.get(`${u.nation}|${u.location}`) ?? 0) + 1);
   for (const u of units) if (u.strength > 0 && domainOfType(u.type) === 'land' && !u.order && u.type !== 'SUPPORT') { const k = `${u.nation}|${u.location}`; (here.get(k) ?? here.set(k, []).get(k)!).push(u); }
   let out: Unit[] | null = null;
   for (const [k, list] of here) {
     const n = counts.get(k) ?? 0;
-    const [nation, pidS] = k.split('|'), pid = Number(pidS), cap = zoneCap(pid) * Math.max(1, zonesOf(pid).length);
-    if (n <= zoneCap(pid)) continue;
+    const [nation, pidS] = k.split('|'), pid = Number(pidS), cap = roomIn(pid);
     let extra = n - cap;
     if (extra <= 0) continue;
     for (const u of list.slice(-extra)) {
@@ -632,7 +624,7 @@ export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
           if (seen.has(b)) continue; seen.add(b);
           if (useWorldStore.getState().provinces.get(b)?.isSea || controllerOf(b) !== nation) continue;
           next.push(b);
-          if (dest < 0 && (counts.get(`${nation}|${b}`) ?? 0) < zoneCap(b) * Math.max(1, zonesOf(b).length)) dest = b;
+          if (dest < 0 && (counts.get(`${nation}|${b}`) ?? 0) < roomIn(b)) dest = b;
         }
         ring = next;
       }
@@ -706,7 +698,7 @@ export const useUnitStore = create<UnitState>()(
         const d = useDiplomacyStore.getState();
         const enemies = Object.values(d.wars).filter((w) => w.attacker === nation || w.defender === nation).map((w) => (w.attacker === nation ? w.defender : w.attacker));
         const raw = buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort());
-        const fresh = spreadStacks(raw, new Set(provincesOf(nation)), LAND_STACK_CAP);
+        const fresh = spreadStacks(raw, new Set(provincesOf(nation)), ZONE_CAP);
         if (fresh.length) {
           const bases = seedInstallations(nation, fresh);
           set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation || i.lease), ...bases], rev: s.rev + 1 }));
@@ -764,7 +756,7 @@ export const useUnitStore = create<UnitState>()(
             : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval yard`
               : 'The army base is busy training. Wait, or build it up' };
         }
-        if (domain === 'land' && stackFull(get().units, me, province, '')) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(province) + ' here. Wait in the next zone until there is room.' };
+        if (domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
         const crew = made ? crewOf(me, made) : undefined, charge = crew ? crew.money : cost;
@@ -797,6 +789,7 @@ export const useUnitStore = create<UnitState>()(
         if ('reason' in plan) return { ok: false, reason: plan.reason };
         if (domain === 'naval') return get().sail(id, province);
         if (domain === 'land') return get().routeTo(id, province).route ? get().move(id, province, inst.zone) : get().land(id, province);
+        if (stackFull(get().units, me, province, id)) return { ok: false, reason: NO_ROOM };
         const paid = payOrder(u, province, { turns: plan.days / TURN_DAYS, standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, carrier: undefined, order: { kind: 'TRANSFER', dest: province, until: now() + plan.days * DAY } } : x)), rev: s.rev + 1 }));
@@ -924,7 +917,7 @@ export const useUnitStore = create<UnitState>()(
         const blocker = overflightBlocker(u.nation, u.location, dest);
         if (blocker) return { ok: false, reason: `${useWorldStore.getState().nations.get(blocker)?.name ?? blocker} will not let us fly over it` };
         if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && x.order.air).length >= SEA_WAR.drop.lift) return { ok: false, reason: `Our transport aircraft are all in the air: they carry ${SEA_WAR.drop.lift} brigades at once` };
-        if (!mapEnemies(holder, u.nation) && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here.' };
+        if (!mapEnemies(holder, u.nation) && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: NO_ROOM };
         if (ask) return { ok: true, days: 1 };
         const paid = payOrder(u, dest, { turns: 1 / TURN_DAYS, standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
@@ -967,7 +960,7 @@ export const useUnitStore = create<UnitState>()(
         if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air).length >= lift) {
           return { ok: false, reason: `Our shipping is all at sea: it carries ${lift} brigades at once. Each amphibious ship carries ${SEA_WAR.convoy.perShip} more.` };
         }
-        if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
+        if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: NO_ROOM };
         if (sealift) {
           if (!seaOpen(get().units, toCell, u.nation)) return { ok: false, reason: 'The enemy holds the sea off that port' };
         } else {
@@ -999,7 +992,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
         if (isShutIn(id)) return { reason: 'Surrounded: every road out of the city is watched. It can hold, break out, or wait for relief.' };
         if (u.posture && !POSTURES[u.posture].mobile) return { reason: 'It is dug in: lift the order to march' };
-        if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: 'Too many units: a zone holds ' + zoneCap(dest) + ' here. Wait in the next zone until there is room.' };
+        if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: NO_ROOM };
         const access = marchable(u.nation);
         if (u.location !== dest && garrisonFull(u.nation, dest) && controllerOf(dest) !== u.nation) return { reason: 'No free berth: every place at that base is taken' };
         if (!access(dest)) return { reason: "We may not march there: only on our own ground, an ally's, or an enemy's at war" };
@@ -1191,9 +1184,10 @@ export const useUnitStore = create<UnitState>()(
           const z = zoneById(zone);
           if (!z) return { ok: false, reason: 'No such zone' };
           if (z.p !== u.location) return { ok: false, reason: 'That zone is not in the province it stands in' };
+          if (isLake(z) && domainOfType(u.type) === 'land') return { ok: false, reason: 'A lake: nobody can stand there' };
           if (isShutIn(id) && zone !== u.zone) return { ok: false, reason: 'Surrounded: it cannot leave the city' };
           if (domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only land units stand on a zone' };
-          if (onZone(get().units, u.nation, zone, u.id) >= LAND_STACK_CAP) return { ok: false, reason: `Full: a zone holds ${LAND_STACK_CAP} units` };
+          if (onZone(get().units, u.nation, zone, u.id) >= ZONE_CAP) return { ok: false, reason: `Full: a zone holds ${ZONE_CAP} units` };
         }
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, zone: zone ?? undefined } : x)), rev: s.rev + 1 }));
         return { ok: true };
@@ -1384,7 +1378,7 @@ export const useUnitStore = create<UnitState>()(
               }
               if (path.length === 1) {
                 const want = u.order.zone;
-                const free = want !== undefined && zoneProvince(want) === path[0] && onZone(get().units, u.nation, want, u.id) < LAND_STACK_CAP;
+                const free = want !== undefined && zoneProvince(want) === path[0] && onZone(get().units, u.nation, want, u.id) < ZONE_CAP;
                 const done: Unit = { ...u, location: path[0], order: undefined, zone: free ? want : undefined };
                 arrived.push(done);
                 return done;
@@ -1505,10 +1499,14 @@ export const useUnitStore = create<UnitState>()(
 );
 
 // however a brigade got there (raised, marched, relieved, loaded), it ends up standing on a zone
-useUnitStore.subscribe((s, p) => {
-  if (s.units === p.units || sameGround(s.units, p.units)) return;
-  const placed = settleOnZones(s.units, LAND_STACK_CAP);
+export function settleUnits(where: ReadonlySet<number> | 'all' = 'all'): void {
+  const s = useUnitStore.getState(), placed = settleOnZones(s.units, ZONE_CAP, where);
   if (placed) useUnitStore.setState({ units: placed, rev: s.rev + 1 });
+}
+useUnitStore.subscribe((s, p) => {
+  if (s.units === p.units) return;
+  const where = changedGround(s.units, p.units);
+  if (where === 'all' || where.size) settleUnits(where);
 });
 
 /** A unit at a base of its own kind in the province it stands in (an army base for brigades, an air base for squadrons, a naval yard for ships). */

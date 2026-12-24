@@ -105,13 +105,13 @@ function BattleLab() {
         <Slider label="Turns dug in" min={0} max={63} step={7} value={dug} onChange={setDug} show={(v) => String(v / 7)} />
         <label className="flex items-center gap-2 text-th-row">
           <span className="w-24 shrink-0 text-th-muted">Ground</span>
-          <select value={terrain} onChange={(e) => setTerrain(e.target.value as TerrainClass)} className="flex-1 rounded-th border border-th-hair bg-th-panel px-1 text-th-ink">
+          <select value={terrain} onChange={(e) => setTerrain(e.target.value as TerrainClass)} className="flex-1 border border-th-hair bg-th-panel px-1 text-th-ink">
             {TERRAIN.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
           </select>
         </label>
         <label className="flex items-center gap-2 text-th-row">
           <span className="w-24 shrink-0 text-th-muted">Defender stance</span>
-          <select value={posture} onChange={(e) => setPosture(e.target.value as Posture)} title={POSTURES[posture].reason} className="flex-1 rounded-th border border-th-hair bg-th-panel px-1 text-th-ink">
+          <select value={posture} onChange={(e) => setPosture(e.target.value as Posture)} title={POSTURES[posture].reason} className="flex-1 border border-th-hair bg-th-panel px-1 text-th-ink">
             {POSTURE_ORDER.map((p) => <option key={p} value={p}>{POSTURES[p].label}</option>)}
           </select>
         </label>

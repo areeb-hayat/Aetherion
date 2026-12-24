@@ -36,7 +36,7 @@ import { controllerOf, usableBases, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { Dock } from '@/features/hud/Dock';
 import { Welcome } from '@/features/menu/Welcome';
-import { Corner, OrderBar, OrderNotes, Views } from '@/features/hud/Shell';
+import { Controls, OrderBar, OrderNotes } from '@/features/hud/Shell';
 import { TopBar } from '@/features/hud/TopBar';
 import { Notices } from '@/features/hud/Notices';
 import { ART } from '@/ui/icons/art';
@@ -79,7 +79,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
 
   for (const me of ['IND', 'EST', 'USA'] as const) run(`hud: 1. every card of the four lenses opens for ${me}, in plain words, with every button named`, () => {
     start(me);
-    const bars = () => html(TopBar, { onMenu: () => {} }) + html(Views) + html(Notices) + html(Corner);
+    const bars = () => html(TopBar) + html(Controls, { onMenu: () => {} }) + html(Notices);
     for (const lens of LENS_ORDER) { useUIStore.setState({ topic: null }); ui().openView(lens); const h = card(); ok(viewPanels(lens).every((p) => h.includes(`data-panel="${p}"`)), `${lens}: the view lists all its panels`); readable(h + bars(), lens); named(h + bars(), lens); ui().openView(lens); ok(ui().topic === null, `${lens}: pressed again it puts the panel away`); }
     ok(PANEL_IDS.length === 12 && (Object.keys(TOPICS) as TopicId[]).every((t) => PANEL_IDS.filter((p) => PANELS[p].topics.includes(t)).length === 1), 'twelve panels, and every topic lies in exactly one');
     for (const p of PANEL_IDS) { openTopic(PANELS[p].topics[0]); const h = card(); ok(PANELS[p].topics.length === 1 || PANELS[p].topics.every((t) => h.includes(`data-topic="${t}"`)), `${p}: a tab for each of its parts`); }
@@ -258,11 +258,12 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     }
   });
 
-  run('hud: 15. painted icons: one family, each its own', () => {
+  run('hud: 15. the signs: one family, one ink, each its own', () => {
     const names = Object.keys(ART), seen = new Map<string, string>();
     ok(names.length >= 85, `${names.length} icons`);
     for (const [n, a] of Object.entries(ART)) { ok(!seen.has(a), `${n} is not the same picture as ${seen.get(a) ?? 'any other'}`); seen.set(a, n); }
-    const tones = Object.entries(ART).filter(([, a]) => new Set([...a.matchAll(/#[0-9a-f]{3,6}/gi)].map((m) => m[0].toLowerCase())).size < 2).map(([n]) => n); ok(!tones.length, `each has at least two tones${tones.length ? `: not ${tones.join(', ')}` : ''}`);
+    const pale = files('src/features').filter((p) => /<Pinned|<MapSheet/.test(readFileSync(p, 'utf8'))).flatMap((p) => readFileSync(p, 'utf8').split('\n').filter((l) => /bg-th-(panel|header)/.test(l) && !/text-th-|color:/.test(l)).map(() => p)); ok(!pale.length, `a plate on the map says its ink, or its sign is light on light${pale.length ? `: not ${pale.join(', ')}` : ''}`);
+    const loud = Object.entries(ART).filter(([, a]) => /#[0-9a-f]{3,8}|rgb|url\(/i.test(a)).map(([n]) => n); ok(!loud.length, `each is one ink, in the colour of the words beside it${loud.length ? `: not ${loud.join(', ')}` : ''}`);
     for (const id of STOCK_IDS) ok(id in ART, `${id} has its icon`); for (const p of PANEL_IDS) ok(PANELS[p].icon in ART, `${p} has its icon`);
   });
 

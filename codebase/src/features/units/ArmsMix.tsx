@@ -9,7 +9,7 @@ import { Section } from '@/ui/kit';
 import { coveredBy } from '@/store/shields';
 
 /** What each kind does on the field, in a line. */
-export const ROLE_LINE: Partial<Record<UnitType, string>> = {
+export const ROLE_LINE: Record<UnitType, string> = {
   INFANTRY: 'Holds ground and fights best from cover. Weak against armour in the open, strong in cities and forests.',
   AIRBORNE: 'Light infantry that can be dropped behind the line. Holds ground, poor against tanks.',
   SPECIAL_FORCES: 'Few and easily hurt; best for raids and scouting.',
@@ -25,6 +25,23 @@ export const ROLE_LINE: Partial<Record<UnitType, string>> = {
   DRONE_ISR: 'Finds the enemy so we are not ambushed.',
   SAM_SHORT: 'Air defence over the columns. Takes away half of the enemy\'s air bonus.',
   SAM_LONG: 'Air defence over a whole province. Takes away half of the enemy\'s air bonus.',
+  AEW: 'A flying radar. Finds enemy aircraft from far away, so our fighters meet them first.',
+  TANKER: 'Refuels aircraft in the air, so our fighters and bombers reach half as far again.',
+  TRANSPORT: 'Carries brigades and supplies by air. Never fights.',
+  CARRIER: 'A floating air base. Takes our squadrons to any sea; keep escorts beside it.',
+  DESTROYER: 'The strongest escort: fights ships and shoots down aircraft and missiles.',
+  FRIGATE: 'Hunts submarines, guards sea lanes and joins a blockade.',
+  SUBMARINE: 'Strikes ships unseen. Best alone, on the enemy\'s sea lanes.',
+  AMPHIBIOUS: 'Lands brigades on an enemy shore. Has no guns of its own to speak of.',
+  AUXILIARY: 'Fuel and stores for the fleet, so ships stay at sea for longer.',
+  BALLISTIC: 'Missiles against bases, depots and cities far behind the line. Hard to stop.',
+  CRUISE: 'Low-flying missiles against works and bases, over a very long way.',
+  COASTAL: 'Hits ships that come near our coast. No use on land.',
+  RECON_SAT: 'Sees the enemy\'s armies from space.',
+  SIGINT_AIRCRAFT: 'Listens to the enemy\'s radio and finds units that hide.',
+  RECON_TEAM: 'A few people behind the line who report what they see.',
+  COMSAT: 'Keeps our forces in touch, so orders arrive quicker.',
+  ASAT: 'Destroys satellites.',
 };
 
 const SHORT: Record<Arm, string> = { screen: 'Infantry screen', punch: 'Armour punch', fires: 'Artillery', air: 'Air superiority', shield: 'Air defence' };
@@ -79,7 +96,7 @@ export function ArmsMix({ units, role = 'attacker' }: { units: readonly Unit[]; 
           return (
             <li key={a} className="flex items-center gap-2 text-th-label" title={ARMS[role][a].label}>
               <span className="w-28 shrink-0">{SHORT[a]}</span>
-              <span className="h-2 flex-1 overflow-hidden rounded-full bg-th-hair"><span className="block h-full rounded-full bg-th-good" style={{ width: `${Math.round(have * 100)}%` }} /></span>
+              <span className="h-2 flex-1 overflow-hidden bg-th-hair"><span className="block h-full bg-th-good" style={{ width: `${Math.round(have * 100)}%` }} /></span>
             </li>
           );
         })}

@@ -8,7 +8,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import type { EventCategory, GameEvent } from '@/types';
 
-const BY_ID: [RegExp, NoticeKind][] = [[/^(offer|decide|worn|deal-end|lease-end|lease-leave):/, 'answer'], [/^trade:/, 'offers'], [/^made:/, 'made'], [/^battle:/, 'battle'], [/^turn-/, 'account']];
+const BY_ID: [RegExp, NoticeKind][] = [[/^(post|offer|decide|worn|deal-end|lease-end|lease-leave):/, 'answer'], [/^trade:/, 'offers'], [/^unsold:/, 'trade'], [/^made:/, 'made'], [/^battle:/, 'battle'], [/^turn-/, 'account']];
 const BY_CATEGORY: Partial<Record<EventCategory, NoticeKind>> = { MILITARY: 'war', DIPLOMATIC: 'abroad', ECONOMIC: 'trade', INTELLIGENCE: 'secret' };
 
 export const kindOf = (e: GameEvent): NoticeKind => e.kind ?? BY_ID.find(([re]) => re.test(e.id))?.[1] ?? BY_CATEGORY[e.category] ?? 'home';
