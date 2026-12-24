@@ -11,7 +11,7 @@ import type { Ore, PieceId } from './pieces';
 import type { Site } from './show';
 
 type Sign = 'armour' | 'infantry' | 'gun' | 'jet' | 'heli' | 'ship' | 'base' | 'supply';
-export type Group = 'Resources' | 'Power' | 'Industry' | 'Defence' | 'Bases' | 'Transport' | 'State' | 'Cities' | 'Towns' | 'Public life' | 'Future' | 'Army' | 'Air force' | 'Navy' | 'Drones and space';
+export type Group = 'Resources' | 'Power' | 'Industry' | 'Defence' | 'Bases' | 'Transport' | 'State' | 'Cities' | 'Towns' | 'Public life' | 'Future' | 'Army' | 'Air force' | 'Navy' | 'Drones and space' | 'Attacks';
 export interface Item { id: string; name: string; group: Group; cells: Omit<Cell, 'key'>[]; build: (s: Site[]) => void; /** How near the camera goes. */ far?: number; /** What to say about it. */ note?: string }
 const LAND = { t: 'STEPPE', s: 1 };
 const PI = Math.PI;
@@ -67,7 +67,7 @@ const BUILDINGS: Item[] = [
   plain('aircraftPlant', 'Aircraft plant', 'Industry', (s) => { s.hold('tarmac', true); s.put('aircraftPlant', 0, -1.4, 0.26); s.put('multirole', -2.4, 4, 1.4, { size: 0.86 }); s.put('multirole', 2.8, 4.4, 1.4, { size: 0.86 }); dress(s, 'Industry', 0); }), plain('vehiclePlant', 'Vehicle plant', 'Industry', (s) => { s.hold('concrete', true); s.put('vehiclePlant', 0, 0.2, 0.28, { size: 1.1 }); s.smoke(s.tip('vehiclePlant', 0, 0.2, 0.28, [17, 15, -15], undefined, 1.1)); dress(s, 'Industry', 0); }),
   seaside('shipyard', 'Shipyard', 'Industry', (s, x, z) => { s.hold('concrete', true); s.quays(); s.put('shipyard', x - s.c[0], z - 3.4 - s.c[1], 0, {}, 5.4); s.float('frigate', x + 0.4, z + 4.4, 1.62); s.yard(INDUSTRY, 8); }), plain('factory', 'Factory', 'Industry', (s) => { s.hold('concrete', true); s.put('factory', 0.6, -1.4, 0.3, { size: 1.6 }); s.put('boxStacks', -4.6, 3, 0.3, { size: 0.9 }); dress(s, 'Industry', -1); }),
   // defence
-  plain('silo', 'Missile silo', 'Defence', (s) => { s.hold('gravel', true); for (const [x, z] of [[-3.4, 1.8], [3.4, 2], [0.2, -2.8]] as XZ[]) s.put('silo', x, z, 0.2, { size: 0.86 }); s.put('bunker', -5.6, -2.4, 0.4, { size: 0.8 }); s.put('radarLorry', 5.6, -2, 0.6); s.launch('missileBig', s.tip('silo', 0.2, -2.8, 0.2, [0, 2, 0]), 0, 1.5, 8, 1.2); dress(s, 'Defence', 0); }), plain('airDefence', 'Air defence site', 'Defence', (s) => { s.hold('gravel', true); for (const [x, z, a] of [[-3.8, -1.6, 0.5], [3.6, -2.4, 0.5], [-0.4, 2.8, 0.5]] as P3[]) { s.put('launcher', x, z, a, { size: 1.15 }); s.at('revetment', s.c[0] + x, s.c[1] + z, s.y, a + PI, { size: 0.86 }); } s.put('radarLorry', 0.2, -1, 0.6); s.launch('missile', s.tip('launcher', 3.6, -2.4, 0.5, [0, 5.4, -2]), 0.5, 0.75, 14, 0.8); dress(s, 'Defence', 0); }),
+  plain('silo', 'Missile silo', 'Defence', (s) => { s.hold('gravel', true); for (const [x, z] of [[-3.4, 1.8], [3.4, 2], [0.2, -2.8]] as XZ[]) s.lid(x, z, 0.2, x > 0 && z < 0 ? [6, 26] : [], 5, 0.86); s.put('bunker', -5.6, -2.4, 0.4, { size: 0.8 }); s.put('radarLorry', 5.6, -2, 0.6); s.launch('missileBig', s.tip('silo', 0.2, -2.8, 0.2, [0, -2, 0]), 0, 1.5, 8, 1.1); dress(s, 'Defence', 0); }), plain('airDefence', 'Air defence site', 'Defence', (s) => { s.hold('gravel', true); for (const [x, z, a] of [[-3.8, -1.6, 0.5], [3.6, -2.4, 0.5], [-0.4, 2.8, 0.5]] as P3[]) { s.put('launcher', x, z, a, { size: 1.15 }); s.at('revetment', s.c[0] + x, s.c[1] + z, s.y, a + PI, { size: 0.86 }); } s.put('radarLorry', 0.2, -1, 0.6); s.launch('missile', s.tip('launcher', 3.6, -2.4, 0.5, [0, 5.4, -2]), 0.5, 0.75, 14, 0.8); dress(s, 'Defence', 0); }),
   work('shieldSmall', 'Shield site', 'Defence', 'plaza', (s) => s.dome(5.4), 0.2), plain('shieldBig', 'Large shield site', 'Defence', (s) => { s.hold('plaza', true); s.put('shieldBig', 0, 0, 0.2, { size: 1.1 }); s.dome(8.4); s.walls('fenceRun', 0.95); s.yard(GUARD, 6); }, { cell: { w: 21 } }), work('ammunition', 'Ammunition factory', 'Defence', 'lawn', undefined, 0.28), work('radarStation', 'Radar station', 'Defence', 'gravel', undefined, 0.35),
   plain('fort', 'Fortress', 'Defence', (s) => { s.hold('gravel', true); s.walls('rampart', 1.5, true); const r = s.zone.ring; for (const p of r) { const dx = p[0] - s.c[0], dz = p[1] - s.c[1], l = Math.hypot(dx, dz); if (l > 5) s.put('bastion', dx * (1 - 2.1 / l), dz * (1 - 2.1 / l), Math.atan2(-dx, dz), { size: 0.82 }, 1.7); } s.put('keep', 0, -0.8, 0, { size: 1 }, 2.4); s.yard(['flak', 'crates', 'jeep', 'lamps', 'truck', 'shed'], 6); }, { cell: { t: 'HILLS', s: 3 } }),
   plain('bunkers', 'Bunkers', 'Defence', (s) => { s.hold('gravel'); s.put('vault', 0.4, -3, 0.12, {}, 3); for (const [x, z, a] of [[-4.6, 1.2, 0.35], [0.2, 2.6, 0.02], [4.8, 1, -0.3]] as P3[]) s.put('pillbox', x, z, a, {}, 1.7); for (const [x, z, a] of [[-2.4, 3.6, 0.2], [2.7, 3.5, -0.18]] as P3[]) s.put('trench', x, z, a, { size: 0.86 }, 1); for (const [x, z, a] of [[-4.4, 5, 0.2], [0, 5.6, 0], [4.4, 5, -0.2]] as P3[]) if (s.edge(x, z) > 0.4) s.put('teeth', x, z, a, { size: 0.9 }, 1); s.put('flak', -4.4, -2.2, 0.4, { size: 0.9 }); s.yard(['crates', 'jeep', 'lamps', 'truck'], 4); s.green(10); }, { cell: { t: 'HILLS', s: 2, w: 19 } }),
@@ -122,7 +122,8 @@ const PEOPLE = ['10,000', '30,000', '80,000', '200,000', '500,000', '1 million',
 export const GROWTH: Item[] = ([['southGrowth', 'south', 0, 'A poor city grows'], ['westGrowth', 'west', 2, 'A rich city grows']] as [string, Region, Wealth, string][]).map(([id, r, w, name]) => ({ id, name, group: 'Cities', far: 135, note: `The ten sizes of the game, by people: up to ${PEOPLE.join(', ')}.`, cells: PEOPLE.map(() => ({ t: 'PLAINS', s: 1 })), build: (l) => l.forEach((s, i) => s.city(r, i, w)) }));
 const FILL = (t: string, s: number, w = 17): Item => ({ id: '', name: '', group: 'Resources', cells: [{ t, s, w }], build: ([x]) => { x.green(t === 'MOUNTAINS' ? 6 : 18); } });
 /** North to south, as they lie on the board. */
-export const LAYOUT: { high: number; river?: boolean; shift?: number; items: Item[] }[] = [
+export type Layout = { high: number; river?: boolean; shift?: number; items: Item[] }[];
+export const LAYOUT: Layout = [
   { high: 13, items: [FILL('MOUNTAINS', 6), FILL('MOUNTAINS', 5), FILL('ALPINE', 7), FILL('MOUNTAINS', 6), FILL('HIGHLANDS', 5), FILL('MOUNTAINS', 6), FILL('ALPINE', 7), FILL('MOUNTAINS', 5), FILL('MOUNTAINS', 6), FILL('HIGHLANDS', 4), FILL('MOUNTAINS', 5)] },
   { high: 15, items: [FILL('HILLS', 3), ...pick(RESOURCES, 'coal', 'iron', 'copper', 'gold', 'gems', 'uranium')] },
   { high: 15, items: pick(RESOURCES, 'bauxite', 'nickel', 'zinc', 'tin', 'phosphate', 'cobalt', 'rare_earths') },
@@ -141,8 +142,10 @@ LAYOUT[14].items.push(RESOURCES.fish);
 LAYOUT[4].items.push({ ...B.bridge });
 LAYOUT.splice(9, 0, { high: 15, items: CITIES.slice(0, 4) }, { high: 15, items: CITIES.slice(4) }, { high: 15, items: [GROWTH[0]] }, { high: 15, items: [GROWTH[1]] });
 export const ITEMS = LAYOUT.flatMap((r) => r.items).filter((i) => i.id);
-export const GROUPS: Group[] = ['Resources', 'Power', 'Industry', 'Defence', 'Bases', 'Transport', 'State', 'Cities', 'Towns', 'Public life', 'Future', 'Army', 'Air force', 'Navy', 'Drones and space'];
+export const GROUPS: Group[] = ['Resources', 'Power', 'Industry', 'Defence', 'Bases', 'Transport', 'State', 'Cities', 'Towns', 'Public life', 'Future', 'Army', 'Air force', 'Navy', 'Drones and space', 'Attacks'];
 let filler = 0;
-/** Every thing with the names of its zones on the board. */
-export const PLACES = LAYOUT.map((r) => r.items.map((item) => { const id = item.id || `fill${filler++}`; return { item, keys: item.cells.map((_, k) => `${id}:${k}`) }; }));
-export const ROWS: Row[] = LAYOUT.map((r, i) => ({ high: r.high, river: r.river, shift: r.shift, cells: PLACES[i].flatMap(({ item, keys }) => item.cells.map((c, k) => ({ ...c, key: keys[k] }))) }));
+/** Every thing with the names of its zones on the board, and the rows of zones to cut the board from. */
+export function plan(layout: Layout): { places: { item: Item; keys: string[] }[][]; rows: Row[] } {
+  const places = layout.map((r) => r.items.map((item) => { const id = item.id || `fill${filler++}`; return { item, keys: item.cells.map((_, k) => `${id}:${k}`) }; }));
+  return { places, rows: layout.map((r, i) => ({ high: r.high, river: r.river, shift: r.shift, cells: places[i].flatMap(({ item, keys }) => item.cells.map((c, k) => ({ ...c, key: keys[k] }))) })) };
+}

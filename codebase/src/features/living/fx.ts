@@ -33,7 +33,7 @@ export class Fx {
         else { float an=iC.w*6.283+(k==0?vAge*0.5*(iC.w-0.5):0.0), cs=cos(an), sn=sin(an); vP=c+(X*position.x+Y*position.y)*s; vUv=mat2(cs,sn,-sn,cs)*position.xy; }
         gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0); }`,
       fragmentShader: `${COMMON}${SHAPE} out vec4 o; uniform sampler2D tDepth; uniform mat4 uInv; uniform vec2 uSize; uniform float uSmoke; varying vec2 vUv; varying vec3 vP; varying float vAge, vSize; flat varying vec4 vC, vD;
-        void main(){ int k=int(vC.z+0.5); vec2 sc=gl_FragCoord.xy/uSize; float z=texture(tDepth,sc).r; vec4 h=uInv*vec4(sc*2.0-1.0,z*2.0-1.0,1.0); float room=length(h.xyz/h.w-uEye)-length(vP-uEye); float in2=smoothstep(0.0,mix(0.10,0.55,uSmoke)*min(vSize,1.6),room+0.05); if(room<-0.03&&k>2) discard;
+        void main(){ int k=int(vC.z+0.5); vec2 sc=gl_FragCoord.xy/uSize; float z=texture(tDepth,sc).r; vec4 h=uInv*vec4(sc*2.0-1.0,z*2.0-1.0,1.0); float room=length(h.xyz/h.w-uEye)-length(vP-uEye); float in2=smoothstep(0.0,mix(0.10,0.55,uSmoke)*min(vSize,1.6),room+0.05); if(room<-0.03&&k>2&&!(k==3&&vSize>3.0)) discard;
           if(k==3){ float r=length(vUv), a=atan(vUv.y,vUv.x), star=pow(max(0.0,1.0-r),2.0)+0.55*pow(max(0.0,1.0-r*(1.4+1.1*abs(sin(a*3.0+vC.w*20.0)))),1.5); float f=star*(1.0-vAge)*(1.0-vAge); o=vec4(mix(vec3(4.2,2.0,0.42),vec3(9.0,7.6,4.6),smoothstep(0.42,0.0,r))*f,f*0.5); return; }
           if(k==5){ float f=(1.0-abs(vUv.x))*smoothstep(-1.0,0.9,vUv.y); o=vec4(vec3(9.0,4.6,1.5)*f,0.0); return; } if(k==6){ float f=(1.0-length(vUv))*(1.0-vAge); o=vec4(vec3(7.0,2.2,0.4)*max(f,0.0),0.0); return; }
           if(k==4){ vec3 N=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(N,uEye-vP)<0.0) N=-N; o=vec4(lit(vD.rgb,N,vP,0.9,0.0,1.0),1.0); return; }
