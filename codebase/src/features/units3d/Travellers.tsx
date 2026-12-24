@@ -82,8 +82,9 @@ export function Travellers() {
     return () => { off(); cancelAnimationFrame(id); };
   }, []);
 
+  if (mapControl.altitude() > DRAWINGS.far) return null;
   const alive = useShown.getState(); // the living map drives the machines itself; here only the way ahead is drawn
-  if (mapControl.altitude() > DRAWINGS.far || (alive.on && !alive.near)) return null;
+  if (alive.on && !alive.near) return null;
   const me = useSessionStore.getState().playerNation;
   const standing = useStanding.getState().scale;
   const size = standing ? Math.min(0.75, 0.45 + standing * 0.15) : 0.38; // small from far off, or a column covers the country
