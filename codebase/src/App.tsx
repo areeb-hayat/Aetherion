@@ -297,7 +297,7 @@ export default function App() {
       </AnimatePresence>
 
       {/* Front-of-house screens */}
-      <AnimatePresence>{screen === 'menu' && <MainMenu key="menu" />}</AnimatePresence>
+      {screen === 'menu' && <MainMenu />}
       <AnimatePresence>{screen === 'setup' && <NewGameSetup key="setup" />}</AnimatePresence>
       <FrontOverlays playing={playing} />
       {playing && <HowToPlay />}

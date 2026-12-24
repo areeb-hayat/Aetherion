@@ -12,7 +12,7 @@
     "check": "node --expose-gc scripts/check.mjs",
     "tauri": "tauri",
     "release": "tauri build && node scripts/release.mjs",
-    "desktop": "tauri build --no-bundle && node -e \"require('fs').copyFileSync('src-tauri/target/release/aetherion.exe','../Aetherion.exe')\" && node scripts/shortcut.mjs",
+    "desktop": "tauri build --no-bundle && node -e \"require('fs').copyFileSync('src-tauri/target/release/Daisy Doctrine.exe','../Daisy Doctrine.exe')\" && node scripts/shortcut.mjs",
     "shortcut": "node scripts/shortcut.mjs",
     "etl": "node --max-old-space-size=8192 scripts/etl/run-all.mjs",
     "etl:download": "node scripts/etl/01-download.mjs",

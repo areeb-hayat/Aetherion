@@ -3,10 +3,46 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Aetherion</title>
+    <title>Daisy Doctrine</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      /* The opening (src/features/menu/opening.ts): it is here, not in the game, so that it stands before the game itself is read. */
+      #opening { --u: min(1vh, 0.5625vw); position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #b9ad93 url(/film/daisy.jpg) 70% 36% / cover; color: #fffaf0; font-family: Inter, system-ui, sans-serif; text-shadow: 0 0 calc(var(--u) * 2) rgba(0, 0, 0, 0.35); cursor: default; user-select: none; }
+      #opening.over { opacity: 0; pointer-events: none; }
+      #opening.rest { transition: opacity 0.5s linear; }
+      #opening.skip { transition: opacity 1.1s ease-in-out; }
+      #opening .words, #opening .state { transition: opacity 0.7s ease-in-out; }
+      #opening.back .words, #opening.back .state { opacity: 0; }
+      #opening.skip .words, #opening.skip .state { opacity: 0; transition-duration: 0.35s; }
+      #opening video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 70% 36%; visibility: hidden; }
+      #opening.plays video { visibility: visible; }
+      #opening .last { opacity: 0; transition: opacity 0.7s ease-in-out; }
+      #opening.back .last { opacity: 1; }
+      #opening .words { position: absolute; left: calc(var(--u) * 8.4); top: calc(var(--u) * 7); }
+      #opening .name { font-size: calc(var(--u) * 13.9); font-weight: 900; line-height: 0.9; letter-spacing: -0.045em; }
+      #opening .bar { width: calc(var(--u) * 9); height: calc(var(--u) * 1.2); margin: calc(var(--u) * 4) 0 calc(var(--u) * 2.4); background: #e2a21d; }
+      #opening .line { font-size: calc(var(--u) * 3.2); font-weight: 700; }
+      #opening .not { opacity: 0; transition: opacity 0.35s linear; }
+      #opening.not .not { opacity: 1; }
+      #opening .state { position: absolute; left: calc(var(--u) * 8.4); bottom: calc(var(--u) * 7); display: flex; align-items: center; gap: 16px; font-size: calc(var(--u) * 2.4); font-weight: 600; }
+      #opening .state i { display: block; width: 160px; height: 6px; overflow: hidden; background: rgba(23, 24, 26, 0.55); }
+      #opening .state i::after { content: ''; display: block; height: 100%; background: #fffaf0; transform-origin: left; animation: opening-load 9s cubic-bezier(0.1, 0.6, 0.3, 1) both; }
+      #opening.ready .state { font-size: calc(var(--u) * 3.2); font-weight: 700; }
+      #opening.ready .state i { display: none; }
+      @keyframes opening-load { from { transform: scaleX(0.04); } to { transform: scaleX(0.94); } }
+    </style>
   </head>
   <body>
+    <div id="opening" data-testid="opening">
+      <video muted loop playsinline preload="none"></video>
+      <video class="last" muted playsinline preload="auto"></video>
+      <div class="words">
+        <div class="name">Daisy<br />Doctrine</div>
+        <div class="bar"></div>
+        <div class="line">They love us. <span class="not">They love us not.</span></div>
+      </div>
+      <div class="state" role="status"><span>Loading the world</span><i></i></div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

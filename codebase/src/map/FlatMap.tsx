@@ -6,15 +6,12 @@ import { useWorldStore } from '@/store/worldStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { z } from '@/config/tokens';
-import { Logo } from '@/ui/Logo';
-
-type Status = 'loading' | 'ready' | 'error';
+import { openingGone, openingReady } from '@/features/menu/opening';
 
 export function FlatMap() {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const setWorld = useWorldStore((s) => s.setWorld);
-  const [status, setStatus] = useState<Status>('loading');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -38,13 +35,13 @@ export function FlatMap() {
         // prices a junta's economy as the republic it overthrew.
         useRegimeStore.getState().syncOverrides();
         scene = new GlobeScene(containerRef.current, canvasRef.current, data);
-        setStatus('ready');
+        openingReady();
       })
       .catch((e) => {
         if (cancelled) return;
         console.error(e);
         setError(String(e?.message ?? e));
-        setStatus('error');
+        openingGone();
       });
 
     return () => {
@@ -56,27 +53,13 @@ export function FlatMap() {
   return (
     <div ref={containerRef} className="absolute inset-0">
       <canvas ref={canvasRef} className="block h-full w-full" style={{ touchAction: 'none' }} />
-      {status !== 'ready' && (
+      {error && (
         <div className="absolute inset-0 grid place-items-center bg-th-page" style={{ zIndex: z.toast }}>
-          {status === 'loading' ? (
-            <div className="flex flex-col items-center gap-4">
-              <Logo size={88} />
-              <div className=" text-th-screen font-semibold text-th-ink">AETHERION</div>
-              <div className="h-[10px] w-56 overflow-hidden border-2 border-th-ink bg-th-panel">
-                <div className="h-full bg-th-action" style={{ animation: 'th-load 2.4s ease-in-out infinite' }} />
-              </div>
-              <div className="text-th-row text-th-muted">Loading the world</div>
-              <style>{'@keyframes th-load{0%{width:8%}60%{width:82%}100%{width:96%}}'}</style>
-            </div>
-          ) : (
-            <div className="max-w-md border-2 border-th-ink bg-th-panel p-4 text-th-row text-th-ink shadow-th-panel">
-              <div className="mb-1 font-semibold text-th-war">Failed to load map data</div>
-              <div className="text-th-muted">{error}</div>
-              <div className="mt-2 text-th-muted">
-                Run <span className="text-th-ink">pnpm etl</span> to generate the map, then reload.
-              </div>
-            </div>
-          )}
+          <div className="max-w-md border-2 border-th-ink bg-th-panel p-4 text-th-row text-th-ink shadow-th-panel">
+            <div className="mb-1 font-semibold text-th-war">The map could not be read</div>
+            <div className="text-th-muted">{error}</div>
+            {import.meta.env.DEV && <div className="mt-2 text-th-muted">Run <span className="text-th-ink">pnpm etl</span> to generate the map, then reload.</div>}
+          </div>
         </div>
       )}
     </div>

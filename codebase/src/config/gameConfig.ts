@@ -89,7 +89,7 @@ export const GLOBE = {
   minDist: 1.02, // closest dolly (≈ street level — perspective flattens the view)
   maxDist: 1.8, // farthest dolly: the globe fills the view, so the whole planet and its atmosphere rim are never visible
   /** The title: how far the camera stands, over which latitude, how far to the right of the middle the globe sits (share of the width), how far up while a country is picked (share of the height), radians a second, pictures a second. */
-  title: { dist: 3.5, lat: 0.32, shift: 0.14, up: 0.06, turn: 0.035, fps: 60 },
+  title: { dist: 3.5, lat: 0.32, up: 0.06, warm: 20 },
   maxLat: 1.45, // clamp camera latitude (~83°) so it never flips over a pole
   damping: 0.16, // orbit + dolly inertia (per-frame, higher = snappier)
   wheelZoomStep: 1.1, // dolly multiplier per wheel notch

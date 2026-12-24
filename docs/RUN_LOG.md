@@ -539,3 +539,10 @@ Asked for after the game was played once more: too many bare words were left.
 - **A slowdown found by the speed checks:** units were placed anew over the whole world at every change; now only where something changed.
 - **Seen only in the finished app, and put right:** the squares for reports were blank by day (light sign on light paper); a sea area stayed lit after the pointer had left the map; places a unit can go to hardly stood out up close; town names showed as grey smudges while fading in; the same buyer could be sold to twice over two posts of the same goods.
 - **Checks:** the ordinary run in seven parts, and 97 of 97 speed checks. Pictures: `docs/img/ship/look4/`.
+
+## 2026-12-24, late: the game is called Daisy Doctrine
+- **The name and the daisy** are in the window, the icon, the installer, the menu, the credits and the guide. Saves stay where they were. A check holds that the old name is shown nowhere.
+- **The opening film** goes round while the world is read, at 60 pictures a second, and has no cut and no seam. Every picture was measured against the next: only the flash of the blast is sudden.
+- **The home screen** is new: the menu left, the name right, one complete daisy, nothing moves.
+- **Two flaws of the branding film are not in ours:** the dust blinked back in its last four pictures, and one stray picture stood where the dust cleared.
+- **Checks:** all of them pass; in the finished app no picture of 2,170 was dropped, and the turn from the last picture to the first costs one refresh of the screen. Pictures: `docs/img/ship/opening/`.

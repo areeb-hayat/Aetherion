@@ -32,5 +32,5 @@ pub fn run() {
             std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(4)); app.exit(0); });
         })
         .run(tauri::generate_context!())
-        .expect("error while running Aetherion");
+        .expect("error while running Daisy Doctrine");
 }

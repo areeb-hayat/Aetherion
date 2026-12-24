@@ -1,4 +1,4 @@
-# Aetherion: the shipping spec
+# Daisy Doctrine (first called Aetherion): the shipping spec
 
 Written 2026-12-23 from the owner's request and 16 answers. **State: approved 2026-12-23 ("start building", owner afk): slices 1 to 16 are being built in one go.**
 Picture of the target: `docs/mockups/ship.jpg` (page: `docs/mockups/ship.html`). It is the real map, recoloured; the numbers are examples.
@@ -19,7 +19,7 @@ Kept: plain words, the war, arms, diplomacy and development rules, seeded luck, 
 6. **Three units to a zone, always,** for every kind that stands on land, the starting armies too. No exception in a battle (this replaces 6 in the open and 8 in a city).
 7. **Lakes are zones:** units go round them. Only an oil or gas rig, a fishing harbour or a wind farm can be built there.
 8. **Every unit card says what the unit can do.**
-9. **The name, the logo and the brand** are being chosen in a session of their own.
+9. **The name is Daisy Doctrine**, for now, with the daisy as its logo. The game opens with the daisy film.
 
 ## 1. What the owner decided
 
@@ -253,7 +253,7 @@ Against staleness: every pace has three ages (rise, rivalry, reckoning). Each op
 
 ## 11. First ten minutes
 
-1. Title: the globe turning, Continue, New game, Load, Settings.
+1. Title: the menu at the left (Continue, New game, Load, Settings), the name at the right under the daisy. A still picture, no globe (owner, 2026-12-24).
 2. Pick a country on the globe. The card shows the flag, five bars, strengths, dangers, and how hard it is. Six are recommended.
 3. Pick pace and difficulty. Start.
 4. Three things glow in turn: a stock that runs low, a place to build, End turn. No text walls.

@@ -2,7 +2,7 @@
 import { createElement } from 'react';
 import { existsSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { VERSION } from '@/config/meta';
+import { NAME, VERSION } from '@/config/meta';
 import { HARDNESS, RECOMMENDED } from '@/config/start';
 import { STOCKS } from '@/config/stockpiles';
 import { steps, Welcome } from '@/features/menu/Welcome';
@@ -69,7 +69,13 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
     ok(!/every province/i.test(JSON.stringify(steps())) && /Five ways/.test(JSON.stringify(steps())), '"take every province" is no longer the advice');
     useSessionStore.setState({ setupNationId: 'IND' }); const setup = html(NewGameSetup), title = html(MainMenu); useSessionStore.setState({ setupNationId: null });
     ok(RECOMMENDED.every((r) => setup.includes(useWorldStore.getState().nations.get(r.id)!.name)) && /Strengths/.test(setup) && /Dangers/.test(setup) && /How long/.test(setup) && /as India/.test(setup), 'six countries, the card, the length, the difficulty, Start');
-    ok(['Continue', 'New game', 'Load', 'Settings'].every((x) => title.includes(x)), 'the title has its four ways in'); ok(!existsSync('src/features/menu/XRayWorld.tsx'), 'and no drawing of a map in place of the globe');
+    ok(['Continue', 'New game', 'Load', 'Settings'].every((x) => title.includes(x)), 'the title has its four ways in'); ok(!existsSync('src/features/menu/XRayWorld.tsx'), 'and no drawing of a map');
+    const home = readFileSync('src/features/menu/MainMenu.tsx', 'utf8');
+    ok(title.indexOf('data-testid="title"') < title.indexOf('data-testid="logo"') && title.includes(NAME) && existsSync('public/film/home.jpg') && !/framer-motion|animat|transition/.test(home) && (readFileSync('src/index.css', 'utf8').split('/* The home screen: a still')[1].match(/^.*animation.*$/gm) ?? []).every((l) => /data-opening='(rest|skip)'/.test(l) && !/infinite/.test(l)), 'the menu stands left, the logo right, and nothing on the home screen moves, but for its one entrance after the film');
+    ok(/if \(title && this\.warm-- <= 0\)/.test(readFileSync('src/map/core/GlobeScene.ts', 'utf8')), 'the globe behind it rests');
+    const page = readFileSync('index.html', 'utf8'), film = readFileSync('src/features/menu/opening.ts', 'utf8'), map = readFileSync('src/map/FlatMap.tsx', 'utf8');
+    ok(page.indexOf('id="opening"') < page.indexOf('main.tsx') && ['daisy.mp4', 'rest.mp4', 'daisy.jpg'].every((f) => existsSync(`public/film/${f}`) && (film + page).includes(`/film/${f}`)) && /<video muted loop/.test(page) && /'Press any key'/.test(film), 'the film stands before the game is read, and goes round until a key is pressed');
+    ok(/openingReady\(\)/.test(map) && /openingGone\(\)/.test(map) && /openingGone\(\)/.test(readFileSync('src/features/menu/SafetyNet.tsx', 'utf8')), 'and goes when the world is read, or when the player has to see that something failed');
     const text = report([{ name: 'World', pictures: 144, stop: 9 }], { card: 'NVIDIA GeForce RTX 3060', width: 1920, height: 1080, cores: 12, graphics: 'auto', week: { ms: 1650, stop: 40 } });
     ok(/RTX 3060/.test(text) && /144 pictures a second/.test(text) && /1\.65 s/.test(text) && PROMISE.pictures === 60, 'the speed test writes what we need to know, and nothing about the player');
   });

@@ -381,9 +381,9 @@ export class GlobeScene {
       useUIStore.getState().setHovered(null);
       this.committedNationIdx = 0;
       this.setHighlightNation(0);
-      this.cam.title(true, GLOBE.title.shift);
+      this.cam.title(true, GLOBE.title.up); this.warm = GLOBE.title.warm; // as the choice of a country will want it
     } else if (this.mode === 'setup') {
-      this.cam.title(true, 0, GLOBE.title.up); // the whole globe to pick from
+      this.cam.title(true, GLOBE.title.up); // the whole globe to pick from
       useUIStore.getState().setHovered(null);
       this.onSetupNationChanged(useSessionStore.getState().setupNationId);
     } else {
@@ -508,15 +508,14 @@ export class GlobeScene {
 
   private draw() { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.cam.camera); }
 
-  /** Somebody who asked their computer for less motion gets a still globe. */
-  private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Pictures still to draw behind the home screen: a few, so that what the graphics card has to prepare is ready before the globe is seen. Then it rests. */
+  private warm = 0;
   private loop = () => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
     const nowMs = performance.now(), title = this.mode === 'menu';
-    // the title: the globe turns slowly by itself, at a pace that leaves the fan alone
-    if (title && nowMs - this.lastRender < 1000 / GLOBE.title.fps - 2) return;
-    if (title && !this.still) this.cam.orbit((GLOBE.title.turn * Math.min(100, nowMs - this.lastRender)) / 1000);
+    // the home screen covers the globe: nothing is drawn behind it
+    if (title && this.warm-- <= 0) { this.warm = 0; return; }
     const moving = this.dragging || !this.cam.settled;
     const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || nowMs - this.lastActivity < GLOBE.idle.graceMs;
     if (!title && !active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) { this.pace.n = 0; return; }

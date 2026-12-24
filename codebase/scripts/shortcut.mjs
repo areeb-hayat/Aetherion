@@ -1,8 +1,8 @@
 /**
- * Put Aetherion on the desktop.
+ * Put the game on the desktop.
  *
  * The NSIS installer in `release/` makes a desktop shortcut, but the build a
- * developer actually plays — the `Aetherion.exe` that `pnpm desktop` refreshes
+ * developer actually plays — the `Daisy Doctrine.exe` that `pnpm desktop` refreshes
  * at the repo root — installs nothing, so nothing points at it. This writes the
  * one `.lnk` that does, and rewrites it every build so the icon never points at
  * an executable that has moved.
@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 
 const repo = resolve(import.meta.dirname, '../..');
-const exe = join(repo, 'Aetherion.exe');
+const exe = join(repo, 'Daisy Doctrine.exe');
 
 if (!existsSync(exe)) {
   console.error(`missing ${exe}\nRun \`pnpm desktop\` first (it builds the executable this points at).`);
@@ -37,12 +37,15 @@ const psPath = (p) => `'${p.replace(/'/g, "''")}'`;
 const ps = `
 $ErrorActionPreference = 'Stop'
 $desktop = [Environment]::GetFolderPath('Desktop')
-$lnk = Join-Path $desktop 'Aetherion.lnk'
+$lnk = Join-Path $desktop 'Daisy Doctrine.lnk'
+# the shortcut from before the new name becomes this one, where the player put it
+$old = Join-Path $desktop 'Aetherion.lnk'
+if ((Test-Path $old) -and -not (Test-Path $lnk)) { Rename-Item $old 'Daisy Doctrine.lnk' }
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $s.TargetPath = ${psPath(exe)}
 $s.WorkingDirectory = ${psPath(repo)}
 $s.IconLocation = ${psPath(exe + ',0')}
-$s.Description = 'Aetherion — real-time geopolitical simulator'
+$s.Description = 'Lead one real country'
 $s.Save()
 Write-Output $lnk
 `;

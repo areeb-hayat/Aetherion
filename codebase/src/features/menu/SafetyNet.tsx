@@ -1,11 +1,12 @@
 import { Component, type ReactNode } from 'react';
+import { openingGone } from '@/features/menu/opening';
 import { Button, Modal } from '@/ui/kit';
 
 /** If a screen cannot be drawn, the player is told so and can go on, instead of looking at an empty window. Every turn that ended is on the disk (lib/saveGame). */
 export class SafetyNet extends Component<{ children: ReactNode }, { broke: boolean }> {
   state = { broke: false };
   static getDerivedStateFromError() { return { broke: true }; }
-  componentDidCatch(e: unknown) { console.error('[screen]', e); }
+  componentDidCatch(e: unknown) { openingGone(); console.error('[screen]', e); }
   render() {
     if (!this.state.broke) return this.props.children;
     return (

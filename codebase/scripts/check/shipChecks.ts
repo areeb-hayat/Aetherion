@@ -1,5 +1,6 @@
 /** Slice 16: what is in the installer is what the game needs, nothing more; the texts around it are true; the guide says what the game does. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { NAME } from '@/config/meta';
 import { PACES, VICTORIES } from '@/config/victories';
 import { UNSHIPPED } from '../unshipped.mjs';
 
@@ -8,7 +9,7 @@ const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).fl
 
 export function shipChecks({ run, ok }: Kit): void {
   run('ship: 1. the installer carries what the game reads, and nothing else', () => {
-    const src = walk('src').filter((f) => /\.tsx?$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n') + readFileSync('index.html', 'utf8');
+    const src = walk('src').filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => readFileSync(f, 'utf8')).join('\n') + readFileSync('index.html', 'utf8');
     const files = walk('public').map((f) => f.slice('public/'.length)), named = (f: string) => src.includes(f) || src.includes(`'${f.split('/').pop()!}'`);
     const idle = files.filter((f) => !UNSHIPPED.includes(f) && !/^(data\/flags\/|audio\/)/.test(f) && !named(f));
     ok(!idle.length, `every file is read by the game${idle.length ? `; not: ${idle.join(', ')}` : ''}`);
@@ -18,7 +19,10 @@ export function shipChecks({ run, ok }: Kit): void {
   });
   run('ship: 2. the installer, the guide and the credits are true', () => {
     const conf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')) as { identifier: string; bundle: { targets: string[]; shortDescription: string; longDescription: string } }, guide = readFileSync('../docs/guide.html', 'utf8'), cargo = readFileSync('src-tauri/Cargo.toml', 'utf8');
-    ok(conf.identifier === 'com.aetherion.game', 'the game keeps its name for Windows, so an update finds the saves'); ok(conf.bundle.targets.join() === 'nsis', 'one installer');
+    ok(conf.identifier === 'com.aetherion.game', 'the game keeps its first name for Windows, so an update finds the saves');
+    const app = conf as unknown as { productName: string; mainBinaryName: string; app: { windows: { title: string }[] } };
+    ok([app.productName, app.mainBinaryName, app.app.windows[0].title].every((n) => n === NAME) && readFileSync('index.html', 'utf8').includes(`<title>${NAME}</title>`) && guide.includes(`<h1>${NAME}</h1>`), `one name everywhere the player looks: ${NAME}`);
+    const seen = walk('src').filter((f) => /\.tsx$/.test(f)).map((f) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')).join('\n'); ok(!/Aetherion|AETHERION/.test(seen + guide + readFileSync('../docs/MANUAL.md', 'utf8')), 'and the old one nowhere'); ok(conf.bundle.targets.join() === 'nsis', 'one installer');
     ok(![conf.bundle.shortDescription, conf.bundle.longDescription, cargo, guide].some((t) => /real-time/i.test(t)) && /turn-based/.test(conf.bundle.longDescription), 'nothing calls it a real-time game');
     ok(Object.values(VICTORIES).every((v) => guide.includes(`<b>${v.label}:</b>`)) && Object.values(PACES).every((p) => guide.toLowerCase().includes(p.label.toLowerCase())), 'the guide names the five victories and the three lengths');
     ok(/does not know the maker/.test(guide) && /Your saves stay/.test(guide) && /Test the speed/.test(guide), 'it warns of the question Windows asks, and says what happens to saves');

@@ -2,10 +2,12 @@
 
 # The installed desktop app (built with `pnpm desktop` in codebase/).
 Aetherion.exe
+Daisy Doctrine.exe
 
 # Shareable build output (`pnpm release` in codebase/).
 release/
 Aetherion-*-windows.zip
+DaisyDoctrine-*-windows.zip
 codebase/public/assets/tiles/layout.bin
 
 # Working files

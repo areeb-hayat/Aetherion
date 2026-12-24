@@ -1,4 +1,5 @@
 // The campaign is put in memory before any store is loaded (zustand persist wakes a store while its module is read), so the game itself is imported after that.
+import { openingGone } from './features/menu/opening';
 import { boot } from './lib/boot';
 import { vault } from './lib/vault';
 import { StrictMode } from 'react';
@@ -9,6 +10,7 @@ import '@fontsource/inter/500.css';
 import '@fontsource/inter/600.css';
 import '@fontsource/inter/700.css';
 import '@fontsource/inter/800.css';
+import '@fontsource/inter/latin-900.css'; // the name of the game
 
 import './index.css';
 import { injectCssVariables } from '@/config/cssVars';
@@ -171,6 +173,7 @@ if (import.meta.env.DEV) {
 const root = createRoot(document.getElementById('root')!);
 // DEV only: the Paper Theatre art playground, without loading the world.
 if (import.meta.env.DEV && location.pathname.startsWith('/dev/theatre')) {
+  openingGone();
   import('./features/theatre/Playground').then(({ Playground }) => root.render(<Playground />));
 } else {
   root.render(

@@ -1,4 +1,7 @@
 /** OBJECTIVES, DILEMMAS, REPUTATION, LEGACY, NEWSPAPER (queue I1-I5). Every number. */
+/** The name the player sees (owner, 2026-12-24: "for now"). index.html, tauri.conf.json, package.json, scripts/release.mjs and the guide say the same (a check reads them). The identifier, the save folder and the storage keys keep the first name, "aetherion": saves hang on them. */
+export const NAME = 'Daisy Doctrine';
+export const LINE = ['They love us.', 'They love us not.'] as const;
 /** The number on the title and the installer; package.json, tauri.conf.json and Cargo.toml say the same (a check reads all four). */
 export const VERSION = '0.9.0';
 export const META = {

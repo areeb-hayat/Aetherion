@@ -1,6 +1,8 @@
-# Aetherion: handover (start here)
+# Daisy Doctrine: handover (start here)
 
 Any Claude can take over from this file. Last updated 2026-12-24.
+
+**The name is Daisy Doctrine** (owner, 2026-12-24, "for now"). It was called Aetherion. The old name lives on only where a change would cost players their saves (`com.aetherion.game`, the save folder, the storage keys) and in the repository's name. One place holds the shown name: `config/meta.ts`.
 
 ## 1. What it is, and where it stands
 A **turn-based** game of leading one real country on a map of the whole world, one week a turn. Vite, React, TypeScript, Three.js, Zustand, Tailwind, in a Tauri 2 Windows app. Code in `codebase/`, branch `main`.
@@ -11,6 +13,9 @@ A **turn-based** game of leading one real country on a map of the whole world, o
 - What friends get: `release/` (made by `pnpm release`; never published by us). The one-page guide: `docs/guide.html`.
 
 ## 1b. How it looks (the owner's word, latest first)
+- **The opening is a film** (`features/menu/opening.ts`, `index.html`, `public/film/`). It goes round without a seam: the daisy alone in the wind, one petal, all the petals, the missile, the blast, then the camera flees the blast on its wind, through dust and debris, back to the daisy. Any key ends it: the wind dies down, the camera draws back, the menu comes in. **Nothing about it may be sudden.**
+- **The home screen:** the menu at the left, the name at the right under one complete daisy. **No animation and no globe** on it, but for its one entrance.
+- The film is made by `codebase/scripts/art/film-scenes.cjs` from the branding film's scenes (branch `claude/branding-13eb5c`, `docs/branding/films`). How is written at its top. It differs from the branding film on purpose.
 - **Textured paper and neo-brutalism are the identity of the game** (owner, 2026-12-24): ink outlines, hard shadows, square corners, one ochre accent. **Serious, never cartoonish.** One light for everything on the screen: day or night (the sun and moon button). Never a dark bar over white cards. Colours: `theme` in `config/tokens.ts`.
 - **Signs are one ink, one family** (`ui/icons/art.ts`). Units and works on the map are dark cuts with a paper edge; natural goods stand on a small paper plate. No coloured toys, no stickers.
 - **Everything we press is at the bottom left** (`Controls` in `Shell.tsx`): search, four views, undo, orders, light, menu, small map, End turn. **What a click opens is at the right**, and so are the notices.

@@ -1,6 +1,6 @@
 /** The built-in speed test (docs/SPEC_SHIP.md, "How we prove it"): moves the map at four heights, counts the pictures, and writes a few lines to send to us. It changes nothing in the campaign. */
 import { useEffect, useRef, useState } from 'react';
-import { VERSION } from '@/config/meta';
+import { NAME, VERSION } from '@/config/meta';
 import { mapControl } from '@/map/mapControl';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -34,7 +34,7 @@ function card(): string {
 /** The lines to send. */
 export function report(seen: readonly Seen[], about: { card: string; width: number; height: number; cores: number; graphics: string; week: { ms: number; stop: number } | null }): string {
   const w = about.week;
-  return [`Aetherion ${VERSION}, speed test`, `Graphics card: ${about.card}`, `Window: ${about.width} x ${about.height}, map graphics ${about.graphics}, ${about.cores} processor threads`,
+  return [`${NAME} ${VERSION}, speed test`, `Graphics card: ${about.card}`, `Window: ${about.width} x ${about.height}, map graphics ${about.graphics}, ${about.cores} processor threads`,
     ...seen.map((s) => `${s.name}: ${s.pictures} pictures a second, longest stop ${s.stop} ms`), w ? `Last week played: ${(w.ms / 1000).toFixed(2)} s, longest stop ${Math.round(w.stop)} ms` : 'No week played yet: end a turn, then test again to add it'].join('\n');
 }
 
