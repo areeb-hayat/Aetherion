@@ -15,7 +15,7 @@ body,
 body {
   background: var(--th-page, #ece4d2);
   color: var(--th-ink, #2b2622);
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans, Bahnschrift, 'Inter', system-ui, sans-serif);
   overflow: hidden;
   font-weight: 500;
   font-size: 14px;
@@ -148,8 +148,10 @@ tr.cursor-pointer:hover { background: var(--th-header); }
 
 /* A figure that has just changed drops in, once. */
 .roll-in { animation: roll-in 0.4s var(--ease-out); }
-@keyframes roll-in { from { transform: translateY(-40%); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .roll-in { animation: none; } }
+@keyframes roll-in { from { transform: translateY(-90%); opacity: 0; } }
+.roll-up { animation: roll-up 0.4s var(--ease-out); }
+@keyframes roll-up { from { transform: translateY(90%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .roll-in, .roll-up { animation: none; } }
 
 /* the first steps: the one thing to look at breathes in ochre */
 @keyframes hud-lit { 50% { box-shadow: 0 0 0 10px rgb(from var(--th-action) r g b / 0.35); } }
@@ -159,6 +161,7 @@ tr.cursor-pointer:hover { background: var(--th-header); }
 /* The home screen: a still picture, the same by day and by night, in the colours of the logo. The daisy keeps its place (70% across, 36% down) in a window of
    any shape, and the name stands under it. */
 .home {
+  font-family: 'Inter', system-ui, sans-serif;
   --paper: #fffaf0; --ochre: #e8a51c; --ink: #17181a; --u: min(1vh, 0.5625vw);
   color: var(--paper);
   background: url(/film/home.jpg) 70% 36% / cover, var(--ink);

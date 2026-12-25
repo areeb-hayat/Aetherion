@@ -5,17 +5,17 @@ import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { CardFrame } from '@/features/hud/CardFrame';
-import { UnitVerbs } from './UnitVerbs';
+import { UnitVerbs, unitDoing } from './UnitVerbs';
 import { StrikeLine } from './Stationed';
 import { useUnitStore, usableBases, movesFor } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
+import { useDesk } from '@/store/desk';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { unitName, domainOfType, earnedAwards, isActive, type Unit } from '@/sim/units';
 import { AWARDS, UNIT_TYPES } from '@/config/units';
-import { MISSION_LABEL } from '@/config/air';
 import { RAISED_AT } from '@/config/installations';
 import { UnitTraining } from './Training';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
@@ -82,16 +82,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const base = RAISED_AT[domain];
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
   const home = domain === 'land' ? undefined : domain === 'naval' ? (bases.some((b) => b.province === u.home) ? u.home : bases[0]?.province) : u.location;
-  const order = u.order;
-  const days = order && 'arrive' in order ? Math.max(0, (order.arrive - gameHours) / 24) : 0;
-  const doing = order?.kind === 'MOVE' ? `Marching to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
-    : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
-    : order?.kind === 'LANDING' ? `${order.air ? 'In the air' : 'At sea'}, bound for ${provinceName(order.dest)}`
-    : order?.kind === 'MISSION' ? `${MISSION_LABEL[order.mission]} over ${provinceName(order.target)}`
-    : order?.kind === 'TRANSFER' ? `Moving to ${provinceName(order.dest)}: ${span(Math.max(0, (order.until - gameHours) / 24))} left`
-    : order?.kind === 'EXERCISE' ? 'On exercise' : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
-    : `In ${provinceName(u.location)}`;
-
+  const doing = unitDoing(u);
   const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => { setMsg(''); askPlace(label, run, done); };
 
 
@@ -99,7 +90,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const [sure, setSure] = useState('');
   const act = (r: { ok: boolean; reason?: string }, said: string) => setMsg(r.ok ? said : r.reason ?? 'Not possible');
   return (
-    <CardFrame title={name} onClose={() => useUnitMarkerStore.getState().selectUnit(null)}>
+    <CardFrame title={name} onClose={() => useDesk.setState({ full: false })}>
       {stack.length > 1 && (() => {
         const i = Math.max(0, stack.indexOf(u.id)), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
         return (

@@ -6,6 +6,7 @@ import { CardFrame, Stat, Verbs } from '@/features/hud/CardFrame';
 import { useUnitStore } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
+import { useDesk } from '@/store/desk';
 import { useWorldStore } from '@/store/worldStore';
 import { unitName } from '@/sim/units';
 import { UNIT_TYPES } from '@/config/units';
@@ -34,7 +35,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
     }) });
   const keep = () => { const as = name.trim() || `Group ${groups.length + 1}`; keepGroup(as, ids); setName(''); };
   return (
-    <CardFrame title={kept?.name ?? `${n} units together`} onClose={() => useUnitMarkerStore.getState().setGroup([])}>
+    <CardFrame title={kept?.name ?? `${n} units together`} onClose={() => useDesk.setState({ full: false })}>
       <div className="space-y-2" data-testid="group-card">
         <p className="text-th-label">{strikers ? 'Click a gold zone: all that reach it strike together. A red outline means something of theirs stands there.' : spent ? 'They have struck this turn. They can again next turn.' : "Click a lit place to send them: ours to march, the enemy's to attack."}</p>
         <Meter label="Strength" value={units.reduce((s, u) => s + u.strength, 0) / Math.max(1, n)} tone="good" />

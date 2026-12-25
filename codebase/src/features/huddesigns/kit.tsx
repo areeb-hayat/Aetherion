@@ -8,6 +8,7 @@ import mini from './data/mini.json';
 import { askOf, GOODS, OILZONE, SCENE_OF, SCENES, TARGET, targets, type Dir, type Mark, type Post, type SceneId, type Sit } from './content';
 
 const files = import.meta.glob('./art/**/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+import { shot } from '@/features/living/Shot';
 export const art = (path: string) => files[`./art/${path}.webp`] ?? '';
 
 export interface Hud {
@@ -33,7 +34,7 @@ export const ready = (on: boolean[]) => on.filter(Boolean).length;
 export function Sil({ piece, w = 60, className = '' }: { piece: string; w?: number; className?: string }) { const i = Math.max(0, (signs as string[]).indexOf(piece)); return <i className={`hd-sil ${className}`} style={{ width: w, height: (w * 140) / 240, backgroundImage: `url(${signsUrl})`, backgroundSize: '800% auto', backgroundPosition: `${((i % 8) / 7) * 100}% ${(Math.floor(i / 8) / (Math.ceil(signs.length / 8) - 1)) * 100}%` }} />; }
 export function SilAt({ pos, w = 60 }: { pos: string; w?: number }) { return <i className="hd-sil" style={{ width: w, height: (w * 140) / 240, backgroundImage: `url(${signsUrl})`, backgroundSize: '800% auto', backgroundPosition: pos }} />; }
 export const Nation = ({ id, h = 14 }: { id: string; h?: number }) => <span className="hd-flag" style={{ height: h }}><Flag iso2={id === 'IND' ? 'in' : 'pk'} className="h-full" /></span>;
-export const Thing = ({ id, className = '' }: { id: string; className?: string }) => (id ? <img className={`hd-thing ${className}`} src={art(`things/${id}`)} alt="" draggable={false} /> : <span className={`hd-thing hd-none ${className}`} />);
+export const Thing = ({ id, className = '' }: { id: string; className?: string }) => (id ? <img className={`hd-thing ${className}`} src={shot(id)} alt="" draggable={false} /> : <span className={`hd-thing hd-none ${className}`} />);
 /** A face, cut out of the whole figure. */
 export function Face({ who, size, className = '', room, style }: { who: string; size: number; className?: string; room?: boolean; style?: CSSProperties }) { const { night } = useHud(), t = night ? 'night' : 'day', hat = who === 'army' || who === 'interior'; return <span className={`hd-face ${className}`} style={{ width: size, height: size, backgroundImage: `url(${art(`people/${who}${room ? '-room' : ''}-${t}`)})`, ...(room ? { backgroundSize: `${size * (hat ? 1.42 : 1.5)}px`, backgroundPosition: `${-size * (hat ? 0.20 : 0.24)}px ${-size * (hat ? 0.0 : 0.03)}px` } : { backgroundSize: `${size * (hat ? 1.95 : 2.2)}px`, backgroundPosition: `${-size * (hat ? 0.51 : 0.64)}px ${-size * (hat ? 0.07 : 0.14)}px` }), ...style }} />; }
 export function Person({ who, h, className = '' }: { who: string; h: number; className?: string }) { const { night } = useHud(); return <img className={`hd-person ${className}`} src={art(`people/${who}-${night ? 'night' : 'day'}`)} style={{ height: h }} alt="" draggable={false} />; }

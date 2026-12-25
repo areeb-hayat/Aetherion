@@ -17,14 +17,14 @@ import { useOverseasStore } from '@/store/overseas';
 import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { choose, dilemmas } from '@/store/dilemmas';
-import { optionChips } from '@/store/dilemmaChips';
+import { optionChips, type Chip } from '@/store/dilemmaChips';
 import { MADE_NOTICE, madeButton } from '@/store/plants';
 import { WORN_NOTICE, wornChoices } from '@/store/aging';
 import type { UnitType } from '@/config/units';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
 
-export interface Choice { id: string; label: string; kind?: 'primary' | 'secondary' | 'danger'; hint?: string; run: () => string | void }
+export interface Choice { id: string; label: string; kind?: 'primary' | 'secondary' | 'danger'; hint?: string; /** What it costs and brings (then the hint need not say it again). */ chips?: Chip[]; says?: string; run: () => string | void }
 
 
 /** The other country a notice speaks of (the longest name found, so "Niger" does not answer for "Nigeria"). */
@@ -49,7 +49,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // a question at home: its answers are the buttons
   if (e.id.startsWith('decide:')) {
     const id = e.id.slice(7), d = dilemmas().find((x) => x.id === id);
-    for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: [o.says, optionChips(d!, o.id).map((c) => c.text).join(', ')].filter(Boolean).join(' '), run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
+    for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: [o.says, optionChips(d!, o.id).map((c) => c.text).join(', ')].filter(Boolean).join(' '), says: o.says, chips: optionChips(d!, o.id), run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
     return out;
   }
 

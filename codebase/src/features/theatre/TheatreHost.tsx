@@ -1,14 +1,19 @@
-/** The stage as a game modal: scrim, time stopped while it is up, keys kept
- *  from the map. Esc or ✕ leaves everything exactly as it was. */
+/** The paper being read, over the whole screen: time stands still, the keys are kept
+ *  from the map. Esc or the cross puts it away; a report then counts as read, a question still waits. */
 import { useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { setSimSpeed } from '@/engine/engineSingleton';
 import { useSimStore } from '@/store/simStore';
 import { MessageStage } from './MessageRenderer';
+import { NOTICES } from '@/config/notices';
+import { useNotificationStore } from '@/store/notificationStore';
+import { eventMessage } from './gameMessages';
 import { usePaperStore } from './paperStore';
 
 export function TheatreHost() {
   const message = usePaperStore((s) => s.message);
-  const close = usePaperStore((s) => s.close);
+  const close = () => { const m = usePaperStore.getState().message; usePaperStore.getState().close(); m?.read?.(); };
+  const waiting = useNotificationStore((s) => s.toasts).filter((t) => t.kind === 'answer' && `event:${t.id}` !== message?.id).sort((a, b) => NOTICES[a.kind].order - NOTICES[b.kind].order);
   const box = useRef<HTMLDivElement>(null);
   const up = message !== null;
 
@@ -38,12 +43,16 @@ export function TheatreHost() {
       focusBack?.focus?.({ preventScroll: true });
       usePaperStore.getState().close(); // leaving the campaign clears the stage
     };
-  }, [up, close]);
+  }, [up]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!message) return null;
+  const next = waiting.length ? { says: waiting[0].headline, go: () => usePaperStore.getState().open(eventMessage(waiting[0].items[0])) } : undefined;
   return (
-    <div ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] grid place-items-center bg-black/55">
-      <MessageStage message={message} onClose={close} />
-    </div>
+    <AnimatePresence>
+      {message && (
+        <motion.div key="paper" ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] overflow-hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.02 }} transition={{ duration: 0.18 }}>
+          <MessageStage message={message} onClose={close} next={next} />
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

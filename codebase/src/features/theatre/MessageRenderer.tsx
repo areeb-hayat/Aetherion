@@ -1,179 +1,136 @@
-/** The message stage: figure on the left, message paper on the right, composed
- *  in design pixels and scaled to the window. */
-import { useEffect, useId, useRef, useState } from 'react';
-import { cue } from './AnimationController';
-import { CharacterRenderer } from './CharacterRenderer';
-import { departmentOf } from './DepartmentRegistry';
-import { MessageActions } from './MessageActions';
-import { VARIANTS } from './MessageThemeResolver';
-import { cutPath, DEFAULT_PAPER, MATERIALS, PaperDefs, Piece, type Light, type MaterialId, type PaperLook } from './PaperMaterialSystem';
-import { Foreground, PaperScene } from './PaperScene';
-import { usePaperStore } from './paperStore';
+/** A paper, read: the whole screen becomes the office of whoever brings it. They stand behind their desk; the letter hangs in the middle with the answers as its reply slip; the places it speaks of are
+ *  pinned beside it as photographs taken on our own map. Laid out for 1920 by 1080 and sized to the window as one picture. */
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { motion as M } from '@/config/tokens';
+import { showNation, showPlace } from '@/store/askOrder';
 import { useSettingsStore } from '@/store/settingsStore';
-import type { PaperMessage } from './types';
+import { useSimStore } from '@/store/simStore';
+import { useWorldStore } from '@/store/worldStore';
+import { Flag } from '@/ui/Flag';
+import { Icon } from '@/ui/icons';
+import { CharacterRenderer } from './CharacterRenderer';
+import { departmentOf, type Department } from './DepartmentRegistry';
+import { cutPath, PaperDefs, Piece, type Light, type PaperLook } from './PaperMaterialSystem';
+import { Decor } from './PaperScene';
+import { photoKey, PRINT, takePhotos, usePhotos, type Photo } from './photos';
+import type { MessageAction, PaperMessage } from './types';
 import './theatre.css';
 
-export interface StageOptions {
-  theme?: Light;
-  material?: MaterialId;
-  paper?: PaperLook;
-  figureScale?: number;
-  figureX?: number;
-  speed?: number;
-  tint?: { board?: string; sheet?: string };
+const W = 1920, H = 1080;
+/** How the cut paper of the room lies: the light comes from the upper left and is soft, as on the map. */
+const LOOK: PaperLook = { depth: 0, shadow: 0, grain: 0.55 };
+
+/** The window measured in the picture's own dots: never narrower or lower than the picture, wider or higher when the window is. */
+function useFit(fixed?: number) {
+  const read = () => fixed ?? Math.min(window.innerWidth / W, window.innerHeight / H), [k, set] = useState(read);
+  useEffect(() => { const on = () => set(read()); on(); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, [fixed]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { k, w: fixed ? W : window.innerWidth / k, h: fixed ? H : window.innerHeight / k };
 }
+const enter = (delay: number, from: Record<string, number>, spring: object = M.spring.soft) => ({ initial: { opacity: 0, ...from }, animate: { opacity: 1, x: 0, y: 0, rotate: from.rest ?? 0, scale: 1 }, transition: { ...spring, delay, opacity: { duration: 0.16, delay } } });
 
-export function fitScale(w: number, h: number) {
-  return Math.min((window.innerWidth * 0.94) / w, (window.innerHeight * 0.9) / h, 1.6);
-}
-
-function useFit(w: number, h: number) {
-  const [s, set] = useState(() => fitScale(w, h));
-  useEffect(() => {
-    const on = () => set(fitScale(w, h));
-    on();
-    window.addEventListener('resize', on);
-    return () => window.removeEventListener('resize', on);
-  }, [w, h]);
-  return s;
-}
-
-export function MessageStage({
-  message, onClose, options = {}, scale,
-}: { message: PaperMessage; onClose: () => void; options?: StageOptions; scale?: number }) {
-  const id = useId().replace(/:/g, '');
-  const light = useSettingsStore((s) => s.light), theme = options.theme ?? light;
-  const staging = VARIANTS[message.variant];
-  const material = MATERIALS[options.material ?? staging.material][theme];
-  const paper = options.paper ?? DEFAULT_PAPER;
-  const dept = departmentOf(message.speaker.department);
-  const fit = useFit(staging.w, staging.h);
-  const s = scale ?? fit;
-  const [line, setLine] = useState(0);
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    setLine(0);
-    // where there is a real choice, a stray Enter must not make it: start on close
-    const target = message.actions.length > 1 ? '[data-close]' : '[data-autofocus]';
-    root.current?.querySelector<HTMLButtonElement>(target)?.focus({ preventScroll: true });
-  }, [message.id]);
-
-  const { w, h, figure } = staging;
-  const urgent = message.variant === 'alert';
-  const talking = message.variant === 'dialogue';
-  const small = message.variant === 'routine';
-  const px = figure - 36, py = 30, pw = w - px - 30, ph = h - 60;
-  const more = talking && line < message.body.length - 1;
-  const figureH = h * 0.92 * (options.figureScale ?? 1);
-  const tone = { good: theme === 'night' ? '#4cc2a8' : '#2f756d', war: theme === 'night' ? '#ef6b52' : '#a84630', info: theme === 'night' ? '#6ea8e0' : '#3b6690', neutral: material.ink };
-
+/** The room: its wall, two sheets of coloured paper and what hangs there. */
+function Room({ dept, light, w, h }: { dept: Department; light: Light; w: number; h: number }) {
+  const id = useId().replace(/:/g, ''), k = light === 'night' ? 1 : 0;
   return (
-    <div style={{ width: w * s, height: h * s }}>
-      <div
-        ref={root}
-        key={message.id}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        className="pt-root relative select-text"
-        style={{ width: w, height: h, transform: `scale(${s})`, transformOrigin: '0 0', ['--pt-speed' as string]: options.speed ?? 1 }}
-      >
-        <PaperScene dept={dept} staging={staging} theme={theme} paper={paper} urgent={urgent} tint={options.tint} />
+    <>
+      <div className="room-wall" style={{ backgroundColor: dept.board[k] }} />
+      <motion.svg className="room-cut" width={w} height={h} viewBox={`0 0 ${w} ${h}`} {...enter(0.04, { y: 40 })}>
+        <PaperDefs id={id} />
+        <g className="room-lift"><Piece id={id} look={LOOK} d={cutPath([[-30, 210], [420, 26], [760, 150], [1130, 330], [1480, 250], [w + 30, 420], [w + 30, h + 20], [-30, h + 20]], 2, 3)} fill={dept.sheetA[k]} edge="rgba(255,244,214,.22)" /></g>
+        <g className="room-lift"><Piece id={id} look={LOOK} d={cutPath([[-30, h * 0.72], [230, h * 0.6], [520, h * 0.7], [900, h * 0.8], [1320, h * 0.74], [w + 30, h * 0.86], [w + 30, h + 20], [-30, h + 20]], 4, 3)} fill={dept.sheetB[k]} edge="rgba(255,244,214,.22)" /></g>
+        <g className="room-lift" transform="translate(56 36) scale(1.36)"><Decor id={id} paper={LOOK} night={light === 'night'} dept={dept} /></g>
+      </motion.svg>
+      <div className="room-light" />
+    </>
+  );
+}
 
-        {/* message paper */}
-        <div className="absolute" style={{ left: px, top: py, width: pw, height: ph, transformOrigin: 'left center', ...cue('paper', 'unfold') }}>
-          <svg width={pw} height={ph} className="absolute inset-0 overflow-visible">
-            <PaperDefs id={id} />
-            {message.variant === 'diplomatic' && <Piece id={id} look={paper} d={cutPath([[14, -8], [pw + 8, 4], [pw - 2, ph + 10], [6, ph]], 33, 1)} fill={dept.coat} lift={0.6} />}
-            {message.variant === 'major' && <Piece id={id} look={paper} d={cutPath([[-10, 10], [pw + 10, -10], [pw + 4, ph + 8], [4, ph + 14]], 34, 2)} fill={dept.accent} lift={0.9} />}
-            <Piece id={id} look={paper} d={cutPath([[0, 6], [pw, 0], [pw - 4, ph], [8, ph - 4]], 9, urgent ? 3.5 : 2, 22)} fill={material.fill} edge={material.edge} lift={1.3} />
-            {/* masthead rule in the department colour */}
-            <path d={cutPath([[54, 18], [pw - 18, 15], [pw - 19, 23], [54, 25]], 12, 0.8)} fill={urgent ? '#b8432f' : dept.coat} />
-          </svg>
+/** A photograph: blank paper on which the picture comes up. Pressed, it shows the place itself. */
+function Print({ photo, i, many, onGo }: { photo: Photo; i: number; many: number; onGo: () => void }) {
+  useSimStore((s) => Math.floor(s.gameHours / 168)); useSettingsStore((s) => s.light);
+  const url = usePhotos((s) => s.got[photoKey(photo)]), rest = [-2.2, 1.7, -1.1][i], big = many < 3;
+  return (
+    <motion.button data-noorder data-plain aria-label={`Show ${photo.name} on the map`} title="Show it on the map" onClick={onGo} className="print" style={{ width: big ? 476 : 396, marginLeft: many > 1 ? [-6, 14, 2][i] : 0 }}
+      {...enter(0.34 + i * 0.09, { y: -44, scale: 1.12, rotate: rest * 3, rest }, M.spring.drop)} whileHover={{ scale: 1.035, rotate: 0, zIndex: 3, transition: M.spring.snappy }} whileTap={{ scale: 0.99 }}>
+      <span className="print-face" style={{ aspectRatio: `${PRINT.w}/${PRINT.h}` }}>{url && <img src={url} alt="" className="print-shot" />}</span>
+      <span className="print-says"><b>{photo.name}</b>{photo.under && <span>{photo.under}</span>}</span>
+      <span aria-hidden className="pin" />
+    </motion.button>
+  );
+}
 
-          <div className="relative flex h-full flex-col pb-4 pr-8" style={{ color: material.ink, paddingLeft: small ? 66 : 82, paddingTop: 36, ...cue('text', 'fade') }}>
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-th-row font-semibold leading-tight">{message.speaker.name}</div>
-                <div className="text-th-label leading-tight" style={{ color: material.muted }}>{message.speaker.role} · {dept.name}</div>
-              </div>
-              <div className="flex shrink-0 items-center gap-3">
-                {message.date && <span className="text-th-label" style={{ color: material.muted }}>{message.date}</span>}
-                <button data-close onClick={onClose} aria-label="Close (Esc)" title="Close (Esc)" className="grid h-9 w-9 place-items-center border-th text-th-micro font-semibold transition-transform duration-th hover:-translate-y-px" style={{ borderColor: material.ink }}>✕</button>
-              </div>
-            </div>
+const TONE = { good: 'text-th-good', bad: 'text-th-war', war: 'text-th-war', info: 'text-th-info', neutral: 'text-th-muted' } as const;
 
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="border-th px-2 text-th-micro font-semibold leading-[16px]" style={{ borderColor: urgent ? tone.war : material.ink, color: urgent ? tone.war : material.ink, transform: 'rotate(-1.5deg)' }}>
-                {message.classification ?? staging.label}
-              </span>
-              {message.urgency && <span className="px-2 text-th-micro font-semibold leading-[20px] text-white" style={{ background: '#a84630' }}>{message.urgency}</span>}
-            </div>
+/** The answers as a slip to be filled in: each says what it does before it is chosen; the chosen one is ticked and stamped. */
+function Slip({ actions, took, onPick }: { actions: MessageAction[]; took: string | null; onPick: (a: MessageAction) => void }) {
+  return (
+    <div className="slip-rows" data-testid="answers">
+      <h3>Our answer</h3>
+      {actions.map((a, i) => (
+        <button key={a.id} data-plain disabled={took !== null} title={took === null ? `Press ${i + 1}` : undefined} onClick={() => onPick(a)} className={took === null ? '' : took === a.id ? 'took' : 'gone'}>
+          <span className="slip-box">{took === a.id ? <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden><path d="M4 13l5 6L21 3" className="slip-tick" /></svg> : i + 1}</span>
+          <span className="min-w-0"><b>{a.label}</b>{a.hint && <span className="slip-says">{a.hint}</span>}
+            {!!a.chips?.length && <span className="slip-chips">{a.chips.map((c) => <span key={c.text} className={TONE[c.tone]}>{c.text.replace(/^./, (x) => x.toUpperCase())}</span>)}</span>}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
-            <h2 id={`${id}-title`} className="mt-3 font-semibold leading-[1.12] tracking-tight" style={{ fontSize: small ? 21 : message.variant === 'major' ? 36 : 28, textWrap: 'balance' }}>
-              {message.headline}
-            </h2>
+export function MessageStage({ message, onClose, scale, light: asked, next }: { message: PaperMessage; onClose: () => void; /** For the art room: this size, whatever the window. */ scale?: number; light?: Light; /** What else waits for an answer. */ next?: { says: string; go: () => void } }) {
+  const set = useSettingsStore((s) => s.light), light = asked ?? set, { k, w, h } = useFit(scale), dept = departmentOf(message.speaker.department), root = useRef<HTMLDivElement>(null);
+  const [took, setTook] = useState<string | null>(null), [reply, setReply] = useState(''), photos = useMemo(() => message.photos ?? [], [message.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const flag = useWorldStore((s) => (message.country ? s.nations.get(message.country) : undefined));
+  useEffect(() => takePhotos(photos), [photos]);
+  useEffect(() => { setTook(null); setReply(''); root.current?.focus({ preventScroll: true }); }, [message.id]);
+  const pick = (a: MessageAction) => { if (took !== null) return; const said = a.run?.(); if (said) { setTook(a.id); setReply(said); } else onClose(); };
+  const ask = message.actions.length > 1, one = message.actions.length === 1 ? message.actions[0] : null;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const n = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      if (n && ask && message.actions[+n[1] - 1]) pick(message.actions[+n[1] - 1]);
+      else if (e.code === 'Enter' && (took !== null || !message.actions.length) && !(e.target as HTMLElement).closest?.('button')) (took !== null && next ? next.go : onClose)();
+    };
+    // the host keeps the keyboard from the game; this one listens beside it
+    window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true);
+  });
+  const leave = (go: () => void) => { onClose(); go(); };
+  return (
+    <div ref={root} tabIndex={-1} key={message.id} role="dialog" aria-modal="true" aria-label={message.headline} className="room select-text" style={{ width: w, height: h, zoom: k }}>
+      <Room dept={dept} light={light} w={w} h={h} />
+      <motion.div className="room-figure" {...enter(0.12, { x: -90 })}><div className="pt-root pt-idle h-full w-full"><CharacterRenderer person={message.speaker} expression={message.expression} pose={message.pose} className="h-full w-full overflow-visible" /></div></motion.div>
+      <motion.div className="room-desk" {...enter(0.02, { y: 60 })} />
 
-            <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
-              {(talking ? message.body.slice(line, line + 1) : message.body).map((p, i) => (
-                <p key={`${line}-${i}`} className={`mb-2 leading-snug ${talking ? 'text-th-title' : 'text-th-row'}`} style={talking ? { animation: 'pt-fade 260ms ease both' } : undefined}>
-                  {talking ? `“${p}”` : p}
-                </p>
-              ))}
-
-              {message.sections?.map((s) => (
-                <section key={s.title} className="mb-3">
-                  <h3 className="mb-1 border-b-2 pb-1 text-th-label font-semibold" style={{ borderColor: material.rule }}>{s.title}</h3>
-                  {s.lines.map((l, i) => <p key={i} className="mb-1 text-th-row leading-snug">{l}</p>)}
-                </section>
-              ))}
-
-              {message.facts && (
-                <dl className="mt-3 grid gap-x-4 gap-y-2" style={{ gridTemplateColumns: `repeat(${Math.min(3, message.facts.length)}, minmax(0, 1fr))` }}>
-                  {message.facts.map((f) => (
-                    <div key={f.label} className="border-t-2 pt-1" style={{ borderColor: material.rule }}>
-                      <dt className="text-th-micro leading-tight" style={{ color: material.muted }}>{f.label}</dt>
-                      <dd className="text-th-title font-medium tabular-nums" style={{ color: tone[f.tone ?? 'neutral'] }}>{f.value}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-
-              {message.documents && (
-                <ul className="mt-4 flex flex-wrap gap-3">
-                  {message.documents.map((d, i) => (
-                    <li key={d} className="border-th py-2 pl-3 pr-4 text-th-label font-semibold leading-tight" style={{ borderColor: material.ink, background: material.edge, boxShadow: `3px 3px 0 ${material.rule}`, transform: `rotate(${i % 2 ? 1 : -1}deg)` }}>
-                      {d}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="pt-2" style={cue('actions', 'up')}>
-              {more ? (
-                <MessageActions muted={material.muted} actions={[{ id: 'next', label: 'Continue' }]} onPick={() => setLine((l) => l + 1)} />
-              ) : (
-                <MessageActions muted={material.muted} stacked={message.variant === 'decision' || message.stacked} actions={message.actions} onPick={(a) => { const was = usePaperStore.getState().message?.id; a.run?.(); if (usePaperStore.getState().message?.id === was) onClose(); }} />
-              )}
-            </div>
-          </div>
+      <motion.article data-card-title={message.headline} className={`letter ${ask ? 'asks' : ''}`} {...enter(0.2, { y: 70, rotate: 1.6 })}>
+        <header><b>{dept.name}</b><span>{message.date}</span></header>
+        <div className="hud-scroll letter-page">
+          <h2>{message.headline}</h2>
+          {message.urgency && <p className="letter-when">{message.urgency}</p>}
+          {message.body.filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
+          {message.sections?.map((s) => <section key={s.title}><h3>{s.title}</h3>{s.lines.map((l, i) => <p key={i}>{l}</p>)}</section>)}
+          {message.facts && <dl>{message.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={f.tone && f.tone !== 'neutral' ? TONE[f.tone] : ''}>{f.value}</dd></div>)}</dl>}
+          {message.lines && <ul className="letter-lines">{message.lines.map((l) => <li key={l.id}><button data-noorder data-plain onClick={l.open}><span className="min-w-0 flex-1"><b className={l.tone ? TONE[l.tone] : ''}>{l.text}</b>{l.under && <span>{l.under}</span>}</span><Icon name="right" size={20} /></button></li>)}</ul>}
+          {!message.body.length && !message.sections && !message.lines && !message.facts && !ask && <p>{one?.hint ?? 'Nothing more is known yet.'}</p>}
         </div>
+        {ask && <Slip actions={message.actions} took={took} onPick={pick} />}
+        {one && took === null && <footer>{(message.body.length > 0 || message.sections) && one.hint && <span>{one.hint}{one.chips?.length ? ` ${one.chips.map((c) => c.text).join(', ')}` : ''}</span>}<button data-plain className="letter-do" onClick={() => pick(one)}>{one.label}</button></footer>}
+        {took !== null && (
+          <footer role="status" className="letter-reply"><motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3 }}>{reply}</motion.span>
+            <button data-noorder data-plain className="letter-do" onClick={next ? next.go : onClose}>{next ? 'Next question' : 'Back to the map'}</button></footer>
+        )}
+        {took !== null && ask && <span aria-hidden className="stamp">Decided</span>}
+        <span aria-hidden className="pin letter-pin" />
+      </motion.article>
 
-        {/* the figure overlaps the paper's edge */}
-        <div className="pointer-events-none absolute" style={{ left: figure / 2 - figureH / 2 - 8 + (options.figureX ?? 0), bottom: 16, width: figureH, height: figureH, ...cue('figure', 'left') }}>
-          <div className="pt-idle h-full w-full">
-            <CharacterRenderer
-              person={message.speaker}
-              expression={message.expression}
-              pose={message.pose}
-              className="h-full w-full overflow-visible"
-              style={{ filter: `drop-shadow(${7 * paper.depth}px ${7 * paper.depth}px 0 rgba(0,0,0,${paper.shadow}))` }}
-            />
-          </div>
-        </div>
-        <Foreground dept={dept} staging={staging} theme={theme} paper={paper} />
-      </div>
+      <div className={`prints n${photos.length}`}>{photos.map((p, i) => <Print key={p.land ?? p.pid} photo={p} i={i} many={photos.length} onGo={() => leave(() => (p.land ? showNation(p.land) : showPlace(p.pid)))} />)}</div>
+      {flag && <motion.button data-noorder data-plain className="room-flag" title={`Open ${flag.name}`} onClick={() => leave(() => showNation(flag.id))} {...enter(0.5, { y: -30 }, M.spring.drop)}><Flag iso2={flag.flag} className="h-10" /><b>{flag.name}</b></motion.button>}
+
+      <motion.div className="room-plate" {...enter(0.28, { y: 40 })}><b>{message.speaker.name}</b><span>{message.speaker.role}</span></motion.div>
+      <motion.div className="room-out" {...enter(0.3, { x: 20 })}>
+        {message.back && <button data-noorder data-plain onClick={message.back} className="room-back"><Icon name="right" size={20} className="rotate-180" />All of them</button>}
+        <button data-noorder data-plain data-close aria-label="Close" title={ask && took === null ? 'Decide later (Esc)' : 'Close (Esc)'} onClick={onClose}><Icon name="close" size={24} /></button>
+      </motion.div>
     </div>
   );
 }

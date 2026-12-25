@@ -15,6 +15,17 @@ function names(): Map<string, number | null> {
   return index;
 }
 
+/** Every province a text names, in the order it names them, `most` at most. */
+export function placesIn(text: string, most = 3): number[] {
+  const idx = names(), out: number[] = []; if (!idx.size) return out;
+  const w = text.replace(/[.,:;!?()]/g, '').split(/\s+/);
+  for (let i = 0; i < w.length && out.length < most; i++) for (let len = 3; len >= 1; len--) {
+    const pid = i + len <= w.length ? idx.get(w.slice(i, i + len).join(' ')) : undefined;
+    if (pid) { if (!out.includes(pid)) out.push(pid); i += len - 1; break; }
+  }
+  return out;
+}
+
 /** The province a headline is about, if it names exactly one. */
 export function placeOf(headline: string): number | undefined {
   const idx = names();

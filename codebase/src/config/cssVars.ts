@@ -5,10 +5,10 @@ import { color, font, LIGHTS, motion, radius, shape, size, theme, type LightName
 
 const kebab = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase();
 const block = (light: LightName): string => {
-  const t = theme[light], hard = (px: string) => `${px} ${px} 0 ${t.shadow}`;
+  const t = theme[light], shade = (s: string) => s.replace(/C/g, t.shadow).replace(/L/g, t.sheen);
   return Object.entries(t).map(([k, v]) => `--th-${kebab(k)}:${v};`).join('')
     + Object.entries(MAP_LIGHT[light].marks).map(([k, v]) => `--map-${kebab(k)}:${v};`).join('')
-    + `--th-outline:${shape.outline} solid ${t.line};--th-shadow-panel:${hard(shape.offset.panel)};--th-shadow-card:${hard(shape.offset.card)};--th-shadow-btn:${hard(shape.offset.button)};`;
+    + `--th-outline:${shape.outline} solid ${t.line};--th-shadow-panel:${shade(shape.shade.panel)};--th-shadow-card:${shade(shape.shade.card)};--th-shadow-btn:${shade(shape.shade.button)};`;
 };
 
 /** The whole stylesheet as text (also what the check reads): the shapes once, the colours for each light. */

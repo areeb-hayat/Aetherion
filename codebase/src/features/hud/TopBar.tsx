@@ -1,8 +1,8 @@
-/** The two bars of figures along the top (docs/DESIGN.md): the state of the country, and under it every stock, what the ground gives apart from what our works make.
- *  A figure, the change a turn, and a click that shows on the map where it comes from. The buttons are all at the left (Controls). */
+/** Top left, on one strip of paper: the state of the country, and under it every stock, always all of them. A figure, the change a turn, and a click that shows on the
+ *  map where it comes from. End turn stands at the top right (TurnCorner). */
 import { useEffect, useRef, useState } from 'react';
 import { STOCKS } from '@/config/stockpiles';
-import { gameDate, signedMoney } from '@/lib/format';
+import { signedMoney } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
 import { Tooltip } from '@/ui/kit';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
@@ -12,20 +12,19 @@ import { playerActor } from '@/store/diplomacyStore';
 import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
 import { useSessionStore } from '@/store/sessionStore';
-import { useSimStore } from '@/store/simStore';
 import { nextTurnMoney } from '@/store/nextTurn';
-import { turnAt } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNow } from './useNow';
+import './desk.css';
 
 const TONE = { 1: 'text-th-good', 0: 'text-th-muted', [-1]: 'text-th-war' } as const;
 
-/** A figure that has just changed drops in, once, in 0.4 s. */
+/** A figure that has just changed rolls in like a counter, once: from below when it grew, from above when it fell. */
 function Roll({ text, className = '' }: { text: string; className?: string }) {
-  const was = useRef(text), [turn, setTurn] = useState(0);
-  useEffect(() => { if (was.current !== text) { was.current = text; setTurn((n) => n + 1); } }, [text]);
-  return <span key={turn} className={`${turn ? 'roll-in' : ''} inline-block whitespace-nowrap ${className}`}>{text}</span>;
+  const was = useRef(text), [turn, setTurn] = useState({ n: 0, up: true });
+  useEffect(() => { if (was.current !== text) { const up = parseFloat(text.replace(/[^\d.−-]/g, '').replace('−', '-')) >= parseFloat(was.current.replace(/[^\d.−-]/g, '').replace('−', '-')); was.current = text; setTurn((t) => ({ n: t.n + 1, up })); } }, [text]);
+  return <span className={`inline-block overflow-hidden whitespace-nowrap align-bottom ${className}`}><span key={turn.n} className={`inline-block ${turn.n ? (turn.up ? 'roll-up' : 'roll-in') : ''}`}>{text}</span></span>;
 }
 
 function MoneyTip() {
@@ -41,27 +40,20 @@ function MoneyTip() {
 
 function Value({ v, on }: { v: BarValue; on: boolean }) {
   return (
-    <Tooltip tip={v.id === 'money' ? <MoneyTip /> : <span className="block w-56"><b className="block text-th-row">{VALUES[v.id].label}</b>{VALUES[v.id].why}</span>}>
-      <button data-noorder data-testid={`strip-${v.id}`} aria-label={VALUES[v.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'value', id: v.id })}
-        className={`flex h-10 items-center gap-2 px-3 text-left leading-tight max-xl:px-2 ${on ? 'bg-th-header ring-2 ring-th-action' : 'bg-transparent hover:bg-th-header'}`}>
-        <Painted name={v.icon} size={32} className="max-xl:h-6 max-xl:w-6" />
-        <span><Roll text={v.text} className={`!block text-th-title font-semibold max-xl:text-th-row ${v.bad ? 'text-th-war' : ''}`} /><span className={`block whitespace-nowrap text-th-micro ${TONE[v.tone]}`}><Roll text={v.change} />{v.id === 'money' && <span className="text-th-muted max-xl:hidden"> next turn</span>}</span></span>
+    <Tooltip tip={v.id === 'money' ? <MoneyTip /> : <span className="block w-56 whitespace-normal"><b className="block text-th-row">{VALUES[v.id].label}</b>{VALUES[v.id].why}</span>}>
+      <button data-noorder data-plain data-testid={`strip-${v.id}`} aria-label={VALUES[v.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'value', id: v.id })}>
+        <Painted name={v.icon} size={20} /><Roll text={v.text} className={`text-th-title font-semibold leading-none ${v.bad ? 'text-th-war' : ''}`} /><Roll text={v.change} className={`text-th-row ${TONE[v.tone]}`} />
       </button>
     </Tooltip>
   );
 }
 
-function Stock({ s, on, hint, lit }: { s: BarStock; on: boolean; hint?: string; /** The first step: it breathes. */ lit?: boolean }) {
+function Stock({ s, on, hint, lit, made }: { s: BarStock; on: boolean; hint?: string; /** The first step: it breathes. */ lit?: boolean; made?: string }) {
   return (
-    <Tooltip tip={<span className="block w-56">{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
-      <button data-noorder data-testid={`strip-stock-${s.id}`} aria-label={STOCKS[s.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'stock', id: s.id })}
-        className={`flex h-8 items-center gap-1 px-2 max-xl:px-1 ${on ? 'bg-th-header ring-2 ring-th-action' : hint ? `bg-transparent ring-2 ring-th-action ${lit ? 'hud-lit' : ''}` : 'bg-transparent hover:bg-th-header'}`}>
-        <span className="relative grid h-6 w-6 place-items-center">
-          <Painted name={s.id as PaintedName} size={24} />
-          {s.bad && <span className="absolute -bottom-1 left-0 h-1 w-6 bg-th-hair"><span className="block h-1 bg-th-war" style={{ width: `${Math.round(100 * s.left)}%` }} /></span>}
-        </span>
-        <Roll text={s.text} className={`text-th-row font-semibold ${s.bad ? 'text-th-war' : ''}`} />
-        <Roll text={s.change} className={`text-th-micro max-xl:hidden ${TONE[s.tone]}`} />
+    <Tooltip className={made ? 'made' : ''} tip={<span className="block w-56 whitespace-normal">{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
+      <button data-noorder data-plain data-testid={`strip-stock-${s.id}`} aria-label={STOCKS[s.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'stock', id: s.id })} className={`${s.bad ? 'low' : ''} ${hint ? 'ringed' : ''} ${hint && lit ? 'hud-lit' : ''}`}>
+        <Painted name={s.id as PaintedName} size={24} />
+        <span className="tape-stock"><i>{STOCKS[s.id].label}</i><Roll text={s.text} className={`text-th-row font-semibold ${s.bad ? 'text-th-war' : ''}`} /><Roll text={s.change} className={`text-th-micro ${TONE[s.tone]}`} /></span>
       </button>
     </Tooltip>
   );
@@ -69,25 +61,17 @@ function Stock({ s, on, hint, lit }: { s: BarStock; on: boolean; hint?: string; 
 
 export function TopBar() {
   useNow();
-  const first = useFirstSteps((s) => s.at), hours = useSimStore((s) => s.gameHours), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
+  const first = useFirstSteps((s) => s.at), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
   if (!me || !nation) return null;
   const us = playerActor() ?? me;
   return (
-    <header data-hud data-hud-name="top bar" className="pointer-events-auto relative z-20 text-th-ink">
-      <div className="flex h-14 items-center gap-1 border-b-th border-th-line bg-th-panel px-4">
-        <button data-noorder title="Our country" onClick={() => openTopic('nation.summary')} className="flex h-10 min-w-0 items-center gap-3 bg-transparent px-1 pr-3 text-left leading-tight hover:bg-th-header">
-          <Flag iso2={nation.flag} className="h-6 shrink-0" />
-          <span className="min-w-0"><b className="block max-w-40 truncate text-th-title">{nation.name}</b><span className="block whitespace-nowrap text-th-micro text-th-muted">{gameDate(hours)}, turn {turnAt(hours)}</span></span>
-        </button>
+    <header data-hud data-hud-name="top bar" className="tape paper pointer-events-auto z-20">
+      <div className="tape-row">
+        <span className="tape-us"><button data-noorder data-plain title="Our country" onClick={() => openTopic('nation.summary')} className="!justify-start !px-4"><Flag iso2={nation.flag} className="h-5 shrink-0" /><b className="max-w-40 truncate text-th-title">{nation.name}</b></button></span>
         {barValues().map((v) => <Value key={v.id} v={v} on={subject?.kind === 'value' && subject.id === v.id} />)}
       </div>
-      <div data-hud-name="stock bar" className="flex h-10 w-fit max-w-full items-center gap-3 border-b-th border-r-th border-th-line bg-th-header px-4">
-        {barStocks(us).map((g, i) => (
-          <span key={STOCK_GROUPS[i].id} role="group" aria-label={STOCK_GROUPS[i].label} className={`flex items-center gap-1 ${i ? 'border-l-th border-th-line pl-3' : ''}`}>
-            <span title={STOCK_GROUPS[i].says} className="mr-1 text-th-micro font-semibold text-th-muted max-xl:hidden">{STOCK_GROUPS[i].label}, a turn</span>
-            {g.map((s) => <Stock key={s.id} s={s} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />)}
-          </span>
-        ))}
+      <div data-hud-name="stock bar" className="tape-row">
+        {barStocks(us).flatMap((g, i) => g.map((s, k) => <Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />))}
       </div>
     </header>
   );

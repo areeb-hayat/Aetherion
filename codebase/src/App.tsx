@@ -3,10 +3,11 @@
 import { UnitPaper } from '@/features/paper/paper';
 import { startLit } from '@/store/lit';
 import { nextNeed } from '@/features/map/Pulses';
-import { HowToPlay, Welcome } from '@/features/menu/Welcome';
+import { HowToPlay } from '@/features/menu/Welcome';
 import { Dock } from '@/features/hud/Dock';
-import { Controls, OrderBar, OrderNotes, doAdvice } from '@/features/hud/Shell';
-import { Notices } from '@/features/hud/Notices';
+import { OrderNotes, doAdvice } from '@/features/hud/Shell';
+import { Table } from '@/features/hud/Table';
+import { TurnCorner } from '@/features/hud/TurnCorner';
 import { SubjectMap } from '@/features/hud/SubjectMap';
 import { TopBar } from '@/features/hud/TopBar';
 import { askWhere, openTopic } from '@/store/askOrder';
@@ -43,7 +44,6 @@ import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
 import { OrderHint } from '@/features/map/OrderHint';
-import { WeekCard } from '@/features/hud/WeekCard';
 import { DialogPause, dialogOpen } from '@/features/hud/DialogPause';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
@@ -287,11 +287,11 @@ export default function App() {
             className="pointer-events-none absolute inset-0"
             style={{ zIndex: z.hud }}
           >
-            {/* figures on top, everything we press at the bottom left, what a click opens at the right with the notices: the rest is map (docs/DESIGN.md) */}
+            {/* the figures top left, the end of the turn top right, the table bottom left, what a figure or a view opens at the right: the rest is map (docs/DESIGN.md) */}
             <TopBar />
-            <div className="absolute bottom-6 left-6 z-10"><Controls onMenu={openGameMenu} /></div>
-            <div className="pointer-events-none absolute bottom-6 right-6 top-28 z-10 flex items-start justify-end gap-4"><Notices /><Dock /></div>
-            <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 pl-[21rem] pr-[29rem] max-xl:pr-[22rem]"><WeekCard /><Welcome /><OrderBar /></div>
+            <TurnCorner onMenu={openGameMenu} />
+            <div className="dock-room pointer-events-none absolute z-10 flex items-start justify-end"><Dock /></div>
+            <Table />
             <OrderNotes />
           </motion.div>
         )}

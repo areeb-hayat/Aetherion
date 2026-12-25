@@ -15,7 +15,7 @@ import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
 import { CardFrame, Stat, Verbs, type Verb } from '@/features/hud/CardFrame';
 import { NationBlock, PortBlock, SeaBlock, SiegeBlock, SkyLine, TroopsBlock, UnitsHere } from '@/features/hud/Cards';
-import { useBuildAsk } from '@/store/buildAsk';
+import { setJob, useDesk } from '@/store/desk';
 import { Flag } from '@/ui/Flag';
 import { TierPips } from '@/ui/TierPips';
 import { Bar } from '@/ui/Bar';
@@ -47,7 +47,6 @@ import { ZoneCard } from './ZoneCard';
 import { RiverCard } from './RiverCard';
 import { TerritoryBanner } from '@/features/war/Territory';
 import { OccupiedBlock } from '@/features/drawers/govern';
-import { RecruitHere } from './RecruitHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
@@ -310,7 +309,6 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
 
 export function DistrictDetailPanel() {
   const selectedId = useUIStore((s) => s.selectedProvinceId);
-  const clear = useUIStore((s) => s.select);
   const province = useWorldStore((s) => (selectedId ? s.provinces.get(selectedId) : undefined));
   const nation = useWorldStore((s) => (province ? s.nations.get(province.nationId) : undefined));
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -321,7 +319,7 @@ export function DistrictDetailPanel() {
   const develop = useEconomyStore((s) => s.develop);
   const cancelProject = useEconomyStore((s) => s.cancelProject);
   const [msg, setMsg] = useState<string | null>(null);
-  const [mode, setMode] = useState<'build' | 'defend' | 'connect' | 'recruit' | null>(null);
+  const mode = useDesk((s) => s.job), job = mode === 'defend' || mode === 'connect' ? mode : null; // building and recruiting are done on the table (features/hud/BuildRow)
   const [to, setTo] = useState<number | null>(null); // the neighbour picked to connect to
   const zoneSel = useZoneSelect((s) => (s.pid === selectedId ? s.zone : null));
   const setPick = useUIStore((s) => s.setPick);
@@ -335,7 +333,6 @@ export function DistrictDetailPanel() {
 
   useEffect(() => {
     setMsg(null);
-    setMode(null);
   }, [selectedId]);
   useEffect(() => {
     if (!msg) return;
@@ -377,11 +374,9 @@ export function DistrictDetailPanel() {
     else setMsg(null);
   };
 
-  const asked = useBuildAsk((s) => s.pid === selectedId && s.code !== null);
-  useEffect(() => { if (asked) setMode('build'); }, [asked, selectedId]);
   if (!province || !levels) return null;
   return (
-        <CardFrame title={province.name} icon={nation ? <Flag iso2={nation.flag ?? null} className="h-4 shrink-0" /> : undefined} onClose={() => clear(null)}>
+        <CardFrame title={province.name} icon={nation ? <Flag iso2={nation.flag ?? null} className="h-4 shrink-0" /> : undefined} onClose={() => useDesk.setState({ full: false })}>
           <p className="mb-2 text-th-label text-th-muted">{nation?.name ?? (waterZone(province.id) ? 'Navigable river' : 'International waters')}{sovLine ? `, ${sovLine}` : ''}</p>
           <div data-testid="place-card">
           {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
@@ -391,7 +386,7 @@ export function DistrictDetailPanel() {
           <SiegeBlock pid={province.id} />
           {province.isSea && !waterZone(province.id) && <SeaBlock key={province.id} pid={province.id} />}
           {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
-            <div className={`mb-2 grid grid-cols-2 gap-2 ${mode ? 'hidden' : ''}`}>
+            <div className={`mb-2 grid grid-cols-2 gap-2 ${job ? 'hidden' : ''}`}>
             <Figure icon="people" tip="People" value={compact(province.data.population)} />
             <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
             <Figure icon="prestige" tip="Worth in war" value={`${province.data.value ?? 0}`} />
@@ -403,7 +398,7 @@ export function DistrictDetailPanel() {
           {buildable && (
             <div className="mb-1 grid grid-cols-4 gap-1">
               {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'recruit'], ['defend', 'Defend', 'forces'], ['connect', 'Connect', 'rail']] as const).filter(([id]) => id === 'build' || (owned && !province.isSea)).map(([id, label, icon]) => (
-                <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setMode(mode === id ? null : id)}
+                <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setJob(mode === id ? null : id)}
                   className={`flex min-h-12 flex-col items-center justify-center border border-th-hair text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
                   <Painted name={icon} />
                   {label}
@@ -412,13 +407,12 @@ export function DistrictDetailPanel() {
             </div>
           )}
           {msg && <p className="text-th-label text-th-war">{msg}</p>}
-          {buildable && !province.isSea && zoneSel !== null && !mode && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setMode('build')} />}
-          {buildable && mode !== 'recruit' && mode !== 'defend' && mode !== 'connect' && <BuildingsSection key={province.id} pid={province.id} menu={mode === 'build'} at={zoneSel ?? undefined} onDone={() => setMode(null)} />}
-          {owned && mode === 'recruit' && <RecruitHere pid={province.id} />}
+          {buildable && !province.isSea && zoneSel !== null && !job && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setJob('build')} />}
+          {buildable && !job && <BuildingsSection key={province.id} pid={province.id} />}
           {owned && mode === 'defend' && <WarSection pid={province.id} />}
           {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
           {/* one job at a time: the rest of the card folds away until it is done */}
-          {!mode && (<>
+          {!job && (<>
           <UnitsHere pid={province.id} />
           {!province.isSea && <TroopsBlock key={province.id} pid={province.id} />}
           {!province.isSea && <PortBlock pid={province.id} />}

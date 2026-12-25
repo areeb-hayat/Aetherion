@@ -1,36 +1,28 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
-import { amountGoods, amountOf } from '@/lib/amount';
-import { resourceById } from '@/config/resources';
-import { zonesOf } from '@/sim/zones';
-import { depositsOf, depositOn, worksFor } from '@/store/deposits';
+import { amountOf } from '@/lib/amount';
 import { earningsOf, type Earning } from '@/store/earnings';
-import { RawIcon } from '@/features/paper/RawIcon';
 import { turnWord } from '@/lib/turnText';
-import { useEffect, useState } from 'react';
-import { useZoneOutline } from '@/features/units3d/WorksLayer';
-import { Button, Chip, Meter, Tile } from '@/ui/kit';
+import { useState } from 'react';
+import { Button, Chip, Meter } from '@/ui/kit';
 import { DevGlyph } from '@/features/paper/paper';
 import { assetByCode } from '@/features/units3d/catalog';
 import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
 import { BunkerWords, Raise } from './Raise';
-import { useBuildingStore, developmentsAt, buildOptions, build, repair, zoneChoices, growthOf, revenueOf } from '@/store/buildings';
+import { useBuildingStore, developmentsAt, repair, growthOf } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
-import { realDays, slowWhy } from '@/sim/stockChannel';
+import { realDays } from '@/sim/stockChannel';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
 import { money } from '@/lib/format';
-import { BUILD_RULES_OF, BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
-import { BasesBlock, baseChoices, useBasePick } from './BasesBlock';
+import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { PlantCard, SiloCard, StationCard } from './PlantCard';
 import { STATION } from '@/store/atom';
 import { SILO } from '@/config/armsDictionary';
-import { controllerOf, useUnitStore } from '@/store/unitStore';
-import { useBuildAsk } from '@/store/buildAsk';
-import { mapControl } from '@/map/mapControl';
+import { controllerOf } from '@/store/unitStore';
 
 const NAMES = new Map([...MORE, ...CIVIC].map((a) => [a.code, a.name]));
 /** The same cut-paper drawing the map shows, small. */
@@ -39,113 +31,25 @@ export const art = (code: string, _pid: number) => {
   return name ? <DevGlyph name={name} size={72} /> : undefined;
 };
 
-/** The build list in a few tabs rather than one per group. */
-const TABS: Record<string, string[]> = {
-  Resources: ['Resources', 'Power'],
-  Industry: ['Industry'],
-  Military: ['Military'],
-  People: ['Society', 'Settlement', 'Public life'],
-  State: ['State', 'Transport', 'Future'],
-};
-
-/** `menu`: the build picker is open (the card's Build button). */
-export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu: boolean; at?: number; onDone?: () => void }) {
+/** What stands in the province: its state, its earnings, what can be raised or repaired. Building something new is done on the table (features/hud/BuildRow). */
+export function BuildingsSection({ pid }: { pid: number }) {
   useBuildingStore((s) => s.sites);
-  useBasePick((s) => s.kind);
   useBuildingStore((s) => s.hurt);
   useRiverPorts((s) => s.built);
   useSimStore((s) => Math.floor(s.gameHours / 24));
-  const [msg, setMsg] = useState('');
-  const [code, setCode] = useState<string | null>(null);
-  // picked in the search box before the place was (store/buildAsk)
-  useEffect(() => { const a = useBuildAsk.getState(); if (!menu || a.pid !== pid) return; setCode(a.code || null); setMsg(a.why); useBuildAsk.setState({ pid: null, code: null, why: '' }); }, [menu, pid]);
-  const [openDev, setOpenDev] = useState<string | null>(null);
-  useEffect(() => () => useBasePick.setState({ kind: null }), []);
-  const choices = menu && code ? zoneChoices(code, pid) : [];
-  const place = (zone: number) => {
-    const why = choices.find((c) => c.zone.id === zone)?.reason;
-    if (why) return setMsg(why);
-    const r = build(code!, pid, undefined, zone);
-    report(r);
-    if (r.ok) { setCode(null); onDone?.(); }
-  };
-  // the zone edges show on the map only while we are choosing what to build
-  useEffect(() => {
-    if (!menu) return;
-    // a base being placed lights the zones the same way a building does
-    const bk = useBasePick.getState().kind;
-    if (bk && !code) {
-      const opts = baseChoices(bk, pid);
-      useZoneOutline.setState({ pid, reasons: Object.fromEntries(opts.map((c) => [c.zone.id, c.reason])), pick: (zone: number) => {
-        const why = opts.find((c) => c.zone.id === zone)?.reason;
-        if (why) return setMsg(why);
-        const r = useUnitStore.getState().buildBase(pid, bk, zone);
-        report(r);
-        if (r.ok) { useBasePick.setState({ kind: null }); onDone?.(); }
-      } });
-      return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
-    }
-    useZoneOutline.setState({ pid, reasons: code ? Object.fromEntries(choices.map((c) => [c.zone.id, c.reason])) : undefined, pick: code ? place : undefined });
-    return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
-  });
-  // building here: come close enough that the zones and what lies on them can be read
-  useEffect(() => {
-    if (!menu) return;
-    const c = useWorldStore.getState().provinces.get(pid)?.centroid;
-    if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1], 'close');
-  }, [menu, code, pid]);
+  const [msg, setMsg] = useState(''), [openDev, setOpenDev] = useState<string | null>(null);
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
-  // a click on a zone that holds a raw resource, with the build menu open and nothing chosen yet, starts that resource's works right there
-  useEffect(() => {
-    if (!menu || code || at === undefined) return;
-    const d = depositOn(pid, at);
-    const works = d ? worksFor(d.res) : undefined;
-    const def = works ? BUILDING_BY_NAME.get(works) : undefined;
-    if (!def) return;
-    const taken = (useBuildingStore.getState().sites[pid] ?? []).some((s) => s.zone === at);
-    if (taken) return;
-    const r = build(def.code, pid, undefined, at);
-    report(r);
-    if (r.ok) onDone?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, menu]);
-  /** Start it; once started the picker has done its job. */
-  const start = (r: { ok: boolean; reason?: string }) => { report(r); if (r.ok) onDone?.(); };
-  // forty-odd buildings: one group of pictures at a time
-  const [group, setGroup] = useState('');
-  // with a zone already picked on the map, only what may stand there
-  // land buildings on land, sea ones at sea
-  const atSea = !!useWorldStore.getState().provinces.get(pid)?.isSea;
-  const every = menu && !code ? buildOptions(pid).filter((o) => !!BUILDING_BY_CODE.get(o.code)!.atSea === atSea) : [];
-  const fits = (c: string) => zoneChoices(c, pid).some((z) => z.zone.id === at && !z.reason);
-  // a picked zone that is already used (or the city) is no restriction: choose the zone after
-  const here = at !== undefined && every.some((o) => fits(o.code)) ? at : undefined;
-  const options = here === undefined ? every : every.filter((o) => fits(o.code));
-  const groupOf = (c: string) => BUILDING_BY_CODE.get(c)!.group as string;
-  // "Economy" is the earners: what adds to output or trade, best return first
-  const nation = playerActor() ?? '';
-  const earns = (c: string) => revenueOf(c, pid, nation).revenue;
-  /** What it would give each turn, a line for each. */
-  const gain = (c: string) => { const e = earningsOf(c, pid, here); return [...(e.net > 0 ? [`+${money(e.net)} a turn`] : []), ...e.stock.map((s) => `+${amountGoods(s.id, s.perTurn)} a turn`)]; };
-  const kind = group || 'Earners';
-  const deposits = useWorldStore.getState().provinces.get(pid)?.data.resources ?? {};
-  const found = Object.keys(deposits).filter((r) => deposits[r as keyof typeof deposits]! > 0);
-  // a resource building shows only where its deposit is
-  const shown = options.filter((o) => { const d = BUILDING_BY_CODE.get(o.code)!; return d.group !== 'Resources' || d.needs!.some((r) => found.includes(r)); });
-  const mine = controllerOf(pid) === nation;
-  const listed = kind === 'Earners'
-    ? shown.filter((o) => earns(o.code) > 0).sort((x, y) => Number(y.ok) - Number(x.ok) || earns(y.code) / Math.max(1, y.cost) - earns(x.code) / Math.max(1, x.cost))
-    : shown.filter((o) => TABS[kind].includes(groupOf(o.code))).sort((x, y) => Number(y.group === 'Resources') - Number(x.group === 'Resources') || Number(y.ok) - Number(x.ok));
+  const mine = controllerOf(pid) === (playerActor() ?? '');
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
   const port = riverPortView(pid);
 
   return (
     <div>
-      {!menu && <People pid={pid} />}
-      {!menu && portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
+      {<People pid={pid} />}
+      {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
-      {!menu && standing.map((d) => (
+      {standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-2 text-th-row">
             <button className="min-w-0 flex-1 truncate text-left hover:underline" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>{d.kind}{d.code ? <span className="text-th-muted">{openDev === d.id ? ' ▾' : ' ▸'}</span> : null}</button>
@@ -162,60 +66,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
           {openDev === d.id && d.code === SILO.code && mine && <SiloCard site={d.id} />}
         </div>
       ))}
-      {menu && !code && (
-        <div className="mb-2">
-          <div className="mb-1 grid grid-cols-3 gap-1" role="tablist" aria-label="Kind of building" data-testid="build-kinds">
-            {['Earners', ...Object.keys(TABS)].map((g) => (
-              <button key={g} role="tab" aria-selected={kind === g} onClick={() => setGroup(g)}
-                className={`min-h-8 overflow-hidden border border-th-hair text-th-row font-semibold ${kind === g ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{g}</button>
-            ))}
-          </div>
-          {kind === 'Military' && <BasesBlock pid={pid} at={at} />}
-          {kind === 'Resources' && (found.length ? (
-            <ul className="mb-1 text-th-label">
-              {found.map((r) => {
-                const on = depositsOf(pid).filter((d) => d.res === r).map((d) => zonesOf(pid).findIndex((z) => z.id === d.zone) + 1);
-                return (
-                  <li key={r} className="flex items-center gap-2">
-                    <RawIcon res={r} size={16} /> <b>{resourceById.get(r)?.name ?? r}</b>
-                    <span className="text-th-muted">{on.length ? `zone ${on.join(', ')}` : ''}{worksFor(r) ? '' : ' (no works)'}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : <p className="mb-1 text-th-label">No raw resources in this province.</p>)}
-          {here !== undefined && <p className="mb-1 text-th-label">On the zone you picked.</p>}
-          {listed.length === 0 && <p className="text-th-label text-th-muted">Nothing of this kind here.</p>}
-          {slowWhy(playerActor() ?? '') && <p className="mb-2 text-th-label text-th-war">{slowWhy(playerActor() ?? '')}</p>}
-          <div className="grid grid-cols-2 gap-2">
-            {listed.map((o) => (
-              <Tile key={o.code} name={o.name} art={art(o.code, pid)} meta={<><span className="block">{money(o.cost)}, {turnWord(realDays(playerActor() ?? '', o.days))}</span>{gain(o.code).map((g) => <span key={g} className="block font-semibold">{g}</span>)}</>} locked={o.ok ? undefined : o.reason}
-                onClick={() => { setMsg(''); if (here !== undefined) start(build(o.code, pid, undefined, here)); else if (zoneChoices(o.code, pid).length) setCode(o.code); else start(build(o.code, pid)); }} />
-            ))}
-          </div>
-        </div>
-      )}
-      {menu && code && (
-        <div>
-          <div className="flex items-center gap-2 text-th-row">
-            <b className="min-w-0 flex-1 truncate">Where? {buildOptions(pid).find((o) => o.code === code)?.name}</b>
-            <Button onClick={() => setCode(null)}>Back</Button>
-          </div>
-          <p className="text-th-label text-th-muted">Click a zone.</p>
-          <ul className="mt-1 divide-y divide-th-hair">
-            {choices.map((c) => (
-              <li key={c.zone.id}>
-                <button data-order={`Build ${buildOptions(pid).find((o) => o.code === code)?.name.toLowerCase() ?? ''}`} onClick={() => place(c.zone.id)} className={`flex min-h-8 w-full items-baseline gap-2 text-left text-th-row ${c.reason ? 'text-th-muted' : 'hover:bg-th-header'}`}>
-                  <b className="w-5 shrink-0 text-right tabular-nums">{c.zone.k + 1}</b>
-                  <span className="min-w-0 flex-1 truncate">{c.zone.n ?? c.zone.t.toLowerCase().replace(/_/g, ' ')}{c.zone.g.length ? `, ${c.zone.g.join(', ')}` : ''}</span>
-                  <span className={c.reason ? 'text-th-war' : 'text-th-good'}>{c.reason ?? 'free'}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {!menu && port && (
+      {port && (
         <div className="mt-1">
           <p className="text-th-row">{['No river port', 'River landing', 'River port', 'Great river port'][port.tier]}</p>
           <p className="text-th-label text-th-muted">{port.says}</p>

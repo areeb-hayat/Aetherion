@@ -1,15 +1,15 @@
 /** DEV ONLY art playground (/dev/theatre). Not part of the game build. */
 import { useState } from 'react';
-import { Button, Slider } from '@/ui/kit';
+import { Button } from '@/ui/kit';
 import { CharacterRenderer } from './CharacterRenderer';
 import { CommandBoard } from './CommandBoard';
 import { demoMessage } from './demoMessages';
 import { FaceBrowser } from './FaceBrowser';
 import { DEPARTMENTS } from './DepartmentRegistry';
 import { EXPRESSIONS } from './ExpressionResolver';
-import { fitScale, MessageStage } from './MessageRenderer';
+import { MessageStage } from './MessageRenderer';
 import { VARIANTS } from './MessageThemeResolver';
-import { DEFAULT_PAPER, MATERIALS, type Light, type MaterialId } from './PaperMaterialSystem';
+import type { Light } from './PaperMaterialSystem';
 import { POSES } from './PoseResolver';
 import { generalsOf, roster } from './stubData';
 import type { DepartmentId, ExpressionId, PoseId, VariantId } from './types';
@@ -35,15 +35,6 @@ export function Playground() {
   const [person, setPerson] = useState(0);
   const [expression, setExpression] = useState(q.get('expression') ?? 'auto');
   const [pose, setPose] = useState(q.get('pose') ?? 'auto');
-  const [material, setMaterial] = useState('auto');
-  const [figureScale, setFigureScale] = useState(1);
-  const [figureX, setFigureX] = useState(0);
-  const [depth, setDepth] = useState(1);
-  const [shadow, setShadow] = useState(DEFAULT_PAPER.shadow);
-  const [grain, setGrain] = useState(DEFAULT_PAPER.grain);
-  const [speed, setSpeed] = useState(1);
-  const [board, setBoard] = useState('');
-  const [sheet, setSheet] = useState('');
   const [replay, setReplay] = useState(0);
   const [view, setView] = useState(q.get('view') ?? 'stage');
 
@@ -57,9 +48,8 @@ export function Playground() {
     expression: expression === 'auto' ? demo.expression : (expression as ExpressionId),
     pose: pose === 'auto' ? demo.pose : (pose as PoseId),
   };
-  const staging = VARIANTS[variant];
   const bare = q.get('ui') === '0';
-  const scale = Math.min(fitScale(staging.w, staging.h), bare ? 9 : (window.innerWidth - 300) / staging.w);
+  const scale = Math.min((window.innerWidth - (bare ? 0 : 300)) / 1920, window.innerHeight / 1080);
 
   return (
     <div className="flex h-screen w-screen bg-th-page text-th-ink" style={{ cursor: 'auto' }}>
@@ -79,19 +69,6 @@ export function Playground() {
           <Sel label="Variant" value={variant} on={(v) => setVariant(v as VariantId)} list={Object.keys(VARIANTS)} />
           <Sel label="Expression" value={expression} on={setExpression} list={['auto', ...Object.keys(EXPRESSIONS)]} />
           <Sel label="Pose" value={pose} on={setPose} list={['auto', ...Object.keys(POSES)]} />
-          <Sel label="Paper" value={material} on={setMaterial} list={['auto', ...Object.keys(MATERIALS)]} />
-          <Slider label="Figure size" value={figureScale} onChange={setFigureScale} min={0.6} max={1.3} />
-          <Slider label="Figure x" value={figureX} onChange={setFigureX} min={-120} max={120} step={4} show={(v) => v} />
-          <Slider label="Layer depth" value={depth} onChange={setDepth} min={0} max={2.5} />
-          <Slider label="Shadow" value={shadow} onChange={setShadow} />
-          <Slider label="Grain" value={grain} onChange={setGrain} />
-          <Slider label="Speed" value={speed} onChange={setSpeed} min={0.25} max={3} step={0.25} show={(v) => `${v}x`} />
-          {([['Board', board, setBoard], ['Sheet', sheet, setSheet]] as const).map(([label, v, on]) => (
-            <label key={label} className="flex items-center justify-between text-th-row">
-              <span className="text-th-muted">{label} colour</span>
-              <span className="flex gap-1"><input type="color" value={v || '#888888'} onChange={(e) => on(e.target.value)} /><button onClick={() => on('')}>auto</button></span>
-            </label>
-          ))}
         </aside>
       )}
       <main className="min-w-0 flex-1 overflow-auto">
@@ -131,12 +108,7 @@ export function Playground() {
               message={message}
               scale={scale}
               onClose={() => setReplay((r) => r + 1)}
-              options={{
-                theme, speed, figureScale, figureX,
-                material: material === 'auto' ? undefined : (material as MaterialId),
-                paper: { depth, shadow, grain },
-                tint: { board: board || undefined, sheet: sheet || undefined },
-              }}
+              light={theme}
             />
           </div>
         )}

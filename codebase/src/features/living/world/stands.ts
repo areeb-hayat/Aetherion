@@ -23,6 +23,7 @@ import { invEqualEarth } from '@/map/data/sphere';
 import { REGION_OF, type Region, type Wealth } from '../cities';
 import { sideOf, type Side } from '../look';
 import { calm } from '../shown';
+import { NAMED } from '../siteNames';
 
 type Infra = ReturnType<typeof useUnitStore.getState>['infra'];
 /** `id`: a row of sites.ts, or 'city', 'villages', 'riverPort', 'bridge'. */
@@ -30,10 +31,6 @@ export interface Stand { id: string; /** A resource: people work it. */ worked: 
   /** Buildings that stand among the houses of a city. */ among?: Extra[]; /** Air defence and bunkers, small beside whatever else is on the zone. */ beside?: Extra[] }
 export interface Extra { id: string; stage: Stand['stage'] }
 /** The game's names against the rows of sites.ts, where they differ. */
-const NAMED: Record<string, string> = { Industry: 'factory', Airfield: 'airBase', Barracks: 'militaryBase', 'Naval base': 'navalYard', Fortification: 'fort', 'Rail hub': 'railHub', Port: 'port', 'Naval shipyard': 'shipyard', 'Tank and gun factory': 'vehiclePlant', 'Explosives works': 'chemical', 'Missile factory': 'missilePlant', 'Aircraft factory': 'aircraftPlant', 'Place of worship': 'worship', 'River port': 'riverPort', Bridge: 'bridge',
-  'Coal power station': 'power', 'Nuclear power station': 'nuclear', 'Solar farm': 'solar', 'Wind farm': 'wind', Dam: 'damSite', Refinery: 'refinery', 'Offshore rig': 'seaRig', 'Offshore wind farm': 'seaWind', Tunnel: 'tunnel', 'Supply depot': 'depot', 'Missile silo': 'silo', 'Air defence site': 'airDefence', 'Shield site': 'shieldSmall', 'Large shield site': 'shieldBig', 'Ammunition factory': 'ammunition', 'Radar station': 'radarStation',
-  Trenches: 'trenches', Bunkers: 'bunkers', 'Deep bunkers': 'deepBunkers', Steelworks: 'steelworks', Smelter: 'smelter', 'Electronics plant': 'electronics', Hospital: 'hospital', University: 'university', 'Refugee camp': 'camp', Village: 'village', Suburb: 'suburb', 'Informal settlement': 'slum', Parliament: 'parliament', 'Presidential palace': 'palace', 'Police station': 'police', Prison: 'prison', 'Central bank': 'bank', 'Cyber command': 'cyber', School: 'school', Market: 'market', Stadium: 'stadium', 'Civil airport': 'airport',
-  'Fusion power station': 'fusion', Arcology: 'arcology', 'Maglev line': 'maglev', 'Vertical farm': 'verticalFarm', Spaceport: 'spaceport', 'Data centre': 'dataCentre', 'Drone port': 'dronePortSite', 'Hydrogen plant': 'hydrogen', 'Carbon capture': 'capture', 'Satellite ground station': 'groundStation' };
 const BASE = { ACADEMY: 'militaryBase', AIR_BASE: 'airBase', NAVAL_YARD: 'navalYard' } as const;
 /** Mosque, church, temple, stupa, pagoda. */
 const FAITH: Record<Region, number> = { gulf: 0, west: 1, latin: 1, afro: 1, south: 2, isles: 3, east: 4 }, MOSQUES = new Set('PAK BGD MDV AFG IDN MYS BRN SEN MLI NER GIN GMB SOM DJI SLE COM TCD BFA NGA ALB XKX BIH'.split(' '));

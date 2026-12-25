@@ -8,7 +8,7 @@ import { useSimStore } from '@/store/simStore';
 import { useTurns } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
-import { Button, Modal } from '@/ui/kit';
+import { Modal } from '@/ui/kit';
 
 export const steps = () => [
   { t: 'Our country', b: 'We lead the country we pick. Click any place, unit or country on the map: its card says what it is and what we can do there.' },
@@ -42,10 +42,9 @@ export function Welcome() {
   useEffect(() => { const c = lit?.chance && useWorldStore.getState().provinces.get(lit.chance.pid)?.centroid; if (c) mapControl.focus(c[0], c[1]); }, [lit?.step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lit) return null;
   return (
-    <div data-hud role="status" data-testid="welcome" data-step={lit.step} className="pointer-events-auto flex max-w-full items-center gap-4 border-th border-th-line bg-th-panel px-4 py-2 text-th-ink shadow-th-card">
-      <span aria-hidden className="flex shrink-0 gap-1">{FIRST_STEPS.map((s, i) => <span key={s.id} className={`h-2 w-2 ${i < lit.step ? 'bg-th-good' : i === lit.step ? 'bg-th-action' : 'bg-th-hair'}`} />)}</span>
-      <span className="text-th-row font-semibold">{lit.text}</span>
-      <Button data-testid="welcome-close" data-noorder className="shrink-0" onClick={skipFirstSteps}>Skip</Button>
+    <div role="status" data-testid="welcome" data-step={lit.step} className="paper order steps">
+      <div className="order-says"><p>First steps, {lit.step + 1} of {FIRST_STEPS.length}</p><h2>{lit.text}</h2></div>
+      <div className="order-do"><span aria-hidden className="flex gap-1">{FIRST_STEPS.map((s, i) => <span key={s.id} className={`h-2 w-8 ${i < lit.step ? 'bg-th-good' : i === lit.step ? 'bg-th-action' : 'bg-th-hair'}`} />)}</span><button data-noorder data-plain data-testid="welcome-close" className="plain" onClick={skipFirstSteps}>Skip these</button></div>
     </div>
   );
 }

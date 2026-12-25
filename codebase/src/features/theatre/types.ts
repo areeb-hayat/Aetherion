@@ -1,6 +1,8 @@
 /** Paper Theatre — the data a message and its speaker are made of. */
 import type { ReportSection } from '@/types';
 import type { CultureId } from './faces/cultures';
+import type { Chip } from '@/store/dilemmaChips';
+import type { Photo } from './photos';
 
 export type DepartmentId =
   | 'military' | 'diplomacy' | 'intelligence' | 'finance' | 'public'
@@ -49,10 +51,12 @@ export interface MessageAction {
   id: string;
   label: string;
   kind?: 'primary' | 'secondary' | 'danger';
-  /** Runs, then the stage closes. */
-  run?: () => void;
-  /** Plain-words note under the buttons when this one is hovered/focused. */
+  /** Runs. What it says comes back on the same paper; with nothing to say the paper is put away. */
+  run?: () => string | void;
+  /** What it does, in plain words, read before it is chosen. */
   hint?: string;
+  /** What it costs and brings, in short. */
+  chips?: Chip[];
 }
 
 export interface Fact {
@@ -80,6 +84,14 @@ export interface PaperMessage {
   urgency?: string;
   date?: string;
   actions: MessageAction[];
-  /** One row for each answer, with what it does beside it. */
-  stacked?: boolean;
+  /** The places it speaks of, pinned beside it as photographs. */
+  photos?: Photo[];
+  /** The country it is about: its flag stands on the paper and opens its page. */
+  country?: string;
+  /** Several reports in one: each line opens its own paper. */
+  lines?: { id: string; text: string; under?: string; tone?: 'good' | 'war'; open: () => void }[];
+  /** Back to the paper this one was opened from. */
+  back?: () => void;
+  /** What has to happen when it is put away without an answer (a report counts as read). */
+  read?: () => void;
 }

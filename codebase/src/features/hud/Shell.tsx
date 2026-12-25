@@ -1,117 +1,30 @@
-/** What stands round the map beside the two bars of figures (docs/DESIGN.md): the controls bottom left, and the bar at the bottom that says what an order will do.
- *  The map has the rest. */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { LENSES, LENS_ORDER } from '@/config/hud';
-import { gameDate } from '@/lib/format';
-import { size } from '@/config/tokens';
-import { useSettingsStore } from '@/store/settingsStore';
-import { Button } from '@/ui/kit';
+/** What the map is waiting for, what an order will do, and the list of the orders given. */
+import { useEffect } from 'react';
 import { OddsBar } from '@/ui/kit/pictures';
 import { Flag } from '@/ui/Flag';
-import { useWorldStore } from '@/store/worldStore';
-import { colorsOf } from './sides';
-import { Icon } from '@/ui/icons';
 import { Painted } from '@/ui/icons/Painted';
-import { allSpent, strikersPicked } from '@/store/clickStrike';
+import { useWorldStore } from '@/store/worldStore';
 import { confirmNow, follow } from '@/store/askOrder';
-import { playerActor } from '@/store/diplomacyStore';
-import { hintsNow, useHints } from '@/store/hints';
-import { endSays } from '@/store/hudFacts';
-import { useSimStore } from '@/store/simStore';
-import { endTurn, useTurns } from '@/store/turns';
-import { noteOrder, remember, undoLast, useOrders } from '@/store/undo';
+import { hintsNow } from '@/store/hints';
+import { noteOrder, remember, useOrders } from '@/store/undo';
 import { useUIStore } from '@/store/uiStore';
+import { Shot, shotOfUnit } from '@/features/living/Shot';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { launcherById } from '@/store/silos';
-import { unitName } from '@/sim/units';
-import { Minimap } from '@/features/map/Minimap';
-import { CELL, MapTools } from './MapTools';
-import { Search } from './Search';
-import { useNow } from './useNow';
+import { useUnitStore } from '@/store/unitStore';
+import { Dealt } from './rows';
+import { colorsOf } from './sides';
 
 /** Space: go to the first thing that wears a ring. */
 export const doAdvice = (): void => { const a = hintsNow().first; if (a) follow(a); };
-
-function Tool({ label, title, onClick, children, ...rest }: { label: string; title: string; onClick: () => void; children: ReactNode; disabled?: boolean } & Record<`data-${string}`, string | boolean | undefined>) {
-  return <button data-noorder data-plain aria-label={label} title={title} onClick={onClick} className={`${CELL} h-9 bg-th-panel hover:bg-th-header disabled:text-th-muted`} {...rest}>{children}</button>;
-}
-
-/** The orders of this turn: how many, the list, and the last one taken back. */
-function Orders() {
-  const list = useOrders((s) => s.list), running = useTurns((s) => s.running), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), last = list.at(-1);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener('pointerdown', away, true); return () => window.removeEventListener('pointerdown', away, true);
-  }, [open]);
-  return (
-    <div ref={box} className="relative col-span-2 grid grid-cols-2 gap-line">
-      <Tool data-testid="undo" label="Undo" title={last ? `Take back: ${last.label}` : 'No order to take back'} disabled={!last || running} onClick={() => undoLast()}><Icon name="undo" size={20} /></Tool>
-      <Tool data-testid="orders" label="Orders this turn" title="Orders this turn" onClick={() => setOpen(!open)}><span className="text-th-row font-semibold">{list.length}{list.length === 1 ? ' order' : ' orders'}</span></Tool>
-      {open && (
-        <div data-testid="orders-list" className="hud-scroll absolute bottom-0 left-full z-10 ml-4 max-h-80 w-80 overflow-y-auto border-th border-th-line bg-th-panel p-4 text-th-ink shadow-th-card">
-          <h3 className="mb-2 font-title text-th-title">Orders this turn</h3>
-          {list.map((o, i) => <p key={o.id} className="flex min-h-8 items-center gap-2 border-t border-th-hair py-1 text-th-row"><span className="w-4 text-th-muted">{i + 1}</span>{o.label}</p>)}
-          {!list.length && <p className="text-th-row text-th-muted">None yet.</p>}
-          <p className="border-t border-th-hair pt-2 text-th-micro text-th-muted">The last one can be taken back until the turn ends.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-
-/** The four views: each colours the map its own way and opens its panel; pressed again it puts the panel away. */
-export function Views() {
-  const lens = useUIStore((s) => s.lens), hints = useHints();
-  return (
-    <nav data-hud-name="views" className="grid grid-cols-4 gap-line">
-      {LENS_ORDER.map((id, i) => {
-        const v = LENSES[id], hint = hints.views.get(id), on = lens === id;
-        return (
-          <button key={id} data-noorder data-plain data-lens={id} aria-label={`${v.label} (${i + 1})`} title={hint ?? v.says} aria-pressed={on} onClick={() => useUIStore.getState().openView(id)}
-            className={`relative flex h-16 flex-col items-center justify-center gap-1 text-th-micro font-semibold ${on ? 'bg-th-ink text-th-panel' : 'bg-th-panel hover:bg-th-header'}`}>
-            <Painted name={v.icon} size={24} />{v.label}
-            {hint && <span aria-hidden className="absolute right-1 top-1 h-2.5 w-2.5 border-th border-th-line bg-th-action" />}
-          </button>
-        );
-      })}
-    </nav>
-  );
-}
-
-/** Everything we press, in one frame at the bottom left: search, the four views, the orders of this turn, the small map with its tools, End turn. What a click opens stands at the right. */
-export function Controls({ onMenu }: { onMenu: () => void }) {
-  useNow();
-  const running = useTurns((s) => s.running), hours = useSimStore((s) => s.gameHours), me = playerActor(), lit = useHints().end, light = useSettingsStore((s) => s.light);
-  if (!me) return null;
-  return (
-    <div data-hud data-hud-name="controls" className="cells pointer-events-auto text-th-ink" style={{ width: size.controls }}>
-      <Search />
-      <Views />
-      <div className="grid grid-cols-4 gap-line">
-        <Orders />
-        <Tool data-testid="light" label={light === 'day' ? 'Night' : 'Day'} title={light === 'day' ? 'Turn the paper dark' : 'Turn the paper light'} onClick={() => useSettingsStore.getState().set({ light: light === 'day' ? 'night' : 'day' })}><Icon name={light === 'day' ? 'moon' : 'sun'} size={18} /></Tool>
-        <Tool label="Menu" title="Save, load, settings, quit (Esc)" onClick={onMenu}><Icon name="menu" size={18} /></Tool>
-      </div>
-      <Minimap />
-      <MapTools />
-      <button data-noorder data-plain data-testid="end-turn" data-running={running} onClick={() => endTurn()} title={running ? 'Skip to the end of the week (Enter)' : 'End turn (Enter): one turn is one week'}
-        className={`flex h-14 items-center justify-between bg-th-action px-4 text-left leading-tight text-th-onAction hover:brightness-105 ${lit ? 'hud-lit' : ''}`}>
-        <span className="min-w-0"><b className="block text-th-title">{running ? 'Skip' : 'End turn'}</b><span className="block truncate text-th-micro font-semibold">{running ? gameDate(hours) : endSays(me)}</span></span>
-        <Icon name={running ? 'fast' : 'play'} size={24} fill="currentColor" />
-      </button>
-    </div>
-  );
-}
 
 const flagOf = (id: string) => useWorldStore.getState().nations.get(id)?.flag ?? null;
 
 /* ---- the bar at the bottom: what the map is waiting for, what the order will do ---------------------------------------------------------------------- */
 
+/** The map waits for a place, or an order waits for the word: what will happen, when, at what odds. */
 export function OrderBar() {
-  const confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick), unit = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group.length);
-  useEffect(() => { document.body.classList.toggle('picking', !!pick); }, [pick]);
+  const confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
+  useEffect(() => { document.body.classList.toggle('picking', !!pick); return () => document.body.classList.remove('picking'); }, [pick]);
   useEffect(() => {
     if (!confirm && !pick) return;
     // before the game's own keys (end turn, menu)
@@ -123,25 +36,23 @@ export function OrderBar() {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [confirm, pick]);
-  const u = unit ? launcherById(unit) : undefined, bar = 'pointer-events-auto flex max-w-full items-center gap-4 border-th border-th-line bg-th-panel px-4 py-2 text-th-ink shadow-th-card';
+  const picked = useUnitMarkerStore((s) => s.selectedUnit ?? s.group[0]), who = confirm && picked ? useUnitStore.getState().units.find((u) => u.id === picked) : undefined;
   if (confirm) return (
-    <div data-hud role="status" data-testid="confirm-bar" className={bar}>
-      <span className="min-w-0"><b className="block text-th-title">{confirm.title}</b>{confirm.odds && <span className="my-2 block"><OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} /></span>}{confirm.detail && <span className="block text-th-row text-th-muted">{confirm.detail}</span>}</span>
-      {confirm.also && <Button data-noorder data-testid="confirm-also" className="shrink-0" onClick={confirm.also.go}>{confirm.also.label}</Button>}
-      <Button data-noorder data-testid="confirm-go" kind="primary" className="shrink-0" title="Enter" onClick={confirmNow}>Confirm</Button>
-      <Button data-noorder className="shrink-0" title="Esc" onClick={() => useUIStore.getState().setConfirm(null)}>Cancel</Button>
-    </div>
+    <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
+      {who && <Shot src={shotOfUnit(who)} className="order-shot" />}
+      <div className="order-says"><h2>{confirm.title}</h2>{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
+      <div className="order-do">
+        <button data-noorder data-plain data-testid="confirm-go" className="gold" title="Enter" onClick={confirmNow}>Confirm</button>
+        {confirm.also && <button data-noorder data-plain data-testid="confirm-also" className="plain" onClick={confirm.also.go}>{confirm.also.label}</button>}
+        <button data-noorder data-plain className="plain" title="Esc" onClick={() => useUIStore.getState().setConfirm(null)}>Cancel</button>
+      </div>
+    </div></Dealt>
   );
   if (pick) return (
-    <div data-hud role="status" data-testid="pick-bar" className={bar}>
-      <span className="text-th-row font-semibold">{pick.label}</span>
-      <Button data-noorder className="shrink-0" title="Esc" onClick={() => useUIStore.getState().setPick(null)}>Cancel</Button>
-    </div>
-  );
-  if ((u && u.nation === playerActor()) || group > 1) return (
-    <div data-testid="order-guide" className={bar}>
-      <span className="text-th-row">{strikersPicked().length ? <>Click a lit place to strike it. Zoom in to choose the zone.</> : allSpent(group > 1 ? useUnitMarkerStore.getState().group : unit ? [unit] : []) ? <>{group > 1 ? 'They have' : 'It has'} struck this turn.</> : <>Click a lit place to send {group > 1 ? `these ${group} units` : u ? unitName(u) : 'it'} there.</>}</span>
-    </div>
+    <Dealt><div role="status" data-testid="pick-bar" className="paper order order-pick">
+      <Painted name="aim" size={32} /><div className="order-says"><h2>{pick.label}</h2><p>The places that can be picked are lit on the map.</p></div>
+      <div className="order-do"><button data-noorder data-plain className="plain" title="Esc" onClick={() => useUIStore.getState().setPick(null)}>Cancel</button></div>
+    </div></Dealt>
   );
   return null;
 }
@@ -152,7 +63,7 @@ export function OrderBar() {
 export function labelOf(el: Element): string {
   const b = el.closest('button,select,input,[role="button"]');
   const text = (b?.getAttribute('data-order') ?? b?.getAttribute('aria-label') ?? (b as HTMLElement | null)?.innerText.trim().split('\n')[0] ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Order';
-  const card = document.querySelector('[data-testid="dock"] [data-card-title]')?.getAttribute('data-card-title');
+  const card = (el.closest('[data-card-title]') ?? el.closest('[data-testid="laid"]')?.querySelector('[data-card-title]') ?? document.querySelector('[data-testid="dock"] [data-card-title]'))?.getAttribute('data-card-title');
   return card && !text.includes(card) ? `${text} (${card})` : text;
 }
 

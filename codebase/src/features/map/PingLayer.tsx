@@ -4,7 +4,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { locate } from '@/store/nav';
 import { Painted } from '@/ui/icons/Painted';
-import { NOTICE_FACE } from '@/features/hud/Notices';
+import { NOTICE_FACE } from '@/features/hud/rows';
 import { kindOf } from '@/store/noticeRules';
 import { z } from '@/config/tokens';
 

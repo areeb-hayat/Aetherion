@@ -11,12 +11,30 @@ import { Verbs, type Verb } from '@/features/hud/CardFrame';
 import { Button } from '@/ui/kit';
 import { domainOfType, type Unit } from '@/sim/units';
 import { BLOCKADE } from '@/config/combatDictionary';
-import { tell } from './orderMove';
+import { Painted } from '@/ui/icons/Painted';
+import { span, tell } from './orderMove';
+import { MISSION_LABEL } from '@/config/air';
+import { useSimStore } from '@/store/simStore';
 
 const SAYS: Record<string, string> = { aim: 'What it strikes first', fortify: 'Hold, give ground or dig in', port: 'Back to its harbour', landing: 'To an enemy coast or a port of ours', drop: 'Onto a place in reach of its base', mines: 'Close this water with mines', patrol: 'Guard the sky over a place', home: 'Back to its air base', deck: 'Fly from a carrier', halt: 'Stop where it is', off: 'Turn back from its task' };
 
 const ORDER_ICON: Record<string, PaintedName> = { aim: 'aim', fortify: 'dig', landing: 'land', drop: 'drop', port: 'port', mines: 'mines', patrol: 'patrol', home: 'base', deck: 'carrier', halt: 'halt', off: 'halt' };
-export function UnitVerbs({ unit: u }: { unit: Unit }) {
+/** What it is doing now, in one line. */
+export function unitDoing(u: Unit): string {
+  const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?', gameHours = useSimStore.getState().gameHours;
+  const order = u.order;
+  const days = order && 'arrive' in order ? Math.max(0, (order.arrive - gameHours) / 24) : 0;
+  return order?.kind === 'MOVE' ? `Marching to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
+    : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
+    : order?.kind === 'LANDING' ? `${order.air ? 'In the air' : 'At sea'}, bound for ${provinceName(order.dest)}`
+    : order?.kind === 'MISSION' ? `${MISSION_LABEL[order.mission]} over ${provinceName(order.target)}`
+    : order?.kind === 'TRANSFER' ? `Moving to ${provinceName(order.dest)}: ${span(Math.max(0, (order.until - gameHours) / 24))} left`
+    : order?.kind === 'EXERCISE' ? 'On exercise' : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
+    : `In ${provinceName(u.location)}`;
+}
+
+/** The orders a unit can take: a list on its full sheet, a row of small sheets on the table. */
+export function UnitVerbs({ unit: u, row }: { unit: Unit; row?: boolean }) {
   const [fan, setFan] = useState<{ of: string; items: FanItem[] } | null>(null);
   useEffect(() => setFan(null), [u.id]);
   const land = domainOfType(u.type) === 'land', back = land ? fallBackTo(u.id) : null, fight = land && battleView(u.location) ? u.location : null;
@@ -24,6 +42,14 @@ export function UnitVerbs({ unit: u }: { unit: Unit }) {
   if (fight !== null) list.unshift({ icon: 'war', label: 'See the battle', sub: 'Who is winning, who can help', main: true, run: () => showBattle(fight) });
   if (land && (fight !== null || u.strength < 0.6)) list.push({ icon: 'expel', label: 'Withdraw', sub: 'To the next province of ours', why: back === null ? 'Nowhere to fall back to' : null, run: () => { const r = useUnitStore.getState().move(u.id, back!); tell(r.ok ? `Falling back to ${useWorldStore.getState().provinces.get(back!)?.name}` : r.reason ?? 'Not possible', '', r.ok ? 'INFO' : 'HIGH'); } });
   if (BLOCKADE.worth[u.type]) list.push({ icon: 'borderShut', label: 'Blockade', sub: 'Shut a port or a strait', run: () => (useWorldStore.getState().provinces.get(u.location)?.isSea ? showPlace(u.location) : useUIStore.getState().openTopic('army.sea')) });
+  if (row) return (
+    <div data-testid="unit-verbs" className="felt-run hud-run">
+      {fan ? <>
+        {fan.items.map((f) => <button key={f.id} data-plain className="paper sheet-press verb" onClick={() => { setFan(null); f.run(); }}><b>{f.label}</b></button>)}
+        <button data-noorder data-plain className="paper sheet-press verb" onClick={() => setFan(null)}><b>Back</b><span>Every order</span></button>
+      </> : list.map((v) => <button key={v.label} data-plain aria-disabled={!!v.why} title={v.why ?? v.sub} onClick={v.why ? undefined : v.run} className={`paper sheet-press verb ${v.why ? 'tile-off' : ''} ${v.main ? 'verb-main' : ''}`}>{v.icon && <Painted name={v.icon} size={32} />}<b>{v.label}</b><span>{v.why ?? v.sub}</span></button>)}
+    </div>
+  );
   return (
     <div data-testid="unit-verbs" className="space-y-2">
       <Verbs list={list} />

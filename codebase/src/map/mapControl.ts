@@ -26,6 +26,9 @@ export interface MapCommands {
   project(x: number, y: number, out: { x: number; y: number }, zone?: number): boolean;
   /** A small picture of the map as it is now (a data address), or null. */
   picture(w: number, h: number): string | null;
+  /** Photographs of places, taken by the camera itself while something hides the map: it goes to each in turn, waits until the ground there is made, takes the picture (no names on it) and comes
+   *  back to where it stood. `done` is told of each; true from `stop` ends it at once. */
+  photograph(places: { x: number; y: number; alt: number }[], w: number, h: number, done: (i: number, url: string) => void, stop: () => boolean): Promise<void>;
   /** A circle `km` around an Equal-Earth point, as canvas path data (hidden parts left out). */
   circle(x: number, y: number, km: number): string;
 }
@@ -53,5 +56,6 @@ export const mapControl = {
   setView: (v: { lng: number; lat: number; dist: number }) => commands?.setView(v),
   project: (x: number, y: number, out: { x: number; y: number }, zone?: number) => commands?.project(x, y, out, zone) ?? false,
   picture: (w: number, h: number): string | null => commands?.picture(w, h) ?? null,
+  photograph: (places: { x: number; y: number; alt: number }[], w: number, h: number, done: (i: number, url: string) => void, stop: () => boolean): Promise<void> => commands?.photograph(places, w, h, done, stop) ?? Promise.resolve(),
   circle: (x: number, y: number, km: number): string => commands?.circle(x, y, km) ?? '',
 };

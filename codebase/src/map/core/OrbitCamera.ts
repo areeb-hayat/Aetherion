@@ -121,6 +121,9 @@ export class OrbitCamera {
     this.tDist = clamp(dist, this.least, this.far);
   }
 
+  /** There at once, height and all. */
+  arrive() { this.dist = this.tDist; this.snap(); }
+
   /** Where the camera is heading (for bookmarks). */
   view() { return { lng: this.tLng, lat: this.tLat, dist: this.tDist }; }
 

@@ -55,9 +55,9 @@ export const color = {
  * 2. TYPOGRAPHY
  * ------------------------------------------------------------------------ */
 export const font = {
-  sans: "'Inter', system-ui, -apple-system, sans-serif",
+  sans: "Bahnschrift, 'DIN Alternate', 'Inter', system-ui, sans-serif",
   /** Titles and the names of countries: the same face, heavier. */
-  title: "'Inter', system-ui, -apple-system, sans-serif",
+  title: "Bahnschrift, 'DIN Alternate', 'Inter', system-ui, sans-serif",
 } as const;
 
 export const fontWeight = { medium: 500, semibold: 600, heavy: 800 } as const;
@@ -78,10 +78,11 @@ export const border = {
  * ------------------------------------------------------------------------ */
 export const motion = {
   /** A press, a panel, a number that rolls (seconds). */
-  duration: { instant: 0.12, fast: 0.12, base: 0.2, slow: 0.2, slower: 0.4 },
+  duration: { instant: 0.12, fast: 0.14, base: 0.24, slow: 0.32, slower: 0.5 },
   /** One curve. Mutable 4-tuples so they are framer-motion's `Easing`. */
   ease: { out: [0.2, 0.8, 0.2, 1] as [number, number, number, number], inOut: [0.2, 0.8, 0.2, 1] as [number, number, number, number], backOut: [0.2, 0.8, 0.2, 1] as [number, number, number, number] },
-  spring: { soft: { type: 'tween' as const, duration: 0.2, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] }, snappy: { type: 'tween' as const, duration: 0.12, ease: [0.2, 0.8, 0.2, 1] as [number, number, number, number] } },
+  /** Paper has weight: it slides, slows and lies still; nothing wobbles for long. */
+  spring: { soft: { type: 'spring' as const, stiffness: 260, damping: 30, mass: 0.9 }, snappy: { type: 'spring' as const, stiffness: 520, damping: 36, mass: 0.7 }, drop: { type: 'spring' as const, stiffness: 340, damping: 22, mass: 0.8 } },
 } as const;
 
 /* --------------------------------------------------------------------------
@@ -385,24 +386,26 @@ export type LightName = 'day' | 'night';
 export const LIGHTS: readonly LightName[] = ['day', 'night'];
 export const theme = {
   day: {
-    page: '#ece4d2', panel: '#f6f0e1', header: '#e8dfc8',
-    ink: '#2b2622', muted: '#5f5546', hair: '#d3c8ae', line: '#2b2622', shadow: '#2b2622d9',
-    action: '#d9a23b', onAction: '#2b2622', actionText: '#7a5200',
-    good: '#27675f', war: '#9d3f27', info: '#355f8c',
-    chipGoodBg: '#cfe6df', chipGoodText: '#1f5f56',
-    chipInfoBg: '#d8e4f0', chipInfoText: '#2c5680',
-    chipWarBg: '#f2d6cc', chipWarText: '#8a3a24',
-    chipNeutralBg: '#e9e1cc', chipNeutralText: '#5f5546',
+    page: '#e2d8c1', panel: '#efe7d4', header: '#e2d7bd',
+    ink: '#241f18', muted: '#594e3c', hair: '#cfc2a3', line: '#b9a982', shadow: '#0c0a0280',
+    action: '#d29a43', onAction: '#241704', actionText: '#734c00',
+    good: '#2f6330', war: '#98341d', info: '#2f5780',
+    chipGoodBg: '#d3dfc4', chipGoodText: '#28552a',
+    chipInfoBg: '#d3dee6', chipInfoText: '#284c70',
+    chipWarBg: '#ecd0c0', chipWarText: '#84301b',
+    chipNeutralBg: '#ded2b6', chipNeutralText: '#574c3a',
+    felt: '#5b6047', feltDeep: '#454a35', onFelt: '#f3ecd9', wood: '#6d4a2b', brass: '#d9b56b', brassDeep: '#8b642b', photo: '#f7f2e4', sheen: '#ffffff52',
   },
   night: {
-    page: '#1f2228', panel: '#2b2f37', header: '#363b45',
-    ink: '#f1efe8', muted: '#b4b8bf', hair: '#4a505b', line: '#f1efe8', shadow: '#0f1114',
-    action: '#f0b93a', onAction: '#16181d', actionText: '#f0b93a',
-    good: '#4cc2a8', war: '#f99283', info: '#7db4ea',
-    chipGoodBg: '#1b4a42', chipGoodText: '#a6efdd',
-    chipInfoBg: '#233f5e', chipInfoText: '#bcd8f5',
-    chipWarBg: '#5a2a21', chipWarText: '#f8c4b6',
-    chipNeutralBg: '#3d424c', chipNeutralText: '#c3c7ce',
+    page: '#c3b590', panel: '#d6c9aa', header: '#c8b993',
+    ink: '#221c12', muted: '#4a3f29', hair: '#b3a37b', line: '#9b8a60', shadow: '#000000a6',
+    action: '#d09a44', onAction: '#201403', actionText: '#5a3a00',
+    good: '#1f4f25', war: '#7d2410', info: '#1f456b',
+    chipGoodBg: '#b9c79f', chipGoodText: '#1c4721',
+    chipInfoBg: '#b6c5cc', chipInfoText: '#1d4061',
+    chipWarBg: '#dcb099', chipWarText: '#6f200e',
+    chipNeutralBg: '#c1b189', chipNeutralText: '#43391f',
+    felt: '#373c2e', feltDeep: '#23281d', onFelt: '#ece2c8', wood: '#432c19', brass: '#a98444', brassDeep: '#5e421b', photo: '#dccfb2', sheen: '#ffd68c40',
   },
 } as const satisfies Record<LightName, Record<string, string>>;
 
@@ -413,21 +416,23 @@ export const tc = {
   action: 'var(--th-action)', actionText: 'var(--th-action-text)', good: 'var(--th-good)', war: 'var(--th-war)', info: 'var(--th-info)',
 } as const;
 
-/** The shape of things, in both lights: 2px ink outlines, square corners, hard shadows down and to the right. */
+/** The shape of things, in both lights: sheets of paper with a hair of an edge, square corners, soft shadows away from the sun (up and to the left, as on the map). */
 export const shape = {
-  outline: '2px', hairline: '1px', meterHeight: '10px',
+  outline: '1px', hairline: '1px', meterHeight: '10px',
   /** The five sizes of text (px). micro and label are one size: the small one. */
   text: { micro: '12px', label: '12px', row: '14px', title: '18px', screen: '24px', display: '34px' },
-  /** How far each hard shadow falls. */
-  offset: { panel: '4px', card: '4px', button: '2px' },
-  durationMs: 120,
+  /** How each shadow falls: near the sheet it is short and dark, farther out long and soft. */
+  shade: { panel: '0 1px 1px C, 4px 8px 18px C', card: '0 1px 1px C, 3px 6px 12px C', button: 'inset 0 1px 0 L, 0 1px 1px C, 1px 2px 4px C' },
+  durationMs: 160,
 } as const;
 
 /** The measures of the screen, in px (docs/SPEC_SHIP.md 4). Gaps are 4, 8, 12, 16, 24 or 32 and nothing else (checked). */
 export const space = [4, 8, 12, 16, 24, 32] as const;
 export const size = {
   edge: 24, top: 56, sub: 40, row: 32, button: 40, end: 64, round: 56, notice: 48,
-  card: 320, panel: 400, table: 720, /** The block of controls at the bottom left. */ controls: 292, mini: { w: 288, h: 160 },
+  card: 320, panel: 400, table: 720, mini: { w: 288, h: 149 },
+  /** The table at the bottom left: always this high, whatever lies on it; and how wide it is with nothing on it. */ bar: 212, barQuiet: 470,
+  /** The two bars of figures at the top left; End turn and the row under it at the top right. */ tape: { w: 1340, h: 86 }, turn: { w: 264, h: 122 },
 } as const;
 
 /** Map art: the colours the 2D unit and building icons are drawn in (features/paper). Real-world material colours, muted to sit

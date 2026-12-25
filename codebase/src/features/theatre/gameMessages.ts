@@ -9,8 +9,12 @@ import { useWorldStore } from '@/store/worldStore';
 import type { GameEvent } from '@/types';
 import type { TurnRecord } from '@/store/accountState';
 import { toneOfEvent } from './MessageThemeResolver';
-import { noticeChoices } from '@/features/notifications/noticeChoices';
-import { useNotificationStore } from '@/store/notificationStore';
+import { namedNation, noticeChoices } from '@/features/notifications/noticeChoices';
+import { useNotificationStore, type Notice } from '@/store/notificationStore';
+import { NOTICES } from '@/config/notices';
+import { placesIn } from '@/store/pings';
+import { openTopic } from '@/store/askOrder';
+import { capitalPhoto, landPhoto, photoOf, type Photo } from './photos';
 import { usePaperStore } from './paperStore';
 import { asPersonality, speakerFor } from './people';
 import { officeHolder, peopleEvents, personality } from '@/store/peopleViews';
@@ -18,7 +22,17 @@ import { useDilemmas } from '@/store/dilemmas';
 import type { DepartmentId, ExpressionId, MessageAction, PaperMessage } from './types';
 
 const home = () => useSessionStore.getState().playerNation ?? 'HOME';
-const noted: MessageAction = { id: 'ok', label: 'Noted' };
+/** Papers that wait until they are answered; every other one counts as read once it has been open. */
+const WAITS = /^(offer|decide|trade):/;
+/** What a paper can do by itself, without a button of its own: its photographs show the place, its flag opens the country, putting it away lets the matter pass. */
+const BY_ITSELF = new Set(['map', 'country', 'pass', 'threaten']);
+
+/** Up to three places a paper speaks of; the capital it concerns when it names none. */
+function photosOf(e: GameEvent, them: string | null): Photo[] {
+  const text = [e.headline, e.detail ?? '', ...(e.report ?? []).flatMap((s) => s.lines)].join(' . '), asked = e.id.startsWith('decide:') ? useDilemmas.getState().list.find((d) => d.id === e.id.slice(7)) : undefined, other = them ?? asked?.ctx.other ?? null;
+  const list = [photoOf(e.pid), ...placesIn(text).map(photoOf), ...(other ? [capitalPhoto(other), landPhoto(other)] : [])].filter((p): p is Photo => !!p), out = list.filter((p, i) => list.findIndex((q) => q.pid === p.pid && q.land === p.land) === i).slice(0, 3);
+  const own = out.length ? null : capitalPhoto(home()); return own ? [own] : out;
+}
 
 /** Who delivers an event: the person it is about when it is news of a person
  *  (their successor, if there is one), else our own office holder for the subject. */
@@ -31,21 +45,18 @@ export function speakerOfEvent(e: GameEvent) {
   return who ? asPersonality(who) : speakerFor(toneOfEvent(e).department, home());
 }
 
-/** The notice, said by its speaker, with what can be done about it as the buttons. Any choice, or Noted, takes the notice off the stack. */
-export function eventMessage(e: GameEvent): PaperMessage {
+/** The notice, said by its speaker, with the places it speaks of and the answers it asks for. Any answer takes the notice off the table; so does reading a report. */
+export function eventMessage(e: GameEvent, back?: () => void): PaperMessage {
   const t = toneOfEvent(e);
   const speaker = speakerOfEvent(e);
   const clear = () => useNotificationStore.getState().dismiss(e.id);
-  const choices: MessageAction[] = noticeChoices(e).map((c) => ({
-    id: c.id, label: c.label, kind: c.kind, hint: c.hint,
-    run: () => {
-      clear(); // first: an answer that leaves something over asks again under the same name
-      const said = c.run();
-      // The answer comes back on the same paper, with one button to put it away.
-      if (said) usePaperStore.getState().open({ ...base, id: `event:${e.id}:reply`, body: [said], sections: undefined, facts: undefined, actions: [{ id: 'ok', label: 'Noted' }] });
-    },
+  const them = namedNation(e), all = noticeChoices(e).filter((c) => !BY_ITSELF.has(c.id) && c.label !== 'Show on map');
+  // a question keeps every answer; anything else has one thing to do at most
+  const choices: MessageAction[] = (/^(offer|act|decide|trade|worn):/.test(e.id) || all.some((c) => c.id === 'refit') ? all : [...all.filter((c) => c.id !== 'talk'), ...all.filter((c) => c.id === 'talk')].slice(0, 1)).map((c) => ({
+    id: c.id, label: c.label, kind: c.kind, hint: c.says ?? c.hint, chips: c.chips,
+    run: () => { clear(); return c.run(); }, // first off the table: an answer that leaves something over asks again under the same name
   }));
-  const base: PaperMessage = {
+  return {
     id: `event:${e.id}`,
     variant: e.report ? 'briefing' : t.variant,
     speaker,
@@ -56,16 +67,31 @@ export function eventMessage(e: GameEvent): PaperMessage {
     headline: e.headline,
     body: e.detail && !e.report ? e.detail.split('\n') : [],
     sections: e.report,
-    actions: [],
-    stacked: /^(offer|act|decide):/.test(e.id),
+    actions: choices,
+    photos: photosOf(e, them),
+    country: them ?? undefined,
+    back,
+    read: WAITS.test(e.id) ? undefined : clear,
   };
-  return { ...base, actions: [...choices, { ...noted, kind: choices.length ? 'secondary' : undefined, run: clear }] };
+}
+
+/** A notice as it lies on the table: one report opens as itself, several as a list, each line of which opens its own paper. */
+export function noticeMessage(n: Notice): PaperMessage {
+  if (n.items.length === 1) return eventMessage(n.items[0]);
+  const again = () => { const now = useNotificationStore.getState().toasts.find((t) => t.id === n.id); if (now) usePaperStore.getState().open(noticeMessage(now)); else usePaperStore.getState().close(); };
+  const t = toneOfEvent(n), seen = new Set<number>(), photos = n.items.flatMap((e) => photosOf(e, null)).filter((p) => !seen.has(p.pid) && seen.add(p.pid)).slice(0, 3), waits = n.items.some((e) => WAITS.test(e.id));
+  return {
+    id: `notice:${n.id}`, variant: 'briefing', speaker: speakerOfEvent(n), expression: t.expression, pose: 'report', classification: t.classification, date: n.gameDate,
+    headline: `${n.items.length} ${NOTICES[n.kind].many}`, body: [], actions: [], photos,
+    lines: n.items.map((e) => ({ id: e.id, text: e.headline, under: e.detail?.split('\n')[0], tone: /^Victory|^We took|\bwon\b/.test(e.headline) ? 'good' as const : e.severity === 'CRITICAL' || e.severity === 'HIGH' ? 'war' as const : undefined, open: () => { if (e.topic) { usePaperStore.getState().close(); openTopic(e.topic); } else usePaperStore.getState().open(eventMessage(e, again)); } })),
+    read: waits ? undefined : () => useNotificationStore.getState().dismiss(n.id),
+  };
 }
 
 /** A past turn's account, opened again from the inbox. */
 export const accountMessage = (r: TurnRecord): PaperMessage => ({
   id: `account:${r.turn}`, variant: 'briefing', speaker: speakerFor('finance', home()), expression: 'neutral', pose: 'report', classification: 'Turn account',
-  date: r.date, headline: `Turn ${r.turn}`, body: [], sections: r.sections, actions: [noted],
+  date: r.date, headline: `Turn ${r.turn}`, body: [], sections: r.sections, actions: [], photos: [capitalPhoto(home())].filter((p): p is Photo => !!p),
 });
 
 const ASK: Record<Proposal['kind'], { expression: ExpressionId; label: string }> = {
@@ -97,10 +123,10 @@ export function proposalMessage(p: Proposal, now: number): PaperMessage {
     headline: p.headline,
     body: [p.detail, p.consequence],
     actions: [
-      ...waysToAnswer(p).map((w) => ({ id: w.id, label: w.label, kind: w.kind, hint: w.hint, run: () => { w.run(); } })),
-      { id: 'later', label: 'Not yet' },
+      ...waysToAnswer(p).map((w) => ({ id: w.id, label: w.label, kind: w.kind, hint: w.hint, run: () => w.run() })),
     ],
-    stacked: true,
+    photos: [capitalPhoto(p.from), landPhoto(p.from)].filter((x): x is Photo => !!x),
+    country: p.from,
   };
 }
 
@@ -121,6 +147,6 @@ export function briefingMessage(b: Briefing): PaperMessage {
     date: b.date,
     headline: b.headline,
     body: lines.length ? lines.slice(0, 6).map((l) => l.text) : ['Nothing to report.'],
-    actions: [{ id: 'ok', label: 'Understood' }],
+    actions: [], photos: [capitalPhoto(home())].filter((p): p is Photo => !!p),
   };
 }

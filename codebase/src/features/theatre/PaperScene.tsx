@@ -1,24 +1,10 @@
-/** The stage behind the figure: board, two large cut sheets, department
- *  decorations, and the desk edge in front. Drawn in design pixels. */
-import { useId } from 'react';
-import { cue } from './AnimationController';
+/** What hangs on the wall of each department, cut from paper. */
 import type { Department } from './DepartmentRegistry';
-import type { Staging } from './MessageThemeResolver';
-import { cutPath, PaperDefs, Piece, rect, type Light, type PaperLook } from './PaperMaterialSystem';
-
-export interface SceneProps {
-  dept: Department;
-  staging: Staging;
-  theme: Light;
-  paper: PaperLook;
-  urgent: boolean;
-  /** playground override of the board and sheet colours */
-  tint?: { board?: string; sheet?: string };
-}
+import { cutPath, Piece, rect, type PaperLook } from './PaperMaterialSystem';
 
 /** Department decorations. Each shape says something about the office. Drawn in
  *  a 440x620 box behind the figure, mostly around its head and shoulders. */
-function Decor({ id, paper, night, dept }: { id: string; paper: PaperLook; night: boolean; dept: Department }) {
+export function Decor({ id, paper, night, dept }: { id: string; paper: PaperLook; night: boolean; dept: Department }) {
   const c = (day: string, dark: string) => (night ? dark : day);
   const cream = c('#efe4c4', '#5b5438');
   const ink = c('#4d4a33', '#c9c2a0');
@@ -122,61 +108,4 @@ function Decor({ id, paper, night, dept }: { id: string; paper: PaperLook; night
       </g>
     );
   }
-}
-
-export function PaperScene({ dept, staging, theme, paper, urgent, tint }: SceneProps) {
-  const id = useId().replace(/:/g, '');
-  const night = theme === 'night';
-  const k = night ? 1 : 0;
-  const { w, h, figure, layers } = staging;
-  const board = tint?.board ?? dept.board[k];
-  const sheetA = tint?.sheet ?? dept.sheetA[k];
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 overflow-visible">
-      <PaperDefs id={id} />
-      <g style={cue('board', 'fade')}>
-        <Piece id={id} look={paper} d={cutPath(rect(0, 0, w, h), 1, 0.8, 90)} fill={board} lift={1.8} />
-        {layers === 2 && Array.from({ length: 11 }, (_, i) => {
-          const a = Math.PI + (i / 10) * Math.PI;
-          const ox = figure * 0.5, oy = h * 0.62, r = h * 0.6;
-          return <path key={i} d={`M${ox} ${oy}L${ox + Math.cos(a - 0.07) * r} ${oy + Math.sin(a - 0.07) * r}L${ox + Math.cos(a + 0.07) * r} ${oy + Math.sin(a + 0.07) * r}Z`} fill="#fff" opacity={night ? 0.05 : 0.14} />;
-        })}
-      </g>
-      <g style={cue('layerA', 'left')}>
-        <Piece id={id} look={paper} d={cutPath([[14, h * 0.2], [figure * 0.62, 16], [figure + 60, h * 0.09], [figure + 40, h - 16], [14, h - 20]], 2, 3)} fill={sheetA} />
-      </g>
-      {layers > 0 && (
-        <g style={cue('layerB', 'up')}>
-          <Piece id={id} look={paper} d={cutPath([[12, h * 0.68], [figure * 0.34, h * 0.56], [figure * 0.72, h * 0.66], [figure + 50, h * 0.58], [figure + 50, h - 14], [12, h - 14]], 4, 3)} fill={dept.sheetB[k]} lift={0.8} />
-        </g>
-      )}
-      <g style={cue('decor', 'drop')}>
-        <g transform={`scale(${h / 620})`} opacity={layers === 0 ? 0.75 : 1}>
-          <Decor id={id} paper={paper} night={night} dept={dept} />
-        </g>
-      </g>
-      {urgent && (
-        <g style={cue('decor', 'left', 80)}>
-          <Piece id={id} look={paper} d={cutPath([[-8, -8], [150, -8], [-8, 150]], 8, 1)} fill={night ? '#a93e2c' : '#b8432f'} lift={0.9} />
-          {[0, 1, 2].map((i) => <path key={i} d={`M${34 + i * 34} -6h15L-6 ${49 + i * 34}v-15Z`} fill="#f2e6c8" opacity={0.9} />)}
-        </g>
-      )}
-    </svg>
-  );
-}
-
-/** The desk edge in front of the figure: hides the cut of the bust. */
-export function Foreground({ dept, staging, theme, paper }: Omit<SceneProps, 'urgent' | 'tint'>) {
-  const id = useId().replace(/:/g, '');
-  const k = theme === 'night' ? 1 : 0;
-  const { w, h, figure } = staging;
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="pointer-events-none absolute inset-0 overflow-visible">
-      <PaperDefs id={id} />
-      <g style={cue('front', 'up')}>
-        <Piece id={id} look={paper} d={cutPath([[-6, h - 44], [figure * 0.4, h - 54], [figure + 30, h - 40], [figure + 44, h + 4], [-6, h + 4]], 6, 2)} fill={dept.coatShade} edge={dept.coatLight} lift={0.7} />
-        <Piece id={id} look={paper} d={cutPath([[-6, h - 20], [figure * 0.7, h - 28], [figure + 70, h - 14], [figure + 70, h + 4], [-6, h + 4]], 7, 1.5)} fill={dept.sheetB[k]} lift={0.5} />
-      </g>
-    </svg>
-  );
 }

@@ -259,13 +259,24 @@ export class GlobeScene {
       view: () => this.cam.view(),
       setView: (v) => { this.cam.flyTo(v.lng, v.lat, v.dist); this.wake(); },
       project: (x, y, out, zone) => this.cam.worldToScreen(groundPoint(x, y, this.level(zone)), out),
-      picture: (w, h) => {
-        this.draw(); // the drawing is gone from the canvas after each frame, so it is made again and copied in the same breath
-        const c = document.createElement('canvas'), from = this.renderer.domElement; c.width = w; c.height = h;
-        const k = Math.max(w / from.width, h / from.height), g = c.getContext('2d');
-        if (!g) return null;
-        g.drawImage(from, (w - from.width * k) / 2, (h - from.height * k) / 2, from.width * k, from.height * k);
-        return c.toDataURL('image/jpeg', 0.8);
+      picture: (w, h) => this.copy(w, h),
+      photograph: async (places, w, h, done, stop) => {
+        const was = this.cam.view(), frame = () => new Promise<void>((go) => requestAnimationFrame(() => go()));
+        this.cam.lean(this.living && !!this.world); this.hoverId.value = -1; useUIStore.getState().setHovered(null);
+        for (let i = 0; i < places.length && !stop() && !this.disposed; i++) {
+          const { x, y, alt } = places[i], d = theatrePoint(x, y).clone().normalize(), from = performance.now();
+          this.cam.flyTo(Math.atan2(d.x, d.z), Math.asin(d.y), GLOBE_R + alt); this.cam.arrive();
+          // the ground there is made piece by piece: a few calm frames in a row mean it is all there (or it has taken long enough)
+          for (let calm = 0, n = 0; !stop() && !this.disposed && performance.now() - from < 6000 && (n < 5 || calm < 4); n++) {
+            this.wake(); await frame();
+            calm = !this.living || alt > GLOBE.living.full || (this.world && this.cover > 0.98 && !this.world.busy) ? calm + 1 : 0;
+          }
+          if (stop() || this.disposed) break;
+          const names = this.names.mesh.visible; this.names.mesh.visible = false; const url = this.copy(w, h); this.names.mesh.visible = names;
+          if (url) done(i, url);
+        }
+        if (this.disposed) return;
+        this.cam.flyTo(was.lng, was.lat, was.dist); this.cam.arrive(); this.wake();
       },
       circle: (x, y, km) => {
         const c = groundPoint(x, y, this.level()).clone();
@@ -537,6 +548,14 @@ export class GlobeScene {
     const r = this.renderer; r.setRenderTarget(null); if (this.cover < 0.999) r.render(this.scene, this.cam.camera); if (!this.cover || !this.world) return;
     this.world.draw(this.cover); r.setRenderTarget(null); r.setClearColor(this.space, 1); if (!this.names.mesh.visible) return;
     r.autoClear = false; r.clearDepth(); r.render(this.names.mesh, this.cam.camera); r.autoClear = true;
+  }
+
+  /** What the camera sees now, cut from the middle: the drawing is gone from the canvas after each frame, so it is made again and copied in the same breath. */
+  private copy(w: number, h: number): string | null {
+    this.draw(); const c = document.createElement('canvas'), from = this.renderer.domElement; c.width = w; c.height = h;
+    const k = Math.max(w / from.width, h / from.height), g = c.getContext('2d'); if (!g) return null;
+    g.drawImage(from, (w - from.width * k) / 2, (h - from.height * k) / 2, from.width * k, from.height * k);
+    return c.toDataURL('image/jpeg', 0.86);
   }
 
   /** Pictures still to draw behind the home screen: a few, so that what the graphics card has to prepare is ready before the globe is seen. Then it rests. */

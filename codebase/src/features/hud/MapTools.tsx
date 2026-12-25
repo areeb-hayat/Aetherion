@@ -1,4 +1,4 @@
-/** Under the small map: closer, further, back to our country, and what the map shows (its colours and what is drawn on it). */
+/** On the small map's glass: closer, further, back to our country, and what the map shows (its colours and what is drawn on it). */
 import { useEffect, useRef, useState } from 'react';
 import { overlayList } from '@/config/overlays';
 import { LAYERS, useLayers } from '@/features/map/layers';
@@ -9,8 +9,6 @@ import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Icon, type IconName } from '@/ui/icons';
 
-/** One cell of the controls (index.css .cells). */
-export const CELL = 'grid place-items-center';
 const GROUPS: [string, string[]][] = [['Politics', ['sovereignty', 'diplomatic', 'coalition']], ['Economy', ['gdp', 'population', 'industrial', 'resource', 'terrain']], ['War', ['sides', 'military', 'intelligence', 'fallout']]];
 
 export function MapTools() {
@@ -21,15 +19,15 @@ export function MapTools() {
     window.addEventListener('pointerdown', away, true); return () => window.removeEventListener('pointerdown', away, true);
   }, [open]);
   const tool = (icon: IconName, label: string, go: () => void, pressed?: boolean) => (
-    <button data-noorder aria-label={label} title={label} aria-expanded={pressed} onClick={go} data-plain className={`${CELL} h-9 ${pressed ? 'bg-th-ink text-th-panel' : 'bg-th-panel hover:bg-th-header'}`}><Icon name={icon} size={20} /></button>
+    <button data-noorder aria-label={label} title={label} aria-expanded={pressed} onClick={go} data-plain ><Icon name={icon} size={18} /></button>
   );
   const home = () => { const me = playerActor(), at = me ? capitalProvinceOf(me) : null, c = at === null ? null : useWorldStore.getState().provinces.get(at)?.centroid; if (c) mapControl.focus(c[0], c[1]); };
   return (
-    <div ref={box} className="relative grid grid-cols-4 gap-line">
+    <div ref={box} className="map-tools">
         {tool('plus', 'Closer', mapControl.zoomIn)}{tool('minus', 'Further', mapControl.zoomOut)}{tool('flag', 'Back to our country', home)}{tool('map', 'What the map shows', () => setOpen(!open), open)}
 
       {open && (
-        <div data-testid="map-choices" className="hud-scroll absolute bottom-0 left-full z-10 ml-4 grid max-h-[70vh] w-[400px] grid-cols-2 gap-4 overflow-y-auto border-th border-th-line bg-th-panel p-4 text-th-ink shadow-th-card">
+        <div data-testid="map-choices" className="hud-scroll paper absolute bottom-full left-0 z-30 mb-2 grid max-h-[70vh] w-[400px] grid-cols-2 gap-4 p-4">
           <div>
             <h3 className="mb-2 font-title text-th-title">Colours</h3>
             {GROUPS.map(([name, ids]) => (

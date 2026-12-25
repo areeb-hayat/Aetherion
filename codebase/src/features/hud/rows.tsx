@@ -1,0 +1,253 @@
+/** What can lie on the table (Table.tsx), one thing at a time: an order to confirm, a base, a unit, several units, a place, the week, or the notices that wait. Each is a row of sheets of the same height. */
+import { useEffect, useState, type ReactNode } from 'react';
+import { motion } from 'framer-motion';
+import { motion as M } from '@/config/tokens';
+import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/installations';
+import { NOTICES, type NoticeKind } from '@/config/notices';
+import { purposeOf } from '@/config/purpose';
+import type { Bag } from '@/config/stockpiles';
+import { UNIT_TYPES, type Domain } from '@/config/units';
+import { specOf } from '@/config/unitSpecs';
+import { BaseHealth } from '@/features/units/Stationed';
+import { Shot, shotOfBase, shotOfBuilding, shotOfNamed, shotOfUnit } from '@/features/living/Shot';
+import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
+import { departmentOf } from '@/features/theatre/DepartmentRegistry';
+import { eventMessage, noticeMessage, speakerOfEvent } from '@/features/theatre/gameMessages';
+import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
+import { usePaperStore } from '@/features/theatre/paperStore';
+import { UnitVerbs, unitDoing } from '@/features/units/UnitVerbs';
+import { compact, money } from '@/lib/format';
+import { TERRAIN_NAMES } from '@/config/terrain';
+import { provinceGdp } from '@/sim/economy';
+import { growthMultiplier } from '@/sim/nationLedger';
+import { domainOfType, unitName, type Unit } from '@/sim/units';
+import { waterZone } from '@/sim/waterZones';
+import { zonesOf } from '@/sim/zones';
+import { openTopic, showNation, showPlace } from '@/store/askOrder';
+import { baseState } from '@/store/baseHealth';
+import { useBasePanel } from '@/store/basePanel';
+import { developmentsAt, useBuildingStore } from '@/store/buildings';
+import { allSpent, strikersPicked } from '@/store/clickStrike';
+import { clearDesk, setJob, useDesk, type Job } from '@/store/desk';
+import { playerActor } from '@/store/diplomacyStore';
+import { useNotificationStore, type Notice } from '@/store/notificationStore';
+import { recruitOptions } from '@/store/recruit';
+import { provincesReached } from '@/store/shields';
+import { useSettingsStore } from '@/store/settingsStore';
+import { useSimStore } from '@/store/simStore';
+import { recruitPrice, stockView } from '@/store/stockpiles';
+import { turnsOf } from '@/store/turns';
+import { useUIStore } from '@/store/uiStore';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
+import { closeWeek, useWeekCard, type WeekLine } from '@/store/weekCard';
+import { useWorldStore } from '@/store/worldStore';
+import { strikerOf, strikerWhyNot, zoneReach } from '@/store/zoneStrike';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
+import { Flag } from '@/ui/Flag';
+import { Icon } from '@/ui/icons';
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { Meter } from '@/ui/kit';
+import { BagChips } from './BagChips';
+import { BuildRow, Tile } from './BuildRow';
+
+const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'Open sea';
+/** Sheets are dealt onto the table one after another. */
+export const Dealt = ({ i = 0, className = '', children }: { i?: number; className?: string; children: ReactNode }) => (
+  <motion.div className={className} initial={{ y: 26, opacity: 0, rotate: 1.2 }} animate={{ y: 0, opacity: 1, rotate: 0 }} transition={{ ...M.spring.soft, delay: Math.min(i, 8) * 0.035 }}>{children}</motion.div>
+);
+
+/** The first sheet of a row: what is picked, how it is, a way out, and its full sheet. */
+function Head({ title, flag, src, close, more = true, children, wide }: { title: string; flag?: string | null; src?: string; close: () => void; more?: boolean; children?: ReactNode; wide?: boolean }) {
+  const full = useDesk((s) => s.full);
+  return (
+    <section data-card-title={title} className={`paper head ${wide ? 'head-wide' : ''}`}>
+      {src !== undefined && <Shot src={src} className="head-shot" />}
+      <div className="head-says">
+        <header>{flag !== undefined && <Flag iso2={flag} className="h-4 shrink-0" />}<h2 title={title}>{title}</h2><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={close}><Icon name="close" size={16} /></button></header>
+        <div className="head-body">{children}</div>
+        {more && <button data-noorder data-plain className="head-more" aria-expanded={full} onClick={() => useDesk.setState({ full: !full })}>{full ? 'Put the full sheet away' : 'The full sheet'}<Icon name="right" size={16} className={full ? 'rotate-180' : ''} /></button>}
+      </div>
+    </section>
+  );
+}
+
+/* ---- units ----------------------------------------------------------------------------------------------------------------------------------------- */
+
+const reach = (u: Unit): string => { const km = zoneReach(u).km; return km > 0 ? `${provincesReached(u.location, km).toLocaleString('en-US')} places in reach` : 'It shells the coast it lies off'; };
+/** Whether it can strike today, in three words. */
+const readyOf = (u: Unit): { text: string; ok: boolean } | null => { if (!strikerOf(u)) return null; const why = strikerWhyNot(u); return { text: why ?? 'Ready to strike', ok: !why }; };
+
+function UnitSheet({ u, on, onClick }: { u: Unit; on?: boolean; onClick: () => void }) {
+  const r = readyOf(u);
+  return (
+    <button data-noorder data-plain aria-pressed={on} title={purposeOf(specOf(u)?.code ?? '')} onClick={onClick} className={`paper sheet-press unit ${on ? 'unit-on' : ''}`}>
+      <Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b>
+      <span className="unit-bar" role="meter" aria-label="Strength" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(u.strength * 100)}><i style={{ width: `${u.strength * 100}%` }} className={u.strength > 0.6 ? 'bg-th-good' : u.strength > 0.3 ? 'bg-th-action' : 'bg-th-war'} /></span>
+      <span className={r ? (r.ok ? 'text-th-good font-semibold' : '') : ''}>{r?.text ?? `${Math.round(u.strength * 100)}% strong`}</span>
+    </button>
+  );
+}
+
+/** What a click on the map does with what is picked. */
+function guide(ids: string[]): string {
+  const me = playerActor(), foes = !!me && [...useWorldStore.getState().nations.keys()].some((n) => mapEnemies(n, me));
+  return strikersPicked().length && !foes ? 'We are at war with nobody: there is nothing to strike.' : strikersPicked().length ? 'Click a lit place to strike it. Closer in, a click chooses the zone.' : allSpent(ids) ? (ids.length > 1 ? 'They have struck this turn.' : 'It has struck this turn.') : `Click a lit place to send ${ids.length > 1 ? 'them' : 'it'} there.`;
+}
+
+export function UnitRow({ u }: { u: Unit }) {
+  useUnitStore((s) => s.rev); useSimStore((s) => Math.floor(s.gameHours / 24));
+  const stack = useUnitMarkerStore((s) => s.stack), ours = u.nation === playerActor(), nation = useWorldStore((s) => s.nations.get(u.nation)), i = stack.indexOf(u.id), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
+  const k = strikerOf(u);
+  return (
+    <>
+      <Dealt><Head wide title={unitName(u)} flag={nation?.flag ?? null} src={shotOfUnit(u)} close={() => useUnitMarkerStore.getState().selectUnit(null)}>
+        <p className="font-semibold">{unitDoing(u)}</p><Meter label="Strength" value={u.strength} tone={u.strength > 0.5 ? 'good' : 'war'} />
+        <p className="dim">{(purposeOf(specOf(u)?.code ?? '') || UNIT_TYPES[u.type].label).replace(/\.?$/, '.')}{k && ours ? ` ${reach(u)}.` : ''}</p>
+      </Head></Dealt>
+      {ours && <div className="lay-col lay-orders">
+        <div className="felt-line" data-testid="order-guide"><b>{k && !strikerWhyNot(u) ? 'Ready to strike' : 'Orders'}</b><span>{k && strikerWhyNot(u) ? strikerWhyNot(u) : guide([u.id])}</span>
+          {stack.length > 1 && <span className="felt-step" data-testid="unit-stack"><button data-noorder data-plain aria-label="Previous unit" title="Previous unit" onClick={() => go(-1)}><Icon name="right" size={16} className="rotate-180" /></button>{i + 1} of {stack.length} here<button data-noorder data-plain aria-label="Next unit" title="Next unit" onClick={() => go(1)}><Icon name="right" size={16} /></button></span>}</div>
+        <UnitVerbs unit={u} row />
+      </div>}
+    </>
+  );
+}
+
+export function GroupRow({ ids }: { ids: string[] }) {
+  useUnitStore((s) => s.rev);
+  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), strength = units.reduce((s, u) => s + u.strength, 0) / Math.max(1, units.length);
+  return (
+    <>
+      <Dealt><Head title={`${units.length} units together`} close={() => useUnitMarkerStore.getState().setGroup([])}><Meter label="Strength" value={strength} tone={strength > 0.5 ? 'good' : 'war'} /><p data-testid="order-guide">{guide(ids)}</p></Head></Dealt>
+      <div className="felt-run hud-run felt-tall">{units.map((u, i) => <Dealt key={u.id} i={i + 1}><UnitSheet u={u} onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)} /></Dealt>)}</div>
+    </>
+  );
+}
+
+/* ---- a base ---------------------------------------------------------------------------------------------------------------------------------------- */
+
+const LIVES: Record<InstallationKind, (u: Unit) => boolean> = { ACADEMY: (u) => domainOfType(u.type) === 'land', AIR_BASE: (u) => !['land', 'naval'].includes(domainOfType(u.type)), NAVAL_YARD: (u) => domainOfType(u.type) === 'naval' };
+
+/** Everything that can be raised here, a tile for each: what it is for, what it costs, how long. */
+function RecruitRun({ pid, only }: { pid: number; only?: InstallationKind | null }) {
+  useUnitStore((s) => s.rev); useSimStore((s) => Math.floor(s.gameHours / 24));
+  const [msg, setMsg] = useState(''), store = useUnitStore.getState(), me = playerActor() ?? '', bases = store.installations.filter((i) => i.nation === me && i.province === pid && (!only || i.kind === only)), have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
+  const all = bases.length ? recruitOptions(me) : [], forming = store.units.filter((u) => u.nation === me && u.location === pid && u.order?.kind === 'FORMING').length;
+  if (!bases.length) return <p className="felt-none">No base of ours stands here. An army base raises brigades, an air base aircraft, a naval base ships: build one first.</p>;
+  return (
+    <div className="lay-col">
+      <div className="felt-line">{bases.map((b) => <span key={b.id}><b>{INSTALLATION_LABEL[b.kind]}</b> {b.kind === 'ACADEMY' ? `trains ${store.occupancy(b)} of ${store.capacity(b)} at once` : `${store.occupancy(b)} of ${store.capacity(b)} places used`}</span>)}{forming > 0 && <span>{forming} forming now</span>}{msg && <span role="alert" className="bad">{msg}</span>}</div>
+      <div className="felt-run hud-run">
+        {bases.flatMap((b) => all.filter((o) => RAISED_AT[o.domain as Domain] === b.kind).sort((x, y) => Number(y.ok) - Number(x.ok)).map((o) => {
+          const q = recruitPrice(me, o.type, o.code), price = o.made ? { money: o.cost, bag: o.bag, turns: o.turns } : q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) }, full = b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b);
+          return <Tile key={`${b.id}${o.code}`} wide src={shotOfUnit({ type: o.type, model: o.code })} name={o.name} order={`Recruit ${o.name.toLowerCase()}`} why={full ? 'The base is full' : o.ok ? undefined : o.reason}
+            sub={`${o.made ? (o.made.held < o.made.size ? `${o.made.held} of ${o.made.size} made` : `${o.made.held} ready${o.cost > 0 ? `, ${money(o.cost)}` : ''}`) : money(price.money)}, ${price.turns} turn${price.turns === 1 ? '' : 's'}`} gain={<BagChips bag={price.bag} have={have} />}
+            onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />;
+        }))}
+      </div>
+    </div>
+  );
+}
+
+export function BaseRow({ pid, kind }: { pid: number; kind: InstallationKind | null }) {
+  useUnitStore((s) => s.rev);
+  const me = playerActor(), here = useUnitStore.getState().units.filter((u) => u.nation === me && u.location === pid && u.strength > 0 && !u.carrier && (kind ? LIVES[kind](u) : true)), ready = here.filter((u) => strikerOf(u) && !strikerWhyNot(u)), [tab, setTab] = useState<'here' | 'new'>(here.length ? 'here' : 'new');
+  const s = kind ? baseState(pid, kind) : null, pick = (ids: string[]) => { const m = useUnitMarkerStore.getState(); if (ids.length > 1) m.setGroup(ids); else { m.setStack(here.map((u) => u.id)); m.selectUnit(ids[0]); } };
+  return (
+    <>
+      <Dealt><Head title={kind ? INSTALLATION_LABEL[kind] : 'Recruit'} src={kind ? shotOfBase(kind) : undefined} wide={!!kind} close={() => useBasePanel.setState({ pid: null })}>
+        <p className="font-semibold">{placeName(pid)}</p>{s && s.health >= 1 && <p className="dim">In good order. {ready.length ? `${ready.length} of ${here.length} can strike now.` : here.length ? `${here.length} stationed here.` : 'Nobody is stationed here.'}</p>}{kind && <BaseHealth pid={pid} kind={kind} />}
+        <button data-noorder data-plain className="line-link" onClick={() => showPlace(pid)}>See the province</button>
+      </Head></Dealt>
+      <div className="lay-col" data-testid="base-panel">
+        <div className="felt-line"><div className="felt-tabs" role="tablist" aria-label="The base">{([['here', kind === 'NAVAL_YARD' ? `In port, ${here.length}` : `Stationed here, ${here.length}`], ['new', kind === 'NAVAL_YARD' ? 'Build a ship' : 'Recruit']] as const).map(([id, says]) => <button key={id} role="tab" data-noorder data-plain aria-selected={tab === id} onClick={() => setTab(id)}>{says}</button>)}</div>
+          {tab === 'here' && <span>{here.length ? 'Pick one to give it a target' : ''}</span>}{tab === 'here' && ready.length > 1 && kind === 'AIR_BASE' && <button data-noorder data-plain className="felt-link" onClick={() => pick(ready.map((u) => u.id))}>Strike with all {ready.length}</button>}</div>
+        {tab === 'here' ? <div className="felt-run hud-run" data-testid="stationed">{here.map((u) => <UnitSheet key={u.id} u={u} onClick={() => pick([u.id])} />)}{!here.length && <p className="felt-none">Nobody is stationed here yet.</p>}</div> : <RecruitTiles pid={pid} only={kind} />}
+      </div>
+    </>
+  );
+}
+const RecruitTiles = ({ pid, only }: { pid: number; only: InstallationKind | null }) => <div className="nested"><RecruitRun pid={pid} only={only} /></div>;
+
+/* ---- a place --------------------------------------------------------------------------------------------------------------------------------------- */
+
+const JOBS: [Job, string, PaintedName][] = [['build', 'Build', 'build'], ['recruit', 'Recruit', 'recruit'], ['defend', 'Defend', 'forces'], ['connect', 'Connect', 'rail']];
+
+export function PlaceRow({ pid }: { pid: number }) {
+  useUnitStore((s) => s.control); useUnitStore((s) => s.rev); useBuildingStore((s) => s.sites);
+  const p = useWorldStore((s) => s.provinces.get(pid))!, nation = useWorldStore((s) => s.nations.get(p.nationId)), me = playerActor(), job = useDesk((s) => s.job), zone = useZoneSelect((s) => (s.pid === pid ? s.zone : null)), seen = useUnitMarkerStore((s) => s.markers);
+  const holder = controllerOf(pid), owned = p.nationId === me && holder === me, buildable = holder === me, water = p.isSea || !!waterZone(pid), stands = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact'), known = new Set(seen.flatMap((m) => m.unitIds));
+  const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && !u.carrier && (u.nation === me || known.has(u.id))), zs = zone === null ? [] : zonesOf(pid), z = zs.find((x) => x.id === zone);
+  const jobs = JOBS.filter(([id]) => id === 'build' ? buildable : owned && !p.isSea);
+  return (
+    <>
+      <Dealt><Head title={p.name} flag={nation ? nation.flag ?? null : undefined} close={clearDesk}>
+        {water ? <p>{waterZone(pid) ? 'A river ships can use' : nation ? `The waters of ${nation.name}` : 'International waters'}</p> : <>
+          <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : z ? `Zone ${zs.indexOf(z) + 1}: ${(TERRAIN_NAMES[z.t] ?? z.t).toLowerCase()}` : 'Ours'}{holder && holder !== p.nationId ? `, held by ${useWorldStore.getState().nations.get(holder)?.name}` : ''}</p>
+          <dl><div><dt>People</dt><dd>{compact(p.data.population)}</dd></div><div><dt>Output a year</dt><dd>{money(provinceGdp(p.nationId, p.data.population, p.data.economy.resourceOutput, growthMultiplier(p.nationId)))}</dd></div></dl></>}
+      </Head></Dealt>
+      {jobs.length > 0 && <Dealt i={1} className="views jobs">{jobs.map(([id, label, icon]) => <button key={id} data-noorder data-plain data-tour={id} aria-pressed={job === id} onClick={() => setJob(job === id ? null : id)}>{job === id && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name={icon} size={24} /><span>{label}</span></button>)}</Dealt>}
+      {buildable && job === 'build' ? <BuildRow pid={pid} at={zone ?? undefined} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />
+        : (stands.length > 0 || units.length > 0) && (
+          <div className="felt-run hud-run felt-tall">
+            {units.map((u, i) => <Dealt key={u.id} i={i + 2}>{u.nation === me ? <UnitSheet u={u} onClick={() => { const m = useUnitMarkerStore.getState(); m.setStack(units.filter((x) => x.nation === me).map((x) => x.id)); m.selectUnit(u.id); }} /> : <span className="paper unit"><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span className="text-th-war">Of {useWorldStore.getState().nations.get(u.nation)?.name}</span></span>}</Dealt>)}
+            {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + 2}><button data-noorder data-plain title={d.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b><span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
+          </div>)}
+    </>
+  );
+}
+
+/* ---- the week and the notices ---------------------------------------------------------------------------------------------------------------------- */
+
+const TONE = { 1: 'text-th-good', 0: '', [-1]: 'text-th-war' } as const;
+function follow(l: WeekLine): void {
+  const o = l.open; closeWeek(); if (!o) return;
+  if ('topic' in o) openTopic(o.topic); else if ('stock' in o) useUIStore.getState().openSubject({ kind: 'stock', id: o.stock }); else if ('pid' in o) showPlace(o.pid);
+  else if ('support' in o) useUIStore.getState().openSubject({ kind: 'value', id: 'support' });
+  else { const e = useNotificationStore.getState().log.find((x) => x.id === o.event); if (e) usePaperStore.getState().open(eventMessage(e)); }
+}
+/** The paper after a week: five lines at most, worst first; a line opens the thing itself. */
+export function WeekSheet() {
+  const sheet = useWeekCard((s) => s.sheet);
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); closeWeek(); } }; window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true); }, []);
+  if (!sheet) return null;
+  return (
+    <Dealt><section data-testid="week-card" aria-label={`Turn ${sheet.turn}`} className="paper week">
+      <header><h2>The week</h2><span>{sheet.date}</span><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={closeWeek}><Icon name="close" size={16} /></button></header>
+      <ul>{sheet.lines.map((l, i) => <li key={i}><button data-noorder data-plain data-testid="week-line" onClick={() => follow(l)}><Painted name={l.icon} size={24} /><span>{l.says}</span>{l.ask ? <b className="week-ask">{l.ask}</b> : l.value && <b className={TONE[l.tone]}>{l.value}</b>}</button></li>)}</ul>
+    </section></Dealt>
+  );
+}
+
+/** The picture and the name of each kind. */
+export const NOTICE_FACE: Record<NoticeKind, { icon: PaintedName; label: string }> = {
+  answer: { icon: 'waiting', label: 'Waiting for our answer' }, offers: { icon: 'trade', label: 'Offers' }, battle: { icon: 'attack', label: 'Battles' }, war: { icon: 'war', label: 'The war' }, made: { icon: 'recruit', label: 'Units ready' },
+  home: { icon: 'country', label: 'At home' }, supplies: { icon: 'stocks', label: 'Our stocks' }, money: { icon: 'money', label: 'Our money' }, abroad: { icon: 'world', label: 'The world' }, secret: { icon: 'spy', label: 'Secret service' },
+  race: { icon: 'goal', label: 'Rivals and races' }, works: { icon: 'build', label: 'Works finished' }, forces: { icon: 'forces', label: 'Our units' }, trade: { icon: 'trade', label: 'Trade' }, said: { icon: 'talk', label: 'What was said' }, account: { icon: 'chronicle', label: 'The week' },
+};
+const read = (n: Notice) => { const e = n.items[0]; if (n.items.length === 1 && e.topic) { useNotificationStore.getState().dismiss(n.id); openTopic(e.topic); } else usePaperStore.getState().open(noticeMessage(n)); };
+
+/** A question, closed: who asks and what, nothing more. All of it is pressed; it opens over the whole screen, and the answers are there. */
+export function Note({ n, i = 0 }: { n: Notice; i?: number }) {
+  const night = useSettingsStore((s) => s.light === 'night'), who = speakerOfEvent(n), tone = toneOfEvent(n), dept = departmentOf(who.department);
+  return (
+    <motion.button layout data-noorder data-plain data-testid="notice" data-kind={n.kind} aria-label={`Open: ${n.headline}`} onClick={() => read(n)} className="paper note"
+      initial={{ y: 60, rotate: 5, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ y: 70, rotate: -4, opacity: 0, transition: { duration: 0.18 } }} transition={{ ...M.spring.soft, delay: i * 0.06 }}>
+      <span className="snap" style={{ background: dept.sheetA[night ? 1 : 0] }}><CharacterRenderer person={who} expression={tone.expression} bust className="absolute -bottom-1 left-0 w-full" /></span>
+      <span className="note-says"><b>{n.headline}</b><small>{who.name}<br />{who.role}</small></span>
+    </motion.button>
+  );
+}
+/** The rest, in one pile: a line for each kind, worst first. */
+export function Pile({ list: all, most }: { list: readonly Notice[]; most: number }) {
+  const [open, setOpen] = useState(false), shown = open ? all : all.slice(0, most);
+  return (
+    <motion.section layout className="pile" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <h3><span>To read</span>{all.length > most && <button data-noorder data-plain data-testid="notice-all" onClick={() => setOpen(!open)}>{open ? 'Fewer' : `All ${all.length}`}</button>}</h3>
+      <div className={open ? 'hud-scroll pile-all' : ''}>{shown.map((n) => <button key={n.id} data-noorder data-plain data-testid="notice" data-kind={n.kind} title={n.headline} onClick={() => read(n)}><Painted name={NOTICE_FACE[n.kind].icon} size={20} /><span className={n.severity === 'CRITICAL' || n.severity === 'HIGH' ? 'font-semibold' : ''}>{n.headline}</span></button>)}</div>
+    </motion.section>
+  );
+}
+/** What waits, questions first. */
+export const waitingNotices = (toasts: readonly Notice[]): Notice[] => [...toasts].reverse().filter((n) => n.kind !== 'account').sort((a, b) => Number(b.severity === 'CRITICAL') - Number(a.severity === 'CRITICAL') || NOTICES[a.kind].order - NOTICES[b.kind].order);

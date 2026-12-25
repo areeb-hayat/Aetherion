@@ -7,6 +7,7 @@ import { PANELS, panelOf, topicOf, viewPanels, type PanelId, type TopicId } from
 import { motion as M } from '@/config/tokens';
 import { openTopic } from '@/store/askOrder';
 import { useBasePanel } from '@/store/basePanel';
+import { useDesk } from '@/store/desk';
 import { useHints } from '@/store/hints';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -56,15 +57,17 @@ export function PanelCard({ topic }: { topic: TopicId }) {
 }
 
 type What = { key: string; wide: 'card' | 'panel' | 'table'; card: JSX.Element } | null;
-/** Is anything open at the right? (The notices fold up beside it.) */
+/** Is anything open at the right? (The table keeps clear of it.) */
 export const useOpenCard = (): boolean => useWhat() !== null;
 function useWhat(): What {
   const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId), subject = useUIStore((s) => s.subject);
-  const base = useBasePanel((s) => s.pid), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
+  const full = useDesk((s) => s.full), base = useBasePanel((s) => s.pid), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
   useUnitStore((s) => s.rev);
   if (topic) return { key: 'panel', wide: PANELS[panelOf(topic)].wide ?? 'panel', card: <PanelCard topic={topic} /> };
   if (subject) return { key: 'subject', wide: 'card', card: <SubjectCard key={subject.id} subject={subject} /> };
   if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : <NationCard key={thing.id} id={thing.id} /> };
+  // what is picked on the map lies on the table (Table); its full sheet stands here when it is asked for
+  if (!full) return null;
   if (base !== null) return { key: 'base', wide: 'panel', card: <BaseCard /> };
   if (group.length > 1) return { key: 'group', wide: 'panel', card: <GroupCard ids={group} /> };
   const unit = id ? useUnitStore.getState().units.find((u) => u.id === id) : undefined;
@@ -94,8 +97,8 @@ export function Dock() {
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {what && (
-        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: 24, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 24, opacity: 0 }} transition={{ duration: M.duration.base, ease: M.ease.out }}
-          className={`pointer-events-auto flex max-h-full flex-col overflow-hidden border-th border-th-line bg-th-panel shadow-th-panel ${WIDTH[what.wide]}`}>
+        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: 60, opacity: 0, rotate: 0.8 }} animate={{ x: 0, opacity: 1, rotate: 0 }} exit={{ x: 60, opacity: 0, transition: { duration: M.duration.fast } }} transition={M.spring.soft}
+          className={`paper dock pointer-events-auto flex max-h-full flex-col overflow-hidden ${WIDTH[what.wide]}`}>
           <div data-testid="card" className="hud-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{what.card}</div>
         </motion.aside>
       )}

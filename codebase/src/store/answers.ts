@@ -93,7 +93,7 @@ const NO: Partial<Record<Proposal['kind'], (p: Proposal) => string>> = {
 const SNUB = 4;
 
 export function waysToAnswer(p: Proposal): Way[] {
-  const say = (yes: boolean) => () => { const t = take(p); if (t) answerProposal(t, yes, now()); return yes ? 'Answered: yes' : 'Answered: no'; };
+  const say = (yes: boolean) => () => { const t = take(p); if (t) answerProposal(t, yes, now()); return yes ? 'We have accepted.' : 'We have turned it down.'; };
   const quiet = (yes: boolean) => (!!p.silentYes === yes ? ' (also if we say nothing)' : '');
   const mid = middle(p);
   return [
