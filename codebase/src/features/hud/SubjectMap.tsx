@@ -2,6 +2,7 @@
  *  and one for the best ground to open next, and lines for what comes from abroad. Also the ochre frame on a place that advice points at. */
 import { useEffect, useMemo, useState } from 'react';
 import { z } from '@/config/tokens';
+import { amountNumber } from '@/lib/amount';
 import { compact, money } from '@/lib/format';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
@@ -28,9 +29,9 @@ function ringsOf(s: Subject): { rings: Ring[]; lines: Line[] } {
   const me = playerActor() ?? '', rings: Ring[] = [], lines: Line[] = [];
   if (s.kind === 'stock') {
     const list = sourcesOf(s.id).slice(0, RINGS), home = at(capitalProvinceOf(me));
-    for (const c of chancesFor(s.id)) { const c0 = at(c.pid); if (c0) rings.push({ pid: c.pid, at: c0, text: `+${compact(c.gain)}`, kind: 'chance', chance: c }); }
-    for (const x of list) { const c = at(x.pid); if (c && !rings.some((r) => r.pid === x.pid)) rings.push({ pid: x.pid, at: c, text: `+${compact(x.amount)}`, kind: 'source' }); }
-    for (const x of suppliesOf(s.id).slice(0, 8)) { const a = at(capitalProvinceOf(x.from)); if (a && home) lines.push({ from: x.from, a, b: home, text: `${useWorldStore.getState().nations.get(x.from)?.name ?? ''} +${compact(x.amount)}`, bad: !!x.trouble }); }
+    for (const c of chancesFor(s.id)) { const c0 = at(c.pid); if (c0) rings.push({ pid: c.pid, at: c0, text: `+${amountNumber(s.id, c.gain)}`, kind: 'chance', chance: c }); }
+    for (const x of list) { const c = at(x.pid); if (c && !rings.some((r) => r.pid === x.pid)) rings.push({ pid: x.pid, at: c, text: `+${amountNumber(s.id, x.amount)}`, kind: 'source' }); }
+    for (const x of suppliesOf(s.id).slice(0, 8)) { const a = at(capitalProvinceOf(x.from)); if (a && home) lines.push({ from: x.from, a, b: home, text: `${useWorldStore.getState().nations.get(x.from)?.name ?? ''} +${amountNumber(s.id, x.amount)}`, bad: !!x.trouble }); }
   } else {
     const list = placesOf(s.id);
     for (const x of list) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: s.id === 'money' ? money(x.amount) : s.id === 'unrest' || s.id === 'support' ? String(Math.round(x.amount)) : s.id === 'prestige' ? '' : compact(x.amount), kind: 'place' }); }

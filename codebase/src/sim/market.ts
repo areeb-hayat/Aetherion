@@ -63,8 +63,17 @@ const offMarket = (nation: string | undefined, resourceId: string) =>
 /** Price of one commodity at campaign year `years`, as a multiple of its
  *  opening price. 1.0 on day one, always. */
 export function priceIndex(resourceId: string, years: number): number {
+  if (years <= 0) return 1;
+  // the same few hundred prices are asked for by every country, many times a day
+  if (kept.years !== years || kept.shock !== shock || kept.world !== world) kept = { years, shock, world, price: new Map() };
+  let v = kept.price.get(resourceId);
+  if (v === undefined) kept.price.set(resourceId, (v = priceOn(resourceId, years)));
+  return v;
+}
+let kept: { years: number; shock: unknown; world: unknown; price: Map<string, number> } = { years: -1, shock: null, world: null, price: new Map() };
+function priceOn(resourceId: string, years: number): number {
   const def = resourceById.get(resourceId);
-  if (!def || years <= 0) return 1;
+  if (!def) return 1;
   const scarcity = (MARKET.demandGrowth[def.category] ?? 0.012) * (1 - MARKET.supplyResponse);
   const amp = MARKET.cycleAmplitude[def.category] ?? 0.2;
   const { min, max } = MARKET.cyclePeriod;
@@ -79,6 +88,8 @@ export function priceIndex(resourceId: string, years: number): number {
 /** The category's price level: the mean of its members, which is what a panel
  *  showing "Energy" or "Industrial metals" is reporting. */
 export function categoryIndex(category: ResourceCategory, years: number): number {
+  const key = `*${category}`; // (kept with the prices it is made of)
+  if (kept.years === years && kept.shock === shock && kept.world === world) { const v = kept.price.get(key); if (v !== undefined) return v; }
   let sum = 0;
   let n = 0;
   for (const r of RESOURCES) {
@@ -86,7 +97,9 @@ export function categoryIndex(category: ResourceCategory, years: number): number
     sum += priceIndex(r.id, years);
     n++;
   }
-  return n ? sum / n : 1;
+  const v = n ? sum / n : 1;
+  if (years > 0) kept.price.set(key, v);
+  return v;
 }
 
 /** Every category's level at a date — the market board. */

@@ -10,6 +10,7 @@ import { Notices } from '@/features/hud/Notices';
 import { SubjectMap } from '@/features/hud/SubjectMap';
 import { TopBar } from '@/features/hud/TopBar';
 import { askWhere, openTopic } from '@/store/askOrder';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { stepBack } from '@/store/basePanel';
 import { LENS_ORDER } from '@/config/hud';
 import { useEffect, useState } from 'react';
@@ -187,7 +188,7 @@ export default function App() {
       const on = e.target as HTMLElement;
       if (on.closest?.('input,select,textarea')) return;
       // back one step at a time; with nothing left to put away it is the game menu
-      if (e.code === KEYS.deselect) { if (!stepBack()) openGameMenu(); return; }
+      if (e.code === KEYS.deselect) { if (!stepBack()) openGameMenu(); const u = useUIStore.getState(); if (!u.subject && !u.thing && u.selectedProvinceId === null) useZoneSelect.setState({ pid: null, zone: null }); return; }
       const bm = /^Digit([1-9])$/.exec(e.code);
       if (bm && e.ctrlKey) { e.preventDefault(); saveBookmark(Number(bm[1])); return; }
       if (bm && e.shiftKey) { jumpBookmark(Number(bm[1])); return; }

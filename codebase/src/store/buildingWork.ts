@@ -4,20 +4,20 @@ import { DEPOT_ROOM, type StockId } from '@/config/stockpiles';
 import { effectsOf, setBuildingWork } from '@/sim/buildingChannel';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
-import { useBuildingStore } from '@/store/buildings';
+import { sitesCoded, useBuildingStore } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf } from '@/store/unitStore';
 
-const CODES: ReadonlySet<string> = new Set([WORK.hospital.code, WORK.depot.code, WORK.radar.code, WORK.bank.code, WORK.dam.code]);
+const CODES: readonly string[] = ([WORK.hospital.code, WORK.depot.code, WORK.radar.code, WORK.bank.code, WORK.dam.code]);
 let memo: { sites: unknown; hurt: unknown; t: number; by: Map<string, number[]> } | null = null;
 /** The provinces where `nation` has a working one of these (one entry to a building). */
 export function workingAt(nation: string, code: string): readonly number[] {
   const { sites, hurt } = useBuildingStore.getState(), t = useSimStore.getState().gameHours;
   if (!memo || memo.sites !== sites || memo.hurt !== hurt || memo.t !== t) {
     const by = new Map<string, number[]>();
-    for (const [p, list] of Object.entries(sites)) for (const s of list) {
-      if (!CODES.has(s.code) || t < s.doneAt || hurt[s.id]) continue;
-      const pid = Number(p), k = `${controllerOf(pid) ?? s.nation}|${s.code}`;
+    for (const code of CODES) for (const s of sitesCoded(code)) {
+      if (t < s.doneAt || hurt[s.id]) continue;
+      const { pid } = s, k = `${controllerOf(pid) ?? s.nation}|${s.code}`;
       (by.get(k) ?? by.set(k, []).get(k)!).push(pid);
     }
     memo = { sites, hurt, t, by };

@@ -25,7 +25,7 @@ import { unmetOf } from '@/sim/stockChannel';
 import { gameDate, money } from '@/lib/format';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay } from '@/store/aiTreasury';
-import { useBuildingStore, type Site } from '@/store/buildings';
+import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { NUCLEAR } from '@/config/nuclear';
 import { programmeStage } from '@/sim/nuclearChannel';
@@ -98,7 +98,7 @@ export function lineOf(id: string): Line {
 /** The finished plants of one nation, or all. An ammunition factory counts once it has begun to grow into a weapons factory. */
 export function plantsOf(nation?: string): Site[] {
   const t = now(), out: Site[] = [], { lines } = usePlants.getState();
-  for (const list of Object.values(useBuildingStore.getState().sites)) for (const s of list) if (kindOf(s) && t >= s.doneAt && (nation === undefined || s.nation === nation) && (s.code !== PLANTS.ARMS.code || lines[s.id])) out.push(s);
+  for (const kind of Object.values(PLANTS)) for (const s of sitesCoded(kind.code)) if (t >= s.doneAt && (nation === undefined || s.nation === nation) && (s.code !== PLANTS.ARMS.code || lines[s.id])) out.push(s);
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 

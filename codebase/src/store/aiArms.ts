@@ -7,7 +7,7 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { nationLedger } from '@/sim/nationLedger';
 import { unmetOf } from '@/sim/stockChannel';
 import { aiMoney } from '@/store/aiTreasury';
-import { build, useBuildingStore } from '@/store/buildings';
+import { build, sitesCoded } from '@/store/buildings';
 import { addLine, growCost, lineOf, plantsOf } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
 import { resting, setRest } from '@/store/statecraft';
@@ -16,7 +16,7 @@ import { provincesOf, useWorldStore } from '@/store/worldStore';
 
 /** How many plants of a kind an economy of its size carries: none below the first step (config/armsDictionary START_WORKS). */
 const roomFor = (nation: string): number => { const gdp = nationLedger(nation)?.gdp ?? 0; return START_WORKS.filter((x) => gdp >= x).length; };
-const ownSites = (nation: string, code: string) => Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === nation && s.code === code);
+const ownSites = (nation: string, code: string) => sitesCoded(code).filter((s) => s.nation === nation);
 
 /** In the first of its bigger provinces that takes it (a shipyard: beside a naval base). */
 export function raise(nation: string, code: string): boolean {

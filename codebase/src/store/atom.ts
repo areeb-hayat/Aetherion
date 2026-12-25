@@ -3,13 +3,13 @@
 import { NUCLEAR, type NuclearStage } from '@/config/nuclear';
 import { PLANTS } from '@/config/armsDictionary';
 import type { Programme } from '@/sim/nuclear';
-import { useBuildingStore, type Site } from '@/store/buildings';
+import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import { lineOf, plantsOf, setBomb, stopped } from '@/store/plants';
 import { raise } from '@/store/aiArms';
 
 export const STATION = 'PWR-02';
-const allStations = (nation: string): Site[] => Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.code === STATION && s.nation === nation);
+const allStations = (nation: string): Site[] => sitesCoded(STATION).filter((s) => s.nation === nation);
 /** Our nuclear power stations that work today. */
 export const stationsOf = (nation: string): Site[] => { const t = useSimStore.getState().gameHours; return allStations(nation).filter((s) => t >= s.doneAt && !stopped(s)); };
 const missileFactories = (nation: string): Site[] => plantsOf(nation).filter((s) => s.code === PLANTS.MISSILE.code);

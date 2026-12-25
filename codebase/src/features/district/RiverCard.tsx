@@ -23,7 +23,7 @@ export function RiverCard({ pid }: { pid: number }) {
       <div className="flex items-center gap-2 bg-th-header px-2 py-1">
         <span className="min-w-0 flex-1">
           Bank: <b>{bank?.name ?? '?'}</b>
-          {port && <span className="block text-th-label text-th-muted">River port: {port.tier ? `step ${port.tier}` : 'none'}</span>}
+          {port && <span className="block text-th-label text-th-muted">{['No river port', 'River landing', 'River port', 'Great river port'][port.tier]}</span>}
         </span>
         <Button kind="primary" onClick={() => useUIStore.getState().select(z.p)}>Open</Button>
       </div>

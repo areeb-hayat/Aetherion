@@ -217,7 +217,7 @@ export function BuildingsSection({ pid, menu, at, onDone }: { pid: number; menu:
       )}
       {!menu && port && (
         <div className="mt-1">
-          <p className="text-th-row">River port {port.tier ? `tier ${port.tier}` : 'none'}</p>
+          <p className="text-th-row">{['No river port', 'River landing', 'River port', 'Great river port'][port.tier]}</p>
           <p className="text-th-label text-th-muted">{port.says}</p>
           <div className="flex flex-wrap gap-1">
             {port.options.map((o) => (

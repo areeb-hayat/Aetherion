@@ -455,6 +455,13 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
 /** Put a pillaged development right. `id` is DevelopmentView.id. */
 /** Hours left on a site, rounded up to whole turns (weeks). */
 export const turnsLeft = (s: Site) => Math.max(1, Math.ceil(realDays(s.nation, (s.doneAt - now()) / DAY) / 7));
+let byCode: { of: unknown; by: Map<string, Site[]> } = { of: null, by: new Map() };
+/** Every development of a kind in the world, finished or not. The list is kept until a development comes, goes or changes: 17,000 are too many to look through at every question. */
+export function sitesCoded(code: string): readonly Site[] {
+  const { sites } = st();
+  if (byCode.of !== sites) { const by = new Map<string, Site[]>(); for (const l of Object.values(sites)) for (const s of l) (by.get(s.code) ?? by.set(s.code, []).get(s.code)!).push(s); byCode = { of: sites, by }; }
+  return byCode.by.get(code) ?? [];
+}
 const siteById = (id: string) => Object.values(st().sites).flat().find((x) => x.id === id);
 
 /** Pay half the price again to finish in half the remaining turns (at least one turn off). */
