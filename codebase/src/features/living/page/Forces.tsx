@@ -21,6 +21,9 @@ const unitOf = (id: string) => { const { units } = useUnitStore.getState(); if (
 /** The strongest kind in a group stands for it. */
 export function signFor(ids: readonly string[]): string { let top: Unit | undefined; for (const id of ids) { const u = unitOf(id); if (u && (!top || UNIT_TYPES[u.type].weight > UNIT_TYPES[top.type].weight)) top = u; } return top ? pieceOf(top) : 'soldier'; }
 
+/** The wooden block a marker is glued to: paper on top, the wood below it, and the shadow it throws on the map. */
+export const block = (picked = false, paper = `linear-gradient(${WAR.light}, ${WAR.lightLow})`) => ({ background: paper, boxShadow: `${picked ? `0 0 0 2.5px ${ON_MAP.picked}, ` : ''}0 0 0 1px rgb(from ${WAR.ink} r g b / 0.55), 0 3px 0 ${WAR.wood}, 0 3px 0 1px rgb(from ${WAR.ink} r g b / 0.55), 3px 8px 6px rgb(from ${WAR.ink} r g b / 0.4)` });
+
 /** A silhouette from the sheet, `w` dots wide. */
 export function Silhouette({ id, w }: { id: string; w: number }) { const i = at.get(id) ?? 0, h = (w * 140) / 240; return <span className="absolute left-0 top-0 block" style={{ width: w, height: h, backgroundImage: `url(${sheet})`, backgroundSize: `${COLS * 100}% ${ROWS * 100}%`, backgroundPosition: `${((i % COLS) / (COLS - 1)) * 100}% ${(Math.floor(i / COLS) / Math.max(1, ROWS - 1)) * 100}%` }} />; }
 
@@ -30,7 +33,7 @@ export function MarkerFace({ ids, nation, strength, picked, w }: { ids: readonly
   return (
     <>
       <Silhouette id={signFor(ids)} w={w} />
-      <span className="absolute inset-x-0 bottom-0 flex items-center" style={{ height: 13, background: WAR.light, border: `1.5px solid ${WAR.ink}`, boxShadow: picked ? `0 0 0 2.5px ${ON_MAP.picked}` : `2px 2px 0 ${WAR.ink}` }}>
+      <span className="absolute inset-x-0 bottom-0 flex items-center" style={{ height: 14, ...block(picked) }}>
         <Flag iso2={flag} className="h-[10px] shrink-0" />
         <span className="relative mx-1 h-[4px] flex-1" style={{ background: WAR.ink }}><span className="absolute inset-y-0 left-0" style={{ width: `${v * 100}%`, background: hue(v) }} /></span>
         {n > 1 && <span className="pr-1 leading-none" style={{ color: WAR.ink, fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{n}</span>}

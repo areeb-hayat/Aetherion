@@ -123,7 +123,7 @@ export function MessageStage({ message, onClose, scale, light: asked, next }: { 
         <span aria-hidden className="pin letter-pin" />
       </motion.article>
 
-      <div className={`prints n${photos.length}`}>{photos.map((p, i) => <Print key={p.land ?? p.pid} photo={p} i={i} many={photos.length} onGo={() => leave(() => (p.land ? showNation(p.land) : showPlace(p.pid)))} />)}</div>
+      <div className={`prints n${photos.length}`}>{photos.map((p, i) => <Print key={`${p.land ?? p.pid}${p.alt ?? ''}`} photo={p} i={i} many={photos.length} onGo={() => leave(() => (p.land ? showNation(p.land) : showPlace(p.pid)))} />)}</div>
       {flag && <motion.button data-noorder data-plain className="room-flag" title={`Open ${flag.name}`} onClick={() => leave(() => showNation(flag.id))} {...enter(0.5, { y: -30 }, M.spring.drop)}><Flag iso2={flag.flag} className="h-10" /><b>{flag.name}</b></motion.button>}
 
       <motion.div className="room-plate" {...enter(0.28, { y: 40 })}><b>{message.speaker.name}</b><span>{message.speaker.role}</span></motion.div>

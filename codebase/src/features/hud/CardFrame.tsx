@@ -6,7 +6,7 @@ import { Painted, type PaintedName } from '@/ui/icons/Painted';
 export function CardFrame({ title, icon, onClose, back, children }: { title: string; icon?: ReactNode; onClose: () => void; back?: () => void; children: ReactNode }) {
   return (
     <section data-card-title={title} aria-label={title} className="flex min-h-0 flex-1 flex-col text-th-ink">
-      <header className="flex min-h-12 shrink-0 items-center gap-2 border-b-th border-th-line bg-th-header px-4 py-2">
+      <header className="flex min-h-12 shrink-0 items-center gap-2 sheet-top px-4 py-2">
         {back && <button aria-label="Back" title="Back" onClick={back} className="-ml-2 grid h-8 w-8 rotate-180 place-items-center bg-transparent hover:bg-th-header"><Icon name="right" size={16} /></button>}
         {icon}
         <h2 className="min-w-0 flex-1 truncate font-title text-th-title">{title}</h2>

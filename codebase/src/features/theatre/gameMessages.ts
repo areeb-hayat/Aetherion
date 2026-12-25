@@ -14,7 +14,7 @@ import { useNotificationStore, type Notice } from '@/store/notificationStore';
 import { NOTICES } from '@/config/notices';
 import { placesIn } from '@/store/pings';
 import { openTopic } from '@/store/askOrder';
-import { capitalPhoto, landPhoto, photoOf, type Photo } from './photos';
+import { aroundPhoto, capitalPhoto, landPhoto, photoOf, type Photo } from './photos';
 import { usePaperStore } from './paperStore';
 import { asPersonality, speakerFor } from './people';
 import { officeHolder, peopleEvents, personality } from '@/store/peopleViews';
@@ -31,7 +31,7 @@ const BY_ITSELF = new Set(['map', 'country', 'pass', 'threaten']);
 function photosOf(e: GameEvent, them: string | null): Photo[] {
   const text = [e.headline, e.detail ?? '', ...(e.report ?? []).flatMap((s) => s.lines)].join(' . '), asked = e.id.startsWith('decide:') ? useDilemmas.getState().list.find((d) => d.id === e.id.slice(7)) : undefined, other = them ?? asked?.ctx.other ?? null;
   const list = [photoOf(e.pid), ...placesIn(text).map(photoOf), ...(other ? [capitalPhoto(other), landPhoto(other)] : [])].filter((p): p is Photo => !!p), out = list.filter((p, i) => list.findIndex((q) => q.pid === p.pid && q.land === p.land) === i).slice(0, 3);
-  const own = out.length ? null : capitalPhoto(home()); return own ? [own] : out;
+  const own = out.length ? null : capitalPhoto(home()), all = own ? [own] : out; return all.length === 1 ? [all[0], aroundPhoto(all[0])] : all;
 }
 
 /** Who delivers an event: the person it is about when it is news of a person
@@ -44,6 +44,9 @@ export function speakerOfEvent(e: GameEvent) {
   const who = news && personality(news.successorId ?? news.personId);
   return who ? asPersonality(who) : speakerFor(toneOfEvent(e).department, home());
 }
+
+/** What it says without "Minister of Finance: " in front, where the one who says it stands beside it. */
+export const saidBy = (headline: string, role?: string): string => (role && headline.startsWith(`${role}: `) ? headline.slice(role.length + 2) : headline);
 
 /** The notice, said by its speaker, with the places it speaks of and the answers it asks for. Any answer takes the notice off the table; so does reading a report. */
 export function eventMessage(e: GameEvent, back?: () => void): PaperMessage {
@@ -64,7 +67,7 @@ export function eventMessage(e: GameEvent, back?: () => void): PaperMessage {
     pose: e.report ? 'report' : t.pose,
     classification: t.classification,
     date: e.gameDate,
-    headline: e.headline,
+    headline: saidBy(e.headline, speaker.role),
     body: e.detail && !e.report ? e.detail.split('\n') : [],
     sections: e.report,
     actions: choices,

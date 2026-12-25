@@ -23,25 +23,29 @@ const vert = /* glsl */ `
   attribute float aKind;
   uniform vec2 uShift; // clip space
   flat varying float vKind;
+  varying float vFront;
   void main() {
     vKind = aKind;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     gl_Position.xy += uShift * gl_Position.w;
-    if (dot(position, cameraPosition) < 0.98) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // the far side of the globe
+    // the far side of the globe is thrown away; near the rim point by point, or a piece half behind it would be drawn out across the picture
+    vFront = dot(position, cameraPosition);
+    if (vFront < 0.6) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }
 `;
 const frag = /* glsl */ `
   uniform float uStep, uSide;
   flat varying float vKind;
-  void main() { gl_FragColor = vec4(uStep, uSide * 255.0, vKind, 255.0) / 255.0; }
+  varying float vFront;
+  void main() { if (vFront < 0.98) discard; gl_FragColor = vec4(uStep, uSide * 255.0, vKind, 255.0) / 255.0; }
 `;
 
 /** Paints one point of the land from the picture of the steps. Needs uSteps, uStepScale, uStepWay, uStepLen, uStepGap, uStepReach, uKinds. */
 export const STEPS_GLSL = /* glsl */ `
   uniform sampler2D uSteps;
-  uniform float uStepScale, uStepLen, uStepGap, uStepReach, uStepDark, uStepShade, uStepLift, uStepInk;
+  uniform float uStepScale, uStepLen, uStepGap, uStepReach, uStepDark, uStepShade, uStepLift, uStepInk, uStepEdge;
   uniform vec2 uStepWay;
-  uniform vec3 uKinds[${KINDS.length + 1}], uLight, uStepLine;
+  uniform vec3 uKinds[${KINDS.length + 1}], uLight, uStepLine, uStepCool;
   /** How high (x), a side face (y), which kind of land (z). */
   vec3 stepAt(ivec2 p) { return floor(texelFetch(uSteps, clamp(p, ivec2(0), textureSize(uSteps, 0) - 1), 0).rgb * 255.0 + 0.5); }
   /** own: the country's colour. bare: how much the kind of land shows. tint: what stays of the country's colour in it. shown: how far the steps have come up. */
@@ -50,8 +54,12 @@ export const STEPS_GLSL = /* glsl */ `
     vec3 here = stepAt(p);
     // ground just past a side face, away from the light, lies in a hard shadow
     float dark = 1.0;
-    if (here.y < 1.0) for (int j = 1; j <= 3; j++) if (stepAt(p - ivec2(floor(uStepWay * (uStepLen + float(j) * uStepGap) + 0.5))).x > here.x) dark = 1.0 - uStepDark * shown;
-    int reach = max(1, int(uStepReach + 0.5));
+    // the taller the ground, the farther its shadow reaches, and it thins out as it goes
+    if (here.y < 1.0) for (int j = 1; j <= 5; j++) {
+      float over = stepAt(p - ivec2(floor(uStepWay * (uStepLen + float(j) * uStepGap) + 0.5))).x - here.x;
+      if (over > 0.5) dark = min(dark, 1.0 - uStepDark * shown * clamp((over + 2.5 - float(j)) * 0.6, 0.0, 1.0) * (1.0 - float(j - 1) * 0.13));
+    }
+    int reach = max(1, int(uStepReach + 0.5)); ivec2 sun = ivec2(floor(uStepWay * max(1.0, uStepReach * 1.5) + 0.5));
     vec3 sum = vec3(0.0);
     for (int k = 0; k < 4; k++) {
       ivec2 q = p + ivec2(k & 1, k >> 1);
@@ -60,8 +68,9 @@ export const STEPS_GLSL = /* glsl */ `
       vec3 c = mix(own, mix(uKinds[land], own, tint), bare);
       if (v.y > 0.5) c *= mix(1.0, uStepShade, shown);
       else {
-        c = mix(c, uLight, min(v.x * uStepLift, 0.45) * shown) * dark;
-        if (stepAt(q + ivec2(reach, 0)).x < v.x || stepAt(q - ivec2(reach, 0)).x < v.x || stepAt(q + ivec2(0, reach)).x < v.x || stepAt(q - ivec2(0, reach)).x < v.x) c = mix(c, uStepLine, uStepInk * shown);
+        c = mix(c, uLight, min(v.x * uStepLift, 0.45) * shown) * mix(uStepCool, vec3(1.0), dark);
+        if (stepAt(q - sun).x < v.x) c = mix(c, uLight, uStepEdge * shown); // the edge turned to the sun
+        else if (stepAt(q + ivec2(reach, 0)).x < v.x || stepAt(q - ivec2(reach, 0)).x < v.x || stepAt(q + ivec2(0, reach)).x < v.x || stepAt(q - ivec2(0, reach)).x < v.x) c = mix(c, uStepLine, uStepInk * shown);
       }
       sum += c;
     }
@@ -83,7 +92,7 @@ export class Steps {
   constructor(private strong: boolean, private onChange: () => void) {
     const S = STEPS, len = Math.hypot(S.side[0], S.side[1]);
     this.uniforms = {
-      uSteps: { value: this.target.texture }, uStepScale: { value: 1 }, uStepLen: { value: 1 }, uStepGap: { value: 1 }, uStepReach: { value: 1 }, uStepDark: { value: S.shadow.dark }, uStepShade: { value: S.sideShade }, uStepLift: { value: S.lift }, uStepInk: { value: S.ink },
+      uSteps: { value: this.target.texture }, uStepScale: { value: 1 }, uStepLen: { value: 1 }, uStepGap: { value: 1 }, uStepReach: { value: 1 }, uStepDark: { value: S.shadow.dark }, uStepShade: { value: S.sideShade }, uStepEdge: { value: S.edge }, uStepCool: { value: rgb(S.shadow.colour) }, uStepLift: { value: S.lift }, uStepInk: { value: S.ink },
       uStepWay: { value: new THREE.Vector2(S.side[0] / len, -S.side[1] / len) }, uKinds: { value: [S.kinds.GRASSLAND, ...Object.values(S.kinds)].map(rgb) }, uLight: { value: rgb(S.light) }, uStepLine: { value: rgb('#2b2622') },
     };
     void this.load();

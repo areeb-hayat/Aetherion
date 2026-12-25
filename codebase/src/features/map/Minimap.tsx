@@ -14,10 +14,10 @@ import { mapControl, onMapFrame } from '@/map/mapControl';
 import { equalEarth } from '@/map/data/sphere';
 import { placeAt } from '@/map/nearby';
 import { GLOBE } from '@/config/gameConfig';
-import { MAP_LIGHT } from '@/config/mapLook';
+import { MAP_LIGHT, STEPS } from '@/config/mapLook';
 import { theme } from '@/config/tokens';
 import { useSettingsStore } from '@/store/settingsStore';
-import { landPaint } from '@/lib/color';
+import { hexToRgb, landPaint, mixRgb, rgbToHex } from '@/lib/color';
 
 const W = 288, PAD = 4, RES = 2, CHUNK = 2500;
 const SHEET = 10; // the whole world is painted once at this many pixels a minimap unit, and cut from for each zoom
@@ -28,6 +28,10 @@ interface Name { name: string; x: number; y: number; size: number }
 const ENEMY = '#b5402f';
 /** What it is drawn with, by day and by night. */
 const inks = () => { const l = useSettingsStore.getState().light, M = MAP_LIGHT[l]; return { SEA: M.sea, INK: M.ink, PAPER: M.nameEdge, WORD: M.name, GOLD: M.picked, frame: theme[l].ink, fill: M.fill }; };
+
+/** The land in the same colours as the big map; the owner's colour lies over it, as along the borders there. */
+const mix = (a: string, b: string, t: number) => rgbToHex(mixRgb(hexToRgb(a), hexToRgb(b), t));
+const ground = (terrain: string) => { const l = useSettingsStore.getState().light, c = (STEPS.kinds as Record<string, string>)[terrain] ?? STEPS.kinds.GRASSLAND; return mix('#000000', c, MAP_LIGHT[l].level); };
 
 export function Minimap() {
   const on = useNav((s) => s.minimap), light = useSettingsStore((s) => s.light);
@@ -81,7 +85,7 @@ export function Minimap() {
       else if (cache.size < provs.length / 2) timer = window.setTimeout(() => cut(0), 500);
       else paint();
     };
-    const colourOf = (p: (typeof provs)[number], me: string) => (mapEnemies(controllerOf(p.id), me) ? ENEMY : landPaint(p.color || '#cccccc', inks().fill));
+    const colourOf = (p: (typeof provs)[number], me: string) => { const own = landPaint(p.color || '#cccccc', inks().fill), land = ground(p.data.terrain); return mapEnemies(controllerOf(p.id), me) ? mix(land, ENEMY, 0.72) : mix(land, own, controllerOf(p.id) === me ? 0.74 : 0.5); };
     const paint = () => {
       const me = playerActor() ?? '', cache = shapes.current, { SEA, INK } = inks();
       g.setTransform(SHEET, 0, 0, SHEET, 0, 0);
@@ -221,7 +225,7 @@ export function Minimap() {
     mapControl.focus(b.x0 + (x - PAD) / b.k, b.y0 + (b.h - PAD - y) / b.k, 'keep');
   };
   return (
-    <div data-testid="minimap" title="$1" className="relative overflow-hidden bg-th-panel">
+    <div data-testid="minimap" title="Click to look there" className="relative overflow-hidden bg-th-panel">
       <div className="relative cursor-pointer touch-none"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); held.current = true; go(e); }}
         onPointerUp={() => { held.current = false; redraw.current(); }}

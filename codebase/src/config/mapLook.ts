@@ -11,7 +11,7 @@ export const LOOK = {
   /** Rivers run in curves; widths are screen px from a tributary to a great river, seen below the two heights. */
   river: { least: 0.4, curve: 1.3, px: [1, 4.2], bankPx: 0.55, scaleAt: 0.24, scale: [0.6, 1.7], minor: 0.34, major: 1.1 },
   /** The kind of land (STEPS.kinds): nothing above `start`, all of it at `full`. `tint` is how much of the country's colour stays on it everywhere: none, a zone is one solid colour. */
-  ground: { start: 0.3, full: 0.12, tint: 0 },
+  ground: { start: 9, full: 8, tint: 0 },
   /** The country's colour along its land borders and its coast, once the ground shows. */
   band: { land: 34, coast: 12, strength: 0.86 },
   line: {
@@ -45,7 +45,7 @@ interface MapColours {
 }
 export const MAP_LIGHT: Record<LightName, MapColours> = {
   day: {
-    space: '#ece4d2', sea: '#b3ccd1', shelf: ['#c0d6d8', '#cfe0de'], lake: '#b3ccd1', river: '#7fb0c0', bank: '#2b2622', ink: '#2b2622',
+    space: '#ece4d2', sea: '#7ba6a8', shelf: ['#8fb7b6', '#a9cbc6'], lake: '#7ba6a8', river: '#5f97a3', bank: '#2b2622', ink: '#2b2622',
     name: '#2b2622', nameEdge: '#f6f0e1', picked: '#d9a23b',
     fill: { keep: 0.62, tone: '#dccfaa', mix: 0.28, least: 0.56 }, level: 1,
     asked: { made: '#d9a23b', could: '#e8cf93', rest: '#b9b3a6', far: '#cbc6ba', lit: '#e6bf62' },
@@ -66,14 +66,16 @@ export const MAP_LIGHT: Record<LightName, MapColours> = {
  */
 export const STEPS = {
   /** Camera altitude: no steps above `start`, whole below `full`. */
-  start: 0.55, full: 0.3,
+  start: 2.6, full: 1.5,
   /** Side face, screen px right and down, and how dark it is. */
   side: [2, 3], sideShade: 0.7,
-  /** The hard shadow just past the side face: screen px and how much darker. */
-  shadow: { px: 4, dark: 0.2 },
+  /** The shadow past the side face: how far one step of it reaches (screen px, three to a reach), how much of it falls, and what it leaves of the light (cool, as the sun is warm). */
+  shadow: { px: 5, dark: 0.85, colour: '#9c969a' },
   /** How much lighter each step is than the one below, towards `light`. */
   lift: 0.045, light: '#f3e9d2',
   ink: 0.3,
+  /** How bright the edge turned to the sun is. */
+  edge: 0.5,
   kinds: {
     GRASSLAND: '#a3b47b', STEPPE: '#c5b786', SAVANNA: '#bbae6e', DESERT: '#e0c68c', FOREST: '#6b9560', RAINFOREST: '#4c8456', TAIGA: '#668d7d', TUNDRA: '#aab199', POLAR: '#e2e8e6',
     WETLAND: '#86ab93', SWAMP: '#77956f', MANGROVE: '#649577', HILLS: '#ab9d6a', HIGHLANDS: '#9d8763', MOUNTAINS: '#93877b', ALPINE: '#cdd2d3',
@@ -90,7 +92,7 @@ export const ON_MAP = {
 /** The markers of the war and of what needs us. */
 export const WAR = {
   /** Outlines and light figures on a country's colour are the same by day and by night; plates are paper. */
-  ink: '#1d1915', light: '#fbf6ea', nobody: '#8c8a82', trouble: '#b5402f', ground: 'var(--th-panel)', on: 'var(--th-ink)', edge: 'var(--th-ink)', calm: 'var(--th-action)', onCalm: 'var(--th-on-action)',
+  ink: '#1d1915', light: '#fbf6ea', lightLow: '#e9dcbd', wood: '#8a6a3d', nobody: '#8c8a82', trouble: '#b5402f', ground: 'var(--th-panel)', on: 'var(--th-ink)', edge: 'var(--th-ink)', calm: 'var(--th-action)', onCalm: 'var(--th-on-action)',
   /** The colour of the odds; poor and hopeless ones also have a broken edge. */
   odds: { strong: '#4f9a5b', fair: '#d9a23b', thin: '#d5743a', hopeless: '#b5402f' },
   way: { march: '#f6f0e1', attack: '#d9a23b', sail: '#a9cfe0', fire: '#eba27c' },

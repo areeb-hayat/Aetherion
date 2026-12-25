@@ -12,7 +12,7 @@ import { BaseHealth } from '@/features/units/Stationed';
 import { Shot, shotOfBase, shotOfBuilding, shotOfNamed, shotOfUnit } from '@/features/living/Shot';
 import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
 import { departmentOf } from '@/features/theatre/DepartmentRegistry';
-import { eventMessage, noticeMessage, speakerOfEvent } from '@/features/theatre/gameMessages';
+import { eventMessage, noticeMessage, saidBy, speakerOfEvent } from '@/features/theatre/gameMessages';
 import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { UnitVerbs, unitDoing } from '@/features/units/UnitVerbs';
@@ -60,13 +60,15 @@ export const Dealt = ({ i = 0, className = '', children }: { i?: number; classNa
 /** The first sheet of a row: what is picked, how it is, a way out, and its full sheet. */
 function Head({ title, flag, src, close, more = true, children, wide }: { title: string; flag?: string | null; src?: string; close: () => void; more?: boolean; children?: ReactNode; wide?: boolean }) {
   const full = useDesk((s) => s.full);
+  // the full sheet says all this itself, and the row needs the room
+  if (full && more) return null;
   return (
     <section data-card-title={title} className={`paper head ${wide ? 'head-wide' : ''}`}>
       {src !== undefined && <Shot src={src} className="head-shot" />}
       <div className="head-says">
         <header>{flag !== undefined && <Flag iso2={flag} className="h-4 shrink-0" />}<h2 title={title}>{title}</h2><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={close}><Icon name="close" size={16} /></button></header>
         <div className="head-body">{children}</div>
-        {more && <button data-noorder data-plain className="head-more" aria-expanded={full} onClick={() => useDesk.setState({ full: !full })}>{full ? 'Put the full sheet away' : 'The full sheet'}<Icon name="right" size={16} className={full ? 'rotate-180' : ''} /></button>}
+        {more && <button data-noorder data-plain className="head-more" onClick={() => useDesk.setState({ full: true })}>The full sheet<Icon name="right" size={16} /></button>}
       </div>
     </section>
   );
@@ -235,7 +237,7 @@ export function Note({ n, i = 0 }: { n: Notice; i?: number }) {
     <motion.button layout data-noorder data-plain data-testid="notice" data-kind={n.kind} aria-label={`Open: ${n.headline}`} onClick={() => read(n)} className="paper note"
       initial={{ y: 60, rotate: 5, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ y: 70, rotate: -4, opacity: 0, transition: { duration: 0.18 } }} transition={{ ...M.spring.soft, delay: i * 0.06 }}>
       <span className="snap" style={{ background: dept.sheetA[night ? 1 : 0] }}><CharacterRenderer person={who} expression={tone.expression} bust className="absolute -bottom-1 left-0 w-full" /></span>
-      <span className="note-says"><b>{n.headline}</b><small>{who.name}<br />{who.role}</small></span>
+      <span className="note-says"><b>{saidBy(n.headline, who.role)}</b><small>{who.name}<br />{who.role}</small></span>
     </motion.button>
   );
 }
@@ -245,7 +247,7 @@ export function Pile({ list: all, most }: { list: readonly Notice[]; most: numbe
   return (
     <motion.section layout className="pile" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <h3><span>To read</span>{all.length > most && <button data-noorder data-plain data-testid="notice-all" onClick={() => setOpen(!open)}>{open ? 'Fewer' : `All ${all.length}`}</button>}</h3>
-      <div className={open ? 'hud-scroll pile-all' : ''}>{shown.map((n) => <button key={n.id} data-noorder data-plain data-testid="notice" data-kind={n.kind} title={n.headline} onClick={() => read(n)}><Painted name={NOTICE_FACE[n.kind].icon} size={20} /><span className={n.severity === 'CRITICAL' || n.severity === 'HIGH' ? 'font-semibold' : ''}>{n.headline}</span></button>)}</div>
+      <div className={open ? 'hud-scroll pile-all' : ''}>{shown.map((n) => <button key={n.id} data-noorder data-plain data-testid="notice" data-kind={n.kind} title={n.headline} onClick={() => read(n)}><Painted name={NOTICE_FACE[n.kind].icon} size={20} /><span className={n.severity === 'CRITICAL' || n.severity === 'HIGH' ? 'font-semibold' : ''}>{saidBy(n.headline, speakerOfEvent(n).role)}</span></button>)}</div>
     </motion.section>
   );
 }

@@ -5,16 +5,17 @@ import { mapControl } from '@/map/mapControl';
 import { capitalProvinceOf } from '@/sim/territory';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSimStore } from '@/store/simStore';
+import { useUIStore } from '@/store/uiStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
-export interface Photo { pid: number; /** A whole country, from high up, in place of the one spot. */ land?: string; /** What is written under it. */ name: string; under?: string }
+export interface Photo { pid: number; /** A whole country, from high up, in place of the one spot. */ land?: string; /** Taken from this high, in globe radii, for what lies around it. */ alt?: number; /** What is written under it. */ name: string; under?: string }
 /** Dots of a print: twice what it measures on the largest screens is not needed, the map is soft by nature. */
 export const PRINT = { w: 760, h: 507 };
 /** How high the camera stands for a photograph, in globe radii: close enough to see the streets and the works. */
 const ALT = 0.0135, KEEP = 24;
 
 export const usePhotos = create<{ got: Record<string, string> }>(() => ({ got: {} }));
-export const photoKey = (p: Photo) => `${p.land ?? p.pid}:${Math.floor(useSimStore.getState().gameHours / 168)}:${useSettingsStore.getState().light}`;
+export const photoKey = (p: Photo) => `${p.land ?? p.pid}:${p.alt ?? ''}:${Math.floor(useSimStore.getState().gameHours / 168)}:${useSettingsStore.getState().light}`;
 
 /** A place by its number, with the country it lies in. */
 export function photoOf(pid: number | null | undefined): Photo | null {
@@ -27,6 +28,8 @@ export function capitalPhoto(nation: string): Photo | null {
   return p && { ...p, under: name ? `The capital of ${name}` : p.under };
 }
 
+/** The same place from higher up, with what lies around it. */
+export const aroundPhoto = (p: Photo): Photo => ({ ...p, name: `Around ${p.name}`, under: undefined, alt: 0.042 });
 /** A country seen whole: where its people live, from as high as it takes. */
 export function landPhoto(nation: string): Photo | null {
   const pid = capitalProvinceOf(nation), name = useWorldStore.getState().nations.get(nation)?.name;
@@ -44,11 +47,13 @@ let turn = 0;
 export function takePhotos(list: readonly Photo[]): () => void {
   const mine = ++turn, want = list.filter((p) => !usePhotos.getState().got[photoKey(p)]); let over = false;
   const run = async () => {
-    const at = want.flatMap((p) => { const c = useWorldStore.getState().provinces.get(p.pid)?.centroid; return p.land ? [{ p, ...whole(p.land) }] : c ? [{ p, x: c[0], y: c[1], alt: ALT }] : []; });
+    const at = want.flatMap((p) => { const c = useWorldStore.getState().provinces.get(p.pid)?.centroid; return p.land ? [{ p, ...whole(p.land) }] : c ? [{ p, x: c[0], y: c[1], alt: p.alt ?? ALT }] : []; });
     if (!at.length || over || mine !== turn) return;
-    await mapControl.photograph(at, PRINT.w, PRINT.h, (i, url) => {
+    // a photograph shows the land as it is, whatever the map is coloured by just now
+    const ui = useUIStore.getState(), was = ui.activeOverlay; if (was !== 'sovereignty') ui.setOverlay('sovereignty');
+    try { await mapControl.photograph(at, PRINT.w, PRINT.h, (i, url) => {
       const all = Object.entries(usePhotos.getState().got).slice(-(KEEP - 1)); usePhotos.setState({ got: { ...Object.fromEntries(all), [photoKey(at[i].p)]: url } });
-    }, () => over || mine !== turn);
+    }, () => over || mine !== turn); } finally { if (was !== 'sovereignty' && useUIStore.getState().activeOverlay === 'sovereignty') useUIStore.getState().setOverlay(was); }
   };
   // the paper comes in first; the camera moves once nothing else does
   const wait = window.setTimeout(() => void run(), want.length ? 620 : 0);

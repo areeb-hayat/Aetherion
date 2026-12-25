@@ -30,7 +30,7 @@ export function PanelCard({ topic }: { topic: TopicId }) {
   const go = (x: PanelId) => openTopic(PANELS[x].topics[0]);
   return (
     <section data-card-title={p.title} aria-label={p.title} className="flex min-h-0 flex-col text-th-ink">
-      <header className="shrink-0 border-b-th border-th-line bg-th-header px-4 pb-3 pt-3">
+      <header className="shrink-0 sheet-top px-4 pb-1 pt-2">
         <div className="flex items-center gap-1">
           {viewPanels(p.view).map((x) => (
             <Tooltip key={x} tip={PANELS[x].title}>
@@ -43,10 +43,9 @@ export function PanelCard({ topic }: { topic: TopicId }) {
           <button data-noorder aria-label="Close" title="Close (Esc)" onClick={close} className="-mr-2 ml-auto grid h-8 w-8 place-items-center bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button>
         </div>
         {p.topics.length > 1 && (
-          <div role="tablist" className="mt-2 grid gap-1" style={{ gridTemplateColumns: `repeat(${p.topics.length > 6 || p.topics.length === 4 ? 4 : Math.min(3, p.topics.length)}, minmax(0, 1fr))` }}>
+          <div role="tablist" className="sheet-tabs">
             {p.topics.map((t) => (
-              <button key={t} role="tab" data-noorder data-topic={t} aria-selected={t === topic} title={hints.topics.get(t) ?? topicOf(t).says} onClick={() => openTopic(t)}
-                className={`h-8 whitespace-nowrap border-th border-th-line px-0 text-th-row font-semibold ${t === topic ? 'bg-th-ink text-th-panel' : `bg-th-panel hover:bg-th-header ${hints.topics.has(t) ? 'ring-2 ring-th-action' : ''}`}`}>{topicOf(t).tab ?? topicOf(t).title}</button>
+              <button key={t} role="tab" data-noorder data-topic={t} aria-selected={t === topic} title={hints.topics.get(t) ?? topicOf(t).says} onClick={() => openTopic(t)} data-plain>{t === topic && <motion.i layoutId="topic" aria-hidden transition={M.spring.snappy} />}{hints.topics.has(t) && <span aria-hidden className="mr-1 inline-block h-2 w-2 bg-th-action" />}{topicOf(t).tab ?? topicOf(t).title}</button>
             ))}
           </div>
         )}

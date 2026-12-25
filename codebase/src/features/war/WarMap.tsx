@@ -13,7 +13,7 @@ import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
 import { useLayers } from '@/features/map/layers';
 import { goNeed } from '@/features/map/Pulses';
 import { useStanding } from '@/features/units3d/standing';
-import { MarkerFace } from '@/features/living/page/Forces';
+import { block, MarkerFace } from '@/features/living/page/Forces';
 import { NEAR, useShown } from '@/features/living/shown';
 import { WAR } from '@/config/mapLook';
 import { font, z } from '@/config/tokens';
@@ -133,7 +133,7 @@ function Front({ m }: { m: StretchMark }) {
   const [w, h] = SIZE.stretch, a = Math.round(m.share * (w - 12)), says = `Front with ${nationName(m.them)}: ${m.ours} of our brigades, ${m.theirs ? `at least ${m.theirs}` : 'none'} of theirs in sight`;
   return (
     <Btn title={says} aria-label={says} data-testid="front-marker" onClick={() => { const c = useWorldStore.getState().provinces.get(m.pid)?.centroid; if (c) mapControl.focus(c[0], c[1]); }}>
-      <span className="absolute inset-0" style={{ background: WAR.ground, border: 'var(--th-outline)', boxShadow: 'var(--th-shadow-btn)' }} />
+      <span className="absolute inset-0" style={block(false, WAR.ground)} />
       <span className="absolute flex items-center gap-1" style={{ left: 5, right: 5, top: 3, height: 16, color: WAR.on, fontSize: 13, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
         <Flag iso2={flagOf(m.us)} className="h-3" /><span>{m.ours}</span><span className="flex-1" /><span>{m.theirs ? `${m.theirs}+` : '?'}</span><Flag iso2={flagOf(m.them)} className="h-3" />
       </span>

@@ -57,7 +57,7 @@ function useLaid(width: number): { key: string; row: ReactNode } | null {
   if (guide !== null) return { key: 'steps', row: <Welcome /> };
   if (sheet) return { key: `week${sheet.turn}`, row: <WeekSheet /> };
   // the questions that wait lie open to see, as many as there is room for; the rest in one pile
-  const all = waitingNotices(toasts), room = width - 470, asks = all.filter((n) => n.kind === 'answer'), up = asks.slice(0, Math.max(1, Math.min(3, Math.floor((room - 290) / 306)))), rest = all.filter((n) => !up.includes(n));
+  const all = waitingNotices(toasts), room = width - 470, asks = all.filter((n) => n.kind === 'answer'), up = room < 590 ? [] : asks.slice(0, Math.max(1, Math.min(3, Math.floor((room - 290) / 306)))), rest = all.filter((n) => !up.includes(n));
   return all.length ? { key: 'notes', row: <><AnimatePresence mode="popLayout">{up.map((n, i) => <Note key={n.id} n={n} i={i} />)}</AnimatePresence>{rest.length > 0 && <Pile list={rest} most={4} />}</> } : null;
 }
 
