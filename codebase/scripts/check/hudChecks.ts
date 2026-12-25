@@ -22,6 +22,7 @@ import { CAMPAIGN } from '@/store/campaignStores';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { turnWill } from '@/store/hudFacts';
 import { needs } from '@/store/needs';
+import { placesIn } from '@/store/pings';
 import { useNotificationStore } from '@/store/notificationStore';
 import { startResearch, techTree } from '@/store/research';
 import { find } from '@/store/search';
@@ -36,9 +37,11 @@ import { controllerOf, usableBases, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { Dock } from '@/features/hud/Dock';
 import { Welcome } from '@/features/menu/Welcome';
-import { Controls, OrderBar, OrderNotes } from '@/features/hud/Shell';
+import { OrderBar, OrderNotes } from '@/features/hud/Shell';
+import { Table } from '@/features/hud/Table';
+import { TurnCorner } from '@/features/hud/TurnCorner';
+import { useDesk } from '@/store/desk';
 import { TopBar } from '@/features/hud/TopBar';
-import { Notices } from '@/features/hud/Notices';
 import { ART } from '@/ui/icons/art';
 import { hintsNow, RINGS } from '@/store/hints';
 import { chancesFor, placesOf, sourcesOf, suppliesOf } from '@/store/sources';
@@ -71,7 +74,11 @@ const files = (dir: string, all = false): string[] => readdirSync(dir, { withFil
 export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   const ui = () => useUIStore.getState(), U = () => useUnitStore.getState(), W = () => useWorldStore.getState(), D = () => useDiplomacyStore.getState();
   const start = (n: string) => { freshCampaign(n); useUnitMarkerStore.getState().selectUnit(null); useUIStore.setState({ topic: null, thing: null, subject: null, selectedProvinceId: null, pick: null, confirm: null, lens: 'overview' }); useBuildAsk.setState({ pid: null, code: null, why: '' }); };
-  const card = () => html(Dock);
+  /** The sheet at the right, with the full sheet of what is picked asked for. */
+  const card = () => { useDesk.setState({ full: true }); const h = html(Dock); useDesk.setState({ full: false }); return h; };
+  /** What lies on the table: the small map, the views and, for what is picked, its row. */
+  const table = () => html(Table);
+  const bars = () => html(TopBar) + html(TurnCorner, { onMenu: () => {} }) + table();
   const readable = (h: string, what: string) => { const bad = words(h).find((x) => BAD.test(x.replace(/eSwatini/g, 'Swaziland'))); ok(!bad, `${what} reads as plain words${bad ? `: "${bad.slice(0, 160)}"` : ''}`); };
   const named = (h: string, what: string) => { const bad = [...h.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].find(([, a, b]) => !/(title|aria-label)="[^"]+"/.test(a) && !b.replace(/<[^>]*>/g, '').trim()); ok(!bad, `${what}: every button has a name${bad ? `: ${bad[0].slice(0, 200)}` : ''}`); };
   const ours = (me: string) => U().units.filter((u) => u.nation === me && u.strength > 0);
@@ -79,7 +86,6 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
 
   for (const me of ['IND', 'EST', 'USA'] as const) run(`hud: 1. every card of the four lenses opens for ${me}, in plain words, with every button named`, () => {
     start(me);
-    const bars = () => html(TopBar) + html(Controls, { onMenu: () => {} }) + html(Notices);
     for (const lens of LENS_ORDER) { useUIStore.setState({ topic: null }); ui().openView(lens); const h = card(); ok(viewPanels(lens).every((p) => h.includes(`data-panel="${p}"`)), `${lens}: the view lists all its panels`); readable(h + bars(), lens); named(h + bars(), lens); ui().openView(lens); ok(ui().topic === null, `${lens}: pressed again it puts the panel away`); }
     ok(PANEL_IDS.length === 12 && (Object.keys(TOPICS) as TopicId[]).every((t) => PANEL_IDS.filter((p) => PANELS[p].topics.includes(t)).length === 1), 'twelve panels, and every topic lies in exactly one');
     for (const p of PANEL_IDS) { openTopic(PANELS[p].topics[0]); const h = card(); ok(PANELS[p].topics.length === 1 || PANELS[p].topics.every((t) => h.includes(`data-topic="${t}"`)), `${p}: a tab for each of its parts`); }
@@ -90,10 +96,10 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test'); play(WEEK * 3);
     for (const id of Object.keys(TOPICS) as TopicId[]) { openTopic(id); readable(card(), id); }
     const sea = [...W().provinces.values()].find((p) => p.isSea && /Pakistan|India/.test(p.name))!.id;
-    for (const [what, pid] of [['our capital', capitalProvinceOf('IND')!], ['their border', border('IND', 'PAK')[0]], ['another country', capitalProvinceOf('CHN')!], ['the sea', sea]] as const) { showPlace(pid); const h = card(); ok(words(h).length > 8, `${what}: the card has something to say`); readable(h, what); named(h, what); }
-    for (const dom of ['land', 'air', 'naval'] as const) { const u = ours('IND').find((x) => domainOfType(x.type) === dom)!; showUnit(u.id); const h = card(); ok(h.includes(unitName(u).split(' ')[0]), `a ${dom} unit opens its own card`); readable(h, `a ${dom} unit`); named(h, `a ${dom} unit`); }
+    for (const [what, pid] of [['our capital', capitalProvinceOf('IND')!], ['their border', border('IND', 'PAK')[0]], ['another country', capitalProvinceOf('CHN')!], ['the sea', sea]] as const) { showPlace(pid); const h = card(); ok(words(h).length > 8, `${what}: the card has something to say`); readable(h, what); named(h, what); const t = table(); ok(heads(t) === heads(h), `${what}: the table and the full sheet are about the same thing: "${heads(t)}", "${heads(h)}"`); readable(t, `${what}, on the table`); named(t, `${what}, on the table`); }
+    for (const dom of ['land', 'air', 'naval'] as const) { const u = ours('IND').find((x) => domainOfType(x.type) === dom)!; showUnit(u.id); const h = card(); ok(h.includes(unitName(u).split(' ')[0]), `a ${dom} unit opens its own card`); readable(h, `a ${dom} unit`); named(h, `a ${dom} unit`); const t = table(); ok(t.includes(unitName(u).split(' ')[0]), `a ${dom} unit lies on the table`); readable(t, `a ${dom} unit, on the table`); named(t, `a ${dom} unit, on the table`); }
     useUIStore.setState({ topic: null, thing: null, selectedProvinceId: null }); useUnitMarkerStore.getState().setGroup(ours('IND').filter((x) => domainOfType(x.type) === 'land').slice(0, 3).map((x) => x.id));
-    readable(card(), 'a group'); useUnitMarkerStore.getState().setGroup([]);
+    readable(card(), 'a group'); readable(table(), 'a group, on the table'); named(table(), 'a group, on the table'); useUnitMarkerStore.getState().setGroup([]);
     for (const n of ['PAK', 'USA', 'CHN', 'NPL']) { showNation(n); const h = card(); ok(heads(h).length > 2, `${n} has a card`); readable(h, n); named(h, n); }
   });
 
@@ -253,8 +259,9 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     const weight = odd(/\bfont-(?:thin|light|normal|bold|extrabold|black|mono|serif)\b|\buppercase\b|\bitalic\b/g); ok(!weight.length, `weights and faces: ${weight.slice(0, 6).join('; ') || 'two weights, no capitals, no slant'}`);
     ok(new Set(Object.values(shape.text)).size === 5, 'five sizes of text');
     for (const [w, h] of [[1920, 1080], [2560, 1440]]) {
-      const taken = w * size.top + Math.min(w, 1130) * size.sub + 4 * size.round * size.round + (size.mini.w * size.mini.h) + size.mini.w * size.end + size.button * 4 * size.button + 6 * size.notice * size.notice;
+      const top = size.tape.w * size.tape.h + size.turn.w * size.turn.h, taken = top + size.barQuiet * size.bar;
       ok(1 - taken / (w * h) >= 0.85, `${w} x ${h}: the map keeps ${((1 - taken / (w * h)) * 100).toFixed(0)}% with no panel open`);
+      ok(1 - (top + w * size.bar) / (w * h) >= 0.7, `${w} x ${h}: with the table full from side to side it still keeps ${((1 - (top + w * size.bar) / (w * h)) * 100).toFixed(0)}%`);
     }
   });
 
@@ -318,6 +325,8 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(due === 0 ? /^Nothing/.test(turnWill('IND')) : turnWill('IND').startsWith(`${due} order`), `End turn: "${turnWill('IND')}"`);
     const idle = ours('IND').find((u) => !u.order)!; useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === idle.id ? { ...x, born: end - 170 } : x)) }));
     const n = needs(); ok(n.length > 0 && n.every((x) => x.why.length > 5 && !BAD.test(x.why) && W().provinces.has(x.pid)), `${n.length} places need us: ${n.slice(0, 3).map((x) => x.why).join('; ')}`);
-    readable(html(TopBar, { onMenu: () => {} }) + html(Notices), 'the bars');
+    readable(bars(), 'the bars');
+    const lands = [...W().nations.values()], wrong = lands.filter((l) => placesIn(`${l.name} asks for a base`).some((p) => W().provinces.get(p)!.name === l.name && W().provinces.get(p)!.nationId !== l.id));
+    ok(!wrong.length, `a country named in the news is the country, never a town of that name elsewhere${wrong.length ? `: not ${wrong.map((l) => l.name).join(', ')}` : ''}`);
   });
 }

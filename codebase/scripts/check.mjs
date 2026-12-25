@@ -11,15 +11,22 @@
  */
 import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
-import { join, resolve } from 'node:path';
-import { mkdirSync, rmSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 
 const root = resolve(import.meta.dirname, '..');
 const outdir = join(root, 'node_modules/.cache/aetherion');
 const outfile = join(outdir, `check-${process.pid}-${Date.now()}.mjs`);
 mkdirSync(outdir, { recursive: true });
 
+/** The names of the pictures in a folder, as vite would list them (features/living/Shot): the files that are really there. */
+const folders = { name: 'folders', setup: (b) => b.onLoad({ filter: /living[\\/]Shot\.tsx$/ }, ({ path }) => ({
+  loader: 'tsx', resolveDir: dirname(path),
+  contents: readFileSync(path, 'utf8').replace(/import\.meta\.glob\('\.\/pictures\/\*\.webp',[^)]*\)/, () => JSON.stringify(Object.fromEntries(readdirSync(join(dirname(path), 'pictures')).filter((x) => x.endsWith('.webp')).map((x) => [`./pictures/${x}`, `/pictures/${x}`])))),
+})) };
+
 await build({
+  plugins: [folders],
   entryPoints: [join(root, 'scripts/check/run.ts')],
   outfile,
   bundle: true,

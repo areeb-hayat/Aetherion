@@ -30,7 +30,7 @@ function AtTarget() {
     <div className="d-two"><B className="d-solid" disabled={!a} onClick={() => { h.order(); h.go('base'); h.say('The strike is ordered. It flies when you end the turn'); }}>Confirm</B><B className="d-open" onClick={() => h.go('base')}>Cancel</B></div></div></>;
 }
 function AtZone() {
-  const h = useHud(), g = GROUNDS[h.zone], best = g.works ? g.list.find((r) => r[1] === g.works) : null, gs = groups(g.list), [tab, setTab] = useState(''), now = gs.includes(tab) ? tab : 'Industry', m = h.at(...middleOf('hyderabad', h.zone)), right = m.x + 640 < h.W, p = { x: right ? m.x + 236 : m.x - 636, y: Math.max(140, Math.min(h.H - 520, m.y - 220)) };
+  const h = useHud(), g = GROUNDS[h.zone], best = g.works ? g.list.find((r) => r[1] === g.works) : null; const gs = groups(g.list), [tab, setTab] = useState(''), now = gs.includes(tab) ? tab : 'Industry', m = h.at(...middleOf('hyderabad', h.zone)), right = m.x + 640 < h.W, p = { x: right ? m.x + 236 : m.x - 636, y: Math.max(140, Math.min(h.H - 520, m.y - 220)) };
   const order = (r: (typeof g.list)[0]) => { h.build(r[1]); h.say(`${r[1]} ordered: ${r[3]}, ${r[4]} turns`); };
   return <><Lead from={{ x: right ? p.x : p.x + 400, y: p.y + 34 }} to={m} /><div className="d-at" style={{ left: p.x, top: p.y, width: 400 }}><h2>{g.place}, zone {g.n}<B onClick={() => h.go('main')} title="Close"><Icon name="close" size={18} /></B></h2><p>{g.ground}{g.dep ? `, ${g.dep.toLowerCase()} in the ground` : ''}</p>
     {best && <div className="d-wave"><b>{best[1]}</b><span>{best[6][0] ?? best[7]}</span><span>{best[3]}, {best[4]} turns</span><div className="d-two"><B className="d-solid" onClick={() => order(best)}>Build it</B></div></div>}</div>

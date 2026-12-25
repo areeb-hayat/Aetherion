@@ -8,8 +8,10 @@ function names(): Map<string, number | null> {
   const n = useWorldStore.getState().provinces.size;
   if (index && built === n) return index;
   index = new Map(); built = n;
+  // a country's name means the country: there is a town called China in Mexico
+  const lands = new Map([...useWorldStore.getState().nations.values()].map((x) => [x.name, x.id]));
   for (const p of useWorldStore.getState().provinces.values()) {
-    if (p.isSea || !p.name || p.name.length < 4) continue;
+    if (p.isSea || !p.name || p.name.length < 4 || (lands.has(p.name) && lands.get(p.name) !== p.nationId)) continue;
     index.set(p.name, index.has(p.name) ? null : p.id);
   }
   return index;

@@ -31,6 +31,7 @@ import { allSpent, strikersPicked } from '@/store/clickStrike';
 import { clearDesk, setJob, useDesk, type Job } from '@/store/desk';
 import { playerActor } from '@/store/diplomacyStore';
 import { useNotificationStore, type Notice } from '@/store/notificationStore';
+import { toastLine } from '@/store/pings';
 import { recruitOptions } from '@/store/recruit';
 import { provincesReached } from '@/store/shields';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -237,7 +238,7 @@ export function Note({ n, i = 0 }: { n: Notice; i?: number }) {
     <motion.button layout data-noorder data-plain data-testid="notice" data-kind={n.kind} aria-label={`Open: ${n.headline}`} onClick={() => read(n)} className="paper note"
       initial={{ y: 60, rotate: 5, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ y: 70, rotate: -4, opacity: 0, transition: { duration: 0.18 } }} transition={{ ...M.spring.soft, delay: i * 0.06 }}>
       <span className="snap" style={{ background: dept.sheetA[night ? 1 : 0] }}><CharacterRenderer person={who} expression={tone.expression} bust className="absolute -bottom-1 left-0 w-full" /></span>
-      <span className="note-says"><b>{saidBy(n.headline, who.role)}</b><small>{who.name}<br />{who.role}</small></span>
+      <span className="note-says"><b>{toastLine(saidBy(n.headline, who.role), 14)}</b><small>{who.name}<br />{who.role}</small></span>
     </motion.button>
   );
 }
@@ -246,7 +247,7 @@ export function Pile({ list: all, most }: { list: readonly Notice[]; most: numbe
   const [open, setOpen] = useState(false), shown = open ? all : all.slice(0, most);
   return (
     <motion.section layout className="pile" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <h3><span>To read</span>{all.length > most && <button data-noorder data-plain data-testid="notice-all" onClick={() => setOpen(!open)}>{open ? 'Fewer' : `All ${all.length}`}</button>}</h3>
+      <h3><span>{all.some((n) => n.kind === 'answer') ? 'Also waiting' : 'To read'}</span>{all.length > most && <button data-noorder data-plain data-testid="notice-all" onClick={() => setOpen(!open)}>{open ? 'Fewer' : `All ${all.length}`}</button>}</h3>
       <div className={open ? 'hud-scroll pile-all' : ''}>{shown.map((n) => <button key={n.id} data-noorder data-plain data-testid="notice" data-kind={n.kind} title={n.headline} onClick={() => read(n)}><Painted name={NOTICE_FACE[n.kind].icon} size={20} /><span className={n.severity === 'CRITICAL' || n.severity === 'HIGH' ? 'font-semibold' : ''}>{saidBy(n.headline, speakerOfEvent(n).role)}</span></button>)}</div>
     </motion.section>
   );

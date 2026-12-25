@@ -17,7 +17,7 @@ if (six) await press(six); else { await click(id('find-country'), 'search'); awa
 await until(id('country-card')); await click(by(pace), pace); await sleep(1200); await shot('card'); out.push(`the card: ${(await js(`${id('country-card')}.innerText`)).replace(/\n+/g, ' / ')}`);
 await click(id('begin'), 'Start'); out.push(`playable after Start: ${await until(`${id('end-turn')}&&window.__globe?.mode==='play'`)} ms`);
 await until(id('welcome')); await sleep(1500); await shot('1');
-out.push(`step 1: ${await js(`${id('welcome')}?.innerText.split('\\n')[0]`)}`); await click(`document.querySelector('header .hud-lit')`, 'the lit figure'); await sleep(1300); await shot('2');
+out.push(`step 1: ${await js(`${id('welcome')}?.innerText.split('\\n')[0]`)}`); await click(`document.querySelector('.tape .ringed')`, 'the lit figure'); await sleep(1300); await shot('2');
 out.push(`step 2: ${await js(`${id('welcome')}?.innerText.split('\\n')[0]`)}`);
 if ((await js(`${id('welcome')}?.dataset.step`)) === '1') { await click(`[...document.querySelectorAll('button.hud-lit')].find(b=>b.dataset.testid!=='end-turn')`, 'the lit ring'); await sleep(500); out.push(`asks: ${await js(`${id('confirm-bar')}?.innerText.replace(/\\n+/g,' / ')`)}`); await click(id('confirm-go'), 'Confirm'); await sleep(500); }
 await shot('3'); out.push(`step 3: ${await js(`${id('welcome')}?.innerText.split('\\n')[0]`)}, End turn lit: ${await js(`${id('end-turn')}.classList.contains('hud-lit')`)}`);

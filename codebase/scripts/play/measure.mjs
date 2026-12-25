@@ -35,11 +35,11 @@ async function look(turn) {
   while (Date.now() - t0 < 3000) { const k = (Date.now() - t0) / 500; await c('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + Math.sin(k) * w * 0.12, y: y + Math.sin(k * 0.7) * h * 0.12, button: 'left', buttons: 1 }); await sleep(6); }
   await c('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
   const g = JSON.parse(await js(`(()=>{window.__drag=false;const g=window.__gaps.slice(3).sort((a,b)=>a-b);return JSON.stringify([Math.round(1000/(g.reduce((a,b)=>a+b,0)/g.length)),Math.round(g[Math.floor(g.length*.99)]),Math.round(g[g.length-1])])})()`));
-  await js('window.__ev=[];1'); for (let i = 0; i < 4; i++) { const p = await at(`document.querySelectorAll('header button')[${2 + i}]`); if (p) await press(p); await sleep(450); } await key('Escape', 27); await sleep(300);
+  await js('window.__ev=[];1'); for (let i = 0; i < 4; i++) { const p = await at(`document.querySelectorAll('.tape button')[${2 + i}]`); if (p) await press(p); await sleep(450); } await key('Escape', 27); await sleep(300);
   const ev = JSON.parse(await js('JSON.stringify(window.__ev)')); await c('HeapProfiler.collectGarbage'); const m = (await c('Performance.getMetrics')).result.metrics, heap = m.find((v) => v.name === 'JSHeapUsedSize').value;
   out.looks.push({ turn, 'pictures/s': g[0], 'gap 99%': g[1], 'longest gap': g[2], 'click ms': ev.length ? Math.max(...ev) : '<16', 'memory MB': Math.round(heap / 1048576) }); await shot(`t${turn}`);
 }
-const turnNow = async () => Number((await js(`document.querySelector('header').innerText`)).match(/turn (\d+)/i)?.[1] ?? 0);
+const turnNow = async () => Number((await js(`document.querySelector('.turn').innerText`)).match(/turn (\d+)/i)?.[1] ?? 0);
 await look(await turnNow());
 for (let i = 0; i < turns; i++) {
   if (!(await clear())) { console.log('End turn cannot be reached in turn', await turnNow()); await shot('stuck'); break; }
