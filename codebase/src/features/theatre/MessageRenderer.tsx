@@ -68,7 +68,7 @@ function Slip({ actions, took, onPick }: { actions: MessageAction[]; took: strin
     <div className="slip-rows" data-testid="answers">
       <h3>Our answer</h3>
       {actions.map((a, i) => (
-        <button key={a.id} data-plain disabled={took !== null} title={took === null ? `Press ${i + 1}` : undefined} onClick={() => onPick(a)} className={took === null ? '' : took === a.id ? 'took' : 'gone'}>
+        <button key={a.id} data-plain data-order={a.label} disabled={took !== null} title={took === null ? `Press ${i + 1}` : undefined} onClick={() => onPick(a)} className={took === null ? '' : took === a.id ? 'took' : 'gone'}>
           <span className="slip-box">{took === a.id ? <svg viewBox="0 0 24 24" width="30" height="30" aria-hidden><path d="M4 13l5 6L21 3" className="slip-tick" /></svg> : i + 1}</span>
           <span className="min-w-0"><b>{a.label}</b>{a.hint && <span className="slip-says">{a.hint}</span>}
             {!!a.chips?.length && <span className="slip-chips">{a.chips.map((c) => <span key={c.text} className={TONE[c.tone]}>{c.text.replace(/^./, (x) => x.toUpperCase())}</span>)}</span>}</span>

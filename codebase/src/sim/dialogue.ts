@@ -219,7 +219,8 @@ export function treatyVerdict(
     accept,
     score,
     threshold,
-    reason: notes.length ? notes.join('; ') : accept ? 'the terms suit them' : 'they see nothing in it',
+    // a refusal says what stands in the way, never what speaks for signing
+    reason: accept ? (notes.length ? notes.join('; ') : 'the terms suit them') : fighting ? 'it is already at war, and a pact would be an invitation' : `they would have to like us ${Math.max(1, Math.ceil(threshold - score))} ${threshold - score > 1 ? 'points' : 'point'} more`,
   };
 }
 

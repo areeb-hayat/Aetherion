@@ -16,23 +16,23 @@ const FONT = `700 ${EM}px Inter, system-ui, sans-serif`;
 const vert = /* glsl */ `
   attribute vec2 aUv; attribute vec3 aMid; attribute float aSize;   // the middle of the name; letter height on the ground, globe radii
   uniform float uPx;                            // ground one css px covers at the middle of the screen
-  varying vec2 vUv; varying float vSeen;
+  varying vec2 vUv; varying float vSeen, vNear;
   void main() {
     float px = aSize / uPx;
     vSeen = smoothstep(${LOOK.names.least.toFixed(1)}, ${LOOK.names.full.toFixed(1)}, px) * (1.0 - smoothstep(${LOOK.names.leave.toFixed(1)}, ${LOOK.names.gone.toFixed(1)}, px));
     // once it is large enough it grows no more, and stays in the middle of its country
     vec3 at = normalize(mix(aMid, position, min(1.0, ${LOOK.names.most.toFixed(1)} / px))) * length(position);
     vUv = aUv;
-    if (dot(at, cameraPosition - at) < 0.0) vSeen = 0.0; // on the far side of the globe
+    vNear = dot(normalize(at), normalize(cameraPosition - at)); // letters fade as they turn over the edge of the globe; a name is hidden whole or not at all
     gl_Position = vSeen < 0.01 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(at, 1.0);
   }
 `;
 const frag = /* glsl */ `
   uniform sampler2D uText; uniform float uShow; uniform vec3 uInk, uEdge;
-  varying vec2 vUv; varying float vSeen;
+  varying vec2 vUv; varying float vSeen, vNear;
   void main() {
     float t = texture2D(uText, vUv).r, halo = max(texture2D(uText, vUv, 2.0).r, texture2D(uText, vUv, 3.0).r);
-    float a = max(t, min(1.0, halo * 1.6) * 0.8) * vSeen * uShow;
+    float a = max(t, min(1.0, halo * 1.6) * 0.8) * vSeen * uShow * smoothstep(0.02, 0.2, vNear);
     if (a < 0.01) discard;
     gl_FragColor = vec4(mix(uEdge, uInk, smoothstep(0.15, 0.75, t)), a);
   }

@@ -1,18 +1,19 @@
 /**
  * The war and what needs us, painted on the map (SPEC_SHIP 7). What is shown, where and how large is settled in store/warMap, so that
- * nothing lies on anything else; a marker moved off its spot keeps a thin line to it. Orders are arrows: as wide as the force is strong,
- * in the colour of the odds; a click on one picks those units, to send them elsewhere.
+ * nothing lies on anything else; a marker moved off its spot keeps a thin line to it. Under them lie the ways of all that is on the move,
+ * zone by zone (OrderWays).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
-import { arrows, markBoxes, warMap, SIZE, type Arrow, type BattleMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
+import { markBoxes, warMap, SIZE, type BattleMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
-import { arrowPath } from '@/lib/spread';
+import { drawWays, OrderWays, type DrawnWay } from './OrderWays';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
 import { useLayers } from '@/features/map/layers';
 import { goNeed } from '@/features/map/Pulses';
 import { useStanding } from '@/features/units3d/standing';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { block, MarkerFace } from '@/features/living/page/Forces';
 import { NEAR, useShown } from '@/features/living/shown';
 import { WAR } from '@/config/mapLook';
@@ -42,7 +43,7 @@ const cssMatrix = (m: string) => m.replace(/matrix\(([^)]*)\)/, (_, a: string) =
 
 export function WarMap({ signs }: { signs: boolean }) {
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [ways, setWays] = useState<{ list: (Arrow & { d: string })[]; anchors: Anchor[] }>({ list: [], anchors: [] });
+  const [ways, setWays] = useState<{ list: DrawnWay[]; anchors: Anchor[] }>({ list: [], anchors: [] });
   const player = useSessionStore((s) => s.playerNation), svg = useRef<SVGSVGElement>(null), pins = useRef<Anchor[]>([]);
   // a campaign saved before units existed raises its order of battle on load
   useEffect(() => { if (player) useUnitStore.getState().ensureOrbat(player); publishFronts(); }, [player]);
@@ -58,13 +59,8 @@ export function WarMap({ signs }: { signs: boolean }) {
       for (const m of list) if (mapControl.project(m.at[0], m.at[1], p)) markBoxes.push({ l: p.x + m.dx - m.w / 2, r: p.x + m.dx + m.w / 2, t: p.y + m.dy - m.h / 2, b: p.y + m.dy + m.h / 2 });
       st.setMarkers(got.markers);
       const says = JSON.stringify(list); if (says !== said) { said = says; setMarks(list); }
-      // the arrows are drawn for this view and slid with the ground till the next
-      const q = { x: 0, y: 0 }, drawn: (Arrow & { d: string })[] = [], pts: Place[] = [];
-      for (const a of alt < (useShown.getState().on ? NEAR : 0.055) ? [] : arrows(alt, h)) {
-        if (!mapControl.project(a.from[0], a.from[1], p) || !mapControl.project(a.to[0], a.to[1], q)) continue;
-        if ((p.x < -200 && q.x < -200) || (p.x > w + 200 && q.x > w + 200) || (p.y < -200 && q.y < -200) || (p.y > h + 200 && q.y > h + 200)) continue;
-        const d = arrowPath(p.x, p.y, q.x, q.y, a.width); if (d) { drawn.push({ ...a, d }); pts.push(a.from, a.to); }
-      }
+      // the ways are drawn for this view and slid with the ground till the next
+      const { list: drawn, places: pts } = drawWays(w, h);
       if (drawn.length) { const v = mapControl.view(); void v; for (const k of useWorldStore.getState().provinces.values()) { if (pts.length > 40) break; if (!k.isSea && mapControl.project(k.centroid[0], k.centroid[1], p) && p.x > 0 && p.x < w && p.y > 0 && p.y < h) pts.push(k.centroid as Place); } }
       setWays((o) => (drawn.length || o.list.length ? { list: drawn, anchors: anchorsOf(pts) } : o));
     };
@@ -78,10 +74,7 @@ export function WarMap({ signs }: { signs: boolean }) {
   return (
     <>
       <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" style={{ zIndex: z.mapTheatres - 1, transformOrigin: '0 0', willChange: 'transform' }} aria-hidden>
-        {ways.list.map((a) => (
-          <path key={a.key} d={a.d} data-testid="order-arrow" fill={a.odds ? WAR.odds[a.odds] : WAR.way[a.how]} fillOpacity={0.92} stroke={WAR.ink} strokeWidth={1.5} strokeLinejoin="round" strokeDasharray={a.odds === 'thin' || a.odds === 'hopeless' ? '5 3' : undefined}
-            style={{ pointerEvents: 'fill', cursor: 'pointer' }} onClick={() => { const m = useUnitMarkerStore.getState(); useUIStore.setState({ pick: null, selectedProvinceId: null }); if (a.ids.length > 1) m.setGroup(a.ids); else m.selectUnit(a.ids[0]); }}><title>{a.says}</title></path>
-        ))}
+        <OrderWays list={ways.list} />
       </svg>
       <MapSheet style={{ zIndex: z.mapTheatres, fontFamily: font.sans }} data-testid="war-map">
         {marks.map((m) => Math.hypot(m.dx, m.dy) > 12 && <Tie key={`t${m.key}`} m={m} />)}
@@ -112,13 +105,20 @@ const Btn = ({ children, ...rest }: { children: ReactNode } & React.ButtonHTMLAt
   <button data-mapmark="" data-plain="" className="map-mark pointer-events-auto absolute inset-0 block p-0 leading-none" {...rest}>{children}</button>
 );
 
+/** A click on a brigade of theirs means that brigade: what is picked to strike aims at the ground it stands on, not at the best target of the province. */
+function aimAt(m: UnitMark) {
+  const u = useUnitStore.getState().units.find((x) => x.id === m.ids[0]);
+  useZoneSelect.setState({ pid: m.pid, zone: u && u.order?.kind !== 'MOVE' ? u.zone ?? null : null });
+  useUIStore.getState().select(m.pid);
+}
+
 /** Brigades: the silhouette of what they are, their flag and their strength (features/living/page/Forces). */
 function Brigades({ m }: { m: UnitMark }) {
   const [w, h] = SIZE.units, own = m.side === 'own', n = m.ids.length, fill = Math.max(0.04, Math.min(1, m.strength / Math.max(1, n)));
   const says = `${own ? 'Ours' : nationName(m.nation)}: ${m.label}, ${Math.round(fill * 100)}% strength${m.short ? '. Short of supply' : ''}`;
   return (
     <Btn title={says} aria-label={says} data-unitcounter={own ? '' : undefined} data-picked={m.picked ? '1' : undefined} data-side={m.side}
-      onClick={(e) => (own ? clickUnit(m.ids, e.ctrlKey || e.metaKey || e.shiftKey) : useUIStore.getState().select(m.pid))} onDoubleClick={() => own && selectAllOfType(m.ids[0])}>
+      onClick={(e) => (own ? clickUnit(m.ids, e.ctrlKey || e.metaKey || e.shiftKey) : aimAt(m))} onDoubleClick={() => own && selectAllOfType(m.ids[0])}>
       <MarkerFace ids={m.ids} nation={m.nation} strength={fill} picked={m.picked} w={w} />
       <svg width={w} height={h} className="absolute inset-0 overflow-visible" aria-hidden>
         {/* supply is only shown when something is wrong: a red can with a broken line */}

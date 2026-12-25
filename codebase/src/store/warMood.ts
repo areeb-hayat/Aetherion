@@ -31,4 +31,4 @@ export function gloried(winner: string, loser: string, score: number): void { ad
 /** Our dead come home. */
 export function mourned(id: string, men: number): void { const people = populationNow(id); if (men > 0 && people > 0) add(id, -PRIDE.dead * (men / people) * 1e5); }
 /** The war is over, and one side won it. */
-export function peaceFelt(winner: string, loser: string): void { add(winner, PRIDE.peaceWon * foe(winner, loser)); add(loser, -PRIDE.peaceLost); }
+export function peaceFelt(winner: string, loser: string): void { add(winner, Math.max(PRIDE.peaceLeast, PRIDE.peaceWon * foe(winner, loser))); add(loser, -PRIDE.peaceLost); }

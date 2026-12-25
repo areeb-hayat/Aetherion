@@ -153,7 +153,7 @@ export function economyView(nation: string): EconomyView {
   for (const k of Object.keys(d.wars)) if (k.split('|').includes(nation)) wars++;
   const food = liveFoodShock(nation), goods = liveGoodsShock(nation), short = liveShortfall(nation);
   const drivers: string[] = [];
-  if (food > 0.05) drivers.push(`Food imports are short by ${pct(food)}: hunger risk.`);
+  if (food > 0.05) drivers.push(`Food imports are short by ${pct(food)}: bread gets dearer.`);
   if (goods > 0.05) drivers.push(`Goods imports are short by ${pct(goods)}: living standards slip.`);
   const p = T().picture, cut = seaCutOf(nation), open = p.open[nation] ?? 1;
   if (cut) drivers.push(`${nm(cut.by)} blockades us and stops ${pct(cut.share)} of our sea trade.`);

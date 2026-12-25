@@ -41,6 +41,8 @@ export const PRIDE = {
   dead: 0.35,
   /** A war won, and lost, at the table; times `foe`. */
   peaceWon: 10, peaceLost: 8,
+  /** The least a won war gives at the table, however small the beaten: it must carry what the good news from the front was worth until then, or signing a victory would cost support. */
+  peaceLeast: 7,
   /** Joy at its height, shame at its depth. */
   most: 20, least: -12,
   /** What is left of it a turn later; and in a war that has worn us out completely. */

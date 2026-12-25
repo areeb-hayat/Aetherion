@@ -607,7 +607,7 @@ function marchable(nation: string): (pid: number) => boolean {
 /** Why nothing more can go to a province. */
 const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
-const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
+export const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
 /** Guns that fired this turn are not packed up to march in it (store/zoneStrike). */
 const firedNow = (u: Unit): boolean => u.type === 'ARTILLERY' && u.struckAt !== undefined && Math.floor(u.struckAt / 168) === Math.floor(now() / 168);
 /** What the way costs in oil, as hours, for the choice of a way. */
@@ -683,7 +683,7 @@ export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
 export const onZone = (units: readonly Unit[], nation: string, zone: number, except?: string) =>
   units.filter((x) => x.id !== except && x.nation === nation && x.strength > 0 && x.zone === zone && x.order?.kind !== 'MOVE').length;
 
-function builtRoads(nation: string): ((pid: number) => number) | undefined {
+export function builtRoads(nation: string): ((pid: number) => number) | undefined {
   if (nation !== playerActor()) return undefined;
   const built = useEconomyStore.getState().built;
   return (pid) => built[pid]?.infrastructure ?? 0;
@@ -1042,7 +1042,11 @@ export const useUnitStore = create<UnitState>()(
         if (u.location !== dest && garrisonFull(u.nation, dest) && controllerOf(dest) !== u.nation) return { reason: 'No free berth: every place at that base is taken' };
         if (!access(dest)) return { reason: "We may not march there: only on our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
-        const route = findRoute(u.type, from, dest, access, builtRoads(u.nation), undefined, undefined, undefined, u.nation === playerActor(), u.model, dearFor(u));
+        const find = (may: (pid: number) => boolean) => findRoute(u.type, from, dest, may, builtRoads(u.nation), undefined, undefined, undefined, true, u.model, dearFor(u));
+        const straight = find(access);
+        // an attack over the border comes up on our own side of it, not through the enemy's land, unless that is far longer
+        const theirs = (pid: number) => mapEnemies(controllerOf(pid), u.nation), side = straight && theirs(dest) && straight.path.slice(1, -1).some(theirs) && !theirs(from) && neighbours(dest).some((n) => access(n) && !theirs(n) && !useWorldStore.getState().provinces.get(n)?.isSea) ? find((pid) => pid === dest || (access(pid) && !theirs(pid))) : null;
+        const route = side && side.hours <= straight!.hours * 2.5 ? side : straight;
         return route ? { route } : { reason: 'No way there by land' };
       },
 
@@ -1561,6 +1565,14 @@ useUnitStore.subscribe((s, p) => {
   const where = changedGround(s.units, p.units);
   if (where === 'all' || where.size) settleUnits(where);
 });
+
+// the army of a country is raised when somebody needs to see it: when we are at war with it, that is at once
+// (a moment later: this module and diplomacyStore need each other, as in economyStore)
+queueMicrotask(() => useDiplomacyStore.subscribe((s, p) => {
+  if (s.wars === p.wars) return;
+  const me = playerActor(), now = useSimStore.getState().gameHours; if (!me || !useUnitStore.getState().units.some((u) => u.nation === me)) return;
+  for (const k in s.wars) { const w = s.wars[k]; if (!p.wars[k] && w.since === now && (w.attacker === me || w.defender === me)) useUnitStore.getState().ensureOrbat(w.attacker === me ? w.defender : w.attacker); }
+}));
 
 /** A unit at a base of its own kind in the province it stands in (an army base for brigades, an air base for squadrons, a naval base for ships). */
 export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {

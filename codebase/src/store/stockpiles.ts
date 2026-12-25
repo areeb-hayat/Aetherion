@@ -380,6 +380,12 @@ export function stockView(nation: string): StockRow[] {
   });
 }
 
+/** The granaries are running down: only then can less food from abroad end in hunger. While they hold, it means dearer bread and no more. */
+export function hungerNear(nation: string): boolean {
+  const r = stockView(nation).find((x) => x.id === 'FOOD');
+  return !!r && (r.short || (r.turnsLeft !== null && r.turnsLeft < 26));
+}
+
 /* ---- orders ---------------------------------------------------------------------------------------------------------- */
 
 const tenth = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;

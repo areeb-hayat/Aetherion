@@ -22,6 +22,9 @@ const flagOf = (id: string) => useWorldStore.getState().nations.get(id)?.flag ??
 /* ---- the bar at the bottom: what the map is waiting for, what the order will do ---------------------------------------------------------------------- */
 
 /** The map waits for a place, or an order waits for the word: what will happen, when, at what odds. */
+/** The reasons of an order fill two columns: the first stands over both, the short ones come before the long ones, so nothing falls off the paper. */
+const packed = (all: string[]) => [...all.slice(0, 1), ...all.slice(1).sort((a, b) => a.length - b.length)];
+
 export function OrderBar() {
   const confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
   useEffect(() => { document.body.classList.toggle('picking', !!pick); return () => document.body.classList.remove('picking'); }, [pick]);
@@ -40,7 +43,7 @@ export function OrderBar() {
   if (confirm) return (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
       {confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
-      <div className="order-says"><h2>{confirm.title}</h2>{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
+      <div className="order-says"><h2>{confirm.title}</h2>{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
       <div className="order-do">
         <button data-noorder data-plain data-testid="confirm-go" className="gold" title="Enter" onClick={confirmNow}>Confirm</button>
         {confirm.also && <button data-noorder data-plain data-testid="confirm-also" className="plain" onClick={confirm.also.go}>{confirm.also.label}</button>}

@@ -1248,7 +1248,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
               `${nationName(them)} declines`,
               `They will not sign: ${v.reason}. The approach is remembered.`,
             );
-            return { ok: false, reason: 'They decline' };
+            return { ok: false, reason: `They decline: ${v.reason}` };
           }
         }
 

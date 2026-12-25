@@ -15,8 +15,16 @@ export const ACT_GROUPS: Record<ActGroup, { label: string; icon: PaintedName; sa
 };
 export const GROUP_ORDER: readonly ActGroup[] = ['friendly', 'pressure', 'force'];
 
-export interface CountryAct { def: ActionDef; ok: boolean; cost: number; prestige?: number; cooldownHours: number; reason?: string; note?: string }
-export const actsOn = (target: string): CountryAct[] => ACTIONS.map((def) => ({ def, ...useDiplomacyStore.getState().availability(def.id, target) }));
+export interface CountryAct { def: ActionDef; ok: boolean; cost: number; prestige?: number; cooldownHours: number; reason?: string; note?: string; /** A treaty needs their name under it too: whether they would put it there today, and why. */ signs?: { yes: boolean; why: string } }
+export function actsOn(target: string): CountryAct[] {
+  const me = playerActor(), them = effectiveForeignPolicyNation(target), view = diplomacyView();
+  return ACTIONS.map((def) => {
+    const a: CountryAct = { def, ...useDiplomacyStore.getState().availability(def.id, target) }, t = def.effect.addTreaty;
+    if (!me || !t || !a.ok) return a;
+    const v = treatyVerdict(me, them, t, view);
+    return { ...a, signs: { yes: v.accept, why: v.reason } };
+  });
+}
 
 /** How much an act is worth thinking of today, from how the two countries stand; 0 is not at all. Nothing under force is ever put forward. */
 function worth(id: string, c: { theirs: number; ours: number; near: boolean; war: boolean; signs: boolean }): number {
@@ -50,9 +58,9 @@ export const WORTH_SHOWN = 3;
 export function worthDoing(target: string, acts: readonly CountryAct[]): CountryAct[] {
   const me = playerActor();
   if (!me) return [];
-  const them = effectiveForeignPolicyNation(target), d = useDiplomacyStore.getState(), view = diplomacyView();
+  const them = effectiveForeignPolicyNation(target), d = useDiplomacyStore.getState();
   const base = { theirs: d.opinionOf(them, me), ours: d.opinionOf(me, them), near: borderingNations(me).has(them), war: !!d.wars[pairKey(me, them)] };
   return acts.filter((a) => a.ok && a.def.group !== 'force')
-    .map((a) => ({ a, w: worth(a.def.id, { ...base, signs: !!a.def.effect.addTreaty && treatyVerdict(me, them, a.def.effect.addTreaty, view).accept }) }))
+    .map((a) => ({ a, w: worth(a.def.id, { ...base, signs: !!a.signs?.yes }) }))
     .filter((x) => x.w > 0).sort((x, y) => y.w - x.w).slice(0, WORTH_SHOWN).map((x) => x.a);
 }

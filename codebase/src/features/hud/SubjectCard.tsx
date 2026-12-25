@@ -7,7 +7,7 @@ import { turnsText } from '@/lib/turnText';
 import { MAP_LIGHT } from '@/config/mapLook';
 import { askedOf } from '@/store/asked';
 import { useSettingsStore } from '@/store/settingsStore';
-import { isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
+import { isFull, isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
 import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
@@ -62,7 +62,7 @@ function Stock({ id }: { id: StockId }) {
   const abroad = r.bought + Math.max(0, r.dealt), top = Math.max(r.mined, abroad, home, forces, r.sold, 0.1), chances = chancesFor(id), sources = sourcesOf(id), supplies = suppliesOf(id);
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
-      <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
+      <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.005 * Math.max(r.used, 1) && isFull(r) ? ', and the store is full: what we make on top is lost' : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
       <Key id={id} />
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${amountNumber(id, r.mined)}`} tone="good" />
       <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${amountNumber(id, abroad)}`} tone="info" />

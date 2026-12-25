@@ -1,7 +1,7 @@
 /** Our units on the move: each drawn as its own vehicle, travelling its current
  *  leg by the clock along the road where there is one, down the river where the
- *  march goes by barge, across country otherwise. The route still ahead is a
- *  trail of paper stitches ending in a flag. */
+ *  march goes by barge, across country otherwise. The way ahead is
+ *  drawn with every other way on the map (features/war/OrderWays). */
 import { turnWord } from '@/lib/turnText';
 import { flushSync } from 'react-dom';
 import { onMapFrame } from '@/map/mapControl';
@@ -109,7 +109,8 @@ export function Travellers() {
   };
   const node = (pid: number) => { const c = provinces.get(pid)?.centroid; return c ? screen(c) : null; };
 
-  const items = moving.flatMap((u) => {
+  // the way ahead of each is drawn with the other ways (features/war/OrderWays); here only the machine on it
+  const items = (alive.on ? [] : moving).flatMap((u) => {
     const order = u.order!;
     if (order.kind !== 'MOVE' && order.kind !== 'SAIL') return [];
     const [a, b] = order.path;
@@ -138,10 +139,7 @@ export function Travellers() {
     path ??= [from, to];
     const at = along(path, t);
     if (at.x < -60 || at.y < -60 || at.x > window.innerWidth + 60 || at.y > window.innerHeight + 60) return [];
-    const rest = order.path.slice(2).map(node).filter((p): p is Pt => !!p);
-    const ahead = along(path, t);
-    const trail = [ahead, ...path.slice(1).filter((_, i) => (i + 1) / (path!.length - 1) > t), ...rest];
-    return [{ u, at, trail, end: rest[rest.length - 1] ?? to }];
+    return [{ u, at }];
   });
 
   // the same way it would march: along the road or river where there is one
@@ -181,17 +179,10 @@ export function Travellers() {
           </g>
         );
       })}
-      {items.map(({ u, at, trail, end }) => {
-        const d = trail.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
+      {items.map(({ u, at }) => {
         const on = u.id === selected;
         return (
           <g key={u.id}>
-            {/* the way ahead: one thin line, no crawling dashes, ending in a small head */}
-            <g fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={on ? 1 : 0.8}>
-              <path d={d} stroke="#231d18" strokeWidth={on ? 4 : 3} opacity={0.55} />
-              <path d={d} stroke={on ? '#f2b705' : '#f3ead2'} strokeWidth={on ? 2 : 1.4} />
-            </g>
-            <circle cx={end.x} cy={end.y} r={3.2} fill={on ? '#f2b705' : '#f3ead2'} stroke="#231d18" strokeWidth={1.2} />
             {!alive.on && <g
               className="map-mark pointer-events-auto cursor-pointer"
               onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}

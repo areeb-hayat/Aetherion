@@ -1,7 +1,7 @@
 /** The one panel (docs/SPEC_SHIP.md 5): it slides in from the right with whatever is asked for (a place, a unit, a battle, a country, a stock, one of the twelve
  *  panels) and goes with Esc or a click on the map. Nothing asked for, nothing there. */
 import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { mapControl } from '@/map/mapControl';
 import { PANELS, panelOf, topicOf, viewPanels, type PanelId, type TopicId } from '@/config/hud';
 import { motion as M } from '@/config/tokens';
@@ -56,8 +56,8 @@ export function PanelCard({ topic }: { topic: TopicId }) {
 }
 
 type What = { key: string; wide: 'card' | 'panel' | 'table'; card: JSX.Element } | null;
-/** Is anything open at the right? (The table keeps clear of it.) */
-export const useOpenCard = (): boolean => useWhat() !== null;
+/** How much of the screen the card at the right takes, 0 when nothing is open. (The table keeps clear of it.) */
+export function useOpenCard(): number { const what = useWhat(); return what ? { card: 372, panel: 452, table: window.innerWidth < 1280 ? 612 : 772 }[what.wide] : 0; }
 function useWhat(): What {
   const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId), subject = useUIStore((s) => s.subject);
   const full = useDesk((s) => s.full), base = useBasePanel((s) => s.pid), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
@@ -96,9 +96,10 @@ export function Dock() {
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {what && (
-        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: 60, opacity: 0, rotate: 0.8 }} animate={{ x: 0, opacity: 1, rotate: 0 }} exit={{ x: 60, opacity: 0, transition: { duration: M.duration.fast } }} transition={M.spring.soft}
+        <motion.aside key={what.key} data-hud data-testid="dock" aria-label="Panel" initial={{ x: 60, opacity: 0, rotate: 0.8 }} animate={{ x: 0, opacity: 1, rotate: 0 }} exit={{ x: 60, opacity: 0, pointerEvents: 'none', transition: { duration: M.duration.fast } }} transition={M.spring.soft}
           className={`paper dock pointer-events-auto flex max-h-full flex-col overflow-hidden ${WIDTH[what.wide]}`}>
-          <div data-testid="card" className="hud-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{what.card}</div>
+          {/* what moves inside a card must not hold the card back when it goes: a panel's tab mark did, and the panel stayed, unseen, over the next one and took its clicks */}
+          <PresenceContext.Provider value={null}><div data-testid="card" className="hud-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden">{what.card}</div></PresenceContext.Provider>
         </motion.aside>
       )}
     </AnimatePresence>

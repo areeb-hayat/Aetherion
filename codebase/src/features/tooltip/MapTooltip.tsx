@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { motion as M, size } from '@/config/tokens';
+import { OrderHint } from '@/features/map/OrderHint';
 import { Flag } from '@/ui/Flag';
 import { compact } from '@/lib/format';
 import { sortedDeposits, resourceColor } from '@/config/resources';
@@ -23,9 +24,8 @@ export function MapTooltip() {
   // the map keeps its last hover when the pointer moves onto a panel
   const overPanel = !!province && !!document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-hud]');
 
-  // it steps to the other side of the pointer rather than off the screen, or over the small map and End turn
-  const wide = 200, tall = 120, low = window.innerHeight - size.edge * 2 - size.mini.h - size.end, corner = window.innerWidth - size.edge * 2 - size.mini.w - size.button;
-  const right = pointer.x + 18 + wide > window.innerWidth || (pointer.y + 18 + tall > low && pointer.x + 18 + wide > corner && pointer.x < corner), up = pointer.y + 18 + tall > window.innerHeight;
+  // it steps to the other side of the pointer rather than off the screen or over the table
+  const wide = 200, tall = 150, right = pointer.x + 18 + wide > window.innerWidth, up = pointer.y + 18 + tall > window.innerHeight - size.bar;
   const people = province?.data.population ?? 0;
 
   return (
@@ -40,6 +40,7 @@ export function MapTooltip() {
           className="pointer-events-none fixed z-30"
         >
           <div>
+            <OrderHint pid={province.id} />
             <div className="min-w-[168px] border border-th-hair bg-th-panel px-3 py-2 shadow-th-card">
               <div className=" text-th-row font-medium leading-tight text-th-ink">
                 {province.name}

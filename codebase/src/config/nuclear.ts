@@ -57,7 +57,7 @@ export interface StageDef {
 export const STAGES: Record<NuclearStage, StageDef> = {
   1: {
     label: 'Enrichment',
-    about: 'Our nuclear power stations turn uranium into fuel that could become a weapon.',
+    about: 'Nuclear power stations turn uranium into fuel that could become a weapon.',
     years: 2,
     // GDD 17: "Low — SIGINT power draw anomaly".
     signatureDays: 270, // halved with the stage (2026-12-24)

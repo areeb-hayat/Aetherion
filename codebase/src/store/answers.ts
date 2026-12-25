@@ -77,11 +77,15 @@ function middle(p: Proposal): Omit<Way, 'id'> | null {
 
 const YES: Partial<Record<Proposal['kind'], (p: Proposal) => string>> = {
   TREATY: (p) => PACTS[p.treaty!].oblige,
-  GESTURE: (p) => (p.act === 'joint_exercise' ? `${effectWords('joint_exercise')}. One of our units trains for ${turnsText(2)}` : `${giftOf(p) > 0 ? `${money(giftOf(p))}. ` : ''}They like us and we like them a little more`),
+  GESTURE: (p) => (p.act === 'joint_exercise' ? `${effectWords('joint_exercise')}. One of our units trains for ${turnsText(2)}` : `${giftOf(p) > 0 ? `+${money(giftOf(p))}. ` : ''}They like us and we like them a little more`),
   DEMAND: () => `+${-ULTIMATUM.demand.regard} regard`,
   LEASE: (p) => `${money(p.lease!.rent)} a year for ${turnsText(p.lease!.turns)}`,
   ULTIMATUM: (p) => (p.ultimatum ? 'The threat is lifted. The world sees us yield' : p.headline),
   CALL: () => `We are in the war. +${VERBS.alliance.trust} trust`,
+  PEACE: () => 'The war ends on these terms, once both parliaments have voted',
+  MEDIATION: () => 'The guns stop while we talk',
+  CEASEFIRE: () => 'The guns stop where the armies stand',
+  COUNTER: () => 'We take what they offer, and the matter is closed',
 };
 const NO: Partial<Record<Proposal['kind'], (p: Proposal) => string>> = {
   TREATY: () => `${sign(DIALOGUE.treaty.refusalOpinion)} regard`,

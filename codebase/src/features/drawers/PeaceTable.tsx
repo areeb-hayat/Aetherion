@@ -39,6 +39,7 @@ export function PeaceTable({ pk, us }: { pk: string; us: string }) {
       <p><b>{hand.says}.</b> War score: ours {Math.round(hand.ours)}, theirs {Math.round(hand.theirs)}. Worn out: we {Math.round(hand.ourWear * 100)}%, they {Math.round(hand.theirWear * 100)}%.</p>
       {useStatecraft.getState().aims[pk]?.who === us && <p>We hold {Math.round(aimsHeld(pk, war.attacker === us ? 'attacker' : 'defender') * 100)}% of the land we demanded.</p>}
       <p className="mt-1 font-semibold">{name(foe)} gives</p>
+      {ours.length > 1 && <label className="mr-2 inline-flex items-center gap-1 font-semibold"><input type="checkbox" checked={ours.every((pid) => has({ kind: 'province', from: foe, pid }))} onChange={(e) => { const all = e.target.checked; setItems((l) => [...l.filter((x) => !(x.kind === 'province' && x.from === foe)), ...(all ? ours.map((pid): TermItem => ({ kind: 'province', from: foe, pid })) : [])]); }} />all {ours.length} provinces we hold</label>}
       {ours.map((pid) => <Tick key={pid} t={{ kind: 'province', from: foe, pid }} label={land(pid)} />)}
       {ours.length === 0 && <p className="text-th-muted">We hold none of its land.</p>}
       <Tick t={{ kind: 'reparations', from: foe, share: 0.5 }} label="half reparations" /><Tick t={{ kind: 'reparations', from: foe, share: 1 }} label="full reparations" />

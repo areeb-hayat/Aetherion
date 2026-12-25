@@ -587,3 +587,18 @@ Pictures: `docs/img/living-in-app/`. The owner said "Bring it in". Merged from `
   - The box beside the pointer kept the old place after zooming.
   - The finance minister said the treasury was bleeding while money grew: he now speaks of the debt.
 - **By design:** the first level of industry and small rail hubs have no drawing. A building that is destroyed is gone at once, and its ground shows again.
+
+## 2026-12-26: India played in the new interface, and marches drawn zone by zone
+Played by clicks as India for 54 turns: money, people, laws, talks, a war with Pakistan to a signed peace, a second one with Bangladesh, both ended by treaty. Pictures: `docs/img/marches/`.
+- **The big white arrows are gone.** Every unit on the move has a thin line through the zones it crosses: solid for this week, dashed for later, a small stitch in each zone, and a block at the end with the weeks to go. Gold for marches, blue for ships, pale for squadrons between bases, the colour of the odds for attacks. The marker walks on the line. Of an enemy we see only the direction, as far as the next province.
+- **An attack comes up on our own side** of the border and no longer cuts through enemy land (unless the way round is more than two and a half times as long).
+- **The enemy is on the map from the first day of a war** and after loading; it took a week before.
+- **Peace:** signing a won peace no longer costs support. A long list of provinces is told in one breath, and the peace table has one tick for all we hold.
+- **Stocks:** a full store says "full" instead of promising more. The hunger warning comes only when the granaries run down.
+- **Talks:** the card says beforehand who would sign and why; a refusal gives its reason.
+- **Pick a country:** the dark streaks behind the globe are gone (a country's name was torn over the edge).
+- **Letters:** Esc and a quick Enter no longer leave the next letter stuck half open over the table.
+- **Checked:** the money the header promises is what comes in, over fifteen weeks.
+- **Checks changed in what they measure:** the check on the arrow's outline is gone with the arrow. New ones for the ways, the flights, the side of the border, the first day of a war, and what the India play found. Two scripted plays were put right: the blockade sends twenty ships instead of six (six win once in twelve tries, twenty every time), and the missile play sends all three batteries at both places, not one at the second. Their limits are the same.
+- **Checks:** every ordinary check and 97 of 97 speed checks.
+- **Not fixed:** the close-up world takes about six seconds to prepare the first time; the friends' package is from 24 December.

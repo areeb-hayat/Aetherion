@@ -45,7 +45,7 @@ import { gameDate, money } from '@/lib/format';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import { deed } from '@/store/home';
 import { gainPrestige, losePrestige } from '@/store/prestige';
-import { spendBag } from '@/store/stockpiles';
+import { hungerNear, spendBag } from '@/store/stockpiles';
 import type { SlotId } from '@/config/people';
 
 const D = META.dilemmas;
@@ -113,7 +113,7 @@ export const TEMPLATES: Tpl[] = [
       { id: 'open', label: 'Keep the border open', says: 'The world sees us as humane. Camps strain the budget and local patience.', fx: (n) => ({ treasury: pct(n, 0.0003), unrest: 1, rep: 3 }) },
       { id: 'close', label: 'Close the border', says: 'Saves money and calms the locals; the world calls it cruel.', fx: () => ({ rep: -4 }) }] },
   { id: 'hunger', slot: 'finance', title: () => 'Bread is short', body: (n) => `Food imports are down ${Math.round(liveFoodShock(n) * 100)}%. The finance minister wants a plan.`,
-    when: (n) => (liveFoodShock(n) > 0.04 ? {} : null), default: 'ration', ai: (t) => (t > 0.5 ? 'ration' : 'subsidy'),
+    when: (n) => (liveFoodShock(n) > 0.04 && hungerNear(n) ? {} : null), default: 'ration', ai: (t) => (t > 0.5 ? 'ration' : 'subsidy'),
     options: [
       { id: 'subsidy', label: 'Subsidise imports', says: 'Keeps bellies full at a heavy price.', fx: (n) => ({ treasury: pct(n, 0.0012) }) },
       { id: 'ration', label: 'Ration food', says: 'Cheap, and angry queues build.', fx: () => ({ unrest: 2 }) }] },

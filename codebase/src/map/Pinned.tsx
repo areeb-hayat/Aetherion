@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type HTMLAttributes, type 
 import { pin, repin, sheet, unpin, type Pin } from './pins';
 
 /** The wheel over something that lies on the map is meant for the map. */
-const overMap = (e: WheelEvent) => { if (!(e.target as HTMLElement).closest('.hud-scroll')) document.querySelector('canvas[data-map]')?.dispatchEvent(new globalThis.WheelEvent('wheel', { deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, cancelable: true })); };
+export const overMap = (e: WheelEvent) => { if (!(e.target as HTMLElement).closest('.hud-scroll')) document.querySelector('canvas[data-map]')?.dispatchEvent(new globalThis.WheelEvent('wheel', { deltaY: e.deltaY, deltaMode: e.deltaMode, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, cancelable: true })); };
 
 /** The sheet that things on the map lie on: slid as one while the map moves. Its children are `Pinned`. */
 export function MapSheet({ children, className = '', style, ...rest }: { children?: ReactNode; className?: string; style?: CSSProperties } & HTMLAttributes<HTMLDivElement>) {

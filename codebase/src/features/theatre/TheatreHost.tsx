@@ -23,8 +23,8 @@ export function TheatreHost() {
   const close = () => { const m = usePaperStore.getState().message; usePaperStore.getState().close(); m?.read?.(); };
   const waiting = useNotificationStore((s) => s.toasts).filter((t) => t.kind === 'answer' && `event:${t.id}` !== message?.id).sort((a, b) => NOTICES[a.kind].order - NOTICES[b.kind].order);
   const box = useRef<HTMLDivElement>(null);
-  const up = message !== null, still = useReducedMotion(), from = useRef<string | null>(null), was = useRef(false);
-  if (up !== was.current) { was.current = up; if (up) from.current = still ? null : windowOf(); }
+  const up = message !== null, still = useReducedMotion(), from = useRef<string | null>(null), was = useRef(false), time = useRef(0);
+  if (up !== was.current) { was.current = up; if (up) { time.current++; from.current = still ? null : windowOf(); } }
   const shut = from.current ? { clipPath: from.current, opacity: 1 } : { opacity: 0 };
 
   useEffect(() => {
@@ -55,11 +55,11 @@ export function TheatreHost() {
     };
   }, [up]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const next = waiting.length ? { says: waiting[0].headline, go: () => usePaperStore.getState().open(eventMessage(waiting[0].items[0])) } : undefined;
+  const next = waiting.length ? { says: waiting[0].headline, go: () => { if (usePaperStore.getState().message) usePaperStore.getState().open(eventMessage(waiting[0].items[0])); } } : undefined;
   return (
     <AnimatePresence>
       {message && (
-        <motion.div key="paper" ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] overflow-hidden" initial={shut} animate={from.current ? { clipPath: WHOLE, opacity: 1 } : { opacity: 1 }} exit={{ ...shut, opacity: 0, transition: { duration: M.duration.base, ease: M.ease.out, opacity: { duration: M.duration.fast, delay: from.current ? 0.12 : 0 } } }} transition={{ duration: M.duration.slow, ease: M.ease.out }}>
+        <motion.div key={time.current /* one that is still closing is never opened again: it would stay half shut */} ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] overflow-hidden" initial={shut} animate={from.current ? { clipPath: WHOLE, opacity: 1 } : { opacity: 1 }} exit={{ ...shut, opacity: 0, transition: { duration: M.duration.base, ease: M.ease.out, opacity: { duration: M.duration.fast, delay: from.current ? 0.12 : 0 } } }} transition={{ duration: M.duration.slow, ease: M.ease.out }}>
           <MessageStage message={message} onClose={close} next={next} />
         </motion.div>
       )}

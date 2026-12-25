@@ -48,14 +48,16 @@ function useLaid(width: number): { key: string; row: ReactNode } | null {
   const sheet = useWeekCard((s) => s.sheet), running = useTurns((s) => s.running), toasts = useNotificationStore((s) => s.toasts), guide = useFirstSteps((s) => s.at);
   useUnitStore((s) => s.rev);
   if (ask || pick) return { key: ask ? 'ask' : 'pick', row: <OrderBar /> };
-  if (base.pid !== null) return { key: `base${base.pid}${base.kind}`, row: <BaseRow pid={base.pid} kind={base.kind} /> };
-  if (group.length > 1) return { key: 'group', row: <GroupRow ids={group} /> };
+  // beside a very wide card there is room for the notices only
+  const tight = width - 470 < 420;
+  if (!tight && base.pid !== null) return { key: `base${base.pid}${base.kind}`, row: <BaseRow pid={base.pid} kind={base.kind} /> };
+  if (!tight && group.length > 1) return { key: 'group', row: <GroupRow ids={group} /> };
   const u = unit ? useUnitStore.getState().units.find((x) => x.id === unit) : undefined;
-  if (u) return { key: `unit${u.id}`, row: <UnitRow u={u} /> };
-  if (sel !== null && useWorldStore.getState().provinces.has(sel)) return { key: `place${sel}`, row: <PlaceRow pid={sel} /> };
+  if (!tight && u) return { key: `unit${u.id}`, row: <UnitRow u={u} /> };
+  if (!tight && sel !== null && useWorldStore.getState().provinces.has(sel)) return { key: `place${sel}`, row: <PlaceRow pid={sel} /> };
   if (running) return null;
-  if (guide !== null) return { key: 'steps', row: <Welcome /> };
-  if (sheet) return { key: `week${sheet.turn}`, row: <WeekSheet /> };
+  if (!tight && guide !== null) return { key: 'steps', row: <Welcome /> };
+  if (!tight && sheet) return { key: `week${sheet.turn}`, row: <WeekSheet /> };
   // the questions that wait lie open to see, as many as there is room for; the rest in one pile
   const all = waitingNotices(toasts), room = width - 470, asks = all.filter((n) => n.kind === 'answer'), up = room < 590 ? [] : asks.slice(0, Math.max(1, Math.min(3, Math.floor((room - 290) / 306)))), rest = all.filter((n) => !up.includes(n));
   return all.length ? { key: 'notes', row: <><AnimatePresence mode="popLayout">{up.map((n, i) => <Note key={n.id} n={n} i={i} />)}</AnimatePresence>{rest.length > 0 && <Pile list={rest} most={4} />}</> } : null;
@@ -70,8 +72,8 @@ export function Table() {
   useEffect(() => { const on = () => setW(window.innerWidth); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   // the week is read once: whatever is opened next takes its place
   useEffect(() => { if (running || asked) closeWeek(); }, [running, asked]);
-  // a card at the right keeps its ground
-  const most = w - (card ? 452 : 0), laid = useLaid(most);
+  // a card at the right keeps its ground; an order that waits for our word may lie over it, or its buttons would not fit
+  const waits = useUIStore((s) => s.confirm !== null || s.pick !== null), most = w - (waits ? 0 : card), laid = useLaid(most);
   useLayoutEffect(() => {
     const el = box.current; if (!el) { setWide(0); return; }
     const see = new ResizeObserver(() => setWide(el.offsetWidth)); see.observe(el); setWide(el.offsetWidth); return () => see.disconnect();

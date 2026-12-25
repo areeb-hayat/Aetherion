@@ -26,6 +26,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
+import { isFull } from '@/store/barFacts';
 import { stockView, useStockpiles } from '@/store/stockpiles';
 import { useUIStore } from '@/store/uiStore';
 import { chancesFor, noChanceWhy } from '@/store/sources';
@@ -112,7 +113,7 @@ function Stocks({ me }: { me: string }) {
           <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${amountOf(r.id, r.mined)}, bought ${amountOf(r.id, r.bought)}, from deals ${amountOf(r.id, r.dealt)}, used ${amountOf(r.id, r.used)}, sold ${amountOf(r.id, r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
             className="flex min-h-11 w-full items-center gap-2 border-b border-th-hair text-left last:border-b-0 hover:bg-th-header">
             <Painted name={r.id} size={24} />
-            <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met` : r.turnsLeft === null ? 'Not running out' : `Runs out in ${turnsText(r.turnsLeft)}`}</span></span>
+            <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met` : r.turnsLeft === null ? (net > 0 && isFull(r) ? 'The store is full' : 'Not running out') : `Runs out in ${turnsText(r.turnsLeft)}`}</span></span>
             <span className="text-right leading-tight"><span className="block text-th-row font-semibold tabular-nums">{amountNumber(r.id, r.stock)} of {amountOf(r.id, r.cap)}</span><span className={`text-th-label tabular-nums ${net < 0 ? 'text-th-war' : net > 0 ? 'text-th-good' : 'text-th-muted'}`}>{net > 0 ? '+' : net < 0 ? '−' : ''}{amountNumber(r.id, Math.abs(net))} a turn</span></span>
           </button>
         );

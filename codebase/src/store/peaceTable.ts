@@ -15,7 +15,7 @@ import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { capitalProvinceOf } from '@/sim/territory';
 import { useSimStore } from '@/store/simStore';
 import { valueOf } from '@/store/landWar';
-import { aimsHeld, captivesOf, nm, news, onStatecraftTurn, resting, setRest, termWords, useStatecraft, warScore } from '@/store/statecraft';
+import { aimsHeld, captivesOf, nm, news, onStatecraftTurn, resting, setRest, termsText, useStatecraft, warScore } from '@/store/statecraft';
 import { turnWord } from '@/lib/turnText';
 
 const TURN_H = TURN_DAYS * 24;
@@ -100,8 +100,12 @@ export const canSettle = (pk: string, who = playerActor() ?? ''): boolean => { c
 export const settle = (pk: string): { ok: boolean; reason?: string } => canSettle(pk) ? propose(pk, aimItems(pk), true) : { ok: false, reason: 'We do not hold everything we demanded' };
 
 function offer(pk: string, from: string, to: string, items: TermItem[], binding: boolean, headline: string): void {
-  const text = items.length ? items.map((t) => termWords(t, t.from === from ? to : from)).join('. ') + '.' : 'The war stops where it stands and nobody gives anything up.';
-  useDialogueStore.getState().open(makeProposal({ kind: 'PEACE', from, to, war: pk, items, binding, at: now(), headline, detail: text, consequence: `Say no and the war goes on. They will not offer again for ${turnWord(TABLE.restTurns * TURN_DAYS)}.${binding ? '' : ' These terms bind nobody: either side could start again.'}` }));
+  const text = items.length ? termsText(items, (id) => (id === from ? to : from)) : 'The war stops where it stands and nobody gives anything up.';
+  // what is held but not signed over goes back, and the paper says so before we sign
+  const signed = new Set(items.map((t) => t.pid)), back = (owner: string, holder: string) => provincesOf(owner).filter((p) => controllerOf(p) === holder && !signed.has(p)).length;
+  const ours = binding ? back(from, to) : 0, theirsBack = binding ? back(to, from) : 0, n = (q: number) => (q === 1 ? 'The one other province' : `The other ${q} provinces`);
+  const goes = [ours ? `${n(ours)} of theirs that we hold ${ours === 1 ? 'goes' : 'go'} back to them.` : '', theirsBack ? `${n(theirsBack)} of ours that they hold ${theirsBack === 1 ? 'comes' : 'come'} back to us.` : ''].filter(Boolean).join(' ');
+  useDialogueStore.getState().open(makeProposal({ kind: 'PEACE', from, to, war: pk, items, binding, at: now(), headline, detail: [text, goes].filter(Boolean).join(' '), consequence: `Say no and the war goes on. They will not offer again for ${turnWord(TABLE.restTurns * TURN_DAYS)}.${binding ? '' : ' These terms bind nobody: either side could start again.'}` }));
 }
 /** What a losing country would put on the table: the ground already lost to us, dearest first, then money. */
 export function offerOf(pk: string, foe: string, us: string): TermItem[] {

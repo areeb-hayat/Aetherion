@@ -769,7 +769,9 @@ export function nextGoodsMoney(): number {
     const goods = STOCK_IDS.reduce((n, id) => n + (c.get.bag?.[id] ?? 0), 0), arrives = c.arrives ?? 1, due = (c.give.money ?? 0) * (goods > 0 ? arrives : 1);
     sum += (c.get.money ?? 0) - due;
   }
-  nextBuys().forEach((units, k) => { const price = st.price?.[k]; if (units > 1e-9 && price != null) sum -= units * price; });
+  // a seller asks more than the world price, and the way here costs too: what we paid for each last turn is the best guess at the next
+  const paid = (id: StockId): number | null => { let n = 0, sumPaid = 0; for (const b of st.report.bought) if (b.res === id && !b.byHand) { n += b.units; sumPaid += b.money; } return n > 1e-9 ? sumPaid / n : null; };
+  nextBuys().forEach((units, k) => { const price = st.price?.[k]; if (units > 1e-9 && price != null) sum -= units * (paid(STOCK_IDS[k]) ?? price); });
   return sum;
 }
 /** What the standing orders should bring in next turn, per stock. */

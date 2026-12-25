@@ -155,15 +155,17 @@
 
 /* an order that waits for the word */
 .order { display: flex; height: 163px; align-items: stretch; gap: 22px; padding: 14px 18px; }
-.order-says { width: 540px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; font-size: 14px; line-height: 1.35; }
+.order-says { width: clamp(400px, 100vw - 926px, 620px); display: flex; flex-direction: column; gap: 4px; overflow: hidden; font-size: 14px; line-height: 1.35; }
 .order-says h2 { font-size: 20px; font-weight: 600; line-height: 1.2; }
 .order-says p { color: var(--th-muted); }
-.order-says ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 18px; color: var(--th-muted); font-size: 14px; line-height: 1.25; }
-.order-says li:first-child { grid-column: 1 / 3; color: var(--th-ink); font-weight: 600; }
+.order-says ul { columns: 2; column-gap: 18px; flex: none; color: var(--th-muted); font-size: 13.5px; line-height: 1.2; }
+.order-says li { break-inside: avoid; padding-bottom: 2px; }
+.order-says li:first-child { column-span: all; color: var(--th-ink); font-weight: 600; }
 .order-shot { width: 150px; height: 135px; flex: none; }
 .order:has(.order-shot) { padding-left: 14px; gap: 18px; }
-.order-do { display: flex; flex-direction: column; justify-content: center; gap: 7px; width: 148px; }
+.order-do { display: flex; flex-direction: column; justify-content: center; gap: 7px; width: 190px; line-height: 1.15; }
 .order-pick { align-items: center; } .order-pick .order-says { width: 330px; } .order-pick .order-do { width: 100px; }
+.steps .order-says { width: min(540px, calc(100vw - 1110px)); min-width: 250px; }
 .steps .order-do { width: auto; justify-content: space-between; align-items: flex-end; }
 .gold, .plain { min-height: 38px; padding: 4px 14px; font-size: 14px; font-weight: 600; text-align: center; color: var(--th-ink); background: transparent; box-shadow: inset 0 0 0 1px var(--th-line); transition: background-color 140ms, filter 140ms, translate 90ms; }
 .gold { min-height: 48px; font-size: 18px; color: var(--th-on-action); background: linear-gradient(160deg, rgb(255 240 195 / 0.5), transparent 50%), var(--th-action); box-shadow: inset 0 0 0 2px rgb(from var(--th-brass-deep) r g b / 0.75), var(--th-shadow-btn); }
@@ -193,7 +195,7 @@
 .hang { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); width: 330px; max-height: 60vh; padding: 14px; text-align: left; }
 .hang button:hover { background: rgb(from var(--th-brass-deep) r g b / 0.16); }
 .turn-row { position: relative; } .turn-row .turn-find { flex: 1; min-width: 0; }
-@media (max-width: 1500px) { .head-wide { width: 330px; } .head-wide .head-shot { width: 104px; } .order-says { width: 400px; } .week { width: 520px; } }
+@media (max-width: 1500px) { .head-wide { width: 330px; } .head-wide .head-shot { width: 104px; } .week { width: 520px; } }
 /* what a part of a sheet says is laid down when it is opened */
 .laid { animation: laid 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes laid { from { opacity: 0; transform: translateY(10px); } }

@@ -10,12 +10,10 @@ import { UNIT_TYPES } from '@/config/units';
 import { LOD, DRAWINGS } from '@/config/mapArt';
 import { spread, type Rect, type Thing } from '@/lib/spread';
 import { neighbours } from '@/sim/graph';
-import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
-import { legHours } from '@/sim/movement';
-import { legHoursAtSea } from '@/sim/naval';
+import { cutAt, stage, wayOf, type Way } from '@/store/marchWays';
+import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { useAssaults, assaultPlan, oddsWords, worth, type Verdict } from '@/store/assault';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
-import { useEconomyStore } from '@/store/economyStore';
 import { battlePids, battleAt } from '@/store/landWar';
 import { needs, type Need } from '@/store/needs';
 import { baseZones } from '@/store/baseZones';
@@ -41,7 +39,6 @@ export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base'; says:
 /** A national project where it stands: growing stage by stage, then there for good. */
 export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; says: string }
 export type Mark = UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
-export interface Arrow { key: string; from: Place; to: Place; pid: number; ids: string[]; width: number; odds: Verdict | null; how: 'march' | 'attack' | 'sail' | 'fire'; says: string }
 
 /** Size on the screen, px. */
 export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], rebels: [28, 28] } as const;
@@ -53,18 +50,8 @@ const step = (v: number) => 1.5 ** Math.round(Math.log(v) / Math.log(1.5));
 const centre = (pid: number) => useWorldStore.getState().provinces.get(pid)?.centroid as Place | undefined;
 const nameOf = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
-/** Where a unit is now: on its place, or on the way between two. */
-const ways = new Map<string, Place>();
-export function whereIs(u: Unit): Place | undefined {
-  const o = u.order, a = centre(u.location);
-  if (!a || (o?.kind !== 'MOVE' && o?.kind !== 'SAIL') || o.path.length < 2) return a;
-  const b = centre(o.path[1]); if (!b) return a;
-  const built = useEconomyStore.getState().built, whole = o.kind === 'SAIL' ? legHoursAtSea(u, o.path[0], o.path[1]) : legHours(u.type, o.path[0], o.path[1], (p) => built[p]?.infrastructure ?? 0, u.model);
-  const t = Math.max(0, Math.min(1, 1 - (o.legEnd - useSimStore.getState().gameHours) / Math.max(1, whole))), key = `${o.path[0]}|${o.path[1]}|${Math.round(t * 40)}`;
-  if (Math.abs(b[0] - a[0]) > 3) return a; // across the edge of the flat map
-  let p = ways.get(key); if (!p) { if (ways.size > 4000) ways.clear(); ways.set(key, (p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])); }
-  return p;
-}
+/** Where a unit is now: on its place, or on its way through the zones. */
+export const whereIs = (u: Unit): Place | undefined => wayOf(u)?.pts[0] ?? centre(u.location);
 
 /* -- the front, in stretches ------------------------------------------------------------------ */
 interface Contact { at: Place; ours: number; theirs: number; us: string; them: string }
@@ -107,14 +94,14 @@ export function stretches(me: string, long: number): Stretch[] {
 interface Stack { key: string; side: 'own' | 'enemy'; nation: string; pid: number; zone?: number; at: Place; units: Unit[]; moving: boolean }
 /** Our units and the enemy's we see, by where they stand; those on the march by themselves. With `home` each stands on its own zone: close in, a zone is what is struck. */
 export function stacks(me: string, home?: (u: Unit) => number | undefined): Stack[] {
-  const out = new Map<string, Stack>(), foe = new Map<string, boolean>(), { provinces } = useWorldStore.getState();
+  const out = new Map<string, Stack>(), foe = new Map<string, boolean>();
   for (const u of useUnitStore.getState().units) {
     if (u.strength <= 0 || u.order?.kind === 'FORMING' || u.type.endsWith('SAT') || u.carrier) continue;
     if (u.nation !== me) {
       let v = foe.get(u.nation); if (v === undefined) foe.set(u.nation, (v = mapEnemies(u.nation, me)));
       if (!v || !weSee(u, me)) continue;
     }
-    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'), zone = moving ? undefined : home?.(u), on = zone === undefined ? undefined : zoneById(zone), at = (on?.c as Place | undefined) ?? (own ? whereIs(u) : (provinces.get(u.location)?.centroid as Place | undefined));
+    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'), zone = moving ? undefined : home?.(u), on = zone === undefined ? undefined : zoneById(zone), at = (on?.c as Place | undefined) ?? whereIs(u);
     if (!at) continue;
     const key = `${u.location}|${own ? 0 : u.nation}${on ? `|z${on.id}` : ''}${moving ? `|${(u.order as { path: number[] }).path[1]}|${at[0].toFixed(4)}` : ''}`, had = out.get(key);
     if (had) had.units.push(u); else out.set(key, { key, side: own ? 'own' : 'enemy', nation: u.nation, pid: u.location, zone: on?.id, at, units: [u], moving });
@@ -127,7 +114,7 @@ const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 /* -- the whole picture ------------------------------------------------------------------------- */
 export interface View { alt: number; w: number; h: number; project(x: number, y: number, out: { x: number; y: number }): boolean; panels: readonly Rect[]; /** The dots of the capitals: they stay in sight. */ capitals?: readonly Rect[]; /** Drawn on the ground already. */ standing: ReadonlySet<string>; units: boolean; picked: readonly string[]; /** The living map is on: bases show themselves, and markers stay until the machines stand there. */ living?: boolean; /** Height from which down brigades have no marker. */ close?: number }
 let had = new Map<string, [number, number]>();
-export const resetWarMap = () => { had = new Map(); touching = null; ways.clear(); };
+export const resetWarMap = () => { had = new Map(); touching = null; };
 // another campaign, or an earlier save of this one: the clock stands elsewhere than a turn could have put it
 useSimStore.subscribe((s, p) => { if (s.gameHours < p.gameHours || s.gameHours > p.gameHours + 24 * 14) resetWarMap(); });
 
@@ -225,35 +212,72 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
 }
 function group<T, K>(list: readonly T[], of: (t: T) => K): Map<K, T[]> { const m = new Map<K, T[]>(); for (const t of list) { const k = of(t), g = m.get(k); if (g) g.push(t); else m.set(k, [t]); } return m; }
 
-/* -- orders, as arrows ------------------------------------------------------------------------ */
+/* -- orders, as ways through the zones ---------------------------------------------------------- */
 const plans = new Map<string, { odds: Verdict | null; says: string }>();
 let planned: unknown = null;
-/** Every order of ours that goes somewhere: one arrow for all that go to the same place from about the same place. */
-export function arrows(alt: number, h: number): Arrow[] {
+const comings = new Map<string, Extract<Unit['order'], { kind: 'MOVE' }> | null>();
+/** The way a brigade will come up for an attack it has not set out for yet. */
+function comesUp(u: Unit, target: number, leaves: number, there: number): Way | null {
+  const k = `${u.id}|${target}`; let o = comings.get(k);
+  if (o === undefined) { const path = useUnitStore.getState().routeTo(u.id, target).route?.path; comings.set(k, (o = path && path.length > 1 ? { kind: 'MOVE', path, legEnd: leaves + (there - leaves) / (path.length - 1), arrive: there } : null)); }
+  return o && wayOf({ ...u, order: o });
+}
+const TURN_H = 168;
+/** How an order is drawn. `now`: what is passed before this turn ends; `later`: the rest. Each stretch of ground is drawn once, however many take it. */
+export interface OrderWay { key: string; pid: number; ids: string[]; own: boolean; how: 'march' | 'attack' | 'sail' | 'fly' | 'fire'; odds: Verdict | null; now: Place[][]; later: Place[][]; end: Place; /** The turns until the last of them is there; 0 when that is not ours to know. */ turns: number; says: string }
+/** The way of every unit on the move: ours to the end, those of an enemy we see as far as the next province. All that go to one place are one order. */
+export function orderWays(): OrderWay[] {
   const me = playerActor(); if (!me) return [];
-  const { units } = useUnitStore.getState(), now = useSimStore.getState().gameHours, cell = step(mapPerPx(alt, h)) * 110, out = new Map<string, Arrow & { units: Unit[]; days: number }>();
-  if (planned !== units) { planned = units; plans.clear(); }
-  const put = (u: Unit, pid: number, how: Arrow['how'], days: number) => {
-    const from = whereIs(u), to = centre(pid); if (!from || !to || Math.abs(from[0] - to[0]) > 3 || (from[0] === to[0] && from[1] === to[1])) return;
-    const k = `${how}${pid}|${Math.floor(from[0] / cell)}|${Math.floor(from[1] / cell)}`, a = out.get(k);
-    if (a) { a.units.push(u); a.ids.push(u.id); a.days = Math.max(a.days, days); } else out.set(k, { key: k, from, to, pid, ids: [u.id], width: 0, odds: null, how, says: '', units: [u], days });
+  const { units } = useUnitStore.getState(), hour = useSimStore.getState().gameHours, dusk = (Math.floor(hour / TURN_H + 1e-9) + 1) * TURN_H, out = new Map<string, OrderWay & { units: Unit[]; days: number }>(), byId = new Map<string, Unit>(), foe = new Map<string, boolean>();
+  if (planned !== units) { planned = units; plans.clear(); comings.clear(); }
+  const drawn = { now: new Set<string>(), later: new Set<string>() };
+  // a stretch another unit has drawn already is left out, and the line taken up again after it
+  const lay = (into: Place[][], done: Set<string>, pts: readonly Place[]) => {
+    let run: Place[] = [];
+    for (let i = 1; i < pts.length; i++) {
+      const p = pts[i - 1], q = pts[i], x = `${p[0].toFixed(5)},${p[1].toFixed(5)}`, y = `${q[0].toFixed(5)},${q[1].toFixed(5)}`, k = x < y ? `${x}|${y}` : `${y}|${x}`;
+      if (x === y) continue;
+      if (done.has(k) || Math.abs(p[0] - q[0]) > 3) { if (run.length > 1) into.push(run); run = []; continue; }
+      done.add(k); if (!run.length) run.push(p); run.push(q);
+    }
+    if (run.length > 1) into.push(run);
   };
-  const byId = new Map<string, Unit>();
+  const put = (u: Unit, pid: number, how: OrderWay['how'], days: number, way: Way | null, straight = false) => {
+    const from = way?.pts[0] ?? whereIs(u), to = centre(pid); if (!from || !to) return;
+    const own = u.nation === me, k = `${own ? '' : u.nation}${how}${pid}`; let a = out.get(k);
+    if (!a) out.set(k, (a = { key: k, pid, ids: [], own, how, odds: null, now: [], later: [], end: to, turns: 0, says: '', units: [], days: 0 }));
+    a.units.push(u); a.ids.push(u.id); a.days = Math.max(a.days, days);
+    const w = way ?? { pts: [from, to], at: [hour, hour + days * 24] }, [soon, rest] = straight ? [w.pts, []] : cutAt(w, dusk);
+    lay(a.now, drawn.now, soon); lay(a.later, drawn.later, rest);
+    a.end = w.pts[w.pts.length - 1];
+  };
+  const next = (u: Unit, pid: number): Way | null => { const pts = stage(false, u.location, pid, u.zone === undefined ? undefined : zoneById(u.zone)); return pts && { pts, at: pts.map(() => hour) }; };
   for (const u of units) {
-    if (u.nation !== me || u.strength <= 0) continue;
-    byId.set(u.id, u); const o = u.order; if (!o) continue;
-    if (o.kind === 'MOVE') { const pid = o.path[o.path.length - 1]; put(u, pid, mapEnemies(controllerOf(pid), me) ? 'attack' : 'march', (o.arrive - now) / 24); }
-    else if (o.kind === 'SAIL') put(u, o.path[o.path.length - 1], 'sail', (o.arrive - now) / 24);
-    else if (o.kind === 'LANDING') put(u, o.dest, mapEnemies(controllerOf(o.dest), me) ? 'attack' : 'sail', (o.until - now) / 24);
-    else if (o.kind === 'RAID') put(u, o.target, 'fire', (o.until - now) / 24);
-    else if (o.kind === 'FIRE' || (o.kind === 'MISSION' && o.mission === 'STRIKE')) put(u, o.target, 'fire', 0);
+    if (u.strength <= 0 || u.carrier) continue;
+    const o = u.order;
+    if (u.nation !== me) {
+      if (o?.kind !== 'MOVE' && o?.kind !== 'SAIL') continue;
+      let v = foe.get(u.nation); if (v === undefined) foe.set(u.nation, (v = mapEnemies(u.nation, me)));
+      if (!v || !weSee(u, me)) continue;
+      // where it is bound is its own secret: we see which way it goes, not how far
+      const way = wayOf(u); if (way) { const n = Math.max(1, way.at.findIndex((x) => x >= o.legEnd - 1e-6)); put(u, o.path[1], o.kind === 'SAIL' ? 'sail' : 'march', 0, { pts: way.pts.slice(0, n + 1), at: way.at.slice(0, n + 1).map(() => hour) }); }
+      continue;
+    }
+    byId.set(u.id, u); if (!o) continue;
+    if (o.kind === 'MOVE') { const pid = o.path[o.path.length - 1]; put(u, pid, mapEnemies(controllerOf(pid), me) ? 'attack' : 'march', (o.arrive - hour) / 24, wayOf(u)); }
+    else if (o.kind === 'SAIL') put(u, o.path[o.path.length - 1], 'sail', (o.arrive - hour) / 24, wayOf(u));
+    // a squadron or battery packs, then flies straight from base to base
+    else if (o.kind === 'TRANSFER') { const a = centre(u.location), b = centre(o.dest), there = o.until <= dusk ? hour : dusk + 1; if (a && b && u.location !== o.dest) put(u, o.dest, 'fly', (o.until - hour) / 24, { pts: [a, b], at: [there, there] }); }
+    else if (o.kind === 'LANDING') put(u, o.dest, mapEnemies(controllerOf(o.dest), me) ? 'attack' : 'sail', (o.until - hour) / 24, null);
+    else if (o.kind === 'RAID') put(u, o.target, 'fire', (o.until - hour) / 24, null, true);
+    else if (o.kind === 'FIRE' || (o.kind === 'MISSION' && o.mission === 'STRIKE')) put(u, o.target, 'fire', 0, null, true);
   }
-  for (const g of useAssaults.getState().list) for (const w of g.units) { const u = byId.get(w.id); if (u && !u.order && !g.sent.includes(u.id)) put(u, g.target, 'attack', (g.arriveAt - now) / 24); }
-  return [...out.values()].map((a) => {
-    const power = a.units.reduce((t, u) => t + (domainOfType(u.type) === 'land' && isActive(u) ? worth(u, 'attack') : u.strength), 0), who = a.units.length === 1 ? unitName(a.units[0]) : count(a.units.length, 'unit'), when = a.days > 0 ? `, ${turnWord(a.days)}` : '';
+  for (const g of useAssaults.getState().list) for (const w of g.units) { const u = byId.get(w.id); if (u && !u.order && !g.sent.includes(u.id)) put(u, g.target, 'attack', (g.arriveAt - hour) / 24, neighbours(u.location).includes(g.target) ? next(u, g.target) : comesUp(u, g.target, w.departAt, g.arriveAt)); }
+  return [...out.values()].map(({ units: list, days, ...a }) => {
+    const who = `${a.own ? '' : `${useWorldStore.getState().nations.get(list[0].nation)?.name}: `}${list.length === 1 ? unitName(list[0]) : count(list.length, 'unit')}`, when = days > 0 ? `, ${turnWord(days)}` : '';
     const key = `${a.key}|${a.ids.length}`; let p = plans.get(key);
-    if (!p) { const q = a.how === 'attack' ? assaultPlan(a.ids, a.pid, 'air') : null; plans.set(key, (p = { odds: q?.ok ? q.verdict : null, says: q?.ok ? oddsWords(q) : '' })); }
-    const one = a.units.length === 1, verb = a.how === 'attack' ? 'attack' : a.how === 'sail' ? 'sail' : a.how === 'fire' ? 'strike' : 'march';
-    return { key: a.key, from: a.from, to: a.to, pid: a.pid, ids: a.ids, how: a.how, width: Math.max(6, Math.min(20, 6 + Math.sqrt(Math.max(0, power)) * 3.2)), odds: p.odds, says: `${who} ${one ? verb.replace(/ch$/, 'che').replace(/$/, 's') : verb} ${a.how === 'march' || a.how === 'sail' ? 'to ' : ''}${nameOf(a.pid)}${when}${p.says ? `. ${p.says}` : ''}. Click to change it` };
+    if (!p) { const q = a.own && a.how === 'attack' ? assaultPlan(a.ids, a.pid, 'air') : null; plans.set(key, (p = { odds: q?.ok ? q.verdict : null, says: q?.ok ? oddsWords(q) : '' })); }
+    const one = list.length === 1, verb = a.how === 'attack' ? 'attack' : a.how === 'sail' ? 'sail' : a.how === 'fire' ? 'strike' : a.how === 'fly' ? 'move' : 'march';
+    return { ...a, odds: p.odds, turns: a.own && a.how !== 'fire' ? Math.max(1, Math.ceil(days / 7 - 1e-6)) : 0, says: `${who} ${one ? verb.replace(/ch$/, 'che').replace(/$/, 's') : verb} ${a.how === 'attack' || a.how === 'fire' ? '' : 'to '}${nameOf(a.pid)}${when}${p.says ? `. ${p.says}` : ''}${a.own ? '. Click to change it' : ''}` };
   });
 }

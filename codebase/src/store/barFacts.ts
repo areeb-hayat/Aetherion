@@ -71,14 +71,18 @@ export const STOCK_GROUPS: readonly { id: 'natural' | 'made'; label: string; say
 ];
 export const isNatural = (id: StockId): boolean => STOCK_GROUPS[0].list.includes(id);
 export const netOf = (r: StockRow): number => r.made - r.used - r.sold;
+/** No room left for what a turn brings. */
+export const isFull = (r: StockRow): boolean => r.cap > 0 && r.stock >= r.cap * 0.999;
 export interface BarStock { id: StockId; text: string; change: string; tone: 1 | 0 | -1; /** Under four turns left, or already short. */ bad: boolean; /** How much of the last four turns is left, for the ring. */ left: number; says: string }
 export function barStocks(me: string): BarStock[][] {
   const rows = new Map(stockView(me).map((r) => [r.id, r]));
   return STOCK_GROUPS.map((g) => g.list.map((id) => {
     const r = rows.get(id)!, net = netOf(r), still = Math.abs(net) < 0.005 * Math.max(r.used, 1), bad = r.short || (r.turnsLeft !== null && r.turnsLeft < 4);
+    // a store that is full takes no more: what is made on top of it is lost, and the bar must not promise it
+    const full = net > 0 && !still && isFull(r);
     return {
-      id, text: amountNumber(id, r.stock), change: still ? '0' : signed(net, (v) => amountNumber(id, v)), tone: still ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
-      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${turnsText(Math.min(99, r.turnsLeft))}${r.turnsLeft > 99 ? ' and more' : ''}.` : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
+      id, text: amountNumber(id, r.stock), change: still ? '0' : full ? 'full' : signed(net, (v) => amountNumber(id, v)), tone: still || full ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
+      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${turnsText(Math.min(99, r.turnsLeft))}${r.turnsLeft > 99 ? ' and more' : ''}.` : full ? 'The store is full: what we make on top of it is lost. Sell some, or build more room.' : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
     };
   }));
 }

@@ -29,14 +29,3 @@ export function spread(things: readonly Thing[], blocked: readonly Rect[] = [], 
   }
   return { spots, joined };
 }
-
-/** The outline of an order's arrow: thin where it starts, `w` wide at the neck, bent a little so that two ways do not lie on each other. */
-export function arrowPath(ax: number, ay: number, bx: number, by: number, w: number): string {
-  const len = Math.hypot(bx - ax, by - ay); if (len < 18) return '';
-  const nx = -(by - ay) / len, ny = (bx - ax) / len, bend = Math.min(46, len * 0.14), cx = (ax + bx) / 2 + nx * bend, cy = (ay + by) / 2 + ny * bend;
-  const head = Math.min(len * 0.45, w * 1.9), stop = 1 - head / len, N = 14, left: string[] = [], right: string[] = [];
-  const at = (t: number) => { const u = 1 - t, x = u * u * ax + 2 * u * t * cx + t * t * bx, y = u * u * ay + 2 * u * t * cy + t * t * by; let tx = 2 * u * (cx - ax) + 2 * t * (bx - cx), ty = 2 * u * (cy - ay) + 2 * t * (by - cy); const l = Math.hypot(tx, ty) || 1; tx /= l; ty /= l; return { x, y, nx: -ty, ny: tx }; };
-  for (let i = 0; i <= N; i++) { const t = (i / N) * stop, p = at(t), h = (w * (0.35 + 0.65 * (i / N))) / 2; left.push(`${(p.x + p.nx * h).toFixed(1)} ${(p.y + p.ny * h).toFixed(1)}`); right.unshift(`${(p.x - p.nx * h).toFixed(1)} ${(p.y - p.ny * h).toFixed(1)}`); }
-  const n = at(stop), o = `${(n.x + n.nx * w).toFixed(1)} ${(n.y + n.ny * w).toFixed(1)}`, i2 = `${(n.x - n.nx * w).toFixed(1)} ${(n.y - n.ny * w).toFixed(1)}`;
-  return `M${left.join('L')}L${o}L${bx.toFixed(1)} ${by.toFixed(1)}L${i2}L${right.join('L')}Z`;
-}

@@ -93,10 +93,10 @@ function Tiles({ list, go }: { list: readonly CountryAct[]; go: (a: CountryAct) 
   return (
     <div className="grid grid-cols-3 gap-2">
       {list.map((a) => (
-        <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-24 flex-col items-center gap-1 bg-th-header px-1 py-2 text-center leading-tight transition duration-th hover:brightness-95">
+        <button key={a.def.id} data-act={a.def.id} title={[a.def.blurb, a.note, a.signs && (a.signs.yes ? `They would sign: ${a.signs.why}.` : `They would refuse: ${a.signs.why}. Asking all the same costs regard.`)].filter(Boolean).join(' ')} onClick={() => go(a)} className="flex min-h-24 flex-col items-center gap-1 bg-th-header px-1 py-2 text-center leading-tight transition duration-th hover:brightness-95">
           <Painted name={a.def.icon} size={32} />
           <b className="text-th-label">{a.def.label}</b>
-          <span className="mt-auto text-th-label text-th-muted">{price(a)}</span>
+          {a.signs ? <span className={`mt-auto text-th-label ${a.signs.yes ? 'text-th-good' : 'text-th-war'}`}>{a.signs.yes ? 'They would sign' : 'They would refuse'}</span> : <span className="mt-auto text-th-label text-th-muted">{price(a)}</span>}
         </button>
       ))}
     </div>

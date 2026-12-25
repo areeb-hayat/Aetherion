@@ -9,6 +9,7 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
+import { hungerNear } from '@/store/stockpiles';
 import { useSecurity, securityView } from '@/store/security';
 import { holderOf } from '@/store/peopleStore';
 import { useCovertStore } from '@/store/covertStore';
@@ -63,7 +64,8 @@ export function warnings(): Warning[] {
   }
   // shortages
   const food = liveFoodShock(me);
-  if (food > 0.04) push('shortage', 'finance', `Food imports are short by ${Math.round(food * 100)}%: hunger may follow.`, 0.85, true, ['Seek other suppliers', 'Lift tariffs on food', 'Release stocks']);
+  const hungry = food > 0 && hungerNear(me);
+  if (food > (hungry ? 0.04 : 0.1)) push('shortage', 'finance', `Food imports are short by ${Math.round(food * 100)}%: ${hungry ? 'hunger may follow' : 'bread gets dearer, but our own stores hold'}.`, 0.85, true, ['Seek other suppliers', 'Lift tariffs on food', 'Release stocks']);
   // terror and unrest
   const sv = securityView(me);
   if (sv.threat > 25) push('terror', 'intel', `The terror threat is rising (${Math.round(sv.threat)}/100).`, Math.min(1, 0.3 + sv.detection), true, ['Raise counter-terror', 'Crack down on a group', 'Tighten laws, at a price to freedom']);

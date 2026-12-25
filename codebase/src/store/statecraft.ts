@@ -758,6 +758,20 @@ export const termWords = (t: TermItem, to: string): string => {
     case 'recognise': return `${who} accept${s} the new border for good`;
   }
 };
+/** Whole terms in one breath: the places one side gives up are counted and named together, "Pakistan gives up 14 provinces: Astore, Badin and 12 more", not one sentence for each. */
+export function termsText(items: readonly TermItem[], other: (id: string) => string): string {
+  const NAMED = 6, said = new Set<string>(), out: string[] = [];
+  for (const t of items) {
+    const same = t.kind === 'province' || t.kind === 'demilitarise' ? items.filter((x) => x.kind === t.kind && x.from === t.from) : [t], k = `${t.kind}${t.from}`;
+    if (same.length === 1) { out.push(termWords(t, other(t.from))); continue; }
+    if (said.has(k)) continue;
+    said.add(k);
+    const mine = t.from === me(), who = mine ? 'We' : nm(t.from), s = mine ? '' : 's', names = same.map((x) => landName(x.pid!)), more = names.length - NAMED;
+    const list = more > 0 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    out.push(`${who} ${t.kind === 'province' ? `give${s} up` : `keep${s} troops out of`} ${same.length} provinces: ${list}`);
+  }
+  return out.map((x) => `${x}.`).join(' ');
+}
 function signed(pk: string, attacker: string, defender: string, items: readonly TermItem[], binding: boolean, h: number): void {
   const other = (id: string) => (id === attacker ? defender : attacker), us = me();
   for (const giver of [attacker, defender]) {
@@ -774,7 +788,7 @@ function signed(pk: string, attacker: string, defender: string, items: readonly 
   if (us !== attacker && us !== defender) return;
   const foe = other(us), got = items.filter((t) => t.from === foe && t.kind !== 'prisoners' && t.kind !== 'recognise').length, gave = items.filter((t) => t.from === us && t.kind !== 'prisoners' && t.kind !== 'recognise').length;
   if (got > gave) gainPrestige(PRESTIGE.gain.warWon, `won the war with ${nm(foe)} at the table`); else if (gave > got) losePrestige(PRESTIGE.loss.warLost, `gave ground in the peace with ${nm(foe)}`);
-  news('CRITICAL', `Peace with ${nm(foe)}`, `${items.length ? items.map((t) => termWords(t, other(t.from))).join('. ') + '.' : 'Nobody gives anything up.'} ${binding ? 'The treaty binds both sides.' : 'It binds nobody: either side could start again, and would pay for it in the eyes of the world.'}`);
+  news('CRITICAL', `Peace with ${nm(foe)}`, `${items.length ? termsText(items, other) : 'Nobody gives anything up.'} ${binding ? 'The treaty binds both sides.' : 'It binds nobody: either side could start again, and would pay for it in the eyes of the world.'}`);
 }
 
 /* ---- the turn -------------------------------------------------------------------------------------------------------------------------------------------- */

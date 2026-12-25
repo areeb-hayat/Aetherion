@@ -25,7 +25,9 @@ export function photoOf(pid: number | null | undefined): Photo | null {
 /** The capital of a country, said as such. */
 export function capitalPhoto(nation: string): Photo | null {
   const p = photoOf(capitalProvinceOf(nation)), name = useWorldStore.getState().nations.get(nation)?.name;
-  return p && { ...p, under: name ? `The capital of ${name}` : p.under };
+  // the city's own name, not that of the district it lies in: Naypyidaw, not Oke Ta Ra
+  const city = p && useWorldStore.getState().cities.find((c) => c.cap && c.province === p.pid)?.name;
+  return p && { ...p, name: city ?? p.name, under: name ? `The capital of ${name}` : p.under };
 }
 
 /** The same place from higher up, with what lies around it. */

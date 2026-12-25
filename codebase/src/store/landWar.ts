@@ -173,7 +173,69 @@ const geointCache = new Map<string, { month: number; treaties: unknown; severed:
 /** What each side saw at the last pass: observer -> enemy unit ids. */
 let seen = new Map<string, Set<string>>();
 /** Has `observer` seen enemy unit `id`? Before any pass: no. */
-export const seenBy = (observer: string): ReadonlySet<string> | undefined => seen.get(observer);
+export function seenBy(observer: string): ReadonlySet<string> | undefined {
+  // The look round is taken once a day. We, who sit at the map between two days, also see what we face the moment a war begins and when a saved game is opened:
+  // a plan made then would else count nobody in our way. The same state always gives the same view.
+  if (observer !== playerActor()) return seen.get(observer);
+  const wars = mapWars(), sig = foesSig(wars, observer);
+  if (!sig || sig === lookedAt.get(observer)) return seen.get(observer);
+  const { units } = useUnitStore.getState(), { gameHours } = useSimStore.getState();
+  if (fresh?.units !== units || fresh.sig !== sig || fresh.at !== gameHours) fresh = { units, sig, at: gameHours, seen: lookAround(units, wars, gameHours, observer).get(observer) };
+  return fresh.seen;
+}
+let fresh: { units: readonly Unit[]; sig: string; at: number; seen: ReadonlySet<string> | undefined } | null = null;
+/** Whom each side faced when the last look round was taken. */
+let lookedAt = new Map<string, string>();
+const foesSig = (wars: ReturnType<typeof mapWars>, n: string): string => wars.flatMap((w) => (w.attackers.includes(n) ? w.defenders : w.defenders.includes(n) ? w.attackers : [])).sort().join();
+
+/** What each side at war sees of the other (sim/detection), or only what `only` sees. */
+function lookAround(units: readonly Unit[], wars: ReturnType<typeof mapWars>, gameHours: number, only?: string): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  const ds = useDiplomacyStore.getState();
+  // Satellite coverage moves with budgets over years and with alliances —
+  // read once a month per pair, or when the treaties change.
+  const month = Math.floor(gameHours / (30 * DAY));
+  let ties: ReturnType<typeof tiesFrom> | null = null;
+  const geoint = (obs: string, foe: string, by: 'GEOINT' | 'HUMINT' = 'GEOINT') => {
+    const k = `${obs}>${foe}${by === 'GEOINT' ? '' : '|spies'}`;
+    const hit = geointCache.get(k);
+    if (hit && hit.month === month && hit.treaties === ds.treaties && hit.severed === ds.severed) return hit.value;
+    ties ??= tiesFrom(ds);
+    // Read at the month's first hour, so the figure is the same whether or
+    // not it was cached — a reloaded save must see what the running one did.
+    const value = coverage(obs, foe, by, yearsElapsed(month * 30 * DAY), ties);
+    geointCache.set(k, { month, treaties: ds.treaties, severed: ds.severed, value });
+    return value;
+  };
+  const landOf = new Map<string, Unit[]>();
+  const orbitsOf = new Map<string, number[]>(), radarsOf = new Map<string, { at: number; km: number }[]>();
+  const atWar = new Set(wars.flatMap((w) => [...w.attackers, ...w.defenders]));
+  for (const u of units) {
+    const km = u.strength > 0 && isActive(u) && atWar.has(u.nation) ? (domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' ? DETECTION.shipRadiusKm : SAM_RANGE_KM[u.type] ? DETECTION.radarRadiusKm : 0) : 0;
+    if (km) (radarsOf.get(u.nation) ?? radarsOf.set(u.nation, []).get(u.nation)!).push({ at: u.location, km });
+    if (domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0) {
+      const list = landOf.get(u.nation);
+      if (list) list.push(u);
+      else landOf.set(u.nation, [u]);
+    } else if (u.type === 'DRONE_ISR' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL') {
+      const list = orbitsOf.get(u.nation);
+      if (list) list.push(u.order.target);
+      else orbitsOf.set(u.nation, [u.order.target]);
+    }
+  }
+  for (const w of wars) {
+    for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
+      const foes = theirs.flatMap((f) => landOf.get(f) ?? []);
+      for (const obs of mine) {
+        if (only && obs !== only) continue;
+        const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)), radarsOf.get(obs) ?? [], geoint(obs, principal, 'HUMINT') * DETECTION.spyShare);
+        const prev = out.get(obs);
+        out.set(obs, prev ? new Set([...prev, ...set]) : set);
+      }
+    }
+  }
+  return out;
+}
 /** The fight going on in a province, if any (for the battle panel). */
 export const battleAt = (pid: number): { attacker: string; defender: string; since: number; lostA: number; lostD: number; phase: Phase; reserves: number; stalemate: boolean } | undefined => battles.get(pid);
 export const battlePids = (): number[] => [...battles.keys()];
@@ -475,6 +537,8 @@ export function resetLandWar() {
   supplyKeys.clear();
   warsSigDay = -1;
   seen = new Map();
+  lookedAt = new Map();
+  fresh = null;
   fieldCache.clear();
   clearCache.clear();
   settledWars = null;
@@ -732,51 +796,8 @@ export function landWarDay(gameHours: number) {
   // Yesterday's view decides an ambush: by the time a battle starts the
   // attacker is in contact, and contact sees everything.
   const sawYesterday = seen;
-  seen = new Map();
-  {
-    const ds = useDiplomacyStore.getState();
-    // Satellite coverage moves with budgets over years and with alliances —
-    // read once a month per pair, or when the treaties change.
-    const month = Math.floor(gameHours / (30 * DAY));
-    let ties: ReturnType<typeof tiesFrom> | null = null;
-    const geoint = (obs: string, foe: string, by: 'GEOINT' | 'HUMINT' = 'GEOINT') => {
-      const k = `${obs}>${foe}${by === 'GEOINT' ? '' : '|spies'}`;
-      const hit = geointCache.get(k);
-      if (hit && hit.month === month && hit.treaties === ds.treaties && hit.severed === ds.severed) return hit.value;
-      ties ??= tiesFrom(ds);
-      // Read at the month's first hour, so the figure is the same whether or
-      // not it was cached — a reloaded save must see what the running one did.
-      const value = coverage(obs, foe, by, yearsElapsed(month * 30 * DAY), ties);
-      geointCache.set(k, { month, treaties: ds.treaties, severed: ds.severed, value });
-      return value;
-    };
-    const landOf = new Map<string, Unit[]>();
-    const orbitsOf = new Map<string, number[]>(), radarsOf = new Map<string, { at: number; km: number }[]>();
-    const atWar = new Set(wars.flatMap((w) => [...w.attackers, ...w.defenders]));
-    for (const u of units) {
-      const km = u.strength > 0 && isActive(u) && atWar.has(u.nation) ? (domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' ? DETECTION.shipRadiusKm : SAM_RANGE_KM[u.type] ? DETECTION.radarRadiusKm : 0) : 0;
-      if (km) (radarsOf.get(u.nation) ?? radarsOf.set(u.nation, []).get(u.nation)!).push({ at: u.location, km });
-      if (domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0) {
-        const list = landOf.get(u.nation);
-        if (list) list.push(u);
-        else landOf.set(u.nation, [u]);
-      } else if (u.type === 'DRONE_ISR' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL') {
-        const list = orbitsOf.get(u.nation);
-        if (list) list.push(u.order.target);
-        else orbitsOf.set(u.nation, [u.order.target]);
-      }
-    }
-    for (const w of wars) {
-      for (const [mine, theirs, principal] of [[w.attackers, w.defenders, w.defender], [w.defenders, w.attackers, w.attacker]] as const) {
-        const foes = theirs.flatMap((f) => landOf.get(f) ?? []);
-        for (const obs of mine) {
-          const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)), radarsOf.get(obs) ?? [], geoint(obs, principal, 'HUMINT') * DETECTION.spyShare);
-          const prev = seen.get(obs);
-          seen.set(obs, prev ? new Set([...prev, ...set]) : set);
-        }
-      }
-    }
-  }
+  seen = lookAround(units, wars, gameHours);
+  lookedAt = new Map([...new Set(wars.flatMap((w) => [...w.attackers, ...w.defenders]))].map((n) => [n, foesSig(wars, n)]));
 
   /* -- 2–4. battles ------------------------------------------------------------- */
   const at = new Map<number, Unit[]>();

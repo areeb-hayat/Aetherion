@@ -6,7 +6,7 @@
 import { termsOf, type Peace } from '@/sim/peace';
 import { spoilsFrom, spoilsFromOccupation } from '@/sim/territory';
 import { occupiedBy } from '@/sim/controlChannel';
-import { termWords } from '@/store/statecraft';
+import { termsText } from '@/store/statecraft';
 import { money } from '@/lib/format';
 import { WAR_RULES } from '@/config/war';
 import { META } from '@/config/meta';
@@ -30,7 +30,7 @@ export interface PeaceOutlook {
 export function peaceOutlook(war: War, talks: Peace, me: string): PeaceOutlook {
   const foe = war.attacker === me ? war.defender : war.attacker, item = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   // terms the two sides wrote themselves stand before anything the front would give
-  if (talks.agreed) return { result: 'even', districts: talks.agreed.items.filter((x) => x.kind === 'province').length, districtNames: [], bill: 0, legacyPoints: 0, says: talks.agreed.items.length ? `Agreed: ${talks.agreed.items.map((x) => termWords(x, x.from === me ? foe : me)).join('. ')}.` : 'Agreed: the war stops where it stands and nobody gives anything up.' };
+  if (talks.agreed) return { result: 'even', districts: talks.agreed.items.filter((x) => x.kind === 'province').length, districtNames: [], bill: 0, legacyPoints: 0, says: talks.agreed.items.length ? `Agreed: ${termsText(talks.agreed.items, (id) => (id === me ? foe : me))}` : 'Agreed: the war stops where it stands and nobody gives anything up.' };
   const t = termsOf(talks, war);
   if (!t.winner || !t.loser) {
     const ours = occupiedBy(me, foe).length, theirs = occupiedBy(foe, me).length, back = [ours ? `the ${item(ours, 'province')} we hold go back to them` : '', theirs ? `the ${item(theirs, 'province')} they hold come back to us` : ''].filter(Boolean);

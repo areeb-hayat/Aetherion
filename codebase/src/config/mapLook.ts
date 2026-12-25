@@ -95,5 +95,5 @@ export const WAR = {
   ink: '#1d1915', light: '#fbf6ea', lightLow: '#e9dcbd', wood: '#8a6a3d', nobody: '#8c8a82', trouble: '#b5402f', ground: 'var(--th-panel)', on: 'var(--th-ink)', edge: 'var(--th-ink)', calm: 'var(--th-action)', onCalm: 'var(--th-on-action)',
   /** The colour of the odds; poor and hopeless ones also have a broken edge. */
   odds: { strong: '#4f9a5b', fair: '#d9a23b', thin: '#d5743a', hopeless: '#b5402f' },
-  way: { march: '#f6f0e1', attack: '#d9a23b', sail: '#a9cfe0', fire: '#eba27c' },
+  way: { march: '#e8b54a', attack: '#d9a23b', sail: '#8fc6dd', fly: '#d3dbe0', fire: '#eba27c', foe: '#cf5540' },
 } as const;

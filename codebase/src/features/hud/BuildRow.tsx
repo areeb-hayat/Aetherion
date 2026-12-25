@@ -20,6 +20,7 @@ import { depositOn, worksFor } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
 import { earningsOf } from '@/store/earnings';
 import { useSimStore } from '@/store/simStore';
+import { order } from '@/store/undo';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 
@@ -46,7 +47,9 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
   useEffect(() => { const a = useBuildAsk.getState(); if (a.pid !== pid) return; setCode(a.code || null); setMsg(a.why); useBuildAsk.setState({ pid: null, code: null, why: '' }); }, [pid]);
   useEffect(() => () => useBasePick.setState({ kind: null }), []);
   const zones: { zone: Zone; reason?: string | null }[] = code ? zoneChoices(code, pid) : base ? baseChoices(base, pid) : [];
-  const place = (zone: number) => { const why = zones.find((c) => c.zone.id === zone)?.reason; if (why) return setMsg(why); say(code ? build(code, pid, undefined, zone) : useUnitStore.getState().buildBase(pid, base!, zone)); };
+  const nameNow = code ? BUILDING_BY_CODE.get(code)?.name ?? '' : base ? INSTALLATION_LABEL[base] : '';
+  // a click on the map is an order like one on the table: listed, and it can be taken back
+  const place = (zone: number) => { const why = zones.find((c) => c.zone.id === zone)?.reason; if (why) return setMsg(why); say(order(`Build ${nameNow.toLowerCase()} (${province?.name ?? ''})`, () => (code ? build(code, pid, undefined, zone) : useUnitStore.getState().buildBase(pid, base!, zone)))); };
   const asking = !!code || !!base;
   // the zones light on the map only while there is something to place
   useEffect(() => {
@@ -60,7 +63,7 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
   useEffect(() => {
     if (asking || at === undefined || at === first) return;
     const d = depositOn(pid, at), name = d ? worksFor(d.res) : undefined, def = name ? BUILDING_BY_NAME.get(name) : undefined;
-    if (def && !(useBuildingStore.getState().sites[pid] ?? []).some((s) => s.zone === at)) say(build(def.code, pid, undefined, at));
+    if (def && !(useBuildingStore.getState().sites[pid] ?? []).some((s) => s.zone === at)) say(order(`Build ${def.name.toLowerCase()} (${province?.name ?? ''})`, () => build(def.code, pid, undefined, at)));
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (asking) {
@@ -73,7 +76,7 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
           {[...free, ...shut].map(({ zone: z, reason }) => { const raw = depositOn(pid, z.id); return (
             <button key={z.id} data-plain data-order={`Build ${name.toLowerCase()}`} aria-disabled={!!reason} onClick={() => place(z.id)} className={`paper sheet-press zone ${reason ? 'tile-off' : ''}`}>
               <b>Zone {all.findIndex((x) => x.id === z.id) + 1}</b><span>{(z.n ?? z.t.toLowerCase().replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase())}{z.g.length ? `, ${z.g.join(', ')}` : ''}</span>
-              {raw && <span className="flex items-center gap-1"><RawIcon res={raw.res} size={16} />{worksFor(raw.res) ?? ''}</span>}<span className={reason ? 'tile-why' : 'tile-gain'}>{reason ?? 'Free'}</span>
+              {raw && <span className="flex items-center gap-1"><RawIcon res={raw.res} size={16} />{reason === 'Already built on' ? '' : worksFor(raw.res) ?? ''}</span>}<span className={reason ? 'tile-why' : 'tile-gain'}>{reason ?? 'Free'}</span>
             </button>); })}
         </div>
       </div>

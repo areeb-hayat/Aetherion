@@ -1,6 +1,6 @@
-/** SPEC_SHIP slice 4: the war on the map. Nothing overlaps at any zoom, hidden units stay hidden, the odds say what we do not know, orders are arrows, an attack on the ground next door begins within a turn. */
-import { spread, arrowPath, type Thing } from '@/lib/spread';
-import { arrows, contacts, stretches, warMap, resetWarMap, SIZE, type Mark, type View } from '@/store/warMap';
+/** SPEC_SHIP slice 4: the war on the map. Nothing overlaps at any zoom, hidden units stay hidden, the odds say what we do not know, orders are ways through the zones, an attack on the ground next door begins within a turn. */
+import { spread, type Thing } from '@/lib/spread';
+import { orderWays, whereIs, contacts, stretches, warMap, resetWarMap, SIZE, type Mark, type View } from '@/store/warMap';
 import { assaultPlan, launchAssault, likelyLosses, tickAssaults } from '@/store/assault';
 import { inView, knownAt, strengthSays, weSee } from '@/store/sight';
 import { battleAt, frontierWith, seenBy } from '@/store/landWar';
@@ -13,7 +13,9 @@ import { orderSays } from '@/store/askOrder';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { domainOfType } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
-import { zoneById } from '@/sim/zones';
+import { landZones, zoneById } from '@/sim/zones';
+import { wayOf } from '@/store/marchWays';
+import { spotOf } from '@/features/units3d/zoneSpot';
 import { seenSet } from '@/sim/detection';
 import { DETECTION, ROLES } from '@/config/combat';
 import { distanceKm } from '@/sim/movement';
@@ -37,7 +39,36 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     ok(put.length > 4 && hit === 0, `${put.length} of 60 stand apart, none on another`);
     ok(put.length + a.joined.size === 60, `the other ${a.joined.size} joined one of their own side: none is lost`);
     ok([...a.spots].every(([k, s]) => b.spots.get(k)?.dx === s.dx && b.spots.get(k)?.dy === s.dy), 'the same crowd is always laid out the same way');
-    ok(/^M.*Z$/.test(arrowPath(0, 0, 200, 60, 12)) && arrowPath(0, 0, 5, 5, 12) === '', 'an order is an arrow, and no arrow where there is no room for one');
+  });
+
+  run('war map: a march is drawn through the zones it crosses, and the marker walks on that line', () => {
+    freshCampaign('IND'); resetWarMap();
+    const goal = [...W().values()].find((p) => p.nationId === 'IND' && p.name === 'Bhopal')!.id, sent = land('IND').filter((u) => !u.order && ['ARMOURED', 'MECHANISED'].includes(u.type) && u.location !== goal).filter((u) => U().move(u.id, goal).ok).slice(0, 6).map((u) => U().units.find((x) => x.id === u.id)!);
+    ok(sent.length > 3, `${sent.length} brigades set out for Bhopal`);
+    const spots = new Map<string, number>(); for (const p of W().values()) if (p.nationId === 'IND') for (const z of landZones(p.id)) { const [x, y] = spotOf(z).at; spots.set(`${x}|${y}`, z.id); }
+    let steps = 0, off = 0, back = 0;
+    for (const u of sent) {
+      const w = wayOf(u)!, ids = w.pts.slice(1).map((q) => spots.get(`${q[0]}|${q[1]}`)), o = u.order as { arrive: number };
+      if (w.at.some((t, i) => i > 0 && t < w.at[i - 1] - 1e-6) || Math.abs(w.at[w.at.length - 1] - o.arrive) > 1) back++;
+      for (let i = 1; i < ids.length; i++) { steps++; if (ids[i] === undefined || ids[i - 1] === undefined || !zoneById(ids[i]!)!.nb.includes(ids[i - 1]!)) off++; }
+      if (new Set(ids).size !== ids.length) back++;
+    }
+    // a barge on a river, or a way that passes a town by, may leave out a zone here and there
+    ok(steps > 40 && off / steps < 0.15, `${steps} steps, ${off} of them not into the zone next door`); ok(back === 0, 'no way turns back on itself, and each ends on the day of arrival');
+    const all = orderWays().filter((q) => q.own && q.pid === goal && q.how === 'march'); ok(all.length === 1 && sent.every((u) => all[0].ids.includes(u.id)) && all[0].now.length > 0 && all[0].later.length > 0 && all[0].turns > 1, `one order for all who go there, this turn's part and the rest told apart: ${all[0]?.says}`);
+    const was = whereIs(sent[0])!; days(4); const now = U().units.find((u) => u.id === sent[0].id)!, at = whereIs(now)!; ok(!now.order || Math.hypot(at[0] - was[0], at[1] - was[1]) > 0, 'four days on, its marker has moved along');
+    // a squadron on its way to another base has a line too
+    const wing = U().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'air' && !u.order), fields = U().installations.filter((i) => i.nation === 'IND' && i.kind === 'AIR_BASE').map((i) => i.province);
+    let to = -1; const flown = wing.find((u) => fields.some((b) => U().rebase(u.id, b).ok && ((to = b), true))), line = orderWays().find((q) => q.how === 'fly' && q.pid === to);
+    ok(!!flown && !!line && line.ids.includes(flown.id) && line.now.length + line.later.length === 1, `a squadron flies in one line: ${line?.says}`);
+  });
+
+  run('war map: an attack comes up on our own side of the border', () => {
+    freshCampaign('IND'); resetWarMap();
+    useDiplomacyStore.getState().addCasusBelli('IND', 'BGD', 'testing'); useDiplomacyStore.getState().act('declare_war', 'BGD');
+    const edge = [...W().values()].filter((p) => p.nationId === 'BGD' && !p.isSea && neighbours(p.id).some((n) => W().get(n)?.nationId === 'IND' && !W().get(n)?.isSea)); let routes = 0, through = 0;
+    for (const u of land('IND').filter((x) => !x.order).slice(0, 12)) for (const p of edge.slice(0, 6)) { const r = U().routeTo(u.id, p.id).route; if (!r) continue; routes++; if (r.path.slice(1, -1).some((q) => mapEnemies(controllerOf(q), 'IND'))) through++; }
+    ok(routes > 20 && through / routes < 0.1, `${routes} ways to the border provinces of Bangladesh, ${through} of them through its land`);
   });
 
   run('war map: India against Pakistan at every zoom', () => {
@@ -140,13 +171,13 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     ok(seenSet([e], [], () => false, [], 0, [], 1).size === 1, 'told by our agents: seen');
   });
 
-  run('war map: an attack next door begins within a turn, and shows as an arrow', () => {
+  run('war map: an attack next door begins within a turn, and shows as a way to its target', () => {
     freshCampaign('IND'); resetWarMap(); useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK'); days(1);
     const took: string[] = []; let slow = 0, tried = 0, fought = 0;
     for (const target of frontierWith('PAK', 'IND').filter((p) => controllerOf(p) === 'PAK')) {
       const beside = land('IND').filter((u) => !u.order && neighbours(u.location).includes(target) && ROLES[u.type]?.holds); if (!beside.length || fought >= 4) continue;
       tried++; const ids = beside.slice(0, 3).map((u) => u.id), r = launchAssault(ids, target); if (!r.ok) { took.push(`${name(target)}: ${r.reason}`); slow++; continue; }
-      if (tried === 1) { const a = arrows(0.2, 1080).filter((q) => q.how === 'attack'); ok(a.length === 1 && a[0].pid === target && a[0].ids.length === ids.length && !!a[0].odds, `one arrow for the attack: ${a[0]?.says}`); useUnitMarkerStore.getState().selectUnit(ids[0]); }
+      if (tried === 1) { const a = orderWays().filter((q) => q.how === 'attack'); ok(a.length === 1 && a[0].pid === target && a[0].ids.length === ids.length && !!a[0].odds, `one way for the attack: ${a[0]?.says}`); useUnitMarkerStore.getState().selectUnit(ids[0]); }
       const enemy = land('PAK').some((u) => u.location === target); let d = 0; if (enemy) { let fled = false; while (d < 8 && !battleAt(target)) { days(1); d++; if (!land('PAK').some((u) => u.location === target) && !battleAt(target)) { fled = true; break; } } if (!fled) fought++; took.push(`${name(target)} ${fled ? 'left by its defenders' : 'fought over'} on day ${d}`); if (d > 2 && !fled) slow++; }
     }
     ok(fought > 1 && slow === 0, `from the order to the first shot: ${took.join(', ')}`);

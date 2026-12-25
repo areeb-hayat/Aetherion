@@ -8,13 +8,19 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { legitimacyOf, legitimacyParts } from '@/sim/regime';
 import { useWorldStore } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { gloried, mourned, useWarMood } from '@/store/warMood';
+import { gloried, mourned, peaceFelt, useWarMood } from '@/store/warMood';
+import { barStocks } from '@/store/barFacts';
+import { termsText } from '@/store/statecraft';
+import { actsOn } from '@/store/countryActs';
+import { treatyVerdict } from '@/sim/dialogue';
+import { diplomacyView } from '@/sim/dialogueEngine';
+import { REGIME } from '@/config/regime';
 import { angerCauses } from '@/sim/pops';
 import { popFactsFor } from '@/sim/popsView';
-import { prideOf } from '@/sim/moods';
+import { PRIDE, prideOf } from '@/sim/moods';
 import { civiliansKilled } from '@/store/warfare';
 import { assaultPlan } from '@/store/assault';
-import { frontierWith } from '@/store/landWar';
+import { frontierWith, seenBy } from '@/store/landWar';
 import { controllerOf, gunsQuiet, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { provincesOf } from '@/store/worldStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -28,7 +34,7 @@ import { amountOf, typedToUnits } from '@/lib/amount';
 import { nationLedger } from '@/sim/nationLedger';
 import { worksYield } from '@/sim/stockpiles';
 import { useBuildingStore } from '@/store/buildings';
-import { flowsNow, stockView, tickStockpiles, touchStockpiles } from '@/store/stockpiles';
+import { flowsNow, stockView, tickStockpiles, touchStockpiles, useStockpiles } from '@/store/stockpiles';
 import { STOCK_IDS, type StockId } from '@/config/stockpiles';
 import { order, undoLast } from '@/store/undo';
 
@@ -191,6 +197,25 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
     const high = prideOf('PAK'); useWarMood.setState({ pride: { PAK: 15 } });
     useWarMood.getState().fade(() => 0); const calm = prideOf('PAK'); useWarMood.setState({ pride: { PAK: 15 } }); useWarMood.getState().fade(() => 1e3); const worn = prideOf('PAK');
     ok(worn < calm && calm < 15, `joy fades, and faster in a long war (15 → ${calm.toFixed(1)}, worn out ${worn.toFixed(1)}; after the lost war it stood at ${high.toFixed(1)})`);
+  });
+  run('qa play (India): a full store says so, a won peace is no loss at home, terms are told in one breath, and a refusal says why', () => {
+    freshCampaign('IND'); play(0.05);
+    useStockpiles.setState((s) => ({ stock: { ...s.stock, IND: { ...s.stock.IND, STEEL: stockView('IND').find((r) => r.id === 'STEEL')!.cap } } }));
+    const steel = barStocks('IND').flat().find((b) => b.id === 'STEEL')!, row = stockView('IND').find((r) => r.id === 'STEEL')!;
+    ok(row.made <= row.used + row.sold || steel.change === 'full', `a full store promises nothing more: ${steel.change}`);
+    useWarMood.setState({ pride: {} }); peaceFelt('IND', 'PAK');
+    ok(prideOf('IND') * PRIDE.support >= REGIME.legitimacy.victoryBonus, `signing a victory gives ${(prideOf('IND') * PRIDE.support).toFixed(1)} points of support, the good news from the front gave ${REGIME.legitimacy.victoryBonus}`);
+    const land = provincesOf('PAK').slice(0, 14), text = termsText(land.map((pid) => ({ kind: 'province' as const, from: 'PAK', pid })), () => 'IND');
+    ok(/14 provinces/.test(text) && text.length < 220 && text.split('gives up').length === 2, text);
+    const no = ['CHN', 'PAK', 'TUR'].map((n) => ({ n, v: treatyVerdict('IND', n, 'ALLIANCE', diplomacyView()) })).filter((x) => !x.v.accept);
+    ok(no.length > 0 && no.every((x) => x.v.reason.length > 10), no.map((x) => `${x.n}: ${x.v.reason}`).join('; '));
+    const asked = ['CHN', 'FRA', 'BRA', 'JPN'].flatMap((n) => actsOn(n).filter((a) => a.signs)); ok(asked.length > 0 && asked.every((a) => a.signs!.why.length > 5), `the card says beforehand who would sign: ${asked.length} treaties open`);
+  });
+  run('qa play (India): the enemy is seen on the very turn a war begins', () => {
+    freshCampaign('IND'); play(0.05); seenBy('IND');
+    useDiplomacyStore.getState().addCasusBelli('IND', 'PAK', 'testing'); useDiplomacyStore.getState().act('declare_war', 'PAK');
+    const seen = seenBy('IND'), n = useUnitStore.getState().units.filter((u) => u.nation === 'PAK' && seen?.has(u.id)).length;
+    ok(n > 5, `${n} of their units along the border are in sight before a day has passed`);
   });
   run('qa mood: a rescue loan is counted once, and a full granary means no hunger', () => {
     freshCampaign('PAK'); let a = 0; play(0.16, (d) => { if (d === 21) { a = meanUnrest('PAK'); useEconomyStore.getState().takeImfProgram(); } });

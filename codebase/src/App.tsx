@@ -43,7 +43,6 @@ import { AgeCard } from '@/features/winning/Ages';
 import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
-import { OrderHint } from '@/features/map/OrderHint';
 import { DialogPause, dialogOpen } from '@/features/hud/DialogPause';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
@@ -308,7 +307,6 @@ export default function App() {
       {playing && <Ending />}
       {playing && <NewGovernment />}
       {playing && <BoxSelect />}
-      {playing && <OrderHint />}
       {playing && <DialogPause />}
 
       {playing && (
