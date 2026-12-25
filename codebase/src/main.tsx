@@ -16,6 +16,7 @@ import './index.css';
 import { injectCssVariables } from '@/config/cssVars';
 
 injectCssVariables();
+if (new URLSearchParams(location.search).has('living')) { openingGone(); (await import('./features/living/main')).open(document.getElementById('root')!); await new Promise(() => {}); } // the sample of the living map, without the game
 const booted = await boot(vault);
 const [{ default: App }, { useSaves }, { SafetyNet }] = await Promise.all([import('./App'), import('./lib/saveGame'), import('./features/menu/SafetyNet')]);
 (await import('./lib/interfaceSize')).followInterfaceSize();

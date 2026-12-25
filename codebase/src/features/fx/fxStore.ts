@@ -16,6 +16,8 @@ export interface Fx {
   /** nation ids: who struck, and who was struck */
   side: string;
   against: string;
+  /** What struck: unit type, catalogue code. */
+  unit?: string; model?: string;
   outcome: 'hit' | 'repelled' | 'intercepted' | 'miss' | 'destroyed' | 'taken';
   seed: number;
   /** performance.now() and ms; loops have no end */

@@ -22,6 +22,8 @@ export const DATA = {
     bordersInternalCol: '/data/map/borders_internal_col.bin',
     bordersIntl: '/data/map/borders_intl.bin',
     rivers: '/data/map/rivers_dry.bin',
+    /** The ground of the living map (scripts/art/bake-ground.mjs). */
+    ground: '/data/map/ground.json', groundBin: '/data/map/ground.bin',
     lakes: '/data/map/lake_zones.bin',
     lakesIdx: '/data/map/lake_zones_idx.bin',
     seaFill: '/data/map/sea_show_fill.bin',
@@ -87,6 +89,10 @@ export const MAP = {
 export const GLOBE = {
   fov: 38, // vertical field of view (degrees)
   minDist: 1.02, // closest dolly (≈ street level — perspective flattens the view)
+  /** Coming down, the camera leans to the south and takes a long lens, from the first height to the second (globe radii): one angle for the whole living map, so a zone keeps its shape and a step of the land its height. Then it may come as near as `minDist`. */
+  lean: { from: 0.2, to: 0.085, tilt: 0.86, fov: 8, minDist: 1.0034 },
+  /** The living map takes over from the paper map between these heights; its ground is made ready from the first. */
+  living: { ready: 0.13, start: 0.1, full: 0.082 },
   maxDist: 1.8, // farthest dolly: the globe fills the view, so the whole planet and its atmosphere rim are never visible
   /** The title: how far the camera stands, over which latitude, how far to the right of the middle the globe sits (share of the width), how far up while a country is picked (share of the height), radians a second, pictures a second. */
   title: { dist: 3.5, lat: 0.32, up: 0.06, warm: 20 },
@@ -110,6 +116,7 @@ export const GLOBE = {
    *  snaps back to full frame rate instantly. */
   idle: {
     fps: 12, // ambient cadence while idle
+    living: 30, // near the ground, where things move by themselves
     graceMs: 500, // stay at full rate this long after the last interaction
   },
 } as const;

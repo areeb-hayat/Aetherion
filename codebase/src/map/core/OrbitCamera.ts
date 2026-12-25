@@ -9,6 +9,15 @@ import * as THREE from 'three';
 import { GLOBE_R } from '@/map/data/sphere';
 import { GLOBE } from '@/config/gameConfig';
 
+/** How the camera leans as it comes down (GLOBE.lean): straight down from afar, from the south and through a long lens near the ground. */
+export interface Pose { /** Radians above the ground. */ tilt: number; /** Half the lens, as a tangent. */ lens: number; /** From the ground in the middle of the picture, in globe radii. */ off: number }
+const WIDE = Math.tan((GLOBE.fov * Math.PI) / 360), LONG = Math.tan((GLOBE.lean.fov * Math.PI) / 360);
+/** The middle of the picture keeps its size whatever the lean: one pixel covers what it covers under the plain lens at this height. */
+export function poseAt(alt: number, leans: boolean): Pose {
+  const { from, to, tilt } = GLOBE.lean, u = leans ? Math.max(0, Math.min(1, Math.log(from / alt) / Math.log(from / to))) : 0, k = u * u * (3 - 2 * u), lens = WIDE * (LONG / WIDE) ** k;
+  return { tilt: Math.PI / 2 + (tilt - Math.PI / 2) * k, lens, off: (alt * WIDE) / lens };
+}
+
 const clamp = THREE.MathUtils.clamp;
 
 export class OrbitCamera {
@@ -29,6 +38,14 @@ export class OrbitCamera {
     this.camera = new THREE.PerspectiveCamera(GLOBE.fov, 1, 0.01, 100);
     this.apply();
   }
+
+  private leans = false;
+  /** The living map is there: the camera may lean and come nearer. */
+  lean(on: boolean) { if (on === this.leans) return; this.leans = on; this.tDist = Math.max(this.tDist, this.least); this.apply(); }
+  private get least(): number { return this.leans ? GLOBE.lean.minDist : GLOBE.minDist; }
+  /** The place in the middle of the picture now. */
+  get here() { return { lng: this.lng, lat: this.lat }; }
+  get pose(): Pose { return poseAt(this.altitude, this.leans); }
 
   resize(w: number, h: number) {
     this.w = w;
@@ -55,10 +72,9 @@ export class OrbitCamera {
   /** Drag → rotate the globe so the ground under the cursor stays under it: the angle one pixel covers at this height (a degree of
    *  longitude is narrower away from the equator). */
   rotateByPixels(dx: number, dy: number) {
-    const fovY = (this.camera.fov * Math.PI) / 180;
-    const k = (2 * Math.tan(fovY / 2) * (this.tDist - GLOBE_R)) / (this.h * GLOBE_R);
+    const k = (2 * WIDE * (this.tDist - GLOBE_R)) / (this.h * GLOBE_R);
     this.tLng -= (dx * k) / Math.max(0.2, Math.cos(this.tLat));
-    this.tLat = clamp(this.tLat + dy * k, -GLOBE.maxLat, GLOBE.maxLat);
+    this.tLat = clamp(this.tLat + (dy * k) / Math.sin(poseAt(this.tDist - GLOBE_R, this.leans).tilt), -GLOBE.maxLat, GLOBE.maxLat);
   }
 
   /** Under a mouse drag the camera goes where the hand is, with no easing behind it (easing is what made the map swim). */
@@ -72,15 +88,13 @@ export class OrbitCamera {
    *  they stay fine close up; cubed so the whole range keeps about the same
    *  number of notches (a 1.1 wheel step is 1.33 of altitude). */
   zoomBy(factor: number) {
-    this.tDist = clamp(GLOBE_R + (this.tDist - GLOBE_R) * factor ** 3, GLOBE.minDist, this.far);
+    this.tDist = clamp(GLOBE_R + (this.tDist - GLOBE_R) * factor ** 3, this.least, this.far);
   }
 
   private aim = new THREE.PerspectiveCamera();
   /** The ground under a pixel, seen from where the camera is heading; null when that is sky. */
   private groundAt(px: number, py: number): { lng: number; lat: number } | null {
-    const a = this.aim, cl = Math.cos(this.tLat);
-    a.fov = this.camera.fov; a.aspect = this.camera.aspect; a.near = 0.001; a.far = 10; a.updateProjectionMatrix();
-    a.position.set(this.tDist * cl * Math.sin(this.tLng), this.tDist * Math.sin(this.tLat), this.tDist * cl * Math.cos(this.tLng)); a.up.set(0, 1, 0); a.lookAt(0, 0, 0); a.updateMatrixWorld();
+    const a = this.aim; a.aspect = this.camera.aspect; this.stand(a, this.tLng, this.tLat, this.tDist); a.near = 0.001; a.far = 10; a.updateProjectionMatrix();
     const d = new THREE.Vector3((px / this.w) * 2 - 1, 1 - (py / this.h) * 2, 0.5).unproject(a).sub(a.position).normalize(), b = a.position.dot(d), q = b * b - (a.position.lengthSq() - GLOBE_R * GLOBE_R);
     if (q < 0) return null;
     const g = a.position.clone().addScaledVector(d, -b - Math.sqrt(q));
@@ -104,7 +118,7 @@ export class OrbitCamera {
     let d = ((lng - this.tLng + Math.PI) % twoPi + twoPi) % twoPi - Math.PI;
     this.tLng = this.tLng + d;
     this.tLat = clamp(lat, -GLOBE.maxLat, GLOBE.maxLat);
-    this.tDist = clamp(dist, GLOBE.minDist, this.far);
+    this.tDist = clamp(dist, this.least, this.far);
   }
 
   /** Where the camera is heading (for bookmarks). */
@@ -133,7 +147,7 @@ export class OrbitCamera {
   }
   /** 0 (fully zoomed out) → 1 (at the surface). */
   get zoom01() {
-    return clamp(1 - (this.dist - GLOBE.minDist) / (GLOBE.maxDist - GLOBE.minDist), 0, 1);
+    return clamp(1 - (this.dist - this.least) / (GLOBE.maxDist - this.least), 0, 1);
   }
   get distance() {
     return this.dist;
@@ -156,20 +170,16 @@ export class OrbitCamera {
   }
 
   private apply() {
-    const cl = Math.cos(this.lat);
-    this.pos.set(
-      this.dist * cl * Math.sin(this.lng),
-      this.dist * Math.sin(this.lat),
-      this.dist * cl * Math.cos(this.lng),
-    );
-    this.camera.position.copy(this.pos);
-    this.camera.up.set(0, 1, 0);
-    this.camera.lookAt(0, 0, 0);
-    this.camera.updateMatrixWorld();
-    this.seen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    const p = this.stand(this.camera, this.lng, this.lat, this.dist); this.pos.copy(this.camera.position);
     // Keep depth precision tight around the globe shell.
-    this.camera.near = Math.max(0.005, this.dist - GLOBE_R * 1.6);
-    this.camera.far = this.dist + GLOBE_R * 1.6;
+    this.camera.near = p.tilt < 1.57 ? Math.max(0.001, p.off * 0.55) : Math.max(0.005, this.dist - GLOBE_R * 1.6);
+    this.camera.far = p.off + GLOBE_R * 2.6;
     this.camera.updateProjectionMatrix();
+    this.seen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+  }
+  /** Put a camera over a place, at the lean that goes with its height, north up. */
+  private stand(c: THREE.PerspectiveCamera, lng: number, lat: number, dist: number): Pose {
+    const p = poseAt(dist - GLOBE_R, this.leans), sl = Math.sin(lng), cl = Math.cos(lng), sa = Math.sin(lat), ca = Math.cos(lat), a = Math.sin(p.tilt), b = Math.cos(p.tilt), ux = ca * sl, uy = sa, uz = ca * cl, sx = sa * sl, sy = -ca, sz = sa * cl;
+    c.fov = (Math.atan(p.lens) * 360) / Math.PI; c.position.set(ux + (ux * a + sx * b) * p.off, uy + (uy * a + sy * b) * p.off, uz + (uz * a + sz * b) * p.off); c.up.set(ux * b - sx * a, uy * b - sy * a, uz * b - sz * a); c.lookAt(ux, uy, uz); c.updateMatrixWorld(); return p;
   }
 }

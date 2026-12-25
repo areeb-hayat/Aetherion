@@ -35,7 +35,7 @@ export function StrikeZones() {
         const extra = aimed.size > 1 ? zonesOf(p.id).filter((q) => aimed.has(q.id) && !zones!.some((l) => l.zone.id === q.id)).map((zone) => ({ zone, something: true })) : [];
         for (const { zone, something } of extra.length ? [...zones, ...extra] : zones) for (const ring of ringsOfZone(zone)) {
           let run = '';
-          for (let i = 0; i < ring.length; i += 2) { if (!mapControl.project(ring[i], ring[i + 1], q)) { run = ''; break; } run += `${run ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }
+          for (let i = 0; i < ring.length; i += 2) { if (!mapControl.project(ring[i], ring[i + 1], q, zone.id)) { run = ''; break; } run += `${run ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }
           if (run) d[aimed.has(zone.id) ? 'aimed' : something ? 'known' : 'open'] += `${run}Z`;
         }
       }

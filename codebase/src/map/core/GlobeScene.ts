@@ -8,6 +8,8 @@
  */
 import { useLit } from '@/store/lit';
 import * as THREE from 'three';
+import { useLayers } from '@/features/map/layers';
+import { NEAR, useShown } from '@/features/living/shown';
 import type { FlatMapData } from '@/map/data/mapLoader';
 import { wholeGlobe } from '@/map/core/whole';
 import { GLOBE_R, spherifyPositions, spherifyPoint } from '@/map/data/sphere';
@@ -34,10 +36,10 @@ import { useLabelStore, type CityLabel } from '@/store/labelStore';
 import { useUnitStore } from '@/store/unitStore';
 import { DRAWINGS } from '@/config/mapArt';
 import { markBoxes, workBoxes } from '@/store/warMap';
-import { useLayers } from '@/features/map/layers';
 import { registerMapControl } from '@/map/mapControl';
 import { pinsMoving, placePins } from '@/map/pins';
 import { outliner } from '@/map/outline';
+import type { World } from '@/features/living/world/world';
 
 /** How high each layer lies, in globe radii: a hair apart, so they never fight and never part at the edge of the view. */
 const R = { ocean: GLOBE_R, sea: GLOBE_R * 1.0003, fill: GLOBE_R * 1.0006, lake: GLOBE_R * 1.00066, border: GLOBE_R * 1.00074, city: GLOBE_R * 1.002 };
@@ -54,8 +56,8 @@ function theatrePoint(x: number, y: number): THREE.Vector3 {
 /** The same point ON the ground the fill and borders are drawn on. Anything
  *  drawn over the map (zones, roads, developments, ranges) must use this: a few
  *  kilometres of height slides it off its province when the camera is close. */
-function groundPoint(x: number, y: number): THREE.Vector3 {
-  const [sx, sy, sz] = spherifyPoint(x, y, R.border);
+function groundPoint(x: number, y: number, r: number = R.border): THREE.Vector3 {
+  const [sx, sy, sz] = spherifyPoint(x, y, r);
   return theatreScratch.set(sx, sy, sz);
 }
 
@@ -254,7 +256,7 @@ export class GlobeScene {
       pan: (dx, dy) => { this.cam.rotateByPixels(dx, dy); this.wake(); },
       view: () => this.cam.view(),
       setView: (v) => { this.cam.flyTo(v.lng, v.lat, v.dist); this.wake(); },
-      project: (x, y, out) => this.cam.worldToScreen(groundPoint(x, y), out),
+      project: (x, y, out, zone) => this.cam.worldToScreen(groundPoint(x, y, this.level(zone)), out),
       picture: (w, h) => {
         this.draw(); // the drawing is gone from the canvas after each frame, so it is made again and copied in the same breath
         const c = document.createElement('canvas'), from = this.renderer.domElement; c.width = w; c.height = h;
@@ -264,7 +266,7 @@ export class GlobeScene {
         return c.toDataURL('image/jpeg', 0.8);
       },
       circle: (x, y, km) => {
-        const c = groundPoint(x, y).clone();
+        const c = groundPoint(x, y, this.level()).clone();
         const axis = c.clone().normalize();
         const side = new THREE.Vector3(0, 1, 0).cross(axis).normalize();
         const rim = c.clone().applyAxisAngle(side, km / 6371);
@@ -280,10 +282,30 @@ export class GlobeScene {
     });
 
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = this;
+    this.owners = { nation: nationTex, wide: this.overlay.width };
+  }
+
+  // -- the living map (features/living/world): it takes over from the paper map when the camera comes near
+  private world: World | null = null; private opening = false; private cover = 0; private owners: { nation: THREE.Texture; wide: number }; private plain = { value: 0 };
+  private get living() { return this.mode === 'play' && useSettingsStore.getState().graphics !== 'low'; }
+  /** Fetched once, the first time the player comes near the ground. */
+  private openWorld() {
+    if (this.opening) return; this.opening = true; const v = (value: unknown) => ({ value });
+    void import('@/features/living/nations').then(({ setNations }) => { setNations([...useWorldStore.getState().nations.values()].map((n) => ({ id: n.id, flag: n.flag ?? '', colour: n.color }))); return import('@/features/living/world/world'); }).then(({ World }) => World.open(this.renderer, { tSides: v(this.land.sides.texture), tColours: v(this.land.sides.colours), tPalette: v(this.overlay.texture), tWaste: v(this.land.wasteland), tNation: v(this.owners.nation), uWide: v(this.owners.wide), uPlain: this.plain, uHoverId: this.hoverId, uSelId: this.selId, uHiNation: this.hiNation, uBrass: v(new THREE.Color('#d9a23b')) }, () => this.wake())).then((w) => {
+      if (this.disposed) { w.dispose(); return; } this.world = w; w.light(useSettingsStore.getState().light); this.resize();
+    }).catch((e) => console.error('[living map]', e));
+  }
+  /** Draws the living map over the paper one. True when it hides it altogether. */
+  private live(alt: number, dt: number, moving: boolean): boolean {
+    const L = GLOBE.living; this.cam.lean(this.living && !!this.world); if (!this.living) { this.cover = 0; if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
+    if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; if (useShown.getState().on) this.world.rest(); if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
+    const v = this.cam.here, p = this.cam.pose, ready = this.world.look({ lng: v.lng, lat: v.lat, alt, tilt: p.tilt, lens: p.lens }, dt, moving), want = ready > 0.97 || this.cover > 0.5 ? Math.max(0, Math.min(1, (L.start - alt) / (L.start - L.full))) : 0;
+    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); const on = this.cover > 0.6, near = on && alt < NEAR && useLayers.getState().units, s = useShown.getState(); if (s.on !== on || s.near !== near) useShown.setState({ on, near }); return this.cover >= 0.999;
   }
 
   private space = MAP_LIGHT[useSettingsStore.getState().light].space;
   private setLight(light: LightName) {
+    this.world?.light(light);
     const M = MAP_LIGHT[light], v = (h: string) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
     this.space = M.space; this.renderer.setClearColor(M.space, 1); this.land.setLight(light); this.names.setLight(v(M.name), v(M.nameEdge)); this.wake();
   }
@@ -299,7 +321,7 @@ export class GlobeScene {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.renderer.setPixelRatio(this.sharp);
     this.renderer.setSize(w, h, false);
-    this.cam.resize(w, h);
+    this.cam.resize(w, h); this.world?.size(this.renderer.domElement.width, this.renderer.domElement.height);
     this.wake();
   };
 
@@ -417,7 +439,10 @@ export class GlobeScene {
     if (c) this.cam.flyTo(c.lng, c.lat, c.dist);
   }
 
+  /** How high the ground lies that is on screen now: the paper map's one height, or the living map's steps. What is drawn over the map, and a click, must land on the ground the player sees. */
+  private level(zone?: number): number { return this.world && this.cover > 0.6 ? GLOBE_R * (1 + this.world.height(zone)) : R.border; }
   private pick(px: number, py: number): number {
+    this.pickScene.scale.setScalar(this.world && this.cover > 0.6 ? GLOBE_R / R.fill : 1);
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     this.cam.camera.setViewOffset(w, h, px, py, 1, 1);
@@ -506,7 +531,11 @@ export class GlobeScene {
   private localX = (e: { clientX: number }) => e.clientX - this.canvas.getBoundingClientRect().left;
   private localY = (e: { clientY: number }) => e.clientY - this.canvas.getBoundingClientRect().top;
 
-  private draw() { this.renderer.setRenderTarget(null); this.renderer.render(this.scene, this.cam.camera); }
+  private draw() {
+    const r = this.renderer; r.setRenderTarget(null); if (this.cover < 0.999) r.render(this.scene, this.cam.camera); if (!this.cover || !this.world) return;
+    this.world.draw(this.cover); r.setRenderTarget(null); r.setClearColor(this.space, 1); if (!this.names.mesh.visible) return;
+    r.autoClear = false; r.clearDepth(); r.render(this.names.mesh, this.cam.camera); r.autoClear = true;
+  }
 
   /** Pictures still to draw behind the home screen: a few, so that what the graphics card has to prepare is ready before the globe is seen. Then it rests. */
   private warm = 0;
@@ -517,8 +546,8 @@ export class GlobeScene {
     // the home screen covers the globe: nothing is drawn behind it
     if (title && this.warm-- <= 0) { this.warm = 0; return; }
     const moving = this.dragging || !this.cam.settled;
-    const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || nowMs - this.lastActivity < GLOBE.idle.graceMs;
-    if (!title && !active && nowMs - this.lastRender < 1000 / GLOBE.idle.fps) { this.pace.n = 0; return; }
+    const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || (this.cover > 0 && !!this.world?.quick) || nowMs - this.lastActivity < GLOBE.idle.graceMs;
+    if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 && this.world?.alive ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; return; }
     if (moving) this.keepPace(nowMs - this.lastRender); else this.pace.n = 0;
     this.lastRender = nowMs;
 
@@ -531,8 +560,8 @@ export class GlobeScene {
     // the closer, the more is named
     const band = (b: { start: number; end: number }) => Math.max(0, Math.min(1, (b.start - alt) / (b.start - b.end)));
     const bCap = band(GLOBE.capitalReveal), bMaj = band(GLOBE.cityReveal), bTown = band(GLOBE.townReveal);
-    this.fading = this.land.render(this.renderer, this.cam.camera, alt, w, h);
-    this.names.render((2 * Math.tan((this.cam.camera.fov * Math.PI) / 360) * alt) / h, this.mode !== 'menu' && useLayers.getState().names && !useAsked.getState().asked);
+    const alone = this.live(alt, Math.min(dt, 0.1), moving); if (alone) this.land.tick(); else this.fading = this.land.render(this.renderer, this.cam.camera, alt, w, h);
+    this.names.render((2 * Math.tan((GLOBE.fov * Math.PI) / 360) * alt) / h, this.mode !== 'menu' && useLayers.getState().names && !useAsked.getState().asked);
     this.draw();
     placePins(this.cam.camera, w, h, dt);
     mapFrameDrawn();
@@ -566,7 +595,7 @@ export class GlobeScene {
     interface Box { l: number; r: number; t: number; b: number }
     const about = (x: number, y: number, bw: number, bh: number): Box => ({ l: x - bw / 2, r: x + bw / 2, t: y - bh / 2, b: y + bh / 2 });
     // a country's name is the larger, so the cities stand clear of it, and of the units
-    const placed: Box[] = this.names.covers((2 * Math.tan((this.cam.camera.fov * Math.PI) / 360) * alt) / h, (p, o) => this.cam.worldToScreen(p, o), w, h).map((n) => about(n.x, n.y, n.w, n.h));
+    const placed: Box[] = this.names.covers((2 * Math.tan((GLOBE.fov * Math.PI) / 360) * alt) / h, (p, o) => this.cam.worldToScreen(p, o), w, h).map((n) => about(n.x, n.y, n.w, n.h));
     placed.push(...markBoxes, ...(alt < DRAWINGS.far ? workBoxes : []));
     const free = (q: Box) => !placed.some((p) => q.l < p.r && q.r > p.l && q.t < p.b && q.b > p.t);
     const tryPlace = (i: number, cls: 1 | 2 | 3, alpha: number) => {
@@ -602,7 +631,7 @@ export class GlobeScene {
     cancelAnimationFrame(this.raf);
     this.unsub.forEach((u) => u());
     this.land.dispose();
-    this.names.dispose();
+    this.names.dispose(); this.world?.dispose();
     this.canvas.removeEventListener('pointerdown', this.onDown);
     this.canvas.removeEventListener('pointermove', this.onMove);
     this.canvas.removeEventListener('pointerup', this.onUp);

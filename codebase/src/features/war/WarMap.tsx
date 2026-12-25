@@ -13,8 +13,9 @@ import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
 import { useLayers } from '@/features/map/layers';
 import { goNeed } from '@/features/map/Pulses';
 import { useStanding } from '@/features/units3d/standing';
-import { UNIT_ART } from '@/features/paper/mapIcons';
-import { ON_MAP, WAR } from '@/config/mapLook';
+import { MarkerFace } from '@/features/living/page/Forces';
+import { NEAR, useShown } from '@/features/living/shown';
+import { WAR } from '@/config/mapLook';
 import { font, z } from '@/config/tokens';
 import { publishFronts } from '@/store/landWar';
 import { openTopic, showBattle } from '@/store/askOrder';
@@ -51,7 +52,7 @@ export function WarMap({ signs }: { signs: boolean }) {
       later = 0; last = performance.now();
       const w = window.innerWidth, h = window.innerHeight, alt = mapControl.altitude(), st = useUnitMarkerStore.getState(), on = useLayers.getState();
       const panels = Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.width < w).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom }));
-      const got = warMap({ capitals: useLabelStore.getState().labels.filter((l) => l.cls === 1).map((l) => ({ l: l.x - 7, r: l.x + 7, t: l.y - 7, b: l.y + 7 })), alt, w, h, project: mapControl.project, panels, standing: new Set(useStanding.getState().ids), units: on.counters, picked: st.group.length ? st.group : st.selectedUnit ? [st.selectedUnit] : [] });
+      const got = warMap({ capitals: useLabelStore.getState().labels.filter((l) => l.cls === 1).map((l) => ({ l: l.x - 7, r: l.x + 7, t: l.y - 7, b: l.y + 7 })), alt, w, h, project: mapControl.project, panels, standing: new Set(useStanding.getState().ids), units: on.counters, living: useShown.getState().on, close: useShown.getState().on ? (useLayers.getState().units ? NEAR : 0) : undefined, picked: st.group.length ? st.group : st.selectedUnit ? [st.selectedUnit] : [] });
       const list = signs ? got.marks : got.marks.filter((m) => m.kind === 'units' || m.kind === 'stretch' || m.kind === 'battle');
       const p = { x: 0, y: 0 }; markBoxes.length = 0;
       for (const m of list) if (mapControl.project(m.at[0], m.at[1], p)) markBoxes.push({ l: p.x + m.dx - m.w / 2, r: p.x + m.dx + m.w / 2, t: p.y + m.dy - m.h / 2, b: p.y + m.dy + m.h / 2 });
@@ -59,7 +60,7 @@ export function WarMap({ signs }: { signs: boolean }) {
       const says = JSON.stringify(list); if (says !== said) { said = says; setMarks(list); }
       // the arrows are drawn for this view and slid with the ground till the next
       const q = { x: 0, y: 0 }, drawn: (Arrow & { d: string })[] = [], pts: Place[] = [];
-      for (const a of alt < 0.055 ? [] : arrows(alt, h)) {
+      for (const a of alt < (useShown.getState().on ? NEAR : 0.055) ? [] : arrows(alt, h)) {
         if (!mapControl.project(a.from[0], a.from[1], p) || !mapControl.project(a.to[0], a.to[1], q)) continue;
         if ((p.x < -200 && q.x < -200) || (p.x > w + 200 && q.x > w + 200) || (p.y < -200 && q.y < -200) || (p.y > h + 200 && q.y > h + 200)) continue;
         const d = arrowPath(p.x, p.y, q.x, q.y, a.width); if (d) { drawn.push({ ...a, d }); pts.push(a.from, a.to); }
@@ -69,7 +70,7 @@ export function WarMap({ signs }: { signs: boolean }) {
     };
     const ask = () => { if (later) return; const wait = EVERY - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
-    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
+    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();
     return () => { off.forEach((f) => f()); window.clearTimeout(later); useUnitMarkerStore.getState().setMarkers([]); markBoxes.length = 0; };
   }, [signs]);
@@ -111,21 +112,15 @@ const Btn = ({ children, ...rest }: { children: ReactNode } & React.ButtonHTMLAt
   <button data-mapmark="" data-plain="" className="map-mark pointer-events-auto absolute inset-0 block p-0 leading-none" {...rest}>{children}</button>
 );
 
-/** Brigades: a plate in the country's colour. Ours has square shoulders, theirs is cut to points, so they differ without the colour. */
+/** Brigades: the silhouette of what they are, their flag and their strength (features/living/page/Forces). */
 function Brigades({ m }: { m: UnitMark }) {
-  const [w, h] = SIZE.units, art = UNIT_ART[m.icon], own = m.side === 'own', n = m.ids.length, fill = Math.max(0.04, Math.min(1, m.strength / Math.max(1, n)));
-  const plate = own ? `M1 1H${w - 1}V${h - 1}H1Z` : `M8 1H${w - 8}L${w - 1} ${h / 2}L${w - 8} ${h - 1}H8L1 ${h / 2}Z`;
+  const [w, h] = SIZE.units, own = m.side === 'own', n = m.ids.length, fill = Math.max(0.04, Math.min(1, m.strength / Math.max(1, n)));
   const says = `${own ? 'Ours' : nationName(m.nation)}: ${m.label}, ${Math.round(fill * 100)}% strength${m.short ? '. Short of supply' : ''}`;
   return (
     <Btn title={says} aria-label={says} data-unitcounter={own ? '' : undefined} data-picked={m.picked ? '1' : undefined} data-side={m.side}
       onClick={(e) => (own ? clickUnit(m.ids, e.ctrlKey || e.metaKey || e.shiftKey) : useUIStore.getState().select(m.pid))} onDoubleClick={() => own && selectAllOfType(m.ids[0])}>
+      <MarkerFace ids={m.ids} nation={m.nation} strength={fill} picked={m.picked} w={w} />
       <svg width={w} height={h} className="absolute inset-0 overflow-visible" aria-hidden>
-        {m.picked && <path d={plate} fill="none" stroke={ON_MAP.picked} strokeWidth={7} strokeLinejoin="round" />}
-        <path d={plate} fill={colourOf(m.nation)} stroke={WAR.ink} strokeWidth={2} strokeLinejoin="round" />
-        <path d={plate} fill={WAR.ink} opacity={0.18} />
-        {art && <svg x={n > 1 ? 3 : 7} y={1} width={n > 1 ? 33 : w - 14} height={h - 11} viewBox={`0 ${512 - (art.height ?? 512)} 512 ${art.height ?? 512}`} preserveAspectRatio="xMidYMax meet" color={WAR.light} dangerouslySetInnerHTML={{ __html: art.body }} />}
-        {n > 1 && <text x={w - (own ? 11 : 14)} y={18} textAnchor="middle" fontSize={14} fontWeight={600} fill={WAR.light} stroke={WAR.ink} strokeWidth={2.5} paintOrder="stroke">{n}</text>}
-        <path d={`M8 ${h - 6.5}H${w - 8}`} stroke={WAR.ink} strokeWidth={4} /><path d={`M8 ${h - 6.5}H${8 + (w - 16) * fill}`} stroke={fill > 0.6 ? WAR.odds.strong : fill > 0.35 ? WAR.odds.fair : WAR.odds.hopeless} strokeWidth={2.5} />
         {/* supply is only shown when something is wrong: a red can with a broken line */}
         {m.short && <g transform={`translate(${w - 4} -3)`} data-testid="short-of-supply"><path d="M-26 0h5M-17 0h5" stroke={WAR.trouble} strokeWidth={2.5} /><path d="M-8-7h6l3-3h4v5l2 2v11h-15z" fill={WAR.trouble} stroke={WAR.ink} strokeWidth={1.3} strokeLinejoin="round" /><path d="M-5-3 4 5M4-3-5 5" stroke={WAR.light} strokeWidth={1.5} /></g>}
       </svg>

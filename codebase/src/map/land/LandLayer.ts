@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import { LOOK, MAP_LIGHT, STEPS } from '@/config/mapLook';
+import { GLOBE } from '@/config/gameConfig';
 import type { LightName } from '@/config/tokens';
 import { grain, GRAIN } from '@/lib/paperGrain';
 import { FIRST_USE } from '@/config/nuclear';
@@ -138,6 +139,12 @@ export class LandLayer {
   private sheet = { value: 1 };
   private sea: Record<'uSea' | 'uShelfA' | 'uShelfB' | 'uFlat', THREE.IUniform<THREE.Vector3>> = { uSea: { value: new THREE.Vector3() }, uShelfA: { value: new THREE.Vector3() }, uShelfB: { value: new THREE.Vector3() }, uFlat: { value: new THREE.Vector3() } };
   get riverPick() { return this.rivers.pick; }
+  /** Which provinces a warhead has turned to waste, for the living map. */
+  get wasteland(): THREE.Texture { return this.wasteTex; }
+  /** How far a map that colours whole provinces (a question, an order, another view) stands before the ground itself, 0 to 1. */
+  plain(): number { const view = useUIStore.getState().activeOverlay; return (this.land.uniforms.uAsked.value as number) > 0 || (view !== 'terrain' && view !== 'sovereignty') ? 1 : useLit.getState().ok ? 0.7 : 0; }
+  /** The slow changes, when only the living map is drawn. */
+  tick() { const now = performance.now(); if (now - this.lastWaste > 2000) { this.lastWaste = now; this.syncWaste(); } }
 
   constructor(shared: LandShared, private onChange: () => void) {
     this.sides = new Sides(shared.provinces, shared.nations);
@@ -187,7 +194,7 @@ export class LandLayer {
 
   /** Per frame, before the map is drawn. True while something still moves by itself. */
   render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera, alt: number, w: number, h: number): boolean {
-    const u = this.land.uniforms, scale = renderer.getPixelRatio(), px = (2 * Math.tan((camera.fov * Math.PI) / 360) * alt) / (h * scale);
+    const u = this.land.uniforms, scale = renderer.getPixelRatio(), px = (2 * Math.tan((GLOBE.fov * Math.PI) / 360) * alt) / (h * scale);
     const ramp = (b: { start: number; full: number }) => Math.max(0, Math.min(1, (b.start - alt) / (b.start - b.full)));
     const view = useUIStore.getState().activeOverlay, real = view === 'terrain' && !(this.land.uniforms.uAsked.value as number), asked = (this.land.uniforms.uAsked.value as number) > 0, data = asked || (!real && view !== 'sovereignty'), lit = !!useLit.getState().ok;
     const ground = real ? 1 : data ? 0 : lit ? 0 : ramp(LOOK.ground);
