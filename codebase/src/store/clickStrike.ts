@@ -13,7 +13,7 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { reach } from '@/store/reach';
-import { bestZone, knownOn, strikerOf, strikerWhyNot, strikeZone, zonesFor, zoneWords } from '@/store/zoneStrike';
+import { bestZone, knownOn, strikerOf, strikerWhyNot, strikeZone, waves, zonesFor, zoneWords } from '@/store/zoneStrike';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { zoneById, type Zone } from '@/sim/zones';
 import { distanceKm } from '@/sim/movement';
@@ -75,7 +75,8 @@ export function clickStrike(which: string | readonly string[], pid: number, zone
   const z = zone === undefined ? aimedZone(ids, pid) : zoneById(zone) ?? null;
   // no zone of it in range: brigades of guns may still march, ships still sail
   if (!z) { if (!strikesByClick(u.type)) return { handled: false }; say('HIGH', `${unitName(u)} cannot strike there`, 'Out of range. Pick a lit zone'); return { handled: true, ok: false, reason: 'Out of range' }; }
-  const r = strikeZone(ids, z.id);
+  // each kind in its turn; what the first left nothing of needs no second
+  const all = waves(ids).map((w) => strikeZone(w, z.id)), r = all.find((x) => x.ok) ?? all[0];
   if (!r.ok) say('HIGH', `${unitName(u)} cannot strike ${zoneWords(z)}`, r.reason);
   return { handled: true, ok: r.ok, reason: r.reason };
 }

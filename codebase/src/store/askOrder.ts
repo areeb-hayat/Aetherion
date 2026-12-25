@@ -8,7 +8,7 @@ import { helpLevel } from '@/config/difficulty';
 import { assaultPlan, lossWords, oddsWords } from '@/store/assault';
 import { forecastStrike } from '@/store/airWar';
 import { aimedZone, clickStrike, mapClick, previewOrder, strikersPicked } from '@/store/clickStrike';
-import { escortFor, planStrike, type StrikePlan } from '@/store/zoneStrike';
+import { escortFor, planStrike, waves, type StrikePlan } from '@/store/zoneStrike';
 import { useEconomyStore } from '@/store/economyStore';
 import { touchStockpiles } from '@/store/stockpiles';
 import { shiftHeld } from '@/store/queue';
@@ -86,12 +86,14 @@ export function strikeSays(p: StrikePlan): string {
 }
 /** Ask before striking a zone: the zone turns red, the bar says what it would do; on the word it strikes, and that is final. */
 export function askStrike(ids: readonly string[], zone: number): void {
-  const p = planStrike(ids, zone), first = launcherById(ids[0]);
-  const who = p.strikers.length + p.escorts.length > 1 ? `${p.strikers.length + p.escorts.length} units strike` : `${first ? unitName(first) : 'It'} strikes`;
+  const all = waves(ids).map((w) => planStrike(w, zone)), go = all.filter((x) => x.ok), p = go.find((x) => x.aircraft) ?? go[0] ?? all[0];
+  const going = go.flatMap((x) => [...x.strikers, ...x.escorts]), first = launcherById(going[0] ?? ids[0]);
+  const who = going.length > 1 ? `${going.length} units strike` : `${first ? unitName(first) : 'It'} strikes`;
+  const says = go.length > 1 ? go.map((x, i) => `${i ? 'Then the' : 'First the'} ${x.missiles ? 'missiles' : x.aircraft ? 'aircraft' : 'guns'}. ${strikeSays(x)}`).join(' · ') : strikeSays(p);
   if (!p.ok) { clickStrike(ids, p.zone.p, zone); return; } // the refusal, in its own words
   // fighters to go with it, when some of theirs are in the way and we have some to spare
   const guard = p.fighters > 0 && p.aircraft && !p.escorts.length ? escortFor(ids, p.zone) : [];
-  useUIStore.getState().setConfirm({ title: `${who} ${p.where}`, also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => askStrike([...ids, ...guard], zone) } : undefined, detail: `${strikeSays(p)} · Cannot be taken back`, zone, final: true, go: () => { clickStrike(ids, p.zone.p, zone); } });
+  useUIStore.getState().setConfirm({ title: `${who} ${p.where}`, also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => askStrike([...ids, ...guard], zone) } : undefined, detail: `${says} · Cannot be taken back`, zone, final: true, go: () => { clickStrike(ids, p.zone.p, zone); } });
 }
 
 /** A click on the map with something picked: say what it would do and wait for the word; where nothing can be done, the refusal comes at once. */

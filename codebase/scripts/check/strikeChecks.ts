@@ -18,7 +18,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, usableBases, useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
-import { bestZone, planStrike, strikerWhyNot, strikeZone, zonesFor } from '@/store/zoneStrike';
+import { bestZone, planStrike, waves, strikerWhyNot, strikeZone, zonesFor } from '@/store/zoneStrike';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { siloUnits } from '@/store/silos';
 import { useNuclearStore } from '@/store/nuclearStore';
@@ -111,6 +111,18 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     ok(STRIKES.missile.others < STRIKES.strike.others && STRIKES.bomber.others === 1, 'a missile hits one unit hard, a bomber everything on the zone'); void w;
   });
 
+  run('strikes: 7. a mixed group strikes together, as its button says: the missiles, then the aircraft, on one word', () => {
+    const w = war(), jet = U().find((u) => u.nation === w.me && u.type === 'FIGHTER' && !strikerWhyNot(u))!, shot = U().find((u) => u.nation === w.me && u.type === 'CRUISE')!;
+    put(jet.id, { location: w.home }); put(shot.id, { location: w.home }); const ids = [jet.id, shot.id];
+    ok(waves(ids).length === 2 && waves(ids)[0][0] === shot.id, 'missiles go first'); ok(waves([jet.id]).length === 1, 'one alone is one wave');
+    useUnitMarkerStore.getState().setGroup(ids); useZoneSelect.setState({ pid: w.at, zone: w.field.id });
+    const each = waves(ids).map((x) => planStrike(x, w.field.id)); ok(each.every((x) => x.ok), `both can: ${each.map((x) => x.reason ?? 'yes').join(', ')}`);
+    askOrder(w.at); const c = useUIStore.getState().confirm!;
+    ok(/^2 units strike/.test(c?.title ?? '') && /First the missiles/.test(c.detail ?? '') && /Then the aircraft/.test(c.detail ?? '') && !WORDS.test(`${c.title} ${c.detail}`), `"${c?.title}: ${c?.detail}"`);
+    const n = useStrikeStore.getState().events.length; confirmNow();
+    ok(useStrikeStore.getState().events.length === n + 2 && ids.every((id) => /struck this turn|fired this turn/.test(strikerWhyNot(unit(id)) ?? '')), `both have struck: ${ids.map((id) => strikerWhyNot(unit(id))).join(', ')}`);
+    useZoneSelect.setState({ pid: null, zone: null }); useUnitMarkerStore.getState().setGroup([]);
+  });
   run('strikes: 6. a nuclear weapon takes the zone and those round it, across borders, whoever stands there; what stood is gone and is built again only when the ground has cooled', () => {
     const w = war('PAK', 'IND', false), nuc = useNuclearStore.getState();
     // a zone of theirs whose neighbours lie in more than one province

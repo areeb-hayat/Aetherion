@@ -116,6 +116,8 @@ export class GlobeScene {
   private dragging = false;
   private moved = 0;
   private last = { x: 0, y: 0 };
+  /** The pointer while it is over the map, and whether the ground has moved under it since the hover was read. */
+  private at: { x: number; y: number } | null = null; private slid = false;
   private unsub: Array<() => void> = [];
 
   // -- full rate while anything moves, a few pictures a second once all is still (GLOBE.idle)
@@ -235,7 +237,7 @@ export class GlobeScene {
     canvas.addEventListener('pointerdown', this.onDown);
     canvas.addEventListener('pointermove', this.onMove);
     canvas.addEventListener('pointerup', this.onUp);
-    canvas.addEventListener('pointerleave', () => { useUIStore.getState().setHovered(null); this.hoverId.value = -1; this.wake(); }); // the light under the pointer goes with it
+    canvas.addEventListener('pointerleave', () => { this.at = null; useUIStore.getState().setHovered(null); this.hoverId.value = -1; this.wake(); }); // the light under the pointer goes with it
     canvas.dataset.map = '';
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     window.addEventListener('resize', this.resize);
@@ -472,7 +474,7 @@ export class GlobeScene {
   };
 
   private onMove = (e: PointerEvent) => {
-    this.wake();
+    this.wake(); this.at = { x: this.localX(e), y: this.localY(e) };
     // while dragging only the camera moves: the pointer store (read by the tooltip) is left alone, so a drag re-renders nothing
     if (!this.dragging) useUIStore.getState().setPointer(e.clientX, e.clientY);
     if (this.dragging) {
@@ -546,6 +548,8 @@ export class GlobeScene {
     // the home screen covers the globe: nothing is drawn behind it
     if (title && this.warm-- <= 0) { this.warm = 0; return; }
     const moving = this.dragging || !this.cam.settled;
+    // zoomed or flown: another province lies under a pointer that has not moved
+    if (moving) this.slid = true; else if (this.slid) { this.slid = false; if (this.at && this.mode === 'play') { const id = this.pick(this.at.x, this.at.y); useUIStore.getState().setHovered(id > 0 ? id : null); this.hoverId.value = id > 0 ? id : -1; } }
     const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || (this.cover > 0 && !!this.world?.quick) || nowMs - this.lastActivity < GLOBE.idle.graceMs;
     if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 && this.world?.alive ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; return; }
     if (moving) this.keepPace(nowMs - this.lastRender); else this.pace.n = 0;

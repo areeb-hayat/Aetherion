@@ -58,6 +58,8 @@ export interface Ctx { other?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
 const pct = (n: string, x: number) => gdp(n) * x;
 /** The books a nation is judged on: the player's own ledger (what the Nation drawer shows), the modelled one for everyone else. */
+/** How far the budget is in the red, in percent of output: ours as the header says it. */
+const redOf = (n: string): number => { const l = books(n); return l ? Math.max(0, -((n === playerActor() ? nextTurnMoney().total * 52 : l.balance) / l.gdp) * 100) : 0; };
 const books = (n: string) => { const own = useEconomyStore.getState().ledger; return own && own.id === n ? own : nationLedger(n); };
 
 /** `who` ordered by n's opinion of them (dir 1: worst first), each opinion read once, not once a comparison. */
@@ -132,7 +134,7 @@ export const TEMPLATES: Tpl[] = [
       { id: 'answer', label: 'Answer in kind', says: 'Shows strength and gives us grounds for war against them; relations sink and the border hardens.', fx: (_n, c) => ({ opinion: [[c.other!, -10]], unrest: -1, cb: [c.other!, 'a frontier clash they began'] }) },
       { id: 'protest', label: 'Protest and investigate', says: 'Calm and cheap. The incident is forgotten; hawks at home grumble.', fx: (_n, c) => ({ opinion: [[c.other!, -2]], unrest: 0.5, rep: 1 }) },
       { id: 'talks', label: 'Offer border talks', says: 'Costs a little and warms relations, but the army thinks us soft.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 5]], rep: 2 }) }] },
-  { id: 'balance-budget', slot: 'finance', title: () => 'The treasury is bleeding', body: (n) => { const l = books(n); return l ? `Debt service takes ${Math.round((l.spending.debtInterest / l.revenue.total) * 100)}% of revenue and the budget runs ${Math.abs(((n === playerActor() ? Math.min(0, nextTurnMoney().total * 52) : l.balance) / l.gdp) * 100).toFixed(1)}% of output in the red. ${holderOf(n, 'finance').name} wants a plan before the markets decide for us.` : ''; },
+  { id: 'balance-budget', slot: 'finance', title: (n) => (redOf(n) >= 0.05 ? 'The treasury is bleeding' : 'Debt eats our budget'), body: (n) => { const l = books(n), red = redOf(n); return l ? `Debt service takes ${Math.round((l.spending.debtInterest / l.revenue.total) * 100)}% of revenue${red >= 0.05 ? ` and the budget runs ${red.toFixed(1)}% of output in the red` : ''}. ${holderOf(n, 'finance').name} wants a plan before the markets decide for us.` : ''; },
     when: (n) => { const l = books(n); return l && l.balance < 0 && l.spending.debtInterest > D.balanceShare * l.revenue.total ? {} : null; }, default: 'tax', ai: (t) => (t > 0.5 ? 'cut' : 'tax'),
     options: [
       { id: 'tax', label: 'Raise taxes', says: 'Taxation up a notch: revenue rises about two points of output. Business and the workers grumble.', fx: () => ({ dial: [['TAX', 1]], unrest: 1 }) },

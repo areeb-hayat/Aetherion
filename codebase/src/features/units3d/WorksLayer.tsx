@@ -176,12 +176,9 @@ export function WorksLayer() {
       const me = useSessionStore.getState().playerNation;
       // a unit or group already picked: this click is its order (the zone it names), not a question about what is built here
       if (marks.selectedUnit || marks.group.length) return;
-      // our own troops stand on this ground: the click picks it (the unit), and only that (the next click is their order)
-      const here = useUnitStore.getState().units.filter((u) => u.nation === me && u.strength > 0 && u.location === hit.pid && u.zone === hit.id && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL');
-      if (here.length) return clickUnit(here.map((u) => u.id));
-      // ...and what is built there answers the click
+      // what is built there answers the click; the troops are named on the card, and their own drawing or health bar picks them
       const base = baseZones(hit.pid).find((b) => b.zone === hit.id && b.nation === me && controllerOf(hit.pid) === me);
-      // our base with nobody standing on it: the click recruits there (after the map's own click has picked the province)
+      // our base: its aircraft, ships or brigades, its health, and recruiting (after the map's own click has picked the province)
       if (base) setTimeout(() => openBase(hit.pid, base.kind), 0);
       else openWork(hit.pid, hit.id, e.clientX, e.clientY);
     };

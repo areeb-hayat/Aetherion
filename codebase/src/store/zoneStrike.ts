@@ -228,6 +228,16 @@ function party(ids: readonly string[]): { row: Striker; who: Unit[]; escorts: Un
   return fit.length ? { row, who: fit, escorts: escorts.filter((u) => !strikerWhyNot(u)) } : why[0]!;
 }
 
+/** A mixed group strikes one kind after the other: missiles and guns open the way, then the aircraft go, fighters with the bombers if there are any. */
+export function waves(ids: readonly string[]): string[][] {
+  const by = new Map<Striker, string[]>();
+  for (const id of ids) { const u = launcherById(id), k = u && strikerOf(u); if (k) (by.get(k) ?? by.set(k, []).get(k)!).push(id); }
+  const bombers = [...by.keys()].find((k) => airborne(k) && k !== 'fighter'), cover = by.get('fighter');
+  if (bombers && cover) { by.get(bombers)!.push(...cover); by.delete('fighter'); }
+  const out = [...by].sort((a, b) => Number(airborne(a[0])) - Number(airborne(b[0]))).map(([, l]) => l);
+  return out.length ? out : [[...ids]];
+}
+
 function work(ids: readonly string[], zone: number, h: number): Omit<Sums, 'units' | 'through'> & { fail?: undefined } | { fail: string } {
   const z = zoneById(zone), p = party(ids);
   if (typeof p === 'string') return { fail: p };
