@@ -8076,7 +8076,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
     ok(!/repeatCount/.test(tv) && /altitude\(\) > DRAWINGS\.far\) return null/.test(tv), 'a column on the move zoomed out is a plate with an arrow (war map), no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
-    ok(/the click picks it/.test(wl), 'a click on the ground a unit stands on picks the unit');
+    ok(/the click picks it/.test(wl) && /if \(here\.length\) setTimeout\(\(\) => clickUnit\(/.test(wl), 'a click on the ground a unit stands on picks the unit, after the map\'s own click, which would let go of it again');
   });
 
   run('battles: a report to the commander, a routed unit is shaken and can be caught on the road; icons come from a library', () => {

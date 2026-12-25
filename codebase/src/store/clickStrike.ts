@@ -13,7 +13,7 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { reach } from '@/store/reach';
-import { bestZone, knownOn, strikerOf, strikerWhyNot, strikeZone, waves, zonesFor, zoneWords } from '@/store/zoneStrike';
+import { bestZone, knownOn, strikerOf, strikerWhyNot, strikeZone, struckThisTurn, waves, zonesFor, zoneWords } from '@/store/zoneStrike';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { zoneById, type Zone } from '@/sim/zones';
 import { distanceKm } from '@/sim/movement';
@@ -61,6 +61,8 @@ export function aimedZone(ids: readonly string[], pid: number): Zone | null {
 }
 const theirs = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) || useUnitStore.getState().units.some((x) => x.location === pid && mapEnemies(x.nation, me)) || leasesAt(pid).some((l) => mapEnemies(l.owner, me));
 
+/** Aircraft and missiles picked that have all struck already: they have nothing more to do this turn. */
+export const allSpent = (ids: readonly string[]): boolean => ids.length > 0 && ids.every((id) => { const u = launcherById(id), k = u && strikerOf(u); return !!u && !!k && k !== 'guns' && struckThisTurn(u); });
 /** Strike with these at a place: a zone on land, at once; the ships at sea there, as a task for the turn. */
 export function clickStrike(which: string | readonly string[], pid: number, zone?: number): { handled: boolean; ok?: boolean; reason?: string } {
   const ids = typeof which === 'string' ? [which] : [...which], me = playerActor(), store = useUnitStore.getState();

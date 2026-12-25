@@ -29,6 +29,7 @@ import { spentWarheads } from '@/sim/nuclearChannel';
 import { developmentsAt } from '@/store/buildings';
 import { placeWhyNot } from '@/store/deposits';
 import { seenBy } from '@/store/landWar';
+import { weSee } from '@/store/sight';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 
 type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void };
@@ -111,6 +112,12 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     ok(STRIKES.missile.others < STRIKES.strike.others && STRIKES.bomber.others === 1, 'a missile hits one unit hard, a bomber everything on the zone'); void w;
   });
 
+  run('strikes: 8. what the map draws, the question names: a brigade beside our land counts, scouted or not', () => {
+    const w = war(), g = guns(w); (seenBy(w.me) as Set<string> | undefined)?.delete(w.t);
+    ok(weSee(unit(w.t), w.me), 'the map draws the brigade next to us');
+    ok(planStrike([g], w.field.id).units.some((u) => u.id === w.t), `the question names it: ${strikeSays(planStrike([g], w.field.id))}`);
+    ok(litZones([g], w.at).some((x) => x.zone.id === w.field.id && x.something), 'and its zone stands out');
+  });
   run('strikes: 7. a mixed group strikes together, as its button says: the missiles, then the aircraft, on one word', () => {
     const w = war(), jet = U().find((u) => u.nation === w.me && u.type === 'FIGHTER' && !strikerWhyNot(u))!, shot = U().find((u) => u.nation === w.me && u.type === 'CRUISE')!;
     put(jet.id, { location: w.home }); put(shot.id, { location: w.home }); const ids = [jet.id, shot.id];

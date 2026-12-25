@@ -576,10 +576,14 @@ A session played Pakistan by clicks for 52 turns (stopped by the owner): `docs/r
 - **Old saves** do not open any more (another set of zones); the home screen says so.
 
 ## 2026-12-25: the living map comes in
-The owner said "Bring it in". Merged from `claude/living-map-art-b47d1a`; how it hangs together: `docs/LIVING_MAP_WIRING.md`. Played in the Windows app as Pakistan: zooming, dragging, picking a zone, building, night, the coast, a war, a strike, two turns, a save opened again.
+Pictures: `docs/img/living-in-app/`. The owner said "Bring it in". Merged from `claude/living-map-art-b47d1a`; how it hangs together: `docs/LIVING_MAP_WIRING.md`. Played in the Windows app as Pakistan: zooming, dragging, picking a zone, building, night, the coast, a war, a strike, two turns, a save opened again.
 - **Found and put right while playing:**
   - A click on a base with batteries on it showed only its zone. A click on our base now always opens the base: who is there, who can strike, its health.
+  - A click on ground where our troops stand picks them again: the map's own click used to let go of them at once.
   - "Strike with all 3 together" sent only one kind of weapon, and the question named the wrong unit. Now the missiles go first, then the aircraft, on one word. New check "strikes: 7".
+  - The strike question said nothing stood in a zone where the map drew an enemy brigade: the sign stood in the middle of the province, not on the brigade's zone, and scouting was judged by two rules. Signs now stand on their own zone, and there is one rule. New check "strikes: 8", and one more in the war map checks.
+  - After a strike the card still offered to send the aircraft marching. It now says they have struck.
+  - On low graphics, signs that a panel had covered stayed away after it closed, until the map moved.
   - The box beside the pointer kept the old place after zooming.
   - The finance minister said the treasury was bleeding while money grew: he now speaks of the debt.
 - **By design:** the first level of industry and small rail hubs have no drawing. A building that is destroyed is gone at once, and its ground shows again.

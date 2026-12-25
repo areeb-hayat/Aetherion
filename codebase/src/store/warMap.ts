@@ -18,6 +18,8 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { battlePids, battleAt } from '@/store/landWar';
 import { needs, type Need } from '@/store/needs';
+import { baseZones } from '@/store/baseZones';
+import { zoneById } from '@/sim/zones';
 import { PROJECTS } from '@/config/projects';
 import { partOf, projectsOnMap } from '@/store/projects';
 import type { PaintedName } from '@/ui/icons/Painted';
@@ -102,9 +104,9 @@ export function stretches(me: string, long: number): Stretch[] {
 }
 
 /* -- the stacks ------------------------------------------------------------------------------- */
-interface Stack { key: string; side: 'own' | 'enemy'; nation: string; pid: number; at: Place; units: Unit[]; moving: boolean }
-/** Our units and the enemy's we see, by where they stand; those on the march by themselves. */
-export function stacks(me: string): Stack[] {
+interface Stack { key: string; side: 'own' | 'enemy'; nation: string; pid: number; zone?: number; at: Place; units: Unit[]; moving: boolean }
+/** Our units and the enemy's we see, by where they stand; those on the march by themselves. With `home` each stands on its own zone: close in, a zone is what is struck. */
+export function stacks(me: string, home?: (u: Unit) => number | undefined): Stack[] {
   const out = new Map<string, Stack>(), foe = new Map<string, boolean>(), { provinces } = useWorldStore.getState();
   for (const u of useUnitStore.getState().units) {
     if (u.strength <= 0 || u.order?.kind === 'FORMING' || u.type.endsWith('SAT') || u.carrier) continue;
@@ -112,10 +114,10 @@ export function stacks(me: string): Stack[] {
       let v = foe.get(u.nation); if (v === undefined) foe.set(u.nation, (v = mapEnemies(u.nation, me)));
       if (!v || !weSee(u, me)) continue;
     }
-    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'), at = own ? whereIs(u) : (provinces.get(u.location)?.centroid as Place | undefined);
+    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'), zone = moving ? undefined : home?.(u), on = zone === undefined ? undefined : zoneById(zone), at = (on?.c as Place | undefined) ?? (own ? whereIs(u) : (provinces.get(u.location)?.centroid as Place | undefined));
     if (!at) continue;
-    const key = `${u.location}|${own ? 0 : u.nation}${moving ? `|${(u.order as { path: number[] }).path[1]}|${at[0].toFixed(4)}` : ''}`, had = out.get(key);
-    if (had) had.units.push(u); else out.set(key, { key, side: own ? 'own' : 'enemy', nation: u.nation, pid: u.location, at, units: [u], moving });
+    const key = `${u.location}|${own ? 0 : u.nation}${on ? `|z${on.id}` : ''}${moving ? `|${(u.order as { path: number[] }).path[1]}|${at[0].toFixed(4)}` : ''}`, had = out.get(key);
+    if (had) had.units.push(u); else out.set(key, { key, side: own ? 'own' : 'enemy', nation: u.nation, pid: u.location, zone: on?.id, at, units: [u], moving });
   }
   return [...out.values()];
 }
@@ -134,6 +136,16 @@ export const markBoxes: Rect[] = [];
 /** ...and those of the drawings on the ground, close in (features/units3d/WorksLayer). */
 export const workBoxes: Rect[] = [];
 
+/** The zone a unit stands on: a brigade on its own, aircraft at the air base, ships in the yard. Bases are looked up only for what is in sight. */
+function homes(seen: (at: Place, m?: number) => boolean): (u: Unit) => number | undefined {
+  const bases = new Map<number, ReturnType<typeof baseZones>>(), basesOf = (pid: number) => { let b = bases.get(pid); if (!b) { const c = centre(pid); bases.set(pid, (b = c && seen(c, 400) ? baseZones(pid) : [])); } return b; };
+  return (u) => {
+    const d = domainOfType(u.type), own = u.zone !== undefined && zoneById(u.zone)?.p === u.location ? u.zone : undefined;
+    if (d === 'land' || (d === 'air' && own !== undefined)) return own;
+    return basesOf(u.location).find((b) => b.kind === (d === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'))?.zone;
+  };
+}
+
 export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   const me = playerActor(), marks: Mark[] = [], markers: UnitMarker[] = [];
   if (!me) return { marks, markers };
@@ -142,12 +154,12 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   const add = (m: Mark, kin?: string) => { if (!seen(m.at)) return; by.set(m.key, m); things.push({ key: m.key, x: p.x, y: p.y, w: m.w, h: m.h, rank: m.rank, kin }); };
   const size = (k: keyof typeof SIZE) => ({ w: SIZE[k][0], h: SIZE[k][1], dx: 0, dy: 0 });
 
-  const all = stacks(me);
+  const all = stacks(me, v.living && !far ? homes(seen) : undefined);
   // every stack is known to the rest of the page (boxes dragged on the map, drawings on the ground), on the screen or not
   const spot = new Map<string, UnitMarker>();
   for (const s of all) {
     if (!v.project(s.at[0], s.at[1], p)) continue;
-    const m: UnitMarker = { key: s.pid * 3 + (s.side === 'own' ? 0 : 1), side: s.side, x: p.x, y: p.y, icon: glyph(s.units), label: s.units.length === 1 ? unitName(s.units[0]) : `${s.units.length} units`, count: s.units.length, unitIds: s.units.map((u) => u.id) };
+    const m: UnitMarker = { key: s.zone === undefined ? s.pid * 3 + (s.side === 'own' ? 0 : 1) : -(s.zone * 2 + (s.side === 'own' ? 1 : 2)), side: s.side, x: p.x, y: p.y, icon: glyph(s.units), label: s.units.length === 1 ? unitName(s.units[0]) : `${s.units.length} units`, count: s.units.length, unitIds: s.units.map((u) => u.id) };
     markers.push(m); spot.set(s.key, m);
   }
 

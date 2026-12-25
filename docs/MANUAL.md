@@ -45,6 +45,8 @@ The gold bar under the top strip always says what to do next, and why. **Do it**
 | Right side | One card about whatever you picked, and under it the notices about your own country |
 | Bottom right of the map | What the map shows, its colours, and zoom |
 
+**Zoom in** and the paper map becomes 3D ground: your cities, works, bases, roads and forces stand on the zone they hold. Click a base for who is stationed there. Zoom out for the paper map. On a slow computer, set Graphics to Low in Settings: the paper map stays at every height.
+
 Rest the mouse on any figure to read where it comes from.
 
 ---

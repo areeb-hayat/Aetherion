@@ -13,6 +13,7 @@ import { orderSays } from '@/store/askOrder';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { domainOfType } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
+import { zoneById } from '@/sim/zones';
 import { seenSet } from '@/sim/detection';
 import { DETECTION, ROLES } from '@/config/combat';
 import { distanceKm } from '@/sim/movement';
@@ -55,6 +56,10 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     ok(mid.marks.some((m) => m.kind === 'units' && m.side === 'own') && mid.marks.some((m) => m.kind === 'units' && m.side === 'enemy') && !mid.marks.some((m) => m.kind === 'stretch'), 'closer in, the brigades of both sides');
     const s = stretches('IND', 0.05), n = s.reduce((t, q) => t + q.contacts.length, 0);
     ok(n === near.length && stretches('IND', 0.4).length < s.length, `every place on the front is in one stretch, and there are fewer from farther out (${stretches('IND', 0.4).length} against ${s.length})`);
+    // on the living map a sign stands on the zone its brigade holds, not in the middle of the province
+    { const v = view(x, y, 0.09), got = warMap({ ...v, living: true }); let on = 0, off = 0, nobody = 0;
+      for (const m of got.marks) if (m.kind === 'units') { const zs = m.ids.map((id) => U().units.find((u) => u.id === id)!).filter((u) => u.zone !== undefined && domainOfType(u.type) === 'land' && !u.order).map((u) => zoneById(u.zone!)!); if (!zs.length) nobody++; else if (zs.some((z) => z.c[0] === m.at[0] && z.c[1] === m.at[1])) on++; else off++; }
+      ok(on > 0 && off === 0 && clash(v, got.marks) === 0, `close in, ${on} signs stand on the zone of a brigade of theirs, ${off} elsewhere (${nobody} hold no zone)`); }
     // what is shown of theirs is what we see
     const shown = new Set(mid.markers.filter((m) => m.side === 'enemy').flatMap((m) => m.unitIds)), all = land('PAK');
     ok(shown.size > 0 && all.every((u) => shown.has(u.id) === weSee(u, 'IND')), `${shown.size} of Pakistan's ${all.length} brigades are on the map: those we see, and no other`);

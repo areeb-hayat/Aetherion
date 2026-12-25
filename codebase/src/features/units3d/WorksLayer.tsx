@@ -176,10 +176,12 @@ export function WorksLayer() {
       const me = useSessionStore.getState().playerNation;
       // a unit or group already picked: this click is its order (the zone it names), not a question about what is built here
       if (marks.selectedUnit || marks.group.length) return;
-      // what is built there answers the click; the troops are named on the card, and their own drawing or health bar picks them
       const base = baseZones(hit.pid).find((b) => b.zone === hit.id && b.nation === me && controllerOf(hit.pid) === me);
       // our base: its aircraft, ships or brigades, its health, and recruiting (after the map's own click has picked the province)
-      if (base) setTimeout(() => openBase(hit.pid, base.kind), 0);
+      if (base) { setTimeout(() => openBase(hit.pid, base.kind), 0); return; }
+      // our own troops stand on this ground: the click picks it (the unit), and only that; the next click is their order. Also after the map's own click, which lets go of any unit
+      const here = useUnitStore.getState().units.filter((u) => u.nation === me && u.strength > 0 && u.location === hit.pid && u.zone === hit.id && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL');
+      if (here.length) setTimeout(() => clickUnit(here.map((u) => u.id)), 0);
       else openWork(hit.pid, hit.id, e.clientX, e.clientY);
     };
     window.addEventListener('pointermove', lightShield, true);
@@ -199,7 +201,7 @@ export function WorksLayer() {
       last = now;
       const { provinces } = useWorldStore.getState();
       // only look again once the camera has moved (the points are projected even when over the horizon)
-      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size + useUnitMarkerStore.getState().markers.map((m) => m.unitIds.join()).join(';') + useStanding.getState().hopping.join();
+      const sig = [[0, 0], [0.5, 0.3]].map(([x, y]) => (mapControl.project(x, y, p), `${p.x.toFixed(0)},${p.y.toFixed(0)}`)).join() + window.innerWidth + provinces.size + useUnitMarkerStore.getState().markers.map((m) => m.unitIds.join()).join(';') + useStanding.getState().hopping.join() + (useShown.getState().on ? '' : document.querySelectorAll('[data-hud], [role=dialog]').length); // a panel that closes uncovers signs
       if (sig === shown.current.sig) return;
       // a moving camera changes the signature every frame: rebuild a few times a second, not fifteen (the rest rides the pinned matrix)
       if (shown.current.sig && now - rebuilt < MOVING_EVERY) return;
