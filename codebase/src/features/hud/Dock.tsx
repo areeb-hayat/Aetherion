@@ -31,7 +31,7 @@ export function PanelCard({ topic }: { topic: TopicId }) {
   return (
     <section data-card-title={p.title} aria-label={p.title} className="flex min-h-0 flex-col text-th-ink">
       <header className="shrink-0 sheet-top px-4 pb-1 pt-2">
-        <div className="flex items-center gap-1">
+        <div className="-ml-2 flex items-center gap-1">
           {viewPanels(p.view).map((x) => (
             <Tooltip key={x} tip={PANELS[x].title}>
               <button data-noorder data-panel={x} aria-label={PANELS[x].title} aria-pressed={x === id} onClick={() => go(x)}
@@ -50,7 +50,7 @@ export function PanelCard({ topic }: { topic: TopicId }) {
           </div>
         )}
       </header>
-      <div className="hud-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4"><TopicBody key={topic} id={topic} /></div>
+      <div className="hud-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4"><div key={topic} className="laid"><TopicBody id={topic} /></div></div>
     </section>
   );
 }

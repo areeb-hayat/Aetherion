@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { KEYS, keyFace } from '@/config/keybindings';
 import { FIRST_STEPS } from '@/config/start';
 import { mapControl } from '@/map/mapControl';
-import { litNow, skipFirstSteps, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
+import { litNow, skipFirstSteps, useFirstSteps } from '@/store/firstSteps';
 import { useSimStore } from '@/store/simStore';
 import { useTurns } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
@@ -38,7 +38,6 @@ export function HowToPlay() {
 export function Welcome() {
   const at = useFirstSteps((s) => s.at), running = useTurns((s) => s.running); useSimStore((s) => s.gameHours);
   const lit = at === null || running ? null : litNow();
-  useEffect(() => watchFirstSteps(), []);
   useEffect(() => { const c = lit?.chance && useWorldStore.getState().provinces.get(lit.chance.pid)?.centroid; if (c) mapControl.focus(c[0], c[1]); }, [lit?.step]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!lit) return null;
   return (

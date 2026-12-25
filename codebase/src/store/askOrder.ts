@@ -17,7 +17,8 @@ import { plotCourse } from '@/sim/naval';
 import { useBuildAsk } from '@/store/buildAsk';
 import { build, buildOptions } from '@/store/buildings';
 import type { Chance } from '@/store/sources';
-import { compact, money } from '@/lib/format';
+import { amountOf } from '@/lib/amount';
+import { money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { marchWay, orderCost } from '@/store/stockpiles';
 import { WAY_WORDS } from '@/sim/marchFuel';
@@ -164,7 +165,7 @@ export function askWhere(code = '', name = 'a new building'): void {
 export function askBuild(c: Chance): void {
   const at = useWorldStore.getState().provinces.get(c.pid)?.centroid;
   if (at) mapControl.focus(at[0], at[1]);
-  useUIStore.getState().setConfirm({ title: `${c.name} in ${placeName(c.pid)}`, detail: `${money(c.cost)}, ready in ${turnWord(c.turns * 7)}, then +${compact(c.gain)} a turn`, go: () => { build(c.code, c.pid); } });
+  useUIStore.getState().setConfirm({ title: `${c.name} in ${placeName(c.pid)}`, detail: `${money(c.cost)}, ready in ${turnWord(c.turns * 7)}, then +${amountOf(c.id, c.gain)} a turn`, code: c.code, go: () => { build(c.code, c.pid); } });
 }
 
 export function follow(a: Advice): void {

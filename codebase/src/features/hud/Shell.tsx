@@ -8,7 +8,7 @@ import { confirmNow, follow } from '@/store/askOrder';
 import { hintsNow } from '@/store/hints';
 import { noteOrder, remember, useOrders } from '@/store/undo';
 import { useUIStore } from '@/store/uiStore';
-import { Shot, shotOfUnit } from '@/features/living/Shot';
+import { Shot, shotOfBuilding, shotOfUnit } from '@/features/living/Shot';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { Dealt } from './rows';
@@ -39,7 +39,7 @@ export function OrderBar() {
   const picked = useUnitMarkerStore((s) => s.selectedUnit ?? s.group[0]), who = confirm && picked ? useUnitStore.getState().units.find((u) => u.id === picked) : undefined;
   if (confirm) return (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
-      {who && <Shot src={shotOfUnit(who)} className="order-shot" />}
+      {confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
       <div className="order-says"><h2>{confirm.title}</h2>{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
       <div className="order-do">
         <button data-noorder data-plain data-testid="confirm-go" className="gold" title="Enter" onClick={confirmNow}>Confirm</button>

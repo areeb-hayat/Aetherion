@@ -98,23 +98,21 @@ export function Meter({ value, tone = 'good', label }: { value: number; tone?: T
   );
 }
 
-/** Tabs in one strip; the open one stands on paper. */
+/** Tabs: words on the paper, a line under the open one. */
 export function Tabs<T extends string>({
   tabs, value, onChange,
 }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (id: T) => void }) {
   return (
-    <div role="tablist" className="flex flex-wrap border-th border-th-line bg-th-header">
+    <div role="tablist" className="sheet-tabs">
       {tabs.map((t) => (
         <button
           key={t.id}
           role="tab" data-noorder
           aria-selected={t.id === value}
           onClick={() => onChange(t.id)}
-          className={`min-h-8 flex-1 whitespace-nowrap px-2 text-th-row font-semibold transition-colors duration-th ${
-            t.id === value ? 'bg-th-ink text-th-panel' : 'bg-transparent text-th-ink hover:bg-th-panel'
-          }`}
+          data-plain
         >
-          {t.label}
+          {t.id === value && <i aria-hidden />}{t.label}
         </button>
       ))}
     </div>

@@ -139,8 +139,8 @@
 .tile-off .shot { filter: grayscale(0.85) opacity(0.6); }
 .tile-off:hover { translate: none; box-shadow: var(--th-shadow-card); }
 .tile .tile-why { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.unit { width: 148px; height: 119px; padding: 5px; }
-.unit-shot { width: 100%; height: 58px; }
+.unit { width: 148px; height: 119px; padding: 5px; } .unit > b, .unit > span { flex-shrink: 0; }
+.unit-shot { width: 100%; height: 58px; min-height: 30px; flex-shrink: 1; }
 .unit-bar { display: block; flex: none; height: 5px; margin: 4px 0; background: var(--th-hair); } .unit-bar i { display: block; height: 100%; transition: width 300ms var(--ease-out); }
 .unit-on { box-shadow: 0 0 0 3px var(--th-action), var(--th-shadow-card); }
 .where-shot { width: 170px; height: 119px; box-shadow: var(--th-shadow-card); }
@@ -194,3 +194,6 @@
 .hang button:hover { background: rgb(from var(--th-brass-deep) r g b / 0.16); }
 .turn-row { position: relative; } .turn-row .turn-find { flex: 1; min-width: 0; }
 @media (max-width: 1500px) { .head-wide { width: 330px; } .head-wide .head-shot { width: 104px; } .order-says { width: 400px; } .week { width: 520px; } }
+/* what a part of a sheet says is laid down when it is opened */
+.laid { animation: laid 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes laid { from { opacity: 0; transform: translateY(10px); } }

@@ -325,7 +325,7 @@ export class GlobeScene {
   private lit = { value: 0 };
   private stale: 'fronts' | 'any' | 'owners' | null = null;
   /** The land is read again once, before the next picture, however many places changed in between. */
-  private syncLand(what: 'fronts' | 'any' | 'owners' = 'any') { if (this.stale !== 'owners' && !(this.stale === 'any' && what === 'fronts')) this.stale = what; this.wake(); }
+  private syncLand(what: 'fronts' | 'any' | 'owners' = 'any') { this.stale = this.stale && this.stale !== what ? 'owners' : what; this.wake(); } // two kinds in one frame: everything is sorted, or a war that ended keeps its line
 
   private most = 1;
   private resize = () => {

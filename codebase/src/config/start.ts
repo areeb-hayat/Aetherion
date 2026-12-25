@@ -34,6 +34,6 @@ export const START = { giant: 3, short: 0.5, rich: 1.6, restless: 40, firm: 65, 
 /** The three first steps: each lights one thing on the screen, and is done by doing it. */
 export const FIRST_STEPS = [
   { id: 'stock', says: 'Click the lit figure: the map shows where more could come from.' },
-  { id: 'build', says: 'Click the lit ring on the map and build there.' },
+  { id: 'build', says: 'Click the lit place on the map and build there.' },
   { id: 'turn', says: 'That is all for this week. End the turn.' },
 ] as const;

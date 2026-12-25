@@ -8,7 +8,7 @@ import { watchWarnings } from '@/features/notifications/alerts';
 import { Minimap } from '@/features/map/Minimap';
 import { Welcome } from '@/features/menu/Welcome';
 import { useBasePanel } from '@/store/basePanel';
-import { useFirstSteps } from '@/store/firstSteps';
+import { useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTurns } from '@/store/turns';
@@ -65,6 +65,8 @@ export function Table() {
   const world = useWorldStore((s) => s.loaded), running = useTurns((s) => s.running), card = useOpenCard(), box = useRef<HTMLDivElement>(null), [wide, setWide] = useState(0), [w, setW] = useState(() => (typeof window === 'undefined' ? 1920 : window.innerWidth));
   const asked = useUIStore((s) => s.topic !== null || s.thing !== null || s.subject !== null || s.confirm !== null || s.pick !== null || s.selectedProvinceId !== null);
   useEffect(() => (world ? watchWarnings() : undefined), [world]);
+  // it listens for as long as we play: while a step is being done another sheet lies in its place
+  useEffect(() => watchFirstSteps(), []);
   useEffect(() => { const on = () => setW(window.innerWidth); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   // the week is read once: whatever is opened next takes its place
   useEffect(() => { if (running || asked) closeWeek(); }, [running, asked]);

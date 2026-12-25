@@ -26,7 +26,7 @@ import { growthFactor, yearsElapsed } from '@/sim/growth';
 import { capitalProvinceOf } from '@/sim/territory';
 
 export interface Source { pid: number; /** What it gives a turn (or holds). */ amount: number; works: boolean }
-export interface Chance { pid: number; code: string; name: string; gain: number; cost: number; turns: number }
+export interface Chance { id: StockId; pid: number; code: string; name: string; gain: number; cost: number; turns: number }
 export interface Supply { from: string; amount: number; /** A lasting deal, or bought on the market. */ deal: boolean; by: 'land' | 'sea'; through: readonly string[]; trouble: string | null }
 
 const land = (me: string) => [...new Set([...provincesOf(me), ...Object.entries(useUnitStore.getState().control).filter(([, n]) => n === me).map(([p]) => Number(p))])].filter((p) => controllerOf(p) === me && !useWorldStore.getState().provinces.get(p)?.isSea);
@@ -79,7 +79,7 @@ export function chancesFor(id: StockId, most = 6, me = playerActor() ?? ''): Cha
   for (const c of groundFor(id, me).slice(0, 40)) {
     if (out.length >= most) break;
     const o = buildOptions(c.pid).find((x) => x.code === c.code);
-    if (o?.ok) out.push({ ...c, name: o.name, cost: o.cost, turns: Math.max(1, Math.ceil(o.days / 7)) });
+    if (o?.ok) out.push({ ...c, id, name: o.name, cost: o.cost, turns: Math.max(1, Math.ceil(o.days / 7)) });
   }
   return out;
 }

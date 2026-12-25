@@ -20,7 +20,8 @@ function Orders() {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener('pointerdown', away, true); return () => window.removeEventListener('pointerdown', away, true);
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); setOpen(false); } };
+    window.addEventListener('pointerdown', away, true); window.addEventListener('keydown', key, true); return () => { window.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', key, true); };
   }, [open]);
   return (
     <div ref={box} className="flex">

@@ -1,7 +1,8 @@
 /** The paper being read, over the whole screen: time stands still, the keys are kept
  *  from the map. Esc or the cross puts it away; a report then counts as read, a question still waits. */
 import { useEffect, useRef } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { motion as M } from '@/config/tokens';
 import { setSimSpeed } from '@/engine/engineSingleton';
 import { useSimStore } from '@/store/simStore';
 import { MessageStage } from './MessageRenderer';
@@ -10,12 +11,21 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { eventMessage } from './gameMessages';
 import { usePaperStore } from './paperStore';
 
+const WHOLE = 'inset(0px 0px 0px 0px)';
+/** The letter that was clicked, as a window in the screen: the room opens out of it and closes back into it. */
+function windowOf(): string | null {
+  const el = document.activeElement?.closest('button'), r = el?.closest('[data-hud]') ? el.getBoundingClientRect() : null;
+  return r && r.width ? `inset(${r.top.toFixed()}px ${(window.innerWidth - r.right).toFixed()}px ${(window.innerHeight - r.bottom).toFixed()}px ${r.left.toFixed()}px)` : null;
+}
+
 export function TheatreHost() {
   const message = usePaperStore((s) => s.message);
   const close = () => { const m = usePaperStore.getState().message; usePaperStore.getState().close(); m?.read?.(); };
   const waiting = useNotificationStore((s) => s.toasts).filter((t) => t.kind === 'answer' && `event:${t.id}` !== message?.id).sort((a, b) => NOTICES[a.kind].order - NOTICES[b.kind].order);
   const box = useRef<HTMLDivElement>(null);
-  const up = message !== null;
+  const up = message !== null, still = useReducedMotion(), from = useRef<string | null>(null), was = useRef(false);
+  if (up !== was.current) { was.current = up; if (up) from.current = still ? null : windowOf(); }
+  const shut = from.current ? { clipPath: from.current, opacity: 1 } : { opacity: 0 };
 
   useEffect(() => {
     if (!up) return;
@@ -49,7 +59,7 @@ export function TheatreHost() {
   return (
     <AnimatePresence>
       {message && (
-        <motion.div key="paper" ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] overflow-hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 1.02 }} transition={{ duration: 0.18 }}>
+        <motion.div key="paper" ref={box} data-hud data-stage className="pointer-events-auto fixed inset-0 z-[60] overflow-hidden" initial={shut} animate={from.current ? { clipPath: WHOLE, opacity: 1 } : { opacity: 1 }} exit={{ ...shut, opacity: 0, transition: { duration: M.duration.base, ease: M.ease.out, opacity: { duration: M.duration.fast, delay: from.current ? 0.12 : 0 } } }} transition={{ duration: M.duration.slow, ease: M.ease.out }}>
           <MessageStage message={message} onClose={close} next={next} />
         </motion.div>
       )}
