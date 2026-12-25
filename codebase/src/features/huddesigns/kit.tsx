@@ -11,7 +11,7 @@ const files = import.meta.glob('./art/**/*.webp', { eager: true, query: '?url', 
 export const art = (path: string) => files[`./art/${path}.webp`] ?? '';
 
 export interface Hud {
-  dir: Dir; sit: Sit; night: boolean; W: number; H: number; scene: SceneId; near: boolean; go: (s: Sit) => void;
+  dir: Dir; sit: Sit; night: boolean; W: number; H: number; scene: SceneId; calm: boolean; near: boolean; go: (s: Sit) => void;
   on: boolean[]; toggle: (i: number) => void; target: number; aim: (id: number) => void; zone: number; pickZone: (id: number) => void; msg: number; read: (i: number) => void; setNear: (v: boolean) => void;
   orders: number; order: () => void; undo: () => void; at: (x: number, y: number) => { x: number; y: number }; ox: number; k: number; hover: number | null; setHover: (id: number | null) => void; note: string; say: (s: string) => void; queue: string[]; build: (s: string) => void; setNight: (v: boolean) => void;
 }
@@ -21,7 +21,7 @@ export function useHudState(dir: Dir, sit: Sit, night: boolean, W: number, H: nu
   const [on, setOn] = useState([false, false, true]), [target, setTarget] = useState(TARGET), [zone, setZone] = useState(OILZONE), [msg, setMsg] = useState(0), [orders, setOrders] = useState(0), [hover, setHover] = useState<number | null>(null), [near, setNear] = useState(true), [note, say] = useState(''), [queue, setQueue] = useState<string[]>([]);
   useEffect(() => { if (!note) return; const t = setTimeout(() => say(''), 2600); return () => clearTimeout(t); }, [note]);
   const k = Math.max(W / 1920, H / 1080), ox = (W - 1920 * k) / 2 + (dir === 'c' ? 256 : 0), oy = (H - 1080 * k) / 2;
-  return { dir, sit, night, W, H, near, setNear, scene: sit === 'signs' ? (near ? 'front' : 'wide') : SCENE_OF[sit], go: (s) => { setHover(null); setSit(s); }, on, toggle: (i) => setOn((l) => l.map((v, j) => (j === i ? !v : v))), target, aim: (id) => { setTarget(id); setSit('ask'); }, zone, pickZone: (id) => { setZone(id); setSit('zone'); }, msg, read: (i) => { setMsg(i); setSit('minister'); },
+  return { calm: new URLSearchParams(location.search).has('calm'), dir, sit, night, W, H, near, setNear, scene: sit === 'signs' ? (near ? 'front' : 'wide') : SCENE_OF[sit], go: (s) => { setHover(null); setSit(s); }, on, toggle: (i) => setOn((l) => l.map((v, j) => (j === i ? !v : v))), target, aim: (id) => { setTarget(id); setSit('ask'); }, zone, pickZone: (id) => { setZone(id); setSit('zone'); }, msg, read: (i) => { setMsg(i); setSit('minister'); },
     orders, order: () => { setOrders((n) => n + 1); }, undo: () => setOrders((n) => Math.max(0, n - 1)), ox, at: (x, y) => ({ x: ox + x * k, y: oy + y * k }), k, hover, setHover, note, say, queue, build: (s) => { setQueue((q) => [...q, s]); setOrders((n) => n + 1); }, setNight };
 }
 export const HudProvider = Ctx.Provider;
@@ -59,7 +59,7 @@ export function Mini({ kind, w, h, big, names = big, children }: { kind: 'paper'
 /** Signs that would lie on each other stand side by side. */
 const spread = (l: Post[]) => { const out: Post[] = []; for (const p of l) { const q = out.find((o) => Math.abs(o.x - p.x) < 92 && Math.abs(o.y - p.y) < 40); out.push(q ? { ...p, x: q.x + (p.x >= q.x ? 94 : -94), y: q.y, up: q.up } : p); } return out; };
 
-const OVER = '.a-sheet,.b-doc,.b-tape,.b-felt,.c-rail,.c-card,.c-gazette,.c-note,.c-stamp,.c-seal,.c-hint,.d-at,.d-top>div,.d-strip,.d-line,.d-end,.d-globe,.d-calls,.d-says,.d-week,.hd-person';
+const OVER = '.a-sheet,.b-doc,.b-tape,.b-turn,.b-felt,.b-photo,.c-rail,.c-card,.c-gazette,.c-note,.c-stamp,.c-seal,.c-hint,.d-at,.d-top>div,.d-strip,.d-line,.d-end,.d-globe,.d-calls,.d-says,.d-week,.hd-person';
 /** The middle of a zone on the picture. */
 export const middleOf = (scene: SceneId, id: number) => { const n = (SCENES[scene].zones.find((z) => z[0] === id)?.[3] ?? 'M960 540').match(/-?\d+(\.\d+)?/g)!.map(Number); let x = 0, y = 0; for (let i = 0; i < n.length; i += 2) { x += n[i]; y += n[i + 1]; } return [(2 * x) / n.length, (2 * y) / n.length] as const; };
 
