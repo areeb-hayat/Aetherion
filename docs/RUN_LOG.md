@@ -571,4 +571,6 @@ A session played Pakistan by clicks for 52 turns (stopped by the owner): `docs/r
 - **The others build with sense:** what they have least of, in the largest of their provinces without one. Before it was the first thing on a list, always in the capital: 305 hospitals in three years, up to four in one city.
 - **Found on the way:** a second purchase of ammunition on the first day left a country with none for good, so wars between others stood still. Put right.
 - **Checks changed in what they measure:** the world after three years has a new reference (95.2 trillion, was 100.4; the limit of 5% stays). The last 1.4% are industrial belts, which used to count shield sites as industry. The check on spies now asks whether the blind misjudge the risk, not who happened to be caught in one world.
+- **Speed:** a turn day took a fifth less time once prices were kept for the day and developments indexed by kind; the long Saudi campaign is inside its limit again.
+- **Checks:** 7,393 of 7,393 ordinary and 97 of 97 speed checks. Pictures of the finished app: `docs/img/zones55/`.
 - **Old saves** do not open any more (another set of zones); the home screen says so.

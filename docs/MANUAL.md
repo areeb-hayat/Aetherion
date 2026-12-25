@@ -72,6 +72,12 @@ The search box finds anything else: a country, a place, a unit, a building, or a
 
 Declaring war costs standing if there is no good reason for it. Battles last some turns; their cards show who is winning and who can help. A city is surrounded, starved or stormed. A war ends only by talks: open **Wars** in the Military lens. Land taken in war stays the enemy's until a treaty, an annexation or a long quiet, and it is angry until then.
 
+**Strikes**: click an air base, a missile silo or guns, choose who strikes, click one of the gold zones and confirm. It hits at once, once a turn each. Air bases have health: hit often enough, one stops working until it is repaired.
+
+**Air defence and bunkers** take no zone of their own: build them beside what is there, then raise them. Guns become a shield site, then a large one; trenches become bunkers, then deep bunkers. A base or a fort takes its whole zone.
+
+**Buildings that help an army**: a hospital mends brigades nearby, a supply depot holds more oil and shells and feeds troops further out, a radar station spoils surprise from the air.
+
 **What we tell our people** (Military, *Call-up and factories*): say nothing, rally them, or say we are winning. Units get their spirit back faster, for money and a little trust. A lie can come out, and then costs prestige.
 
 **Saboteurs** (a country's card, *What our spies know*): send them after an air defence site, an arms plant, the railway or the depots. If they are caught nothing is harmed, and the other side has a reason for war.

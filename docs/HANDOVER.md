@@ -1,6 +1,6 @@
 # Daisy Doctrine: handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-24.
+Any Claude can take over from this file. Last updated 2026-12-25.
 
 **The name is Daisy Doctrine** (owner, 2026-12-24, "for now"). It was called Aetherion. The old name lives on only where a change would cost players their saves (`com.aetherion.game`, the save folder, the storage keys) and in the repository's name. One place holds the shown name: `config/meta.ts`.
 
@@ -10,7 +10,8 @@ A **turn-based** game of leading one real country on a map of the whole world, o
 - **The target is `docs/SPEC_SHIP.md`** (approved by the owner 2026-12-23), **as changed by its section 0** (the owner's word of 2026-12-24 on the look, the market, lakes and units). Together they win over every older paper and the history below.
 - **Slices 1 to 16 are built** (version 0.9.0). Reports, speeds and what is not proven: the end of `docs/RUN_LOG.md`. Choices made while the owner was away: `docs/DECISIONS_WHILE_AWAY.md`.
 - **The playtest of 2026-12-24** (Pakistan, 52 turns by clicks): `docs/reports/qa-pakistan/LOG.md`. What was fixed: the end of `docs/RUN_LOG.md`; its checks are the ones that begin with "qa:".
-- **Next: `docs/SPEC_LIVING_MAP.md`, a draft.** Fewer and bigger zones, straight rivers, roads that are drawn by hand, strikes on zones with the result at once, 3D pieces on paper. **Do not build it before the owner has chosen the look and answered its section 9.** Every 3D piece is shown to the owner first.
+- **`docs/SPEC_LIVING_MAP.md` is built but for its 3D pieces** (2026-12-25; its last section says what is left). Real amounts, moods, factories with research and homes, strikes by click, nuclear strikes over several zones, 55,000 zones, defences with levels, buildings that do what their card says. The 3D paper-and-real pieces live on their own branch; **every one is shown to the owner before it comes in.**
+- **Developments by kind:** ask `sitesCoded(code)` (`store/buildings.ts`), never walk through all of them: there are 17,000. What a building does besides money and mood is in `config/buildingWork.ts`.
 - **The header looks one turn ahead**, for money (`store/nextTurn.ts`) and goods (`stockView`). Anything new that moves money or goods must be counted there; "qa: what the header promised is what the turn did" holds it.
 - What friends get: `release/` (made by `pnpm release`; never published by us). The one-page guide: `docs/guide.html`.
 
