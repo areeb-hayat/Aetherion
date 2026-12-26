@@ -1,6 +1,6 @@
 /** Landmarks and natural wonders at work: who has them, what they bring in, and the standing they give and take (table: config/landmarks). */
 import { tradeKeptOf } from '@/sim/tradeChannel';
-import { LANDMARK_GIVES, LANDMARK_MOST, LANDMARK_PRESTIGE, LANDMARKS, WONDERS, WONDER_GIVES, landmarksIn, type Landmark, type Wonder } from '@/config/landmarks';
+import { LANDMARK_GIVES, LANDMARK_MOST, LANDMARK_PRESTIGE, LANDMARKS, WONDERS, WONDER_GIVES, isOurs, landmarksIn, type Landmark, type Wonder } from '@/config/landmarks';
 import { hotTurns } from '@/sim/nuclearChannel';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { provinceGdp } from '@/sim/economy';
@@ -61,7 +61,8 @@ export const heldBy = (nation: string): { landmarks: Landmark[]; wonders: Wonder
 
 /** What the player had when last looked at: nothing is won or lost by loading a game. */
 let had: { nation: string; at: number; names: Map<string, number> } | null = null;
-export const forgetLandmarks = () => { had = null; };
+const lostOnce = new Set<string>();
+export const forgetLandmarks = () => { had = null; lostOnce.clear(); };
 /** Once a day: one that changed hands is news, and moves our standing. */
 export function watchLandmarks(): void {
   const me = playerActor(), t = hours();
@@ -70,6 +71,7 @@ export function watchLandmarks(): void {
   had = { nation: me, at: t, names };
   if (!old || old.nation !== me || t < old.at || t - old.at > 24 * 15) return;
   const say = (severity: 'INFO' | 'HIGH', headline: string, detail: string, pid: number) => useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'MILITARY', severity, headline, detail, pid });
-  for (const [n, pid] of names) if (!old.names.has(n)) { gainPrestige(LANDMARK_PRESTIGE.take, `hold ${n}`); say('INFO', `${n} is in our hands`, 'What its visitors spend comes to us now, and the world has noticed.', pid); }
-  for (const [n, pid] of old.names) if (!names.has(n)) { losePrestige(LANDMARK_PRESTIGE.lose, `lost ${n}`); say('HIGH', `We have lost ${n}`, 'What it brought in goes to whoever holds it now.', pid); }
+  const built = new Set(mine.landmarks.filter(isOurs).map((l) => l.name)); // what we built ourselves is no prize, and has its own news
+  for (const [n, pid] of names) if (!old.names.has(n) && !(built.has(n) && !lostOnce.has(n))) { gainPrestige(LANDMARK_PRESTIGE.take, `hold ${n}`); say('INFO', `${n} is in our hands`, 'What its visitors spend comes to us now, and the world has noticed.', pid); }
+  for (const [n, pid] of old.names) if (!names.has(n)) { lostOnce.add(n); losePrestige(LANDMARK_PRESTIGE.lose, `lost ${n}`); say('HIGH', `We have lost ${n}`, 'What it brought in goes to whoever holds it now.', pid); }
 }

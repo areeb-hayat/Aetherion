@@ -56,6 +56,22 @@ pub fn save_write(app: AppHandle, request: Request<'_>) -> Result<(), String> {
     put().map_err(|e| { let _ = fs::remove_file(&side); e.to_string() })
 }
 
+/// A picture the player asked for, in the Pictures folder of this computer (beside the saves when a test has named a folder of its own). Never writes over another.
+#[tauri::command(async)]
+pub fn picture_save(app: AppHandle, request: Request<'_>) -> Result<String, String> {
+    let name = request.headers().get("picture-name").and_then(|v| v.to_str().ok()).ok_or("no name")?.to_string();
+    if name.is_empty() || name.len() > 80 || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == ' ') { return Err("not a name".into()); }
+    let InvokeBody::Raw(bytes) = request.body() else { return Err("no content".into()) };
+    let dir = match std::env::var_os("AETHERION_SAVE_DIR") {
+        Some(d) if !d.is_empty() => PathBuf::from(d),
+        _ => app.path().picture_dir().map_err(|e| e.to_string())?,
+    }.join("Daisy Doctrine");
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let to = (1..1000).map(|i| dir.join(if i == 1 { format!("{name}.png") } else { format!("{name} {i}.png") })).find(|p| !p.exists()).ok_or("too many")?;
+    fs::write(&to, bytes).map_err(|e| e.to_string())?;
+    Ok(to.to_string_lossy().into_owned())
+}
+
 #[tauri::command(async)]
 pub fn save_delete(app: AppHandle, id: String) -> Result<(), String> {
     let f = file(&app, &id)?;

@@ -7,9 +7,10 @@ import * as eastasia from './eastasia';
 import * as europe from './europe';
 import * as middle from './middle';
 import * as nature from './nature';
+import * as ours from './ours';
 import * as southasia from './southasia';
 
-const BUILT = { ...europe, ...americas, ...middle, ...southasia, ...eastasia };
+const BUILT = { ...europe, ...americas, ...middle, ...southasia, ...eastasia, ...ours };
 export type LandmarkModel = keyof typeof BUILT; export type NatureModel = keyof typeof nature;
 export type LandmarkPiece = `lm:${LandmarkModel}` | `nat:${NatureModel}`;
 export const LANDMARK_MODELS = Object.keys(BUILT) as LandmarkModel[], NATURE_MODELS = Object.keys(nature) as NatureModel[];

@@ -1,6 +1,8 @@
 /** The look of the map (docs/SPEC_SHIP.md 4 and 7): country colours, the lines, the stepped land, and who is shown to hold what. */
 import { existsSync, readFileSync } from 'node:fs';
 import colours from '@/config/countryColours.json';
+import { CROSSINGS } from '@/config/crossings';
+import { isUnfounded } from '@/sim/sovereignty';
 import { countryColour } from '@/config/countryColours';
 import { LOOK, MAP_LIGHT, STEPS } from '@/config/mapLook';
 import { cbLab, dist, lab } from '@/map/art/colourMaths.mjs';
@@ -19,11 +21,12 @@ export function mapLookChecks({ run, ok, freshCampaign }: Tools) {
     const world = useWorldStore.getState(), of = colours as Record<string, string[]>;
     const land = [...world.provinces.values()].filter((p) => !p.isSea), border = new Set<string>(), next = new Map<string, Set<string>>();
     for (const p of land) for (const q of neighbours(p.id)) {
+      if (CROSSINGS.some((x) => (x.a === p.id && x.b === q) || (x.b === p.id && x.a === q))) continue; // a tunnel or a bridge over the sea: they do not touch on the map
       const b = world.provinces.get(q); if (!b || b.isSea || b.nationId === p.nationId) continue;
       border.add([p.nationId, b.nationId].sort().join('|'));
       (next.get(p.nationId) ?? next.set(p.nationId, new Set()).get(p.nationId)!).add(b.nationId);
     }
-    const missing = [...world.nations.keys()].filter((id) => !of[id]);
+    const missing = [...world.nations.keys()].filter((id) => !of[id] && !isUnfounded(id));
     ok(missing.length === 0, `every country has its two colours (${missing.length} have none${missing.length ? ': ' + missing.slice(0, 5).join(', ') : ''})`);
     const closest = (pairs: Iterable<string>, k: number, eye: (h: string) => number[]) => { let m = 1e9, who = ''; for (const s of pairs) { const [a, b] = s.split('|'); if (!of[a] || !of[b]) continue; const d = dist(eye(of[a][k]), eye(of[b][k])); if (d < m) { m = d; who = s; } } return { m, who }; };
     // Measured 2026-12-23 when the colours were chosen (scripts/art/build-colours.mjs): 39.2 and 31.8. The spec asked for 30; before, the closest pair was 11.6.

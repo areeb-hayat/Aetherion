@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { UNSC } from '@/config/orgs';
-import { PROJECTS, GREAT_IDS, type ProjectId } from '@/config/projects';
+import { PROJECTS, PROJECT_IDS, GREAT_IDS, type ProjectId } from '@/config/projects';
 import { useWorldEvents } from '@/store/worldEvents';
 import { RACE, RACES, RECORDS, VICTORIES, VICTORY, VICTORY_IDS, fameStep, type RaceKind, type RecordId, type VictoryId } from '@/config/victories';
 import { YEAR_HOURS } from '@/config/economy';
@@ -79,12 +79,12 @@ const say = (h: number, headline: string, detail: string, severity: Severity, to
 function owners(): string {
   const runs: [string, number][] = [];
   for (const p of [...useWorldStore.getState().provinces.values()].filter((x) => !x.isSea).sort((a, b) => a.id - b.id)) { const last = runs[runs.length - 1]; if (last?.[0] === p.nationId) last[1]++; else runs.push([p.nationId ?? '', 1]); }
-  return runs.map(([n, k]) => `${n}${k}`).join(',');
+  return runs.map(([n, k]) => `${n}:${k}`).join(',');
 }
 /** ...and read back: the owner of each province on the first day. */
 export function ownersThen(): Map<number, string> {
   const ids = [...useWorldStore.getState().provinces.values()].filter((x) => !x.isSea).map((p) => p.id).sort((a, b) => a - b), out = new Map<number, string>(); let i = 0;
-  for (const part of S().then.split(',')) { const m = /^(.*?)(\d+)$/.exec(part); if (m) for (let k = Number(m[2]); k > 0; k--) out.set(ids[i++], m[1]); }
+  for (const part of S().then.split(',')) { const m = /^(.*):(\d+)$/.exec(part); if (m) for (let k = Number(m[2]); k > 0; k--) out.set(ids[i++], m[1]); }
   return out;
 }
 
@@ -251,7 +251,7 @@ function newRace(us: string, h: number): Race | null {
       if (!can.length) continue;
       other = pick(can, 'other');
     } else if (kind === 'project') {
-      const can = (Object.keys(PROJECTS) as ProjectId[]).filter((p) => !PROJECTS[p].great && !whyNotProject(us, p) && doneBy(rival)[p] === undefined);
+      const can = PROJECT_IDS.filter((p) => !PROJECTS[p].great && !whyNotProject(us, p) && doneBy(rival)[p] === undefined);
       if (!can.length) continue;
       what = pick(can, 'what');
     } else if (kind === 'record') what = pick(Object.keys(RECORDS) as RecordId[], 'what');

@@ -39,6 +39,7 @@ import { Forces } from '@/features/living/page/Forces';
 import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
 import { Ending } from '@/features/winning/Ending';
+import { FilmScreen } from '@/features/winning/Film';
 import { AgeCard } from '@/features/winning/Ages';
 import { FrontPage } from '@/features/winning/FrontPage';
 import { ReignEnd } from '@/features/state/ReignEnd';
@@ -307,6 +308,7 @@ export default function App() {
       {playing && <AgeCard />}
       {playing && <FrontPage />}
       {playing && <Ending />}
+      {playing && <FilmScreen />}
       {playing && <NewGovernment />}
       {playing && <BoxSelect />}
       {playing && <DialogPause />}

@@ -10,11 +10,11 @@ export const WAYS: Record<Way, { label: string; turns: number; cost: number; ris
 };
 
 export type GreatId = 'space' | 'energy' | 'medicine';
-export type ProjectId = GreatId | 'rail' | 'port' | 'capital' | 'water' | 'sun' | 'atom' | 'chips' | 'launch' | 'games' | 'fund' | 'learning' | 'health' | 'homes' | 'land';
+export type ProjectId = GreatId | 'rail' | 'port' | 'capital' | 'water' | 'sun' | 'atom' | 'chips' | 'launch' | 'games' | 'fund' | 'learning' | 'health' | 'homes' | 'land' | 'wonder';
 /** Where it stands: the kind of place it needs. */
 export type Ground = 'capital' | 'coast' | 'river' | 'desert' | 'city' | 'farm' | 'empty';
 export interface ProjectDef {
-  label: string; says: string; icon: PaintedName; great?: true; ground: Ground;
+  label: string; says: string; icon: PaintedName; great?: true; /** Not one of the list: its shape, city and name are chosen (config/ourWonder). */ own?: true; ground: Ground;
   stages: readonly string[];
   /** Turns a stage takes, and its cost as a share of a year's output. */
   turns: number; share: number;
@@ -43,8 +43,9 @@ export const PROJECTS: Record<ProjectId, ProjectDef> = {
   health: { label: 'Health for all', says: 'A doctor for every village.', icon: 'p_health', ground: 'city', stages: ['The law', 'Nurses and doctors', 'Hospitals', 'Every village'], turns: 16, share: 0.0018, support: 9, calm: 5, leaves: { 2: ['CIV-01', 2], 3: ['CIV-01', 2] } },
   homes: { label: 'A housing drive', says: 'A door of their own for a million families.', icon: 'p_homes', ground: 'city', stages: ['Land', 'Foundations', 'Whole streets', 'The keys'], turns: 13, share: 0.0015, support: 8, calm: 6, growth: [0.0015, 5], leaves: { 1: ['SOC-02', 1], 3: ['SOC-02', 3] } },
   land: { label: 'Land reform', says: 'The fields to those who work them.', icon: 'p_land', ground: 'farm', stages: ['Counting the fields', 'The law', 'The handing over', 'The first harvest'], turns: 13, share: 0.0006, support: 7, calm: 6, leaves: { 3: ['RES-04', 2] } },
+  wonder: { label: 'Our own wonder', says: 'One great landmark, in a city of ours, with our name for it.', icon: 'p_capital', own: true, ground: 'city', stages: ['The drawings', 'The foundations', 'It rises', 'The last stone'], turns: 30, share: 0.005, fame: 8, support: 6, calm: 3 },
 };
-export const PROJECT_IDS = Object.keys(PROJECTS) as ProjectId[];
+export const PROJECT_IDS = (Object.keys(PROJECTS) as ProjectId[]).filter((id) => !PROJECTS[id].own);
 export const GREAT_IDS = PROJECT_IDS.filter((id) => PROJECTS[id].great) as GreatId[];
 export const GREAT_STAGES = GREAT_IDS.reduce((n, id) => n + PROJECTS[id].stages.length, 0);
 

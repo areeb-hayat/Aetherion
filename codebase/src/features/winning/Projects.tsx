@@ -5,12 +5,14 @@ import { money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { playerActor } from '@/store/diplomacyStore';
 import { openTopic, showPlace } from '@/store/askOrder';
-import { doneBy, dropProject, nextStage, offered, partOf, runsOf, stageOf, startProject, useProjects, type Run } from '@/store/projects';
+import { doneBy, dropProject, headOf, nextStage, offered, partOf, runsOf, stageOf, startProject, useProjects, type Run } from '@/store/projects';
 import { useSimStore } from '@/store/simStore';
 import { order } from '@/store/undo';
 import { useWorldStore } from '@/store/worldStore';
+import { Shot, shot } from '@/features/living/Shot';
 import { Painted } from '@/ui/icons/Painted';
 import { Button, Section } from '@/ui/kit';
+import { OurWonder, OurWonders } from './OurWonder';
 
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
 /** What a finished project brings, in a few words. */
@@ -22,7 +24,7 @@ export function brings(what: ProjectId): string {
   if (d.calm) out.push(`unrest\u00a0−${d.calm}`);
   return out.join(', ');
 }
-function Ways({ what, onPick, blocked }: { what: ProjectId; onPick: (w: Way) => void; blocked?: string | null }) {
+export function Ways({ what, onPick, blocked }: { what: ProjectId; onPick: (w: Way) => void; blocked?: string | null }) {
   const me = playerActor() ?? '', treasury = useSimStore((s) => s.treasury);
   return (
     <div className="grid grid-cols-3 gap-2" data-testid="ways">
@@ -37,11 +39,11 @@ function RunCard({ r }: { r: Run }) {
   const d = PROJECTS[r.what], [msg, setMsg] = useState<string | null>(null), [sure, setSure] = useState(false), left = Math.max(1, Math.ceil((r.until - useSimStore.getState().gameHours) / 168));
   return (
     <div data-testid="project" className={`p-3 ${r.waits !== undefined ? 'border border-th-action' : 'bg-th-header'}`}>
-      <button data-noorder data-plain onClick={() => showPlace(r.pid)} title="Show it on the map" className="flex w-full items-center gap-3 text-left"><Painted name={d.icon} size={32} /><span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{d.label}</b><span className="block text-th-label text-th-muted">{place(r.pid)}</span></span></button>
+      <button data-noorder data-plain onClick={() => showPlace(r.pid)} title="Show it on the map" className="flex w-full items-center gap-3 text-left">{r.own ? <Shot src={shot(`lm-${r.own.piece}`)} className="h-14 w-14 shrink-0 object-cover" /> : <Painted name={d.icon} size={32} />}<span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{headOf(r)}</b><span className="block text-th-label text-th-muted">{place(r.pid)}</span></span></button>
       <ol className="mt-3 flex gap-1" aria-label={`Stage ${r.stage + 1} of ${d.stages.length}`}>{d.stages.map((s, i) => <li key={s} title={s} className="h-2 flex-1 overflow-hidden bg-th-hair"><span className="block h-full bg-th-good transition-all duration-th" style={{ width: `${i < r.stage ? 100 : i === r.stage ? partOf(r) * 100 : 0}%` }} /></li>)}</ol>
       <p className="mt-2 flex justify-between gap-2 text-th-label"><span><b>{d.stages[r.stage]}</b>{r.hitch ? ', after a setback' : ''}</span><span className="text-th-muted">{r.waits !== undefined ? 'Waits for our word' : `${turnsText(left)} left`}</span></p>
-      {r.waits !== undefined && <div className="mt-2"><Ways what={r.what} onPick={(w) => order(`${d.label}: ${WAYS[w].label.toLowerCase()}`, () => { const x = nextStage(r.id, w); setMsg(x.ok ? null : x.reason ?? null); return x; })} /><p className="mt-1 text-th-label text-th-muted">Say nothing for {PROJECT.waits} turns, and it goes on the safe way.</p></div>}
-      <div className="mt-2 flex gap-2"><Button data-noorder={!sure || undefined} kind={sure ? 'danger' : 'secondary'} title="Half of what is not used yet comes back. People remember it." onClick={() => (sure ? order(`Give up ${d.label}`, () => dropProject(r.id)) : setSure(true))}>{sure ? 'Yes, give it up' : 'Give it up'}</Button></div>
+      {r.waits !== undefined && <div className="mt-2"><Ways what={r.what} onPick={(w) => order(`${headOf(r)}: ${WAYS[w].label.toLowerCase()}`, () => { const x = nextStage(r.id, w); setMsg(x.ok ? null : x.reason ?? null); return x; })} /><p className="mt-1 text-th-label text-th-muted">Say nothing for {PROJECT.waits} turns, and it goes on the safe way.</p></div>}
+      <div className="mt-2 flex gap-2"><Button data-noorder={!sure || undefined} kind={sure ? 'danger' : 'secondary'} title="Half of what is not used yet comes back. People remember it." onClick={() => (sure ? order(`Give up ${headOf(r)}`, () => dropProject(r.id)) : setSure(true))}>{sure ? 'Yes, give it up' : 'Give it up'}</Button></div>
       {msg && <p role="status" className="mt-1 text-th-label text-th-war">{msg}</p>}
     </div>
   );
@@ -64,6 +66,8 @@ export function Projects() {
       {runs.length ? <div className="space-y-2">{runs.map((r) => <RunCard key={r.id} r={r} />)}</div> : <p className="text-th-row text-th-muted">Nothing yet. Two can be built at once.</p>}
       <p className="mt-4 border-t border-th-hair pt-3 text-th-row font-semibold">The three great works</p><p className="text-th-label text-th-muted">All three, and we win by progress.</p>
       {list.filter((o) => PROJECTS[o.what].great).map(row)}
+      <OurWonders />
+      <OurWonder />
       <Section id="projects.all" title="For the country" summary={`${list.filter((o) => !PROJECTS[o.what].great).length}`} defaultOpen>{list.filter((o) => !PROJECTS[o.what].great).map(row)}</Section>
       {done.length > 0 && <Section id="projects.done" title="Finished" summary={`${done.length}`}>{done.map((w) => <p key={w} className="flex items-center gap-2 py-1 text-th-row"><Painted name={PROJECTS[w].icon} size={20} />{PROJECTS[w].label}</p>)}</Section>}
     </div>

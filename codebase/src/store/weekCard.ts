@@ -12,7 +12,7 @@ import { dilemmas } from '@/store/dilemmas';
 import { offers } from '@/store/dealDesk';
 import { kindOf } from '@/store/noticeRules';
 import { PROJECTS } from '@/config/projects';
-import { runsOf } from '@/store/projects';
+import { headOf, runsOf } from '@/store/projects';
 import { STORIES } from '@/config/stories';
 import { stepOf } from '@/store/stories';
 import { stockView } from '@/store/stockpiles';
@@ -45,7 +45,7 @@ export function weekLines(me: string, turn: number, fresh: readonly GameEvent[],
   const kind = (k: string) => fresh.filter((e) => kindOf(e) === k);
   for (const d of dilemmas()) out.push({ icon: iconOf(d.tpl), says: d.title, tone: 0, weight: 100 - d.daysLeft / 7, open: { topic: 'waiting' }, ask: 'Decide', key: `ask:${d.id}`, again: d.daysLeft <= 7 ? 1 : 99 });
   for (const p of useDialogueStore.getState().pending) out.push({ icon: 'talk', says: p.headline, tone: 0, weight: 92, open: { topic: 'waiting' }, ask: 'Answer', key: `ask:${p.id}`, again: 99 });
-  for (const r of runsOf(me)) if (r.waits !== undefined) out.push({ icon: PROJECTS[r.what].icon, says: `${PROJECTS[r.what].label}: the next stage`, tone: 0, weight: 82, open: { topic: 'build.projects' }, ask: 'Choose', key: `stage:${r.id}:${r.stage}`, again: 4 });
+  for (const r of runsOf(me)) if (r.waits !== undefined) out.push({ icon: PROJECTS[r.what].icon, says: `${headOf(r)}: the next stage`, tone: 0, weight: 82, open: { topic: 'build.projects' }, ask: 'Choose', key: `stage:${r.id}:${r.stage}`, again: 4 });
   for (const e of kind('race').slice(0, 2)) out.push({ icon: 'goal', says: e.headline, tone: /beat us|close to winning|too good/.test(e.headline) ? -1 : /^We beat|We are close/.test(e.headline) ? 1 : 0, weight: e.severity === 'HIGH' ? 90 : 60, open: { topic: e.topic ?? 'world.rivals' } });
   const wars = kind('war').filter((e) => e.severity === 'CRITICAL');
   for (const e of wars.slice(0, 2)) out.push({ icon: 'war', says: e.headline, tone: BAD_HEADLINE.test(e.headline) ? -1 : 0, weight: 96, open: e.pid !== undefined ? { pid: e.pid } : { event: e.id } });

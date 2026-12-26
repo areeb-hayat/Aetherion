@@ -718,3 +718,17 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - India's navy also sits at Jamnagar; the computer counts ports on a sea without a way out for little, so it closes Hormuz, not the Caspian; its landing ships look for the least guarded coast.
 - **Checks moved with the design:** a landing in the war model counts our own landing ships; "a landing" takes 17 days instead of 10 (it sails farther, to a coast nobody guards); four destroyers a stretch of sea instead of three.
 - Games from before do not open (saved rules 38).
+### Our own wonder (spec 18.7)
+- **One great landmark in a city of ours:** a tower, a great hall, a monument or a house of prayer after our faith (mosque, cathedral, temple, stupa, pagoda). We choose the city and the name (Build, Projects).
+- Four stages of 30 weeks, half a percent of a year's output each. The next may be begun ten years after the last stone. One of each kind.
+- It is seen from the first foundations: a pit and a crane, then scaffolding and two cranes, then the wonder itself. From then on it is a landmark like any other: visitors, business, trust or calm, for whoever holds the city.
+- Pictures: `docs/img/realism/own-wonders.jpg`, `own-wonder-rising.jpg`, `own-wonder-stands.jpg`. Checks: `real: wonder 1` and `2`.
+### The film of the map, and a picture to send (spec 18.6)
+- **Looking back:** the map from the first day to today, every border in the week it moved, our land in ochre, with the news of those weeks. Any week can be looked at by hand. At the end of a campaign, and at any time from the Chronicle.
+- **A picture for friends:** the world, our flag, glory, land, output and growth. Copied to paste into a message, or saved in the Pictures folder.
+- Pictures: `docs/img/realism/film.jpg`, `picture-to-send.jpg`. Check: `real: film 1`.
+- **Found on the way:** "Then and now" at the end gave wrong owners for hundreds of provinces, since disputed patches have numbers for names. Fixed.
+### Old checks brought up to date
+- The three new carriers have their drawings in the art folder too.
+- Places kept empty for countries founded later are not asked for a name, a government or a colour. Tunnels and bridges over the sea do not make two countries touch on the map, so their colours need not differ as much.
+- The world's books of the first day are compared without soldiers, because soldiers calm the place they stand in since step 5. The limits did not move.

@@ -20,7 +20,7 @@ fn set_fullscreen(window: WebviewWindow, on: bool) -> Result<(), String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![saves::save_list, saves::save_read, saves::save_write, saves::save_delete, leave, set_fullscreen])
+        .invoke_handler(tauri::generate_handler![saves::save_list, saves::save_read, saves::save_write, saves::save_delete, saves::picture_save, leave, set_fullscreen])
         .on_window_event(|window, event| {
             let WindowEvent::CloseRequested { api, .. } = event else { return };
             // asked a second time, or the page does not answer: go at once

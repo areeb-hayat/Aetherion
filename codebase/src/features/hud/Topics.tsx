@@ -58,6 +58,7 @@ import { useScreenStore } from '@/features/theatre/screenStore';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { accountMessage } from '@/features/theatre/gameMessages';
 import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
+import { useFilmUi } from '@/features/winning/Film';
 import { Cell, feelingTone } from '@/features/drawers/parts';
 import { OurFlag } from '@/features/flags/OurFlag';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from '@/features/drawers/nation';
@@ -167,6 +168,7 @@ function History() {
     <div className="space-y-2">
       <StoriesTold />
       <Big icon="chronicle" onClick={() => useChronicleUi.getState().show()}>Open the chronicle</Big>
+      <Big icon="map" onClick={() => useFilmUi.setState({ open: true })}>Look back: the film of the map</Big>
       <Big icon="growth" onClick={() => useUIStore.getState().setFrontOverlay({ statsOpen: true })}>Open the charts</Big>
       <Big icon="notice" onClick={() => useUIStore.getState().openTopic('briefing')}>Read the briefing</Big>
       {accounts.length > 0 && (

@@ -6,6 +6,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { GREAT_IDS, GREAT_STAGES, PROJECT, PROJECTS, PROJECT_IDS, WAYS, type Ground, type ProjectId, type Way } from '@/config/projects';
+import { OUR_WONDER, type WonderForm } from '@/config/ourWonder';
+import type { LandmarkModel } from '@/features/living/landmarks';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { TECHS } from '@/config/research';
 import { gameDate, money } from '@/lib/format';
@@ -19,6 +21,7 @@ import { aiPay, aiReceive } from '@/store/aiTreasury';
 import { addBoost } from '@/store/boosts';
 import { freeZone, useBuildingStore } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
+import { syncWonders } from '@/store/ownLandmarks';
 import { useEconomyStore } from '@/store/economyStore';
 import { pushUnrest } from '@/store/emblemStore';
 import { deed } from '@/store/home';
@@ -33,10 +36,14 @@ import { provincesOf, useWorldStore } from '@/store/worldStore';
 import type { Province, Severity } from '@/types';
 
 const WEEK = 168;
-export interface Run { id: string; what: ProjectId; nation: string; pid: number; stage: number; way: Way; from: number; until: number; paid: number; spent: number; /** The stage is done and the next waits for our choice since this hour. */ waits?: number; /** This stage has gone wrong once. */ hitch?: true }
-interface State { runs: Run[]; done: Record<string, Partial<Record<ProjectId, number>>>; /** Where the finished ones stand: "country|project". */ at: Record<string, number>; fame: Record<string, number>; week: number; seq: number }
-const fresh = (): State => ({ runs: [], done: {}, at: {}, fame: {}, week: -1, seq: 0 });
+export interface Run { id: string; what: ProjectId; nation: string; pid: number; stage: number; way: Way; from: number; until: number; paid: number; spent: number; /** The stage is done and the next waits for our choice since this hour. */ waits?: number; /** This stage has gone wrong once. */ hitch?: true; /** Our own wonder: what it will be. */ own?: OwnPlan }
+/** `city`: as the zone of the city is called on the map. */
+export interface OwnPlan { form: WonderForm; piece: LandmarkModel; name: string; city: string; says: string }
+export interface OwnWonder extends OwnPlan { nation: string; pid: number; at: number }
+interface State { runs: Run[]; done: Record<string, Partial<Record<ProjectId, number>>>; /** Where the finished ones stand: "country|project". */ at: Record<string, number>; fame: Record<string, number>; /** Wonders we built ourselves. */ wonders: OwnWonder[]; week: number; seq: number }
+const fresh = (): State => ({ runs: [], done: {}, at: {}, fame: {}, wonders: [], week: -1, seq: 0 });
 export const useProjects = create<State>()(persist(fresh, { name: 'aetherion-projects', version: 1, storage: deferredStorage<State>() }));
+useProjects.subscribe(syncWonders);
 export const resetProjects = (): void => useProjects.setState(fresh(), true);
 
 const S = () => useProjects.getState(), now = () => useSimStore.getState().gameHours;
@@ -82,6 +89,7 @@ export function whyNotProject(n: string, what: ProjectId): string | null {
   if (runsOf(n).some((r) => r.what === what)) return 'Under way';
   { const wait = notYet(PROJECT_AGE[what] ?? 0); if (wait) return wait; }
   if (d.tech && !knows(n, d.tech)) return `Needs research: ${TECHS.find((t) => t.id === d.tech)?.name ?? ''}`;
+  if (d.own) { const last = Math.max(...S().wonders.filter((w) => w.nation === n).map((w) => w.at)), left = OUR_WONDER.apart - (now() - last) / 8766; if (left > 0) return `${Math.ceil(left)} more ${left <= 1 ? 'year' : 'years'} until the next: one in ${OUR_WONDER.apart}`; }
   if (runsOf(n).length >= PROJECT.atOnce) return 'Two projects are under way already';
   return null;
 }
@@ -102,9 +110,9 @@ export function greatProgress(n: string): number {
 export const partOf = (r: Run): number => (r.waits !== undefined ? 0 : Math.max(0, Math.min(1, (now() - r.from) / Math.max(1, r.until - r.from))));
 
 /** Everything that stands or grows, ours and others', where the map shows it. */
-export function projectsOnMap(): { what: ProjectId; nation: string; pid: number; run?: Run }[] {
+export function projectsOnMap(): { what: ProjectId; nation: string; pid: number; run?: Run; name?: string }[] {
   const s = S();
-  return [...s.runs.map((run) => ({ what: run.what, nation: run.nation, pid: run.pid, run })), ...Object.entries(s.at).map(([key, pid]) => { const [nation, what] = key.split('|'); return { what: what as ProjectId, nation, pid }; })];
+  return [...s.runs.map((run) => ({ what: run.what, nation: run.nation, pid: run.pid, run, name: run.own?.name })), ...s.wonders.map((w) => ({ what: 'wonder' as const, nation: controllerOf(w.pid), pid: w.pid, name: w.name })), ...Object.entries(s.at).map(([key, pid]) => { const [nation, what] = key.split('|'); return { what: what as ProjectId, nation, pid }; })];
 }
 
 /* ---- orders -------------------------------------------------------------------------------------------------------------- */
@@ -115,13 +123,14 @@ const pay = (n: string, cost: number): boolean => {
   if (useSimStore.getState().treasury < cost) return false;
   spendTreasury(cost, 'build'); return true;
 };
-export function startProject(what: ProjectId, way: Way, nation?: string): Result {
-  const n = nation ?? playerActor() ?? '', why = whyNotProject(n, what), at = siteFor(n, PROJECTS[what].ground);
+export function startProject(what: ProjectId, way: Way, nation?: string, own?: OwnPlan & { pid: number }): Result {
+  const n = nation ?? playerActor() ?? '', why = whyNotProject(n, what), at = own ? useWorldStore.getState().provinces.get(own.pid) : siteFor(n, PROJECTS[what].ground);
+  if (PROJECTS[what].own && !own) return { ok: false, reason: 'Choose what it will be first' };
   if (why) return { ok: false, reason: why };
   if (!at) return { ok: false, reason: 'We have no ground for it' };
   const { cost, turns } = stageOf(n, what, way), t = now();
   if (!pay(n, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
-  useProjects.setState((s) => ({ seq: s.seq + 1, runs: [...s.runs, { id: `project:${s.seq + 1}`, what, nation: n, pid: at.id, stage: 0, way, from: t, until: t + turns * WEEK, paid: cost, spent: cost }] }));
+  useProjects.setState((s) => ({ seq: s.seq + 1, runs: [...s.runs, { id: `project:${s.seq + 1}`, what, nation: n, pid: at.id, stage: 0, way, from: t, until: t + turns * WEEK, paid: cost, spent: cost, ...(own ? { own: { form: own.form, piece: own.piece, name: own.name, city: own.city, says: own.says } } : {}) }] }));
   return { ok: true };
 }
 /** The next stage, our way. */
@@ -139,9 +148,13 @@ export function dropProject(id: string): Result {
   useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== id) }));
   // what this stage has not used yet comes back
   const back = r.waits !== undefined ? 0 : r.paid * (1 - partOf(r)) * 0.5;
-  if (r.nation === playerActor()) { if (back > 0) spendTreasury(-back, 'build'); deed(PROJECT.dropped, `We gave up ${lower(PROJECTS[r.what].label)}`); } else if (back > 0) aiReceive(r.nation, back);
+  if (r.nation === playerActor()) { if (back > 0) spendTreasury(-back, 'build'); deed(PROJECT.dropped, `We gave up ${nameOf(r)}`); } else if (back > 0) aiReceive(r.nation, back);
   return { ok: true };
 }
+/** What it is called in a sentence. */
+export const nameOf = (r: Run): string => r.own?.name ?? lower(PROJECTS[r.what].label);
+/** And at the head of one. */
+export const headOf = (r: Run): string => r.own?.name ?? PROJECTS[r.what].label;
 const lower = (s: string) => s[0].toLowerCase() + s.slice(1);
 const patch = (id: string, p: Partial<Run>) => useProjects.setState((s) => ({ runs: s.runs.map((r) => (r.id === id ? { ...r, ...p } : r)) }));
 
@@ -153,18 +166,20 @@ export const takeFame = (): Record<string, number> => { const f = S().fame; if (
 function finishStage(r: Run, h: number): void {
   const d = PROJECTS[r.what], us = r.nation === playerActor(), last = r.stage + 1 >= d.stages.length, left = d.leaves?.[r.stage];
   if (left) stand(r, left, h);
-  if (us) { deed(PROJECT.stage.support, `${d.stages[r.stage]}: ${lower(d.label)}`); gainPrestige(PROJECT.stage.fame, d.label); } else addFame(r.nation, PROJECT.stage.fame);
+  if (us) { deed(PROJECT.stage.support, `${d.stages[r.stage]}: ${nameOf(r)}`); gainPrestige(PROJECT.stage.fame, headOf(r)); } else addFame(r.nation, PROJECT.stage.fame);
   if (!last) {
     patch(r.id, { stage: r.stage + 1, waits: h, from: h, until: h, hitch: undefined });
-    if (us) say(h, `${d.label}: ${lower(d.stages[r.stage])} is done`, `Next: ${lower(d.stages[r.stage + 1])}. How shall we build it?`, 'MEDIUM', r.pid);
+    if (us) say(h, `${headOf(r)}: ${lower(d.stages[r.stage])}, done`, `Next: ${lower(d.stages[r.stage + 1])}. How shall we build it?`, 'MEDIUM', r.pid);
     return;
   }
-  useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== r.id), done: { ...s.done, [r.nation]: { ...s.done[r.nation], [r.what]: h } }, at: { ...s.at, [`${r.nation}|${r.what}`]: r.pid } }));
+  if (r.own) useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== r.id), wonders: [...s.wonders, { ...r.own!, nation: r.nation, pid: r.pid, at: h }] }));
+  else useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== r.id), done: { ...s.done, [r.nation]: { ...s.done[r.nation], [r.what]: h } }, at: { ...s.at, [`${r.nation}|${r.what}`]: r.pid } }));
   if (d.growth) addBoost(r.nation, d.label, d.growth[0], d.growth[1], h);
   if (!us) { addFame(r.nation, d.fame ?? 1); return; }
-  if (d.support) deed(d.support, `${d.label}: finished`);
-  if (d.fame) gainPrestige(d.fame, `${d.label} is finished`);
+  if (d.support) deed(d.support, `${headOf(r)}: finished`);
+  if (d.fame) gainPrestige(d.fame, `${headOf(r)} is finished`);
   if (d.calm) pushUnrest(r.nation, -d.calm);
+  if (r.own) { say(h, `${r.own.name} stands`, `The last stone is laid in ${r.own.city}, and people come from everywhere to see it. It is ours, and it will be here when we are not.`, 'HIGH', r.pid); return; }
   say(h, `${d.label} is finished`, `${d.says} It stands at ${place(r.pid)}.`, 'HIGH', r.pid);
 }
 const addFame = (n: string, by: number) => useProjects.setState((s) => ({ fame: { ...s.fame, [n]: (s.fame[n] ?? 0) + by } }));
@@ -194,7 +209,7 @@ export function projectsWeek(h: number): void {
     const risk = WAYS[r.way].risk;
     if (!r.hitch && risk > 0 && partOf(r) >= 0.5 && unit(`${r.id}:${r.stage}:hitch`) < risk) {
       const more = Math.max(1, Math.round(((r.until - r.from) / WEEK) * PROJECT.setback.turns)), cost = r.paid * PROJECT.setback.cost;
-      if (r.nation === us) { spendTreasury(cost, 'build'); say(h, `${PROJECTS[r.what].label}: a setback`, `Corners were cut on ${lower(PROJECTS[r.what].stages[r.stage])}. It takes ${turnsText(more)} longer and costs ${money(cost)} more.`, 'MEDIUM', r.pid); }
+      if (r.nation === us) { spendTreasury(cost, 'build'); say(h, `${headOf(r)}: a setback`, `Corners were cut on ${lower(PROJECTS[r.what].stages[r.stage])}. It takes ${turnsText(more)} longer and costs ${money(cost)} more.`, 'MEDIUM', r.pid); }
       patch(r.id, { hitch: true, until: r.until + more * WEEK, spent: r.spent + cost });
       continue;
     }

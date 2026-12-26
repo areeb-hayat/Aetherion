@@ -198,10 +198,10 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
 
   // national projects: ours from far, another country's closer in
   if (v.alt < 1) for (const x of projectsOnMap()) {
-    const own = x.nation === me, d = PROJECTS[x.what], at = centre(x.pid); if (!at || (!own && far)) continue;
+    const own = x.nation === me, d = PROJECTS[x.what], at = centre(x.pid); if (!at || (!own && far) || (x.name && !x.run && v.living)) continue; // close by, our wonder itself is seen
     const art = x.run ? (x.run.stage + 1 > d.stages.length / 2 ? 32 : 24) : d.great ? 48 : 32, w = { 24: 44, 32: x.run ? 52 : 56, 48: 72 }[art];
-    add({ kind: 'project', key: `project${x.nation}${x.what}`, at, pid: x.pid, dx: 0, dy: 0, w, h: w, rank: own ? 4.5 : 9, nation: x.nation, icon: d.icon, art, stages: d.stages.length, stage: x.run?.stage ?? d.stages.length, part: x.run ? Math.round(partOf(x.run) * 20) / 20 : 0,
-      says: x.run ? `${own ? '' : `${provinces.get(x.pid)?.nationId ? useWorldStore.getState().nations.get(x.nation)?.name : ''}: `}${d.label}, ${x.run.waits !== undefined && own ? 'waits for our word' : d.stages[x.run.stage].toLowerCase()}` : `${own ? '' : `${useWorldStore.getState().nations.get(x.nation)?.name}: `}${d.label}` });
+    add({ kind: 'project', key: `project${x.nation}${x.what}${x.name ?? ''}`, at, pid: x.pid, dx: 0, dy: 0, w, h: w, rank: own ? 4.5 : 9, nation: x.nation, icon: d.icon, art, stages: d.stages.length, stage: x.run?.stage ?? d.stages.length, part: x.run ? Math.round(partOf(x.run) * 20) / 20 : 0,
+      says: x.run ? `${own ? '' : `${provinces.get(x.pid)?.nationId ? useWorldStore.getState().nations.get(x.nation)?.name : ''}: `}${x.name ?? d.label}, ${x.run.waits !== undefined && own ? 'waits for our word' : d.stages[x.run.stage].toLowerCase()}` : `${own ? '' : `${useWorldStore.getState().nations.get(x.nation)?.name}: `}${x.name ?? d.label}` });
   }
   // what needs us
   if (v.alt < 0.7) for (const [pid, list] of group(needs().filter((n) => !n.battle), (n) => n.pid)) { const at = centre(pid); if (at) add({ kind: 'need', key: `need${pid}`, at, pid, ...size('need'), rank: list.some((n) => n.bad) ? 3 : 8, says: list.map((n) => n.why).join('. '), bad: list.some((n) => n.bad), need: list[0], count: list.length }); }

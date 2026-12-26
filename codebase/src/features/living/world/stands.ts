@@ -23,9 +23,10 @@ import { REGION_OF, type Region } from '../cities';
 import { sideOf, type Side } from '../look';
 import { calm } from '../shown';
 import { NAMED } from '../siteNames';
-import { LANDMARKS, landmarksIn, wonderIn, type Landmark } from '@/config/landmarks';
+import { LANDMARKS, landmarksIn, standingIn, wonderIn, type Landmark } from '@/config/landmarks';
 import { zoneProvince } from '@/config/zones';
 import { landmarkZone } from '@/store/landmarks';
+import { useOurWonders } from '@/store/ownLandmarks';
 import { zoneById } from '@/sim/zones';
 import type { LandmarkPiece } from '../landmarks';
 import { layMarks, type Mark } from './marks';
@@ -46,7 +47,7 @@ const VILLAGES = [2e4, 15e4, 6e5, 18e5];
 
 const looks = new Map<string, { region: Region; faith: number }>();
 /** How a country builds. One the list of cultures does not know builds like its corner of the world. */
-function lookOf(nation: string, at: [number, number]) {
+export function lookOf(nation: string, at: [number, number]) {
   let l = looks.get(nation); if (l) return l; let region = REGION_OF[cultureOfNation(nation)] ?? 'west';
   if (region === 'west' && cultureOfNation(nation) === 'northAmerican' && !['USA', 'CAN', 'AUS', 'NZL'].includes(nation)) { const [lng, lat] = invEqualEarth(at[0], at[1]).map((v) => (v * 180) / Math.PI); region = lat < 32 && lng > -20 && lng < 52 ? 'afro' : lat < 32 && lng > -120 && lng < -30 ? 'latin' : lat < 25 && (lng > 90 || lng < -120) ? 'isles' : 'west'; }
   looks.set(nation, (l = { region, faith: MOSQUES.has(nation) ? 0 : FAITH[region] })); return l;
@@ -64,7 +65,7 @@ function marksOf(own: number): readonly Mark[] {
   let m = marked.get(own); if (m) return m; const z = zoneById(own); if (!z) return []; const over = greatCities().get(own), lord = over && over.at !== z.c && over.size >= sizeFrom(cityPeople(z)) ? ownOf(over) : undefined;
   if (lord !== undefined && lord !== own) { marked.set(own, []); marked.set(own, (m = marksOf(lord))); return m; } marked.set(own, (m = []));
   // a greater city that has grown over a smaller one (Cairo over Giza) shows the landmarks of both
-  const spread = [...greatCities()].filter(([, p]) => p.pid === z.p && p.at === z.c).map(([id]) => zoneById(id)!), all = [z, ...spread.filter((q) => q.id !== own && q.g.includes('urban') && sizeFrom(cityPeople(q)) <= greatCities().get(q.id)!.size)].flatMap((q) => landmarksIn(q.p).filter((l) => landmarkZone(l) === q.id).map((l) => ({ model: l.piece, own: q }))); if (!all.length) return m;
+  const spread = [...greatCities()].filter(([, p]) => p.pid === z.p && p.at === z.c).map(([id]) => zoneById(id)!), all = [z, ...spread.filter((q) => q.id !== own && q.g.includes('urban') && sizeFrom(cityPeople(q)) <= greatCities().get(q.id)!.size)].flatMap((q) => standingIn(q.p).filter((l) => landmarkZone(l) === q.id).map((l) => ({ model: l.piece, own: q }))); if (!all.length) return m;
   const free = spread.filter((q) => q.id !== own && !q.g.includes('urban') && !builtIn(q.p).out.has(q.id) && !builtIn(q.p).hidden.has(q.id));
   marked.set(own, (m = layMarks(all, [z, ...free], spread.filter((q) => q.id !== own && !builtIn(q.p).out.has(q.id) && !builtIn(q.p).hidden.has(q.id))))); return m;
 }
@@ -129,7 +130,7 @@ export function watchStands(changed: () => void): () => void {
     again(); if (late) setTimeout(again, LANDS + 60);
   };
   const again = () => { known.clear(); rough.clear(); marked.clear(); looks.clear(); standsRev++; changed(); }, off = [
-    useLayers.subscribe(again),
+    useLayers.subscribe(again), useOurWonders.subscribe(again),
     useEconomyStore.subscribe((s, p) => { if (s.built !== p.built || s.projects !== p.projects) again(); }), useRiverPorts.subscribe((s, p) => { if (s.built !== p.built) again(); }), useBuildingStore.subscribe((s, p) => { if (s.sites !== p.sites || s.hurt !== p.hurt) again(); }),
     useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); if (s.infra !== p.infra) struck(s.infra, p.infra); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];
   again(); return () => off.forEach((f) => f());

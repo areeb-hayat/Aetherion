@@ -219,7 +219,7 @@ const ROWS: Row[] = [
   ['skyTower', 3125, 'Auckland', 'Sky Tower', 'e', 'The tallest tower of the southern seas.'],
   ['omarAli', 3144, 'Bandar Seri Begawan', 'Omar Ali Saifuddien Mosque', 'r', 'A golden dome over a village on stilts.'],
 ];
-export const LANDMARKS: readonly Landmark[] = ROWS.map(([piece, pid, city, name, kind, says]) => ({ piece, pid, city, name, kind: KIND[kind], says }));
+export const LANDMARKS: Landmark[] = ROWS.map(([piece, pid, city, name, kind, says]) => ({ piece, pid, city, name, kind: KIND[kind], says }));
 
 const M = 1e6;
 /** One zone each, taken where it really lies. `pays`: the size of the real thing, not to the dollar. */
@@ -271,3 +271,15 @@ export const wonderIn = (pid: number): Wonder | undefined => byProvince.get(pid)
 const inProvince = new Map<number, Landmark[]>();
 for (const l of LANDMARKS) inProvince.set(l.pid, [...(inProvince.get(l.pid) ?? []), l]);
 export const landmarksIn = (pid: number): readonly Landmark[] => inProvince.get(pid) ?? [];
+
+/** What we built ourselves (store/ourWonder) stands among them like any other; what is still being built is only seen. */
+let ours: readonly Landmark[] = [];
+let rising: readonly Landmark[] = [];
+export function setOurs(done: readonly Landmark[], works: readonly Landmark[]): void {
+  for (const l of ours) { LANDMARKS.splice(LANDMARKS.indexOf(l), 1); inProvince.set(l.pid, inProvince.get(l.pid)!.filter((x) => x !== l)); }
+  for (const l of done) { LANDMARKS.push(l); inProvince.set(l.pid, [...(inProvince.get(l.pid) ?? []), l]); }
+  ours = done; rising = works;
+}
+export const isOurs = (l: Landmark): boolean => ours.includes(l);
+/** The landmarks of a province and those going up there, as they stand on the ground. */
+export const standingIn = (pid: number): readonly Landmark[] => (rising.length ? [...landmarksIn(pid), ...rising.filter((l) => l.pid === pid)] : landmarksIn(pid));

@@ -36,6 +36,7 @@ import { resetHappenings } from '@/store/placeState';
 import { resetHome } from '@/store/home';
 import { resetProvinceLife } from '@/store/provinceLife';
 import { resetProjects } from '@/store/projects';
+import { resetFilm } from '@/store/film';
 import { resetVictories } from '@/store/victories';
 import { resetStories } from '@/store/stories';
 import { resetWorldEvents } from '@/store/worldEvents';
@@ -1568,7 +1569,7 @@ export const useUnitStore = create<UnitState>()(
         resetOccupation(); resetAssimilation(); resetCountries(); resetMarks();
         resetStanding();
         resetGoals(); resetAims(); resetAiPlans(); resetMoves(); resetAllies(); resetHappenings();
-        resetProvinceLife(); resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();
+        resetProvinceLife(); resetHome(); resetProjects(); resetVictories(); resetFilm(); resetStories(); resetWorldEvents();
         useReign.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();

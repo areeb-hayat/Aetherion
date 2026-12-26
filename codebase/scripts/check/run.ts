@@ -266,7 +266,7 @@ import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
 import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
 import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
-import { isSovereign as isSovereignFn } from '@/sim/sovereignty';
+import { isSovereign as isSovereignFn, isUnfounded } from '@/sim/sovereignty';
 import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
@@ -409,6 +409,7 @@ import { carrierChecks } from './carrierChecks';
 import { wayChecks } from './wayChecks';
 import { nameChecks } from './nameChecks';
 import { faultChecks } from './faultChecks';
+import { endChecks } from './endChecks';
 import { beachLift as beachLiftCk } from '@/store/unitStore';
 import { waterClass as waterClassCk, waterZone as waterZoneCk } from '@/sim/waterZones';
 import { weightOf as weightOfCheck } from '@/config/models';
@@ -748,7 +749,7 @@ export async function runChecks(): Promise<boolean> {
     }
     ok(w.nations.size > 200, `nations loaded (${w.nations.size})`);
 
-    const nations = [...w.nations.values()];
+    const nations = [...w.nations.values()].filter((n) => !isUnfounded(n.id)); // places kept empty for countries founded later
     // A nation displayed as its own ISO code is the XKX/SSD/ESH class of bug:
     // the ETL fell through its naming chain and nobody noticed for a release.
     every(
@@ -6125,7 +6126,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Object.values(NAME_POOLS).every((p) => p.male.length >= 35 && p.female.length >= 35 && p.family.length >= 45), 'every culture has name pools: ' + Object.entries(NAME_POOLS).map(([k, p]) => k + ' ' + p.male.length + '/' + p.female.length + '/' + p.family.length).join(' '));
     const thin = Object.entries(NAME_SETS).filter(([, p]) => p.male.length < 15 || p.female.length < 15 || p.family.length < 12).map(([k]) => k);
     ok(thin.length === 0, 'every national name set is wide enough: ' + thin.join(' '));
-    const unnamed = [...useWorldStore.getState().nations.keys()].filter((id) => !/^\d+$/.test(id) && !NATION_SETS[id]);
+    const unnamed = [...useWorldStore.getState().nations.keys()].filter((id) => !/^\d+$/.test(id) && !NATION_SETS[id] && !isUnfounded(id));
     ok(unnamed.length < 25, `nations without their own names: ${unnamed.length} ${unnamed.join(' ')}`);
     ok(!NATION_SETS.IND.some((a) => NATION_SETS.PAK.includes(a)), 'India and Pakistan do not share a name set');
     // generated people are a pure function of the seed
@@ -7155,6 +7156,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   carrierChecks({ run, ok, freshCampaign });
   nameChecks({ run, ok, freshCampaign });
   faultChecks({ run, ok, freshCampaign });
+  endChecks({ run, ok, freshCampaign });
   wayChecks({ run, ok, freshCampaign, war: (a, b) => useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pairKeyFn(a, b)]: freshWar(a, b, useSimStore.getState().gameHours) } })) });
   warMapChecks(run, ok, freshCampaign, aiTick);
 

@@ -374,7 +374,9 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
 
   run('developments: the world\'s books at year zero are the same with the table as without it, and three years later they are close', () => {
     freshCampaign('IND');
-    const y0 = worldTotals();
+    // soldiers calm the place they stand in since 2026-12-27 (spec 5): the table is measured without them, as when these books were taken
+    const units = useUnitStore.getState().units; useUnitStore.setState((s) => ({ units: [], rev: s.rev + 1 })); const quiet = worldTotals().unrest; useUnitStore.setState((s) => ({ units, rev: s.rev + 1 }));
+    const y0 = { ...worldTotals(), unrest: quiet };
     const near = (a: number, b: number, tol: number) => Math.abs(a / b - 1) <= tol;
     const tol = R.calibration;
     ok(near(y0.gdp, BEFORE.y0.gdp, tol) && near(y0.revenue, BEFORE.y0.revenue, tol) && near(y0.tax, BEFORE.y0.tax, tol) && near(y0.people, BEFORE.y0.people, tol) && Math.abs(y0.growth - BEFORE.y0.growth) < 0.0005 && Math.abs(y0.unrest - BEFORE.y0.unrest) < 0.5 && y0.insurgent === BEFORE.y0.insurgent, `year zero: output $${(y0.gdp / 1e12).toFixed(2)}T (was ${(BEFORE.y0.gdp / 1e12).toFixed(2)}), tax $${(y0.tax / 1e12).toFixed(2)}T (was ${(BEFORE.y0.tax / 1e12).toFixed(2)}), growth ${(y0.growth * 100).toFixed(2)}% (was ${(BEFORE.y0.growth * 100).toFixed(2)}), people ${(y0.people / 1e9).toFixed(3)}B (was ${(BEFORE.y0.people / 1e9).toFixed(3)}), unrest ${y0.unrest.toFixed(2)} (was ${BEFORE.y0.unrest.toFixed(2)}), insurgent provinces ${y0.insurgent} (was ${BEFORE.y0.insurgent})`);
