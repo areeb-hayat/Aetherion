@@ -32,10 +32,16 @@
 import { START_FORCE } from '@/config/govern';
 import { armySize } from '@/sim/unitChannel';
 import { ORBAT, INVENTORY, BOMBERS, TANKERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
+import { CARRIER_FLEETS, CARRIERS, FLEET_CARRIER, carrierClass, carriersOf } from '@/config/carriers';
 import { MILITARY, genQuality } from '@/config/military';
 import { isSovereign } from '@/sim/sovereignty';
 import { forcesOf } from '@/sim/military';
 import { provinceCoastal } from '@/sim/geography';
+import { hasShores, shoreCell } from '@/sim/waterZones';
+import { iceKind } from '@/sim/seaways';
+import { equalEarth } from '@/map/data/sphere';
+import { LANDING_SHIPS, NAVAL_CITIES, NO_HARBOUR } from '@/config/navalCities';
+import type { Province } from '@/types';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { neighbours } from '@/sim/graph';
 import { isRival } from '@/sim/diplomacy';
@@ -133,7 +139,7 @@ export function countsOf(id: string): Counts {
   const inv = INVENTORY[id];
   const coastal = f.naval > 0;
   const k = armySize(id);
-  if (inv) return { brigades, aircraft: Math.round(inv.aircraft * k), surface: coastal ? Math.round(inv.surface * k) : 0, subs: coastal ? Math.round(inv.subs * k) : 0, carriers: coastal ? inv.carriers : 0 };
+  if (inv) return { brigades, aircraft: Math.round(inv.aircraft * k), surface: coastal ? Math.round(inv.surface * k) : 0, subs: coastal ? Math.round(inv.subs * k) : 0, carriers: coastal ? carriersOf(id) : 0 };
   const cal = usCalibration();
   const q = genQuality(f.generation);
   const d = MILITARY.domains;
@@ -141,7 +147,7 @@ export function countsOf(id: string): Counts {
   const hulls = coastal ? (f.stock * d.naval) / (cal.perHull * q) : 0;
   // The US fleet's own surface-to-submarine balance.
   const subShare = INVENTORY.USA.subs / (INVENTORY.USA.surface + INVENTORY.USA.subs);
-  return { brigades, aircraft, surface: Math.round(hulls * (1 - subShare)), subs: Math.round(hulls * subShare), carriers: 0 };
+  return { brigades, aircraft, surface: Math.round(hulls * (1 - subShare)), subs: Math.round(hulls * subShare), carriers: coastal ? carriersOf(id) : 0 };
 }
 
 /** `id`'s land provinces next to ground owned by any of `facing`, most
@@ -176,6 +182,17 @@ export function rivalsOf(id: string): string[] {
   return out.sort();
 }
 
+/** Where a navy lies: its real naval cities first (config/navalCities), then its other towns on the open sea by size. Never up a river, nor behind the ice while there is another. */
+export function navalPorts(id: string, provs: readonly Province[]): Province[] {
+  const coast = provs.filter((p) => !NO_HARBOUR.has(p.id) && (hasShores() ? shoreCell(p.id) !== undefined : provinceCoastal(p))), free = coast.filter((p) => !hasShores() || iceKind(shoreCell(p.id)!) === 0), out: Province[] = [];
+  for (const [lng, lat] of NAVAL_CITIES[id] ?? []) {
+    const [x, y] = equalEarth((lng * Math.PI) / 180, (lat * Math.PI) / 180), near = (free.length ? free : coast).reduce<Province | null>((b, p) => (!b || Math.hypot(p.centroid[0] - x, p.centroid[1] - y) < Math.hypot(b.centroid[0] - x, b.centroid[1] - y) ? p : b), null);
+    if (near && !out.includes(near)) out.push(near);
+  }
+  for (const p of [...free, ...coast]) if (!out.includes(p)) out.push(p);
+  return out;
+}
+
 /** The whole order of battle for `id`, as it stands at `formed`, its
  *  covering force facing `facing` (default: its rivals). */
 export function buildOrbat(id: string, formed = 0, facing: readonly string[] = rivalsOf(id)): Unit[] {
@@ -192,14 +209,18 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   const combatSq = Math.max(0, Math.round(c.aircraft / ORBAT.squadron) - bomberSq);
   if (bomberSq > 0) plan.push(['BOMBER', bomberSq]);
   if (TANKERS[id]) plan.push(['TANKER', Math.max(1, Math.round(TANKERS[id] / ORBAT.squadron))]);
+  if (carriersOf(id) && forcesOf(id).naval > 0) { const decks = (CARRIER_FLEETS[id] ?? []).reduce((n, [code, k]) => n + (CARRIERS[code].takes.includes('FIGHTER') ? 0 : k), 0); if (decks) plan.push(['HELICOPTER', decks]); }
   if (combatSq > 0) plan.push(...apportion(cap(Math.max(ORBAT.minimum, combatSq)), ORBAT.airMix));
   // Naval: carriers, the surface fleet (a third destroyers for a modern navy),
   // submarines.
   if (c.carriers) plan.push(['CARRIER', c.carriers]);
+  const fleet = (CARRIER_FLEETS[id] ?? []).flatMap(([code, n]) => Array<string>(n).fill(code));
   if (c.surface) {
     const dd = forcesOf(id).generation >= 4.3 ? Math.round(c.surface / 3) : 0;
     if (dd) plan.push(['DESTROYER', dd]);
-    plan.push(['FRIGATE', cap(c.surface - dd)]);
+    const lift = Math.min(LANDING_SHIPS[id] ?? 0, Math.max(0, c.surface - dd - 1));
+    if (lift) plan.push(['AMPHIBIOUS', lift]);
+    plan.push(['FRIGATE', cap(c.surface - dd - lift)]);
   }
   if (c.subs) plan.push(['SUBMARINE', cap(c.subs)]);
   // Air defence, in proportion to the air arm.
@@ -227,7 +248,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
     .filter((p) => p && !p.isSea)
     .sort((a, b) => (b.data.population ?? 0) - (a.data.population ?? 0) || a.id - b.id);
   if (provs.length === 0) return [];
-  const ports = provs.filter((p) => provinceCoastal(p));
+  const ports = navalPorts(id, provs);
   const I = INSTALLATIONS;
   // each base opens with a place free, so the first aircraft or ship can be raised at once (S12)
   const perBase = I.berths - START_FORCE.freePlaces;
@@ -259,6 +280,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
         id: `${id}:${type}:${k}`,
         nation: id,
         type,
+        ...(type === 'CARRIER' && fleet[k - 1] !== FLEET_CARRIER ? { model: fleet[k - 1] } : {}),
         number: k,
         location,
         strength: 1,
@@ -267,6 +289,14 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
         awards: [],
       });
     }
+  }
+  // their decks are full on the first day, as far as half the fighters stay at home: carrier fighters, one strike squadron in four, helicopters where the deck takes nothing else
+  const spare = (t: UnitType) => units.filter((u) => u.type === t && !u.carrier), jets = [...spare('FIGHTER')].reverse(), hits = [...spare('STRIKE')].reverse(), helis = spare('HELICOPTER'), keep = Math.ceil(jets.length / 2);
+  const ships = units.filter((u) => u.type === 'CARRIER');
+  for (let i = 0; i < 4; i++) for (const cv of ships) {
+    const cls = carrierClass(cv.model); if (i >= cls.places) continue;
+    const u = !cls.takes.includes('FIGHTER') ? helis.shift() : (i === 3 ? hits.shift() : undefined) ?? (jets.length > keep ? jets.shift() : undefined);
+    if (u) { u.carrier = cv.id; u.location = cv.location; }
   }
   return units;
 }

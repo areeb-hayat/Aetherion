@@ -21,7 +21,25 @@ export function setAdjacency(buf: Uint32Array) {
   offsets = buf.subarray(1, maxId + 3);
   list = buf.subarray(maxId + 3);
   masses = null;
+  if (joined.length) setCrossings(joined);
 }
+
+/** Tunnels, bridges and causeways over water (config/crossings) that stand today: each makes two provinces neighbours. The drawn borders keep their own places in the
+ *  list; the provinces with a crossing have a list of their own. */
+const over = new Map<number, Uint32Array>();
+let joined: readonly (readonly [number, number])[] = [];
+export function setCrossings(pairs: readonly (readonly [number, number])[]) {
+  over.clear();
+  joined = pairs;
+  masses = null;
+  for (const [a, b] of pairs) for (const [p, q] of [[a, b], [b, a]]) {
+    if (p > maxId || q > maxId) continue;
+    const own = over.get(p) ?? list.subarray(offsets[p], offsets[p + 1]);
+    if (!own.includes(q)) over.set(p, Uint32Array.from([...own, q]).sort());
+  }
+}
+/** Is it a crossing over water, not a border, that joins these two? */
+export const crossingOver = (a: number, b: number): boolean => over.size > 0 && over.has(a) && joined.some(([x, y]) => (x === a && y === b) || (x === b && y === a)) && edgeIndex(a, b) < 0;
 
 /** Which landmass each province is on — the connected parts of the graph,
  *  labelled once. Two provinces on different landmasses have no road between
@@ -41,7 +59,7 @@ export function landmass(pid: number): number {
       stack.push(start);
       while (stack.length) {
         const p = stack.pop()!;
-        for (const nb of list.subarray(offsets[p], offsets[p + 1])) {
+        for (const nb of neighbours(p)) {
           if (masses[nb] === -1) {
             masses[nb] = label;
             stack.push(nb);
@@ -60,7 +78,7 @@ export const hasGraph = (): boolean => maxId > 0;
  *  unknown id. */
 export function neighbours(pid: number): Uint32Array {
   if (pid < 0 || pid > maxId) return EMPTY;
-  return list.subarray(offsets[pid], offsets[pid + 1]);
+  return (over.size ? over.get(pid) : undefined) ?? list.subarray(offsets[pid], offsets[pid + 1]);
 }
 
 export const adjacent = (a: number, b: number): boolean => {

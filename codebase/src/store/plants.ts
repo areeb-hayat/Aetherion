@@ -31,7 +31,12 @@ import { earnerOf, takenShare } from '@/store/zoneHold';
 import { NUCLEAR } from '@/config/nuclear';
 import { programmeStage } from '@/sim/nuclearChannel';
 import { cannotStudy, inFactory, knows, learn, studyTurns, usefulness } from '@/store/research';
-import { owedBy, partnersOn } from '@/store/dealState';
+import { mayBuild, owedBy, partnersOn } from '@/store/dealState';
+import { armyOf } from '@/store/dealItems';
+import { CARRIERS } from '@/config/carriers';
+import { UNIT_TYPES, type UnitType } from '@/config/units';
+import { berthOf, closedSea, portCell } from '@/sim/naval';
+import { hullOf } from '@/sim/seaways';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -118,9 +123,15 @@ export function plantsOf(nation?: string): Site[] {
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
+/** Ships that fight, the school of every carrier crew. */
+const warshipsOf = (nation: string): number => armyOf(nation).units.reduce((n, u) => n + (UNIT_TYPES[u.type].domain === 'naval' && u.type !== 'AUXILIARY' && isActive(u) ? 1 : 0), 0);
 /** Why `nation` may not make a design, or null: research for a missile or a kit; for what becomes a unit, whatever keeps the unit's model from it (store/recruit). */
 const makeWhyNot = (nation: string, design: string): string | null => {
   const d = DESIGNS[design];
+  if (CARRIERS[design] && !mayBuild(nation, design)) {
+    const need = CARRIERS[design].navy, have = warshipsOf(nation);
+    if (have < need) return `Needs a trained navy: ${need} warships, and we have ${have}`;
+  }
   if (unitOf(design)) return modelWhyNot(nation, modelByCode.get(design)!);
   return !d.tech || knows(nation, d.tech) ? null : `Needs research: ${TECHS.find((x) => x.id === d.tech)?.name ?? d.name}`;
 };
@@ -423,9 +434,18 @@ const pay = (nation: string, cost: number): boolean => {
   return true;
 };
 
+/** Why a ship cannot be built at a place, or null: it must fit the river it lies on, and in a sea with no way out nothing bigger than a frigate is built. */
+export function canBuildShipAt(type: UnitType, pid: number, model?: string): string | null {
+  const berth = berthOf(pid, { type, model }), closed = closedSea(pid);
+  if (closed && hullOf({ type, model }) !== 'river') return 'This sea has no way out to the ocean: nothing bigger than a frigate is built here';
+  return berth === null && portCell(pid) !== null ? 'Too big for this river: build it on the open sea' : null;
+}
 export function designWhyNot(site: Site, design: string): string | null {
   const d = DESIGNS[design];
   if (!d || d.kind !== kindOf(site)) return 'This plant cannot make that';
+  const slips = CARRIERS[design]?.yard ?? 1;
+  if (slips > lineOf(site.id).level) return 'Needs a large shipyard: add a line to this one first';
+  if (d.kind === 'SHIP') { const why = canBuildShipAt(modelByCode.get(design)!.type, site.pid, design); if (why) return why; }
   return makeWhyNot(site.nation, design);
 }
 export function setDesign(id: string, design: string, nation = playerActor() ?? ''): Result {

@@ -24,5 +24,3 @@ export const REACH = {
   waterColor: '#6f93ad',
 };
 
-/** Ships small enough to work a river: the rest stay at sea. MODELLING CHOICE. */
-export const RIVER_SHIPS: readonly string[] = ['FRIGATE', 'AUXILIARY'];

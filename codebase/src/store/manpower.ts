@@ -9,7 +9,7 @@ import { AFTER_WAR, MOBILISE, PROPAGANDA, SERVICE, WAR_ECONOMY, type Level, type
 import { YEAR_HOURS } from '@/config/economy';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { MANPOWER, ORBAT, type UnitType } from '@/config/units';
-import { atHome, PEACETIME, setHomeSource, type HomeView } from '@/sim/homeChannel';
+import { atHome, newLandLost, PEACETIME, setHomeSource, type HomeView } from '@/sim/homeChannel';
 import { populationNow } from '@/sim/nationLedger';
 import { policyOf } from '@/sim/policy';
 import { domainOfType } from '@/sim/units';
@@ -87,7 +87,7 @@ export const goingTo = (n: string): Step | null => { const s = S().level[n]; ret
 
 export interface Pool { cap: number; serving: number; lost: number; left: number }
 export function poolOf(n: string): Pool {
-  const cap = populationNow(n) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool;
+  const cap = populationNow(n) * (1 - newLandLost(n)) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool;
   const l = S().lost[n], lost = l ? Math.max(0, l.v - (cap * SERVICE.refill * (now() - l.at)) / YEAR_HOURS) : 0, serving = drawn(n);
   return { cap, serving, lost, left: Math.max(0, cap - serving - lost + (S().home[n] ?? 0)) };
 }

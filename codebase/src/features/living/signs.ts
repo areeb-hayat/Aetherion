@@ -20,7 +20,7 @@ const ROW: Partial<Record<PieceId, Cut>> = {
   jeep: side(), truck: side(), fuelLorry: side(), dozer: side(), bridgeLayer: side(), command: side(), radarLorry: side(), ewLorry: side(), post: side(),
   jet: top, swept: top, multirole: top, stealth: top, sixth: top, wingman: top, attacker: top, propBomber: wide(0.76), jetBomber: wide(0.8), swingBomber: wide(0.86), flyingWing: wide(0.76), newWing: wide(0.76), earlyWarning: wide(0.84), refueller: wide(0.84), tactical: wide(0.76), airlifter: wide(0.84),
   heli: side(), utility: side(), tandem: side(), tiltrotor: wide(0.9), quad: wide(0.8), watcher: wide(0.6), oneWay: top, spySat: wide(0.72), comSat: wide(0.66), hunterSat: top,
-  carrier: ship(1.9), gunDestroyer: ship(), missileDestroyer: ship(), corvette: ship(1.3), frigate: ship(), droneShip: ship(1.3), attackSub: { tall: 1.4 }, missileSub: { tall: 1.4 }, robotSub: { tall: 1.2 }, assault: ship(1.6), landing: ship(1.2), oiler: ship(), gunboat: ship(1.1),
+  carrier: ship(1.9), superCarrier: ship(1.9), lightCarrier: ship(1.7), heliCarrier: ship(1.5), gunDestroyer: ship(), missileDestroyer: ship(), corvette: ship(1.3), frigate: ship(), droneShip: ship(1.3), attackSub: { tall: 1.4 }, missileSub: { tall: 1.4 }, robotSub: { tall: 1.2 }, assault: ship(1.6), landing: ship(1.2), oiler: ship(), gunboat: ship(1.1),
 };
 export const SIGNS = Object.keys(ROW) as PieceId[];
 export const signOf = (id: PieceId) => Math.max(0, SIGNS.indexOf(id));

@@ -104,6 +104,7 @@ export class GlobeScene {
 
   // -- interaction mode (menu backdrop / new-game country picker / play) -----
   private mode: 'menu' | 'setup' | 'play' = 'play';
+  private flown = new Map([...useWorldStore.getState().nations].map(([id, n]) => [id, `${n.flag}${n.color}`])); // the flag and colour each country was last painted with
   private nationIndex = new Map<string, number>(); // nation id → 1-based index (0 = none)
   private nationCentroid = new Map<string, { lng: number; lat: number; dist: number }>();
   private hoverNationIdx = 0; // nation under the cursor on the setup screen
@@ -232,6 +233,8 @@ export class GlobeScene {
       useNuclearStore.subscribe((s, prev) => { if (s.fallout !== prev.fallout && useUIStore.getState().activeOverlay === 'fallout') repaint(); }),
       // a peace has moved a border: every map is painted by owner
       useWorldStore.subscribe((s, prev) => { if (s.sovereigntyRev !== prev.sovereigntyRev) { this.syncLand('owners'); repaint(); } }),
+      // a country is founded, renamed or flies another flag
+      useWorldStore.subscribe((s, prev) => { if (s.nations === prev.nations) return; this.land.sides.repaint(); this.names.rewrite(); for (const [id, n] of s.nations) if (this.flown.get(id) !== `${n.flag}${n.color}`) { this.flown.set(id, `${n.flag}${n.color}`); if (this.world) void import('@/features/living/flags').then((m) => m.newFlag(id, n.flag, n.color)); } this.wake(); }),
     );
     this.applyScreen(useSessionStore.getState().screen);
 

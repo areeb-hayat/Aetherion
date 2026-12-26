@@ -26,6 +26,7 @@
  *  resolves scheduled referendums, and grinds wars of independence.
  */
 import { controllerOf } from '@/store/unitStore';
+import { soldiersCalm } from '@/store/soldiersAt';
 import { turnWord } from '@/lib/turnText';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -370,6 +371,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           government: facts.gov,
           levels,
           policeRelief: s.police[p.id] ?? 0,
+          soldiers: soldiersCalm(p.id, p.nationId),
           autonomyGranted: !!s.autonomy[p.id],
           resentment: s.resentment[p.id] ?? 0,
           // the war, the anger that lingers, the classes and the money, as people feel them today

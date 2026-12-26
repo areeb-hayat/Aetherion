@@ -11,7 +11,7 @@ import {
 } from '@/config/flagParts';
 import { FlagSvg, EmblemShape } from './FlagSvg';
 import { ColorPicker } from './ColorPicker';
-import { blankFlag, useFlagStore } from './flagStore';
+import { blankFlag, useFlagAsk, useFlagStore } from './flagStore';
 
 type Tab = 'field' | 'emblems' | 'text' | 'saved';
 type Mode = 'flag' | 'insignia';
@@ -30,10 +30,11 @@ const Swatch = ({ c, on, active, label }: { c: string; on: () => void; active: b
 
 const listNames = (nums: number[]) => (nums.length === 1 ? `emblem ${nums[0]}` : `emblems ${nums.slice(0, -1).join(', ')} and ${nums[nums.length - 1]}`);
 
-export function FlagMaker({ onClose }: { onClose: () => void }) {
-  const [d, setD] = useState<FlagDesign>(blankFlag);
+export function FlagMaker({ onClose: shut }: { onClose: () => void }) {
+  const [ask] = useState(() => useFlagAsk.getState().ask), onClose = () => { useFlagAsk.setState({ ask: null }); shut(); };
+  const [d, setD] = useState<FlagDesign>(() => (ask?.start ? normalizeFlag(ask.start) : ask?.square ? { ...blankFlag(), ratio: '1:1', field: 'plain' } : blankFlag()));
   const [tab, setTab] = useState<Tab>('field');
-  const [mode, setMode] = useState<Mode>('flag');
+  const [mode, setMode] = useState<Mode>(d.ratio === '1:1' && d.field === 'plain' ? 'insignia' : 'flag');
   const [slot, setSlot] = useState(0);
   const [sel, setSel] = useState(0);
   const [eslot, setEslot] = useState(0);
@@ -97,12 +98,13 @@ export function FlagMaker({ onClose }: { onClose: () => void }) {
           </div>
           <input value={d.name} onChange={(ev) => setD({ ...d, name: ev.target.value })} aria-label="Design name" className="border-2 border-th-ink bg-th-panel px-2 py-1 text-th-row text-th-ink" />
           <div className="flex gap-1">
-            <Button kind="primary" onClick={() => save(normalizeFlag(d))}>Save design</Button>
+            <Button kind={ask ? 'secondary' : 'primary'} onClick={() => save(normalizeFlag(d))}>Save design</Button>
             <Button onClick={() => { setD(blankFlag()); setSel(0); }}>New</Button>
           </div>
           <div className="text-th-label text-th-muted">
-            Insignia show on a unit while hovered or selected. Changing a nation flag needs a decree, assembly or referendum.
+            {ask?.note ?? 'A saved design is there for every unit, ship and country of ours.'}
           </div>
+          {ask && <Button kind="primary" onClick={() => { ask.use(normalizeFlag(d)); onClose(); }}>{ask.label}</Button>}
         </div>
 
         {/* editor column */}

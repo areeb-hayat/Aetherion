@@ -85,12 +85,16 @@ export class Names {
 
   setLight(ink: THREE.Vector3, edge: THREE.Vector3) { (this.mat.uniforms.uInk.value as THREE.Vector3).copy(ink); (this.mat.uniforms.uEdge.value as THREE.Vector3).copy(edge); this.onChange(); }
 
+  /** A country has another name: the sheet is written again if any differs. */
+  rewrite() { if (this.text && this.nations.some((n) => n.name.toUpperCase() !== this.said.get(n.id))) void this.write(); }
+  private said = new Map<string, string>();
   /** Every name written once on one sheet. */
   private async write() {
     await document.fonts.load(FONT, 'India').catch(() => undefined);
     if (this.dead) return;
     const c = document.createElement('canvas'); c.width = SHEET;
     const g = c.getContext('2d', { willReadFrequently: true })!;
+    this.said = new Map(this.nations.map((n) => [n.id, n.name.toUpperCase()]));
     const at: [string, number, number][] = []; let x = 8, y = 0;
     g.font = FONT; (g as unknown as { letterSpacing: string }).letterSpacing = `${EM * 0.1}px`;
     for (const n of this.nations) { const name = n.name.toUpperCase(), w = Math.ceil(g.measureText(name).width) + 24; if (x + w > SHEET) { x = 8; y += ROW; } this.written.set(n.id, { x, y, w, chars: name.length }); at.push([name, x, y]); x += w + 8; }
@@ -99,7 +103,7 @@ export class Names {
     for (const [name, px, py] of at) g.fillText(name, px + 12, py + ROW * 0.76);
     const d = g.getImageData(0, 0, SHEET, c.height).data, one = new Uint8Array(SHEET * c.height); for (let i = 0; i < one.length; i++) one[i] = d[i * 4 + 3];
     const t = new THREE.DataTexture(one, SHEET, c.height, THREE.RedFormat, THREE.UnsignedByteType); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-    this.text = t; this.mat.uniforms.uText.value = t;
+    this.text?.dispose(); this.text = t; this.mat.uniforms.uText.value = t; this.lands = new Map(); // every name lies elsewhere on the new sheet
     this.changed(); while (this.todo.size) this.lay(); // the first time all of them
     this.mesh.visible = true; this.onChange();
   }

@@ -49,6 +49,8 @@ export interface UnrestContext {
   levels?: InfraLevels;
   /** Sparse relief from politicsStore (policing, granted autonomy). */
   policeRelief?: number;
+  /** Points the soldiers standing there take off it, ours or an ally's (store/soldiersAt). */
+  soldiers?: number;
   autonomyGranted?: boolean;
   /** Reintegration residue: positive = grievance (raises unrest), negative =
    *  goodwill (calms). Decays toward 0 in politicsStore. */
@@ -192,6 +194,8 @@ export function provinceUnrest(p: Province, ctx: UnrestContext, parts?: UnrestPa
   note('Roads and power');
   u -= ctx.policeRelief ?? 0;
   note('More police');
+  u -= ctx.soldiers ?? 0;
+  note('Our soldiers stand there');
   if (ctx.autonomyGranted) u -= U.autonomyRelief;
   note('Home rule');
 

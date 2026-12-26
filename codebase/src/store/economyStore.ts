@@ -26,9 +26,10 @@
  *                                           → bonds:   debt grows, treasury flat
  *                                           → reserves: treasury drains (crisis)
  */
-import { atHome } from '@/sim/homeChannel';
+import { atHome, newLandLost } from '@/sim/homeChannel';
 import { afterWarPerYear } from '@/store/manpower';
 import { guardBill } from '@/store/occupation';
+import { settlingBill } from '@/store/assimilation';
 import { securityCostPerYear } from '@/store/security';
 import { turnWord } from '@/lib/turnText';
 import { PRESTIGE, losePrestige, gainPrestige } from '@/store/prestige';
@@ -385,7 +386,7 @@ export const useEconomyStore = create<EconomyState>()(
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
           // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
-          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid) + securityCostPerYear(pid) + guardBill(pid) + afterWarPerYear(pid),
+          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid) + securityCostPerYear(pid) + guardBill(pid) + settlingBill(pid) + afterWarPerYear(pid),
           debt: fin.debt ?? undefined,
           extraInterest: fin.loans.length ? loanInterestPerYear(fin.loans) : undefined,
           socialMult: imfActive ? IMF.austerity.socialMult : undefined,
@@ -408,7 +409,7 @@ export const useEconomyStore = create<EconomyState>()(
           // what the world is paying this year for what we sell and burn.
           // ...and less whatever idle or starved factories do not make (GDD 14.1).
           // ...and less what the people in the player's raised units would have made at work (army needs people)
-          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid) * (1 - manpowerDrag(pid, stat.population)) * powerMult(pid) * atHome(pid).output,
+          gdpMult: grown * market.termsOfTrade * industryGdpMult(pid) * occupationMult(pid) * (1 - manpowerDrag(pid, stat.population)) * powerMult(pid) * atHome(pid).output * (1 - newLandLost(pid)),
         };
 
         // Base ledger (matches the pre-game dossier — approximated infra line).

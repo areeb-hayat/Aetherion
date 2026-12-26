@@ -19,6 +19,14 @@ export const atHome = (nation: string): HomeView => home(nation);
 /** What anger leaves of an occupied province's yield, 0 to 1. */
 export const angryYield = (pid: number): number => yieldOf(pid);
 export const PEACETIME = PEACE;
+/** Land won by war or treaty (store/assimilation): how far a place is ours at heart, the unrest its way brings and the part of its goods it gives; null for land that was always ours. */
+export interface NewLand { heart: number; mood: number; gives: number }
+let placeOf: (pid: number) => NewLand | null = () => null, newLand: (nation: string) => number = () => 0;
+export const setPlaceSource = (f: typeof placeOf): void => { placeOf = f; };
+export const setNewLandSource = (f: typeof newLand): void => { newLand = f; };
+export const newLandAt = (pid: number): NewLand | null => placeOf(pid);
+/** The share of a country's output that its new land does not give yet. */
+export const newLandLost = (nation: string): number => newLand(nation);
 let settle: (from: string, to: string) => number = () => 1;
 export const setSettleSource = (f: typeof settle): void => { settle = f; };
 /** How long a people taken from `from` minds the flag of `to`, against the usual. */

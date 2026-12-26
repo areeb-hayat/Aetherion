@@ -65,7 +65,7 @@ import { DoctrinePicker } from '@/features/units/Training';
 import { ActiveWars, ForceBar, NuclearProgramme, NuclearRelease, OrderOfBattle } from '@/features/drawers/army';
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
-import { Fronts, OurAims, OurGlory, OccupiedLand, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
+import { Fronts, OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
 import { Winning } from '@/features/winning/Winning';
 import { Rivals } from '@/features/winning/Rivals';
 import { Projects } from '@/features/winning/Projects';
@@ -234,7 +234,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'army.fronts': return <Fronts me={me} />;
     case 'army.battles': return <Battles me={me} />;
     case 'army.sea': return <Blockades me={me} />;
-    case 'army.ground': return <><OccupiedLand me={me} /><TerritoryList onOpen={goTo} /></>;
+    case 'army.ground': return <><OccupiedLand me={me} /><LandToWin me={me} /><TerritoryList onOpen={goTo} /></>;
     case 'army.forces': return <OrderOfBattle />;
     case 'army.recruit': return <><BaseList onOpen={showPlace} /><Button icon="gun" className="mt-3 w-full" onClick={() => { useTrade.setState({ tab: 'arms' }); useUIStore.getState().openTopic('trade'); }}>Buy weapons abroad</Button></>;
     case 'army.people': return <PeopleForWar me={me} />;

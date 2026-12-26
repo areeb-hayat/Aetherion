@@ -23,7 +23,7 @@ export const SPEED: Record<string, number> = {
   // aircraft rebase by their own speed (zones a turn, limited by base range); helicopters eight in transit
   'AIR-02': 12, 'AIR-03': 14, 'ATK-02': 12, 'DRN-02': 8, 'ATK-01': 10, 'BMB-02': 8, 'BMB-04': 10, 'HEL-01': 8,
   // ships by sea zone: surface four to eight, carriers four to five, submarines three to six
-  'NAV-02': 8, 'NAV-01': 7, 'NAV-03': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
+  'NAV-02': 8, 'NAV-01': 7, 'NAV-03': 5, 'NAV-09': 5, 'NAV-10': 5, 'NAV-11': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
 };
 
 /* -- ground: what a zone hop costs by the land's kind (spec 16) ---------------------------------------------------------------------------- */
@@ -273,7 +273,7 @@ export const UNIT_LIFE: Record<string, number> = {
   'ARM-01': 40, 'ARM-02': 40, 'ARM-03': 35, 'FUT-01': 25, 'VEH-02': 35, 'FUT-03': 20,
   'FIR-01': 45, 'FIR-02': 35, 'ADA-01': 30, 'ADA-04': 25, 'FIR-03': 25, 'ADA-05': 25,
   'AIR-02': 30, 'AIR-03': 30, 'ATK-02': 30, 'ATK-01': 35, 'DRN-02': 10, 'HEL-01': 30, 'BMB-02': 35, 'BMB-04': 35,
-  'NAV-02': 35, 'NAV-01': 40, 'NAV-03': 40, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
+  'NAV-02': 35, 'NAV-01': 40, 'NAV-03': 40, 'NAV-09': 35, 'NAV-10': 35, 'NAV-11': 50, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
 };
 export const LIFE_BY_DOMAIN: Record<string, number> = { land: 35, air: 30, naval: 35, missile: 25, drone: 10, recon: 10 };
 

@@ -48,6 +48,10 @@ export function equalEarth(lng: number, lat: number): [number, number] {
   return [x, A1 * th + A2 * th * t2 + A3 * th * t6 + A4 * th * t8];
 }
 
+/** How far round the world is on the flat map at a height y: the whole width at the equator, less towards the poles, where the map draws in. Two places over the date line are this much less apart. */
+const ROUND = Array.from({ length: 265 }, (_, i) => { const lat = invEqualEarth(0, i * 0.005)[1]; return 2 * equalEarth(Math.PI, lat)[0]; });
+export const roundAt = (y: number): number => ROUND[Math.min(264, Math.round(Math.abs(y) / 0.005))];
+
 /** lng/lat (radians) → sphere XYZ at radius r. */
 export function lonLatToSphere(lng: number, lat: number, r = GLOBE_R): [number, number, number] {
   const cl = Math.cos(lat);

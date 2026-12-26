@@ -8,7 +8,7 @@
 import { AIR, AIR_ROLE, MISSILE, MISSILE_RANGE_KM } from '@/config/air';
 import { AIR_WAR, COMPETENCE, WAR_SCORE } from '@/config/combatDictionary';
 import { MISSILES } from '@/config/armsDictionary';
-import { MAP } from '@/config/gameConfig';
+import { roundAt } from '@/map/data/sphere';
 import { INSTALLATION_LABEL, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { NAVAL, GUN_SHIPS } from '@/config/naval';
 import { STRIKE, STRIKES, STRIKER_OF, type Striker, type StrikeRow } from '@/config/strikes';
@@ -86,7 +86,7 @@ export function strikerWhyNot(u: Unit): string | null {
   if (u.strength < AIR.groundAt) return 'Too few aircraft left to fly';
   const dry = oilRefusal(u.nation);
   if (dry) return dry;
-  return canFly(u) ? null : 'Its base is out of work: repair the base first';
+  return canFly(u) ? null : u.carrier ? 'The flight deck is out until the ship is mended' : 'Its base is out of work: repair the base first';
 }
 
 /* -- where it reaches ---------------------------------------------------------------------------------------------------------- */
@@ -96,7 +96,7 @@ function placeOf(u: Unit): readonly [number, number] | undefined {
   const z = u.zone === undefined ? undefined : zoneById(u.zone);
   return z && z.p === u.location ? z.c : useWorldStore.getState().provinces.get(u.location)?.centroid;
 }
-const apart = (a: readonly [number, number], b: readonly [number, number]) => { const dx = Math.abs(a[0] - b[0]); return Math.hypot(Math.min(dx, MAP.worldPeriod - dx), a[1] - b[1]) * KM_PER_UNIT; };
+const apart = (a: readonly [number, number], b: readonly [number, number]) => { const dx = Math.abs(a[0] - b[0]); return Math.hypot(Math.min(dx, Math.abs(roundAt((a[1] + b[1]) / 2) - dx)), a[1] - b[1]) * KM_PER_UNIT; };
 export interface ZoneReach { km: number; has: (z: Zone) => boolean }
 export function zoneReach(u: Unit): ZoneReach {
   const at = placeOf(u), k = strikerOf(u), own = u.zone === undefined ? undefined : zoneById(u.zone);

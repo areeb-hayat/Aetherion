@@ -4,9 +4,10 @@
  * Zoomed out: its silhouette, standing on a strip with its flag and its strength.
  */
 import * as THREE from 'three';
-import { NATIONS, type Side } from './look';
+import { lin, NATIONS, SIDES, sideOf, type Side } from './look';
 import { manyNations } from './nations';
 import type { PieceId } from './pieces';
+import { flagUrl } from '@/features/flags/flagPicture';
 import { drawRoundel } from './roundels';
 import { CUTS, loadSigns, SH, signOf, SW } from './signs';
 
@@ -21,9 +22,16 @@ const draw = async (src: string, t: THREE.DataArrayTexture, layer: number, w: nu
 const paintRoundel = (layer: number) => { const id = NATIONS[layer].id, f = FLAGS.image.data as Uint8Array, seen = new Map<string, number>(); for (let i = layer * W * H * 4; i < (layer + 1) * W * H * 4; i += 148) { const k = '#' + [f[i], f[i + 1], f[i + 2]].map((v) => (v & 0xe0 | 0x10).toString(16).padStart(2, '0')).join(''); seen.set(k, (seen.get(k) ?? 0) + 1); } const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d', { willReadFrequently: true })!; g.translate(0, W); g.scale(1, -1); drawRoundel(g, W, id, [...seen].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k)); (ROUNDS.image.data as Uint8Array).set(g.getImageData(0, 0, W, W).data, layer * W * W * 4); if (!MANY) ROUNDS.needsUpdate = true; };
 /** `signs`: the silhouettes too, for the markers of the sample; the game draws its own. */
 export const loadFlags = (signs = true) => Promise.all([
-  ...NATIONS.map((n, i) => (n.flag ? draw(kept?.[n.flag] ?? `/data/flags/${n.flag}.png`, FLAGS, i, W, H).catch(() => undefined) : null)),
+  ...NATIONS.map((n, i) => (n.flag ? draw(kept?.[n.flag] ?? flagUrl(n.flag), FLAGS, i, W, H).catch(() => undefined) : null)),
   signs ? loadSigns() : null,
 ]).then(async () => { for (const [i, n] of NATIONS.entries()) { if (n.id) paintRoundel(i); if (i % 6 === 5) await new Promise((r) => setTimeout(r)); } FLAGS.needsUpdate = ROUNDS.needsUpdate = true; });
+
+/** A country flies another flag, or is founded: its cloth, its roundel and its colour, painted again. */
+export async function newFlag(id: string, flag: string | null, colour: string): Promise<void> {
+  const i = sideOf(id); if (!i) return;
+  NATIONS[i].flag = flag ?? ''; NATIONS[i].colour = colour; SIDES[i].copy(lin(colour) as never);
+  if (flag) { await draw(flagUrl(flag), FLAGS, i, W, H).catch(() => undefined); paintRoundel(i); FLAGS.needsUpdate = ROUNDS.needsUpdate = true; }
+}
 
 /** Sizes of a marker, in points of the screen. */
 const CARD = { w: 74, art: 43, h: 16, stem: 9, edge: 1.5, drop: 2.5, gap: 4 }, FLOATS = 8, ROOM = 256;

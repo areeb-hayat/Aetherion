@@ -17,7 +17,7 @@ import { useDay } from './common';
 const ICON: Record<string, PaintedName> = {
   procurement: 'pay', prefab: 'build', framework: 'council', modular: 'p_homes', datacentres: 'hacking', verticalFarm: 'p_land', arcology: 'p_capital', hydrogen: 'POWER', carbonCapture: 'leak', fusion: 'spark', maglev: 'p_rail', satellites: 'world', spaceflight: 'p_space',
   reserves: 'recruit', massProduction: 'stocks', warEconomy: 'war', cyber: 'hacking', drones: 'drone', directedEnergy: 'spark', antiShip: 'aim', multirole: 'jet', bombers: 'jet', stealthFighter: 'jet', stealthBomber: 'jet', wingmen: 'drone', sixthGen: 'jet',
-  mediumMissiles: 'strike', fastCruise: 'strike', longMissiles: 'strike', gliders: 'strike', frigates: 'ship', destroyers: 'ship', amphibious: 'land', navalReactors: 'URANIUM', submarines: 'sub', carriers: 'carrier', missileSubs: 'sub', battleTanks: 'armour', newTanks: 'armour', mobileGuns: 'gun', rocketGuns: 'shell', launchers: 'airdef',
+  superCarriers: 'carrier', mediumMissiles: 'strike', fastCruise: 'strike', longMissiles: 'strike', gliders: 'strike', frigates: 'ship', destroyers: 'ship', amphibious: 'land', navalReactors: 'URANIUM', submarines: 'sub', carriers: 'carrier', missileSubs: 'sub', battleTanks: 'armour', newTanks: 'armour', mobileGuns: 'gun', rocketGuns: 'shell', launchers: 'airdef',
   modernRifles: 'infantry', bodyArmour: 'forces', squadDrones: 'drone', smartRifles: 'aim',
 };
 type Side = 'home' | 'war' | 'arms';

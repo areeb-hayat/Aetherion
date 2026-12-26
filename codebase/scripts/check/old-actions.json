@@ -69,7 +69,7 @@
 "dealDesk:sendDeal",
 "dealDesk:tellOffer",
 "dealDesk:thingsWith",
-"dealDesk:usedPriceOf",
+"usedMarket:ourPrice",
 "dealDesk:verbsWith",
 "deposits:depositOn",
 "deposits:depositsOf",

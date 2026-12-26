@@ -24,7 +24,7 @@ import { assaultPlan, launchAssault } from '@/store/assault';
 import { moveGroup } from '@/store/groupOrders';
 import { domainOfType } from '@/sim/units';
 import { GUN_SHIPS } from '@/config/naval';
-import { deploy } from '@/store/carriers';
+import { deckWhyNot, deploy, withWings } from '@/store/carriers';
 import { isSilo, launcherById } from '@/store/silos';
 
 const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
@@ -40,7 +40,7 @@ export const shellsByClick = (type: string): boolean => GUN_SHIPS.includes(type)
 /** Everything of ours that is picked and strikes (one unit, a silo, or a group of nothing but strikers), if it can today. */
 export function strikersPicked(): string[] {
   const { selectedUnit, group } = useUnitMarkerStore.getState(), me = playerActor();
-  const ids = group.length > 1 ? group : selectedUnit ? [selectedUnit] : [], us = ids.map((id) => launcherById(id));
+  const ids = withWings(group.length > 1 ? group : selectedUnit ? [selectedUnit] : []), us = ids.map((id) => launcherById(id));
   return us.length && us.every((u) => u && u.nation === me && strikerOf(u)) && us.some((u) => !strikerWhyNot(u!)) ? [...ids] : [];
 }
 export interface LitZone { zone: Zone; /** Something of theirs is known to stand there. */ something: boolean }
@@ -65,7 +65,7 @@ const theirs = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) ||
 export const allSpent = (ids: readonly string[]): boolean => ids.length > 0 && ids.every((id) => { const u = launcherById(id), k = u && strikerOf(u); return !!u && !!k && k !== 'guns' && struckThisTurn(u); });
 /** Strike with these at a place: a zone on land, at once; the ships at sea there, as a task for the turn. */
 export function clickStrike(which: string | readonly string[], pid: number, zone?: number): { handled: boolean; ok?: boolean; reason?: string } {
-  const ids = typeof which === 'string' ? [which] : [...which], me = playerActor(), store = useUnitStore.getState();
+  const ids = withWings(typeof which === 'string' ? [which] : which), me = playerActor(), store = useUnitStore.getState();
   const u = launcherById(ids[0]), p = useWorldStore.getState().provinces.get(pid);
   if (!u || u.nation !== me || !p || !strikerOf(u) || !theirs(pid, me)) return { handled: false };
   if (p.isSea) {
@@ -101,7 +101,7 @@ export function mapClick(pid: number): boolean {
   // a box-picked group: strikers strike together, brigades attack or march
   if (marker.group.length > 1) {
     if (p.isSea) return false;
-    if (strikersPicked().length) { const r = clickStrike(marker.group, pid); if (r.handled) return true; }
+    if (strikersPicked().length) { const r = clickStrike(strikersPicked(), pid); if (r.handled) return true; }
     if (enemy) {
       const plan = assaultPlan(marker.group, pid);
       if (!plan.ok) { say('HIGH', 'No assault there', plan.reason); return true; }
@@ -140,13 +140,11 @@ export function mapClick(pid: number): boolean {
     return true;
   }
   // an air squadron clicked onto a province (sea or port) where one of our carriers lies: it embarks, then strikes from the deck like any squadron
-  if (dom === 'air' && pid !== u.location) {
+  if ((dom === 'air' || dom === 'drone') && pid !== u.location) {
     const decks = store.units.filter((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0);
     if (decks.length) {
-      const r = reach(u.id);
-      if (r && distanceKm(u.location, pid) > r.extendedKm) { say('HIGH', `${unitName(u)} cannot reach ${p.name}`, 'Too far to fly out to the carrier.'); return true; }
       let why = '';
-      for (const cv of decks) { const d = deploy(u.id, cv.id); if (d.ok) return true; why = d.reason ?? why; }
+      for (const cv of decks) { const d = deploy(u.id, cv.id); if (d.ok) { say('INFO', `${unitName(u)} flies to ${unitName(cv)}`, 'It is aboard by the end of the turn.'); return true; } why = d.reason ?? why; }
       say('HIGH', `${unitName(u)} cannot land on the carrier`, why);
       return true;
     }
@@ -173,7 +171,7 @@ export function previewOrder(pid: number): string | null {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p || !me) return null;
   const enemy = mapEnemies(controllerOf(pid), me);
-  if (strikersPicked().length > 1 && !p.isSea && theirs(pid, me) && aimedZone(marker.group, pid)) return 'Strike';
+  if (strikersPicked().length > 1 && !p.isSea && theirs(pid, me) && aimedZone(strikersPicked(), pid)) return 'Strike';
   if (marker.group.length) return (enemy || store.units.some((x) => x.location === pid && mapEnemies(x.nation, me))) && !p.isSea ? (assaultPlan(marker.group, pid).ok ? 'Assault with all' : null) : controllerOf(pid) === me && !p.isSea ? `March ${marker.group.length} units` : null;
   const u = launcherById(marker.selectedUnit);
   if (!u || u.nation !== me) return null;
@@ -191,8 +189,10 @@ export function previewOrder(pid: number): string | null {
     return d ? `March · ${turnWord(d.hours / 24)}` : null;
   }
   if (dom === 'naval') return p.isSea || foe || usableBases(me, 'NAVAL_YARD').some((i) => i.province === pid) ? 'Sail' : null;
-  if (dom === 'air') {
-    if (store.units.some((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0)) return 'Land on carrier';
+  if (dom === 'air' || dom === 'drone') {
+    const decks = store.units.filter((x) => x.type === 'CARRIER' && x.nation === me && x.location === pid && x.strength > 0);
+    if (decks.length) return decks.some((x) => !deckWhyNot(u, x)) ? 'Land on carrier' : null;
+    if (dom === 'drone') return null;
     return !p.isSea && (controllerOf(pid) === me || leaseAt(pid, me, 'AIR_BASE')) ? 'Move here' : null;
   }
   return null;

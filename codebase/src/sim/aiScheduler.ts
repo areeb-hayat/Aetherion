@@ -20,6 +20,8 @@
  */
 import { manpowerDay } from '@/store/manpower';
 import { occupationSync, occupationWeek } from '@/store/occupation';
+import { assimilationWeek } from '@/store/assimilation';
+import { sweep } from '@/store/release';
 import { standingWeek } from '@/store/standing';
 import { goalsDay } from '@/store/goals';
 import { aimsWeek } from '@/store/aims';
@@ -407,7 +409,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(bites(() => navalWarSteps(gameHours)));
     push(bites(() => landWarSteps(gameHours)));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
-    push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
+    push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); assimilationWeek(gameHours); sweep(); manpowerDay(gameHours); });
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });

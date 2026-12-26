@@ -13,7 +13,8 @@ export const OCCUPY = {
     { id: 'police', label: 'Police', says: 'Keeps order in quiet ground.', calm: 30, share: 0.004 },
     { id: 'militia', label: 'Militia', says: 'Holds angry ground, at a price.', calm: 48, share: 0.01 },
   ],
-  troops: 50,
+  /** By how many brigades stand there: the first does most. */
+  troops: [0, 50, 58, 62],
   /** The share of the way to its level anger moves in a turn. */
   pace: 0.12,
   /** Rebels take a place back from this much anger on, with nobody of ours standing in it; the chance a turn at 100. */

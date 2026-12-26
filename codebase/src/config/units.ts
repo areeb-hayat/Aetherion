@@ -139,7 +139,7 @@ export interface Inventory {
 export const INVENTORY: Record<string, Inventory> = {
   USA: { aircraft: 2700, surface: 122, subs: 53, carriers: 11 },
   RUS: { aircraft: 1180, surface: 31, subs: 49, carriers: 1 },
-  CHN: { aircraft: 2400, surface: 92, subs: 59, carriers: 2 },
+  CHN: { aircraft: 2400, surface: 92, subs: 59, carriers: 3 },
   IND: { aircraft: 730, surface: 28, subs: 16, carriers: 2 },
   PAK: { aircraft: 410, surface: 9, subs: 8, carriers: 0 },
   GBR: { aircraft: 140, surface: 18, subs: 6, carriers: 2 },

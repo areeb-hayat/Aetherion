@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_FLAG, type FlagDesign } from '@/config/flagParts';
+import { useUIStore } from '@/store/uiStore';
 
 interface FlagState {
   designs: FlagDesign[];
@@ -29,6 +30,12 @@ export const useFlagStore = create<FlagState>()(
     { name: 'aetherion.flags.v1', version: 1 },
   ),
 );
+
+/** What a flag is being drawn for: the maker shows a button that puts it there. */
+export interface FlagAsk { start?: FlagDesign; label: string; note?: string; square?: boolean; use: (d: FlagDesign) => void }
+export const useFlagAsk = create<{ ask: FlagAsk | null }>()(() => ({ ask: null }));
+/** Open the maker for something. */
+export function drawFlag(ask: FlagAsk): void { useFlagAsk.setState({ ask }); useUIStore.getState().setFrontOverlay({ flagMakerOpen: true }); }
 
 export const blankFlag = (): FlagDesign => structuredClone(DEFAULT_FLAG);
 

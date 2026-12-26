@@ -50,6 +50,8 @@ import { ProvincePaper } from './ProvincePaper';
 import { RiverCard } from './RiverCard';
 import { TerritoryBanner } from '@/features/war/Territory';
 import { OccupiedBlock } from '@/features/drawers/govern';
+import { NewLand } from './NewLand';
+import { WaysHere } from './WaysHere';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
@@ -386,6 +388,8 @@ export function DistrictDetailPanel() {
           <TerritoryBanner pid={province.id} />
           <HappensHere pid={province.id} />
           <OccupiedBlock pid={province.id} />
+          <NewLand key={`new${province.id}`} pid={province.id} />
+          {!province.isSea && <WaysHere key={`way${province.id}`} pid={province.id} />}
           <SkyLine pid={province.id} />
           <SiegeBlock pid={province.id} />
           {province.isSea && !waterZone(province.id) && <SeaBlock key={province.id} pid={province.id} />}

@@ -114,7 +114,10 @@ export const MODELS: ModelDef[] = [
   // fleet
   m('NAV-01', 'Gun destroyer', 'DESTROYER', 2026, 2, 0.5, 0.5, 28, 7000),
   m('NAV-02', 'Missile destroyer', 'DESTROYER', 2026, 3.5, 1, 1, 30, 8000, { tech: 'destroyers', ...cm }),
-  m('NAV-03', 'Aircraft carrier', 'CARRIER', 2026, 3.5, 1, 1, 30, 700, { tech: 'carriers', ...bomb }),
+  m('NAV-09', 'Helicopter carrier', 'CARRIER', 2026, 3, 0.4, 0.83, 22, 700, { tech: 'amphibious' }),
+  m('NAV-10', 'Light carrier', 'CARRIER', 2026, 3, 0.65, 0.855, 28, 700, { tech: 'carriers', ...bomb }),
+  m('NAV-03', 'Fleet carrier', 'CARRIER', 2026, 3.5, 1, 1, 30, 700, { tech: 'carriers', ...bomb }),
+  m('NAV-11', 'Supercarrier', 'CARRIER', 2026, 4.3, 1.35, 1.07, 30, 700, { tech: 'superCarriers', ...bomb }),
   m('NAV-04', 'Corvette', 'FRIGATE', 2026, 2.5, 0.5, 0.45, 27, 4000, cm),
   m('NAV-05', 'Frigate', 'FRIGATE', 2026, 3, 1, 1, 28, 7000, { tech: 'frigates', ...cm }),
   m('NAV-06', 'Amphibious assault ship', 'AMPHIBIOUS', 2026, 3.5, 1, 1, 22, 9000, { tech: 'amphibious' }),

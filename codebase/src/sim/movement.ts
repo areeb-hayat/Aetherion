@@ -15,7 +15,7 @@ import {
   type UnitType,
 } from '@/config/units';
 import { DEV_SLOTS } from '@/config/infrastructure';
-import { MAP } from '@/config/gameConfig';
+import { roundAt } from '@/map/data/sphere';
 import { hopCost, seasonOf } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
 import { groundOf } from '@/sim/terrain';
@@ -27,6 +27,7 @@ const DEV_SLOT_MAX = DEV_SLOTS.infrastructure.maxTier;
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { baseInfra } from '@/sim/infrastructure';
+import { walled } from '@/sim/walls';
 import { neighbours } from '@/sim/graph';
 import { riverLift } from '@/sim/reaches';
 import { effectOf, crossingSpeed } from '@/sim/terrain';
@@ -68,7 +69,7 @@ export function distanceKm(a: number, b: number): number {
   // The map wraps east–west: Korea is nearer Seattle across the Pacific than
   // Maine the long way round.
   const dx = Math.abs(ca[0] - cb[0]);
-  return Math.hypot(Math.min(dx, MAP.worldPeriod - dx), ca[1] - cb[1]) * KM_PER_UNIT;
+  return Math.hypot(Math.min(dx, Math.abs(roundAt((ca[1] + cb[1]) / 2) - dx)), ca[1] - cb[1]) * KM_PER_UNIT;
 }
 
 /** km/day for `type` entering `to` from `from`. */
@@ -242,7 +243,7 @@ export function findRoute(
     if (++expanded > maxExpanded) return null;
     const gc = g.get(cur)!;
     for (const nb of neighbours(cur)) {
-      if (closed.has(nb) || !enters(nb)) continue;
+      if (closed.has(nb) || !enters(nb) || walled(type, cur, nb)) continue;
       const t = gc + legHours(type, cur, nb, built, model) + (dear?.(cur, nb) ?? 0);
       if (t < (g.get(nb) ?? Infinity)) {
         g.set(nb, t);

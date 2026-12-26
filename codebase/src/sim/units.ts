@@ -36,13 +36,13 @@ export type UnitOrder =
    *  until called off. */
   | { kind: 'MISSION'; mission: MissionKind; target: number; strike?: StrikeTarget }
   /** Moving to another base by air (S7b): out of action, still standing where it left until it lands. `must`: it has nowhere to turn back to. */
-  | { kind: 'TRANSFER'; dest: number; until: number; must?: true }
+  | { kind: 'TRANSFER'; dest: number; until: number; must?: true; /** Flying to this carrier, wherever it is by then. */ deck?: string }
   /** A ship under way (slice 7c): sea cells, and a port at either end. */
   | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number }
   /** A brigade at sea for an enemy beach (slice 7d): it lands at `until`
    *  if our ships still hold the sea off it. */
   /** At sea for an enemy coast or a partner's port; `air`: dropped by parachute instead. */
-  | { kind: 'LANDING'; dest: number; until: number; air?: true }
+  | { kind: 'LANDING'; dest: number; until: number; air?: true; /** How many days the whole crossing takes. */ days?: number }
   /** A raid on an enemy district (slice 12c): resolved at `until`. */
   | { kind: 'RAID'; target: number; until: number }
   /** An artillery brigade's standing fire mission on a neighbouring district. */
@@ -67,6 +67,8 @@ export interface Unit {
   location: number;
   /** A ship's home port (a naval base of ours); aircraft live where they stand. */
   home?: number;
+  /** A ship out of reach of every friendly port: since when (store/ways). */
+  awaySince?: number;
   /** A squadron based on a carrier (the carrier's unit id): it stands where the carrier stands. */
   carrier?: string;
   /** 0..1 of its full establishment. */

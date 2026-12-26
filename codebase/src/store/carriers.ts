@@ -1,79 +1,122 @@
 /**
- * A carrier is an air base at sea. It hosts squadrons (config/naval CARRIER_WING: more at a higher hardware generation, fewer when
- * the ship is hurt); a hosted squadron stands where the carrier stands, so its strike ring moves with the ship, and if the carrier is
- * lost the squadrons on it go down with it. Deploy and recall are single clicks on the cards (features/units).
+ * A carrier is an air base at sea (docs/SPEC_REALISM.md 3). It holds squadrons, as many as its kind has places for (config/carriers), fewer when the ship is hurt;
+ * a squadron aboard stands where the ship stands, at sea and in port, so its reach moves with the ship. It comes and goes by flying: from within its own range, in
+ * a day, and only to a deck or a base with a free place. If the ship is lost, what is aboard goes down with it.
  */
-import { useUnitStore, usableBases } from '@/store/unitStore';
+import { useUnitStore, movesFor } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
+import { reachKm } from '@/sim/reach';
 import { unitName, domainOfType, isActive, type Unit } from '@/sim/units';
-import { CARRIER_WING, NAVAL } from '@/config/naval';
-import { RADIUS_KM } from '@/config/air';
+import { NAVAL } from '@/config/naval';
+import { REBASE } from '@/config/installations';
+import { carrierClass } from '@/config/carriers';
+import { UNIT_TYPES } from '@/config/units';
 import { gameDate } from '@/lib/format';
 
+const now = () => useSimStore.getState().gameHours;
 export const hostedOn = (units: readonly Unit[], carrierId: string): Unit[] => units.filter((u) => u.carrier === carrierId);
-/** How many squadrons this carrier can host now. */
-export const wingCapacity = (cv: Unit): number =>
-  Math.max(0, Math.floor((CARRIER_WING.base + (forcesOf(cv.nation).generation >= CARRIER_WING.advancedGen ? 1 : 0)) * Math.min(1, cv.strength) + 0.5));
+const comingTo = (units: readonly Unit[], carrierId: string): Unit[] => units.filter((u) => u.order?.kind === 'TRANSFER' && u.order.deck === carrierId);
+/** How many squadrons this ship can hold now. */
+export const wingCapacity = (cv: Unit): number => Math.max(0, Math.floor(carrierClass(cv.model).places * Math.min(1, cv.strength) + 0.5));
+/** Places nobody has or is flying to. */
+export const deckFree = (units: readonly Unit[], cv: Unit): number => wingCapacity(cv) - hostedOn(units, cv.id).length - comingTo(units, cv.id).length;
+/** An order to a carrier is an order to the squadrons on its deck. */
+export const withWings = (ids: readonly string[]): string[] => {
+  const units = useUnitStore.getState().units, decks = new Set(units.filter((u) => u.type === 'CARRIER' && ids.includes(u.id)).map((u) => u.id));
+  return decks.size ? [...ids.filter((id) => !decks.has(id)), ...units.filter((u) => u.carrier && decks.has(u.carrier) && !ids.includes(u.id)).map((u) => u.id)] : [...ids];
+};
 
 const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(useSimStore.getState().gameHours), category: 'MILITARY', severity, headline, detail });
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', severity, headline, detail });
+const nameAt = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'its base';
 
-/** Put a squadron on a carrier. */
-export function deploy(squadronId: string, carrierId: string): { ok: boolean; reason?: string } {
-  const st = useUnitStore.getState();
-  const sq = st.units.find((x) => x.id === squadronId), cv = st.units.find((x) => x.id === carrierId);
-  if (!sq || !cv || sq.nation !== cv.nation || sq.nation !== playerActor()) return { ok: false, reason: 'Not ours' };
-  if (cv.type !== 'CARRIER' || !isActive(cv) || cv.strength <= 0) return { ok: false, reason: 'That is not a working carrier' };
-  if (domainOfType(sq.type) !== 'air' || sq.type === 'HELICOPTER' && false || RADIUS_KM[sq.type] === undefined) return { ok: false, reason: 'Only squadrons land on a carrier' };
-  if (!useWorldStore.getState().provinces.get(cv.location)?.isSea) return { ok: false, reason: 'The carrier is in port: base the squadron at the air base beside it' };
-  if (sq.order) return { ok: false, reason: 'The squadron is under orders' };
-  if (sq.carrier === carrierId) return { ok: false, reason: 'Already on it' };
-  const cap = wingCapacity(cv), have = hostedOn(st.units, carrierId).length;
-  if (have >= cap) return { ok: false, reason: `${unitName(cv)} is full: ${have} of ${cap} places` };
-  useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === squadronId ? { ...x, carrier: carrierId, location: cv.location } : x)), rev: s.rev + 1 }));
-  say('INFO', `${unitName(sq)} embarks on ${unitName(cv)}`, `${have + 1} of ${cap} places taken. Its strike ring now moves with the ship.`);
+/** Why this squadron cannot fly to that ship now, or null. */
+export function deckWhyNot(sq: Unit, cv: Unit): string | null {
+  const units = useUnitStore.getState().units, c = carrierClass(cv.model);
+  if (sq.nation !== cv.nation) return 'Not ours';
+  if (cv.type !== 'CARRIER' || !isActive(cv) || cv.strength < NAVAL.damagedAt) return 'Its flight deck is out until it is mended';
+  if (!c.takes.includes(sq.type)) {
+    const air = domainOfType(sq.type);
+    return air !== 'air' && air !== 'drone' ? 'Only squadrons land on a carrier' : c.places === 1 && c.takes.length < 4 ? 'Only helicopters and drones land on it' : `A ${UNIT_TYPES[sq.type].label.toLowerCase()} is too big for its deck`;
+  }
+  if (sq.carrier === cv.id) return 'It is aboard already';
+  if (sq.order) return 'The squadron is under orders';
+  if (!isActive(sq)) return 'Not ready yet';
+  if (deckFree(units, cv) <= 0) return `No place left: ${c.places === 1 ? 'its one place is' : `all ${wingCapacity(cv)} are`} taken`;
+  if (distanceKm(sq.location, cv.location) > reachKm(units, sq)) return 'Too far for it to fly. Move it to a nearer base first, or bring the ship closer';
+  return null;
+}
+
+/** Send a squadron to a carrier: it takes the flight, and lands if the ship is still there with room. */
+export function deploy(squadronId: string, carrierId: string, nation = playerActor()): { ok: boolean; reason?: string } {
+  const st = useUnitStore.getState(), sq = st.units.find((x) => x.id === squadronId), cv = st.units.find((x) => x.id === carrierId);
+  if (!sq || !cv || sq.nation !== nation) return { ok: false, reason: 'Not ours' };
+  const why = deckWhyNot(sq, cv);
+  if (why) return { ok: false, reason: why };
+  useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === squadronId ? { ...x, order: { kind: 'TRANSFER', dest: cv.location, until: now() + REBASE.hop * 24, deck: carrierId } } : x)), rev: s.rev + 1 }));
   return { ok: true };
 }
 
-/** Bring a hosted squadron home to the nearest air base of ours. */
+/** It has arrived over the ship: it lands, or turns back to where it came from. */
+export function landOnDeck(u: Unit, carrierId: string): Unit {
+  const units = useUnitStore.getState().units, cv = units.find((x) => x.id === carrierId), mine = u.nation === playerActor(), stay = { ...u, order: undefined };
+  const why = !cv || cv.strength < NAVAL.damagedAt ? 'The ship could not take it.' : hostedOn(units, cv.id).length >= wingCapacity(cv) ? 'Every place on the deck was taken.' : distanceKm(u.location, cv.location) > reachKm(units, u) * 1.25 ? 'The ship had sailed too far.' : null;
+  if (why || !cv) { if (mine) say('HIGH', `${unitName(u)} turns back`, why ?? undefined); return stay; }
+  if (mine) say('INFO', `${unitName(u)} is aboard ${unitName(cv)}`);
+  return { ...stay, zone: undefined, carrier: cv.id, location: cv.location };
+}
+
+/** Bring a squadron ashore: to the nearest base it can fly to that has a free place. Otherwise it stays aboard. */
 export function recall(squadronId: string): { ok: boolean; reason?: string } {
-  const st = useUnitStore.getState();
-  const sq = st.units.find((x) => x.id === squadronId);
+  const st = useUnitStore.getState(), sq = st.units.find((x) => x.id === squadronId);
   if (!sq || !sq.carrier) return { ok: false, reason: 'It is not on a carrier' };
   if (sq.order) return { ok: false, reason: 'The squadron is under orders' };
-  const base = usableBases(sq.nation, 'AIR_BASE').sort((a, b) => distanceKm(sq.location, a.province) - distanceKm(sq.location, b.province))[0];
-  if (!base) return { ok: false, reason: 'No air base of ours to land at' };
-  useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === squadronId ? { ...x, carrier: undefined, location: base.province } : x)), rev: s.rev + 1 }));
-  say('INFO', `${unitName(sq)} lands at ${useWorldStore.getState().provinces.get(base.province)?.name ?? 'its base'}`);
-  return { ok: true };
+  const km = (pid: number) => distanceKm(sq.location, pid), to = movesFor(squadronId).filter((m) => !m.reason && !m.host && (m.days ?? 9) <= REBASE.pack + REBASE.hop).sort((a, b) => km(a.province) - km(b.province))[0];
+  if (!to) return { ok: false, reason: 'No air base within its reach has a free place. It stays aboard' };
+  const r = st.rebase(squadronId, to.province);
+  if (r.ok) say('INFO', `${unitName(sq)} flies to ${nameAt(to.province)}`);
+  return r;
 }
 
-/** Daily: hosted squadrons stand where their carrier stands; a lost carrier takes its wing with it; a hurt one sends the extra squadrons home. */
+/** Daily: squadrons aboard stand where their ship stands; a lost ship takes its wing with it; those a hurt ship has no room for fly to a base in reach, and are lost only if there is none. */
 export function syncCarriers(): void {
   const units = useUnitStore.getState().units;
   if (!units.some((u) => u.carrier)) return;
-  const byId = new Map(units.map((u) => [u.id, u]));
-  const me = playerActor();
+  const byId = new Map(units.map((u) => [u.id, u])), me = playerActor(), lost: [Unit, boolean][] = [], fled: [Unit, number][] = [], aboard = new Map<string, number>();
   let changed = false;
-  const lost: Unit[] = [];
-  const next = units.flatMap((u) => {
+  const next = units.flatMap((u): Unit[] => {
     if (!u.carrier) return [u];
     const cv = byId.get(u.carrier);
-    if (!cv || cv.strength < NAVAL.sunkAt) { lost.push(u); changed = true; return []; }
+    if (!cv || cv.strength < NAVAL.sunkAt) { lost.push([u, true]); changed = true; return []; }
+    const n = (aboard.get(cv.id) ?? 0) + 1; aboard.set(cv.id, n);
+    if (n > wingCapacity(cv)) {
+      changed = true;
+      const ways = movesFor(u.id).filter((m) => !m.reason).concat(movesFor(u.id).filter((m) => m.days !== undefined && m.reason)), to = u.order?.kind === 'TRANSFER' ? undefined : ways.sort((a, b) => (a.days ?? 9) - (b.days ?? 9))[0];
+      if (!to) { lost.push([u, false]); return []; }
+      fled.push([u, to.province]);
+      return [{ ...u, carrier: undefined, location: cv.location, order: { kind: 'TRANSFER', dest: to.province, until: now() + (to.days ?? 2) * 24, must: true } }];
+    }
     if (cv.location !== u.location) { changed = true; return [{ ...u, location: cv.location }]; }
     return [u];
   });
-  // too many for what is left of the hull: the extra squadrons are lost with the deck space
-  for (const cv of units.filter((c) => c.type === 'CARRIER')) {
-    const wing = next.filter((u) => u.carrier === cv.id), cap = wingCapacity(cv);
-    if (wing.length > cap) for (const u of wing.slice(cap)) { lost.push(u); next.splice(next.indexOf(u), 1); changed = true; }
-  }
   if (!changed) return;
   useUnitStore.setState((s) => ({ units: next, rev: s.rev + 1 }));
-  for (const u of lost) if (u.nation === me) say('HIGH', `${unitName(u)} is lost with its carrier`, 'There was no deck left to land on.');
+  for (const [u, sunk] of lost) if (u.nation === me) say('HIGH', `${unitName(u)} is lost${sunk ? ' with its carrier' : ''}`, sunk ? undefined : 'The deck was wrecked and no base was in reach.');
+  for (const [u, pid] of fled) if (u.nation === me) say('INFO', `${unitName(u)} leaves the damaged ship`, `It flies to ${nameAt(pid)}.`);
+}
+
+/** Weekly, the other countries: an empty place on a working deck is filled from the bases near it, while enough fighters stay at home. */
+export function fillDecks(nation: string): void {
+  const units = useUnitStore.getState().units, mine = units.filter((u) => u.nation === nation), decks = mine.filter((u) => u.type === 'CARRIER' && isActive(u) && u.strength >= NAVAL.damagedAt);
+  for (const cv of decks) {
+    if (deckFree(units, cv) <= 0) continue;
+    const c = carrierClass(cv.model), sq = mine.filter((u) => c.takes.includes(u.type) && !u.carrier && !u.order && u.strength > 0.6), jets = sq.filter((u) => u.type === 'FIGHTER' || u.type === 'STRIKE');
+    if (c.takes.includes('FIGHTER') && jets.length < 4) continue;
+    const go = (c.takes.includes('FIGHTER') ? jets : sq).sort((a, b) => distanceKm(a.location, cv.location) - distanceKm(b.location, cv.location) || (a.id < b.id ? -1 : 1))[0];
+    if (go && !deckWhyNot(go, cv)) deploy(go.id, cv.id, nation);
+  }
 }

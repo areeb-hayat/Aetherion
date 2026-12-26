@@ -17,7 +17,7 @@
  *  ETL's resolution ever changes.
  */
 import type { Province } from '@/types';
-import { isWaterZone } from '@/sim/waterZones';
+import { hasShores, isWaterZone, shipRiverAt, shoreCell } from '@/sim/waterZones';
 import { useWorldStore } from '@/store/worldStore';
 import { hasZones, zonesOf } from '@/sim/zones';
 
@@ -91,6 +91,8 @@ function seaIndex(): SeaIndex {
   const byZones = hasZones();
   world.provinces.forEach((p) => {
     if (p.isSea || !p.nationId) return;
+    // the drawn coast itself (spec 1.4), and the towns on a great river below its last port
+    if (hasShores()) { if (shoreCell(p.id) !== undefined || shipRiverAt(p.id)) coastalProvinces.add(p.id); return; }
     const zoneCoast = byZones && zonesOf(p.id).some((z) => z.g.includes('coast'));
     // the baked coastline never denies a coast; the proximity guess still adds the tiny ones the zones do not resolve (Monaco)
     // a landlocked state's ground counts only where a zone really has a coastline: near the sea is not on it
@@ -151,6 +153,7 @@ function nearSea(grid: Map<string, number[][]>, p: Province): boolean {
  *  for an inland province. */
 export function nearestSea(p: Province): number | null {
   if (p.isSea) return p.id;
+  if (hasShores()) return shoreCell(p.id) ?? shipRiverAt(p.id)?.mouth ?? null;
   if (!provinceCoastal(p)) return null;
   const { grid } = seaIndex();
   const [x, y] = p.centroid;

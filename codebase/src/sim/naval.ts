@@ -5,11 +5,11 @@
  */
 import { paceOf } from '@/config/models';
 import { oilPace } from '@/sim/stockChannel';
-import { RIVER_SHIPS } from '@/config/reaches';
-import { allWaterZones, isWaterZone, waterLinks, waterZoneCount } from '@/sim/waterZones';
+import { hasShores, isWaterZone, riverOfZone, shipRiverAt, shipRivers, shoreCell, waterClass, waterZoneCount, waterZoneOf } from '@/sim/waterZones';
+import { courseFor, courseKey, fits, FREE, hullOf, iceKind, mayEnter, waysOn, type Course, type SeaLaw, type Vessel } from '@/sim/seaways';
 import { NAVAL, NAVAL_ROLE, ASW } from '@/config/naval';
 import type { UnitType } from '@/config/units';
-import { seaNeighbours } from '@/sim/graph';
+import { seaCells, seaNeighbours } from '@/sim/graph';
 import { distanceKm, Heap } from '@/sim/movement';
 import { nearestSea } from '@/sim/geography';
 import { badWeather } from '@/sim/weather';
@@ -18,44 +18,44 @@ import { useWorldStore } from '@/store/worldStore';
 import type { Unit } from '@/sim/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 
-/** The sea graph is fixed for a campaign, so a route between two cells never
- *  changes: remembered (the navies re-plotted the same crossings every day —
- *  seaRoute was the hottest function in a two-year profile). Bounded: it is
- *  emptied past `ROUTE_MEMO` entries rather than growing with the campaign. */
-const ROUTE_MEMO = 6000;
-const routeMemo = new Map<number, { path: number[]; km: number } | null>();
+/** The sea does not move, but what is open on it does (ice, straits, canals, whose river it is: sim/seaways), so a route is remembered with the size of the ship
+ *  and the law it sails under. The navies plot the same crossings every day. Bounded: emptied past `ROUTE_MEMO` rather than growing with the campaign. */
+const ROUTE_MEMO = 12000;
+type SeaWay = { path: number[]; km: number } | null;
+const routeMemo = new Map<string, Map<number, SeaWay>>();
+let remembered = 0;
 const memoKey = (a: number, b: number) => a * 1_000_003 + b;
-export function seaRoute(from: number, to: number, river = false): { path: number[]; km: number } | null {
+/** The way by water between two stretches of it. Without a course: any merchant ship, nothing shut but the ice. */
+export function seaRoute(from: number, to: number, c: Course = { hull: 'mouth', big: false, law: FREE }): SeaWay {
   if (from === to) return { path: [from], km: 0 };
-  const k = memoKey(from, to) * 2 + (river ? 1 : 0);
-  const hit = routeMemo.get(k);
+  const key = courseKey(c);
+  let memo = routeMemo.get(key);
+  if (!memo) routeMemo.set(key, (memo = new Map()));
+  const k = memoKey(from, to), hit = memo.get(k);
   if (hit !== undefined) return hit;
-  const r = searchSea(from, to, river);
-  if (routeMemo.size >= ROUTE_MEMO) routeMemo.clear();
-  routeMemo.set(k, r);
+  const r = searchSea(from, to, c);
+  if (remembered >= ROUTE_MEMO) { routeMemo.clear(); routeMemo.set(key, (memo = new Map())); remembered = 0; }
+  memo.set(k, r); remembered++;
   return r;
 }
 
-/* -- rivers: stretches join each other, and the sea at their mouths ------------- */
+/* -- rivers: each great one opens into its own sea, and only there ------------- */
 let water: { key: string; links: Map<number, number[]> } | null = null;
-export function riverLinks(): Map<number, number[]> {
-  const world = useWorldStore.getState();
-  const key = `${waterZoneCount()}:${world.provinceCount}`;
+export function riverMouths(): Map<number, number[]> {
+  const key = `${waterZoneCount()}:${useWorldStore.getState().provinceCount}`;
   if (water?.key === key) return water.links;
   const links = new Map<number, number[]>();
   const join = (a: number, b: number) => { const l = links.get(a); if (!l) links.set(a, [b]); else if (!l.includes(b)) l.push(b); };
-  for (const [id, z] of allWaterZones()) {
-    for (const n of waterLinks(id)) join(id, n);
-    // A loose end in a province on the coast is a mouth.
-    if (z.links.length >= 2) continue;
-    const cell = portCell(z.p);
-    if (cell !== null && !isWaterZone(cell)) { join(id, cell); join(cell, id); }
+  for (const r of shipRivers()) {
+    const first = r.way.map(waterZoneOf).find((z) => z !== undefined && waterClass(z) > 0);
+    if (first !== undefined) { join(first, r.mouth); join(r.mouth, first); }
   }
   water = { key, links };
   return links;
 }
 
-function searchSea(from: number, to: number, river: boolean): { path: number[]; km: number } | null {
+function searchSea(from: number, to: number, c: Course): SeaWay {
+  const mouths = riverMouths(), ends = new Set(c.law.gates.flatMap((g) => g.gate.ends));
   const g = new Map<number, number>([[from, 0]]);
   const prev = new Map<number, number>();
   const closed = new Set<number>();
@@ -67,16 +67,17 @@ function searchSea(from: number, to: number, river: boolean): { path: number[]; 
     if (cur === to) break;
     closed.add(cur);
     const gc = g.get(cur)!;
-    const extra = river ? riverLinks().get(cur) : undefined;
-    for (const nb of extra ? [...seaNeighbours(cur), ...extra] : seaNeighbours(cur)) {
-      if (closed.has(nb)) continue;
+    const go = (nb: number) => {
+      if (closed.has(nb)) return;
       const t = gc + distanceKm(cur, nb);
       if (t < (g.get(nb) ?? Infinity)) {
         g.set(nb, t);
         prev.set(nb, cur);
         open.push(t + distanceKm(nb, to), nb);
       }
-    }
+    };
+    for (const nb of seaNeighbours(cur)) if (mayEnter(cur, nb, c)) go(nb);
+    if (isWaterZone(cur) || mouths.has(cur) || ends.has(cur)) for (const nb of waysOn(cur, c, mouths)) go(nb);
   }
   if (!g.has(to)) return null;
   const path = [to];
@@ -97,22 +98,68 @@ export function portCell(pid: number): number | null {
   return seaCellOf.get(pid)!;
 }
 
+/** The water a ship puts out from, or makes fast in, at a province: the sea off it, or the great river it lies on. Null: it does not fit. `out`: it is there already and only wants to leave. */
+export function berthOf(pid: number, u: Vessel, out = false): number | null {
+  if (!hasShores() || shoreCell(pid) !== undefined) return portCell(pid);
+  const r = shipRiverAt(pid), hull = hullOf(u);
+  if (!r) return null;
+  // its own stretch of the river, or where none is drawn the last one below it
+  let z: number | undefined;
+  for (const p of r.way) { const q = waterZoneOf(p); if (q !== undefined && waterClass(q) > 0) z = q; if (p === pid) break; }
+  if (z !== undefined && hull === 'river') return z;
+  return out || (hull !== 'sea' && (z === undefined || waterClass(z) === 2)) ? r.mouth : null;
+}
+
+let ponds: { of: number; closed: Set<number> } | null = null;
+/** Does a coast lie on a sea with no way out, as the Caspian? */
+export function closedSea(pid: number): boolean {
+  const n = seaCells(), cell = shoreCell(pid) ?? shipRiverAt(pid)?.mouth;
+  if (cell === undefined) return false;
+  if (ponds?.of !== n) {
+    const closed = new Set<number>(), seen = new Set<number>();
+    for (const p of useWorldStore.getState().provinces.values()) {
+      if (!p.isSea || isWaterZone(p.id) || seen.has(p.id)) continue;
+      const all = [p.id]; seen.add(p.id);
+      for (let i = 0; i < all.length; i++) for (const q of seaNeighbours(all[i])) if (!seen.has(q)) { seen.add(q); all.push(q); }
+      if (all.length < 500) all.forEach((c) => closed.add(c));
+    }
+    ponds = { of: n, closed };
+  }
+  return ponds!.closed.has(cell);
+}
+
 /** The route for a ship from where it is to `dest` (a sea cell, or one of
  *  its side's ports), as provinces in order, and its legs' hours. */
-export function plotCourse(u: Unit, dest: number): { path: number[]; hours: number } | null {
+export function plotCourse(u: Unit, dest: number, under: Course = courseFor(u.nation, u)): { path: number[]; hours: number } | null {
   const speed = SAIL_KM_PER_DAY[u.type];
   if (!speed) return null;
-  const river = RIVER_SHIPS.includes(u.type);
-  if (!river && (isWaterZone(u.location) || isWaterZone(dest))) return null;
-  const startCell = isSea(u.location) ? u.location : portCell(u.location);
-  const endCell = isSea(dest) ? dest : portCell(dest);
+  if (isWaterZone(dest) && (!fits(under.hull, waterClass(dest)) || under.law.river(dest))) return null;
+  const startCell = isSea(u.location) ? u.location : berthOf(u.location, u, true);
+  const endCell = isSea(dest) ? dest : berthOf(dest, u);
   if (startCell === null || endCell === null) return null;
-  const r = seaRoute(startCell, endCell, river);
+  const r = seaRoute(startCell, endCell, under);
   if (!r) return null;
   const path = [...(isSea(u.location) ? [] : [u.location]), ...r.path, ...(isSea(dest) ? [] : [dest])];
   let km = 0;
   for (let i = 1; i < path.length; i++) km += distanceKm(path[i - 1], path[i]);
   return { path, hours: (km / speed) * 24 };
+}
+
+/** Why a ship cannot get there, in words. */
+export function whyNoCourse(u: Unit, dest: number): string {
+  const c = courseFor(u.nation, u), river = isWaterZone(dest) ? undefined : shoreCell(dest) === undefined ? shipRiverAt(dest) : undefined;
+  if (isWaterZone(dest)) {
+    const w = waterClass(dest), r = riverOfZone(dest);
+    if (w === 0) return r ? `The ${r.name} is too shallow above ${r.port}` : 'No warship fits there: this river takes barges only';
+    if (!fits(c.hull, w)) return c.hull === 'sea' ? 'Too deep for a river: it stays at sea' : `Too big to go up the ${r?.name ?? 'river'}: only frigates, support ships and landing ships do`;
+    const shut = c.law.river(dest);
+    if (shut) return shut;
+  } else if (river && berthOf(dest, u) === null) return c.hull === 'sea' ? `Too deep for the ${river.name}: it stays at sea` : `Too big to go up the ${river.name}`;
+  const open: SeaLaw = { ...c.law, key: `${c.law.key}~`, shut: new Map() };
+  if (c.law.shut.size) { const way = plotCourse(u, dest, { ...c, law: open }); if (way) return way.path.map((p) => c.law.shut.get(p)).find(Boolean) ?? 'No way there by sea'; }
+  if (plotCourse(u, dest, { ...c, law: { ...FREE, key: 'thaw', gates: c.law.gates, month: 7, shut: new Map() } })) return 'Ice shuts the way until July';
+  const at = isSea(dest) ? dest : portCell(dest);
+  return at !== null && iceKind(at) === 1 ? 'Ice shuts those waters the whole year' : 'No way there by sea';
 }
 
 /** Hours for one leg at sea. With `at`, the hour it starts: a storm on the way slows it. Without, what a calm sea would take. */

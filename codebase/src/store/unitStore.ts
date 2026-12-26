@@ -23,6 +23,9 @@
 import { work } from '@/sim/buildingChannel';
 import { poolShort, resetManpower } from '@/store/manpower';
 import { resetOccupation } from '@/store/occupation';
+import { resetAssimilation } from '@/store/assimilation';
+import { resetCountries } from '@/store/release';
+import { resetMarks } from '@/store/marks';
 import { resetStanding } from '@/store/standing';
 import { resetGoals } from '@/store/goals';
 import { resetAims } from '@/store/aims';
@@ -114,6 +117,7 @@ import { zoneById, zoneProvince } from '@/sim/zones';
 import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, isKnockedOut, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
+import { landOnDeck, withWings } from '@/store/carriers';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
 import { ZONE_CAP } from '@/config/combatDictionary';
 import { findRoute, legHours, seasonLeg, distanceKm, type Route } from '@/sim/movement';
@@ -123,7 +127,11 @@ import { leaseAt, leaseRev, leasesAt } from '@/sim/leaseChannel';
 import { orgPacts } from '@/sim/orgChannel';
 import { BASES } from '@/config/overseas';
 import { capitalProvinceOf } from '@/sim/territory';
-import { plotCourse, legHoursAtSea, portCell, seaRoute } from '@/sim/naval';
+import { plotCourse, legHoursAtSea, portCell, seaRoute, whyNoCourse } from '@/sim/naval';
+import { courseFor } from '@/sim/seaways';
+import { AT_SEA, HIRED } from '@/config/seaways';
+import { asIfOpen, wallWhy } from '@/sim/walls';
+import { aiPay } from '@/store/aiTreasury';
 import { NAVAL, SAIL_KM_PER_DAY, GUN_SHIPS } from '@/config/naval';
 import { SEA_WAR } from '@/config/combatDictionary';
 import { seaLift } from '@/sim/seaFight';
@@ -235,7 +243,7 @@ interface UnitState {
    *  naval base (slice 7c). */
   sail: (id: string, dest: number) => { ok: boolean; reason?: string; days?: number };
   /** Carry a brigade by sea to land on an enemy coast (slice 7d). */
-  land: (id: string, dest: number, /** Only ask: nothing is ordered or paid. */ ask?: boolean) => { ok: boolean; reason?: string; days?: number };
+  land: (id: string, dest: number, /** Only ask: nothing is ordered or paid. */ ask?: boolean) => { ok: boolean; reason?: string; days?: number; /** What the hired ships cost. */ cost?: number };
   /** Drop an airborne brigade by parachute, from an air base of ours. */
   drop: (id: string, dest: number, ask?: boolean) => { ok: boolean; reason?: string; days?: number };
   /** Raise `nation`'s order of battle if it has none on the map. */
@@ -355,14 +363,23 @@ function planMove(u: Unit, i: Installation, hops: ReadonlyMap<number, number> | 
     const ship = shipping(u, i.province);
     return 'reason' in ship ? { reason: portCell(i.province) === null ? r.reason ?? ship.reason : ship.reason } : { days: ship.hours / 24 };
   }
-  if (dom === 'naval') { const c = plotCourse(u, i.province); return c ? { days: c.hours / 24 } : { reason: 'No way there by sea' }; }
+  if (dom === 'naval') { const c = plotCourse(u, i.province); return c ? { days: c.hours / 24 } : { reason: whyNoCourse(u, i.province) }; }
   const n = (hops ?? hopsFrom(u)).get(i.province);
   if (n !== undefined) return { days: hopDays(n) };
   const shut = distanceKm(u.location, i.province) <= hopKm(u) ? overflightBlocker(u.nation, u.location, i.province) : null;
   return { reason: shut ? `${nationName(shut)} will not let us fly over it` : 'Out of range, even landing at our own bases on the way. A base in between would bring it within reach.' };
 }
+/** Places left for one country's ships in a stretch of sea, those on their way there counted. */
+export const seaRoom = (units: readonly Unit[], nation: string, cell: number, but?: string): number => AT_SEA.room - units.filter((x) => x.nation === nation && x.id !== but && domainOfType(x.type) === 'naval'
+  && (x.order?.kind === 'SAIL' ? x.order.path[x.order.path.length - 1] === cell : x.location === cell)).length;
+/** What hired merchant ships cost for one brigade, by the length of the way. */
+export const hireCost = (km: number): number => HIRED.perBrigade + HIRED.perThousandKm * (km / 1000);
+const hire = (nation: string, cost: number): string | null => {
+  if (nation === playerActor()) { spendTreasury(cost, 'units'); return null; }
+  return aiPay(nation, cost) ? null : 'We cannot pay for the ships';
+};
 /** The crossing for a brigade bound for ground that takes it in: a partner's port, our own land over the sea, or a base we lease. */
-function shipping(u: Unit, dest: number): { hours: number } | { reason: string } {
+function shipping(u: Unit, dest: number): { hours: number; cost: number } | { reason: string } {
   const fromCell = portCell(u.location), toCell = portCell(dest), units = useUnitStore.getState().units;
   if (controllerOf(u.location) !== u.nation && !leaseAt(u.location, u.nation)) return { reason: 'It must embark from ground we hold' };
   if (fromCell === null) return { reason: 'It is inland: march it to the coast' };
@@ -371,9 +388,10 @@ function shipping(u: Unit, dest: number): { hours: number } | { reason: string }
   if (units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air).length >= lift) return { reason: `Our shipping is all at sea: it carries ${lift} brigades at once. Each amphibious ship carries ${SEA_WAR.convoy.perShip} more.` };
   if (stackFull(units, u.nation, dest, u.id)) return { reason: NO_ROOM };
   if (!seaOpen(units, toCell, u.nation)) return { reason: 'The enemy holds the sea off that port' };
-  const route = seaRoute(fromCell, toCell);
-  if (!route) return { reason: 'No way there by sea' };
-  return { hours: ((distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest)) / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * 24 };
+  const route = seaRoute(fromCell, toCell, courseFor(u.nation));
+  if (!route) return { reason: 'No way there by sea: ice, or a strait or canal that is shut to us, lies between' };
+  const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest);
+  return { hours: (km / ((SAIL_KM_PER_DAY.FRIGATE ?? 600) * HIRED.speed)) * 24, cost: hireCost(km) };
 }
 /** The base a unit stood at is no longer ours to use (a lease ended): ships put to sea, aircraft make for the nearest base of ours in reach, with room if there is
  *  one, brigades are shipped home. `war`: brigades stay and fight, and aircraft that can reach nothing are lost. Null: it is lost. */
@@ -536,6 +554,8 @@ export function warOwnerOf(by: string, against: string): string {
 export const takesFor = (owner: string, by: string, against: string): string => (owner === by || coBelligerents(owner, by) ? owner : warOwnerOf(by, against));
 
 /** Brigades `nation` can have at sea at once: pressed shipping, and its amphibious ships (sim/seaFight). */
+/** Brigades its own landing ships carry against a beach at once. */
+export const beachLift = (units: readonly Unit[], nation: string): number => liftOf(units, nation) - SEA_WAR.convoy.pressed;
 export const liftOf = (units: readonly Unit[], nation: string): number => seaLift(units.filter((x) => x.nation === nation && x.type === 'AMPHIBIOUS' && isActive(x)));
 
 /** Is the sea cell `cell` open to `nation`'s shipping — not held by its
@@ -608,6 +628,8 @@ export const resetRouteMemo = () => {
   noRouteEpoch = [];
 };
 
+/** May this country's forces enter a province in peace or war: its own, a partner's that gives passage, an enemy's? For rivers too (store/ways). */
+export const mayPass = (nation: string): ((pid: number) => boolean) => marchable(nation);
 function marchable(nation: string): (pid: number) => boolean {
   const d = useDiplomacyStore.getState();
   const ok = new Map<string, boolean>();
@@ -928,6 +950,11 @@ export const useUnitStore = create<UnitState>()(
       fly: (id, mission, target, strike) => {
         const u = get().units.find((x) => x.id === id);
         if (!u) return { ok: false, reason: 'No such unit' };
+        // a carrier sends what stands on its deck
+        if (u.type === 'CARRIER') {
+          const wing = withWings([id]), all = wing.map((w) => get().fly(w, mission, target, strike));
+          return all.find((r) => r.ok) ?? all[0] ?? { ok: false, reason: 'There is no squadron aboard' };
+        }
         const missile = MISSILE_RANGE_KM[u.type] !== undefined;
         const radius = RADIUS_KM[u.type] === undefined && !missile ? undefined : reachKm(get().units, u);
         if (radius === undefined) return { ok: false, reason: 'Only aircraft and missile batteries fly missions' };
@@ -959,7 +986,8 @@ export const useUnitStore = create<UnitState>()(
         if (port && u.location !== dest && (u.nation === playerActor() ? berthsFree(port, u.nation) + (u.order?.kind === 'SAIL' && u.order.path[u.order.path.length - 1] === dest ? 1 : 0) <= 0 : get().occupancy(port) >= get().capacity(port))) return { ok: false, reason: `No free berth: it has room for ${get().capacity(port)}` };
         const from = u.order?.kind === 'SAIL' ? { ...u, location: u.order.path[0] } : u;
         const course = plotCourse(from, dest);
-        if (!course) return { ok: false, reason: 'No way there by sea' };
+        if (!course) return { ok: false, reason: whyNoCourse(from, dest) };
+        if (p.isSea && seaRoom(get().units, u.nation, dest, id) <= 0) return { ok: false, reason: `No more room: ${AT_SEA.room} ships of one country fill a stretch of sea. Send the rest to the water beside it.` };
         if (course.path.length < 2) return { ok: true, days: 0 };
         const paid = payOrder(u, dest);
         if (!paid.ok) return { ok: false, reason: paid.reason };
@@ -1009,10 +1037,12 @@ export const useUnitStore = create<UnitState>()(
           if (garrisonFull(u.nation, dest)) return { ok: false, reason: 'No free berth: every place at that base is taken' };
           const way = shipping(u, dest);
           if ('reason' in way) return { ok: false, reason: way.reason };
-          if (ask) return { ok: true, days: way.hours / 24 };
+          if (ask) return { ok: true, days: way.hours / 24, cost: way.cost };
           const paid = payOrder(u, dest, { turns: Math.max(0.05, way.hours / 24 / TURN_DAYS), standing: false });
           if (!paid.ok) return { ok: false, reason: paid.reason };
-          set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + way.hours } } : x)), rev: s.rev + 1 }));
+          const poor = hire(u.nation, way.cost);
+          if (poor) return { ok: false, reason: poor };
+          set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + way.hours, days: way.hours / 24 } } : x)), rev: s.rev + 1 }));
           return { ok: true, days: way.hours / 24 };
         }
         const fromCell = portCell(u.location);
@@ -1024,8 +1054,10 @@ export const useUnitStore = create<UnitState>()(
         const holder = controllerOf(dest);
         const sealift = coBelligerents(holder, u.nation);
         if (!sealift && !mapEnemies(holder, u.nation)) return { ok: false, reason: "Land only on an enemy coast, or ship into a co-belligerent's port" };
-        const lift = liftOf(get().units, u.nation);
-        if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air).length >= lift) {
+        const lift = sealift ? liftOf(get().units, u.nation) : beachLift(get().units, u.nation);
+        if (!sealift && lift <= 0) return { ok: false, reason: 'A landing on an enemy beach needs landing ships of our own. Hired merchant ships only sail between friendly ports.' };
+        if (get().units.filter((x) => x.nation === u.nation && x.order?.kind === 'LANDING' && !x.order.air && (sealift || mapEnemies(controllerOf(x.order.dest), u.nation))).length >= lift) {
+          if (!sealift) return { ok: false, reason: `Our landing ships carry ${lift} ${lift === 1 ? 'brigade' : 'brigades'} at once, and all are at sea` };
           return { ok: false, reason: `Our shipping is all at sea: it carries ${lift} brigades at once. Each amphibious ship carries ${SEA_WAR.convoy.perShip} more.` };
         }
         if (sealift && stackFull(get().units, u.nation, dest, u.id)) return { ok: false, reason: NO_ROOM };
@@ -1035,20 +1067,22 @@ export const useUnitStore = create<UnitState>()(
           const ours = get().units.some((x) => x.nation === u.nation && x.location === toCell && domainOfType(x.type) === 'naval' && x.type !== 'SUBMARINE' && x.strength >= NAVAL.damagedAt);
           if (!ours) return { ok: false, reason: 'Our warships must hold the sea off the beach first' };
         }
-        const route = seaRoute(fromCell, toCell);
-        if (!route) return { ok: false, reason: 'No way there by sea' };
-        const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest);
-        const hours = (km / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * 24;
-        if (ask) return { ok: true, days: hours / 24 };
+        const route = seaRoute(fromCell, toCell, courseFor(u.nation));
+        if (!route) return { ok: false, reason: 'No way there by sea: ice, or a strait or canal that is shut to us, lies between' };
+        const km = distanceKm(u.location, fromCell) + route.km + distanceKm(toCell, dest), cost = sealift ? hireCost(km) : 0;
+        const hours = (km / ((SAIL_KM_PER_DAY.FRIGATE ?? 600) * (sealift ? HIRED.speed : 1))) * 24;
+        if (ask) return { ok: true, days: hours / 24, cost };
         const paid = payOrder(u, dest, { turns: Math.max(0.05, hours / 24 / TURN_DAYS), standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
-        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + hours } } : x)), rev: s.rev + 1 }));
+        const poor = cost > 0 ? hire(u.nation, cost) : null;
+        if (poor) return { ok: false, reason: poor };
+        set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'LANDING', dest, until: now() + hours, days: hours / 24 } } : x)), rev: s.rev + 1 }));
         return { ok: true, days: hours / 24 };
       },
 
       ground: (id) =>
         set((s) => ({
-          units: s.units.map((x) => (x.id === id && x.order?.kind === 'MISSION' ? { ...x, order: undefined } : x)),
+          units: s.units.map((x) => ((x.id === id || x.carrier === id) && x.order?.kind === 'MISSION' ? { ...x, order: undefined } : x)),
           rev: s.rev + 1,
         })),
 
@@ -1070,7 +1104,9 @@ export const useUnitStore = create<UnitState>()(
         // an attack over the border comes up on our own side of it, not through the enemy's land, unless that is far longer
         const theirs = (pid: number) => mapEnemies(controllerOf(pid), u.nation), side = straight && theirs(dest) && straight.path.slice(1, -1).some(theirs) && !theirs(from) && neighbours(dest).some((n) => access(n) && !theirs(n) && !useWorldStore.getState().provinces.get(n)?.isSea) ? find((pid) => pid === dest || (access(pid) && !theirs(pid))) : null;
         const route = side && side.hours <= straight!.hours * 2.5 ? side : straight;
-        return route ? { route } : { reason: 'No way there by land' };
+        if (route) return { route };
+        const barred = asIfOpen(() => find(access));
+        return { reason: (barred && wallWhy(u.type, barred.path)) ?? 'No way there by land' };
       },
 
       move: (id, dest, zone) => {
@@ -1371,6 +1407,8 @@ export const useUnitStore = create<UnitState>()(
         /* -- units changing base (S7b) ------------------------------------------------- */
         const landing = get().units.filter((u) => u.order?.kind === 'TRANSFER' && gameHours >= u.order.until);
         for (const u of landing) {
+          const deck = u.order?.kind === 'TRANSFER' ? u.order.deck : undefined;
+          if (deck) { const next = landOnDeck(u, deck); set((s) => ({ units: s.units.map((x) => (x.id === u.id ? next : x)), rev: s.rev + 1 })); continue; }
           const o = u.order as { dest: number; must?: true }, kind = RAISED_AT[domainOfType(u.type)], inst = usableBases(u.nation, kind).find((i) => i.province === o.dest);
           const in_ = inst ? !!o.must || domainOfType(u.type) !== 'air' || get().occupancy(inst) < get().capacity(inst) : domainOfType(u.type) === 'land' && controllerOf(o.dest) === u.nation;
           // turned back: it never left the base it stood at, unless that is gone too
@@ -1527,7 +1565,7 @@ export const useUnitStore = create<UnitState>()(
         resetAssaults();
         resetRecover();
         resetManpower();
-        resetOccupation();
+        resetOccupation(); resetAssimilation(); resetCountries(); resetMarks();
         resetStanding();
         resetGoals(); resetAims(); resetAiPlans(); resetMoves(); resetAllies(); resetHappenings();
         resetProvinceLife(); resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();

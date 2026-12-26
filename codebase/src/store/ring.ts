@@ -1,5 +1,6 @@
 /** The command ring (SPEC_INTERACTION 3.1): what a picked unit can be told, as at most six icon buttons.
  *  Pure data over the existing orders: nothing here invents a new rule. A button may open a fan of choices (attack targets). */
+import { money } from '@/lib/format';
 import { reach } from '@/store/reach';
 import { coBelligerents, controllerOf, mapEnemies, useUnitStore, usableBases } from '@/store/unitStore';
 import { assaultPlan, oddsWords } from '@/store/assault';
@@ -11,7 +12,7 @@ import { portCell } from '@/sim/naval';
 import { turnWord } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { hostedOn, wingCapacity, deploy, recall } from '@/store/carriers';
+import { deckWhyNot, deploy, recall } from '@/store/carriers';
 import { laySeaMines } from '@/store/warfare';
 import { SEA_MINES } from '@/config/warfare';
 import { POSTURES } from '@/config/hardWar';
@@ -57,7 +58,7 @@ function overSays(u: Unit, pid: number, by: 'sea' | 'air'): { title: string; det
   const st = useUnitStore.getState(), r = by === 'sea' ? st.land(u.id, pid, true) : st.drop(u.id, pid, true);
   if (!r.ok) return null;
   const foe = mapEnemies(controllerOf(pid), u.nation), plan = foe ? assaultPlan([u.id], pid, by) : null;
-  return { title: `${unitName(u)} ${by === 'sea' ? foe ? 'lands at' : 'is shipped to' : 'drops on'} ${pname(pid)}`, detail: [plan?.ok ? oddsWords(plan) : '', `Arrives in ${turnWord(r.days ?? 0)}`, foe ? 'It fights alone until we reach it' : ''].filter(Boolean).join(' · ') };
+  return { title: `${unitName(u)} ${by === 'sea' ? foe ? 'lands at' : 'is shipped to' : 'drops on'} ${pname(pid)}`, detail: [plan?.ok ? oddsWords(plan) : '', `Arrives in ${turnWord(r.days ?? 0)}`, 'cost' in r && typeof r.cost === 'number' && r.cost > 0 ? `${money(r.cost)} for hired ships` : '', foe ? 'It fights alone until we reach it' : ''].filter(Boolean).join(' · ') };
 }
 
 /** At most four, in a fixed order, so keys 1 to 4 always mean the same thing for the same kind of unit. */
@@ -90,8 +91,8 @@ export function ringOrders(u: Unit): RingOrder[] {
     if (RADIUS_KM[u.type] !== undefined) {
       out.push({ id: 'patrol', label: 'Patrol', icon: 'patrol', enabled: true, run: () => askPlace('Click the province to patrol', (pid) => st.fly(u.id, 'PATROL', pid), (pid) => `${name} patrolling ${pname(pid)}`, new Set(reach(u.id)?.provinces ?? [])) });
     }
-    if (u.type !== 'HELICOPTER' && RADIUS_KM[u.type] !== undefined) {
-      const carriers = st.units.filter((c) => c.type === 'CARRIER' && c.nation === u.nation && c.strength > 0 && c.id !== u.carrier && hostedOn(st.units, c.id).length < wingCapacity(c));
+    if (RADIUS_KM[u.type] !== undefined) {
+      const carriers = st.units.filter((c) => c.type === 'CARRIER' && c.nation === u.nation && c.strength > 0 && c.id !== u.carrier && !deckWhyNot(u, c));
       if (u.carrier) out.push({ id: 'home', label: 'Base', icon: 'base', enabled: true, run: () => { const r = recall(u.id); if (!r.ok) tell(r.reason ?? 'Not possible', '', 'HIGH'); } });
       else if (carriers.length) out.push({ id: 'deck', label: 'Carrier', icon: 'carrier', enabled: true, fan: () => carriers.slice(0, 7).map((c) => ({ id: c.id, label: unitName(c), run: () => { const r = deploy(u.id, c.id); tell(r.ok ? `${name} on ${unitName(c)}` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } })) });
     }

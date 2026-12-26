@@ -39,8 +39,10 @@ import { MissilePicker } from './MissilePicker';
 import { shotsOf } from '@/sim/airFight';
 import { shotsUsed } from '@/store/warfare';
 import { TURN_DAYS } from '@/config/stockpiles';
-import { hostedOn, wingCapacity } from '@/store/carriers';
-import { NAVAL } from '@/config/naval';
+import { Deck } from './Deck';
+import { HULL_WORDS } from '@/config/seaways';
+import { hullOf } from '@/sim/seaways';
+import { weeksOut } from '@/store/ways';
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
@@ -65,6 +67,17 @@ function DeployTo({ id }: { id: string }) {
           {!m.reason && <span className="text-th-label">{span(m.days ?? 0)}</span>}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** How long a ship has been out of reach of a friendly port, how long it can bear, and which waters it is too big for. */
+function AtSea({ u }: { u: Unit }) {
+  const { out, most } = weeksOut(u), worn = out >= most;
+  return (
+    <div className="text-th-label" data-testid="unit-at-sea">
+      {out > 0 && <p className={worn ? 'text-th-war' : ''}>{worn ? `${Math.floor(out)} weeks far from any friendly port: it wears down each week. Bring it to a port.` : `${Math.max(1, Math.floor(out))} of ${most} weeks it can bear far from any friendly port`}</p>}
+      <p className="text-th-muted">{HULL_WORDS[hullOf(u)]}</p>
     </div>
   );
 }
@@ -110,12 +123,13 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {ours && <UnitVerbs unit={u} />}
         {ours && shotsOf(u.type) > 0 && <p className="text-th-label" data-testid="unit-shots">Shots at missiles left this turn: <b>{Math.max(0, shotsOf(u.type) - shotsUsed(u.id, Math.floor(gameHours / (TURN_DAYS * 24))))}</b> of {shotsOf(u.type)}</p>}
         {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone={u.supply > 0.8 ? 'good' : u.supply > 0.5 ? 'info' : 'war'} />}
+        {domain === 'naval' && ours && <AtSea u={u} />}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {ours && <MissilePicker u={u} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
+        {u.type === 'CARRIER' && <Deck ship={u} ours={ours} />}
         <Section id="unit.about" picture="aim" title="What it can do" defaultOpen><div className="space-y-2">
         <Abilities u={u} units={store.units} />
-        {u.type === 'CARRIER' && <p className="text-th-label text-th-muted" data-testid="unit-wing">Air wing {hostedOn(store.units, u.id).length} of {wingCapacity(u)} places{u.strength < NAVAL.damagedAt ? ' · flight deck out: the wing cannot launch until it is mended' : ''}. Sink it and every aircraft aboard goes down with it.</p>}
         {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
         {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
         </div></Section>

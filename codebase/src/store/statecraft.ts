@@ -312,6 +312,8 @@ export function makeVassal(vassal: string, lord: string): void {
   useDiplomacyStore.setState((s) => ({ treaties: { ...s.treaties, [pk]: [...new Set([...(s.treaties[pk] ?? []).filter((t) => t !== 'NAP' && t !== 'DEFENCE'), 'VASSAL' as TreatyType])] }, rev: s.rev + 1 }));
   setPact(`${pk}|VASSAL`, { since: now(), until: null, lord });
 }
+/** Nobody's vassal any more, and no harm done: it was let go, or joined. */
+export function endVassal(vassal: string, lord: string): void { D().endTreaty(vassal, lord, 'VASSAL'); setPact(`${pairKey(vassal, lord)}|VASSAL`, null); }
 export function demilitarise(owner: string, other: string, pids: readonly number[]): void {
   useUnitStore.getState().ensureOrbat(owner);
   const until = now() + TABLE.demilTurns * TURN_H, out = new Set(pids);

@@ -184,11 +184,6 @@ export const AIR = {
    *  fighters engaged there this much more effective — it sees the fight
    *  first. */
   aewBonus: 0.25,
-  /** A carrier's air wing fights as this many of its nation's average
-   *  squadrons (~45 aircraft at 18 to a squadron) — between a Nimitz's ~44
-   *  strike fighters and Vikramaditya's ~26 MiG-29Ks. Not the carrier's
-   *  whole worth: most of what a carrier is worth is the ship. */
-  carrierWingSquadrons: 2.5,
   /** Below this strength a squadron is withdrawn from flying until rebuilt. */
   groundAt: 0.3,
   /** Aircraft per squadron (config/units ORBAT.squadron) — what a share of

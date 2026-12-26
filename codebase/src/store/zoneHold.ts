@@ -6,7 +6,7 @@
 import { ROLES } from '@/config/combat';
 import { OCCUPIED } from '@/config/hardWar';
 import { zoneProvince } from '@/config/zones';
-import { angryYield } from '@/sim/homeChannel';
+import { angryYield, newLandAt } from '@/sim/homeChannel';
 import { zoneById } from '@/sim/zones';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { coBelligerents, controllerOf, mapEnemies, onTheMap, takesFor, useUnitStore } from '@/store/unitStore';
@@ -61,7 +61,7 @@ export const zoneHolder = (zone: number): string => heldZones().get(zone) ?? con
 export const earnerOf = (pid: number, zone?: number): string =>
   holdKey() === '|' ? controllerOf(pid) : useWorldStore.getState().provinces.get(pid)?.isSea ? heldWaters().get(pid) ?? controllerOf(pid) : (zone === undefined ? undefined : heldZones().get(zone)) ?? controllerOf(pid);
 /** The part of it he gets: the owner all of it, an occupier what the people there let him have. */
-export const takenShare = (pid: number, holder: string): number => (useWorldStore.getState().provinces.get(pid)?.nationId === holder ? 1 : OCCUPIED.yield * angryYield(pid));
+export const takenShare = (pid: number, holder: string): number => (useWorldStore.getState().provinces.get(pid)?.nationId === holder ? newLandAt(pid)?.gives ?? 1 : OCCUPIED.yield * angryYield(pid));
 /** Has he ground of his own, or taken, with this under it? */
 export function holdsGround(nation: string, res: string): boolean {
   const w = useWorldStore.getState().provinces, has = (p: number) => { const x = w.get(p); return !!x && !x.isSea && (x.data.resources?.[res] ?? 0) > 0 && controllerOf(p) === nation; };

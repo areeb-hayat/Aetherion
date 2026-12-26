@@ -14,6 +14,8 @@
 import { create } from 'zustand';
 import type { Nation, Province, WorldData } from '@/types';
 import type { City } from '@/map/data/mapLoader';
+import { NOBODY as NO_COLOUR } from '@/config/countryColours';
+import { SPARE_COUNTRIES } from '@/sim/sovereignty';
 
 interface WorldState {
   loaded: boolean;
@@ -41,6 +43,8 @@ interface WorldState {
   /** Who owned each province when the world was loaded: the borders a new campaign begins with. */
   home: Map<number, string>;
   restoreBorders: () => void;
+  /** Give a country its name, colour or flag (one that is founded, or one that flies a new flag). */
+  dress: (id: string, as: Partial<Pick<Nation, 'name' | 'color' | 'flag'>>) => void;
 }
 
 /** Flags we carry that the map data leaves out. */
@@ -60,6 +64,8 @@ export const useWorldStore = create<WorldState>((set, get) => ({
   basePopulation: new Map(),
   home: new Map(),
   setWorld: (data, cities = []) => {
+    // places for countries founded during a campaign: the painter of the map counts them in from the start
+    if (!data.nations.some((n) => n.id === SPARE_COUNTRIES[0])) data.nations.push(...SPARE_COUNTRIES.map((id): Nation => ({ id, name: '', color: NO_COLOUR, flag: null, data: { population: 0, government: '', creditRating: 'BBB' } })));
     const basePopulation = new Map<string, number>(), colour = new Map(data.nations.map((n) => [n.id, n.color]));
     // in place: the painter of the map holds the same objects
     for (const p of data.provinces) { const one = p.nationId ? TWIN[p.nationId] : undefined; if (one) { p.nationId = one; p.color = colour.get(one) ?? p.color; } }
@@ -69,7 +75,7 @@ export const useWorldStore = create<WorldState>((set, get) => ({
     }
     set({
       loaded: true,
-      nations: new Map(data.nations.filter((n) => !TWIN[n.id]).map((n) => [n.id, { ...n, name: NAME_OF[n.id] ?? n.name, flag: n.flag || FLAG_OF[n.id] || n.flag }])),
+      nations: new Map(data.nations.filter((n) => !TWIN[n.id]).map((n) => [n.id, SPARE_COUNTRIES.includes(n.id) ? n : { ...n, name: NAME_OF[n.id] ?? n.name, flag: n.flag || FLAG_OF[n.id] || n.flag }])),
       provinces: new Map(data.provinces.map((p) => [p.id, p])),
       cities,
       provinceCount: data.provinces.length,
@@ -77,6 +83,14 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       basePopulation,
       home: new Map(data.provinces.filter((p) => p.nationId).map((p) => [p.id, p.nationId!])),
     });
+  },
+
+  dress: (id, as) => {
+    const n = get().nations.get(id);
+    if (!n || Object.entries(as).every(([k, v]) => n[k as 'name'] === v)) return;
+    Object.assign(n, as); // in place: the painter of the map holds the same object
+    if (as.color) for (const p of get().provinces.values()) if (p.nationId === id) p.color = as.color;
+    set((s) => ({ nations: new Map(s.nations), sovereigntyRev: s.sovereigntyRev + 1 }));
   },
 
   restoreBorders: () => {

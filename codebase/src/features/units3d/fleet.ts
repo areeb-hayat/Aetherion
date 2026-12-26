@@ -1,7 +1,7 @@
 /** The rest of the order of battle: bombers, drones, support aircraft, helicopters,
  *  vehicles, infantry, ships, submarines, munitions, space, and what comes next. */
 import type { P, Part, V } from './iso';
-import { beam, box, both, drum, face, mark, move, on, poly, round, slab } from './models';
+import { beam, box, both, drum, face, FAMILIES, mark, move, on, poly, round, slab } from './models';
 
 const OLIVE = '#8b8a55', OLIVE2 = '#74744a', SAND = '#b9a675', SAND2 = '#a39162', SLATE = '#8695a0', SLATE2 = '#6f7d88', HULL = '#7d8a93', DECK = '#6f767b', TRACK = '#4b453c', DARK = '#57524a', BLACK = '#38342e', RED = '#b5482f', CREAM = '#e9dfc4', GLASS = '#5c86a8', STEEL = '#a7b2b8', STEEL2 = '#939fa6', WHITE = '#f4f0e4', GOLD = '#d9a93f', STEALTH = '#66645f', STEALTH2 = '#57554f', NAVY = '#4f6377', LASER = '#e0624a', PLASMA = '#79c7d9';
 const mirror = (pts: P[]): P[] => pts.map(([x, y]) => [x, -y] as P).reverse();
@@ -261,6 +261,7 @@ const killSat: Part[] = [...on(0, panels('#4b4f55')), ...on(1, slab(-14, 12, -8,
 
 export interface Kind { code: string; group: string; name: string; parts: Part[] }
 const set = (group: string, rows: [string, string, Part[]][]): Kind[] => rows.map(([code, name, parts]) => ({ code, group, name, parts }));
+const flatTop = (): Part[] => FAMILIES.find((f) => f.name === 'Warships')!.models[2].parts;
 export const FLEET: Kind[] = [
   ...set('Bombers and strike', [['BMB-01', 'Propeller heavy bomber', propBomber], ['BMB-02', 'Jet strategic bomber', heavyBomber], ['BMB-03', 'Swing-wing bomber', swingBomber], ['BMB-04', 'Stealth flying wing', flyingWing], ['BMB-05', 'Future stealth bomber', futureBomber], ['ATK-01', 'Ground attack jet', attackJet], ['ATK-02', 'Sixth-generation fighter', sixthGen]]),
   ...set('Drones', [['DRN-01', 'Armed surveillance drone', maleDrone], ['DRN-02', 'Loyal wingman', wingman], ['DRN-03', 'One-way attack drone', kamikaze], ['DRN-04', 'Quadcopter', quad(0, 0, 18, 1.8)], ['DRN-05', 'Drone swarm', swarm]]),
@@ -269,7 +270,7 @@ export const FLEET: Kind[] = [
   ...set('Armoured and support vehicles', [['VEH-01', 'Infantry fighting vehicle', ifv], ['VEH-02', 'Wheeled carrier', apc8], ['VEH-03', 'Mine-protected truck', mrap], ['VEH-04', 'Light utility vehicle', jeep], ['VEH-05', 'Cargo truck', cargoTruck], ['VEH-06', 'Fuel truck', fuelTruck], ['VEH-07', 'Engineer dozer', dozer], ['VEH-08', 'Bridge layer', bridgeLayer], ['VEH-09', 'Command post', command]]),
   ...set('Missiles and air defence', [['ADA-01', 'Rocket artillery', mlrs], ['ADA-02', 'Anti-aircraft gun', spaag], ['ADA-03', 'Long-range air defence', longSam], ['ADA-04', 'Ballistic missile launcher', ballistic], ['ADA-05', 'Coastal anti-ship battery', coastal], ['ADA-06', 'Radar vehicle', radarTruck(STEEL)], ['ADA-07', 'Electronic warfare vehicle', radarTruck(SAND)]]),
   ...set('Infantry', [['INF-01', 'Rifle squad', rifles], ['INF-02', 'Special forces', special], ['INF-03', 'Paratroopers', paratroops], ['INF-04', 'Mortar team', mortar], ['INF-05', 'Militia', militia], ['INF-06', 'Riot police', police]]),
-  ...set('Fleet', [['NAV-04', 'Corvette', corvette], ['NAV-05', 'Frigate', frigate], ['NAV-06', 'Amphibious assault ship', amphib], ['NAV-07', 'Landing craft', landingCraft], ['NAV-08', 'Fleet oiler', oiler], ['SUB-01', 'Attack submarine', submarine(52, '#4f5a63', 0, 10)], ['SUB-02', 'Ballistic missile submarine', submarine(68, '#46505a', 8, 30)]]),
+  ...set('Fleet', [['NAV-04', 'Corvette', corvette], ['NAV-05', 'Frigate', frigate], ['NAV-09', 'Helicopter carrier', amphib], ['NAV-10', 'Light carrier', flatTop()], ['NAV-11', 'Supercarrier', flatTop()], ['NAV-06', 'Amphibious assault ship', amphib], ['NAV-07', 'Landing craft', landingCraft], ['NAV-08', 'Fleet oiler', oiler], ['SUB-01', 'Attack submarine', submarine(52, '#4f5a63', 0, 10)], ['SUB-02', 'Ballistic missile submarine', submarine(68, '#46505a', 8, 30)]]),
   ...set('Munitions', [['MUN-01', 'Bomb', bomb], ['MUN-02', 'Cruise missile', cruise], ['MUN-03', 'Ballistic missile', icbm], ['MUN-04', 'Hypersonic glider', hyper], ['MUN-05', 'Torpedo', torpedo], ['MUN-06', 'Interceptor', interceptor]]),
   ...set('Future forces', [['FUT-01', 'Railgun tank', railTank], ['FUT-02', 'Laser air defence', laserTruck], ['FUT-03', 'Robot combat vehicle', ugv], ['FUT-04', 'Powered-armour squad', exo], ['FUT-05', 'Drone warship', droneShip], ['FUT-06', 'Unmanned submarine', uuv]]),
   ...set('Space', [['SPC-01', 'Reconnaissance satellite', reconSat], ['SPC-02', 'Communications satellite', commSat], ['SPC-03', 'Anti-satellite platform', killSat]]).map((a) => ({ ...a, parts: a.parts.map((p) => ({ ...p, noShadow: true })) })),

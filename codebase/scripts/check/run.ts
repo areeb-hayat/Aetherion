@@ -102,7 +102,7 @@ import { industrySelfCheck as industrySelfCheckFn, industryNow as industryNowFn,
 import { INDUSTRY as INDUSTRY_CHECK } from '@/config/industry';
 import { PRODUCERS as PRODUCERS_CHECK } from '@/config/market';
 import { currentShock as currentShockFn, priceIndex as priceIndexFn, commodityPosition as commodityPositionFn } from '@/sim/market';
-import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute, portCell, riverLinks } from '@/sim/naval';
+import { navalSelfCheck, plotCourse, isSea as isSeaFn, seaRoute, portCell, riverMouths } from '@/sim/naval';
 import { AMPHIBIOUS as AMPHIBIOUS_CHECK, NAVAL_AI as NAVAL_AI_CHECK } from '@/config/naval';
 import { isBlockaded as isBlockadedFn } from '@/sim/damageChannel';
 import { nearestSea as nearestSeaFn } from '@/sim/geography';
@@ -404,6 +404,11 @@ import { SIM } from '@/config/gameConfig';
 import { load, bestOf } from './timing';
 import { speedChecks } from './speedChecks';
 import { usedChecks } from './usedChecks';
+import { landChecks } from './landChecks';
+import { carrierChecks } from './carrierChecks';
+import { wayChecks } from './wayChecks';
+import { waterClass as waterClassCk, waterZone as waterZoneCk } from '@/sim/waterZones';
+import { weightOf as weightOfCheck } from '@/config/models';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
@@ -3247,7 +3252,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const mine = units().filter((u) => u.nation === id);
       for (const dom of ['land', 'air', 'naval'] as const) {
         const group = mine.filter((u) => powerDomain(domainOfType(u.type)) === dom);
-        const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
+        const w = group.reduce((n, u) => n + weightOfCheck(u), 0); // (a supercarrier weighs more than a light one)
         const sum = group.reduce((n, u) => n + unitPower(asNew(u), f[dom], w), 0), aged = group.reduce((n, u) => n + unitPower(u, f[dom], w), 0);
         ok(!group.length || (aged <= sum && aged > 0.9 * sum), `${id}'s ${dom} units start with real ages, which take under a tenth of it (${pct(1 - aged / (sum || 1), 1)})`);
         ok(group.length === 0 ? f[dom] === 0 || dom !== 'naval' : Math.abs(sum / f[dom] - 1) < 1e-9,
@@ -3339,7 +3344,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(ready.strength === 1 && !ready.order && air1 > air0, `six turns on it is in service, and India's air power is up ${pct(air1 / air0 - 1, 1)}`);
     const f = forcesOf('IND');
     const group = units().filter((u) => u.nation === 'IND' && powerDomain(domainOfType(u.type)) === 'air' && u.strength > 0);
-    const w = group.reduce((n, u) => n + UNIT_TYPES_CHECK[u.type].weight, 0);
+    const w = group.reduce((n, u) => n + weightOfCheck(u), 0); // (a supercarrier weighs more than a light one)
     ok(Math.abs(group.reduce((n, u) => n + unitPower(asNew(u), f.air, w), 0) / f.air - 1) < 1e-9, 'and the units still add up to the force');
 
     // At home or abroad, the same rule prices power.
@@ -4446,13 +4451,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(wet.length > 1000 && wet.every(([id, z]) => world.get(id)?.isSea && (world.get(id)!.data.area ?? 0) > 0 && !world.get(z.p)!.isSea && waterZoneOf(z.p) === id),
       `${wet.length} provinces have a river zone of their own, with area`);
     ok(wet.every(([id]) => waterLinks(id).every((n) => waterLinks(n).includes(id))), 'river zones join each other both ways');
-    const links = riverLinks();
+    const links = riverMouths(); // (since the realism work only the mouth of a great river opens to the sea, and only a hull that fits goes in)
     const sea0 = (id: number) => links.get(id)?.find((n) => !isWaterZone(n));
-    const mouth = [...links.keys()].find((id) => isWaterZone(id) && sea0(id) !== undefined && waterLinks(id).length > 0)!;
+    const mouth = [...links.keys()].find((id) => isWaterZone(id) && sea0(id) !== undefined && waterLinks(id).some((n) => waterClassCk(n) === 1))!;
     ok(!!mouth, 'rivers open into the sea');
     const sea = sea0(mouth)!;
-    const up = waterLinks(mouth)[0];
-    const ship = (type: string) => ({ id: 't', nation: 'CHE', type, location: sea, strength: 1 }) as unknown as Parameters<typeof plotCourse>[0];
+    const up = waterLinks(mouth).find((n) => waterClassCk(n) === 1)!, bank = world.get(waterZoneCk(mouth)!.p)!.nationId!;
+    const ship = (type: string) => ({ id: 't', nation: bank, type, location: sea, strength: 1 }) as unknown as Parameters<typeof plotCourse>[0];
     const course = plotCourse(ship('FRIGATE'), up);
     ok(!!course && course.path[course.path.length - 1] === up && course.hours > 0, `a frigate sails from the sea up to ${world.get(up)!.name}`);
     ok(plotCourse(ship('CARRIER'), up) === null, 'a carrier does not');
@@ -7141,6 +7146,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   alliesChecks({ run, ok, freshCampaign, play: playCampaign });
   speedChecks({ run, ok, freshCampaign });
   usedChecks({ run, ok, freshCampaign });
+  landChecks({ run, ok, freshCampaign, play: playCampaign });
+  carrierChecks({ run, ok, freshCampaign });
+  wayChecks({ run, ok, freshCampaign, war: (a, b) => useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pairKeyFn(a, b)]: freshWar(a, b, useSimStore.getState().gameHours) } })) });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {
@@ -7963,14 +7971,18 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sea1 = portCellFn(cv.location)!, sea2 = [...neighbours(sea1)].find((q) => isSeaCell(q) && q !== sea1)!;
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, location: sea1, order: undefined } : u)) }));
     const cap = wingCapacityFn(useUnitStore.getState().units.find((u) => u.id === cv.id)!);
-    const sqs = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && (u.type === 'FIGHTER' || u.type === 'STRIKE') && !u.order && !u.carrier).slice(0, cap + 1);
+    // (a squadron takes the flight since 2026-12-27: it lands a day later; the deck starts full, so it is emptied first, and these stand beside the ship)
+    const land = cv.location, sqs = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && (u.type === 'FIGHTER' || u.type === 'STRIKE') && !u.order && !u.carrier).slice(0, cap + 1), ids = new Set(sqs.map((u) => u.id));
+    useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.carrier !== cv.id).map((u) => (ids.has(u.id) ? { ...u, location: land } : u)) }));
     const results = sqs.map((s) => deployFn(s.id, cv.id));
+    { const h = useSimStore.getState().gameHours + 48; useSimStore.setState({ gameHours: h }); aiTick(h); }
     console.log('CARRIER', JSON.stringify({ cap, tried: sqs.length, ok: results.filter((r) => r.ok).length, last: results[results.length - 1] }));
     ok(cap >= 2 && results.filter((r) => r.ok).length === cap, `a carrier hosts ${cap} squadrons (the ${cap + 1}th was refused: ${results[cap]?.reason})`);
     ok(sqs.slice(0, cap).every((s) => useUnitStore.getState().units.find((u) => u.id === s.id)!.location === sea1), 'the hosted squadrons stand where the carrier stands');
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, location: sea2 } : u)) }));
     syncCarriersFn();
     ok(sqs.slice(0, cap).every((s) => useUnitStore.getState().units.find((u) => u.id === s.id)!.location === sea2), 'and when the carrier sails they sail with it');
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id || u.carrier === cv.id ? { ...u, location: sea1 } : u)) }));
     ok(recallFn(sqs[0].id).ok && !useUnitStore.getState().units.find((u) => u.id === sqs[0].id)!.carrier, 'one comes home to an air base');
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv.id ? { ...u, strength: 0 } : u)) }));
     syncCarriersFn();
@@ -7981,10 +7993,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const cv2 = useUnitStore.getState().units.find((u) => u.nation === 'USA' && u.type === 'CARRIER' && u.strength > 0.9)!;
       const sq = useUnitStore.getState().units.find((u) => u.nation === 'USA' && u.type === 'FIGHTER' && !u.order && !u.carrier)!;
       const sea = portCellFn(sq.location) ?? portCellFn(cv2.location)!;
-      useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === cv2.id ? { ...u, location: sea, order: undefined } : u.id === sq.id ? { ...u, location: [...neighbours(sea)].find((q) => !isSeaCell(q)) ?? sq.location } : u)) }));
+      useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.carrier !== cv2.id).map((u) => (u.id === cv2.id ? { ...u, location: sea, order: undefined } : u.id === sq.id ? { ...u, location: [...neighbours(sea)].find((q) => !isSeaCell(q)) ?? sq.location } : u)) }));
       useUnitMarkerStore.getState().selectUnit(sq.id);
       mapClick(sea);
-      ok(useUnitStore.getState().units.find((u) => u.id === sq.id)!.carrier === cv2.id, 'a squadron picked and a click on the carrier\'s sea province puts it on the carrier');
+      const flying = useUnitStore.getState().units.find((u) => u.id === sq.id)!.order;
+      ok(flying?.kind === 'TRANSFER' && flying.deck === cv2.id, 'a squadron picked and a click on the carrier\'s sea province sends it to the carrier');
       useUnitMarkerStore.getState().selectUnit(null);
     }
     // gun ships and missile ships

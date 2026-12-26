@@ -1,0 +1,28 @@
+/** Countries that once stood somewhere (docs/SPEC_REALISM.md 7.3): offered when land around there is let go. Where their heart was, how far they reached (km), and a plain flag in their colours. */
+export interface OldState { name: string; lat: number; lon: number; reach: number; field: string; colours: [string, string, string] }
+const s = (name: string, lat: number, lon: number, reach: number, field: string, a: string, b: string, c = '#f6f0e1'): OldState => ({ name, lat, lon, reach, field, colours: [a, b, c] });
+const RED = '#a83232', WHITE = '#f6f0e1', BLUE = '#2f4f7f', GREEN = '#3f6b45', GOLD = '#d9a441', BLACK = '#2b2622', SKY = '#6f9dbd';
+export const OLD_STATES: readonly OldState[] = [
+  // Asia
+  s('Sikkim', 27.5, 88.5, 120, 'bordure', RED, WHITE), s('Hyderabad', 17.4, 78.5, 350, 'h3', GOLD, WHITE, GOLD), s('Mysore', 12.3, 76.6, 250, 'h2', RED, GOLD), s('Travancore', 8.9, 76.8, 160, 'plain', RED, RED),
+  s('Kalat', 28.5, 66.0, 350, 'h2', GREEN, RED), s('Bahawalpur', 29.2, 71.7, 200, 'plain', GREEN, GREEN), s('Sindh', 25.8, 68.5, 260, 'h2', RED, GREEN), s('Lahore', 31.6, 74.3, 260, 'plain', GOLD, GOLD), s('Bengal', 23.5, 89.0, 260, 'plain', GREEN, GREEN),
+  s('Tibet', 30.5, 91.0, 800, 'sunburst', BLUE, RED), s('Manchuria', 45.0, 126.0, 650, 'canton', GOLD, RED), s('Ryukyu', 26.4, 127.9, 250, 'h3', BLUE, WHITE, RED), s('Tuva', 51.7, 94.4, 300, 'plain', SKY, SKY),
+  s('Khiva', 41.5, 60.6, 260, 'h2', GREEN, GOLD), s('Bukhara', 39.8, 64.4, 260, 'plain', GREEN, GREEN), s('Kokand', 40.5, 71.0, 220, 'h2', RED, GREEN), s('Champa', 13.0, 108.8, 260, 'h2', RED, GOLD), s('Lanna', 18.8, 99.0, 220, 'v2', RED, GOLD),
+  s('Aceh', 4.8, 96.5, 220, 'h3wide', RED, WHITE), s('Sarawak', 2.5, 112.8, 350, 'perpale', RED, BLACK), s('North Borneo', 5.5, 117.0, 220, 'plain', BLUE, BLUE), s('Hejaz', 22.5, 39.6, 450, 'triangle', GREEN, RED), s('Aden', 13.2, 45.0, 220, 'h3', BLUE, WHITE, RED),
+  // Europe
+  s('Scotland', 56.6, -4.2, 260, 'saltire', BLUE, WHITE), s('Wales', 52.3, -3.7, 120, 'h2', WHITE, GREEN), s('Bavaria', 48.6, 11.7, 180, 'lozenges', SKY, WHITE), s('Saxony', 51.0, 13.4, 130, 'h2', WHITE, GREEN), s('Prussia', 54.0, 20.5, 260, 'h2', BLACK, WHITE), s('Hanover', 52.4, 9.6, 150, 'h2', GOLD, WHITE),
+  s('Brittany', 48.1, -3.0, 160, 'cross', WHITE, BLACK), s('Burgundy', 47.1, 4.8, 170, 'bend3', BLUE, GOLD), s('Savoy', 45.6, 6.6, 110, 'cross', RED, WHITE), s('Venice', 45.6, 12.1, 140, 'bordure', RED, GOLD), s('Tuscany', 43.4, 11.2, 120, 'h3', RED, WHITE, RED), s('Naples', 40.6, 15.2, 260, 'plain', WHITE, WHITE), s('Sardinia', 40.1, 9.1, 160, 'cross', WHITE, RED),
+  s('Aragon', 41.5, 0.2, 220, 'h9', GOLD, RED, GOLD), s('Granada', 37.2, -3.8, 170, 'plain', RED, RED), s('Galicia', 42.7, -8.0, 130, 'bend', WHITE, SKY), s('Bohemia', 50.0, 14.5, 170, 'h2', WHITE, RED), s('Transylvania', 46.5, 24.2, 200, 'h3', BLUE, RED, GOLD), s('Circassia', 44.3, 41.0, 260, 'plain', GREEN, GREEN), s('Novgorod', 58.6, 32.0, 400, 'h2', WHITE, BLUE), s('Kazan', 55.6, 49.5, 300, 'h2', GREEN, WHITE),
+  // Africa
+  s('Zanzibar', -6.1, 39.3, 120, 'plain', RED, RED), s('Buganda', 0.4, 32.3, 180, 'v3', BLUE, WHITE, BLUE), s('Darfur', 13.4, 24.5, 420, 'h2', GREEN, WHITE), s('Sokoto', 12.6, 6.6, 380, 'plain', GREEN, GREEN), s('Bornu', 12.2, 13.2, 300, 'h2', GOLD, GREEN), s('Benin Kingdom', 6.4, 5.7, 180, 'plain', RED, RED), s('Ashanti', 6.8, -1.6, 180, 'h3', GOLD, BLACK, GREEN), s('Dahomey', 7.3, 2.1, 170, 'v2', BLUE, WHITE),
+  s('Kongo', -6.3, 14.5, 320, 'cross', RED, GOLD), s('Katanga', -10.0, 26.8, 420, 'bendsin', RED, GREEN), s('Transvaal', -25.4, 29.0, 320, 'h3', RED, WHITE, BLUE), s('Zululand', -28.2, 31.4, 200, 'h2', GREEN, GOLD), s('Barotseland', -15.6, 23.4, 280, 'plain', RED, RED), s('Cyrenaica', 31.2, 22.0, 420, 'plain', BLACK, BLACK), s('Tripolitania', 32.0, 13.5, 320, 'h2', BLUE, GREEN), s('Aksum', 14.1, 38.7, 250, 'h2', GOLD, RED),
+  // The Americas and the Pacific
+  s('Texas', 31.2, -98.5, 480, 'cantonstripe', BLUE, WHITE, RED), s('California', 37.0, -120.5, 420, 'base', WHITE, RED), s('Hawaii', 20.6, -157.0, 350, 'h8', WHITE, RED, BLUE), s('Vermont', 44.0, -72.7, 110, 'plain', GREEN, GREEN), s('Louisiana', 31.0, -92.0, 260, 'v3', BLUE, WHITE, RED), s('Newfoundland', 48.9, -56.0, 320, 'v3', GREEN, WHITE, RED), s('Quebec', 47.0, -71.5, 480, 'cross', BLUE, WHITE),
+  s('Yucatan', 20.6, -89.0, 250, 'hoistband', RED, GREEN), s('Riograndense', -29.8, -53.5, 280, 'diag3', GREEN, RED, GOLD), s('Pernambuco', -8.4, -37.5, 280, 'h2', BLUE, WHITE), s('Patagonia', -42.0, -69.0, 620, 'h3', BLUE, WHITE, GREEN), s('Entre Rios', -31.8, -59.6, 180, 'h3', BLUE, RED, BLUE), s('Tahiti', -17.6, -149.4, 400, 'h3', RED, WHITE, RED), s('Tasmania', -42.0, 146.6, 220, 'plain', BLUE, BLUE), s('Western Australia', -27.0, 121.0, 1100, 'plain', GOLD, GOLD),
+];
+/** Settings of letting a country go: least people, the most of our land at once, what our own old land costs in standing for each hundredth of our people, what they think of us for it, turns before it may be taken back in, and how the world takes that. */
+export const RELEASE = { people: 50000, most: 0.6, own: 1.5, ownLeast: 4, regard: 35, freeRegard: 25, freePrestige: 4, backTurns: 26, backRegard: 45, backInfamy: 4 } as const;
+/** Flags offered to a country nobody has heard of before: a layout and three colours. */
+export const PLAIN_FLAGS: readonly [string, string, string, string][] = [
+  ['h3', GREEN, WHITE, RED], ['v3', BLUE, GOLD, RED], ['triangle', GOLD, BLUE, WHITE], ['nordic', SKY, WHITE, BLUE], ['bend', RED, WHITE, BLACK], ['hoistband', WHITE, GREEN, GOLD], ['disc', RED, GOLD, WHITE], ['h2', BLACK, GOLD, RED],
+];

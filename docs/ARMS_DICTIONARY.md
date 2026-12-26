@@ -69,7 +69,10 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Gun destroyer | $700M | 45 steel, 3 aluminium, 2 electronics, 3 explosives | one in 8 turns | 1 | open to all | all |
 | Missile destroyer | $1.8B | 60 steel, 8 aluminium, 12 electronics, 5 explosives, 3 rare materials | one in 10 turns | 1 | Missile destroyers, 2026 | generation 3 and newer |
 | Amphibious assault ship | $1.5B | 90 steel, 6 aluminium, 5 electronics, 1 explosives | one in 14 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
-| Aircraft carrier | $9B | 350 steel, 30 aluminium, 40 electronics, 10 explosives, 8 rare materials, 40 uranium | one in 40 turns | 1 | Aircraft carriers, 2026 | generation 3 and newer |
+| Helicopter carrier | $3B | 150 steel, 10 aluminium, 12 electronics, 2 explosives, 2 rare materials | one in 22 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
+| Light carrier | $5B | 220 steel, 18 aluminium, 24 electronics, 5 explosives, 5 rare materials | one in 30 turns | 1 | Aircraft carriers, 2026 | generation 3 and newer |
+| Fleet carrier | $9B | 350 steel, 30 aluminium, 40 electronics, 10 explosives, 8 rare materials, 40 uranium | one in 40 turns | 1 | Aircraft carriers, 2026 | generation 3 and newer |
+| Supercarrier | $13B | 480 steel, 45 aluminium, 60 electronics, 14 explosives, 12 rare materials, 60 uranium | one in 52 turns | 1 | Supercarriers, 2026 | generation 4.6 and newer |
 | Attack submarine | $2B | 50 steel, 4 aluminium, 10 electronics, 3 explosives, 4 rare materials | one in 12 turns | 1 | Attack submarines, 2026 | generation 2.5 and newer |
 | Ballistic missile submarine | $5B | 110 steel, 8 aluminium, 16 electronics, 8 explosives, 6 rare materials, 15 uranium | one in 20 turns | 1 | Ballistic missile submarines, 2026 | generation 3.5 and newer |
 | Drone warship | $400M | 18 steel, 4 aluminium, 9 electronics, 1 explosives, 2 rare materials | one in 5 turns | 1 | Autonomous drones, 2026 | none |
@@ -136,7 +139,7 @@ A launcher fires 12 at a time. A silo takes every type, fires one salvo when aim
 ## The arms market
 Any country may buy a design it cannot make from one that has a plant for it. One costs what it takes to make and a margin: 10%, 20%, 35% for an older, a modern and the newest design, and 15% more for a buyer at war. It is paid for as it is handed over, 18 aircraft or 20 missiles at a time, and never sooner than 2 turns after signing.
 
-Nobody sells abroad: stealth flying wing, sixth-generation fighter, intermediate-range ballistic missile, hypersonic glider, aircraft carrier, ballistic missile submarine. Between other countries the maker must think well enough of the buyer: regard 0, 20, 50 for the same three.
+Nobody sells abroad: stealth flying wing, sixth-generation fighter, intermediate-range ballistic missile, hypersonic glider, fleet carrier, supercarrier, ballistic missile submarine. Between other countries the maker must think well enough of the buyer: regard 0, 20, 50 for the same three.
 
 A seller that is late loses 1.5 points of regard and 2 of trust every 4 turns, and after 13 turns the buyer walks away. Walking out of an order costs up to 8 regard, 10 trust and 4 of our name, by the share still owed. Filled on time it earns 2 and 3.
 

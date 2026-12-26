@@ -96,11 +96,28 @@ export function askStrike(ids: readonly string[], zone: number): void {
   useUIStore.getState().setConfirm({ title: `${who} ${p.where}`, also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => askStrike([...ids, ...guard], zone) } : undefined, detail: `${says} · Cannot be taken back`, zone, final: true, go: () => { clickStrike(ids, p.zone.p, zone); } });
 }
 
+/** The way over the water for the brigades that are picked, on hired ships, where it is shorter than the march (or there is no march at all). Null: none, or not shorter. */
+function seaWay(pid: number, march: number): { ids: string[]; days: number; cost: number } | null {
+  const st = useUnitStore.getState(), { selectedUnit, group } = useUnitMarkerStore.getState(), ids = group.length > 1 ? group : selectedUnit ? [selectedUnit] : [];
+  if (!ids.length || ids.some((id) => { const u = st.units.find((x) => x.id === id); return !u || domainOfType(u.type) !== 'land'; })) return null;
+  let days = 0, cost = 0;
+  for (const id of ids) { const r = st.land(id, pid, true); if (!r.ok) return null; days = Math.max(days, r.days ?? 0); cost += r.cost ?? 0; }
+  return cost > 0 && days < march * 0.8 ? { ids, days, cost } : null; // (hired ships only: a landing on a hostile beach has an order of its own)
+}
+
 /** A click on the map with something picked: say what it would do and wait for the word; where nothing can be done, the refusal comes at once. */
 export function askOrder(pid: number): boolean {
   const strikers = strikersPicked(), sea = useWorldStore.getState().provinces.get(pid)?.isSea;
   if (strikers.length && !sea && previewOrder(pid) === 'Strike') { const z = aimedZone(strikers, pid); if (z) { askStrike(strikers, z.id); return true; } }
-  const says = orderSays(pid);
+  const says = orderSays(pid), first = useUnitStore.getState().units.find((x) => x.id === (useUnitMarkerStore.getState().group[0] ?? useUnitMarkerStore.getState().selectedUnit));
+  if (first && !sea && !shiftHeld && domainOfType(first.type) === 'land' && controllerOf(pid) === playerActor() && (!says || /march/.test(says.title))) {
+    const march = (useUnitStore.getState().routeTo(first.id, pid)?.route?.hours ?? Infinity) / 24, by = seaWay(pid, march);
+    if (by) {
+      const go = () => by.ids.forEach((id) => useUnitStore.getState().land(id, pid)), words = `by sea: ${turnWord(by.days)}, ${money(by.cost)} for the ships`;
+      if (!says) { useUIStore.getState().setConfirm({ title: `${by.ids.length > 1 ? `${by.ids.length} units go` : `${unitName(first)} goes`} to ${placeName(pid)} by sea`, detail: `Arrives in ${turnWord(by.days)} · ${money(by.cost)} for hired ships · No way there by land`, go }); return true; }
+      useUIStore.getState().setConfirm({ ...says, also: { label: `Go ${words}`, go }, go: () => { mapClick(pid); } }); return true;
+    }
+  }
   if (!says || shiftHeld) return order(says?.title ?? 'Order', () => mapClick(pid));
   useUIStore.getState().setConfirm({ ...says, go: () => { mapClick(pid); } });
   return true;

@@ -53,7 +53,7 @@ export const PLANTS: Record<PlantKind, { code: string; tool: { turns: number; co
 export const STUDIED_AT: Readonly<Record<string, PlantKind>> = {
   antiShip: 'MISSILE', mediumMissiles: 'MISSILE', fastCruise: 'MISSILE', longMissiles: 'MISSILE', gliders: 'MISSILE',
   multirole: 'AIRCRAFT', bombers: 'AIRCRAFT', stealthFighter: 'AIRCRAFT', stealthBomber: 'AIRCRAFT', wingmen: 'AIRCRAFT', sixthGen: 'AIRCRAFT',
-  frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', missileSubs: 'SHIP',
+  frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', superCarriers: 'SHIP', missileSubs: 'SHIP',
   battleTanks: 'VEHICLE', newTanks: 'VEHICLE', mobileGuns: 'VEHICLE', rocketGuns: 'VEHICLE', launchers: 'VEHICLE',
   modernRifles: 'ARMS', bodyArmour: 'ARMS', squadDrones: 'ARMS', smartRifles: 'ARMS',
 };
@@ -108,7 +108,10 @@ export const SHIPS: Readonly<Record<string, Design>> = {
   'NAV-01': N('Gun destroyer',               0.7e9,  8,  { STEEL: 45,  ALLOY: 3,  CHIPS: 2,  BLAST: 3 }),
   'NAV-02': N('Missile destroyer',           1.8e9,  10, { STEEL: 60,  ALLOY: 8,  CHIPS: 12, BLAST: 5,  RARE: 3 }, 'destroyers'),
   'NAV-06': N('Amphibious assault ship',     1.5e9,  14, { STEEL: 90,  ALLOY: 6,  CHIPS: 5,  BLAST: 1 }, 'amphibious'),
-  'NAV-03': N('Aircraft carrier',            9e9,    40, { STEEL: 350, ALLOY: 30, CHIPS: 40, BLAST: 10, RARE: 8, URANIUM: 40 }, 'carriers'),
+  'NAV-09': N('Helicopter carrier',          3e9,    22, { STEEL: 150, ALLOY: 10, CHIPS: 12, BLAST: 2,  RARE: 2 }, 'amphibious'),
+  'NAV-10': N('Light carrier',               5e9,    30, { STEEL: 220, ALLOY: 18, CHIPS: 24, BLAST: 5,  RARE: 5 }, 'carriers'),
+  'NAV-03': N('Fleet carrier',               9e9,    40, { STEEL: 350, ALLOY: 30, CHIPS: 40, BLAST: 10, RARE: 8, URANIUM: 40 }, 'carriers'),
+  'NAV-11': N('Supercarrier',                13e9,   52, { STEEL: 480, ALLOY: 45, CHIPS: 60, BLAST: 14, RARE: 12, URANIUM: 60 }, 'superCarriers'),
   'SUB-01': N('Attack submarine',            2e9,    12, { STEEL: 50,  ALLOY: 4,  CHIPS: 10, BLAST: 3,  RARE: 4 }, 'submarines'),
   'SUB-02': N('Ballistic missile submarine', 5e9,    20, { STEEL: 110, ALLOY: 8,  CHIPS: 16, BLAST: 8,  RARE: 6, URANIUM: 15 }, 'missileSubs'),
   'FUT-05': N('Drone warship',               0.4e9,  5,  { STEEL: 18,  ALLOY: 4,  CHIPS: 9,  BLAST: 1,  RARE: 2 }, 'drones'),
@@ -189,7 +192,7 @@ export const ARMS_TRADE = {
   /** What a seller must think of a buyer before it builds a design of each tier for it (config/dealsDictionary GEN_TIER); a country the player deals with goes by the desk's closeness. */
   floor: [0, 0, 0, 20, 50],
   /** Designs no foreign maker sells to anybody. */
-  kept: ['BMB-04', 'ATK-02', 'IRBM', 'GLIDER', 'NAV-03', 'SUB-02'] as readonly string[],
+  kept: ['BMB-04', 'ATK-02', 'IRBM', 'GLIDER', 'NAV-03', 'NAV-11', 'SUB-02'] as readonly string[],
   /** Missiles handed over at a time; aircraft go by the squadron. */
   lot: 20,
   /** The turns promised, over what the lines need at full work; and the longest anybody waits for a first lot. */

@@ -28,6 +28,7 @@ export function unitDoing(u: Unit): string {
     : order?.kind === 'SAIL' ? `Sailing to ${provinceName(order.path[order.path.length - 1])}: ${span(days)} left`
     : order?.kind === 'LANDING' ? `${order.air ? 'In the air' : 'At sea'}, bound for ${provinceName(order.dest)}`
     : order?.kind === 'MISSION' ? `${MISSION_LABEL[order.mission]} over ${provinceName(order.target)}`
+    : order?.kind === 'TRANSFER' && order.deck ? 'Flying to a carrier'
     : order?.kind === 'TRANSFER' ? `Moving to ${provinceName(order.dest)}: ${span(Math.max(0, (order.until - gameHours) / 24))} left`
     : order?.kind === 'EXERCISE' ? 'On exercise' : order?.kind === 'RAID' ? 'Raiding' : order?.kind === 'FIRE' ? 'Shelling'
     : `In ${provinceName(u.location)}`;

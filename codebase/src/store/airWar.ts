@@ -25,7 +25,7 @@ import { STOCK_RULES } from '@/config/stockpiles';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { airDefenceFactor, civilianHarm, nearSupport, shotsUsed, roundsOf, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
-import { syncCarriers, hostedOn, wingCapacity } from '@/store/carriers';
+import { syncCarriers, withWings } from '@/store/carriers';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, WEATHER, type Skill } from '@/config/combatDictionary';
 import { freshlyDrilled, unsureOf } from '@/store/training';
 import { contestSky, crosses, drawn, exposureOf, generationOf, holderOf, isStealthy, meetSalvo, reaches, shotsOf, sortiesAt, supplyFire, type Patrol, type Shooter } from '@/sim/airFight';
@@ -100,7 +100,7 @@ function notify(severity: Severity, headline: string, detail?: string, folds?: b
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 /** A carrier hurt below half has its flight deck out: the wing aboard cannot launch (config/naval NAVAL.damagedAt). */
 export const deckOut = (u: Unit) => !!u.carrier && (useUnitStore.getState().units.find((c) => c.id === u.carrier)?.strength ?? 0) < NAVAL.damagedAt;
-export const canFly = (u: Unit) => isActive(u) && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
+export const canFly = (u: Unit) => isActive(u) && u.type !== 'CARRIER' && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && !u.carrier && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
 export const inReach = (u: Unit, pid: number) => {
   const km = distanceKm(u.location, pid), own = RADIUS_KM[u.type];
   // looking for a tanker means going through every unit there is: only when the tanker decides it
@@ -140,19 +140,8 @@ function worthOf(units: readonly Unit[]) {
       per = w > 0 ? forcesOf(u.nation)[dom] / w : 0;
       cache.set(k, per);
     }
-    // A carrier flies its air wing, not its hull (config/air).
-    if (u.type === 'CARRIER') {
-      const ak = `${u.nation}|air`;
-      let perAir = cache.get(ak);
-      if (perAir === undefined) {
-        const w = domainWeight(units, u.nation, 'air');
-        perAir = w > 0 ? forcesOf(u.nation).air / w : 0;
-        cache.set(ak, perAir);
-      }
-      // ...less the places given to squadrons of their own, which fly on their own account
-      const cap = Math.max(1, wingCapacity(u)), own = Math.min(cap, hostedOn(units, u.id).length);
-      return perAir * AIR.carrierWingSquadrons * u.strength * (1 - own / cap);
-    }
+    // a carrier flies nothing itself: the squadrons on its deck do
+    if (u.type === 'CARRIER') return 0;
     // unitPower with the per-weight share precomputed.
     // A squadron flying day after day turns out fewer sorties.
     return fightPower(u, per, 1) * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1));
@@ -203,9 +192,9 @@ export function defenceOver(all: readonly Unit[], defender: string, target: numb
   const units = all.filter((u) => u.nation === defender);
   const patrol = units.filter((u) => canFly(u) && (u.order?.kind === 'MISSION'
     ? u.order.mission === 'PATROL' && distanceKm(u.order.target, target) <= AIR.patrolRadiusKm
-    // a carrier at sea keeps its own wing over the water round it
-    : u.type === 'CARRIER' && isSea(u.location) && distanceKm(u.location, target) <= AIR.patrolRadiusKm));
-  const scramble = units.filter((u) => u.type === 'FIGHTER' && !u.order && canFly(u) && inReach(u, target));
+    // the fighters of a carrier at sea keep the sky over the water round it
+    : !!u.carrier && u.type === 'FIGHTER' && !u.order && isSea(u.location) && distanceKm(u.location, target) <= AIR.patrolRadiusKm));
+  const scramble = units.filter((u) => u.type === 'FIGHTER' && !u.order && canFly(u) && !patrol.includes(u) && inReach(u, target));
   const aew = units.some((u) => u.type === 'AEW' && canFly(u) && inReach(u, target));
   // A battery whose province's power grid is down is dark (GDD 18.3).
   const sams: Unit[] = units.filter((u) => isActive(u) && u.strength > 0 && samKm(u) !== undefined
@@ -305,8 +294,7 @@ export function resolve(units: readonly Unit[], pkg: Package, defender: string, 
   // escorts, fighters and air defence let past (`through`), shared among the targets. A drone's armour damage, a bomber's structure
   // damage and a fighter's poor bombing are all in those rows.
   const aimed: Skill = pkg.strike === 'SHIPS' ? 'antiShip' : 'airToGround';
-  const eff = (u: Unit) => effectiveness(u) * up(u) * trained(u, aimed, gameHours) * ammoA * luckA * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1))
-    * (u.type === 'CARRIER' ? Math.max(0, 1 - hostedOn(units, u.id).length / Math.max(1, wingCapacity(u))) : 1);
+  const eff = (u: Unit) => effectiveness(u) * up(u) * trained(u, aimed, gameHours) * ammoA * luckA * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1));
   const shooters = pkg.strikers.map((u) => ({ u, effect: eff(u) }));
   const potential = pkg.strikers.reduce((n, u) => n + worth(u) * (AIR_ROLE[u.type]?.airToGround ?? 0), 0);
   const through = potential > 0 ? Math.min(1, out.delivered / potential) : 0;
@@ -352,6 +340,7 @@ function splashOn(units: readonly Unit[], defender: string, target: number, aime
 export function forecastStrike(strikerIds: string[], escortIds: string[], target: number, strike: StrikeTarget) {
   // the shield sites stand in the list as batteries (store/shields)
   const units = [...useUnitStore.getState().units, ...shieldUnits()];
+  strikerIds = withWings(strikerIds); escortIds = withWings(escortIds);
   const strikers = units.filter((u) => strikerIds.includes(u.id));
   if (!strikers.length) return null;
   const side = strikers[0].nation;

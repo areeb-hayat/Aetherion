@@ -17,6 +17,8 @@ import { worldView } from '@/store/goals';
 import { aimsNow, gloryTable, useAims } from '@/store/aims';
 import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, storyOf, storyPerYear, tellPeople, useManpower, warFactories, worksOf } from '@/store/manpower';
 import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, revoltChance, setGuard, setStandingGuard, useOccupation } from '@/store/occupation';
+import { setStandingWay, settlingBill, settlingLand, useAssimilation } from '@/store/assimilation';
+import { WAYS } from '@/config/assimilate';
 import { useSimStore } from '@/store/simStore';
 import { addStockRule, addUnitRule, dropRule, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
 import { useUIStore } from '@/store/uiStore';
@@ -189,6 +191,25 @@ export function OccupiedLand({ me }: { me: string }) {
         </button>
       ))}
       {mine.length > 8 && <Button className="w-full" onClick={() => setEvery(!every)}>{every ? 'Show the 8 angriest' : `Show all ${mine.length}`}</Button>}
+    </div>
+  );
+}
+/** Land that is ours by law and not yet at heart: one way for all of it, and each place with how far it is. */
+export function LandToWin({ me }: { me: string }) {
+  day(); useAssimilation((s) => s.land);
+  const standing = useAssimilation((s) => s.standing), mine = settlingLand(me).sort((a, b) => b[1].done - a[1].done || a[0] - b[0]), [every, setEvery] = useState(false);
+  return (
+    <div className="mt-4 space-y-2" data-testid="land-to-win">
+      <p className="text-th-row font-semibold">How we win over land that became ours</p>
+      <div className="flex gap-2">{WAYS.map((w) => <Button key={w.id} className="flex-1" kind={standing === w.id ? 'primary' : 'secondary'} title={`${w.says} About ${w.years} years.`} onClick={() => setStandingWay(w.id)}>{w.label}</Button>)}</div>
+      <Says>{WAYS.find((w) => w.id === standing)!.says} It holds for all of it, and for what we win next. Single places can go another way.</Says>
+      {mine.length > 0 && <Line label={`${mine.length} ${mine.length === 1 ? 'province' : 'provinces'} not yet ours at heart`} value={`${money(settlingBill(me) / 52)} a turn`} />}
+      {mine.slice(0, every ? undefined : 8).map(([pid, x]) => (
+        <button key={pid} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => show(pid)}>
+          <span className="flex-1 truncate">{place(pid)}</span><span className="text-th-label text-th-muted">{WAYS.find((w) => w.id === x.way)!.label}</span><span className="w-32 shrink-0" title={`${Math.round(x.done * 100)} of 100`}><Meter value={x.done} tone="good" /></span>
+        </button>
+      ))}
+      {mine.length > 8 && <Button className="w-full" onClick={() => setEvery(!every)}>{every ? 'Show the 8 furthest' : `Show all ${mine.length}`}</Button>}
     </div>
   );
 }

@@ -35,7 +35,7 @@ export interface Host {
 }
 const MEN: Partial<Record<PieceId, PieceId>> = { militia: 'militia', riot: 'riot', special: 'special', powered: 'powered' };
 /** Ships that are somebody's: on the game's map they lie in the yard only if they are really there. */
-const FLEET = new Set<PieceId>(['carrier', 'missileDestroyer', 'missileSub', 'attackSub', 'frigate', 'corvette']);
+const FLEET = new Set<PieceId>(['carrier', 'superCarrier', 'lightCarrier', 'heliCarrier', 'missileDestroyer', 'missileSub', 'attackSub', 'frigate', 'corvette']);
 
 export class Site {
   readonly q: () => number; private readonly g: () => number; private wild = false; /** The height of the water beside it. */ water = WATER_Y; /** How far a city may spread, if not over its whole zone. */ reach = 0; readonly zone: Zone; readonly c: XZ; readonly y: number; private keep: [number, number, number][] = []; private size = 1; /** How far this zone falls short of the room its thing needs. */ fit = 1; /** All of a layout made smaller or larger, to fit its zone. */ get k() { return this.size * this.fit; } set k(v: number) { this.size = v; } tall = 1; private dry = 0;

@@ -12,6 +12,6 @@ export const MODEL_FILES = {
   'AIR-02': { ink: 'multirole_fighter' }, 'AIR-03': { ink: 'stealth_fighter' }, 'ATK-02': { ink: 'sixth_gen_fighter' }, 'DRN-02': { ink: 'loyal_wingman' },
   'ATK-01': { ink: 'ground_attack_jet' }, 'BMB-02': { ink: 'strategic_bomber' }, 'BMB-04': { ink: 'stealth_flying_wing' }, 'HEL-01': { ink: 'attack_helicopter' },
   
-  'NAV-02': { ink: 'missile_destroyer' }, 'NAV-01': { ink: 'gun_destroyer' }, 'NAV-03': { ink: 'aircraft_carrier' }, 'NAV-04': { ink: 'corvette' }, 'NAV-05': { ink: 'frigate' },
+  'NAV-02': { ink: 'missile_destroyer' }, 'NAV-01': { ink: 'gun_destroyer' }, 'NAV-03': { ink: 'aircraft_carrier' }, 'NAV-09': { ink: 'helicopter_carrier' }, 'NAV-10': { ink: 'light_carrier' }, 'NAV-11': { ink: 'supercarrier' }, 'NAV-04': { ink: 'corvette' }, 'NAV-05': { ink: 'frigate' },
   'FUT-05': { ink: 'drone_warship' }, 'NAV-06': { ink: 'amphibious_assault_ship' }, 'SUB-01': { ink: 'attack_submarine' }, 'SUB-02': { ink: 'ballistic_missile_submarine' }, 'FUT-06': { ink: 'unmanned_submarine' },
 };

@@ -20,7 +20,7 @@ import { recordStrike } from '@/store/strikeStore';
 import { NAVAL, NAVAL_AI, ASW, SAIL_KM_PER_DAY } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
 import { ROLES } from '@/config/combat';
-import { plotCourse, portCell, legHoursAtSea, isSea, seaRoute } from '@/sim/naval';
+import { berthOf, plotCourse, portCell, legHoursAtSea, isSea, seaRoute } from '@/sim/naval';
 import { fightPower, domainOfType, domainWeight, isActive, unitName, effectiveness, type Unit } from '@/sim/units';
 import { seaFire } from '@/sim/specFire';
 import { airBonus } from '@/sim/hold';
@@ -43,9 +43,13 @@ import { BLOCKADE, COMPETENCE, SEA_WAR, WAR_SCORE, type Skill, WEATHER } from '@
 import { freshlyDrilled, unsureOf } from '@/store/training';
 import { COVER } from '@/config/combat';
 import { landmass } from '@/sim/graph';
-import { useUnitStore, mapEnemies, gunsQuiet, coBelligerents, controllerOf, landBorder, seaOpen } from '@/store/unitStore';
+import { useUnitStore, mapEnemies, gunsQuiet, coBelligerents, controllerOf, landBorder, seaOpen, beachLift } from '@/store/unitStore';
+import { AT_SEA } from '@/config/seaways';
+import { courseFor, seaLaw } from '@/sim/seaways';
+import { crossingsDay, seaDay } from '@/store/ways';
 import { mapWars, score, seenBy, sideOf, frontierWith } from '@/store/landWar';
 import { capitalProvinceOf } from '@/sim/territory';
+import { fillDecks } from '@/store/carriers';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -80,10 +84,11 @@ const nationNameOf = (id: string) => useWorldStore.getState().nations.get(id)?.n
 const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'the open sea';
 
 /** The nearest of `nation`'s naval bases to a sea cell. */
-function homePort(nation: string, from: number): number | null {
+function homePort(nation: string, from: number, u?: Unit): number | null {
   const yards = useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD');
   if (!yards.length) return null;
-  return yards.map((i) => i.province).sort((a, b) => distanceKm(from, a) - distanceKm(from, b) || a - b)[0];
+  const near = yards.map((i) => i.province).sort((a, b) => distanceKm(from, a) - distanceKm(from, b) || a - b);
+  return (u && near.slice(0, 6).find((p) => berthOf(p, u) !== null && plotCourse(u, p) !== null)) ?? near[0]; // the nearest one it can really reach
 }
 
 /** A day of the war at sea. The countries think one after another, each in a bite of its own: nothing is held in hand between two of them. */
@@ -94,14 +99,20 @@ export function* navalWarSteps(gameHours: number): Bits {
   lastDay = day;
   const me = playerActor();
 
+  crossingsDay(gameHours);
   /* -- 1. under way ------------------------------------------------------------- */
-  let units = useUnitStore.getState().units;
+  let units = seaDay(useUnitStore.getState().units, gameHours);
+  units = homeward(units, me, gameHours);
   const arrived: Unit[] = [];
   if (units.some((u) => u.order?.kind === 'SAIL')) {
     units = units.map((u) => {
       if (u.order?.kind !== 'SAIL' || gameHours < u.order.legEnd) return u;
       let { path, legEnd, arrive } = u.order;
+      const law = seaLaw(u.nation);
       while (path.length > 1 && gameHours >= legEnd) {
+        // a strait shut since it set out: it stops before it
+        const wall = law.shut.get(path[1]);
+        if (wall) { if (u.nation === me) notify('HIGH', `${unitName(u)} is stopped at ${placeName(path[1])}`, `${wall}.`); return { ...u, location: path[0], order: undefined }; }
         path = path.slice(1);
         if (path.length > 1) { const calm = legHoursAtSea(u, path[0], path[1]), leg = legHoursAtSea(u, path[0], path[1], legEnd); legEnd += leg; arrive += leg - calm; }
       }
@@ -253,7 +264,7 @@ export function* navalWarSteps(gameHours: number): Bits {
       return v;
     }
     if ((v.strength < NAVAL.damagedAt || away.has(v.id)) && v.order?.kind !== 'SAIL') {
-      const port = homePort(v.nation, v.location);
+      const port = homePort(v.nation, v.location, v);
       const course = port !== null ? plotCourse(v, port) : null;
       if (course && course.path.length > 1) {
         const at = gameHours;
@@ -309,13 +320,22 @@ export function* navalWarSteps(gameHours: number): Bits {
   }
 }
 
+/** The computer's ships start for home before they wear out: one that has lain far out for weeks and is not in a fight makes for its nearest base, and another takes its place. */
+function homeward(units: Unit[], me: string | null, gameHours: number): Unit[] {
+  return units.map((u) => {
+    if (u.awaySince === undefined || u.order || u.nation === me || !isSea(u.location) || (gameHours - u.awaySince) / (7 * DAY) < AT_SEA.homeAt) return u;
+    const port = homePort(u.nation, u.location, u), course = port !== null ? plotCourse(u, port) : null;
+    return course && course.path.length > 1 ? { ...u, order: { kind: 'SAIL', path: course.path, legEnd: gameHours + legHoursAtSea(u, course.path[0], course.path[1], gameHours), arrive: gameHours + course.hours } } : u;
+  });
+}
+
 /** Where a brigade bound for a coast is today: along the way its ships take, by the hours left. */
 export function convoyAt(u: Unit, gameHours: number): number | null {
   if (u.order?.kind !== 'LANDING' || u.order.air) return null;
   const from = portCell(u.location), to = portCell(u.order.dest);
-  const route = from !== null && to !== null ? seaRoute(from, to) : null;
+  const route = from !== null && to !== null ? seaRoute(from, to, courseFor(u.nation)) ?? seaRoute(from, to) : null;
   if (!route) return null;
-  const hours = (route.km / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * DAY;
+  const hours = u.order.days !== undefined ? u.order.days * DAY : (route.km / (SAIL_KM_PER_DAY.FRIGATE ?? 600)) * DAY;
   const done = hours > 0 ? Math.min(1, Math.max(0, 1 - (u.order.until - gameHours) / hours)) : 1;
   return route.path[Math.min(route.path.length - 1, Math.round(done * (route.path.length - 1)))];
 }
@@ -401,6 +421,7 @@ export function navalCommander(side: string, foe: string) {
   }
 
   /* -- carriers: within an air wing's reach of the enemy -- */
+  fillDecks(side);
   const reach = RADIUS_KM.CARRIER ?? 700;
   const capital = capitalProvinceOf(foe);
   for (const cv of mine.filter((u) => u.type === 'CARRIER' && ready(u))) {
@@ -433,7 +454,7 @@ export function navalCommander(side: string, foe: string) {
   const beach = coast.filter((c) => controllerOf(c.pid) !== side && surfaceAt(c.cell, side) && !surfaceAt(c.cell, foe))
     .map((c) => ({ ...c, d: defenders(c.pid) }))
     .sort((a, b) => a.d - b.d || value(b.pid) - value(a.pid) || a.pid - b.pid)[0];
-  if (!beach) return;
+  if (!beach || beachLift(useUnitStore.getState().units, side) <= 0) return; // (no landing ships, no landing)
   embark(side, beach.pid, NAVAL_AI.landPerWeek);
 }
 
@@ -559,7 +580,7 @@ function enemySorties(enemy: string, foes: ReadonlySet<string>, gameHours: numbe
     const to = intruders.reduce((best, c) => (distanceKm(u.location, c) < distanceKm(u.location, best) ? c : best), intruders[0]);
     // A course that could not be plotted yesterday cannot be today, from the
     // same berth to the same water (a ship in a port with no way out).
-    const k = `${u.id}@${u.location}>${to}`;
+    const k = `${u.id}@${u.location}>${to}|${seaLaw(u.nation).key}`;
     if (noCourse.has(k)) continue;
     const course = plotCourse(u, to);
     if (!course || course.path.length < 2) {

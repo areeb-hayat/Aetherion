@@ -241,10 +241,10 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     useDiplomacyStore.setState({ wars: {} }); day();
     ok(!U().units.some((u) => u.nation === 'PAK' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL'), 'and they come down when the war is over');
     // the carrier
-    stage((u) => u.type === 'CARRIER' || u.type === 'STRIKE');
+    stage((u) => u.type === 'CARRIER' || u.type === 'STRIKE' || !!u.carrier);
     const cv = U().units.find((u) => u.nation === 'IND' && u.type === 'CARRIER')!, st = U().units.find((u) => u.nation === 'PAK' && u.type === 'STRIKE')!;
     const sea = [...useWorldStore.getState().provinces.values()].filter((p) => p.isSea).sort((a, b) => distanceKm(st.location, a.id) - distanceKm(st.location, b.id) || a.id - b.id)[0].id;
-    put(cv.id, { location: sea });
+    put(cv.id, { location: sea }); for (const w of U().units.filter((u) => u.carrier === cv.id)) put(w.id, { location: sea });
     const met = forecastStrike([st.id], [], sea, 'SHIPS')!;
     ok(met.interceptors >= 1, 'a strike on a carrier at sea is met by the carrier\'s own aircraft');
     // screens

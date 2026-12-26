@@ -671,3 +671,31 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - **Never to an enemy**, a rival, somebody who thinks badly of us, or an enemy of a sworn friend.
 - **Checks changed in what they measure:** "a used unit is listed" sells a frigate instead of tanks (only ships and aircraft are sold now), and "worn out" offers a sale for a squadron, not for tanks.
 - Games from before do not open (saved rules 34).
+### Conquered land (spec 7)
+- **Soldiers calm a province**, ours or an ally's, on any zone of it, before and after it is made ours and at home: 14 points for the first brigade, 5 for a second, 3 for a third. Ships and aircraft count for nothing. The list of reasons names them. (While only occupied: 50, 58, 62.)
+- **Three ways to make it ours**, one per province or one for all of it: Gentle (about 6 years, cheap, calms at once), Settle (4 years, a yearly sum), Hard (2 years, angry people, the world minds). A bar on the province shows how far it is, what speeds it and what turns it back. Until it is done the place gives a third less of its output, goods and soldiers; at the end all of it, and the grudge is gone.
+- Played through for ten provinces of Pakistan under India, mean unrest at once, after 1, 3 and 5 years: Gentle 49, 47, 39, 30; Settle 53, 48, 33, 29; Hard 67, 50, 29, 29. (Released as a country: calm the same day.)
+- **Released as a country:** pick the provinces, a name and a flag (drawn in the game's own flag maker), or one of 66 countries that once stood there, or a country we swallowed whole. It stands on the map with its own colour, name and flag, pays tribute, starts no wars, joins ours. Set it free or take it back in later. Land that was always ours can go too, for standing.
+- The other countries win over their land by the same rules: bold ones the hard way, rich ones by settling, the rest gently.
+- Checks: `real: land 1` to `6`.
+### Aircraft carriers (spec 3 and 4.4)
+- **Four kinds of ship**, each for life: helicopter carrier (1 squadron, $3B), light carrier (2, $5B), fleet carrier (3, $9B), supercarrier (4, $13B). Each has its own model, silhouette, card and photograph (`docs/img/realism/carrier-classes.jpg`).
+- **Navies start with what they have in life:** 11 American supercarriers; fleet carriers for China (3), Britain (2), France and Russia; light ones for India, Italy, Japan (2 each) and Spain; helicopter carriers for South Korea, Egypt, Australia, Turkey, Brazil and Thailand. Their decks are full on the first day, as far as half the fighters stay at home: Britain has three squadrons for its two ships.
+- **A carrier flies nothing by itself any more:** the squadrons on its deck do, and picking the ship picks them. An empty deck strikes nobody. Before, an empty carrier still sent off aircraft nobody had bought.
+- A squadron flies out from within its own range and lands a day later, in port too. It goes home only to a base in reach with a free place, or it stays aboard. A hurt ship sends off those it has no room for; they are lost only where no base is in reach. No bombers, tankers or transports on a deck; helicopter carriers take helicopters and drones.
+- **Who may build one:** 2, 4, 6 and 10 warships already in service to crew it; a yard with two lines for the two large ones; new research for the supercarrier (America knows it).
+- Checks: `real: carriers 1` to `5`. Moved with the design: `ships: carriers host squadrons` and `air: the computer flies patrols` now empty the deck first and let the flight take its day.
+### Rivers, ports, the open sea and ways over land (spec 1, 2 and 5)
+- **41 great rivers** (`scripts/etl/great-rivers.json`), each with its mouth and its last port: frigates to Hyderabad, destroyers into the mouth only, nobody to Nowshera. All other rivers take barges only. No river joins two seas. Another country's river needs its leave. Enemy brigades on the bank fire on ships.
+- **The coast is the drawn coast**, not "near water": 3,442 provinces lie on the sea. Every navy starts in its real ports (`config/navalCities.ts`); none in Sheffield, Leeds, Florence or Nagano. Seventeen ponds were joined to the sea, so Turkey to Poland finds its way.
+- **Canals and straits by leave:** Suez, Panama, Kiel (warships only) and the Turkish Straits open and shut by whoever holds the ground, with a button on the card. New York to Los Angeles: 16 days; the supercarrier does not fit Panama and takes 43. A strait whose every shore is the enemy's stops a ship.
+- **Ice:** no route over the pole; the way along Russia opens from July to October. Trade keeps out of the ice too.
+- **Weeks at sea:** after 8 weeks far from any friendly port a ship wears by 3% a week (16 weeks with a support ship beside it). At most 24 ships of a country in one stretch of sea.
+- **Hired ships** carry brigades between friendly ports, three at once, slower and for a fee ($6M and up). **An enemy beach needs landing ships of our own**, which navies now start with as in life.
+- **The Caspian** builds nothing bigger than a frigate.
+- **Twelve tunnels, bridges and causeways** carry armies and are drawn on the map; whoever holds an end may blow one up.
+- **The Himalayas** are crossed by eleven named roads and passes, vehicles by road only; the Darién Gap by men on foot. The refusal says so.
+- **The sea way is offered** beside the march where it is shorter.
+- **Found on the way:** distances over the date line were 11,000 km too long away from the equator, so ships went round the world instead of over the North Pacific.
+- **Checks moved with the design:** the old river check sails a great river under its owner's flag (it took any river, for anybody); the unit weights in "units add up to power" use each carrier's own weight; oil burnt by a unit measured again (2.127 to 2.033) because fleets changed.
+- Checks: `real: ways 1` to `10`. Games from before do not open (saved rules 37).

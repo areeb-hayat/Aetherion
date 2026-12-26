@@ -181,7 +181,7 @@ export const UNIT_INTENSITY: Record<string, Burn> = {
 };
 /** Measured 2026-12-24 over the starting forces of every nation (weight x intensity summed: FOOD 3,462, OIL 6,429, METAL 4,512, RARE 2,787), in the real units of
  *  config/realGoods, a turn per unit of weight x intensity. RARE is not burnt by standing units, only spent in building them. */
-export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0983, OIL: 2.127, METAL: 0.1172, RARE: 0.454 };
+export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0983, OIL: 2.033, METAL: 0.1172, RARE: 0.454 };
 export const WAR_TEMPO = 1;
 /** Output the buildings add burns the stocks like any other: each 1% of a nation's output they add burns this much more (of 1%) of its baseline use. Our pick. */
 export const BOOM_USE = 0.3;

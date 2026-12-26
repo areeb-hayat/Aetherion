@@ -12,11 +12,11 @@ import { setSettleSource, setYieldSource } from '@/sim/homeChannel';
 import { unit } from '@/sim/people';
 import { legitimacyOf } from '@/sim/regime';
 import { capitalProvinceOf } from '@/sim/territory';
-import { domainOfType } from '@/sim/units';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
 import { temperOf } from '@/store/aiTemper';
-import { coBelligerents, useUnitStore } from '@/store/unitStore';
+import { useUnitStore } from '@/store/unitStore';
+import { soldiersAt } from '@/store/soldiersAt';
 import { playerActor } from '@/store/diplomacyStore';
 import { nationalismOf, pushUnrest } from '@/store/emblemStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -57,7 +57,7 @@ export interface Mood { level: number; parts: { label: string; points: number }[
 /** Where the anger of a place is heading, and what pushes it. */
 export function moodOf(pid: number, h: Held | undefined = S().land[pid]): Mood {
   const owner = W().provinces.get(pid)?.nationId ?? '', by = h?.by ?? '';
-  const troops = useUnitStore.getState().units.some((u) => u.location === pid && u.strength > 0 && domainOfType(u.type) === 'land' && (u.nation === by || coBelligerents(u.nation, by)));
+  const brigades = soldiersAt(pid, by), troops = brigades > 0;
   const trust = legitimacyOf(useRegimeStore.getState().factsFor(owner, now())) / 100, guard = h?.guard ?? 0;
   const parts = [
     { label: 'A foreign army has taken it', points: OCCUPY.base },
@@ -65,7 +65,7 @@ export function moodOf(pid: number, h: Held | undefined = S().land[pid]): Mood {
     { label: 'We share no ways with them', points: cultureOf(owner) === cultureOf(by) ? 0 : OCCUPY.unlike },
     { label: 'They trusted their own government', points: OCCUPY.loyal * trust },
     { label: `${OCCUPY.guards[guard].label} of ours on the streets`, points: -OCCUPY.guards[guard].calm },
-    { label: 'Our soldiers stand there', points: troops ? -OCCUPY.troops : 0 },
+    { label: 'Our soldiers stand there', points: -(OCCUPY.troops[Math.min(brigades, OCCUPY.troops.length - 1)]) },
   ].filter((p) => Math.abs(p.points) >= 0.5);
   return { level: Math.max(0, Math.min(100, parts.reduce((n, p) => n + p.points, 0))), parts, troops };
 }

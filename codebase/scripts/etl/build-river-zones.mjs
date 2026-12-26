@@ -119,4 +119,4 @@ export function buildRiverZones() {
   log.info(`river zones: ${out.length} provinces; ${onBorder} segments on zone borders, ${loose} read off the line`);
 }
 
-if (process.argv[1]?.endsWith('build-river-zones.mjs')) buildRiverZones();
+if (process.argv[1]?.endsWith('build-river-zones.mjs')) { buildRiverZones(); (await import('./build-harbours.mjs')).buildHarbours(); }

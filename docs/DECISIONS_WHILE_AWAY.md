@@ -595,3 +595,18 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **A turn takes 0.9 seconds to watch.** To change: `SIM.weekMs` in `config/gameConfig.ts`.
 - **What we put on the used list is sold to the first buyer at the price asked**, without asking us again, as on the goods market. We can take it off the list any turn. To change: `sell` in `store/usedMarket.ts`.
 - **Only ships and aircraft are sold used**, tanks and brigades are disbanded. Before, a tank brigade could be sold, soldiers and all.
+- **New land starts on the Gentle way** until we choose, so no province ever stands without one. To change: `standing` in `store/assimilation.ts`.
+- **Land not yet ours at heart gives 35 of 100 less** (output, goods, soldiers). Before, annexed land gave everything from the first day. To change: `lost` in `config/assimilate.ts`.
+- **At most eight new countries at a time** in one game; one that loses all its land frees its place. To change: `SPARE_COUNTRIES` in `sim/sovereignty.ts`.
+- **Taking a released country back in**: after 26 turns; if it thinks well of us it agrees, otherwise the world minds. **The other countries do not release land**, only we do.
+- **Carrier crews come from warships in service** (2, 4, 6, 10 by kind): the spec's "trained crews" needed a number. To change: `navy` in `config/carriers.ts`.
+- **Fleet carriers and supercarriers are never sold new; helicopter and light carriers are**, to a friend. To change: `kept` in `config/armsDictionary.ts`.
+- **Japan's two flat-tops count as light carriers** (they are being fitted for jets), Turkey's as a helicopter and drone carrier. To change: `CARRIER_FLEETS` in `config/carriers.ts`.
+- **41 rivers take warships, each to a named last port.** The list is a judgment from real shipping. To change: `scripts/etl/great-rivers.json`, then `node scripts/etl/build-harbours.mjs`.
+- **The Kiel Canal is for warships only**, up to destroyers; trade is not counted through it. To change: `SEA_GATES` in `store/ways.ts`.
+- **A narrow strait is shut only when every shore of it is held by countries at war with us.** Wide ones (Malacca, Dover, Taiwan) are shut by ships, not from land. To change: `shores` in `config/straits.ts`.
+- **8 weeks at sea, then 3% a week, 24 ships in one stretch of sea.** To change: `AT_SEA` in `config/seaways.ts`.
+- **Hired ships cost $6M a brigade and $2M for each 1,000 km**, at 0.6 of a warship's pace. To change: `HIRED` there.
+- **Landing ships are counted out of each navy's frigates** at the start, so fleets keep their size. To change: `config/navalCities.ts`.
+- **A crossing that was blown up is built again by itself** 40 weeks after the fighting over it ends, $900M shared by both ends. The computer blows one up when it is the attacked side. To change: `config/crossings.ts`.
+- **The Himalayas and the Darién are named walls with named passes**, because the map's heights are too coarse to stop an army. To change: `WALLS` there.

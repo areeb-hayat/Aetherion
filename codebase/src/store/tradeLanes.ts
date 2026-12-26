@@ -6,6 +6,7 @@ import { CANALS, STRAITS } from '@/config/straits';
 import { LANES } from '@/config/tradeRules';
 import { TRADE_MODEL } from '@/config/trade';
 import { seaCells, seaNeighbours } from '@/sim/graph';
+import { iceKind } from '@/sim/seaways';
 import { lanesOf, type Gate, type Lanes, type Voyage } from '@/sim/lanes';
 import { distanceKm } from '@/sim/movement';
 import { isKnockedOut } from '@/sim/damageChannel';
@@ -43,8 +44,10 @@ export function coastOf(n: string): readonly number[] {
   if (!hit) coast.set(n, (hit = cellsOf(n)));
   return hit;
 }
+/** Goods keep out of the ice that lies all year; a port inside it still has its own way out. */
+const openWater = (c: number): readonly number[] => (iceKind(c) === 1 ? [...seaNeighbours(c)] : [...seaNeighbours(c)].filter((n) => iceKind(n) !== 1));
 function lanes(): Lanes {
-  return (sea ??= lanesOf({ size: seaCells(), next: seaNeighbours, km: distanceKm }, GATES, coastOf));
+  return (sea ??= lanesOf({ size: seaCells(), next: openWater, km: distanceKm }, GATES, coastOf));
 }
 /** A coast that moved, or a country new to the great trade, is charted in the days before the trade is counted: at most `many` a day, so no single moment carries them all. */
 export function chartCoasts(nations: readonly string[], many: number): void {
@@ -100,7 +103,7 @@ export function ways(): Ways {
 const wrecked = (pid: number) => isKnockedOut(pid, 'PORT') || isKnockedOut(pid, 'RAIL');
 
 /** Whoever holds the ground a canal runs through lets nobody pass it is at war with, embargoes, is embargoed by, or has cut ties with. */
-function canalRule(through: number, owner: string): (n: string) => string | null {
+export function canalRule(through: number, owner: string): (n: string) => string | null {
   const d = useDiplomacyStore.getState(), by = controllerOf(through) || owner;
   if (wrecked(through)) return () => 'strikes have wrecked it';
   const embargo = (a: string, b: string) => (d.sanctions[dirKey(a, b)] ?? []).includes('EMBARGO');

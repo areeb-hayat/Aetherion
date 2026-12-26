@@ -44,7 +44,10 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 | Attack helicopter | 8 |
 | Missile destroyer | 8 |
 | Gun destroyer | 7 |
-| Aircraft carrier | 5 |
+| Fleet carrier | 5 |
+| Helicopter carrier | 5 |
+| Light carrier | 5 |
+| Supercarrier | 5 |
 | Corvette | 7 |
 | Frigate | 7 |
 | Drone warship | 7 |
@@ -242,7 +245,10 @@ Wear is the share of its life a unit has used up, and 0.4% for each day of battl
 | Militia | 45 |
 | Gun destroyer | 40 |
 | Missile destroyer | 35 |
-| Aircraft carrier | 40 |
+| Helicopter carrier | 35 |
+| Light carrier | 35 |
+| Fleet carrier | 40 |
+| Supercarrier | 50 |
 | Corvette | 30 |
 | Frigate | 35 |
 | Amphibious assault ship | 40 |

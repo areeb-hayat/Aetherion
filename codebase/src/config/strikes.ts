@@ -2,7 +2,7 @@
  *  defences scale them. Our picks, tuned with the bots. */
 import type { UnitType } from '@/config/units';
 
-export type Striker = 'guns' | 'strike' | 'bomber' | 'missile' | 'drone' | 'fighter' | 'helicopter' | 'carrier';
+export type Striker = 'guns' | 'strike' | 'bomber' | 'missile' | 'drone' | 'fighter' | 'helicopter';
 export interface StrikeRow {
   /** Off a unit in the open, and dug in or in a city: least and most. */
   open: [number, number]; dug: [number, number];
@@ -21,10 +21,9 @@ export const STRIKES: Record<Striker, StrikeRow> = {
   drone:      { open: [0.10, 0.15], dug: [0.04, 0.06], others: 0.25, out: 0.35, gone: 0,    base: [0.05, 0.10] },
   fighter:    { open: [0.06, 0.10], dug: [0.03, 0.05], others: 0.5,  out: 0.20, gone: 0,    base: [0.05, 0.10] },
   helicopter: { open: [0.14, 0.22], dug: [0.07, 0.11], others: 0.35, out: 0.25, gone: 0,    base: [0.04, 0.08] },
-  carrier:    { open: [0.22, 0.32], dug: [0.11, 0.16], others: 0.5,  out: 0.80, gone: 0.15, base: [0.20, 0.32] },
 };
 export const STRIKER_OF: Partial<Record<UnitType, Striker>> = {
-  ARTILLERY: 'guns', STRIKE: 'strike', BOMBER: 'bomber', BALLISTIC: 'missile', CRUISE: 'missile', DRONE_STRIKE: 'drone', FIGHTER: 'fighter', HELICOPTER: 'helicopter', CARRIER: 'carrier',
+  ARTILLERY: 'guns', STRIKE: 'strike', BOMBER: 'bomber', BALLISTIC: 'missile', CRUISE: 'missile', DRONE_STRIKE: 'drone', FIGHTER: 'fighter', HELICOPTER: 'helicopter',
 };
 export const STRIKE = {
   /** One strike is a week's flying: what the defence takes off the aircraft is this many days of it. */

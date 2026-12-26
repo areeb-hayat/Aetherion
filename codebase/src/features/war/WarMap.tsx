@@ -9,6 +9,7 @@ import { mapControl, onMapFrame } from '@/map/mapControl';
 import { markBoxes, warMap, SIZE, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { drawWays, OrderWays, type DrawnWay } from './OrderWays';
+import { drawSpans, Spans, type DrawnSpan } from './Spans';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
 import { useLayers } from '@/features/map/layers';
 import { goNeed } from '@/features/map/Pulses';
@@ -43,7 +44,7 @@ const cssMatrix = (m: string) => m.replace(/matrix\(([^)]*)\)/, (_, a: string) =
 
 export function WarMap({ signs }: { signs: boolean }) {
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [ways, setWays] = useState<{ list: DrawnWay[]; anchors: Anchor[] }>({ list: [], anchors: [] });
+  const [ways, setWays] = useState<{ list: DrawnWay[]; spans: DrawnSpan[]; anchors: Anchor[] }>({ list: [], spans: [], anchors: [] });
   const player = useSessionStore((s) => s.playerNation), svg = useRef<SVGSVGElement>(null), pins = useRef<Anchor[]>([]);
   // a campaign saved before units existed raises its order of battle on load
   useEffect(() => { if (player) useUnitStore.getState().ensureOrbat(player); publishFronts(); }, [player]);
@@ -60,9 +61,10 @@ export function WarMap({ signs }: { signs: boolean }) {
       st.setMarkers(got.markers);
       const says = JSON.stringify(list); if (says !== said) { said = says; setMarks(list); }
       // the ways are drawn for this view and slid with the ground till the next
-      const { list: drawn, places: pts } = drawWays(w, h);
-      if (drawn.length) { const v = mapControl.view(); void v; for (const k of useWorldStore.getState().provinces.values()) { if (pts.length > 40) break; if (!k.isSea && mapControl.project(k.centroid[0], k.centroid[1], p) && p.x > 0 && p.x < w && p.y > 0 && p.y < h) pts.push(k.centroid as Place); } }
-      setWays((o) => (drawn.length || o.list.length ? { list: drawn, anchors: anchorsOf(pts) } : o));
+      const { list: drawn, places: pts } = drawWays(w, h), { list: spans, places: shores } = drawSpans(w, h);
+      pts.push(...shores);
+      if (drawn.length || spans.length) { const v = mapControl.view(); void v; for (const k of useWorldStore.getState().provinces.values()) { if (pts.length > 40) break; if (!k.isSea && mapControl.project(k.centroid[0], k.centroid[1], p) && p.x > 0 && p.x < w && p.y > 0 && p.y < h) pts.push(k.centroid as Place); } }
+      setWays((o) => (drawn.length || spans.length || o.list.length || o.spans.length ? { list: drawn, spans, anchors: anchorsOf(pts) } : o));
     };
     const ask = () => { if (later) return; const wait = EVERY - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
@@ -74,6 +76,7 @@ export function WarMap({ signs }: { signs: boolean }) {
   return (
     <>
       <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" style={{ zIndex: z.mapTheatres - 1, transformOrigin: '0 0', willChange: 'transform' }} aria-hidden>
+        <Spans list={ways.spans} />
         <OrderWays list={ways.list} />
       </svg>
       <MapSheet style={{ zIndex: z.mapTheatres, fontFamily: font.sans }} data-testid="war-map">
