@@ -663,3 +663,11 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - **A province's paper opens in 16 to 31 ms**, the first of a session in 73 to 97.
 - **Found on the way:** choosing a target for a missile quietly put a country's list of provinces in another order, and that list is shared by everybody: who came first for a find in the ground could depend on it, and two games with the same start could differ. The list can no longer be changed by anyone who reads it.
 - **Checks changed in what they measure:** "cheap brigades do not flood the map" follows the army each country's plan asks for, not a fixed size; "a way remembered as shut" now sends brigades across a neutral neighbour itself instead of waiting for a war to do it; the share of the week that work may take is a share of 0.9 seconds, not 1.5.
+### Letting old units go, and the second-hand market (spec 6)
+- **Disband** any unit, one or many together: what the scrap brings, how many soldiers go home and what we save a year is said first. Those soldiers can be called up again.
+- **Sell** ships and aircraft: they go on one list the whole world looks at, the poorest first. Ten old American frigates found six buyers in a year; five of the buyers had no navy before. The price falls slowly while nobody comes. The buyer pays and it is gone; it keeps its years, its wounds and the name it had with us.
+- **Buy used** from a list: age, state, price, and why somebody would not sell to us.
+- **The others sell to each other** by the same rules, about one a turn in the world, and scrap what nobody wants for half a year. A country whose army is not on the map keeps what it bought in its books and has it the day we meet its forces.
+- **Never to an enemy**, a rival, somebody who thinks badly of us, or an enemy of a sworn friend.
+- **Checks changed in what they measure:** "a used unit is listed" sells a frigate instead of tanks (only ships and aircraft are sold now), and "worn out" offers a sale for a squadron, not for tanks.
+- Games from before do not open (saved rules 34).

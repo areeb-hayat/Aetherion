@@ -4,17 +4,15 @@ import { Bar } from '@/ui/Bar';
 import { useMemo, useState } from 'react';
 import { DESIGNS, pieces, type PlantKind } from '@/config/armsDictionary';
 import { armsSellers, callOffOrder, lotOf } from '@/store/armsOrders';
-import { listUnit, namePrice, quoteDeal, sendDeal, dealWords } from '@/store/dealDesk';
+import { namePrice, quoteDeal, sendDeal, dealWords } from '@/store/dealDesk';
 import { useDeals } from '@/store/dealState';
 import { TURN_H } from '@/store/dealCase';
-import { modelByCode, PLAIN } from '@/config/models';
 import { useSimStore } from '@/store/simStore';
-import { useUnitStore } from '@/store/unitStore';
-import { unitName } from '@/sim/units';
 import { turnsText } from '@/lib/turnText';
 import { Button, Section } from '@/ui/kit';
 import { Procurement } from '@/features/drawers/army';
 import { money } from '@/lib/format';
+import { Used } from './Used';
 import { changed, field, nameOf, Line, Note } from './common';
 
 const KINDS: [PlantKind, string][] = [['AIRCRAFT', 'Aircraft'], ['SHIP', 'Ships'], ['VEHICLE', 'Tanks and guns'], ['ARMS', 'For the infantry'], ['MISSILE', 'Missiles']];
@@ -23,7 +21,7 @@ const near = (why: string | null) => { const m = /(-?\d+) of the (\d+)/.exec(why
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 export function Arms({ me }: { me: string }) {
-  const s = useDeals(), units = useUnitStore((x) => x.units), turn = useSimStore((x) => Math.floor(x.gameHours / TURN_H)), hours = useSimStore.getState().gameHours;
+  const s = useDeals(), turn = useSimStore((x) => Math.floor(x.gameHours / TURN_H)), hours = useSimStore.getState().gameHours;
   const [design, setDesign] = useState('AIR-02'), [lots, setLots] = useState(1);
   const [said, setSaid] = useState<{ text: string; bad: boolean } | null>(null), [sure, setSure] = useState<string | null>(null);
   // the price each would sign at, or why it would not: asked of the desk once a turn
@@ -43,9 +41,10 @@ export function Arms({ me }: { me: string }) {
     changed();
   };
   const dearest = Math.max(1, ...rows.filter((r) => r.deal).map((r) => r.price));
-  const orders = s.arms.filter((o) => o.seller === me || o.buyer === me), listed = units.filter((u) => s.listed.includes(u.id));
+  const orders = s.arms.filter((o) => o.seller === me || o.buyer === me);
   return (
     <div data-testid="arms-market" className="flex flex-col gap-2 p-2">
+      <Used me={me} />
       <Line label="Buy new">
         <select aria-label="Weapon" value={design} onChange={(e) => { setDesign(e.target.value); setSaid(null); }} className={`${field} flex-1`}>
           {KINDS.map(([kind, label]) => <optgroup key={kind} label={label}>{Object.keys(DESIGNS).filter((d) => DESIGNS[d].kind === kind).map((d) => <option key={d} value={d}>{DESIGNS[d].name}</option>)}</optgroup>)}
@@ -78,14 +77,7 @@ export function Arms({ me }: { me: string }) {
           </div>
         );
       })}
-      {listed.length > 0 && <p className="text-th-label font-semibold">Ours for sale</p>}
-      {listed.map((u) => (
-        <div key={u.id} className="flex items-center gap-2 border-b border-th-hair pb-1 text-th-row">
-          <span className="min-w-0 flex-1">{unitName(u)} <span className="text-th-muted">{modelByCode.get(u.model ?? PLAIN[u.type] ?? '')?.name}</span></span>
-          <Button className="shrink-0" onClick={() => { listUnit(u.id, false); changed(); }}>Keep it</Button>
-        </div>
-      ))}
-      <p className="text-th-label text-th-muted">A unit is put up for sale on its own card. Orders for what our factories make come in under Offers.</p>
+      <p className="text-th-label text-th-muted">A ship or squadron of ours is put up for sale on its own card. Orders for what our factories make come in under Offers.</p>
       <Procurement />
     </div>
   );

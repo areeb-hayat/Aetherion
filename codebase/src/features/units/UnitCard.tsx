@@ -29,13 +29,12 @@ import { AskBases } from '@/features/war/Allies';
 import { MODELS } from '@/config/models';
 import { ModelCard, modelOfUnit } from '@/features/paper/paper';
 import { Abilities } from './Abilities';
-import { useDeals } from '@/store/dealState';
 import { KITS } from '@/config/armsDictionary';
 import { giveKit, kitsFor, usePlants } from '@/store/plants';
-import { ageView, refit, retire, upgrade } from '@/store/aging';
+import { ageView, refit, upgrade } from '@/store/aging';
 import { UNIT_STATE } from '@/config/combatDictionary';
-import { listUnit, usedPriceOf } from '@/store/dealDesk';
-import { money } from '@/lib/format';
+import { LetGo } from './LetGo';
+import { gameYear, money } from '@/lib/format';
 import { MissilePicker } from './MissilePicker';
 import { shotsOf } from '@/sim/airFight';
 import { shotsUsed } from '@/store/warfare';
@@ -79,7 +78,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const store = useUnitStore.getState();
   const domain = domainOfType(u.type);
   const name = unitName(u);
-  const ours = u.nation === playerActor(), listed = useDeals((s) => s.listed.includes(u.id));
+  const ours = u.nation === playerActor();
   usePlants((s) => s.made);
   const base = RAISED_AT[domain];
   const bases = usableBases(u.nation, base); // ours and captured; a lost one is not on the list
@@ -89,7 +88,6 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
 
 
   const age = isActive(u) && u.born !== undefined ? ageView(u) : null;
-  const [sure, setSure] = useState('');
   const act = (r: { ok: boolean; reason?: string }, said: string) => setMsg(r.ok ? said : r.reason ?? 'Not possible');
   return (
     <CardFrame title={name} onClose={() => useDesk.setState({ full: false })}>
@@ -121,7 +119,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
         {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
         </div></Section>
-        {(ours || home !== undefined || age) && <Section id="unit.care" picture="base" title="Base and age" summary={age ? age.says : undefined}><div className="space-y-2">
+        {(ours || home !== undefined || age) && <Section id="unit.care" picture="base" title={ours ? 'Base, sell or disband' : 'Base and age'} summary={age ? age.says : undefined}><div className="space-y-2">
         {home !== undefined && (
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
@@ -133,14 +131,10 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           <div className="flex flex-wrap gap-1" data-testid="unit-old">
             {age.next && <Button disabled={!!age.upgradeWhy} title={age.upgradeWhy ?? 'Out of what we made'} onClick={() => act(upgrade(u.id), 'It gets its new weapons')}>New: {age.next.name.toLowerCase()}</Button>}
             <Button disabled={!!age.refitWhy} title={age.refitWhy ?? 'Overhauled in the workshops'} onClick={() => act(refit(u.id), 'Off to the workshops')}>Refurbish{Number.isFinite(age.refitCost) ? ` ${money(age.refitCost)}` : ''}</Button>
-            <Button disabled={!!age.retireWhy} title={age.retireWhy ?? 'It leaves the army for good'} onClick={() => { if (sure !== u.id) { setSure(u.id); return; } act(retire(u.id), 'Retired with honour'); }}>{sure === u.id ? 'Yes, retire it' : 'Retire'}</Button>
           </div>
         )}
-        {ours && isActive(u) && (
-          <Button className="w-full" title={listed ? 'No buyer will be looked for' : 'A buyer has to be found: their offer comes in under Trade, Offers'} onClick={() => { const r = listUnit(u.id, !listed); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>
-            {listed ? 'Take it off the list' : `Offer it for sale, about ${money(usedPriceOf(u))}`}
-          </Button>
-        )}
+        {u.once && <p className="text-th-label" data-testid="unit-once">{u.once.nation === playerActor() && !ours ? 'Once ours' : `Once of ${useWorldStore.getState().nations.get(u.once.nation)?.name}`}: {u.once.name}, sold in {gameYear(u.once.at)}.</p>}
+        {ours && isActive(u) && <LetGo key={`let${u.id}`} units={[u]} />}
         {ours && <KeepApart id={u.id} />}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         </div></Section>}

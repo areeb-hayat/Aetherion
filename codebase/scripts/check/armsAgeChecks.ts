@@ -14,7 +14,7 @@ import { flushDeferred } from '@/lib/deferredStorage';
 import { conditionOf, lifeOf, wearOf, YEAR_HOURS } from '@/sim/competence';
 import { CLOCK, effectiveness, isActive, type Unit } from '@/sim/units';
 import { growArms, aiWorksMonth } from '@/store/aiArms';
-import { agingMonth, ageView, refit, refitCost, refitWhyNot, retire, successor, tellWorn, upgrade, upgradeWhyNot, WORN_NOTICE, wornOut } from '@/store/aging';
+import { wornChoices, agingMonth, ageView, refit, refitCost, refitWhyNot, retire, successor, tellWorn, upgrade, upgradeWhyNot, WORN_NOTICE, wornOut } from '@/store/aging';
 import { useAiTreasury } from '@/store/aiTreasury';
 import { useBuildingStore } from '@/store/buildings';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -69,8 +69,9 @@ export function armsAgeChecks({ run, ok, freshCampaign }: Tools) {
     const card = () => useNotificationStore.getState().toasts.flatMap((t) => t.items).find((x) => x.id === `${WORN_NOTICE}ARMOURED`);
     for (const [t, l] of wornOut('IND')) tellWorn(t, l);
     const e = card(); ok(!!e && /^3 of ours are worn out/.test(e.headline), `${e?.headline}. ${e?.detail}`);
-    let c = noticeChoices(e!); ok(c.map((x) => x.id).join() === 'upgrade,refit,keep,sell,retire', c.map((x) => `${x.label} (${x.hint})`).join(' | '));
+    let c = noticeChoices(e!); ok(c.map((x) => x.id).join() === 'upgrade,refit,keep,retire', c.map((x) => `${x.label} (${x.hint})`).join(' | '));
     ok(c.every((x) => !WORDS.test(`${x.label} ${x.hint}`)) && !WORDS.test(`${e!.headline} ${e!.detail}`), 'in plain words');
+    { const jet = idle('IND', 'FIGHTER')[0]; age(jet, 1.05); ok(wornChoices('FIGHTER').some((x) => x.id === 'sell'), 'a worn squadron may be sold too; tanks and soldiers are not for sale'); age(jet, 0.3); }
     ok(/^Needs 90/.test(upgradeWhyNot(get(tanks[0].id)!) ?? ''), 'new tanks have to be made first');
     const asked = c[0].run() as string; ok(!card() && !wornOut('IND').has('ARMOURED') && !WORDS.test(asked), `asked of a plant, the question rests: ${asked}`);
     useSimStore.setState({ gameHours: hours() + (S.askMade + 1) * T }); for (const [t, l] of wornOut('IND')) tellWorn(t, l); ok(!!card(), 'and comes back when they should be ready');

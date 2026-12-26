@@ -593,3 +593,5 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **A place is worked out anew each session, not stored on the disk.** Only the sizes of the models are stored with the game. Making a view takes less than a second in small bites while the paper map stands in for it, and a store of every town would be large and wrong after each change. To change: keep `laid` places in the save.
 - **The other countries think inside the turn, not during ours.** Their whole week is about 0.4 seconds of work, spread between pictures. Thinking early would mean deciding before they see what we did.
 - **A turn takes 0.9 seconds to watch.** To change: `SIM.weekMs` in `config/gameConfig.ts`.
+- **What we put on the used list is sold to the first buyer at the price asked**, without asking us again, as on the goods market. We can take it off the list any turn. To change: `sell` in `store/usedMarket.ts`.
+- **Only ships and aircraft are sold used**, tanks and brigades are disbanded. Before, a tank brigade could be sold, soldiers and all.

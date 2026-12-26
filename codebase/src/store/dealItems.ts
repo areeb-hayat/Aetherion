@@ -46,6 +46,7 @@ import { useSimStore } from '@/store/simStore';
 import { publishRaisedOf, useUnitStore } from '@/store/unitStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { STOCK_IDS } from '@/config/stockpiles';
+import { asBooked, useUsed } from '@/store/usedState';
 import { dealsNow, keptFor, nextId, setDeals, type UnitOrder } from '@/store/dealState';
 import { foesOf, hours, nm, sworn, theirMost, theirRate, TURN_H, TURNS_A_YEAR, type Case } from '@/store/dealCase';
 import { HONOUR } from '@/config/dealsDictionary';
@@ -188,14 +189,14 @@ const forgiveItem: Handler<'forgive'> = {
 
 const modelTier = (x: ModelDef): Tier => genTier(x.gen);
 /** A country's units and bases. An army nobody has met yet is worked out, not raised: asking about it must change nothing. */
-let forcesAt = '';
+let forcesAt = '', booksThen: unknown, goneThen: unknown;
 const forcesOfCache = new Map<string, { units: Unit[]; bases: Installation[] }>();
-function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
-  const s = useUnitStore.getState(), key = `${s.rev}|${Math.floor(hours() / TURN_H)}|${s.units.length}`;
+export function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
+  const s = useUnitStore.getState(), key = `${s.rev}|${Math.floor(hours() / TURN_H)}|${s.units.length}`, held = useUsed.getState(); if (held.books !== booksThen || held.gone !== goneThen) { booksThen = held.books; goneThen = held.gone; forcesAt = ''; }
   if (key !== forcesAt) { forcesAt = key; forcesOfCache.clear(); }
   let f = forcesOfCache.get(nation);
   if (!f) {
-    const units = s.units.filter((u) => u.nation === nation), met = units.length ? units : buildOrbat(nation, Math.floor(hours() / TURN_H) * TURN_H, [...rivalsOf(nation)].sort());
+    const units = s.units.filter((u) => u.nation === nation), met = units.length ? units : asBooked(nation, buildOrbat(nation, Math.floor(hours() / TURN_H) * TURN_H, [...rivalsOf(nation)].sort()));
     forcesOfCache.set(nation, (f = { units: met, bases: units.length ? s.installations.filter((n) => n.nation === nation) : seedInstallations(nation, met) }));
   }
   return f;

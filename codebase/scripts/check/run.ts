@@ -403,6 +403,7 @@ import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
 import { SIM } from '@/config/gameConfig';
 import { load, bestOf } from './timing';
 import { speedChecks } from './speedChecks';
+import { usedChecks } from './usedChecks';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
@@ -7139,6 +7140,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   realismChecks({ run, ok, freshCampaign, play: playCampaign });
   alliesChecks({ run, ok, freshCampaign, play: playCampaign });
   speedChecks({ run, ok, freshCampaign });
+  usedChecks({ run, ok, freshCampaign });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {

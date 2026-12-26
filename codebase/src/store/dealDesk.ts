@@ -19,7 +19,7 @@ import { loanLife, tierGap, weigh, type Ask, type Deal, type DealItem, type Weig
 import { baselineOpinion } from '@/sim/diplomacy';
 import { nationLedger } from '@/sim/nationLedger';
 import { recipeOf } from '@/sim/stockpiles';
-import { domainOfType, type Unit } from '@/sim/units';
+import { domainOfType } from '@/sim/units';
 import { unit } from '@/sim/people';
 import { isSovereign } from '@/sim/sovereignty';
 import { spendTreasury } from '@/engine/engineSingleton';
@@ -28,8 +28,8 @@ import { moveTrust, warm } from '@/store/bonds';
 import { losePrestige } from '@/store/prestige';
 import { sabotageTurn } from '@/store/sabotage';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
-import { absorbTurns, handOver, newPrice, priceAt, friendOf, handlerOf, baseFor, fairMade, wornShare, loanMost, sanctioning, spareUnits, type Giver } from '@/store/dealItems';
-import { dealsNow, keptFor, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
+import { absorbTurns, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, loanMost, sanctioning, spareUnits, type Giver } from '@/store/dealItems';
+import { dealsNow, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
@@ -496,38 +496,6 @@ function askArms(a: ArmsAsk): void {
   const i = { kind: 'made' as const, design: a.design, count: a.count, price: a.price }, d = standard(a.buyer, [{ ...i, price: Math.min(Math.floor(a.price / 1e5) * 1e5, fairMade(i, 'us', c, c.ask(designTier(a.design), 1, false).total)) }], []);
   if (quoteDeal(d).ok) put(d, `${nm(a.buyer)} asks us for ${dealWords(d).give}.`);
 }
-/** One of the units on our list meets a buyer: somebody short of its kind, who can pay. */
-function usedTurn(h: number): void {
-  const us = me(), t = Math.floor(h / TURN_H), units = useUnitStore.getState().units, mine = new Map(units.filter((u) => u.nation === us).map((u) => [u.id, u]));
-  const listed = dealsNow().listed.filter((id) => mine.has(id));
-  if (listed.length !== dealsNow().listed.length) setDeals({ listed });
-  if (!listed.length || dealsNow().offers.length >= OFFER.atMost || unit('used', t) * ARMS_TRADE.used.every >= 1) return;
-  const u = mine.get(listed[t % listed.length])!, code = u.model ?? PLAIN[u.type];
-  if (!code || !spareUnits(us, code).some((x) => x.id === u.id) || dealsNow().offers.some((o) => o.deal.give.some((i) => i.kind === 'units'))) return;
-  const by = new Map<string, Unit[]>();
-  for (const x of units) { const l = by.get(x.nation); if (l) l.push(x); else by.set(x.nation, [x]); }
-  const all = [...by.keys()].filter((n) => n !== us && isSovereign(n) && !resting(`offer:${n}`) && D().opinionOf(n, us) >= 0 && wanted(n, by.get(n)!).includes(u.type)).sort(), at = Math.floor(unit('used buyer', t) * all.length);
-  for (let k = 0; k < all.length; k++) {
-    const them = all[(at + k) % all.length], c = caseOf(them), item: DealItem = { kind: 'units', code, count: 1 };
-    if (typeof c === 'string' || c.arms.tier < 2 || handlerOf(item).block?.(item, 'us', c)) continue;
-    const price = Math.floor(Math.min(handlerOf(item).worth(item, 'us', c, 1, 0) / (1 + Math.max(0, c.ask(2, 1, false).total)), c.reserves * SIZE.money[c.close.tier]) / 1e6) * 1e6;
-    if (price < 1e6) continue;
-    put(standard(them, [item], [{ kind: 'money', amount: price }]), `${nm(them)} would take ${dealWords(standard(them, [item], [])).give}, used, for ${money(price)}.`);
-    return;
-  }
-}
-/** Put one of our units on the list, or take it off. */
-export function listUnit(id: string, on: boolean): Result {
-  const u = useUnitStore.getState().units.find((x) => x.id === id), code = u && (u.model ?? PLAIN[u.type]);
-  if (!u || !code || u.nation !== me()) return { ok: false, reason: 'Not a unit of ours' };
-  if (on && (dealsNow().bound.includes(id) || (unitOf(code) && keptFor(code)))) return { ok: false, reason: 'We promised its maker not to pass it on' };
-  if (on && !spareUnits(me(), code).some((x) => x.id === id)) return { ok: false, reason: 'It must stand idle and be fit' };
-  const rest = dealsNow().listed.filter((x) => x !== id);
-  setDeals({ listed: on ? [...rest, id] : rest });
-  return { ok: true };
-}
-/** Roughly what a unit of ours would fetch: its price new, and what its years, its strength and its age leave of it. */
-export const usedPriceOf = (u: Unit): number => { const code = u.model ?? PLAIN[u.type]; return code ? newPrice(u.nation, u.type, code) * ORDER.usedPrice * wornShare(u, u.nation) : 0; };
 /** Whoever we owe may ask for a vote or a stand: saying no is allowed, and noticed. */
 function favourTurn(h: number): void {
   for (const l of useEconomyStore.getState().finance.loans) {
@@ -578,8 +546,6 @@ export function* dealsSteps(h: number): Bits {
   armsTurn(h);
   yield;
   if (Math.floor(h / TURN_H) % ARMS_TRADE.every === 1) for (const a of aiMarket(dealsNow().offers.length >= OFFER.atMost ? new Set(useWorldStore.getState().nations.keys()) : new Set([...useWorldStore.getState().nations.keys()].filter((n) => resting(`offer:${n}`))))) askArms(a);
-  yield;
-  usedTurn(h);
   yield;
   const live = dealsNow().offers.map((o) => ({ ...o, expiresIn: o.expiresIn - 1 })).filter((o) => o.expiresIn > 0 && !closeTo(o.partner).hostile);
   if (live.length || dealsNow().offers.length) setDeals({ offers: live });

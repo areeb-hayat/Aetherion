@@ -1,4 +1,6 @@
 /** A4 (docs/SPEC_ARMS.md 6): the arms market. Orders both ways, late and called off, the other countries among themselves, used units. Registered from run.ts. */
+import * as M from '@/store/usedMarket';
+import { useUsed } from '@/store/usedState';
 import { AIRCRAFT, ARMS_TRADE, DESIGNS, MISSILE_IDS, pieces, PLANTS, UNIT_OF, type MissileId } from '@/config/armsDictionary';
 import { ORDER } from '@/config/dealsDictionary';
 import { MODELS, modelByCode, PLAIN } from '@/config/models';
@@ -16,7 +18,7 @@ import { moveTrust } from '@/store/bonds';
 import { useBuildingStore } from '@/store/buildings';
 import { caseOf, nm } from '@/store/dealCase';
 import * as K from '@/store/dealDesk';
-import { handlerOf } from '@/store/dealItems';
+import { handlerOf, newPrice } from '@/store/dealItems';
 import { dealsNow, owedBy, setDeals, useDeals } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -93,7 +95,7 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     // the promise: not passed on
     setDeals({ promises: dealsNow().promises.map((p) => ({ ...p, until: hours() + 99 * T })) });
     ok(/promised/.test(saleWhyNot('IND', 'EGY', 'AIR-02') ?? ''), `not ours to sell on: ${saleWhyNot('IND', 'EGY', 'AIR-02')}`);
-    { const u = useUnitStore.getState().units.find((x) => x.nation === 'IND' && (x.model ?? PLAIN[x.type]) === 'AIR-02'); ok(!u || /promised/.test(K.listUnit(u.id, true).reason ?? ''), 'nor as a used squadron'); }
+    { const u = useUnitStore.getState().units.find((x) => x.nation === 'IND' && (x.model ?? PLAIN[x.type]) === 'AIR-02'); ok(!u || /promised/.test(M.listUnit(u.id, true).reason ?? ''), 'nor as a used squadron'); }
     // missiles go into the stock
     near('FRA', 'IND', 75, 90); const c0 = roundsOf('IND').CRUISE; placeOrder('FRA', 'IND', 'CRUISE', 40, 2e6); addMade('FRA', 'CRUISE', 500);
     pass(4, () => { fill('FRA'); });
@@ -174,25 +176,16 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
 
   run('arms: 24. a used unit is listed, finds a buyer, and goes for less than new; what we owe is not ours to recruit', () => {
     start(); const U = useUnitStore.getState;
-    const u = U().units.find((x) => x.nation === 'IND' && x.type === 'ARMOURED' && isActive(x) && !x.order && x.strength > 0.6)!, code = u.model ?? PLAIN[u.type]!;
-    ok(K.listUnit(u.id, true).ok && dealsNow().listed.includes(u.id), `${modelByCode.get(code)!.name} put on the list`);
-    ok(!K.listUnit('nobody', true).ok, 'only what is ours');
-    const old = { ...u, born: hours() - 20 * 52 * T, strength: 0.7 }; ok(K.usedPriceOf(old) < K.usedPriceOf({ ...u, born: hours(), strength: 1 }), 'an old, worn one is worth less');
-    ok(K.usedPriceOf({ ...u, born: hours(), strength: 1 }) < 1.01 * ORDER.usedPrice * handlerOfPrice(code), 'and none is worth its price new');
-    for (const n of ['EGY', 'FRA', 'USA']) { near(n, 'IND', 60, 80); lose(n, 'ARMOURED', 99); lose(n, 'INFANTRY', 0); rich(n, 5e11); }
-    let offer = undefined as ReturnType<typeof K.offers>[number] | undefined;
-    pass(40, () => { offer ??= K.offers().find((o) => o.deal.give[0]?.kind === 'units'); for (const n of ['EGY', 'FRA', 'USA']) rich(n, 5e11); });
-    ok(!!offer && !WORDS.test(offer.says), `${offer?.says}`);
-    if (offer) {
-      if (!K.offers().some((o) => o.id === offer!.id)) setDeals({ offers: [...dealsNow().offers, offer] });
-      const m0 = cash(); ok(K.answerOffer(offer.id, true).ok, 'accepted'); const now = U().units.find((x) => x.id === u.id)!;
-      ok(now.nation === offer.partner && cash() > m0, `it leaves our army for ${nm(offer.partner)}'s, and we are paid`);
-      pass(1); ok(!dealsNow().listed.includes(u.id), 'and comes off the list');
-    }
+    const u = U().units.find((x) => x.nation === 'IND' && x.type === 'FRIGATE' && isActive(x) && !x.order && x.strength > 0.6)!, code = u.model ?? PLAIN[u.type]!;
+    ok(M.listUnit(u.id, true).ok && dealsNow().listed.includes(u.id), `${modelByCode.get(code)!.name} put on the list`);
+    ok(!M.listUnit('nobody', true).ok && !M.listUnit(U().units.find((x) => x.nation === 'IND' && x.type === 'ARMOURED')!.id, true).ok, 'only what is ours, and only what sails or flies');
+    const old = { ...u, born: hours() - 20 * 52 * T, strength: 0.7 }; ok(M.ourPrice(old) < M.ourPrice({ ...u, born: hours(), strength: 1 }), 'an old, worn one is worth less');
+    ok(M.ourPrice({ ...u, born: hours(), strength: 1 }) <= 1.03 * ORDER.usedPrice * newPrice('IND', u.type, code), 'and none is worth its price new');
+    const m0 = cash(); let to = ''; for (let i = 1; i <= 40 && !to; i++) { useSimStore.setState((s) => ({ gameHours: s.gameHours + T })); M.usedTurn(hours()); if (!U().units.some((x) => x.id === u.id && x.nation === 'IND')) to = Object.entries(useUsed.getState().books).find(([, l]) => l.some((x) => x.once?.nation === 'IND'))?.[0] ?? U().units.find((x) => x.once?.nation === 'IND')?.nation ?? '?'; }
+    ok(to.length === 3 && cash() > m0, `it leaves our fleet for ${nm(to)}'s, and we are paid`); ok(!dealsNow().listed.includes(u.id), 'and comes off the list');
     addMade('IND', 'AIR-02', 18 - madeOf('IND', 'AIR-02')); placeOrder('IND', 'EGY', 'AIR-02', 18, 9e7); useNotificationStore.setState({ toasts: [] } as never); fill('IND');
     if (lineOf(hangar('IND').id).design !== 'AIR-02') setDesign(hangar('IND').id, 'AIR-02');
     tickPlants(); ok(!useNotificationStore.getState().toasts.some((t) => t.id === MADE_NOTICE + 'AIR-02') && madeOf('IND', 'AIR-02') >= 18, 'eighteen owed to somebody else ring no bell'); 
     ok(turnsToFill('IND', 'AIR-02', 18) > turnsToFill('IND', 'AIR-02', 0) && MODELS.filter((x) => !isRetired(x.code) && AIRCRAFT[x.code]).length === Object.keys(AIRCRAFT).length && UNIT_OF.AIRCRAFT.size === lotOf('AIR-02'), 'and the next order waits behind it'); void useDeals;
   });
-  function handlerOfPrice(code: string) { const x = modelByCode.get(code)!; return K.usedPriceOf({ ...useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === x.type)!, model: code, born: hours(), strength: 1 }) / ORDER.usedPrice; }
 }

@@ -100,6 +100,7 @@ import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
 import { resetDeals } from '@/store/dealState';
+import { asBooked, resetUsed } from '@/store/usedState';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
 import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
@@ -760,7 +761,7 @@ export const useUnitStore = create<UnitState>()(
         // whoever it is fighting.
         const d = useDiplomacyStore.getState();
         const enemies = Object.values(d.wars).filter((w) => w.attacker === nation || w.defender === nation).map((w) => (w.attacker === nation ? w.defender : w.attacker));
-        const raw = buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort());
+        const raw = asBooked(nation, buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort()));
         const fresh = spreadStacks(raw, new Set(provincesOf(nation)), ZONE_CAP);
         if (fresh.length) {
           const bases = seedInstallations(nation, fresh);
@@ -1390,11 +1391,11 @@ export const useUnitStore = create<UnitState>()(
             add.set(u.id, joinPower(u.nation, u, get().units));
           }
           set((s) => ({
-            units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: 1, order: undefined, ...(u.order?.kind === 'FORMING' && u.order.refit ? {} : { raised: add.get(u.id) }) } : u)),
+            units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: (u.order?.kind === 'FORMING' && u.order.back) || 1, order: undefined, ...(u.order?.kind === 'FORMING' && u.order.refit ? {} : { raised: add.get(u.id) }) } : u)),
             rev: s.rev + 1,
           }));
           publishRaisedOf(get().units);
-          for (const u of formed) if (u.nation === me) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? 'Back from the workshops and in service.' : 'Formed, equipped and in service.');
+          for (const u of formed) if (u.nation === me && !(u.order?.kind === 'FORMING' && u.order.back)) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? 'Back from the workshops and in service.' : 'Formed, equipped and in service.');
         }
 
         /* -- marches ----------------------------------------------------------- */
@@ -1516,7 +1517,7 @@ export const useUnitStore = create<UnitState>()(
         resetPledges();
         resetBonds();
         resetStatecraft();
-        resetDeals();
+        resetDeals(); resetUsed();
         resetTradeState();
         resetTraining();
         resetAccount();

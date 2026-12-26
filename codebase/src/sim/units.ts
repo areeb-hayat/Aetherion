@@ -27,7 +27,7 @@ import {
 export type UnitOrder =
   | { kind: 'EXERCISE'; until: number; partner?: string; /** The one skill drilled (S9). */ skill?: Skill }
   /** Being raised at an installation; strength 0 until `until`. `refit`: a unit of ours in the workshops (A6), whose worth is counted already. */
-  | { kind: 'FORMING'; until: number; refit?: true }
+  | { kind: 'FORMING'; until: number; refit?: true; /** Bought used: the strength it comes with, not a whole one. */ back?: number }
   /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at
    *  `legEnd`; `arrive` is when it reaches the end. */
   /** `zone`: the zone of the last province it is bound for. */
@@ -119,6 +119,8 @@ export interface Unit {
   wear?: number;
   /** Times it was refurbished; and, worn out but kept, when we want to be asked about it again (A6). */
   refits?: number;
+  /** Whose it was before it was sold (store/usedMarket), and what it was called there. */
+  once?: { nation: string; name: string; at: number };
   askAfter?: number;
   /** Morale 0..100 as of `moraleAt` (S1); absent = full. */
   morale?: number;

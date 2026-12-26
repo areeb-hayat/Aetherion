@@ -16,9 +16,10 @@ import { isSovereign } from '@/sim/sovereignty';
 import { unmetOf } from '@/sim/stockChannel';
 import { isActive, unitName, type Unit } from '@/sim/units';
 import { aiPay, aiReceive } from '@/store/aiTreasury';
-import { listUnit } from '@/store/dealDesk';
+import { canBeSold, listUnit } from '@/store/usedMarket';
 import { disband, newPrice } from '@/store/dealItems';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { peopleHome } from '@/store/manpower';
 import { useNotificationStore } from '@/store/notificationStore';
 import { madeOf, plantsOf, takeMade, wantMade } from '@/store/plants';
 import { keepPerYear, modelWhyNot } from '@/store/recruit';
@@ -97,6 +98,7 @@ export function retire(id: string): Result {
   if (!u || why) return { ok: false, reason: why! };
   const scrap = scrapOf(u);
   if (scrap > 0) { if (u.nation === playerActor()) spendTreasury(-scrap, 'units'); else aiReceive(u.nation, scrap); }
+  if (u.nation === playerActor()) peopleHome(u.nation, u);
   disband(new Set([id]), u.nation);
   settleWorn(u.nation);
   return { ok: true };
@@ -146,8 +148,8 @@ export function wornChoices(type: Unit['type']): { id: string; label: string; ki
   if (next) out.push({ id: 'upgrade', label: up.length ? `New: ${next.name.toLowerCase()}` : `Make new: ${next.name.toLowerCase()}`, hint: up.length ? `Out of what we made, and ${money(newPrice(list[0].nation, type, next.code) * S.upgradeCost)} each` : upgradeWhyNot(list[0])!, run: up.length ? all(upgrade, list.length === 1 ? 'It gets new weapons' : 'They get new weapons') : () => askFor(next.code, new Set(list.map((u) => u.id))) });
   if (fix.length) out.push({ id: 'refit', label: `Refurbish, ${money(each)}${fix.length > 1 ? ' each' : ''}`, kind: 'secondary', hint: `${turnsText(S.refit.turns)} out of action`, run: all(refit, 'Off to the workshops') });
   out.push({ id: 'keep', label: list.length === 1 ? 'Keep it as it is' : 'Keep them as they are', kind: 'secondary', hint: `We ask again in ${turnsText(S.askAgain)}`, run: () => { wait(new Set(list.map((u) => u.id))); return list.length === 1 ? 'It serves on' : 'They serve on'; } });
-  out.push({ id: 'sell', label: 'Offer for sale', kind: 'secondary', hint: 'If a buyer is found. We ask again later if not', run: all((id) => { const r = listUnit(id, true); if (r.ok) wait(new Set([id])); return r; }, 'On the list') });
-  out.push({ id: 'retire', label: 'Retire', kind: 'danger', hint: `${list.length === 1 ? 'It leaves' : 'They leave'} the army for good. The scrap brings ${money(scrapOf(list[0]))}${list.length > 1 ? ' each' : ''}`, run: all(retire, 'Retired with honour') });
+  if (canBeSold(type)) out.push({ id: 'sell', label: 'Offer for sale', kind: 'secondary', hint: 'To anyone but an enemy. The price falls while nobody comes', run: all((id) => { const r = listUnit(id, true); if (r.ok) wait(new Set([id])); return r; }, 'On the list') });
+  out.push({ id: 'retire', label: 'Disband', kind: 'danger', hint: `${list.length === 1 ? 'It leaves' : 'They leave'} the army for good. The scrap brings ${money(scrapOf(list[0]))}${list.length > 1 ? ' each' : ''}`, run: all(retire, 'Disbanded with honour') });
   return out;
 }
 /** A plant of ours turns over to what the worn units need, if one rests. */

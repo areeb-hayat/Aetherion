@@ -47,12 +47,14 @@ interface State {
   lost: Record<string, { v: number; at: number }>;
   /** Soldiers lost in a war that is still on, by "country|war", for the bill afterwards. */
   fallen: Record<string, number>;
+  /** Soldiers of the first day's units that were sold or disbanded: they can be called again. */
+  home: Record<string, number>;
   bills: Bill[];
   /** Wars whose bill has been drawn up. */
   billed: string[];
   month: number;
 }
-const fresh = (): State => ({ level: {}, works: {}, story: {}, lost: {}, fallen: {}, bills: [], billed: [], month: 0 });
+const fresh = (): State => ({ level: {}, works: {}, story: {}, lost: {}, fallen: {}, home: {}, bills: [], billed: [], month: 0 });
 export const useManpower = create<State>()(persist(fresh, { name: 'aetherion-manpower', version: 1, storage: deferredStorage<State>() }));
 export const resetManpower = () => useManpower.setState(fresh(), true);
 
@@ -77,6 +79,8 @@ function drawn(nation: string): number {
   return drawnMemo.m.get(nation) ?? 0;
 }
 
+/** A unit is gone, its people are not (one raised in this campaign is counted by `drawn`, and leaves it by itself). */
+export function peopleHome(n: string, u: { type: UnitType; upkeep?: number }): void { if (u.upkeep === undefined) useManpower.setState((s) => ({ home: { ...s.home, [n]: (s.home[n] ?? 0) + crewSize(u.type) } })); }
 const draft = (n: string) => Math.max(0, Math.min(2, policyOf(n)?.CONSCRIPTION ?? 0));
 export const levelOf = (n: string): Level => S().level[n]?.now ?? 0;
 export const goingTo = (n: string): Step | null => { const s = S().level[n]; return s && s.to !== s.now ? s : null; };
@@ -85,7 +89,7 @@ export interface Pool { cap: number; serving: number; lost: number; left: number
 export function poolOf(n: string): Pool {
   const cap = populationNow(n) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool;
   const l = S().lost[n], lost = l ? Math.max(0, l.v - (cap * SERVICE.refill * (now() - l.at)) / YEAR_HOURS) : 0, serving = drawn(n);
-  return { cap, serving, lost, left: Math.max(0, cap - serving - lost) };
+  return { cap, serving, lost, left: Math.max(0, cap - serving - lost + (S().home[n] ?? 0)) };
 }
 const thousands = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)} million` : v >= 1000 ? `${Math.round(v / 1000)} thousand` : String(Math.round(v)));
 /** Why `n` cannot find the people for one more unit, or null. A country with nobody raised yet always finds its first. */
