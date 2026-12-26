@@ -310,6 +310,33 @@ They pay, wait and lose like we do. No hidden money, no seeing through the fog. 
 
 **Checks:** over 20 years most active countries change their army, their works and their friends; at least some wars are lost by whoever began them; no country does the same thing three times running; the same start with another chance gives another history; a turn stays as quick as it is now.
 
+### 15.5 Allies fight as one (A, asked for 2026-12-26)
+"Allies" here means countries on the same side of the same war.
+
+**Today** *(read in the rules, not played)*
+
+| | Today |
+|---|---|
+| Crossing each other's land | Works already, for allies who can reach the war by land or sea |
+| Standing in the same zone | Works already: each country has its own places in a zone |
+| Food, oil and shells | Works already: an ally's supply reaches our troops |
+| Fighting side by side | Allies in the same province already join the same battle |
+| **Air bases** | **No.** Our squadrons use only bases on our own ground, or bases we rent |
+| **Who gets a taken province** | **By accident:** when brigades of several allies stand in it, it goes to the one whose unit comes first in the list |
+| **A shared plan** | **No.** Each country picks its own targets and never asks where the others attack |
+
+**Should be**
+1. **One road, one front.** Allies march through each other's land and stand in the same zone, without asking each time. The card of a zone shows every flag in it. This must hold in play, not only in the rules: moving, retreating, resting and healing on an ally's ground work as at home.
+2. **Squadrons at an ally's base, with permission (asked for).** In a shared war we ask an ally for places at an air base, and he may ask us. He says yes or no with a reason: free places, trust, how near the enemy is. The squadrons fly, repair and are supplied from there, and can be hit there. The permission ends with the war, or when he takes it back; the squadrons then get time to fly home. The same for warships in an ally's port *(proposed)*.
+3. **The province goes to whoever's war it is (asked for).** Ground taken in a war goes to the country that declared it, or the one it was declared on, whichever side took it. **An ally who helps never keeps the land.** Two cases beside it:
+   - Ground that belonged to a friend goes back to that friend, as today.
+   - What a brigade earns by standing on an enemy oil field follows the same rule *(proposed)*: it goes to the country whose war it is, so the province and its oil never have two masters.
+4. **What the ally gets instead** *(proposed)*: thanks and trust, by how much he fought; a share of the money or goods won at the peace table; and he may ask for one thing before he joins. Whoever gives him nothing will fight alone next time.
+5. **A shared plan.** Allies the computer plays look at where we attack and come to that front, hold the flank, send aircraft over it, or ship supplies. We can ask one ally for one thing at a time: *attack here*, *hold here*, *cover us from the air*. He answers, and does what he said.
+6. **Seen as one.** On the war sheet: who is with us, what each has sent, what each is doing this week, and what it has cost him. An ally who is worn out says so before he leaves.
+
+**Checks:** with two allies in one province, it always falls to the country whose war it is, whatever the order of the units; a squadron lands at an ally's base only with leave and leaves when it ends; two allies stand and fight in one zone; an ally who promised to attack does attack within a few turns, or says why not; an ally with no way to the war sends no brigades; ten years of wars without one province in an ally's hands that was not his.
+
 ## 16. The country is the difficulty (A, asked for)
 **Today** the start has three levels (Gentle, Standard, Grim: prices, interest, neighbours' boldness, luck, help) and three lengths (One evening, Several evenings, Grand campaign: speed, number of rivals, what winning takes). The country's card already works out how hard a start is: America, China and France gentle, India fair, Egypt and Estonia hard, Pakistan and Rwanda very hard.
 
@@ -351,7 +378,7 @@ Sections 14 to 17 change how the whole world grows and thinks, so they come wher
 2. Small countries and prices (4): every country can play.
 3. Provinces that grow by themselves (14), measured over 30 years.
 4. The country is the difficulty (16).
-5. The other countries (15): plans first, then mistakes, then great moves.
+5. The other countries (15): plans first, then allies who fight as one (15.5), then mistakes, then great moves.
 6. Speed (17) is a check in **every** step, with one step of its own after 15.
 7. The rest of part one, in its order (section 13): conquered land, carriers, the map rebuild, the open sea, flags and home screen, small faults.
 8. Section 18: advice right after step 3, which it needs; front page and events with step 5; stories per country and glory with step 4; our own wonder and the film last. The look of our own wonder is **shown to the owner first**.
