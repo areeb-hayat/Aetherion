@@ -17,6 +17,7 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { rangeFactor, munitionOf } from '@/config/models';
 import { turnWord } from '@/lib/turnText';
 import { oilRefusal, unmetOf } from '@/sim/stockChannel';
@@ -384,7 +385,9 @@ export function missileShield(units: readonly Unit[], side: string, defender: st
   });
 }
 
-export function airWarDay(gameHours: number) {
+/** A day of the war in the air. The countries think one after another, each in a bite of its own: nothing is held in hand between two of them. */
+export function airWarDay(gameHours: number): void { whole(airWarSteps(gameHours)); }
+export function* airWarSteps(gameHours: number): Bits {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
@@ -416,7 +419,7 @@ export function airWarDay(gameHours: number) {
     for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
       const foes = new Set(theirs);
       const prey = useUnitStore.getState().units.filter((u) => foes.has(u.nation) && domainOfType(u.type) === 'land'); // nobody moves on the ground while they plan
-      for (const s of mine) if (s !== me) enemyStrikes(s, foes, prey);
+      for (const s of mine) if (s !== me) { enemyStrikes(s, foes, prey); yield; }
     }
   }
 

@@ -19,6 +19,8 @@ import { OrbitCamera } from '@/map/core/OrbitCamera';
 import { detectQuality } from './quality';
 import { mapViz } from '@/config/tokens';
 import { useAsked } from '@/store/asked';
+import { useTurns } from '@/store/turns';
+import { foreseeBooks, likelyPlaces } from '@/map/core/likely';
 import { MAP_LIGHT } from '@/config/mapLook';
 import type { LightName } from '@/config/tokens';
 import { colourWorld } from '@/config/countryColours';
@@ -308,12 +310,15 @@ export class GlobeScene {
       if (this.disposed) { w.dispose(); return; } this.world = w; w.light(useSettingsStore.getState().light); this.resize();
     }).catch((e) => console.error('[living map]', e));
   }
+  /** For tools (scripts/play/speed.mjs): how much of the close-up world covers the globe, how much of what we should see is there, and whether more is being made. */
+  closeUp() { return this.world ? { cover: this.cover, ready: this.ready, busy: this.world.busy } : null; }
+  private ready = 0;
   /** Draws the living map over the paper one. True when it hides it altogether. */
   private live(alt: number, dt: number, moving: boolean): boolean {
     const L = GLOBE.living; this.cam.lean(this.living && !!this.world); if (!this.living) { this.cover = 0; if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
-    if (!this.world) { this.openWorld(); return false; } if (alt > L.ready) { this.cover = 0; if (useShown.getState().on) this.world.rest(); if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
-    const v = this.cam.here, p = this.cam.pose, ready = this.world.look({ lng: v.lng, lat: v.lat, alt, tilt: p.tilt, lens: p.lens }, dt, moving), want = ready > 0.97 || this.cover > 0.5 ? Math.max(0, Math.min(1, (L.start - alt) / (L.start - L.full))) : 0;
-    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 9); if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); const on = this.cover > 0.6, near = on && alt < NEAR && useLayers.getState().units, s = useShown.getState(); if (s.on !== on || s.near !== near) useShown.setState({ on, near }); return this.cover >= 0.999;
+    if (!this.world) { this.openWorld(); return false; } const at = this.cam.view(), goal = { lng: at.lng, lat: at.lat }; if (alt > L.ready) { if (at.dist - GLOBE_R < L.ready) this.world.ahead([goal]); /* on the way down: its ground is being made already */ this.cover = 0; if (useShown.getState().on) this.world.rest(); if (useShown.getState().on) useShown.setState({ on: false, near: false }); return false; }
+    const v = this.cam.here, p = this.cam.pose, ready = this.world.look({ lng: v.lng, lat: v.lat, alt, tilt: p.tilt, lens: p.lens }, dt, moving, goal), want = (this.ready = ready) > 0.97 || (this.cover > 0.5 && ready > 0.6) ? Math.max(0, Math.min(1, (L.start - alt) / (L.start - L.full))) : 0;
+    this.cover = Math.abs(want - this.cover) < 0.02 ? want : this.cover + (want - this.cover) * Math.min(1, dt * (want ? 9 : 24)); /* bare ground is never shown: the paper map is back at once, and the close-up world fades in over it again */ if (this.cover !== want || ready < 1 || this.world.busy) this.wake(); this.plain.value = this.land.plain(); const on = this.cover > 0.6, near = on && alt < NEAR && useLayers.getState().units, s = useShown.getState(); if (s.on !== on || s.near !== near) useShown.setState({ on, near }); return this.cover >= 0.999;
   }
 
   private space = MAP_LIGHT[useSettingsStore.getState().light].space;
@@ -558,6 +563,13 @@ export class GlobeScene {
     return c.toDataURL('image/jpeg', 0.86);
   }
 
+  private foreseen = 0;
+  /** Between two pictures of a map that stands still: a little of the ground we are likely to look at next. Not while a week passes: then every day may change it. */
+  private foresee(now: number) {
+    if (!this.world || !this.living || now < this.foreseen || useTurns.getState().running) return;
+    this.foreseen = now + (this.world.ahead(likelyPlaces()) ? 45 : (foreseeBooks(), 1500));
+  }
+
   /** Pictures still to draw behind the home screen: a few, so that what the graphics card has to prepare is ready before the globe is seen. Then it rests. */
   private warm = 0;
   private loop = () => {
@@ -570,7 +582,7 @@ export class GlobeScene {
     // zoomed or flown: another province lies under a pointer that has not moved
     if (moving) this.slid = true; else if (this.slid) { this.slid = false; if (this.at && this.mode === 'play') { const id = this.pick(this.at.x, this.at.y); useUIStore.getState().setHovered(id > 0 ? id : null); this.hoverId.value = id > 0 ? id : -1; } }
     const active = moving || pinsMoving() || this.overlay.animating || this.fading || !!this.stale || (this.cover > 0 && !!this.world?.quick) || nowMs - this.lastActivity < GLOBE.idle.graceMs;
-    if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 && this.world?.alive ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; return; }
+    if (!title && !active && nowMs - this.lastRender < 1000 / (this.cover > 0 && this.world?.alive ? GLOBE.idle.living : GLOBE.idle.fps) - 4) { this.pace.n = 0; this.foresee(nowMs); return; }
     if (moving) this.keepPace(nowMs - this.lastRender); else this.pace.n = 0;
     this.lastRender = nowMs;
 

@@ -22,6 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { angryYield, atHome } from '@/sim/homeChannel';
 import { givesPassage, type TreatyType } from '@/config/diplomacy';
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
@@ -564,7 +565,9 @@ function dockInPeace(gameHours: number) {
   for (const u of due) if (u.nation === me) { const at = to.get(u.id); notify(at === null ? 'MEDIUM' : 'INFO', at === null ? `${unitName(u)} turns back` : `${unitName(u)} docks at ${provinceName(at!)}`, at === null ? 'We have no right to land there any more.' : 'It is at our base there.'); }
 }
 
-export function landWarDay(gameHours: number) {
+/** A day of the war on land. The countries think one after another, each in a bite of its own: nothing is held in hand between two of them. */
+export function landWarDay(gameHours: number): void { whole(landWarSteps(gameHours)); }
+export function* landWarSteps(gameHours: number): Bits {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
@@ -603,6 +606,41 @@ export function landWarDay(gameHours: number) {
   }
 
   /* -- supply (slice 4): every side's lines, traced from home ------------------ */
+  const sides = new Set<string>();
+  for (const w of wars) for (const n of [...w.attackers, ...w.defenders]) sides.add(n);
+  const d = useDiplomacyStore.getState();
+  // At most ROUTING.supplyRetraces lines are retraced a game-day — the stalest
+  // first. In a coalition war of sixty nations nearly every side's line changes
+  // every day, and retracing them all was 12 s; a line a few days out of date
+  // is still a line, and every side is served in turn.
+  const retrace = new Set(
+    [...sides]
+      .filter((n) => fieldCache.get(n)?.key !== supplyKey(n, d.treaties, useUnitStore.getState().control))
+      .sort((a, b) => (fieldCache.get(a)?.day ?? -1) - (fieldCache.get(b)?.day ?? -1) || (a < b ? -1 : 1))
+      .slice(0, ROUTING.supplyRetraces),
+  );
+  const roadsOf = (n: string) => {
+    const allied = new Map<string, boolean>();
+    const passable = (pid: number) => {
+      const holder = controllerOf(pid);
+      if (holder === n) return true;
+      let v = allied.get(holder);
+      if (v === undefined) {
+        v = !!holder && (inDefencePact(n, holder) || givesPassage(d.pairMods(n, holder).treaties) || coBelligerents(n, holder));
+        allied.set(holder, v);
+      }
+      return v;
+    };
+    return passable;
+  };
+  const trace = (n: string) => {
+    const owners = useWorldStore.getState().provinces, key = supplyKey(n, d.treaties, useUnitStore.getState().control);
+    const field = supplyField(hubs(n, () => true), roadsOf(n), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
+    fieldCache.set(n, { key, field, day });
+    return field;
+  };
+  for (const n of [...sides].sort()) if (retrace.has(n) || !fieldCache.has(n)) { yield; trace(n); }
+  yield; // (what follows holds the day's brigades in hand until they are put back)
   const units0 = useUnitStore.getState().units;
   // Each side's brigades, gathered once rather than searched for per side.
   const landBy = new Map<string, Unit[]>(), helpersOf = new Map<string, Unit[]>();
@@ -613,8 +651,6 @@ export function landWarDay(gameHours: number) {
     if (list) list.push(u);
     else landBy.set(u.nation, [u]);
   }
-  const sides = new Set<string>();
-  for (const w of wars) for (const n of [...w.attackers, ...w.defenders]) sides.add(n);
   const supplyOf = new Map<string, { level: number; cutDays: number; fed?: boolean }>();
   // Who has surface warships on station where, for supply over the beach.
   const fleets = new Map<number, Set<string>>();
@@ -636,29 +672,8 @@ export function landWarDay(gameHours: number) {
   const disruptedNear = (pid: number) => (dis[pid] ?? 0) > gameHours || [...neighbours(pid)].some((nb) => (dis[nb] ?? 0) > gameHours);
   const newlyCut: Unit[] = [], railsOut = knockedOut('RAIL').join();
   const stranded: Unit[] = [];
-  const d = useDiplomacyStore.getState();
-  // At most ROUTING.supplyRetraces lines are retraced a game-day — the stalest
-  // first. In a coalition war of sixty nations nearly every side's line changes
-  // every day, and retracing them all was 12 s; a line a few days out of date
-  // is still a line, and every side is served in turn.
-  const retrace = new Set(
-    [...sides]
-      .filter((n) => fieldCache.get(n)?.key !== supplyKey(n, d.treaties, useUnitStore.getState().control))
-      .sort((a, b) => (fieldCache.get(a)?.day ?? -1) - (fieldCache.get(b)?.day ?? -1) || (a < b ? -1 : 1))
-      .slice(0, ROUTING.supplyRetraces),
-  );
   for (const n of [...sides].sort()) {
-    const allied = new Map<string, boolean>();
-    const passable = (pid: number) => {
-      const holder = controllerOf(pid);
-      if (holder === n) return true;
-      let v = allied.get(holder);
-      if (v === undefined) {
-        v = !!holder && (inDefencePact(n, holder) || givesPassage(d.pairMods(n, holder).treaties) || coBelligerents(n, holder));
-        allied.set(holder, v);
-      }
-      return v;
-    };
+    const passable = roadsOf(n);
     // The domestic hub is the capital; with it lost, whatever home ground is
     // still held. Reused until THIS side's lines can have changed: its allies,
     // or who holds ground that it or an ally owns or occupies. A province
@@ -669,12 +684,7 @@ export function landWarDay(gameHours: number) {
     const had = fieldCache.get(n);
     let field = had?.key === key ? had.field : undefined;
     // Out of date and not this day's turn: keep the old line (but never go without one).
-    if (!field && had && !retrace.has(n)) field = had.field;
-    if (!field) {
-      const owners = useWorldStore.getState().provinces;
-      field = supplyField(hubs(n, () => true), passable, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
-      fieldCache.set(n, { key, field, day });
-    }
+    if (!field) field = had?.field ?? trace(n);
 
     // GDD 18.3: a severed rail line cuts the supply that must pass it by 70%.
     // Traced again around every severed province; a unit only reachable
@@ -1400,6 +1410,7 @@ export function landWarDay(gameHours: number) {
   useStatsStore.getState().addMany(tally, lostByType);
   useUnitStore.setState((s) => ({ units: next, control, contest, mines, rev: s.rev + 1 }));
   saveBattles(battles);
+  yield;
 
   // Raids resolve and batteries shell (slice 12c), then the day's orders.
   operationsDay(gameHours, seenBy);
@@ -1408,18 +1419,22 @@ export function landWarDay(gameHours: number) {
   // The player commands its own side; every other principal of every war —
   // the player's enemy and both sides of a war between two AI powers — has
   // the commander (slice 8a, generalised in 8b).
+  yield;
   const commanded = commandPairs(wars, me);
-  for (const [side, foe] of commanded) enemyDefends(side, foe);
+  for (const [side, foe] of commanded) { enemyDefends(side, foe); yield; }
   aiDoctrineDay(gameHours, commanded);
+  yield;
   // The first days of a war an AI side musters on the frontier; after that it is marched there a few brigades a day.
   for (const [side, foe] of commanded) {
     const w = useDiplomacyStore.getState().wars[pairKey(side, foe)];
     coverFrontier(side, foe, side !== me && !!w && gameHours - w.since < COVER.musterDays * 24);
+    yield;
   }
-  for (const [side, foe] of commanded) reinforce(side, foe);
-  if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) enemyAttacks(side, foe);
-  if (day % OFFENSIVE.everyDays === 1) for (const [side, foe] of commanded) garrisonCities(side, foe);
+  for (const [side, foe] of commanded) { reinforce(side, foe); yield; }
+  if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) { enemyAttacks(side, foe); yield; }
+  if (day % OFFENSIVE.everyDays === 1) for (const [side, foe] of commanded) { garrisonCities(side, foe); yield; }
   if (day % OFFENSIVE.everyDays === 2) siegeWeek(me);
+  yield;
 
   /* -- 8. the fronts ------------------------------------------------------------ */
   publishFronts();

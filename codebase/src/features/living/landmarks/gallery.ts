@@ -9,7 +9,7 @@ import { build } from './kit';
 export function openGallery(root: HTMLElement) {
   root.innerHTML = ''; const canvas = document.createElement('canvas'); Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh', display: 'block' }); root.append(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }), stage = new Stage(renderer); stage.size(innerWidth, innerHeight); stage.set('P', 'day'); stage.shared.uMotion.value = 0;
-  (PIECES as Record<string, unknown>)['lm:table'] = new Piece({ name: 'Table', scale: 1, model: build((k) => k.box(400, 1, 400, 0, -1, 0, '#a3ad7c', 'leaf')) });
+  (PIECES as Record<string, unknown>)['lm:table'] = new Piece({ name: 'Table', scale: 1, model: build((k) => k.box(400, 1, 400, 0, -1, 0, '#a3ad7c', 'leaf')) }, 'lm:table');
   const crowd = new Crowd(stage.scene, stage.shared); crowd.near = 1e6;
   /** Draws these pieces in rows of `cols`, `step` apart. */
   const draw = (ids: string[], cols: number, o: { step?: number; far?: number; tilt?: number; yaw?: number; lod?: 0 | 1; night?: boolean; y?: number; size?: number; row?: number } = {}) => {

@@ -18,6 +18,7 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { hotTurns } from '@/sim/nuclearChannel';
 import { UNIT_TYPES } from '@/config/units';
 import { depositsOf, soilWhyNot, placeWhyNot } from '@/store/deposits';
@@ -328,8 +329,9 @@ export function freeZone(kind: string, pid: number, open = false): { zone: Zone 
 }
 
 /** Old saves: place sites that have no zone yet (once zones are loaded). */
+let placed: unknown = null;
 function ensureZones(): boolean {
-  if (!hasZones()) return false;
+  if (!hasZones() || placed === st().sites) return false;
   let changed = false;
   const sites = { ...st().sites };
   for (const [pidS, list] of Object.entries(sites)) {
@@ -345,6 +347,7 @@ function ensureZones(): boolean {
     });
   }
   if (changed) useBuildingStore.setState({ sites });
+  placed = st().sites;
   return changed;
 }
 
@@ -474,7 +477,8 @@ export function sitesCoded(code: string): readonly Site[] {
   if (byCode.of !== sites) { const by = new Map<string, Site[]>(); for (const l of Object.values(sites)) for (const s of l) (by.get(s.code) ?? by.set(s.code, []).get(s.code)!).push(s); byCode = { of: sites, by }; }
   return byCode.by.get(code) ?? [];
 }
-const siteById = (id: string) => Object.values(st().sites).flat().find((x) => x.id === id);
+/** (a site's id starts with its province) */
+const siteById = (id: string) => st().sites[Number(id.split(':')[0])]?.find((x) => x.id === id) ?? Object.values(st().sites).flat().find((x) => x.id === id);
 
 /** Pay half the price again to finish in half the remaining turns (at least one turn off). */
 export function speedUp(id: string): { ok: boolean; reason?: string } {
@@ -775,7 +779,8 @@ function deeds(): boolean {
   useBuildingStore.setState((s) => ({ sites: { ...s.sites, ...next } }));
   return true;
 }
-export function tickBuildings(t: number): boolean {
+export const tickBuildings = (t: number): boolean => whole(buildingsDay(t));
+export function* buildingsDay(t: number): Bits<boolean> {
   const day = Math.floor(t / DAY);
   if (day === lastDay) return false;
   lastDay = day;
@@ -826,11 +831,13 @@ export function tickBuildings(t: number): boolean {
   const month = Math.floor(day / 30);
   if (month !== lastMonth) {
     lastMonth = month;
+    yield;
     publish(t);
-    monthly(month);
+    yield;
+    yield* monthly(month);
     return true;
   }
-  if (changed) publish(t);
+  if (changed) { yield; publish(t); }
   return changed;
 }
 
@@ -941,10 +948,10 @@ function beltBoosts(): void {
   }
 }
 
-function monthly(month: number): void {
+function* monthly(month: number): Bits {
   // What the developments do to a province's mood is no longer a monthly national pulse: it is read per province, every day (developmentIndex, store/politicsStore).
   beltBoosts();
-  aiBuild(month);
+  yield* aiBuild(month);
 }
 
 /** What the player's buildings add up to (for a panel): the same numbers the sim uses. */
@@ -970,12 +977,13 @@ const frontierOf = (n: string, foe: string): Set<number> => new Set(provincesOf(
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
 const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'NXT-06', 'PWR-01'];
 const AI_PROVINCES = 5;
-function aiBuild(month: number): void {
+function* aiBuild(month: number): Bits {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
   for (const n of nations) {
     if (hash(`${n}:build:${month}`) * PLAN.buildEvery >= 1) continue;
     if ((nationLedger(n)?.gdp ?? 0) < PLAN.leastGdp) continue;
+    yield;
     const plan = plans(n), purse = purseOf(n), have = aiMoney(n);
     // What the country has least of comes first (the order of the list between equals), in the biggest of its five largest provinces that has none: not a fourth hospital in the capital.
     const own = provincesOf(n).filter((pid) => controllerOf(pid) === n && !getProvince(pid)?.isSea).sort((a, b) => (getProvince(b)?.data.population ?? 0) - (getProvince(a)?.data.population ?? 0));

@@ -7,6 +7,7 @@
  *  goes through the same scales. Answers read the world as the last turn left it; what is owed settles when the turn is made up.
  *  Writes happen only through the item handlers (store/dealItems), the trade store's settlement and the loans.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { CONSULT, GOODS_TIER, HONOUR, ITEM_TIER, LOAN, OFFER, ORDER, SIZE, TECH, TIER, type Tier } from '@/config/dealsDictionary';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { BILATERAL } from '@/config/finance';
@@ -563,7 +564,8 @@ export function answerOffer(id: string, yes: boolean): Result {
   return { ok: true };
 }
 
-export function dealsTurn(h: number): void {
+export const dealsTurn = (h: number): void => whole(dealsSteps(h));
+export function* dealsSteps(h: number): Bits {
   if (!me()) return;
   loansTurn(h);
   answersTurn(h);
@@ -572,16 +574,21 @@ export function dealsTurn(h: number): void {
   sabotageTurn(useCovertStore.getState().ops, h);
   learningTurn(h);
   promisesTurn(h);
+  yield;
   armsTurn(h);
+  yield;
   if (Math.floor(h / TURN_H) % ARMS_TRADE.every === 1) for (const a of aiMarket(dealsNow().offers.length >= OFFER.atMost ? new Set(useWorldStore.getState().nations.keys()) : new Set([...useWorldStore.getState().nations.keys()].filter((n) => resting(`offer:${n}`))))) askArms(a);
+  yield;
   usedTurn(h);
+  yield;
   const live = dealsNow().offers.map((o) => ({ ...o, expiresIn: o.expiresIn - 1 })).filter((o) => o.expiresIn > 0 && !closeTo(o.partner).hostile);
   if (live.length || dealsNow().offers.length) setDeals({ offers: live });
   favourTurn(h);
+  yield;
   if (dealsNow().offers.length >= OFFER.atMost) return;
   if (Math.floor(h / TURN_H) % OFFER.otherEvery === 0) otherOffer(h); else goodsOffer();
 }
-onStatecraftTurn(dealsTurn);
+onStatecraftTurn(dealsSteps);
 
 /* ---- for the screens ------------------------------------------------------------------------------------------------------------------- */
 

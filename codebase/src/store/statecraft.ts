@@ -7,6 +7,7 @@
  *  vassals, a country's infamy and the coalitions that form against it. The diplomacy store still owns wars, treaties and
  *  regard; the peace table is store/peaceTable. Everything here turns once a turn, off the campaign clock, and is saved.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { SAFE_START } from '@/config/govern';
 import { earlyDays } from '@/store/aiTemper';
 import { errs, hurts, prone, useAiPlans, paradeOf} from '@/store/aiPlans';
@@ -798,21 +799,23 @@ function signed(pk: string, attacker: string, defender: string, items: readonly 
 
 /* ---- the turn -------------------------------------------------------------------------------------------------------------------------------------------- */
 
-const extraTurns: ((h: number) => void)[] = [];
+const extraTurns: ((h: number) => void | Bits)[] = [];
 /** The peace table hangs its own weekly work here (it imports this store). */
-export const onStatecraftTurn = (f: (h: number) => void) => { if (!extraTurns.includes(f)) extraTurns.push(f); };
-export function statecraftDay(h: number): void {
+export const onStatecraftTurn = (f: (h: number) => void | Bits) => { if (!extraTurns.includes(f)) extraTurns.push(f); };
+export const statecraftDay = (h: number): void => whole(statecraftSteps(h));
+export function* statecraftSteps(h: number): Bits {
   const turn = Math.floor(h / TURN_H);
   if (turn === S().lastTurn) return;
   useStatecraft.setState({ lastTurn: turn });
   pactTurn(h);
+  yield;
   ultimatumTurn(h);
   wearTurn();
   aimsTurn();
   mediationTurn(h);
   coalitionTurn(h);
   leaderTurn();
-  for (const f of extraTurns) f(h);
+  for (const f of extraTurns) { yield; const more = f(h); if (more) yield* more; }
   const s = S();
   if (Object.values(s.demil).some((r) => r.until <= h) || Object.values(s.arms).some((r) => r.until <= h)) useStatecraft.setState({ demil: Object.fromEntries(Object.entries(s.demil).filter(([, r]) => r.until > h)) as State['demil'], arms: Object.fromEntries(Object.entries(s.arms).filter(([, r]) => r.until > h)) });
 }

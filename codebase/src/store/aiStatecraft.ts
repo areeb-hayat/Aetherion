@@ -4,6 +4,7 @@
  * one act each, chosen from the same catalogue the player has and paid for out of their own treasuries. What is done to us waits for our answer
  * on the desk; pressure comes at once, with its reason. Everything is read off the state of the world and the seeded luck, so a reloaded campaign goes the same way.
  */
+import type { Bits } from '@/sim/bits';
 import { AI_DEALS, AI_STATE, DEMAND_ORDER } from '@/config/aiDictionary';
 import { MEDIATE, PACTS, VERBS } from '@/config/diplomacyDictionary';
 import { ACTIONS, bindsToFight, TREATY_LABEL, type TreatyType } from '@/config/diplomacy';
@@ -355,6 +356,6 @@ export function aiStatecraftTurn(h: number): void {
 }
 onStatecraftTurn(aiStatecraftTurn);
 /** The day's speakers (sim/aiScheduler). */
-export function aiSayDay(day: number): void {
-  ACTING_POWERS.forEach((n, i) => { if (speaksNow(i, day)) haveSay(n, Math.floor(day / 7)); });
+export function* aiSayDay(day: number): Bits {
+  for (const [i, n] of ACTING_POWERS.entries()) if (speaksNow(i, day)) { yield; haveSay(n, Math.floor(day / 7)); }
 }

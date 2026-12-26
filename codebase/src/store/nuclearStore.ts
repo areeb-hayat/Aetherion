@@ -31,6 +31,7 @@
  *  reason does, or under an ultimatum — from the player (`demandHalt`) or from
  *  the strongest nuclear power that has seen its missiles.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { holdsGround } from '@/store/zoneHold';
 import { recordStrike } from '@/store/strikeStore';
 import { aiAtom, atomPace, stationsOf } from '@/store/atom';
@@ -138,6 +139,8 @@ interface NuclearState {
   strike: (kind: StrikeKind, foe: string, zone?: number) => { ok: boolean; reason?: string };
   takeScarHit: (id: string) => number | null;
   tickNuclear: (gameHours: number) => void;
+  /** The same in small bites, for the scheduler. */
+  nuclearDay: (gameHours: number) => Bits;
   publish: () => void;
   reset: () => void;
 }
@@ -275,7 +278,8 @@ export const useNuclearStore = create<NuclearState>()(
 
       costPerYear: (nation) => NUCLEAR.costOfGdp * (getNationStat(nation)?.gdp ?? 0),
 
-      tickNuclear: (gameHours) => {
+      tickNuclear: (gameHours) => whole(get().nuclearDay(gameHours)),
+      nuclearDay: function* (gameHours) {
         if (lastTick >= 0 && gameHours - lastTick < DAY) return;
         const days = lastTick < 0 ? 0 : (gameHours - lastTick) / DAY;
         lastTick = gameHours;
@@ -295,6 +299,7 @@ export const useNuclearStore = create<NuclearState>()(
             changed = true;
           }
           for (const stage of entered) announce(id, stage, me);
+          yield;
         }
         // What it costs the player, while it runs.
         const mine = me ? programmes[me] : undefined;
@@ -344,6 +349,7 @@ export const useNuclearStore = create<NuclearState>()(
             if (knows <= had) continue;
             responded[key] = knows;
             changed = true;
+            yield;
             for (let st = had + 1; st <= knows; st++) {
               respond(obs, id, st as NuclearStage, allies.has(obs), me);
               // GDD 17 stage 3: "superpower ultimata". To an AI state too (THE
@@ -409,8 +415,10 @@ export const useNuclearStore = create<NuclearState>()(
         // in the middle of this pass, and it is in the store, not in this copy.
         if (changed) set((st) => ({ programmes: { ...st.programmes, ...programmes }, responded, rev: st.rev + 1 }));
         get().publish();
+        yield;
         for (const [id, obs] of aiIssuer) pressure(obs, id);
         motivePass();
+        yield;
         reviewMotives(gameHours);
         doctrinePass(gameHours);
       },

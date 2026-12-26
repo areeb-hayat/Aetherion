@@ -62,7 +62,7 @@ import { WAR } from '@/config/diplomacy';
 import { BRIEFING } from '@/config/briefing';
 import { composeBriefing } from '@/sim/briefing';
 import { coalitionTick } from '@/sim/coalition';
-import { statecraftDay } from '@/store/statecraft';
+import { statecraftSteps } from '@/store/statecraft';
 import { SECESSION } from '@/config/diplomacyDictionary';
 import { POLITICS } from '@/config/autonomy';
 import { useMoods } from '@/store/moods';
@@ -80,21 +80,22 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
-import { landWarDay } from '@/store/landWar';
+import { landWarSteps } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
-import { tickBuildings } from '@/store/buildings';
-import { provincesDay } from '@/store/provinceLife';
-import { tickShields } from '@/store/shields';
+import { buildingsDay } from '@/store/buildings';
+import { provincesSteps } from '@/store/provinceLife';
+import { shieldsDay } from '@/store/shields';
+import { bites, type Bits } from '@/sim/bits';
 import '@/store/buildingWork';
 import { tickResearch } from '@/store/research';
 import { tickWarfare } from '@/store/warfare';
 import { useStatsStore } from '@/store/statsStore';
-import { airWarDay } from '@/store/airWar';
-import { navalWarDay } from '@/store/navalWar';
+import { airWarSteps } from '@/store/airWar';
+import { navalWarSteps } from '@/store/navalWar';
 import { marketWatchDay } from '@/store/marketWatch';
 import { tradeBooks, tradeDay } from '@/store/tradeTurn';
 import { chartCoasts } from '@/store/tradeLanes';
-import { tickStockpiles } from '@/store/stockpiles';
+import { stockpilesDay } from '@/store/stockpiles';
 import { tradeView } from '@/sim/tradeView';
 import { publishTradeView, tradeOf, resetTrade } from '@/sim/trade';
 import { resetPops } from '@/sim/popsView';
@@ -125,7 +126,7 @@ let playerIds: number[] = [];
 let playerKey = '';
 
 /** Dev-visible counters (window.__aiSched) proving the budget holds. */
-const stats = { days: 0, scanned: 0, insurgencies: 0, decayed: 0, moves: 0, lastBatchMs: 0 };
+const stats = { days: 0, scanned: 0, insurgencies: 0, decayed: 0, moves: 0 };
 if (import.meta.env.DEV) (window as unknown as { __aiSched: typeof stats }).__aiSched = stats;
 
 function landProvinceIds(): number[] {
@@ -196,8 +197,7 @@ function scanUnrest(ids: number[], from: number, count: number): number {
  *  was on and replaying a campaign reproduces it exactly. A session-lifetime
  *  counter made the world's diplomacy depend on how long the app had been
  *  open. */
-function dailyPass(day: number) {
-  const t0 = performance.now();
+function* dailyPass(day: number): Bits {
   stats.days++;
 
   // 1. Player's provinces first, on their own rotating window. Scanning from
@@ -213,11 +213,13 @@ function dailyPass(day: number) {
   );
 
   // 2. Rotating window over the whole world (the long tail of nations).
+  yield;
   const ids = landProvinceIds();
   stats.scanned += scanUnrest(ids, ids.length ? (day * BUDGET.globalUnrestScan) % ids.length : 0, BUDGET.globalUnrestScan);
 
   // 3. Grudges cool: decay ALL stored opinion deltas toward baseline. The map
   //    is sparse (only pairs someone acted on), so this stays trivially cheap.
+  yield;
   const deltas = useDiplomacyStore.getState().deltas;
   const keys = Object.keys(deltas);
   if (keys.length) {
@@ -238,6 +240,7 @@ function dailyPass(day: number) {
     // China and declared war on Cuba in the player's name, 124 moves nobody
     // chose. A dependency the player speaks for is the player's too.
     if (player && effectiveForeignPolicyNation(actor) === player) continue;
+    yield;
     // ...and, on the same think, its covert hand (GDD 19.1, sim/aiCovert):
     // at most one new operation, against someone it is hostile to.
     const op = chooseOperation(actor, day, player);
@@ -250,9 +253,7 @@ function dailyPass(day: number) {
     if (move.action.id === 'sanctions') aimAs(move.actor, move.target, temperOf(move.actor).bold >= AI_STATE.aim.all, AI_STATE.aim.worth);
     stats.moves++;
   }
-  aiSayDay(day);
-
-  stats.lastBatchMs = performance.now() - t0;
+  yield* aiSayDay(day);
 }
 
 /* ---- the job queue: a game-day's phases, spread over the frames between ----
@@ -267,13 +268,14 @@ function dailyPass(day: number) {
  *  made, whatever the budget — a budget only moves WHERE the frame boundaries
  *  fall. `aiTick(h)` with no budget (headless checks, tests) drains
  *  everything and is byte-for-byte the old behaviour. */
-type Job = () => void;
+/** A long job does its first part and hands back the rest, which runs next, before everything else that waits: the order is that of one long job. */
+type Job = () => void | Job[];
 let queue: Job[] = [];
 let queueHead = 0;
 /** Days of work the queue may fall behind before it stops being polite. */
 const MAX_BACKLOG_DAYS = 2;
 let pendingDays = 0;
-export const jobStats = { pumps: 0, jobs: 0, maxPumpMs: 0, forced: 0 };
+export const jobStats = { pumps: 0, jobs: 0, maxPumpMs: 0, forced: 0, /** For measuring: told of every job and what it took. */ watch: null as ((job: Job, ms: number) => void) | null };
 
 /** Run queued jobs until `budgetMs` of wall time is spent (always at least
  *  one). Returns the number of jobs still waiting. */
@@ -281,7 +283,10 @@ export function pumpAi(budgetMs = Infinity): number {
   const t0 = budgetMs === Infinity ? 0 : performance.now();
   jobStats.pumps++;
   while (queueHead < queue.length) {
-    queue[queueHead++]();    jobStats.jobs++;
+    const job = queue[queueHead++], at = jobStats.watch ? performance.now() : 0, rest = job();
+    if (jobStats.watch) jobStats.watch(job, performance.now() - at);
+    if (rest?.length) queue.splice(queueHead, 0, ...rest);
+    jobStats.jobs++;
     if (budgetMs !== Infinity && performance.now() - t0 >= budgetMs) break;
   }
   if (queueHead >= queue.length) {
@@ -338,7 +343,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     const today = Math.floor(gameHours / 24);
     // Catch up at most 3 days after a long stall — the most RECENT three, so
     // the world resumes on today's rotation rather than an old one.
-    for (let i = Math.min(3, whole) - 1; i >= 0; i--) push(() => dailyPass(today - i));
+    for (let i = Math.min(3, whole) - 1; i >= 0; i--) push(bites(() => dailyPass(today - i)));
     pendingDays++;
     // Who else fights (GDD Ch.05). Runs only for wars in their first three
     // days, so it costs nothing on an ordinary game-day.
@@ -358,7 +363,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => useCovertStore.getState().tickCovert(gameHours));
     // Weapons programmes advance, and the world answers what it learns
     // (GDD Ch.17).
-    push(() => useNuclearStore.getState().tickNuclear(gameHours));
+    push(bites(() => useNuclearStore.getState().nuclearDay(gameHours)));
     // Arms deliveries land, and sellers decide whether to keep sending parts
     // (GDD Ch.09).
     push(() => useArmsStore.getState().tickArms(gameHours));
@@ -378,10 +383,11 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // Buildings finish, are repaired or ruined; a month's worth of what they add up to (P-040).
     // Three jobs, not one: on the first day of a campaign each has a month's work for every country.
     push(() => tickResearch(gameHours));
-    push(() => { tickWarfare(gameHours); tickShields(gameHours); });
-    push(() => {
-      if (tickBuildings(gameHours)) useEconomyStore.getState().recompute();
-    });
+    push(() => tickWarfare(gameHours));
+    push(bites(() => shieldsDay(gameHours)));
+    push(bites(function* () {
+      if (yield* buildingsDay(gameHours)) useEconomyStore.getState().recompute();
+    }));
     // The campaign's history, once a month (feeds the statistics page only).
     push(onMonthDay(today, 15, () => useStatsStore.getState().tick(gameHours)));
     // The player's wars, fought on the map (WAR_MODEL slice 3).
@@ -394,12 +400,12 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { recoverBreakaways(gameHours); });
     push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
-    push(() => statecraftDay(gameHours)); // pacts, ultimatums, calls, talks others host, coalitions (S7): once a turn
+    push(bites(() => statecraftSteps(gameHours))); // pacts, ultimatums, calls, talks others host, coalitions (S7): once a turn
     push(() => useWarLedger.getState().sync(gameHours)); // the war ledger opens and closes its records off the diplomacy store's wars (S1)
     // the war's day in the spec's order (section 0): the air first, then the sea, then the land battles under the sky they won
-    push(() => airWarDay(gameHours));
-    push(() => navalWarDay(gameHours));
-    push(() => landWarDay(gameHours));
+    push(bites(() => airWarSteps(gameHours)));
+    push(bites(() => navalWarSteps(gameHours)));
+    push(bites(() => landWarSteps(gameHours)));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
@@ -409,7 +415,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => aimsWeek(gameHours)); // what this start set out to do (store/aims)
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(() => pollVotes(gameHours));
-    push(() => provincesDay(gameHours)); // where each country grows (store/provinceLife)
+    push(bites(() => provincesSteps(gameHours))); // where each country grows (store/provinceLife)
     push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => { const me = playerActor(); chartCoasts(me && !ACTING_POWERS.includes(me) ? [me, ...ACTING_POWERS] : ACTING_POWERS, 2); });
@@ -417,8 +423,8 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
-    push(() => tickStockpiles(gameHours));
-    push(onMonthDay(today, PASS_DAY, () => useRegimeStore.getState().tickRegimes(gameHours)));
+    push(bites(() => stockpilesDay(gameHours)));
+    if (today % 30 === PASS_DAY) push(bites(() => useRegimeStore.getState().regimesDay(gameHours)));
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.
     push(() => useRegimeStore.getState().watchPlots(gameHours));

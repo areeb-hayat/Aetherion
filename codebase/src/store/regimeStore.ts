@@ -18,6 +18,7 @@
  *  before, and a replayed campaign changes the same governments on the same
  *  days.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { coupDue, coupHook } from '@/store/moveState';
 import { PRESTIGE, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
@@ -178,6 +179,8 @@ interface RegimeState {
   purge: () => { ok: boolean; reason?: string };
 
   tickRegimes: (gameHours: number) => void;
+  /** The same in small bites, for the scheduler. */
+  regimesDay: (gameHours: number) => Bits;
   /** Re-feed sim/economy and sim/regime after a hydrate or a change. */
   syncOverrides: () => void;
   /** Publish every government's legitimacy for the systems that cannot ask for
@@ -420,7 +423,8 @@ export const useRegimeStore = create<RegimeState>()(
 
       /* -- the monthly pass --------------------------------------------- */
 
-      tickRegimes: (gameHours) => {
+      tickRegimes: (gameHours) => whole(get().regimesDay(gameHours)),
+      regimesDay: function* (gameHours) {
         const s = get();
         const due = s.lastPass < 0 ? REGIME.everyDays * 24 : s.lastPass + REGIME.everyDays * 24;
         if (gameHours < due) return;
@@ -503,6 +507,7 @@ export const useRegimeStore = create<RegimeState>()(
         const known = new Map<string, RegimeFacts>();
         for (const id of candidates) {
           if (!world.nations.has(id)) continue;
+          yield;
           const facts = get().factsFor(id, gameHours);
           known.set(id, facts);
 
@@ -593,6 +598,7 @@ export const useRegimeStore = create<RegimeState>()(
         // when an election is not safe, and tightens when the barracks stir.
         for (const [id, facts] of known) {
           if (id === player || id === actor) continue;
+          yield;
           const pops = popsFor(id, gameHours);
           const family = familyOf(facts.government);
           const dueAt = holdsElections(facts.government) ? inPowerSince(id, regimes) + termYears(facts.government) * YEAR_HOURS : null;
@@ -627,6 +633,7 @@ export const useRegimeStore = create<RegimeState>()(
           rev: st.rev + changes.length + 1,
         }));
         for (const id of bought) coupHook.done(id);
+        yield;
         get().syncOverrides();
         get().publishLegitimacy(gameHours, known);
         useEmblemStore.getState().tick(gameHours);

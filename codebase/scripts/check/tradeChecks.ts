@@ -6,7 +6,7 @@ import { VERBS } from '@/config/diplomacyDictionary';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { MANUFACTURES } from '@/config/trade';
 import { lanesOf, type Sea } from '@/sim/lanes';
-import { neighbours, seaCells, seaNeighbours } from '@/sim/graph';
+import { landmass, neighbours, seaCells, seaNeighbours } from '@/sim/graph';
 import { publishBlockade } from '@/sim/damageChannel';
 import { distanceKm } from '@/sim/movement';
 import { portCell } from '@/sim/naval';
@@ -23,7 +23,9 @@ import { useDiplomacyStore, groundOf } from '@/store/diplomacyStore';
 import { useEconomyStore, sanctionWeight } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
-import { useWorldStore } from '@/store/worldStore';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
+import { capitalProvinceOf } from '@/sim/territory';
+import { domainOfType } from '@/sim/units';
 import { routesHeld, useUnitStore, wayNow } from '@/store/unitStore';
 import { useRefugeeStore } from '@/store/refugees';
 import { ALL, GATES, coastOf, usualVoyage, ways } from '@/store/tradeLanes';
@@ -460,12 +462,18 @@ export function tradeChecks({ run, ok, freshCampaign, play }: Kit) {
   });
 
   // An army remembers where no road leads, so it does not search every day of a big war: what it remembers must still be so.
+  /** Can one walk from a to b without leaving the country? */
+  const joined = (a: number, b: number, n: string): boolean => { const own = new Set(provincesOf(n)), seen = new Set([a]), todo = [a]; while (todo.length) { const p = todo.pop()!; if (p === b) return true; for (const q of neighbours(p)) if (own.has(q) && !seen.has(q)) { seen.add(q); todo.push(q); } } return false; };
   run('roads: a way remembered as shut is shut', () => {
     freshCampaign('IND');
     D().aiAct('RUS', 'EST', 'declare_war', 'testing the alliance');
     let held = 0, wrong = 0, days = 0, what = '';
+    // countries in two parts with a neutral between them send a brigade across every few days: what the search finds shut is remembered
+    const parted = ['AZE', 'AGO', 'OMN', 'RUS'].flatMap((n) => { const own = provincesOf(n), cap = capitalProvinceOf(n), away = cap === null ? undefined : own.find((p) => landmass(p) === landmass(cap) && !joined(cap, p, n)); useUnitStore.getState().ensureOrbat(n); return away === undefined ? [] : [{ n, away }]; });
+    ok(parted.length >= 2, `${parted.map((x) => x.n).join(', ')} are countries in two parts`);
     play(1, (d) => {
       if (d % 3 !== 1) return;
+      for (const { n, away } of parted) { const u = useUnitStore.getState().units.find((x) => x.nation === n && domainOfType(x.type) === 'land' && !x.order && !x.posture); if (u) useUnitStore.getState().order(u.id, away); }
       const l = routesHeld(); if (l.length) days++;
       for (const { nation, region } of l.slice(0, 12)) {
         const inside = [...region], from = inside[d % inside.length], edge = inside.flatMap((p) => [...neighbours(p)]).filter((p) => !region.has(p)).slice(0, 4);

@@ -6,6 +6,7 @@
  * LIVE (brief 3, step 1): every nation has a depot. Each turn (one week of the campaign clock) it takes in what its provinces
  * make (sim/stockpiles) and the open market brings, and gives out what it burns. Saved ('aetherion-stockpiles').
  */
+import { whole, type Bits } from '@/sim/bits';
 import { amountGoods, bagGoods } from '@/lib/amount';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -14,7 +15,7 @@ import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNI
 import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
-import { plantBurn, resetPlants, tickPlants } from '@/store/plants';
+import { plantBurn, resetPlants, plantsTurn } from '@/store/plants';
 import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
@@ -38,7 +39,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf, marchFuel, marchOilDue } from '@/store/unitStore';
 import type { Way } from '@/sim/marchFuel';
 import { blockadeShareOf } from '@/store/marketWatch';
-import { marketTurn, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
+import { marketSteps, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useBuildingStore, developmentBurn, siteOutput } from '@/store/buildings';
@@ -267,7 +268,8 @@ export function stockOf(nation: string, id: StockId): number {
 /* ---- the turn ------------------------------------------------------------------------------------------------------ */
 
 /** Make up every turn that has passed since the last: each depot takes what comes in and gives out what is burnt. Run daily; it acts once a turn. */
-export function tickStockpiles(gameHours: number): void {
+export const tickStockpiles = (gameHours: number): void => whole(stockpilesDay(gameHours));
+export function* stockpilesDay(gameHours: number): Bits {
   const now = turnOf(gameHours);
   const st = useStockpiles.getState();
   slowBuilds(gameHours);
@@ -278,18 +280,24 @@ export function tickStockpiles(gameHours: number): void {
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);
   cache = null;
-  const flows = computeFlows(inputs());
+  const given = inputs();
+  yield;
+  const flows = computeFlows(given);
+  yield;
   let stock: Record<string, Depot> = st.stock, unmet: Record<string, Depot> = {};
   // one market turn at a time: each settles contracts, matches buyers to sellers, burns and caps (store/stockTrade)
   for (let t = from; t < now; t++) {
-    ({ stock, unmet } = marketTurn(flows, stock));
+    ({ stock, unmet } = yield* marketSteps(flows, stock));
     useStockpiles.setState((s) => ({ stock, unmet, turn: t + 1, rev: s.rev + 1 }));
   }
   // (what ran short changes what is made and burnt: the views that follow reckon the flows anew)
   cache = null;
   publishUnmet(unmet);
-  tickPlants(now - from);
+  yield;
+  yield* plantsTurn(now - from);
+  yield;
   bite(unmet);
+  yield;
   notices();
 }
 

@@ -48,7 +48,7 @@ export const PLAYER_NATION = 'PAK';
 export const SIM = {
   epoch: { year: 2026, month: 1, day: 1 },
   /** How long a week takes to watch (ms), as long as the world's own work fits in it. */
-  weekMs: 1500,
+  weekMs: 900,
   /** The world's work is cut into pieces of this length (ms), one a frame, so the map goes on moving; and the longer pieces once the player has asked to skip. */
   sliceMs: 7,
   skipSliceMs: 24,

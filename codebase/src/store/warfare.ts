@@ -367,7 +367,7 @@ export function tickWarfare(t: number): void {
     const foe = wars.map((w) => (w.attacker === n ? w.defender : w.defender === n ? w.attacker : null)).find(Boolean);
     if (!foe) continue;
     const world = useWorldStore.getState().provinces;
-    const best = provincesOf(foe).sort((a, b) => (world.get(b)?.data.value ?? 0) - (world.get(a)?.data.value ?? 0) || a - b)[0];
+    const best = [...provincesOf(foe)].sort((a, b) => (world.get(b)?.data.value ?? 0) - (world.get(a)?.data.value ?? 0) || a - b)[0];
     if (best !== undefined) cyberAttack(best, n);
   }
 }

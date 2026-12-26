@@ -402,6 +402,7 @@ import { nationStatsMap, getNationStat } from '@/features/menu/nationStats';
 import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
 import { SIM } from '@/config/gameConfig';
 import { load, bestOf } from './timing';
+import { speedChecks } from './speedChecks';
 import { createLane, runJob } from '@/engine/batchLane';
 import '@/engine/jobs';
 import { MARKET } from '@/config/market';
@@ -650,8 +651,9 @@ function sameDigest(a: string, b: string, what: string) {
   if (a !== b) {
     const [la, lb] = [a.split('\n'), b.split('\n')];
     const i = la.findIndex((l, n) => l !== lb[n]);
-    console.log(`        expected: ${la[i]?.slice(0, 200)}`);
-    console.log(`        actual:   ${lb[i]?.slice(0, 200)}`);
+    let k = 0; while (la[i]?.[k] !== undefined && la[i][k] === lb[i]?.[k]) k++; const from = Math.max(0, k - 80);
+    console.log(`        expected: ${la[i]?.slice(0, 40)} ... ${la[i]?.slice(from, from + 260)}`);
+    console.log(`        actual:   ${lb[i]?.slice(0, 40)} ... ${lb[i]?.slice(from, from + 260)}`);
   }
   ok(a === b, what);
 }
@@ -694,7 +696,7 @@ const FRAME_MS = 1000 / 60;
  *  machine is right now (scripts/check/timing). Never below one frame. */
 const frame = () => FRAME_MS * load();
 
-/** The share of the week's 1.5 seconds (SIM.weekMs) the world's own work may take: the rest is the map's. */
+/** The share of the week (SIM.weekMs, 0.9 s) the world's own work may take: the rest is the map's. */
 const WEEK_SHARE = 1 / 3;
 
 /** `--deep` plays decades instead of years. The default has to be fast enough
@@ -783,7 +785,7 @@ export async function runChecks(): Promise<boolean> {
     // held to a looser bound rather than hidden inside a percentile.
     ok(worstMs < 10 * bound, `worst running game-day ${worstMs.toFixed(1)}ms`);
     ok(firstDayMs < 300 * bound / FRAME_MS, `campaign start ${firstDayMs.toFixed(0)}ms`);
-    // The week the player watches lasts SIM.weekMs as long as its work fits in it (slice 1 of docs/SPEC_SHIP.md: 1.5 s instead of 4.8, so the bound is a share of the week).
+    // The week the player watches lasts SIM.weekMs as long as its work fits in it (0.9 s since docs/SPEC_REALISM.md 17, 1.5 before, so the bound is a share of the week).
     const week = meanMs * 7, room = SIM.weekMs * WEEK_SHARE * bound / FRAME_MS;
     ok(week < room, `the world's work for a week takes ${week.toFixed(0)}ms of the ${SIM.weekMs} it is given (at most ${room.toFixed(0)})`);
     ok(ACTING_POWERS.length > 50, `${ACTING_POWERS.length} powers conduct their own foreign policy`);
@@ -4777,7 +4779,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!isKnockedOutFn(site, 'POWER'), 'and then it is back');
 
     /* -- our own grid, struck: the factories halt -------------------------------------- */
-    const mine = provincesOf('IND').sort((a, b) => world.provinces.get(b)!.data.population - world.provinces.get(a)!.data.population)[0];
+    const mine = [...provincesOf('IND')].sort((a, b) => world.provinces.get(b)!.data.population - world.provinces.get(a)!.data.population)[0];
     const ind0 = useEconomyStore.getState().levels(mine).industry;
     useUnitStore.setState({ infra: { [`${mine}:POWER`]: { health: 0.4, until: useSimStore.getState().gameHours + 60 * 24 } } });
     publishInfraFn(useUnitStore.getState().infra);
@@ -7136,6 +7138,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   holdChecks({ run, ok, freshCampaign, play: playCampaign });
   realismChecks({ run, ok, freshCampaign, play: playCampaign });
   alliesChecks({ run, ok, freshCampaign, play: playCampaign });
+  speedChecks({ run, ok, freshCampaign });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {

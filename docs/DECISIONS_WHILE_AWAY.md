@@ -590,3 +590,6 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **An ally does one thing at a time for us.** More would make him a tool, not a country.
 - **An army changes size without units on the map** for countries far from us: they buy and sell in the books until they matter to us, then the units stand there. To change: `config/aiPlans.ts`.
 - **What happens in a place moves that province, not the country's total** (as all of a province's growth does), and its people's anger. About four a year to us. To change: `config/placeEvents.ts`.
+- **A place is worked out anew each session, not stored on the disk.** Only the sizes of the models are stored with the game. Making a view takes less than a second in small bites while the paper map stands in for it, and a store of every town would be large and wrong after each change. To change: keep `laid` places in the save.
+- **The other countries think inside the turn, not during ours.** Their whole week is about 0.4 seconds of work, spread between pictures. Thinking early would mean deciding before they see what we did.
+- **A turn takes 0.9 seconds to watch.** To change: `SIM.weekMs` in `config/gameConfig.ts`.

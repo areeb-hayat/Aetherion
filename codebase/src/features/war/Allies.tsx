@@ -36,7 +36,7 @@ export function AlliesAtWar({ pk, us }: { pk: string; us: string }) {
           {r.says && <p className="text-th-label text-th-war">{r.says}</p>}
         </div>
       ))}
-      <p className="mt-1 text-th-label text-th-muted">Pick a place on the map to ask one of them to attack, hold or cover it. Ground taken goes to the country whose war it is.</p>
+      <p className="mt-1 text-th-label text-th-muted">Pick a place on the map to ask for an attack or cover there. Ground taken goes to the country whose war it is.</p>
       {mine && <label className="mt-1 flex items-center gap-2 text-th-row"><input type="checkbox" checked={!keep} onChange={(e) => keepAll(pk, !e.target.checked)} />Share {Math.round(ALLIES.share * 100)}% of the war money with them</label>}
       {guests.map((l) => <p key={l.guest + l.kind} className="mt-1 flex items-center gap-2 text-th-row"><FlagOf id={l.guest} /><span className="min-w-0 flex-1">{nation(l.guest)?.name} uses our {l.kind === 'AIR_BASE' ? 'air bases' : 'ports'}</span><Button onClick={() => endLeave(us, l.guest, l.kind, '')}>Ask it to leave</Button></p>)}
     </div>

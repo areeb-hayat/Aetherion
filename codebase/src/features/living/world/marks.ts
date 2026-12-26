@@ -8,8 +8,7 @@ import { RADIUS } from './earth';
 /** `at`: on the flat map; `r`: the ground it takes, `size`: how large it is drawn. */
 export interface Mark { piece: LandmarkPiece; zone: number; at: readonly [number, number]; r: number; size: number }
 /** Half the width a landmark needs, at full size. */
-const feet = new Map<string, number>();
-export function footOf(piece: LandmarkPiece): number { let r = feet.get(piece); if (r === undefined) { const b = PIECES[piece].geometry(1).boundingBox!; feet.set(piece, (r = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * PIECES[piece].scale)); } return r; }
+export const footOf = (piece: LandmarkPiece): number => PIECES[piece].foot();
 /** Ground smaller than this across is not furnished at all (world/yard): nothing can stand on it. */
 export const TINY = 0.95;
 /** It is never drawn smaller than this, however small the ground. */

@@ -85,7 +85,7 @@ export const wordsOf = (x: Happening): string => ({
   flood: `The water rose in the night. Towns in ${name(x.pid)} are under it, and one part in twenty of what the province makes is gone.`,
   strike: `The dockers of ${name(x.pid)} have put down their tools for better pay. Every turn it lasts, the province makes less.`,
   find: `Engineers drilling in ${name(x.pid)} have found ${(resourceById.get(x.res ?? '')?.name ?? 'something').toLowerCase()}. Nothing comes of it until works stand on that zone.`,
-  fair: `Traders and visitors from everywhere fill ${name(x.pid)} for a month.`,
+  fair: `Traders and visitors from everywhere fill ${name(x.pid)} for ${PLACE.turns.fair} turns.`,
 })[x.kind];
 /** What it costs to settle it. */
 export const costOf = (x: Happening): number => (x.kind === 'find' ? 0 : billOf(x.pid, PLACE[x.kind].cost));

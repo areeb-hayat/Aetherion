@@ -3,6 +3,7 @@
  * Screens reach all of it through `store/stockpiles`, which re-exports the views below. The arithmetic is sim/stockMarket.
  * Stock itself stays in `useStockpiles`; what arrived by trade is remembered here as `imported` and can never be sold on.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { amountOf } from '@/lib/amount';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -448,7 +449,10 @@ function watch(): void {
 /* ---- the turn ------------------------------------------------------------------------------------------------------- */
 
 /** One turn (spec section 3): close, deliver contracts, match the market, burn and cap; then set up the next. Returns the new depots. */
-export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Partial<Record<StockId, number>>>): { stock: Record<string, Partial<Record<StockId, number>>>; unmet: Record<string, Partial<Record<StockId, number>>> } {
+type Depots = Record<string, Partial<Record<StockId, number>>>;
+export const marketTurn = (flows: Map<string, Flow>, stock: Depots): { stock: Depots; unmet: Depots } => whole(marketSteps(flows, stock));
+/** The market's turn in small bites: one good after another. */
+export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ stock: Depots; unmet: Depots }> {
   ready();
   const me = playerActor();
   const byHand = useMarket.getState().report.bought.filter((b) => b.byHand).map(({ byHand: _, ...b }) => b);
@@ -517,9 +521,10 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
   /* the open market, at the prices fixed at the end of the last turn */
   const prices = useMarket.getState().price!;
   const aiStep = useMarket.getState().aiStep;
-  STOCK_IDS.forEach((id, k) => {
+  for (const [k, id] of STOCK_IDS.entries()) {
     const price = prices[k];
-    if (price === null) return;
+    if (price === null) continue;
+    yield;
     const sellers: Seller[] = [], buyers: Buyer[] = [];
     for (const s of world.values()) {
       const units = Math.min(listed(me, s, k), Math.max(0, free(s, k)));
@@ -545,7 +550,8 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
         report.bought.push({ from: f.seller, res: id, units: f.units, money });
       }
     }
-  });
+  }
+  yield;
 
   /* the books of the others: what they sold, less what they bought past their normal imports */
   {
@@ -597,6 +603,7 @@ export function marketTurn(flows: Map<string, Flow>, stock: Record<string, Parti
     if (c.turnsLeft <= 0) st.report.ended.push({ partner: c.partner, why: 'The term is over' });
   }
   useMarket.setState({ imported, arrived, left, contracts: contracts.filter((c) => c.turnsLeft > 0) });
+  yield;
   const after = sides(flows, { ...stock, ...next });
   setPrices(after);
   callBids(after);

@@ -13,6 +13,7 @@
  *    4  BLOCKADE: what every port loses to the ships on station (store/blockades)
  *    5  the enemy's idle warships sortie against ours in its waters
  */
+import { whole, type Bits } from '@/sim/bits';
 import { landsNow } from '@/store/moveState';
 import { seaHazardsDay } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
@@ -85,7 +86,9 @@ function homePort(nation: string, from: number): number | null {
   return yards.map((i) => i.province).sort((a, b) => distanceKm(from, a) - distanceKm(from, b) || a - b)[0];
 }
 
-export function navalWarDay(gameHours: number) {
+/** A day of the war at sea. The countries think one after another, each in a bite of its own: nothing is held in hand between two of them. */
+export function navalWarDay(gameHours: number): void { whole(navalWarSteps(gameHours)); }
+export function* navalWarSteps(gameHours: number): Bits {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
@@ -280,13 +283,15 @@ export function navalWarDay(gameHours: number) {
   }
 
   /* -- 4. blockade --------------------------------------------------------------- */
+  yield;
   blockadeDay(gameHours);
+  yield;
 
   /* -- 5. the enemy sorties ---------------------------------------------------------- */
   for (const w of wars) {
     for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
       const foes = new Set(theirs);
-      for (const s of mine) if (s !== me) enemySorties(s, foes, gameHours);
+      for (const s of mine) if (s !== me) { enemySorties(s, foes, gameHours); yield; }
     }
   }
 
@@ -294,11 +299,11 @@ export function navalWarDay(gameHours: number) {
   if (day % NAVAL_AI.everyDays === 3) {
     for (const w of wars) {
       for (const [side, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
-        if (side !== me) navalCommander(side, foe);
+        if (side !== me) { navalCommander(side, foe); yield; }
       }
       // Allies from across the water ship their armies in.
       for (const [allies, foe] of [[w.attackers, w.defender], [w.defenders, w.attacker]] as const) {
-        for (const s of allies) if (s !== me && s !== w.attacker && s !== w.defender) sealift(s, foe);
+        for (const s of allies) if (s !== me && s !== w.attacker && s !== w.defender) { sealift(s, foe); yield; }
       }
     }
   }

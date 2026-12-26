@@ -24,7 +24,7 @@ export class Part { private stamp = -1; readonly data = new Map<string, Float32A
     }
   }
 }
-interface Kind { id: PieceId; far: number; r: number; mesh: THREE.Mesh[]; data: Float32Array; buf: THREE.InstancedInterleavedBuffer; n: number }
+interface Kind { id: PieceId; far: number; r: number; mesh: THREE.Mesh[]; /** Its models are made and on the card. */ made: boolean; data: Float32Array; buf: THREE.InstancedInterleavedBuffer; n: number }
 /** Another anchor when the middle of the picture is so far from the old one (ground units). */
 const AWAY = 700;
 export class Stock {
@@ -32,18 +32,25 @@ export class Stock {
   constructor(private crowd: Crowd) { this.group.matrixAutoUpdate = false; }
   private room(k: Kind, n: number) {
     const size = Math.max(16, Math.ceil(n * 1.4)); k.data = new Float32Array(size * FLOATS); k.buf = new THREE.InstancedInterleavedBuffer(k.data, FLOATS); k.buf.setUsage(THREE.DynamicDrawUsage);
+    if (k.made) this.dress(k);
+  }
+  /** Makes the model of a kind, one level of detail at a time while there is time. True when all of it is there. */
+  private model(k: Kind, time: () => boolean): boolean { const p = PIECES[k.id]; for (let l = 0; l < p.lods; l++) { if (p.has(l)) continue; if (!time()) return false; p.geometry(l); } k.made = true; this.dress(k); return true; }
+  /** The model itself, at every level of detail, over the numbers of where it stands. */
+  private dress(k: Kind) {
     k.mesh.forEach((m, lod) => { const src = PIECES[k.id].geometry(lod), g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const a in src.attributes) g.setAttribute(a, src.attributes[a]); for (let i = 0; i < 4; i++) g.setAttribute(`i${i}`, new THREE.InterleavedBufferAttribute(k.buf, 4, i * 4)); m.geometry.dispose(); m.geometry = g; });
   }
-  private kind(key: string, l: Lot): Kind { let k = this.kinds.get(key); if (!k) { const make = () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), this.crowd.material); m.frustumCulled = false; m.userData.shadow = this.crowd.shadow; m.visible = false; this.group.add(m); return m; }; this.kinds.set(key, (k = { id: l.id, far: l.far, r: sizeOf(l.id), mesh: Array.from({ length: PIECES[l.id].lods }, make), data: new Float32Array(0), buf: null!, n: 0 })); } return k; }
-  /** Before a picture: which pieces are in view, from where, and how much ground one dot of the screen covers. */
-  show(parts: Part[], F: Frame, far: number, dot1: number) {
+  private kind(key: string, l: Lot): Kind { let k = this.kinds.get(key); if (!k) { const make = () => { const m = new THREE.Mesh(new THREE.BufferGeometry(), this.crowd.material); m.frustumCulled = false; m.userData.shadow = this.crowd.shadow; m.visible = false; this.group.add(m); return m; }; this.kinds.set(key, (k = { id: l.id, far: l.far, r: sizeOf(l.id), mesh: Array.from({ length: PIECES[l.id].lods }, make), made: false, data: new Float32Array(0), buf: null!, n: 0 })); } return k; }
+  /** Models still to be made for what is in view. */ behind = 0;
+  /** Before a picture: which pieces are in view, from where, how much ground one dot of the screen covers, and whether a picture may wait for one more model. */
+  show(parts: Part[], F: Frame, far: number, dot1: number, time: () => boolean) {
     if (!this.anchor || dot(this.anchor.u, F.u) < Math.cos(AWAY / RADIUS)) { this.anchor = F; this.stamp++; }
     if (this.wasStamp !== this.stamp || parts.length !== this.was.length || parts.some((p, i) => p !== this.was[i])) {
       this.was = parts; this.wasStamp = this.stamp; const sum = new Map<string, number>(); this.count = 0; for (const p of parts) { p.ready(this.anchor, this.stamp); for (const [key, l] of p.lots) { sum.set(key, (sum.get(key) ?? 0) + l.puts.length); this.kind(key, l); } }
       for (const [key, k] of this.kinds) { const n = (k.n = sum.get(key) ?? 0); if (!n) continue; this.count += n; if (n * FLOATS > k.data.length) this.room(k, n); let o = 0; for (const p of parts) { const d = p.data.get(key); if (d) { k.data.set(d, o); o += d.length; } } k.buf.clearUpdateRanges(); k.buf.addUpdateRange(0, o); k.buf.needsUpdate = true; }
     }
     layOn(F, this.anchor, this.group.matrix); this.group.matrixWorldNeedsUpdate = true;
-    for (const k of this.kinds.values()) { const on = k.n > 0 && far < k.far && k.r * 2 > dot1 * 2.2, far1 = this.crowd.near * (k.r / 1.4 + 0.3), lod = Math.min(k.mesh.length - 1, far > far1 * 2 ? 2 : far > far1 ? 1 : 0); k.mesh.forEach((m, i) => { m.visible = on && i === lod; (m.geometry as THREE.InstancedBufferGeometry).instanceCount = k.n; }); }
+    this.behind = 0; for (const k of this.kinds.values()) { let on = k.n > 0 && far < k.far && k.r * 2 > dot1 * 2.2; if (on && !k.made) { on = this.model(k, time); if (!on) this.behind++; } const far1 = this.crowd.near * (k.r / 1.4 + 0.3), lod = Math.min(k.mesh.length - 1, far > far1 * 2 ? 2 : far > far1 ? 1 : 0); k.mesh.forEach((m, i) => { m.visible = on && i === lod; (m.geometry as THREE.InstancedBufferGeometry).instanceCount = k.n; }); }
   }
   dispose() { for (const k of this.kinds.values()) for (const m of k.mesh) { m.geometry.dispose(); this.group.remove(m); } this.kinds.clear(); }
 }

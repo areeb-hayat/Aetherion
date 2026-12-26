@@ -16,6 +16,7 @@
  *  Starting nations still field some old battery units (SAM_SHORT / SAM_LONG): they keep working until they are lost or replaced
  *  (docs/DECISIONS_WHILE_AWAY.md). The air war reads both.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { SAM_RANGE_KM, SHIELD } from '@/config/air';
 import { rangeFactor } from '@/config/models';
 import { levelOf } from '@/config/levels';
@@ -33,7 +34,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf } from '@/store/unitStore';
-import { getProvince, useWorldStore } from '@/store/worldStore';
+import { getProvince, provincesOf, useWorldStore } from '@/store/worldStore';
 
 const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
@@ -195,17 +196,17 @@ export function hitShield(id: string, loss: number, t: number = now()): boolean 
 /** Daily: sites mend, and the records of sites that are gone are dropped. Once a month a computer-controlled nation starts one. */
 let lastDay = -1;
 let lastMonth = -1;
-export function tickShields(t: number): void {
+export const tickShields = (t: number): void => whole(shieldsDay(t));
+export function* shieldsDay(t: number): Bits {
   const day = Math.floor(t / DAY);
   if (day === lastDay) return;
   if (day < lastDay) lastMonth = -1; // a new campaign starts its own months
   lastDay = day;
   const s = useBuildingStore.getState();
-  const alive = new Set(Object.values(s.sites).flat().map((x) => x.id));
   let next: Record<string, { hp: number; hitAt: number }> | null = null;
   for (const [id, r] of Object.entries(s.shieldHp)) {
     const pid = Number(id.split(':')[0]);
-    const site = alive.has(id) ? Object.values(s.sites).flat().find((x) => x.id === id) : undefined;
+    const site = s.sites[pid]?.find((x) => x.id === id);
     if (!site) { (next ??= { ...s.shieldHp }); delete next[id]; continue; }
     // mends a turn after the last hit, in ground it holds
     if (t - r.hitAt < 7 * DAY || controllerOf(pid) !== site.nation) continue;
@@ -217,7 +218,7 @@ export function tickShields(t: number): void {
   }
   if (next) useBuildingStore.setState({ shieldHp: next });
   const month = Math.floor(day / 30);
-  if (month !== lastMonth) { lastMonth = month; aiShields(); aiBunkers(); }
+  if (month !== lastMonth) { lastMonth = month; yield; yield* aiShields(); yield; aiBunkers(); }
 }
 /** A new campaign starts its own days. */
 export function resetShields(): void { lastDay = -1; lastMonth = -1; coverCache.clear(); }
@@ -228,7 +229,7 @@ export function resetShields(): void { lastDay = -1; lastMonth = -1; coverCache.
 export const aiWants = (gdp: number): number => Math.min(SHIELD.aiMaxSites, 1 + Math.floor((gdp / 1e12) * SHIELD.aiSitesPerTrillion));
 
 /** Once a month: raise one it has, start one it lacks. The rich raise every other one to the long-range level. */
-function aiShields(): void {
+function* aiShields(): Bits {
   const player = playerActor();
   const world = useWorldStore.getState();
   const mine = new Map<string, { id: string; level: number }[]>();
@@ -238,11 +239,12 @@ function aiShields(): void {
     if (n === player || !isSovereign(n)) continue;
     const gdp = nationLedger(n)?.gdp ?? 0;
     if (gdp < BUILD_RULES_OF.aiMinGdp) continue;
+    yield;
     const have = mine.get(n) ?? [];
     have.some((x, i) => x.level < (gdp >= SHIELD.largeGdp && i % 2 === 0 ? 3 : 2) && upgrade(x.id, n).ok);
     if (have.length >= aiWants(gdp)) continue;
     // its most populous district that holds none yet
-    const held = [...world.provinces.values()].filter((p) => p.nationId === n && !p.isSea && controllerOf(p.id) === n && !stands.has(p.id)).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
+    const held = provincesOf(n).map((pid) => world.provinces.get(pid)!).filter((p) => !p.isSea && controllerOf(p.id) === n && !stands.has(p.id)).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
     for (const p of held.slice(0, 6)) if (build(SHIELD.guns.code, p.id, n).ok) break;
   }
 }

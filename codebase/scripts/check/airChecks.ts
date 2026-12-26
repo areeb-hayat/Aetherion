@@ -195,7 +195,7 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     ok(bats.length > 0, `India has ${bats.length} cruise missile batteries to fire`);
     const tgt = provincesOf('PAK').filter((p) => bats.every((b) => distanceKm(b.location, p) < 900)).sort((a, b) => a - b)[0];
     const at = tgt ?? provincesOf('PAK')[0];
-    if (tgt === undefined) for (const b of bats) put(b.id, { location: provincesOf('IND').sort((x, y) => distanceKm(x, at) - distanceKm(y, at))[0] });
+    if (tgt === undefined) for (const b of bats) put(b.id, { location: [...provincesOf('IND')].sort((x, y) => distanceKm(x, at) - distanceKm(y, at))[0] });
     // start of a turn, so every day below is one turn's
     while ((Math.floor(hours() / 24) + 1) % 7 !== 0) useSimStore.setState({ gameHours: hours() + 24 });
     const start = hours();

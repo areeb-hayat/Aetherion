@@ -119,7 +119,8 @@ export const getNation = (id: string) => useWorldStore.getState().nations.get(id
 let index: Map<string, number[]> | null = null;
 let indexKey = '';
 
-export function provincesOf(nationId: string): number[] {
+const NOBODY: readonly number[] = Object.freeze([]);
+export function provincesOf(nationId: string): readonly number[] {
   const { provinces, provinceCount, sovereigntyRev } = useWorldStore.getState();
   const key = `${provinceCount}:${sovereigntyRev}`;
   if (!index || indexKey !== key) {
@@ -130,7 +131,9 @@ export function provincesOf(nationId: string): number[] {
       if (list) list.push(p.id);
       else index!.set(p.nationId, [p.id]);
     });
+    // everybody is handed the same lists: one who sorted them in place would change who comes first for all the others
+    index.forEach((l) => Object.freeze(l));
     indexKey = key;
   }
-  return index.get(nationId) ?? [];
+  return index.get(nationId) ?? NOBODY;
 }

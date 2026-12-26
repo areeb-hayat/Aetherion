@@ -233,7 +233,7 @@ export const TEMPLATES: Tpl[] = [
   { id: 'dock-strike', slot: 'interior', title: () => 'A port stands still', body: () => '', when: () => null, default: 'leave', ai: () => 'pay',
     options: [
       { id: 'pay', label: 'Pay what they ask', says: 'The cranes move again tomorrow.', fx: (_n, c) => ({ treasury: placeHook.cost(c.place), place: c.place }) },
-      { id: 'leave', label: 'Wait them out', says: 'It costs nothing now. The province makes less every turn, for two months at most, and stays bitter.', fx: () => ({}) } ] },
+      { id: 'leave', label: 'Wait them out', says: 'It costs nothing now. The province makes less every turn, for eight turns at most, and stays bitter.', fx: () => ({}) } ] },
   { id: 'city-fair', slot: 'interior', title: () => 'A great fair', body: () => '', when: () => null, default: 'leave', ai: () => 'great',
     options: [
       { id: 'great', label: 'Make it a great one', says: 'New halls, guests from every country: it leaves the city richer for years, and our name with it.', fx: (_n, c) => ({ treasury: placeHook.cost(c.place), place: c.place, fame: 1 }) },

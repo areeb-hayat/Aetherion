@@ -2,6 +2,7 @@
  * Plants (A2, docs/SPEC_ARMS.md 4): a development that makes one design at a time, once a turn. Every line takes the design's money and goods for each one it makes; short of anything, it makes that much less and says so. Turning a
  * plant over to another design takes turns and money, and so does another line. It rests when we hold as many as it was told to keep. The AI's plants run by the same rules. Persisted ('aetherion-plants').
  */
+import { whole, type Bits } from '@/sim/bits';
 import { atHome } from '@/sim/homeChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -219,9 +220,13 @@ export function nextPlantMoney(nation: string): number {
 }
 
 /** One turn's work of every plant (store/stockpiles, once the turn's goods have been shared out). */
-export function tickPlants(count = 1): void {
+export const tickPlants = (count = 1): void => whole(plantsTurn(count));
+/** The factories' turn in small bites. */
+export function* plantsTurn(count = 1): Bits {
   const me = playerActor(), t = now();
+  let seen = 0;
   for (const s of plantsOf()) {
+    if (++seen % 40 === 0) yield;
     let l = lineOf(s.id);
     if (!usePlants.getState().lines[s.id]) save(s.id, l); // from here on it is what its owner makes of it, whatever is learnt later
     if (l.growUntil !== undefined && t >= l.growUntil) { l = { ...l, level: l.level + 1, growUntil: undefined }; save(s.id, l); if (s.nation === me) tell('INFO', s.code === PLANTS.ARMS.code && l.level === 1 ? `The ammunition factory in ${at(s)} is a weapons factory now` : `The factory in ${at(s)} has a new line`, l.level === 1 ? `It makes ${DESIGNS[l.design].name.toLowerCase()} beside its ammunition.` : `It works on ${l.level} lines now.`); }

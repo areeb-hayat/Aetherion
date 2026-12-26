@@ -16,7 +16,7 @@ import { STEP } from '../look';
 import { PIECES, type PieceId } from '../pieces';
 import { LOOP } from '../site';
 import { Stage } from '../stage';
-import { Earth, fall, frameAt, layOn, place, RADIUS, type Frame, type Head, type Plot } from './earth';
+import { dot, Earth, fall, frameAt, layOn, place, RADIUS, type Frame, type Head, type Plot } from './earth';
 import { makeGround, type Owners } from './ground';
 import { Sea } from './sea';
 import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
@@ -34,7 +34,7 @@ export interface Eye { lng: number; lat: number; /** Globe radii above the groun
 /** `far` of the approved table (how far a lens of 30 degrees would stand) for a height over the globe. */
 export const farOf = (alt: number) => (alt * RADIUS * Math.tan((38 * Math.PI) / 360)) / Math.tan(Math.PI / 12);
 /** Pieces kept, the most time a picture may spend on making new ones (ms). From how near plants are grown, things move, and lamps shine. */
-const KEEP = 110, SLICE = { still: 9, moving: 4 }, GROW = 330, MOVE = 190, SHINE = 260, SMOKE = 420;
+const KEEP = 140, AHEAD = 170, SLICE = { still: 9, moving: 4 }, GROW = 330, MOVE = 190, SHINE = 260, SMOKE = 420;
 
 interface Piece {
   head: Head; group: THREE.Group; plots: Plot[]; coast: THREE.Mesh | null; used: number; free: (() => void)[]; /** What stood there when it was made. */ word: string; rev: number; /** Where its roads run. */ road: (x: number, z: number) => boolean;
@@ -92,20 +92,35 @@ export class World {
   }
   private lay(p: Piece) { const m = p.group.matrix; layOn(this.frame, p.head.frame, m); p.group.matrixWorldNeedsUpdate = true; if (p.coast) { p.coast.matrix.copy(m); p.coast.matrixWorldNeedsUpdate = true; } p.fx?.follow(m); }
   private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
-  /** Before a picture. Says how much of what we would see is ready, 0 to 1. */
   private readonly heights = new Map<number, number>();
   /** How high a zone lies, in globe radii. */
   height(zone?: number): number { if (zone === undefined) return 0; let h = this.heights.get(zone); if (h === undefined) { h = 0; const z = zoneById(zone); if (z) for (const { p } of this.earth.near(this.earth.up(z.c), 150)) { const on = this.earth.plots(p).find((q) => q.id === zone); if (on) { h = on.y / RADIUS; break; } } this.heights.set(zone, h); } return h; }
-  look(eye: Eye, dt: number, moving: boolean): number {
+  /**
+   * Before a picture. Says how much of what we would see is ready, 0 to 1. `goal`: where the camera is going, if that is somewhere else. Its ground is made
+   * first, or ground we only fly over would keep it waiting; the paper map is on the screen till then (map/core/GlobeScene).
+   */
+  look(eye: Eye, dt: number, moving: boolean, goal?: { lng: number; lat: number }): number {
     this.tick++; const still = calm(); this.t = still ? 17 : this.t + dt; this.stage.shared.uMotion.value = still ? 0 : 1; this.step = still ? 0 : dt; this.near = eye.alt < NEAR && useLayers.getState().units; const s = this.stage, far = farOf(eye.alt), f = (this.frame = frameAt(eye.lng, eye.lat)); s.aim({ x: 0, z: 0, y: 0, far, tilt: eye.tilt, fov: (Math.atan(eye.lens) * 360) / Math.PI }, this.t);
     const half = far * Math.tan(Math.PI / 12), wide = Math.hypot(half * (s.w / s.h), half / Math.sin(eye.tilt)) + 14, near = this.earth.near(f.u, wide + 110), from = performance.now(), slice = moving ? SLICE.moving : SLICE.still, time = () => performance.now() - from < slice; let need = 0, have = 0, swapped = false; const now: Piece[] = [], clear: Piece[] = [];
+    if (goal) { const g = frameAt(goal.lng, goal.lat); if (Math.acos(Math.min(1, dot(g.u, f.u))) * RADIUS > wide * 0.5) for (const { p: head } of this.earth.near(g.u, wide + 60)) { if (!time()) break; const had = this.pieces.get(head.id); if (had) had.used = this.tick; else { const p = this.make(head); this.pieces.set(head.id, p); this.see(p, false); } } }
     for (const { p: head, d } of near) { let p = this.pieces.get(head.id); const seen = d < wide + 60; if (!p && time()) this.pieces.set(head.id, (p = this.make(head))); else if (p && p.rev !== this.rev && time() && !swapped) { const n = this.fresh(p); swapped = n !== p; p = n; } if (seen) { need++; if (p) have++; } if (p) { p.used = this.tick; now.push(p); if (seen) clear.push(p); this.lay(p); } }
     this.rigs(); for (const p of this.afloat) { this.lay(p); const m = p.group.matrix.elements; if (Math.hypot(m[12], m[14]) < wide + 20) { now.push(p); clear.push(p); } }
     for (const p of this.shown) this.see(p, false); for (const p of now) this.see(p, true, far < SMOKE); this.shown = now;
     this.behind = need - have + now.filter((p) => p.rev !== this.rev && p.head.id >= 0).length; if (far < GROW) for (const p of clear) while (p.next < p.plots.length && time()) { this.grow(p); if (p.next < p.plots.length) this.behind++; }
     if (this.pieces.size > KEEP) for (const p of [...this.pieces.values()].sort((a, b) => a.used - b.used).slice(0, this.pieces.size - KEEP)) if (p.used < this.tick) this.drop(p);
     const net = useLayers.getState().links ? this.ways.look(f, wide, time) : this.ways.hide(); this.using = null; if (!net.ready) this.behind++; this.reach = wide;
-    this.stock.show([...net.parts, ...clear.map((p) => p.built), ...(far < GROW ? clear.flatMap((p) => (p.grown ? [p.grown] : [])) : [])], f, far, s.pixel); this.sea.aim(f, Math.min(900, wide * 1.15)); return need ? have / need : 1;
+    this.stock.show([...net.parts, ...clear.map((p) => p.built), ...(far < GROW ? clear.flatMap((p) => (p.grown ? [p.grown] : [])) : [])], f, far, s.pixel, time); if (this.stock.behind) this.behind += this.stock.behind; this.sea.aim(f, Math.min(900, wide * 1.15)); return (need ? have / need : 1) * (this.stock.behind ? 0.98 : 1);
+  }
+  /**
+   * Ground made while nothing else is going on, for the places we are likely to look at next: a piece at a time, so that it is there before we arrive.
+   * True when something was made. What is made for this is kept as long as there is room.
+   */
+  ahead(places: readonly { lng: number; lat: number }[]): boolean {
+    for (const at of places) for (const { p: head } of this.earth.near(frameAt(at.lng, at.lat).u, AHEAD)) {
+      const had = this.pieces.get(head.id); if (had) { had.used = Math.max(had.used, this.tick - 1); if (had.rev === this.rev) continue; const n = this.fresh(had); this.see(n, false); if (n !== had) return true; continue; }
+      if (this.pieces.size > KEEP) return false; const p = this.make(head); p.used = this.tick - 1; this.pieces.set(head.id, p); this.see(p, false); return true;
+    }
+    return false;
   }
   private behind = 0; private reach = 0;
   /** Is there still something to be made for this view? */

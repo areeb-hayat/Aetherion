@@ -1,4 +1,5 @@
 /** docs/SPEC_REALISM.md held to the real rules: small countries and prices (4). Each section would fail again if the old nonsense came back. */
+import { armyShare } from '@/store/aiPlans';
 import { unitOf } from '@/config/armsDictionary';
 import { modelByCode, PLAIN, UNIT_PRICE } from '@/config/models';
 import type { UnitType } from '@/config/units';
@@ -71,7 +72,8 @@ export function realismChecks({ run, ok, freshCampaign, play }: Tools) {
   run('real: small countries 3. cheap brigades do not flood the map: rich armies stay about the size they were', () => {
     freshCampaign('PAK'); const who = ['USA', 'DEU', 'JPN', 'GBR', 'FRA', 'KOR'], n = (id: string) => U().units.filter((u) => u.nation === id && domainOfType(u.type) === 'land').length;
     for (const id of who) U().ensureOrbat(id); const was = who.map(n); play(3); const now = who.map(n);
-    ok(who.every((_, i) => now[i] <= was[i] * 1.15 + 2), `three years: ${who.map((id, i) => `${id} ${was[i]} to ${now[i]}`).join(', ')}`);
+    // since 15 a country may mean to arm itself, a share of its first army (store/aiPlans): what it fields follows that, and nothing besides
+    ok(who.every((id, i) => now[i] <= was[i] * Math.max(1, armyShare(id)) * 1.15 + 2 && armyShare(id) <= 1.6), `three years: ${who.map((id, i) => `${id} ${was[i]} to ${now[i]} (means to be ${Math.round(armyShare(id) * 100)}%)`).join(', ')}`);
   });
 
   const DAY = 24, settled = (n: string) => provincesOf(n).filter((p) => { const x = W().provinces.get(p)!; return !x.isSea && x.data.population > 0; });

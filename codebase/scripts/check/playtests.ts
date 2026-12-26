@@ -156,13 +156,13 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
 
   scene('05-missiles', 'a missile salvo against a shielded and a bare place', () => {
     start('IND'); day(); war('PAK'); fill('IND'); fill('PAK');
-    const bats = own('IND', (u) => u.type === 'CRUISE' && !u.order).slice(0, 3).map((u) => u.id), at = target(), beside = provincesOf('IND').sort((a, b) => distanceKm(a, at) - distanceKm(b, at))[0];
+    const bats = own('IND', (u) => u.type === 'CRUISE' && !u.order).slice(0, 3).map((u) => u.id), at = target(), beside = [...provincesOf('IND')].sort((a, b) => distanceKm(a, at) - distanceKm(b, at))[0];
     post(bats, () => ({ location: beside })); shielded(at, 1); const c0 = roundsOf('IND').CRUISE, h0 = shields('PAK').find((x) => x.pid === at)!.health;
     const other = border('IND', 'PAK').filter((p) => p !== at && distanceKm(p, at) > 500).sort((a, b) => distanceKm(beside, a) - distanceKm(beside, b))[0];
     ok(bats.length > 0 && bats.every((id) => U().fly(id, 'STRIKE', at, 'POWER').ok), `${bats.length} batteries aim at the power of ${name(at)}`); turns(1);
     const withIt = grid(at), site = shields('PAK').find((x) => x.pid === at)?.health ?? 0; say(`${pct(withIt)} of the power is out under the shield, which stands at ${pct(site)}`);
     ok(roundsOf('IND').CRUISE < c0, `missiles spent: ${c0} to ${roundsOf('IND').CRUISE}`); ok(site < h0 || withIt > 0, 'the salvo costs them something');
-    for (const id of bats) U().ground(id); useWarfare.setState((x) => ({ stocks: { ...x.stocks, IND: { ...roundsOf('IND'), CRUISE: c0 } } })); const at2 = other ?? at; post(bats, () => ({ location: provincesOf('IND').sort((a, b) => distanceKm(a, at2) - distanceKm(b, at2))[0] }));
+    for (const id of bats) U().ground(id); useWarfare.setState((x) => ({ stocks: { ...x.stocks, IND: { ...roundsOf('IND'), CRUISE: c0 } } })); const at2 = other ?? at; post(bats, () => ({ location: [...provincesOf('IND')].sort((a, b) => distanceKm(a, at2) - distanceKm(b, at2))[0] }));
     ok(bats.map((id) => U().fly(id, 'STRIKE', at2, 'POWER').ok).every(Boolean), `then all of them at ${name(at2)}, which has no shield of its own`); turns(1);
     ok(grid(at2) > 0, `${pct(grid(at2))} of its power is out`); ok(grid(at2) >= withIt, 'a bare place is hit at least as hard');
   });

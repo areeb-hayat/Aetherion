@@ -3,6 +3,7 @@
  * room) decide whether it pulls ahead of the rest or falls behind, and people follow. What is kept is how far each has pulled ahead, for its output and for its people; the shares are
  * always weighed against the whole country, so the provinces add up to exactly what the country makes.
  */
+import { whole, type Bits } from '@/sim/bits';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -249,7 +250,8 @@ export function growthOfProvince(pid: number): ProvinceGrowth {
 
 let dayDone = -1;
 /** Every day a part of this turn's provinces is looked at; at the end of the turn they move by a quarter of a year. A thirteenth of the world each turn. */
-export function provincesDay(h: number): void {
+export function provincesDay(h: number): void { whole(provincesSteps(h)); }
+export function* provincesSteps(h: number): Bits {
   const day = Math.floor(h / 24 + 1e-6), wk = Math.floor(h / 168 + 1e-6), had = useProvinceLife.getState().week;
   if (day === dayDone && wk === had) return;
   dayDone = day; kept();
@@ -269,6 +271,6 @@ export function provincesDay(h: number): void {
     const data = pack(); seen = data; useProvinceLife.setState({ week: wk, data });
   }
   // look at a seventh of those that move at the end of this turn
-  for (let i = next % G.turns, k = 0; i < ids.length; i += G.turns, k++) if (k % 7 === day % 7) { const p = all.get(ids[i]); if (p?.nationId && p.data.population > 0) scores[ids[i]] = score(ids[i]); }
+  for (let i = next % G.turns, k = 0; i < ids.length; i += G.turns, k++) if (k % 7 === day % 7) { if (k % 210 === day % 7) yield; const p = all.get(ids[i]); if (p?.nationId && p.data.population > 0) scores[ids[i]] = score(ids[i]); }
 }
 export const forgetProvinceLife = (): void => { seen = null; scores = new Float32Array(0); middles.clear(); wholes = null; dayDone = -1; };
