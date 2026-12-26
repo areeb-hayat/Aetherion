@@ -54,7 +54,7 @@ import { setAusterity } from '@/sim/regime';
 import { nuclearIsolated, worldTradeDrop } from '@/sim/nuclearChannel';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { NUCLEAR } from '@/config/nuclear';
-import { growthMultiplier } from '@/sim/nationLedger';
+import { growthMultiplier, populationNow } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
 import { industryGdpMult } from '@/sim/industry';
 import { forcesOf } from '@/sim/military';
@@ -64,8 +64,7 @@ import { getNationStat } from '@/features/menu/nationStats';
 import {
   baseInfra,
   mergeLevels,
-  infraEffects,
-  upkeepCost,
+  tierLift,   upkeepCost,
   buildCost,
   buildTimeDays,
   buildBlock,
@@ -96,6 +95,7 @@ import { POLITICS } from '@/config/autonomy';
 import { setNetPerHour, spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, gameYear, money, pct } from '@/lib/format';
 import { LINKS, LINK_RULES } from '@/config/roads';
+import { roadWorth } from '@/sim/roads';
 import { useRoadStore } from '@/store/roadStore';
 import { SLOT_CODE } from '@/config/developments';
 import { stockToBuild, outputScale } from '@/sim/developments';
@@ -173,6 +173,12 @@ export interface GrowthState {
   lastYear: number;
   lastYearGdp: number;
 }
+
+/** What went into the last ledger, place by place, for whoever shows a province's own books (store/provinceBooks). */
+export interface PlaceExtra { gdp: number; trade: number; taxBase: number; upkeep: number }
+export interface BookParts { ledger: NationLedger; base: NationLedger; taxRate: number; places: Map<number, PlaceExtra> }
+let bookParts: BookParts | null = null;
+export const lastBooks = (): BookParts | null => bookParts;
 
 const GROWTH_ZERO: GrowthState = { scar: 1, rate: 0, lastTick: 0, lastYear: 0, lastYearGdp: 0 };
 
@@ -365,8 +371,8 @@ export const useEconomyStore = create<EconomyState>()(
         const fin = get().finance;
         const now = useSimStore.getState().gameHours;
         const marketYears = yearsElapsed(now);
-        const grown = growthMultiplier(pid, get().growth.scar);
-        const market = commodityPosition(pid, stat.resourceTotals, stat.population * stat.gdpPerCapita * grown, marketYears);
+        const grown = growthMultiplier(pid, get().growth.scar), people = populationNow(pid); // those who live here today, as every other country's books count them
+        const market = commodityPosition(pid, stat.resourceTotals, people * stat.gdpPerCapita * grown, marketYears);
         const imfActive = !!fin.imf?.active;
         // The Fund's conditionality is felt by the classes before the ledger
         // reads them (sim/pops); set it here, where the flag is decided.
@@ -409,7 +415,7 @@ export const useEconomyStore = create<EconomyState>()(
         const base = computeLedger(
           {
             id: pid,
-            population: stat.population,
+            population: people,
             provinceCount: stat.provinceCount,
             // Royalties are levied on what the ground is worth TODAY.
             resourceOutput: pricedResourceOutput(stat.resourceTotals, marketYears, pid),
@@ -423,6 +429,8 @@ export const useEconomyStore = create<EconomyState>()(
         let extraTrade = 0;
         let extraUpkeep = 0;
         let extraTaxBase = 0; // output a special economic zone's tax lift is levied on (E2)
+        const places = new Map<number, PlaceExtra>(), lifts = new Map<number, number>();
+        const add = (at: number, gdp: number, trade: number, taxBase: number, upkeep: number) => { let v = places.get(at); if (!v) places.set(at, (v = { gdp: 0, trade: 0, taxBase: 0, upkeep: 0 })); v.gdp += gdp; v.trade += trade; v.taxBase += taxBase; v.upkeep += upkeep; extraGdp += gdp; extraTrade += trade; extraTaxBase += taxBase; extraUpkeep += upkeep; };
         // a tier's return follows its price like a building's (E2): the shares in config/infrastructure are the reference economy's
         const sc = outputScale(perCapitaFor(pid));
         const dev = base.development;
@@ -432,13 +440,9 @@ export const useEconomyStore = create<EconomyState>()(
           const share = p.nationId === pid ? 1 : OCCUPIED.yield;
           const bl = baseInfra(p, dev);
           const cur = mergeLevels(bl, built);
-          const eb = infraEffects(bl);
-          const ec = infraEffects(cur);
           const g0 = provinceGdp(pid, p.data.population, p.data.economy.resourceOutput, grown);
-          extraGdp += g0 * (ec.gdpMult - eb.gdpMult) * share * sc;
-          extraTrade += g0 * (ec.tradeMult - eb.tradeMult) * TRADE.baseShare * share * sc;
-          extraTaxBase += g0 * (ec.taxMult - eb.taxMult) * share * sc;
-          extraUpkeep += upkeepCost(p, cur) - upkeepCost(p, bl);
+          const up = tierLift(p, bl, cur, g0 * sc); lifts.set(p.id, up.f);
+          add(p.id, up.gdp * share, up.trade * TRADE.baseShare * share, up.tax * share, upkeepCost(p, cur) - upkeepCost(p, bl));
         }
 
         // Roads and highways laid between our districts (slice 12b) lift both
@@ -452,12 +456,10 @@ export const useEconomyStore = create<EconomyState>()(
           if (!pa || !pb || pa.nationId !== pid || pb.nationId !== pid || link.nation !== pid) continue;
           if (controllerOf(a) !== pid || controllerOf(b) !== pid) continue; // a road into lost ground earns nothing
           const def = LINKS[link.tier];
-          extraUpkeep += link.cost * def.upkeep;
+          add(a, 0, 0, 0, (link.cost * def.upkeep) / 2); add(b, 0, 0, 0, (link.cost * def.upkeep) / 2);
           if (isKnockedOut(a, 'RAIL') || isKnockedOut(b, 'RAIL')) continue;
           const ramp = Math.max(0, Math.min(1, (now - link.since) / (LINK_RULES.rampDays * 24)));
-          const g = provinceGdp(pid, pa.data.population, pa.data.economy.resourceOutput, grown) + provinceGdp(pid, pb.data.population, pb.data.economy.resourceOutput, grown);
-          extraGdp += g * def.gdp * ramp;
-          extraTrade += g * def.trade * TRADE.baseShare * ramp;
+          for (const q of [pa, pb]) { const g = roadWorth(provinceGdp(pid, q.data.population, q.data.economy.resourceOutput, grown), link.tier, link.cost); add(q.id, g * def.gdp * ramp, g * def.trade * TRADE.baseShare * ramp, 0, 0); }
         }
 
         // Buildings of config/buildings (P-040): their output, trade and upkeep, as published
@@ -477,10 +479,8 @@ export const useEconomyStore = create<EconomyState>()(
           if (frac >= 1) continue;
           const e = DEV_SLOTS[r.slotId].effect;
           const g0 = provinceGdp(pid, p.data.population, p.data.economy.resourceOutput, grown);
-          const hold = (1 - frac) * (p.nationId === pid ? 1 : OCCUPIED.yield);
-          extraGdp -= (e.gdpPerTier ?? 0) * g0 * hold * sc;
-          extraTrade -= (e.tradePerTier ?? 0) * g0 * TRADE.baseShare * hold * sc;
-          extraTaxBase -= (e.taxPerTier ?? 0) * g0 * hold * sc;
+          const hold = (1 - frac) * (p.nationId === pid ? 1 : OCCUPIED.yield) * (lifts.get(p.id) ?? 1);
+          add(p.id, -(e.gdpPerTier ?? 0) * g0 * hold * sc, -(e.tradePerTier ?? 0) * g0 * TRADE.baseShare * hold * sc, -(e.taxPerTier ?? 0) * g0 * hold * sc, 0);
         }
 
         const effTaxRate = base.gdp > 0 ? base.revenue.tax / base.gdp : TAX.base;
@@ -502,6 +502,7 @@ export const useEconomyStore = create<EconomyState>()(
           balance: 0,
         };
         ledger.balance = ledger.revenue.total - ledger.spending.total;
+        bookParts = { ledger, base, taxRate: effTaxRate, places };
 
         // The financing identity: who covers the gap decides what the treasury
         // actually feels. Surpluses accumulate; bond-financed deficits grow the

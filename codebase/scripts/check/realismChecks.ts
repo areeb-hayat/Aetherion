@@ -12,6 +12,18 @@ import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
+import { flushDeferred } from '@/lib/deferredStorage';
+import { BUILDING_BY_CODE } from '@/config/buildings';
+import { zonesOf } from '@/sim/zones';
+import { publish, useBuildingStore } from '@/store/buildings';
+import { useEconomyStore } from '@/store/economyStore';
+import { useOccupation } from '@/store/occupation';
+import { bookOf, provinceBooks, wouldEarn } from '@/store/provinceBooks';
+import { aheadOf, growthOfProvince, peopleOf, provincesDay, shareOf, useProvinceLife } from '@/store/provinceLife';
+import { useRoadStore } from '@/store/roadStore';
+import { outputOfProvince } from '@/store/townLife';
+import { neighbours } from '@/sim/graph';
+import { lookFurther, sayYes, stepsFor, useAllSteps, within } from '@/store/nextSteps';
 
 interface Tools { run: (name: string, fn: () => void) => void; ok: (cond: boolean, msg: string) => void; freshCampaign: (id: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
 
@@ -49,5 +61,84 @@ export function realismChecks({ run, ok, freshCampaign, play }: Tools) {
     freshCampaign('PAK'); const who = ['USA', 'DEU', 'JPN', 'GBR', 'FRA', 'KOR'], n = (id: string) => U().units.filter((u) => u.nation === id && domainOfType(u.type) === 'land').length;
     for (const id of who) U().ensureOrbat(id); const was = who.map(n); play(3); const now = who.map(n);
     ok(who.every((_, i) => now[i] <= was[i] * 1.15 + 2), `three years: ${who.map((id, i) => `${id} ${was[i]} to ${now[i]}`).join(', ')}`);
+  });
+
+  const DAY = 24, settled = (n: string) => provincesOf(n).filter((p) => { const x = W().provinces.get(p)!; return !x.isSea && x.data.population > 0; });
+  /** Only the provinces' own clock runs: every day of so many years. */
+  const run_ = (years: number, from = 0) => { for (let d = 0; d <= years * 364; d++) { const h = (from + d) * DAY; useSimStore.setState({ gameHours: h }); provincesDay(h); } };
+  /** Stand something there, finished long ago. */
+  const stand = (nation: string, pid: number, code: string, i = 0) => {
+    const def = BUILDING_BY_CODE.get(code)!, z = zonesOf(pid).filter((x) => !x.g.includes('urban'))[i] ?? zonesOf(pid)[0];
+    useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `t${pid}${code}`, code, pid, nation, cost: def.cost, days: 1, since: -9e4, doneAt: -8e4, zone: z.id }] } }));
+  };
+
+  run('real: provinces 1. their books add up to the country\'s, line by line', () => {
+    const adds = (what: string) => {
+      const l = useEconomyStore.getState().ledger!, all = [...provinceBooks().values()], sum = (f: (b: (typeof all)[number]) => number) => all.reduce((a, b) => a + f(b), 0), near = (a: number, b: number) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 1e-9);
+      ok(near(sum((b) => b.earns), l.revenue.total), `${what}: ${all.length} provinces bring ${bn(sum((b) => b.earns))} a year, the treasury books ${bn(l.revenue.total)}`);
+      ok(near(sum((b) => b.output), l.gdp) && near(sum((b) => b.works), l.spending.infrastructure) && near(sum((b) => b.resources), l.revenue.resource), `...and what they make (${bn(l.gdp)}), their works (${bn(l.spending.infrastructure)}) and royalties too`);
+    };
+    for (const n of ['EST', 'PAK', 'USA']) { freshCampaign(n); useEconomyStore.getState().recompute(); adds(n); }
+    // built on, with a road, a building and a landmark's visitors; and some of a neighbour's land taken
+    freshCampaign('PAK'); const mine = settled('PAK').sort((a, b) => shareOf(b).output - shareOf(a).output), pid = mine[3];
+    useSimStore.setState({ gameHours: 400 * DAY }); stand('PAK', pid, 'IND-01'); stand('PAK', mine[5], 'LIF-01'); publish(400 * DAY);
+    const had = bookOf(pid).built; useEconomyStore.setState((s) => ({ built: { ...s.built, [pid]: { industry: 2 } } }));
+    const theirs = settled('IND').sort((a, b) => shareOf(b).output - shareOf(a).output)[8], was = wouldEarn(theirs); useUnitStore.setState((s) => ({ control: { ...s.control, [theirs]: 'PAK' } }));
+    const lost = mine[1]; useUnitStore.setState((s) => ({ control: { ...s.control, [lost]: 'IND' } }));
+    publish(401 * DAY); useOccupation.setState((s) => ({ ...s })); useEconomyStore.getState().recompute(); adds('after building, taking and losing ground');
+    ok(bookOf(pid).built > had, `what was built shows on its own province (${bn(bookOf(pid).built)} a year)`); ok(bookOf(lost).earns === 0, 'ground an enemy holds brings us nothing');
+    const b = bookOf(theirs); ok(b.earns > 0 && b.earns < was.ours * 0.6 && b.earns > was.taken * 0.4, `taken ground brings ${bn(b.earns)} a year, as its own card said (${bn(was.taken)} at once, ${bn(was.ours)} as ours)`);
+  });
+
+  run('real: provinces 2. of two alike, the one with a road, a school and a factory is clearly ahead after ten years, and its card says why', () => {
+    freshCampaign('PAK'); const all = settled('PAK').filter((p) => W().provinces.get(p)!.data.population > 3e5);
+    let a = 0, b = 0, least = Infinity; // the two that push alike and are about as rich
+    const own = new Map(all.map((p) => [p, growthOfProvince(p).own]));
+    for (const x of all) for (const y of all) if (x < y && !neighbours(x).includes(y)) { const d = Math.abs(own.get(x)! - own.get(y)!) + Math.abs(Math.log(peopleOf(x) / peopleOf(y))) * 0.3; if (d < least) { least = d; a = x; b = y; } }
+    const name = (p: number) => W().provinces.get(p)!.name, from = { a: outputOfProvince(a), b: outputOfProvince(b) };
+    stand('PAK', a, 'LIF-01'); stand('PAK', a, 'IND-01', 1); useRoadStore.setState((s) => ({ links: { ...s.links, [[a, neighbours(a).find((q) => !W().provinces.get(q)!.isSea)!].sort((p, q) => p - q).join('|')]: 1 as never } })); publish(0);
+    const says = growthOfProvince(a).pushes.map((x) => x.says); run_(10);
+    const times = (outputOfProvince(a) / from.a) / (outputOfProvince(b) / from.b);
+    ok(times > 1.05, `${name(a)} was built up, ${name(b)} was not: ten years on it makes ${((times - 1) * 100).toFixed(0)}% more against the other than it did`);
+    ok(['Schools', 'New roads to its neighbours', 'Jobs in what was built here'].every((x) => says.includes(x)), `and its card names all three: ${says.join(', ')}`);
+    ok(peopleOf(a) / W().provinces.get(a)!.data.population > peopleOf(b) / W().provinces.get(b)!.data.population, 'people moved to where the work is');
+  });
+
+  run('real: provinces 3. thirty years in ten countries: nothing explodes and nothing dies out, and the parts stay the whole', () => {
+    freshCampaign('PAK'); const who = ['PAK', 'USA', 'CHN', 'RWA', 'DEU', 'BRA', 'EGY', 'NGA', 'JPN', 'EST'], pids = who.map(settled); let slow = 0;
+    for (let d = 0; d <= 30 * 364; d++) { const h = d * DAY; useSimStore.setState({ gameHours: h }); const t = performance.now(); provincesDay(h); if (d > 14) slow = Math.max(slow, performance.now() - t); }
+    who.forEach((n, i) => {
+      const at = pids[i].map((p) => aheadOf(p)), lo = Math.min(...at.map((x) => x.output)), hi = Math.max(...at.map((x) => x.output)), few = Math.min(...at.map((x) => x.people)), sum = pids[i].reduce((x, p) => x + shareOf(p).output, 0);
+      ok(lo > 0.5 && hi < 2.2 && few > 0.6 && Math.abs(sum - 1) < 1e-6, `${n}: from ${lo.toFixed(2)} to ${hi.toFixed(2)} times its first share, people never under ${few.toFixed(2)}`);
+    });
+    ok(new Set(pids[0].map((p) => aheadOf(p).output.toFixed(2))).size > 10, 'and they do differ'); ok(slow < 60, `the slowest day of it took ${slow.toFixed(0)} ms`);
+    const p = pids[0][7], was = [aheadOf(p).output, peopleOf(p), growthOfProvince(p).rate]; flushDeferred(); const raw = localStorage.getItem('aetherion-provinces')!; useProvinceLife.setState({ week: -1, data: '' }); const gone = aheadOf(p).output;
+    flushDeferred(); localStorage.setItem('aetherion-provinces', raw); (useProvinceLife as unknown as { persist: { rehydrate: () => unknown } }).persist.rehydrate();
+    ok(gone === 1 && [aheadOf(p).output, peopleOf(p), growthOfProvince(p).rate].every((x, i) => Math.abs(x - was[i]) < 1e-9 * Math.abs(was[i]) + 1e-12), 'a loaded game has the same numbers');
+  });
+
+  run('real: advice 1. every province names its best next step, for the whole country at once, and nothing starts without a yes', () => {
+    for (const n of ['USA', 'PAK', 'RWA']) {
+      freshCampaign(n); useEconomyStore.getState().recompute(); const t = performance.now(); while (!lookFurther(8)); const { steps, of } = useAllSteps.getState(), ms = performance.now() - t;
+      ok(steps.length > of * 0.5 && steps.every((s) => s.why && s.text && s.worth > 0 && s.cost >= 0), `${n}: ${steps.length} steps for ${of} provinces in ${ms.toFixed(0)} ms, best: ${steps[0].text} (${W().provinces.get(steps[0].pid)!.name})`);
+      ok(new Set(steps.filter((s) => s.id.startsWith('road:')).map((s) => s.id.split(':').slice(1).sort().join('|'))).size === steps.filter((s) => s.id.startsWith('road:')).length, 'no road is asked for from both ends');
+    }
+    freshCampaign('PAK'); useEconomyStore.getState().recompute(); while (!lookFurther(1e3)); const begun = () => Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === 'PAK' && s.cost > 0 && !s.seed).length + useRoadStore.getState().projects.length + useEconomyStore.getState().projects.length;
+    const had = begun(), purse = useSimStore.getState().treasury; for (let d = 1; d < 30; d++) useSimStore.setState({ gameHours: d * DAY }); ok(begun() === had && useSimStore.getState().treasury === purse, 'read, left alone, and a month later nothing has been begun');
+    useSimStore.setState({ gameHours: 0 }); const pick = within(useAllSteps.getState().steps, purse / 4), sum = pick.reduce((a, s) => a + s.cost, 0), r = sayYes(pick);
+    ok(pick.length > 5 && sum <= purse / 4 && r.done >= pick.length * 0.8 && Math.abs(purse - useSimStore.getState().treasury - r.spent) < 1 + r.spent * 1e-6, `one yes to ${pick.length} steps begins ${r.done} for ${bn(r.spent)}, within the quarter of the purse it was given`);
+    ok(begun() - had === r.done, 'each is a work of ours like any other'); ok(useAllSteps.getState().steps.every((s) => !pick.some((q) => q.id === s.id)), 'and they are not asked for again');
+  });
+
+  run('real: advice 2. what a step promises is what the treasury gets', () => {
+    const rate = () => useEconomyStore.getState().ledger!.balance, L = (n: string) => settled(n).sort((a, b) => shareOf(b).output - shareOf(a).output);
+    for (const [n, at] of [['PAK', 0], ['USA', 2], ['EST', 0]] as const) for (const kind of ['slot:', 'road:'] as const) {
+      freshCampaign(n); useSimStore.setState({ treasury: 1e13, gameHours: 200 * DAY }); useEconomyStore.getState().recompute(); const pid = L(n)[at], s = stepsFor(pid, 9).find((x) => x.id.startsWith(kind)); if (!s) continue;
+      const was = rate(); if (kind === 'road:') { const [, a, b] = s.id.split(':'); useRoadStore.setState((x) => ({ links: { ...x.links, [[Number(a), Number(b)].sort((p, q) => p - q).join('|')]: { tier: 1, since: -9e4, cost: s.cost, nation: n } as never } })); }
+      else { const slot = s.id.split(':')[1]; useEconomyStore.setState((x) => ({ built: { ...x.built, [pid]: { [slot]: 1 } } })); }
+      useEconomyStore.getState().recompute(); const got = rate() - was;
+      ok(Math.abs(got - s.gain) < Math.abs(s.gain) * 0.15, `${n}, ${s.text.toLowerCase()} in ${W().provinces.get(pid)!.name}: promised ${(s.gain / 1e6).toFixed(1)}M a year for ${(s.cost / 1e6).toFixed(0)}M, the books gain ${(got / 1e6).toFixed(1)}M`);
+      ok(s.cost / s.gain > 1.5, `...and no work pays for itself in under a year and a half (${(s.cost / s.gain).toFixed(1)} years)`);
+    }
   });
 }

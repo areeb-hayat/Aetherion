@@ -1,4 +1,5 @@
 /** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
+import { StepsList } from '@/features/district/NextSteps';
 import { amountNumber, amountOf } from '@/lib/amount';
 import type { PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
@@ -222,6 +223,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'history': return <History />;
     case 'nation.budget': return <Budget ledger={ledger} />;
     case 'stocks': return <Stocks me={me} />;
+    case 'build.steps': return <StepsList />;
     case 'build.now': return <><Construction /><MostNeeded me={me} /><Section id="build.done" title="Completed"><Construction done /></Section></>;
     case 'build.projects': return <Projects />;
     case 'build.research': return <ResearchTab nation={me} />;

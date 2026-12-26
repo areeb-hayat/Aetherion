@@ -17,10 +17,11 @@ import { eventMessage, noticeMessage, saidBy, speakerOfEvent } from '@/features/
 import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { UnitVerbs, unitDoing } from '@/features/units/UnitVerbs';
-import { compact, money } from '@/lib/format';
+import { compact, money, signedMoney } from '@/lib/format';
 import { TERRAIN_NAMES } from '@/config/terrain';
-import { provinceGdp } from '@/sim/economy';
-import { growthMultiplier } from '@/sim/nationLedger';
+import { bookOf, wouldEarn } from '@/store/provinceBooks';
+import { growthOfProvince, peopleOf } from '@/store/provinceLife';
+import { outputOfProvince } from '@/store/townLife';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
 import { zonesOf } from '@/sim/zones';
@@ -52,6 +53,7 @@ import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Meter } from '@/ui/kit';
 import { BagChips } from './BagChips';
 import { BuildRow, Tile } from './BuildRow';
+import { useNow } from './useNow';
 
 const placeName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'Open sea';
 /** Sheets are dealt onto the table one after another. */
@@ -178,6 +180,17 @@ const RecruitTiles = ({ pid, only }: { pid: number; only: InstallationKind | nul
 
 const JOBS: [Job, string, PaintedName][] = [['build', 'Build', 'build'], ['recruit', 'Recruit', 'recruit'], ['defend', 'Defend', 'forces'], ['connect', 'Connect', 'rail']];
 
+/** How many live here, what they make, how fast it grows, and what it leaves us a turn: the whole of it is on the full sheet. */
+function PlaceFigures({ pid }: { pid: number }) {
+  useNow();
+  const p = useWorldStore.getState().provinces.get(pid)!; if (!(p.data.population > 0) || !p.nationId) return <p>Nobody lives here.</p>;
+  const g = growthOfProvince(pid), ours = controllerOf(pid) === playerActor(), b = ours ? bookOf(pid) : null, left = b ? b.left / 52 : 0;
+  return (
+    <dl><div><dt>People</dt><dd>{compact(peopleOf(pid))}</dd></div><div><dt>Makes a year</dt><dd>{money(b ? b.output : outputOfProvince(pid))} <span className={g.rate < 0 ? 'text-th-war' : 'text-th-good'}>{g.rate < 0 ? '−' : '+'}{Math.abs(g.rate).toFixed(1)}%</span></dd></div>
+      {b ? <div><dt>Leaves us a turn</dt><dd className={left < 0 ? 'text-th-war' : ''}>{signedMoney(left)}</dd></div> : p.nationId !== playerActor() && <div><dt>Ours, it would bring</dt><dd>{money(wouldEarn(pid).ours / 52)} a turn</dd></div>}</dl>
+  );
+}
+
 export function PlaceRow({ pid }: { pid: number }) {
   useUnitStore((s) => s.control); useUnitStore((s) => s.rev); useBuildingStore((s) => s.sites);
   const p = useWorldStore((s) => s.provinces.get(pid))!, nation = useWorldStore((s) => s.nations.get(p.nationId)), me = playerActor(), job = useDesk((s) => s.job), zone = useZoneSelect((s) => (s.pid === pid ? s.zone : null)), seen = useUnitMarkerStore((s) => s.markers);
@@ -190,7 +203,7 @@ export function PlaceRow({ pid }: { pid: number }) {
       <Dealt><Head title={p.name} flag={nation ? nation.flag ?? null : undefined} close={clearDesk}>
         {water ? <p>{waterZone(pid) ? 'A river ships can use' : nation ? `The waters of ${nation.name}` : 'International waters'}</p> : <>
           <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : z ? `Zone ${zs.indexOf(z) + 1}: ${(TERRAIN_NAMES[z.t] ?? z.t).toLowerCase()}` : 'Ours'}{holder && holder !== p.nationId ? `, held by ${useWorldStore.getState().nations.get(holder)?.name}` : ''}</p>
-          <dl><div><dt>People</dt><dd>{compact(p.data.population)}</dd></div><div><dt>Output a year</dt><dd>{money(provinceGdp(p.nationId, p.data.population, p.data.economy.resourceOutput, growthMultiplier(p.nationId)))}</dd></div></dl></>}
+          <PlaceFigures pid={pid} /></>}
       </Head></Dealt>
       {jobs.length > 0 && <Dealt i={1} className="views jobs">{jobs.map(([id, label, icon]) => <button key={id} data-noorder data-plain data-tour={id} aria-pressed={job === id} onClick={() => setJob(job === id ? null : id)}>{job === id && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name={icon} size={24} /><span>{label}</span></button>)}</Dealt>}
       {buildable && job === 'build' ? <BuildRow pid={pid} at={zone ?? undefined} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />

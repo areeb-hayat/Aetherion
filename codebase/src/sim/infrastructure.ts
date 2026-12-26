@@ -14,6 +14,7 @@ import {
   DEV_BASE,
   DEV_TIME,
   type DevSlotId,
+  LIFT_MOST,
 } from '@/config/infrastructure';
 import { sortedDeposits } from '@/config/resources';
 import { devIndex, priceLevel } from '@/config/economy';
@@ -119,6 +120,15 @@ export function infraEffects(levels: InfraLevels): InfraEffects {
     if (e.airPerTier) eff.airCapacity += e.airPerTier * lvl;
   }
   return eff;
+}
+
+/** What the steps built on top of `base` add a year in a province that makes `worth` (its output, at the price level its works are paid in): to output, to trade (as output it is levied on) and
+ *  to the tax base. No more than the works' own price can bear (LIFT_MOST); `f` is the part of the full lift that is left. */
+export function tierLift(p: Province, base: InfraLevels, cur: InfraLevels, worth: number): { gdp: number; trade: number; tax: number; f: number } {
+  const a = infraEffects(base), b = infraEffects(cur), gdp = worth * (b.gdpMult - a.gdpMult), trade = worth * (b.tradeMult - a.tradeMult), tax = worth * (b.taxMult - a.taxMult);
+  let paid = 0; for (const id of DEV_SLOT_ORDER) for (let t = base[id]; t < cur[id]; t++) paid += buildCost(p, id, t);
+  const f = gdp > 0 ? Math.min(1, (paid * LIFT_MOST) / gdp) : 1;
+  return { gdp: gdp * f, trade: trade * f, tax: tax * f, f };
 }
 
 /** How much a bigger, more populous province costs to develop (×0.5 .. ×3.5). */

@@ -77,6 +77,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { landWarDay } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
 import { tickBuildings } from '@/store/buildings';
+import { provincesDay } from '@/store/provinceLife';
 import { tickShields } from '@/store/shields';
 import '@/store/buildingWork';
 import { tickResearch } from '@/store/research';
@@ -398,6 +399,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(() => pollVotes(gameHours));
+    push(() => provincesDay(gameHours)); // where each country grows (store/provinceLife)
     push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => { const me = playerActor(); chartCoasts(me && !ACTING_POWERS.includes(me) ? [me, ...ACTING_POWERS] : ACTING_POWERS, 2); });

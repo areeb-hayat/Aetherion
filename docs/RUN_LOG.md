@@ -627,3 +627,14 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - **Found on the way:** landmarks were counted as new growth that burns more oil and food (they have always stood there); two cities stood on ground too small to draw anything on, so their landmark was missing (Aswan, Hanoi).
 - **A check changed in how it asks:** the budget decision is now answered when it comes up; before, it waited 24 weeks and relied on it coming a second time.
 - Left as it was: ground in enemy hands counts as wholly off the world market when prices are made, though the occupier sells a part of it.
+
+## 2026-12-26 to 27: the realism spec (branch `realism`, not in main)
+### Small countries and honest prices (spec 4.1 to 4.3)
+- Any country with a coast can start a navy, any country an air force. A unit costs what the thing itself costs, with a small spread between rich and poor.
+- **A check changed in what it measures:** "cut models" compared the keep of a cheap and a dear model by the old rule (keep follows the size of the army). It now compares by the price of the thing, which is what the keep follows.
+### Provinces that grow by themselves, and advice (spec 14, 18.1)
+- **Every province has its own engines** (work, trade, people, calm, visitors, room). The country as a whole grows as before; the engines decide where. After ten years a built-up province is clearly ahead of its twin. Over thirty years in ten countries the furthest ahead stood at about 1.5 times its first share, the furthest behind at about 0.7.
+- **Every province shows its whole books**: people, what it makes, why it grows, what it brings, what it costs. The lines of all provinces add up to the treasury's own figure to the dollar.
+- **Advice**: each province names its best next step; Build, Advice lists the whole country's, best first, within a sum we set. Nothing starts without a yes.
+- **Found on the way:** a road between two great cities paid for itself in a week, a step of factories in Karachi in half a year. A dollar of works now lifts output by at most $1.40 a year (about three years to pay back, the best a building does). Our own books counted the people of the first day, every other country's those of today: now all the same.
+- **A check changed in what it measures:** the ceiling on an AI's treasury is measured against all it takes in, visitors to its landmarks included, as the rule itself does.

@@ -26,6 +26,7 @@ import { resetOccupation } from '@/store/occupation';
 import { resetStanding } from '@/store/standing';
 import { resetGoals } from '@/store/goals';
 import { resetHome } from '@/store/home';
+import { resetProvinceLife } from '@/store/provinceLife';
 import { resetProjects } from '@/store/projects';
 import { resetVictories } from '@/store/victories';
 import { resetStories } from '@/store/stories';
@@ -1507,7 +1508,7 @@ export const useUnitStore = create<UnitState>()(
         resetOccupation();
         resetStanding();
         resetGoals();
-        resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();
+        resetProvinceLife(); resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();
         useReign.getState().reset();
         useLegacy.getState().reset();
         useRiverPorts.getState().reset();

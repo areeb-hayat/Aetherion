@@ -2,7 +2,7 @@
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
-import { useAiTreasury, aiMoney, aiPay } from '@/store/aiTreasury';
+import { useAiTreasury, aiIncome, aiMoney, aiPay } from '@/store/aiTreasury';
 import { build, buildOptions, useBuildingStore, tickBuildings } from '@/store/buildings';
 import { aiRecruitMonth } from '@/store/recruit';
 import { buildingCost } from '@/sim/buildings';
@@ -91,7 +91,7 @@ export function aiEconomyChecks({ run, ok, freshCampaign, playCampaign }: Harnes
     const rows = Object.entries(useAiTreasury.getState().money).filter(([n]) => isSovereign(n) && n !== 'IND');
     let neg = 0, over = 0, broke = 0, rich = 0;
     for (const [n] of rows) {
-      const m = aiMoney(n), rev = nationLedger(n)?.revenue.total ?? 0;
+      const m = aiMoney(n), rev = aiIncome(n).revenue;
       if (m < 0) neg++;
       if (m > AI_TREASURY.capYears * rev * 1.0001) { over++; }
       if (m < 0.001 * rev) broke++;

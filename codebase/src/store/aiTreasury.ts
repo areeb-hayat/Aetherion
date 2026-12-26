@@ -40,6 +40,11 @@ function raisedUpkeep(nation: string): number {
 /** What is left of a year: what it sells abroad first fills the hole in its budget; a hole of its own is covered by bonds, but dearer imports come out of its reserves. */
 export const aiSurplus = (balance: number, trade: number): number => Math.max(Math.min(0, trade), balance + trade);
 
+/** A year of what an AI nation takes in: its budget's income, and what its landmarks and wonders bring it, as ours do us. `known` is that last part. */
+export function aiIncome(nation: string): { revenue: number; known: number; balance: number } {
+  const l = nationLedger(nation), fx = effectsOf(nation), known = fx.visitors * tradeKeptOf(nation) + (l && l.gdp > 0 ? (fx.known * l.revenue.tax) / l.gdp : 0);
+  return { revenue: (l?.revenue.total ?? 0) + known, known, balance: (l?.balance ?? 0) + known };
+}
 /** Bring a nation's money up to the last whole month and return it. */
 function settle(nation: string): Entry {
   const hours = useSimStore.getState().gameHours;
@@ -47,12 +52,9 @@ function settle(nation: string): Entry {
   let e: Entry = held ?? { m: openingLedger(nation)?.treasury ?? 0, at: 0 };
   const months = Math.floor((hours - e.at) / AI_TREASURY.monthHours);
   if (months > 0) {
-    const l = nationLedger(nation);
-    // ...and what its landmarks and wonders bring it, as ours do us
-    const fx = effectsOf(nation), known = fx.visitors * tradeKeptOf(nation) + (l && l.gdp > 0 ? (fx.known * l.revenue.tax) / l.gdp : 0);
-    const revenue = (l?.revenue.total ?? 0) + known;
+    const { revenue, balance } = aiIncome(nation);
     const net = useMarket.getState().tradeNet[nation] ?? 0;
-    const perYear = aiSurplus((l?.balance ?? 0) + known, net) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
+    const perYear = aiSurplus(balance, net) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
     const m = Math.min(AI_TREASURY.capYears * revenue, Math.max(0, e.m + (perYear * months) / 12));
     e = { m, at: e.at + months * AI_TREASURY.monthHours };
   }

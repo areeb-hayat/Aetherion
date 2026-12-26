@@ -406,6 +406,10 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   return null;
 }
 
+/** Why this cannot be started here (our own money aside), or null; and what it costs here. */
+export const startBlock = (code: string, pid: number, nation = playerActor() ?? ''): string | null => { const def = BUILDING_BY_CODE.get(code); return def ? whyNot(def, pid, nation) : 'Unknown building'; };
+export const priceHere = (code: string, pid: number): number => { const def = BUILDING_BY_CODE.get(code), p = getProvince(pid); return def && p ? buildingCost(def, p) : 0; };
+
 /* -- actions ---------------------------------------------------------------- */
 
 /** What a building would add a year in this province, a year after it opens: to output (the step it brings and the lift in growth), and to the treasury (the extra
@@ -828,6 +832,12 @@ export function tickBuildings(t: number): boolean {
   return changed;
 }
 
+/** What stands in one province gives its holder a year, as the books have it: `gdp` and `trade` before the lift of an industrial belt and the bite of a dark grid (`lift`), which fall on the whole country alike. */
+export interface PlacePart { gdp: number; trade: number; visitors: number; known: number; upkeep: number; research: number; power: number }
+let parts = new Map<string, Map<number, PlacePart>>(), lifts = new Map<string, { gdp: number; trade: number; research: number }>();
+export const placeParts = (nation: string): ReadonlyMap<number, PlacePart> => parts.get(nation) ?? new Map();
+export const placeLift = (nation: string): { gdp: number; trade: number; research: number } => lifts.get(nation) ?? { gdp: 1, trade: 1, research: 1 };
+
 /** Add up every nation's standing developments and publish them. */
 export function publish(t: number): void {
   const s = st();
@@ -848,6 +858,7 @@ export function publish(t: number): void {
   const idx = developmentIndex();
   const acc = new Map<string, NationEffects>();
   const eff = (n: string): NationEffects => { let e = acc.get(n); if (!e) acc.set(n, (e = { ...NO_EFFECTS })); return e; };
+  const places = new Map<string, Map<number, PlacePart>>(), part = (n: string, pid: number): PlacePart => { let m = places.get(n); if (!m) places.set(n, (m = new Map())); let v = m.get(pid); if (!v) m.set(pid, (v = { gdp: 0, trade: 0, visitors: 0, known: 0, upkeep: 0, research: 0, power: 0 })); return v; };
   // what each province's developments do, once (sim/developments): output and trade go to whoever holds the ground, people and calm to its owner
   const peopleMemo = new Map<string, number>();
   const people = (n: string) => { let v = peopleMemo.get(n); if (v === undefined) { v = Math.max(1, populationNow(n)); peopleMemo.set(n, v); } return v; };
@@ -856,8 +867,9 @@ export function publish(t: number): void {
     if (!p || !p.nationId) continue;
     for (const [who, d] of idx.earners.get(pid) ?? [[controllerOf(pid), dp] as const]) {
       const e = eff(who), g = provinceGdp(who, p.data.population, p.data.economy.resourceOutput, 1);
-      e.gdp += g * (d.gdp + d.level);
-      e.trade += g * d.trade * TRADE.baseShare;
+      const at = part(who, pid), made = g * (d.gdp + d.level), sold = g * d.trade * TRADE.baseShare;
+      e.gdp += made; at.gdp += made;
+      e.trade += sold; at.trade += sold;
       e.living += d.living; e.legitimacy += d.legitimacy; e.security += d.security; e.pollution += d.pollution;
       e.jobs += d.jobs;
     }
@@ -867,7 +879,7 @@ export function publish(t: number): void {
   }
   for (const [n, u] of idx.nation) eff(n).stability -= u;
   // landmarks and natural wonders pay whoever has them (store/landmarks)
-  for (const [n, l] of landmarkEffects()) { const e = eff(n); e.visitors += l.visitors; e.known += l.output; e.living += l.living; e.legitimacy += l.legitimacy; }
+  for (const [n, l] of landmarkEffects((who, pid, visitors, known) => { const at = part(who, pid); at.visitors += visitors; at.known += known; })) { const e = eff(n); e.visitors += l.visitors; e.known += l.output; e.living += l.living; e.legitimacy += l.legitimacy; }
   // power, research and upkeep stand on the buildings themselves
   for (const [pidS, list] of Object.entries(s.sites)) {
     const pid = Number(pidS);
@@ -879,16 +891,18 @@ export function publish(t: number): void {
       if (!def || x.seed) continue; // what a nation started with is in its figures already
       const n = earnerOf(pid, x.zone), e = eff(n);
       const v = stateOf(x, t);
-      e.upkeep += x.cost * def.upkeep * (v.state === 'building' ? 0 : 1);
+      const at = part(n, pid), keep = x.cost * def.upkeep * (v.state === 'building' ? 0 : 1);
+      e.upkeep += keep; at.upkeep += keep;
       if (v.state === 'building') continue;
       // Output ramps in over a couple of months after the doors open.
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
       const out = (stoppedBySiege(pid, x.zone) ? 0 : 1) * v.output * ramp * (n === x.nation ? 1 : takenShare(pid, n));
       const f = def.eff;
-      if (f.power) { if (f.power > 0) e.powerSupply += f.power * out; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }
-      e.research += (f.research ?? 0) * out;
+      if (f.power) { at.power += f.power * (f.power > 0 ? out : v.state === 'intact' ? 1 : 0.5); if (f.power > 0) e.powerSupply += f.power * out; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }
+      e.research += (f.research ?? 0) * out; at.research += (f.research ?? 0) * out;
     }
   }
+  const plain = new Map([...acc].map(([n, e]) => [n, { gdp: e.gdp, trade: e.trade, research: e.research }]));
   // Economic zones: big clusters of developed zones add output, trade and research, and pollute (P-042).
   const by = sitesByNation();
   for (const [n, e] of acc) {
@@ -904,6 +918,8 @@ export function publish(t: number): void {
     // A starved grid starves what draws on it: living and growth slip with it.
     if (e.powerRatio < 1) { e.living *= 0.5 + 0.5 * e.powerRatio; e.gdp *= 0.5 + 0.5 * e.powerRatio; }
   }
+  const over = (a: number, b: number) => (b ? a / b : 1);
+  parts = places; lifts = new Map([...acc].map(([n, e]) => { const p = plain.get(n)!; return [n, { gdp: over(e.gdp, p.gdp), trade: over(e.trade, p.trade), research: over(e.research, p.research) }]; }));
   publishEffects(acc);
 }
 

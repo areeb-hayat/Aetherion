@@ -10,7 +10,7 @@
 import { turnWord } from '@/lib/turnText';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { Meter, Section } from '@/ui/kit';
-import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { Painted } from '@/ui/icons/Painted';
 import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
 import { CardFrame, Stat, Verbs, type Verb } from '@/features/hud/CardFrame';
@@ -27,8 +27,6 @@ import { useEconomyStore, type ConstructionProject } from '@/store/economyStore'
 import { leverPrice, usePoliticsStore, OP_LABEL, opProgress, type ProvinceOp } from '@/store/politicsStore';
 import { compact, money } from '@/lib/format';
 import { sortedDeposits, resourceColor } from '@/config/resources';
-import { provinceGdp } from '@/sim/economy';
-import { growthMultiplier } from '@/sim/nationLedger';
 import { buildCost, buildTimeDays, canBuild, isCoastal } from '@/sim/infrastructure';
 import { unrestBand, type UnrestPart } from '@/sim/unrest';
 import { describeGround, groundOf } from '@/sim/terrain';
@@ -46,6 +44,7 @@ import { BuildingsSection } from './BuildingsSection';
 import { ZoneCard } from './ZoneCard';
 import { LandmarksBlock } from './Landmarks';
 import { WhoEarns } from './WhoEarns';
+import { ProvincePaper } from './ProvincePaper';
 import { RiverCard } from './RiverCard';
 import { TerritoryBanner } from '@/features/war/Territory';
 import { OccupiedBlock } from '@/features/drawers/govern';
@@ -388,12 +387,7 @@ export function DistrictDetailPanel() {
           <SiegeBlock pid={province.id} />
           {province.isSea && !waterZone(province.id) && <SeaBlock key={province.id} pid={province.id} />}
           {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
-            <div className={`mb-2 grid grid-cols-2 gap-2 ${job ? 'hidden' : ''}`}>
-            <Figure icon="people" tip="People" value={compact(province.data.population)} />
-            <Figure icon="money" tip="Yearly output" value={money(provinceGdp(province.nationId, province.data.population, province.data.economy.resourceOutput, growthMultiplier(province.nationId)))} />
-            <Figure icon="prestige" tip="Worth in war" value={`${province.data.value ?? 0}`} />
-            <Figure icon="p_land" tip="Ground" value={province.data.terrain.charAt(0) + province.data.terrain.slice(1).toLowerCase()} />
-          </div>
+          {!job && <ProvincePaper key={province.id} pid={province.id} />}
           </>)}
           <FalloutLine provinceId={province.id} />
           {zoneSel === null && !job && <WhoEarns pid={province.id} />}
@@ -465,16 +459,6 @@ export function DistrictDetailPanel() {
           </>)}
           </div>
         </CardFrame>
-  );
-}
-
-/** One of the four figures under a province's name. */
-function Figure({ icon, tip, value }: { icon: PaintedName; tip: string; value: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2 bg-th-header px-2 py-1">
-      <Painted name={icon} size={32} />
-      <span className="min-w-0 leading-tight"><span className="block text-th-micro text-th-muted">{tip}</span><span className="block truncate text-th-row font-semibold tabular-nums">{value}</span></span>
-    </div>
   );
 }
 

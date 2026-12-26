@@ -46,11 +46,11 @@ function allOfWonder(w: Wonder): Gives {
 }
 
 /** Everything they give today, by the country that has them; `visitors` as if all of them could come (the books take off what a blockade keeps away). */
-export function landmarkEffects(): Map<string, { visitors: number; output: number; living: number; legitimacy: number }> {
+export function landmarkEffects(each?: (holder: string, pid: number, visitors: number, output: number) => void): Map<string, { visitors: number; output: number; living: number; legitimacy: number }> {
   const by = new Map<string, { visitors: number; output: number; living: number; legitimacy: number }>();
-  const add = (g: Gives) => { if (g.shut || !g.holder) return; let e = by.get(g.holder); if (!e) by.set(g.holder, (e = { visitors: 0, output: 0, living: 0, legitimacy: 0 })); e.visitors += g.trade; e.output += g.output; e.living += g.living; e.legitimacy += g.trust; };
-  for (const l of LANDMARKS) add(allOf(l));
-  for (const w of WONDERS) add(allOfWonder(w));
+  const add = (g: Gives, pid: number) => { if (g.shut || !g.holder) return; each?.(g.holder, pid, g.trade, g.output); let e = by.get(g.holder); if (!e) by.set(g.holder, (e = { visitors: 0, output: 0, living: 0, legitimacy: 0 })); e.visitors += g.trade; e.output += g.output; e.living += g.living; e.legitimacy += g.trust; };
+  for (const l of LANDMARKS) add(allOf(l), l.pid);
+  for (const w of WONDERS) add(allOfWonder(w), zoneProvince(w.zone));
   for (const e of by.values()) { e.living = Math.min(LANDMARK_MOST.living, e.living); e.legitimacy = Math.min(LANDMARK_MOST.trust, e.legitimacy); }
   return by;
 }

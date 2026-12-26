@@ -5,6 +5,7 @@
  *  What a link costs and how long it takes, and what a link does to a march,
  *  a supply line and a district's output. The state lives in store/roadStore.
  */
+import { LIFT_MOST } from '@/config/infrastructure';
 import { LINKS, LINK_RULES, CANAL, type LinkTier } from '@/config/roads';
 import { linkTier, canalBetween } from '@/sim/roadChannel';
 
@@ -18,6 +19,9 @@ export function linkCost(tier: LinkTier, km: number, ground: number, have: 0 | 1
 }
 
 /** Game-days to lay it: length over crew pace, slower on bad ground. */
+/** The part of what a place at its end makes that a road lifts: all of it, or as much as the road's price can bear (half at each end, LIFT_MOST). */
+export const roadWorth = (made: number, tier: LinkTier, cost: number): number => Math.min(made, (cost * LIFT_MOST) / 2 / LINKS[tier].gdp);
+
 export function linkDays(tier: LinkTier, km: number, ground: number): number {
   return Math.max(10, Math.ceil((km * ground) / LINKS[tier].kmPerDay));
 }

@@ -48,5 +48,5 @@ export function LandmarksBlock({ pid, zone }: { pid: number; zone?: number | nul
   useUnitStore((s) => s.rev); useSimStore((s) => Math.floor(s.gameHours / 24));
   const below = zone == null ? [] : landmarksSeen(pid, zone), list = landmarksSeen(pid).filter((l) => !below.includes(l)), known = wonderIn(pid), w = known?.zone === zone ? undefined : known;
   if (!list.length && !w) return null;
-  return <div className="mb-2">{list.map((l) => <KnownBy key={l.piece} l={l} />)}{w && <WonderRow w={w} />}</div>;
+  return <div className="mb-2">{list.map((l) => <KnownBy key={l.piece} l={l} />)}{w && <WonderRow w={w} />}<p className="pt-1 text-th-label text-th-muted">Visitors stay away as goods do: in a war, under sanctions, behind a blockade. A siege or a nuclear weapon stops it all.</p></div>;
 }

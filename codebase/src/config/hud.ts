@@ -28,6 +28,7 @@ export const TOPICS = {
 
   'nation.budget': { lens: 'economy', title: 'Treasury', says: 'Taxes, spending, next turn', icon: 'money', find: 'budget tax money income' },
   'stocks': { lens: 'economy', title: 'Stocks', says: 'What we hold, and how long it lasts', icon: 'build', find: 'oil gas coal food materials rare uranium ammunition fuel shortage' },
+  'build.steps': { lens: 'economy', title: 'What to do next', tab: 'Advice', says: 'The best step in each province, best first', icon: 'build', find: 'advice next step invest improve province best' },
   'build.now': { lens: 'economy', title: 'Being built', says: 'Works under way and finished', icon: 'build', find: 'queue construction' },
   'build.projects': { lens: 'economy', title: 'National projects', tab: 'Projects', says: 'Great works, stage by stage', icon: 'build', find: 'moon fusion rail port dam capital games space medicine energy great works' },
   'build.research': { lens: 'economy', title: 'Research', says: 'What our laboratories work on', icon: 'research', find: 'technology tech science' },
@@ -65,7 +66,7 @@ export type PanelId = 'country' | 'people' | 'build' | 'stocks' | 'research' | '
 export const PANELS: Record<PanelId, { view: LensId; title: string; icon: PaintedName; topics: readonly TopicId[]; wide?: 'table' }> = {
   country: { view: 'overview', title: 'Country', icon: 'country', topics: ['nation.summary', 'waiting', 'nation.goal', 'nation.government', 'people.standing', 'briefing', 'history'] },
   people: { view: 'overview', title: 'People', icon: 'people', topics: ['nation.living', 'nation.policy', 'people.security'] },
-  build: { view: 'economy', title: 'Build', icon: 'build', topics: ['build.now', 'build.projects'] },
+  build: { view: 'economy', title: 'Build', icon: 'build', topics: ['build.steps', 'build.now', 'build.projects'] },
   stocks: { view: 'economy', title: 'Stocks', icon: 'stocks', topics: ['stocks'] },
   research: { view: 'economy', title: 'Research', icon: 'research', topics: ['build.research'] },
   money: { view: 'economy', title: 'Money', icon: 'money', topics: ['nation.budget', 'nation.debt', 'nation.industry'] },
