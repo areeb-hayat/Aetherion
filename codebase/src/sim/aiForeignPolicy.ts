@@ -33,7 +33,6 @@ import { wwpiNow } from '@/sim/wwpiChannel';
 import { declareBlock } from '@/sim/escalationChannel';
 import '@/sim/escalationNow'; // registers the gate
 import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
-import { knobs } from '@/config/difficulty';
 import { greatRestraint, safeFrom, warMood } from '@/store/aiTemper';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
@@ -304,7 +303,7 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       const odds = warOdds(actor, them);
       if (!Number.isFinite(odds)) return { score: -1, motive: '' };
       // A terrified power near parity may strike first (pre-emption).
-      const margin = odds - WAR.aiPowerRatioToAttack / (knobs().aggression * warMood(actor, them)) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
+      const margin = odds - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
       if (margin <= 0) return { score: -1, motive: '' };
       // GDD 4.1: the same four locks the player faces (backing, odds, runway,
       // nuclear shadow). Tested last — it is the dear check and most states

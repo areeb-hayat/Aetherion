@@ -3,12 +3,12 @@ import type { PaintedName } from '@/ui/icons/Painted';
 
 /** Six ways to begin, from the easiest to the hardest. */
 export const RECOMMENDED: readonly { id: string; says: string }[] = [
-  { id: 'BRA', says: 'Room to grow, and no enemy at the border.' },
   { id: 'USA', says: 'The strongest of all. Everyone watches.' },
+  { id: 'BRA', says: 'Room to grow, and no enemy at the border.' },
   { id: 'DEU', says: 'Rich factories, but the oil comes from abroad.' },
   { id: 'IND', says: 'Big, young and armed. An old enemy next door.' },
-  { id: 'EGY', says: 'The canal of the world, and little bread.' },
   { id: 'EST', says: 'Tiny, clever, and next to a giant.' },
+  { id: 'EGY', says: 'The canal of the world, and little bread.' },
 ];
 
 export type StartBarId = 'wealth' | 'people' | 'army' | 'calm' | 'ground';
@@ -29,7 +29,7 @@ export const HARDNESS = [
 ] as const;
 
 /** A neighbour this many times as strong is a danger; a stock this far short of our own use is one too; calm below this is one. */
-export const START = { giant: 3, short: 0.5, rich: 1.6, restless: 40, firm: 65, top: 10, most: 3 } as const;
+export const START = { /** Who likes us this well is no danger. */ friendly: 25, /** From how many points a reason is named on the card; money only when it is what makes the start hard. */ weighty: 0.45, poorAt: 0.9, giant: 3, short: 0.5, rich: 1.6, restless: 40, firm: 65, top: 10, most: 3 } as const;
 
 /** The three first steps: each lights one thing on the screen, and is done by doing it. */
 export const FIRST_STEPS = [

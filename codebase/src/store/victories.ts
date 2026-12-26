@@ -28,7 +28,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { deed } from '@/store/home';
 import { useNotificationStore } from '@/store/notificationStore';
 import { sovereigns, useOrgStore } from '@/store/orgStore';
-import { paceNow } from '@/store/pace';
+import { GAME } from '@/config/victories';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { gainPrestige, losePrestige, prestigeOf } from '@/store/prestige';
 import { sharesBorder } from '@/store/pretexts';
@@ -173,12 +173,12 @@ function count(us: string): Record<string, Facts> {
 
 /* ---- how far each has come --------------------------------------------------------------------------------------------------- */
 
-export const endAt = (): number => paceNow().turns * WEEK;
+export const endAt = (): number => GAME.turns * WEEK;
 export const turnsToEnd = (): number => Math.max(0, Math.ceil((endAt() - now()) / WEEK));
 /** The output a country must reach to win by wealth. */
-export const wealthMark = (): number => (S().start?.top ?? 0) * paceNow().economy;
+export const wealthMark = (): number => (S().start?.top ?? 0) * GAME.economy;
 export function progressOf(n: string, v: VictoryId): number {
-  const f = S().facts[n], P = paceNow();
+  const f = S().facts[n], P = GAME;
   if (!f) return 0;
   switch (v) {
     case 'conquest': return clamp((f.taken ?? 0) / P.conquest);
@@ -191,7 +191,7 @@ export function progressOf(n: string, v: VictoryId): number {
 const pc = (x: number) => (x < 0.1 ? (x * 100).toFixed(1) : String(Math.round(x * 100)));
 /** Where it stands, in words. */
 export function standsOf(n: string, v: VictoryId): string {
-  const f = S().facts[n], P = paceNow();
+  const f = S().facts[n], P = GAME;
   if (!f) return '';
   switch (v) {
     case 'conquest': return `${pc(f.taken ?? 0)}% of the world taken, ${pc(P.conquest)}% needed`;
@@ -255,7 +255,7 @@ function newRace(us: string, h: number): Race | null {
       if (!can.length) continue;
       what = pick(can, 'what');
     } else if (kind === 'record') what = pick(Object.keys(RECORDS) as RecordId[], 'what');
-    const [a, b] = RACES[kind].turns, turns = Math.max(6, Math.round((a + unit(`race:${seq}:len`) * (b - a)) / paceNow().speed));
+    const [a, b] = RACES[kind].turns, turns = Math.max(6, Math.round((a + unit(`race:${seq}:len`) * (b - a))));
     const base: [number, number] = other ? [D().opinionOf(other, us), D().opinionOf(other, rival)] : [gdpOf(us), gdpOf(rival)];
     return { id: `race:${seq}`, kind, rival, other, what, from: h, until: h + turns * WEEK, base, effort: 0 };
   }
@@ -351,7 +351,7 @@ function races(us: string, h: number): void {
       say(h, `${nm(r.rival)} offers to share`, `${raceSays(r)}: we lead, and they would rather split it than lose it.`, 'MEDIUM');
     }
   }
-  if (S().races.length < RACE.atOnce && h / WEEK >= RACE.first && h / WEEK - S().lastRace >= Math.max(RACE.gapLeast, RACE.gap / paceNow().speed)) {
+  if (S().races.length < RACE.atOnce && h / WEEK >= RACE.first && h / WEEK - S().lastRace >= Math.max(RACE.gapLeast, RACE.gap)) {
     const r = newRace(us, h);
     if (r) { useVictories.setState((s) => ({ races: [...s.races, r], seq: s.seq + 1, lastRace: h / WEEK })); say(h, `${nm(r.rival)} races us`, `${raceSays(r)}. It is settled in ${turnsText(Math.round((r.until - r.from) / WEEK))}.`, 'MEDIUM'); }
   }
@@ -376,7 +376,7 @@ export function victoriesWeek(h: number): void {
   const week = Math.floor(h / WEEK), us = playerActor(), s0 = S();
   if (!us || s0.week === week || gdpOf(us) <= 0) return;
   const first = !s0.start;
-  if (first) useVictories.setState({ rivals: pickRivals(us, paceNow().rivals), then: owners() });
+  if (first) useVictories.setState({ rivals: pickRivals(us, GAME.rivals), then: owners() });
   useVictories.setState({ week });
   // names: a month's worth, a quarter at a time
   const F = VICTORY.fame, fame = { ...S().fame }, got = takeFame();
@@ -384,7 +384,7 @@ export function victoriesWeek(h: number): void {
     if (n === us) continue;
     const seeks = S().rivals.find((r) => r.id === n)?.aim === 'prestige', war = Object.values(D().wars).some((w) => w.attacker === n), was = fame[n] ?? openingFame(n);
     const month = fameStep(was, seeks ? F.seeker : F.other) + (war ? F.atWar : 0) + F.infamy * infamyOf(n) - Math.max(0, was - F.fadeFrom) * F.fade;
-    fame[n] = Math.max(0, Math.min(F.most, was + (month * paceNow().speed * 7) / 30 + fameStep(was, got[n] ?? 0)));
+    fame[n] = Math.max(0, Math.min(F.most, was + (month * 7) / 30 + fameStep(was, got[n] ?? 0)));
   }
   useVictories.setState({ fame });
   const facts = count(us);

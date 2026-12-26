@@ -16,7 +16,7 @@ import { addBoost } from '@/store/boosts';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { pushUnrestMany } from '@/store/emblemStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { paceNow } from '@/store/pace';
+import { GAME } from '@/config/victories';
 import { doneBy } from '@/store/projects';
 import { knows } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
@@ -53,7 +53,7 @@ export function publishEvents(h: number = useSimStore.getState().gameHours): voi
   publishWorldPrices(sum);
 }
 /** The turn the great event of an age comes. */
-export const eventTurn = (i: AgeId): number => Math.round(ageStart(i) + ((i < 2 ? ageStart(i + 1) : paceNow().turns) - ageStart(i)) * AGES[i].event);
+export const eventTurn = (i: AgeId): number => Math.round(ageStart(i) + ((i < 2 ? ageStart(i + 1) : GAME.turns) - ageStart(i)) * AGES[i].event);
 
 /** What of ours changes how an event treats us, and by how much growth a year. */
 const SOFTENS: Partial<Record<EventId, { has: (n: string) => boolean; by: number }>> = {
@@ -62,7 +62,7 @@ const SOFTENS: Partial<Record<EventId, { has: (n: string) => boolean; by: number
 /** One strikes: growth, unrest and prices change for those it concerns. */
 export function strike(id: EventId, h: number): Struck {
   const D = EVENTS[id], us = playerActor() ?? '', all = [...useWorldStore.getState().nations.keys()].filter((n) => isSovereign(n) && gdp(n) > 0), boost = (n: string, by: number, years: number) => addBoost(n, D.label, by, years, h);
-  const e: Struck = { id, age: D.age, from: h, until: h + Math.max(8, Math.round(D.turns / paceNow().speed)) * WEEK };
+  const e: Struck = { id, age: D.age, from: h, until: h + Math.max(8, D.turns) * WEEK };
   if (id === 'grain') pushUnrestMany(all.filter((n) => (nationLedger(n)?.development ?? 1) < EVENT.grain.poor).map((n) => [n, EVENT.grain.unrest]));
   if (id === 'plague') for (const n of all) boost(n, EVENT.plague.growth * (doneBy(n).health !== undefined ? EVENT.plague.healthy : 1), EVENT.plague.years);
   if (id === 'giant') {
@@ -93,7 +93,7 @@ export function worldEventsWeek(h: number): void {
   }
   const us = playerActor()!;
   for (const e of running(h)) if (e.missed && SOFTENS[e.id]?.has(us)) {
-    addBoost(us, EVENTS[e.id].label, SOFTENS[e.id]!.by, ((e.until - h) / WEEK / 52) * paceNow().speed, h);
+    addBoost(us, EVENTS[e.id].label, SOFTENS[e.id]!.by, ((e.until - h) / WEEK / 52), h);
     useWorldEvents.setState((x) => ({ past: x.past.map((q) => (q.from === e.from ? { ...q, missed: undefined } : q)) }));
   }
   for (const e of s.past) if (h >= e.until && h - e.until < WEEK) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'GLOBAL', kind: 'race', severity: 'LOW', headline: `${EVENTS[e.id].label}: it is over`, detail: `It lasted ${turnsText(Math.round((e.until - e.from) / WEEK))}.`, topic: 'nation.goal', about: [playerActor()!] });

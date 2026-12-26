@@ -24,6 +24,17 @@ import { useRoadStore } from '@/store/roadStore';
 import { outputOfProvince } from '@/store/townLife';
 import { neighbours } from '@/sim/graph';
 import { lookFurther, sayYes, stepsFor, useAllSteps, within } from '@/store/nextSteps';
+import { AIM, AIMS } from '@/config/aims';
+import { RECOMMENDED } from '@/config/start';
+import { inDefencePact, isRival } from '@/sim/diplomacy';
+import { legitimacyOf } from '@/sim/regime';
+import { hasNoGovernment } from '@/sim/sovereignty';
+import { aimsFor, aimsNow, aimsWeek, gloryOf, rankOfEconomy, useAims } from '@/store/aims';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { sharesBorder } from '@/store/pretexts';
+import { useRegimeStore } from '@/store/regimeStore';
+import { startCard } from '@/store/startCard';
 
 interface Tools { run: (name: string, fn: () => void) => void; ok: (cond: boolean, msg: string) => void; freshCampaign: (id: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
 
@@ -140,5 +151,41 @@ export function realismChecks({ run, ok, freshCampaign, play }: Tools) {
       ok(Math.abs(got - s.gain) < Math.abs(s.gain) * 0.15, `${n}, ${s.text.toLowerCase()} in ${W().provinces.get(pid)!.name}: promised ${(s.gain / 1e6).toFixed(1)}M a year for ${(s.cost / 1e6).toFixed(0)}M, the books gain ${(got / 1e6).toFixed(1)}M`);
       ok(s.cost / s.gain > 1.5, `...and no work pays for itself in under a year and a half (${(s.cost / s.gain).toFixed(1)} years)`);
     }
+  });
+
+  /* ---- the country is the difficulty (16), aims (18.2), glory (18.3) ---- */
+  const support = (n: string) => legitimacyOf(useRegimeStore.getState().factsFor(n, useSimStore.getState().gameHours)), spare = () => { const l = useEconomyStore.getState().ledger; return Math.max(0, useSimStore.getState().treasury - (l?.spending.total ?? 0) / 12); };
+  run('real: start 1. ten countries played the same simple way are as hard as their cards say, and each has a way forward in its first ten turns', () => {
+    const seen = ['USA', 'BRA', 'DEU', 'CHN', 'FRA', 'IND', 'EST', 'EGY', 'PAK', 'RWA'].map((n) => {
+      freshCampaign(n); const card = startCard(n)!; let spent = 0, done = 0, low = 100;
+      play((12 * 7) / 360, (d) => { if (d % 7 !== 1) return; low = Math.min(low, support(n)); if (d % 14 !== 1) return; while (!lookFurther(1e3)); const r = sayYes(within(useAllSteps.getState().steps, spare() / 2)); spent += r.spent; done += r.done; });
+      const friends = free().filter((x) => x !== n && inDefencePact(n, x)), mine = Math.max(1e-9, forcesOf(n).total + 0.1 * friends.reduce((t, x) => t + forcesOf(x).total, 0)), D = useDiplomacyStore.getState(), over = Math.max(0, ...free().filter((x) => x !== n && sharesBorder(n, x) && !inDefencePact(n, x) && (isRival(n, x) || D.opinionOf(x, n) < 25)).map((x) => Math.log10(forcesOf(x).total / mine)));
+      ok(done > 0 && spare() > 0 && support(n) > 25, `${n}: ${done} works begun in twelve weeks, money left, ${Math.round(support(n))} of 100 behind it`);
+      return { n, card, room: spent + spare(), over: Math.min(2, over), low };
+    });
+    // what the play itself showed: the money a player could move, the strongest neighbour who does not like us (beside what we have, and the tenth that sworn friends send at first), the lowest support
+    const top = Math.max(...seen.map((x) => x.room)), hard = (x: (typeof seen)[number]) => 1.1 * Math.log10(top / x.room) + x.over + Math.max(0, 60 - x.low) / 25;
+    const played = [...seen].sort((a, b) => hard(a) - hard(b)), told = [...seen].sort((a, b) => a.card.points - b.card.points), off = seen.reduce((t, x) => t + (played.indexOf(x) - told.indexOf(x)) ** 2, 0), rank = 1 - (6 * off) / (10 * 99);
+    ok(rank >= 0.85, `card ${told.map((x) => `${x.n} ${x.card.points.toFixed(1)}`).join(', ')}; played ${played.map((x) => `${x.n} ${hard(x).toFixed(1)}`).join(', ')}: they agree by ${rank.toFixed(2)}`);
+    for (const a of seen) for (const b of seen) if (b.card.points - a.card.points > 1.5) ok(hard(b) > hard(a), `${b.n} is harder than ${a.n}, on the card and in play`);
+  });
+  run('real: start 2. the six suggested go from the easiest to the hardest, and every card says why', () => {
+    freshCampaign('USA'); const p = RECOMMENDED.map((r) => startCard(r.id)!.points); ok(p.every((x, i) => i === 0 || x >= p[i - 1]), RECOMMENDED.map((r, i) => `${r.id} ${p[i].toFixed(1)}`).join(', '));
+    const cards = free().filter((n) => !hasNoGovernment(n)).map((n) => [n, startCard(n)] as const); ok(cards.every(([, c]) => !c || (/^[A-Z].{8,}[.]$/.test(c.why) && !/undefined|NaN|\bnull\b/.test(c.why))), `${cards.length} countries say why in a sentence`);
+    ok(!/little money/.test(startCard('DEU')!.why + startCard('CHE')!.why) && !/United States/.test(startCard('CAN')!.why), 'nobody calls Germany poor, or America a danger to Canada');
+  });
+  run('real: aims 1. every country sets out to do three to five things that fit it, and none is done on the first day', () => {
+    freshCampaign('USA'); const all = free().filter((n) => !hasNoGovernment(n)); const wrong = all.filter((n) => { const a = aimsFor(n); return a.length < AIM.least || a.length > AIM.most; }); ok(!wrong.length, `${all.length} countries${wrong.length ? `, but not ${wrong.join()}` : ''}`);
+    ok(Object.keys(AIMS).length >= 60, `${Object.keys(AIMS).length} have aims written for them`);
+    for (const n of ['USA', 'IND', 'PAK', 'RWA', 'EST', 'UKR', 'GRC', 'KAZ', 'BOL', 'NPL', 'CHE', 'MLI']) { freshCampaign(n); useEconomyStore.getState().recompute(); const a = aimsNow(); ok(a.length >= AIM.least && a.every((x) => !x.done && x.progress < 1 && x.stands.length > 5), `${n}: ${a.map((x) => `${x.says} (${Math.round(x.progress * 100)}%)`).join('; ')}`); }
+  });
+  run('real: aims 2. an aim reached is told once, lifts our name and our support, and is still reached after a save', () => {
+    freshCampaign('PAK'); useEconomyStore.getState().recompute(); aimsNow(); const D = useDiplomacyStore.getState(), was = support('PAK'); D.applyDelta('IND', 'PAK', 200); D.applyDelta('PAK', 'IND', 200);
+    const told = () => useNotificationStore.getState().log.filter((x) => /^We did it/.test(x.headline)).length, k = told(); aimsWeek(8 * DAY); ok(told() === k + 1 && aimsNow().filter((x) => x.done).length === 1, 'peace with India is told'); ok(support('PAK') > was, 'the people are proud of it');
+    aimsWeek(16 * DAY); aimsWeek(24 * DAY); ok(told() === k + 1, 'and told once'); flushDeferred(); const kept = JSON.stringify(useAims.getState().aims); void useAims.persist.rehydrate(); ok(JSON.stringify(useAims.getState().aims) === kept && /"done":/.test(kept), 'it is in the save');
+  });
+  run('real: glory 1. a small poor country that rose has more glory than a great one that stood still', () => {
+    const richer = (n: string, by: number) => { freshCampaign(n); useEconomyStore.getState().recompute(); aimsNow(); const l = useEconomyStore.getState().ledger!; useEconomyStore.setState({ ledger: { ...l, gdp: l.gdp * by } }); useSimStore.setState({ gameHours: 9 * 365 * DAY }); return gloryOf(n); };
+    const still = richer('USA', 1), rose = richer('RWA', 2.4), rank = rankOfEconomy('RWA'); ok(rose.total > still.total + 10, `Rwanda, earning 2.4 times as much and now number ${rank}: ${rose.total}; America, unchanged: ${still.total}`); ok(rose.parts.length === 5 && rose.parts.every((x) => x.points >= 0 && x.points <= x.of && x.says), rose.parts.map((x) => `${x.label} ${x.points}/${x.of}`).join(', '));
   });
 }

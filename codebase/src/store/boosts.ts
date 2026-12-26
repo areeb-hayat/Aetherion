@@ -5,7 +5,6 @@
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { growthPace } from '@/sim/growth';
 import { deferredStorage } from '@/lib/deferredStorage';
 
 export interface Boost { id: number; nation: string; label: string; perYear: number; from: number; years: number }
@@ -43,9 +42,8 @@ export function boostFactor(nation: string, hours: number): number {
   let x = 0;
   for (const b of of(nation)) {
     if (hours <= b.from) continue;
-    // in a shorter campaign it comes sooner and is over sooner; the gain is the same
-    const t = Math.min((hours - b.from) * growthPace(), b.years * YEAR);
-    const ease = Math.min(1, ((hours - b.from) * growthPace()) / RAMP);
+    const t = Math.min(hours - b.from, b.years * YEAR);
+    const ease = Math.min(1, (hours - b.from) / RAMP);
     x += b.perYear * (t / YEAR) * ease;
   }
   return Math.exp(x);
@@ -54,11 +52,11 @@ export function boostFactor(nation: string, hours: number): number {
 /** The growth the boosts add right now (a rate a year): what voters and the Nation drawer see of a boom or a slump. */
 export function boostRate(nation: string, hours: number): number {
   let r = 0;
-  for (const b of of(nation)) if (hours > b.from && hours < b.from + (b.years * YEAR) / growthPace()) r += growthPace() * b.perYear * Math.min(1, ((hours - b.from) * growthPace()) / RAMP);
+  for (const b of of(nation)) if (hours > b.from && hours < b.from + (b.years * YEAR)) r += b.perYear * Math.min(1, (hours - b.from) / RAMP);
   return r;
 }
 
 /** Boosts running now for a nation (for the screen: a boom or slump badge). */
 export function boostsOf(nation: string, hours: number): (Boost & { running: boolean; effect: number })[] {
-  return of(nation).map((b) => ({ ...b, running: hours < b.from + (b.years * YEAR) / growthPace(), effect: Math.exp(b.perYear * Math.min(b.years, (Math.max(0, hours - b.from) * growthPace()) / YEAR)) - 1 }));
+  return of(nation).map((b) => ({ ...b, running: hours < b.from + (b.years * YEAR), effect: Math.exp(b.perYear * Math.min(b.years, (Math.max(0, hours - b.from)) / YEAR)) - 1 }));
 }

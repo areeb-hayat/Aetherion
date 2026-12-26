@@ -1,5 +1,5 @@
 /** Governing (S12): occupied land, the people a war takes, regions and ministers, standing orders, the goal, the safe start, the starting force. Numbered as in docs/trace/S12.md. */
-import { AFTER_WAR, GOAL, GOALS, MOBILISE, OCCUPY, SAFE_START, SERVICE, STANDING, START_FORCE, WAR_ECONOMY } from '@/config/govern';
+import { AFTER_WAR, MOBILISE, OCCUPY, SAFE_START, SERVICE, STANDING, START_FORCE, WAR_ECONOMY } from '@/config/govern';
 import { INSTALLATIONS } from '@/config/installations';
 import { STOCKS } from '@/config/stockpiles';
 import { STRIKE_LABEL } from '@/config/nuclear';
@@ -192,16 +192,11 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     const b = snapshot(); later(1); useSimStore.setState({ treasury: 3e11 }); SO.standingWeek(hours()); closeTurn(b, 3); const acc = news().find((e) => e.kind === 'account')!; ok(!SO.useStanding.getState().done.length || acc.report!.some((s) => s.title === 'Done for us'), 'the turn account has a part for it');
   });
 
-  run('govern: 15. a goal at the start, followed to its end; the game itself ends when the whole world is ours and quiet', () => {
-    freshCampaign('EST'); GL.goalsDay(24); const set = (goal: never) => useSessionStore.getState().setOptions({ goal });
-    for (const id of Object.keys(GOALS)) { set(id as never); const v = GL.goalView(); ok(v.progress >= 0 && v.progress <= 1 && (id === 'free' || !!v.stands), `${v.label}: ${v.stands}`); plain([v.label, v.says, v.stands], 'it'); }
-    set('conquer' as never); const lat = land('LVA'); W().transfer([...lat, ...land('LTU')], 'EST'); useSimStore.setState({ gameHours: 24 * 7 * 3 }); GL.goalsDay(hours());
-    const want = land('EST').length >= GL.useGoals.getState().base!.land * GOAL.conquer; ok(want === (GL.useGoals.getState().reached !== undefined), 'reached when the land is there'); if (want) ok(news().some((e) => /goal is reached/.test(e.headline)), 'and told once');
-    set('survive' as never); W().transfer([lat[0]], 'RUS'); useSimStore.setState({ gameHours: 24 * 7 * 4 }); GL.goalsDay(hours()); ok(GL.goalView().failed, 'a lost province ends the goal of losing none');
+  run('govern: 15. the game itself ends when the whole world is ours and quiet', () => {
     freshCampaign('RUS'); const all = [...W().provinces.values()].filter((p) => !p.isSea && p.nationId && p.data.population > 0).map((p) => p.id); GL.goalsDay(24); W().transfer(all, 'RUS');
     const pid = all[5]; usePoliticsStore.setState((s) => ({ breakaways: { ...s.breakaways, [pid]: { provinceId: pid, since: 0, strength: 50, entrenched: false } as never } })); useSimStore.setState({ gameHours: 24 * 14 }); GL.goalsDay(hours()); ok(!useReign.getState().end, 'not while one province is in revolt');
     usePoliticsStore.setState({ breakaways: {} }); useSimStore.setState({ gameHours: 24 * 21 }); GL.goalsDay(hours()); ok(useReign.getState().end?.cause === 'world', 'then it ends');
-    set('free' as never); freshCampaign('RUS'); ok(!useReign.getState().end && land('RUS').length < all.length, 'and a new campaign starts on the old borders');
+    freshCampaign('RUS'); ok(!useReign.getState().end && land('RUS').length < all.length, 'and a new campaign starts on the old borders');
   });
 
   run('govern: 16. a safe start: nobody attacks us in the first turns unless we began it, and fewer questions; the advisor always has one thing to say', () => {

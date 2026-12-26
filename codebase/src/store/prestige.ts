@@ -14,7 +14,6 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { gameDate } from '@/lib/format';
-import { paceNow } from '@/store/pace';
 import { VICTORY, fameStep } from '@/config/victories';
 
 export const PRESTIGE = {
@@ -92,5 +91,5 @@ export function tickPrestige(gameHours: number, atWar: boolean, solvent: boolean
   d = fameStep(prestigeOf(), d);
   d -= Math.max(0, prestigeOf() - VICTORY.fame.fadeFrom) * VICTORY.fame.fade;
   const p = prestigeOf();
-  usePrestige.setState({ points: clamp(p + d * paceNow().speed) });
+  usePrestige.setState({ points: clamp(p + d) });
 }

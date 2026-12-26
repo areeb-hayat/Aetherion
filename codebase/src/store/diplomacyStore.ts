@@ -109,7 +109,7 @@ import { noteMemory, epochalOpinion } from '@/sim/memoryChannel';
 import { fearOpinion, fearOpinionAtMost } from '@/sim/fearChannel';
 import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
-import { paceNow } from '@/store/pace';
+import { GAME } from '@/config/victories';
 import { turnsText } from '@/lib/turnText';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
 import { peaceFelt } from '@/store/warMood';
@@ -341,7 +341,7 @@ export function playerActor(): string | null {
 }
 
 /** How long a peace binds the two who signed it. In a peace of ours it goes by the length of the campaign. */
-const truceHours = (a: string, b: string): number => { const us = playerActor(); return (WAR_RULES.truceYears * 360 * 24) / (us && (a === us || b === us) ? paceNow().truce : 1); };
+const truceHours = (a: string, b: string): number => { const us = playerActor(); return (WAR_RULES.truceYears * 360 * 24) / (us && (a === us || b === us) ? GAME.truce : 1); };
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
 function notify(severity: Severity, headline: string, detail?: string, id: string = crypto.randomUUID()) {

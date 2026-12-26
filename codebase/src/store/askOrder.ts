@@ -4,7 +4,6 @@ import { useTrade } from '@/features/trade/common';
 import type { TopicId } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';
 import { domainOfType, unitName } from '@/sim/units';
-import { helpLevel } from '@/config/difficulty';
 import { assaultPlan, lossWords, oddsWords } from '@/store/assault';
 import { forecastStrike } from '@/store/airWar';
 import { aimedZone, clickStrike, mapClick, previewOrder, strikersPicked } from '@/store/clickStrike';
@@ -44,11 +43,11 @@ export function orderSays(pid: number): { title: string; detail: string; odds?: 
   if (!u) return null;
   const [verb, extra] = what.split(' · ');
   const who = ids.length > 1 ? `${ids.length} units` : unitName(u), parts: string[] = [];
-  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); if (helpLevel() !== 'thin') { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: controllerOf(pid), share: p.ours / Math.max(0.01, p.ours + p.theirs), says: lossWords(p) }; } if (p.facing && !(p.ok && p.theirs <= 0.2)) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
+  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: controllerOf(pid), share: p.ours / Math.max(0.01, p.ours + p.theirs), says: lossWords(p) }; } if (p.facing && !(p.ok && p.theirs <= 0.2)) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
   else if (verb === 'Strike') {
     const f = u.id.startsWith('silo:') ? null : forecastStrike([u.id], [], pid, 'SHIPS');
     if (f) {
-      if (helpLevel() !== 'thin') parts.push(`About ${Math.round(f.targetLoss * 100)}% of what stands there would be hit`, `${f.lostAircraft < 0.5 ? 'hardly an' : `about ${Math.round(f.lostAircraft)}`} aircraft lost`);
+      parts.push(`About ${Math.round(f.targetLoss * 100)}% of what stands there would be hit`, `${f.lostAircraft < 0.5 ? 'hardly an' : `about ${Math.round(f.lostAircraft)}`} aircraft lost`);
       const guns = f.sams + f.onTheWay;
       parts.push(guns || f.interceptors ? `In the way: ${[guns ? `${guns} air defence ${guns === 1 ? 'site' : 'sites'}` : '', f.interceptors ? `${f.interceptors} fighter ${f.interceptors === 1 ? 'squadron' : 'squadrons'}` : ''].filter(Boolean).join(', ')}` : 'Nothing in the way');
     }
@@ -66,8 +65,8 @@ export function orderSays(pid: number): { title: string; detail: string; odds?: 
 const pct = (v: number) => Math.round(v * 100);
 /** What a strike would do, in plain words: what it hits, what may be lost, what is in the way, what it takes. */
 export function strikeSays(p: StrikePlan): string {
-  const parts: string[] = [], thin = helpLevel() === 'thin';
-  if (!thin) {
+  const parts: string[] = [];
+  {
     for (const u of p.units.slice(0, 3)) parts.push(`${u.name}: ${pct(u.lo)} to ${pct(u.hi)}% of its strength${u.dug ? ', it is under cover' : ''}`);
     if (p.units.length > 3) parts.push(`and ${p.units.length - 3} more units`);
     if (p.base) parts.push(`${p.base.name}: ${pct(p.base.lo)} to ${pct(Math.min(1, p.base.hi))}% of its health (now ${pct(p.base.health)}%)`);

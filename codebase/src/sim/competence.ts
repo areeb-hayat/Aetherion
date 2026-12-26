@@ -10,7 +10,6 @@ import { COMPETENCE, LIFE_BY_DOMAIN, MORALE, SKILLS_OF, UNIT_LIFE, UNIT_STATE, t
 import { PLAIN } from '@/config/models';
 import { UNIT_TYPES } from '@/config/units';
 import type { Unit } from '@/sim/units';
-import { skillFor } from '@/config/difficulty';
 import { commandSkill, doctrineSkill } from '@/sim/commandChannel';
 
 const TURN_HOURS = 7 * 24;
@@ -26,8 +25,7 @@ export function learntOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'>, skill: S
 }
 /** A skill as it fights: what it has learnt, what the national doctrine and its general add (S9), 0 to 100. */
 export function skillOf(u: Pick<Unit, 'type' | 'skills' | 'skillsAt'> & { id?: string; nation?: string }, skill: Skill, now: number): number {
-  // the difficulty's AI skill knob (D6): an AI nation's ratings are read at its multiple, never past 100
-  return Math.max(0, Math.min(100, (learntOf(u, skill, now) + doctrineSkill(u.nation, skill) + commandSkill(u.id, skill)) * skillFor(u.nation)));
+  return Math.max(0, Math.min(100, (learntOf(u, skill, now) + doctrineSkill(u.nation, skill) + commandSkill(u.id, skill))));
 }
 
 /** The unit's rating over the skills its kind uses (the mean), 0..100. */

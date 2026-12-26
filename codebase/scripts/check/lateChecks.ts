@@ -164,13 +164,11 @@ export function lateChecks({ run, ok, freshCampaign }: Tools) {
     const lost = [...new Set(rows.flatMap((l) => quoted(l.split('|').slice(-2)[0])))].filter((q) => !names.some((n) => n.startsWith(q))); ok(!lost.length, `and every one of them exists${lost.length ? `; not ${lost.slice(0, 12).join(' / ')}` : ''}`);
   });
 
-  run('late: 9. on Hard an attack is asked for without its odds, on Easy and Normal with them', () => {
-    const level = (l: 'easy' | 'normal' | 'hard') => useSessionStore.setState((x) => ({ options: { ...x.options, difficulty: l } }));
+  run('late: 9. an attack is asked for with its odds, for every country', () => {
     freshCampaign('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test');
     const units = () => useUnitStore.getState().units, land = useWorldStore.getState().provinces, foe = provincesOf('PAK').find((p) => controllerOf(p) === 'PAK' && [...neighbours(p)].some((n) => land.get(n)?.nationId === 'IND'))!, from = [...neighbours(foe)].find((n) => land.get(n)?.nationId === 'IND')!;
     const u = units().find((x) => x.nation === 'IND' && domainOfType(x.type) === 'land' && !x.order)!; useUnitStore.setState((x) => ({ units: x.units.map((y) => (y.id === u.id ? { ...y, location: from } : y)) })); useUnitMarkerStore.getState().selectUnit(u.id);
-    const says = (l: 'easy' | 'normal' | 'hard') => { level(l); return orderSays(foe)?.detail ?? ''; };
-    ok(/odds|Hopeless/.test(says('normal')) && /odds|Hopeless/.test(says('easy')), `told: "${says('normal')}"`); ok(says('hard') !== '' && !/odds|Hopeless/.test(says('hard')), `on Hard: "${says('hard')}"`);
-    level('normal'); useUnitMarkerStore.getState().selectUnit(null); freshCampaign('IND');
+    const says = orderSays(foe)?.detail ?? ''; ok(/odds|Hopeless/.test(says), `told: "${says}"`);
+    useUnitMarkerStore.getState().selectUnit(null); freshCampaign('IND');
   });
 }

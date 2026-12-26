@@ -6,7 +6,6 @@
 import { ARMS_TRADE, batchOf, DESIGNS, isKit, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
 import { DRILL_FRIENDS, UNIT_STATE } from '@/config/combatDictionary';
 import { ORDER, type Tier } from '@/config/dealsDictionary';
-import { costsFor } from '@/config/difficulty';
 import { modelByCode } from '@/config/models';
 import { TECHS } from '@/config/research';
 import type { UnitType } from '@/config/units';
@@ -91,7 +90,7 @@ export function saleWhyNot(seller: string, buyer: string, design: string): strin
 export const worthOf = (design: string): number => DESIGNS[design].cost + (Object.entries(DESIGNS[design].needs) as [StockId, number][]).reduce((n, [r, v]) => n + v * basePrice(r), 0);
 /** What one costs new from abroad: what it takes to make, and the maker's margin; more in a war, less from an army the buyer trains with. */
 export const fairPrice = (seller: string, buyer: string, design: string): number =>
-  worthOf(design) * costsFor(buyer) * (1 + ORDER.margin[designTier(design)] * (1 - DRILL_FRIENDS.margin * trainedWith(seller, buyer)) + (atWar(buyer) ? ORDER.warBuyer : 0));
+  worthOf(design) * (1 + ORDER.margin[designTier(design)] * (1 - DRILL_FRIENDS.margin * trainedWith(seller, buyer)) + (atWar(buyer) ? ORDER.warBuyer : 0));
 
 /** Sign it: the seller owes it from now on. `fair`: what a piece is worth, so a price below it (the rest was paid in the deal) comes back if the order dies. */
 export function placeOrder(seller: string, buyer: string, design: string, count: number, price: number): ArmsOrder {

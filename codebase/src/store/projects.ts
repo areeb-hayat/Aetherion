@@ -24,7 +24,6 @@ import { pushUnrest } from '@/store/emblemStore';
 import { deed } from '@/store/home';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gainPrestige } from '@/store/prestige';
-import { paceNow } from '@/store/pace';
 import { notYet } from '@/store/age';
 import { PROJECT_AGE } from '@/config/ages';
 import { knows } from '@/store/research';
@@ -74,7 +73,7 @@ export const doneBy = (n: string): Partial<Record<ProjectId, number>> => S().don
 /** One stage: what it costs this country, and the turns it takes at this length of campaign. */
 export function stageOf(n: string, what: ProjectId, way: Way): { cost: number; turns: number } {
   const d = PROJECTS[what], w = WAYS[way];
-  return { cost: Math.max(d.great ? PROJECT.leastGreat : PROJECT.least, outputOf(n) * d.share) * w.cost / paceNow().speed, turns: Math.max(2, Math.round((d.turns * w.turns) / paceNow().speed)) };
+  return { cost: Math.max(d.great ? PROJECT.leastGreat : PROJECT.least, outputOf(n) * d.share) * w.cost, turns: Math.max(2, Math.round(d.turns * w.turns)) };
 }
 /** Why it cannot be begun now; null when it can. */
 export function whyNotProject(n: string, what: ProjectId): string | null {

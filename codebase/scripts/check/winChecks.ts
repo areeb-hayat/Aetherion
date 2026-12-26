@@ -1,6 +1,6 @@
 /** Rivals and the five victories (docs/SPEC_SHIP.md 9 and 10, slice 10). */
 import { GREAT_IDS, GREAT_STAGES, PROJECT, PROJECTS } from '@/config/projects';
-import { VICTORIES, VICTORY_IDS, type PaceId } from '@/config/victories';
+import { VICTORIES, VICTORY_IDS, GAME } from '@/config/victories';
 import { UNSC } from '@/config/orgs';
 import { inDefencePact } from '@/sim/diplomacy';
 import { addBoost, useBoosts } from '@/store/boosts';
@@ -8,7 +8,6 @@ import { useBuildingStore } from '@/store/buildings';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { sovereigns, useOrgStore } from '@/store/orgStore';
-import { paceNow } from '@/store/pace';
 import { usePrestige } from '@/store/prestige';
 import { useResearchStore } from '@/store/research';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
@@ -23,10 +22,10 @@ type Ok = (cond: boolean, msg: string) => void;
 const nm = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n;
 
 export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => void; play: (years: number, onDay?: (day: number) => void) => unknown }): void {
-  // A long campaign with no orders at all, printed: WIN_PROBE=IND WIN_YEARS=6 WIN_PACE=evenings node scripts/check.mjs --only "win: probe"
+  // A long campaign with no orders at all, printed: WIN_PROBE=IND WIN_YEARS=6 node scripts/check.mjs --only "win: probe"
   run('win: probe', () => {
     const id = process.env.WIN_PROBE; if (!id) { ok(true, 'only with WIN_PROBE'); return; }
-    k.freshCampaign(id); useSessionStore.setState((s) => ({ options: { ...s.options, pace: (process.env.WIN_PACE as 'evening') ?? 'evenings' } }));
+    k.freshCampaign(id);
     let ms = 0, n = 0;
     k.play(Number(process.env.WIN_YEARS ?? 2), (day) => {
       const every = Number(process.env.WIN_EVERY ?? 26) * 7;
@@ -44,7 +43,7 @@ export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
   const week = (n = 1, each?: () => void) => { for (let i = 0; i < n && !(V.useVictories.getState().won && !V.useVictories.getState().on); i++) { set((Math.floor(hours() / WEEK) + 1) * WEEK); useEconomyStore.getState().recompute(); each?.(); P.projectsWeek(hours()); V.victoriesWeek(hours()); } };
   const S = () => V.useVictories.getState(), D = () => useDiplomacyStore.getState(), rich = () => useSimStore.setState({ treasury: 5e13 });
   /** A fresh campaign in its second turn, with the count begun; quiet: no rivals and no races, so that what is tested is alone. */
-  const begin = (id: string, pace: PaceId = 'evenings', quiet = true) => { k.freshCampaign(id); useSessionStore.setState((s) => ({ options: { ...s.options, pace } })); set(0); week(1); if (quiet) V.useVictories.setState({ rivals: [], races: [], lastRace: 1e9 }); return playerActor()!; };
+  const begin = (id: string, quiet = true) => { k.freshCampaign(id); set(0); week(1); if (quiet) V.useVictories.setState({ rivals: [], races: [], lastRace: 1e9 }); return playerActor()!; };
   const won = (n: string, v: string) => { const w = S().won; ok(w?.nation === n && w.victory === v, `${nm(n)} wins ${VICTORIES[v as 'conquest'].won} (${w ? `${nm(w.nation)}, ${w.victory}, turn ${Math.round(w.at / WEEK)}` : 'nobody did'})`); };
   const TEXT = /[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[object/;
 
@@ -58,7 +57,7 @@ export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
   run('win: 2. by wealth: first in the world, above the mark, for the turns it takes', () => {
     const me = begin('CHN'); rich(); addBoost(me, 'test', 0.6, 3, 0);
     let first = 0; week(300, () => { if (!first && (S().held[me] ?? 0) > 0) first = Math.round(hours() / WEEK); useSimStore.setState({ treasury: 1e12 }); });
-    won(me, 'economy'); const w = S().won; ok(!!w && first > 0 && Math.round(w.at / WEEK) - first >= paceNow().held - 2, `first at turn ${first}, won at ${w ? Math.round(w.at / WEEK) : '-'}: ${paceNow().held} turns had to pass`);
+    won(me, 'economy'); const w = S().won; ok(!!w && first > 0 && Math.round(w.at / WEEK) - first >= GAME.held - 2, `first at turn ${first}, won at ${w ? Math.round(w.at / WEEK) : '-'}: ${GAME.held} turns had to pass`);
     begin('CHN'); addBoost('CHN', 'test', 0.6, 3, 0); week(150, () => useSimStore.setState({ treasury: -1e9 })); ok(S().won?.nation !== 'CHN' && !(S().held.CHN > 0), 'an empty treasury counts for nothing');
   });
   run('win: 3. by friendship: a pact with the most votes', () => {
@@ -76,15 +75,15 @@ export function winChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
     let most = 0, asked = 0;
     week(700, () => { rich(); for (const g of GREAT_IDS) P.startProject(g, 'safe'); for (const r of P.runsOf(me)) if (r.waits !== undefined) { asked++; P.nextStage(r.id, 'safe'); } most = Math.max(most, P.runsOf(me).length); });
     won(me, 'progress'); ok(most === PROJECT.atOnce, `never more than ${most} at once`); ok(asked === GREAT_STAGES - 3, `we were asked before each of ${asked} stages`);
-    const t = S().won ? Math.round(S().won!.at / WEEK) : 0; ok(t > 250 && t < 650, `the shortest honest way takes ${t} of ${paceNow().turns} turns`);
+    const t = S().won ? Math.round(S().won!.at / WEEK) : 0; ok(t > 250 && t < 650, `the shortest honest way takes ${t} of ${GAME.turns} turns`);
   });
   run('win: 5. by its good name, when the end year comes', () => {
-    const me = begin('NGA', 'evening'); set((paceNow().turns - 2) * WEEK); usePrestige.setState({ points: 99, nation: me }); week(1); ok(!S().won, 'not a turn before the end year'); week(2, () => usePrestige.setState({ points: 99, nation: me })); won(me, 'prestige');
-    begin('NGA', 'evening'); set((paceNow().turns - 1) * WEEK); usePrestige.setState({ points: 10, nation: 'NGA' }); week(2); ok(!!S().won && S().won!.nation !== 'NGA', `with a poor name somebody else wins it (${nm(S().won?.nation ?? '')})`);
+    const me = begin('NGA'); set((GAME.turns - 2) * WEEK); usePrestige.setState({ points: 99, nation: me }); week(1); ok(!S().won, 'not a turn before the end year'); week(2, () => usePrestige.setState({ points: 99, nation: me })); won(me, 'prestige');
+    begin('NGA'); set((GAME.turns - 1) * WEEK); usePrestige.setState({ points: 10, nation: 'NGA' }); week(2); ok(!!S().won && S().won!.nation !== 'NGA', `with a poor name somebody else wins it (${nm(S().won?.nation ?? '')})`);
     V.playOn(); const at = S().week; week(5); ok(S().on && S().week > at && !!S().won, 'and the game goes on when we choose to play on');
   });
   run('win: 6. rivals fit us, have an aim, and we are warned well before they win', () => {
-    for (const id of ['IND', 'EST', 'BRA', 'CHN', 'NGA']) { begin(id, 'evenings', false); const r = S().rivals; ok(r.length === paceNow().rivals && new Set(r.map((x) => x.id)).size === r.length && !r.some((x) => x.id === id) && new Set(r.map((x) => x.aim)).size >= 2, `${nm(id)}: ${r.map((x) => `${nm(x.id)} (${x.aim})`).join(', ')}`); }
+    for (const id of ['IND', 'EST', 'BRA', 'CHN', 'NGA']) { begin(id, false); const r = S().rivals; ok(r.length === GAME.rivals && new Set(r.map((x) => x.id)).size === r.length && !r.some((x) => x.id === id) && new Set(r.map((x) => x.aim)).size >= 2, `${nm(id)}: ${r.map((x) => `${nm(x.id)} (${x.aim})`).join(', ')}`); }
     begin('IND'); useNotificationStore.setState({ log: [], toasts: [] }); addBoost('USA', 'test', 0.25, 6, hours()); const told: { t: number; h: string }[] = [];
     week(400, () => { for (const e of useNotificationStore.getState().log) if (/close to winning/.test(e.headline) && !told.some((x) => x.h === e.headline + e.detail)) told.push({ t: hours() / WEEK, h: e.headline + e.detail }); });
     const w = S().won; ok(w?.nation === 'USA' && told.length >= 2, `the United States win at turn ${w ? Math.round(w.at / WEEK) : '-'}, and we were told ${told.length} times`); ok(!!w && w.at / WEEK - told[0].t >= 20, `first ${w ? Math.round(w.at / WEEK - told[0].t) : 0} turns before`);

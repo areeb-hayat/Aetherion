@@ -1,5 +1,4 @@
 /** What needs us, on the map (S13, SPEC_HUD 6.2): the pulses, and where Tab goes next. Each says why in a few words. */
-import { helpLevel } from '@/config/difficulty';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { useBuildingStore } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
@@ -28,5 +27,5 @@ export function needs(): Need[] {
   const done = Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === me && !s.seed && s.doneAt <= h && s.doneAt > h - TURN_DAYS * 24).slice(0, MOST);
   for (const s of done) out.push({ id: `built${s.id}`, pid: s.pid, why: `Finished: ${BUILDING_BY_CODE.get(s.code)?.name ?? 'a building'}`, bad: false });
   for (const u of idleUnits(useUnitStore.getState().units, me).filter((x) => x.born !== undefined && x.born > 0 && x.born > h - 4 * TURN_DAYS * 24).slice(0, MOST)) out.push({ id: `new${u.id}`, pid: u.location, why: `${unitName(u)} is ready and has no orders`, bad: false, unit: u.id });
-  return helpLevel() === 'thin' ? out.filter((n) => n.bad) : out; // on Hard the map only points at trouble
+  return out;
 }

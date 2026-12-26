@@ -50,10 +50,10 @@ export function townChecks({ run, ok, freshCampaign }: Tools) {
 
   run('research: a first discovery takes about as long as a design in a factory, everywhere', () => {
     const design = studyTurns(TECHS.find((t) => t.branch === 'Arms' && t.cost === 150) ?? { ...TECHS[0], cost: 150 }), weeks: Record<string, number> = {};
-    for (const n of ['USA', 'IND', 'BRA', 'PAK', 'EST']) { freshCampaign(n); useSessionStore.setState((s) => ({ options: { ...s.options, pace: 'evenings' } })); weeks[n] = (150 / researchRate(n)) * 52; }
+    for (const n of ['USA', 'IND', 'BRA', 'PAK', 'EST']) { freshCampaign(n); weeks[n] = (150 / researchRate(n)) * 52; }
     ok(weeks.USA < weeks.IND && weeks.IND < weeks.PAK && weeks.PAK < weeks.EST, `the rich are faster: ${Object.entries(weeks).map(([n, w]) => `${n} ${Math.round(w)}`).join(', ')} weeks`);
     ok(weeks.USA > design * 0.5 && weeks.IND < design * 1.6 && weeks.EST < 60, `a factory needs ${design} for a design of that size, and even the smallest finishes one in about a year`);
-    freshCampaign('IND'); at(0); useSessionStore.setState((s) => ({ options: { ...s.options, pace: 'evenings' } })); const first = techTree('IND').filter((t) => t.state === 'available' && !t.at).sort((a, b) => a.cost - b.cost)[0]; ok(startResearch(first.id, 'IND').ok, `India starts on ${first.name}`);
+    freshCampaign('IND'); at(0); const first = techTree('IND').filter((t) => t.state === 'available' && !t.at).sort((a, b) => a.cost - b.cost)[0]; ok(startResearch(first.id, 'IND').ok, `India starts on ${first.name}`);
     let n = 0; while (n < 60 && !(useResearchStore.getState().done.IND ?? []).includes(first.id)) { n++; at(n * WEEK); tickResearch(n * WEEK); }
     ok(Math.abs(n - Math.ceil((first.years ?? 0) * 52)) <= 2, `and it is finished when it says: ${n} weeks, ${Math.ceil((first.years ?? 0) * 52)} promised`);
     const said = useNotificationStore.getState().log.find((e) => e.headline === `Research complete: ${first.name}`)?.detail ?? ''; ok(said.length > 0 && !/[A-Z]{2,}-\d|undefined/.test(said), `the news names what it opens: "${said}"`);

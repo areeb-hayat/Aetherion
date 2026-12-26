@@ -68,9 +68,9 @@ export interface DevSlotDef {
  *  funded up-front, takes buildDays of game time, and once complete its
  *  economic effect phases in over rampDays (a new rail line doesn't move the
  *  GDP needle the day the ribbon is cut). */
-/** A dollar of works (a step of roads, factories or port, or a road to a neighbour) lifts what a place makes by at most this much a year: about three years to pay for itself, the best a
+/** A dollar of works (a step of roads, factories or port, or a road to a neighbour) lifts what a place makes by at most this much a year: four to six years to pay for itself. More made every country that took all the advice grow by a fifth a year. Not better than the best a
  *  building does. Without it a road between two great cities paid for itself in a week. */
-export const LIFT_MOST = 1.4;
+export const LIFT_MOST = 0.8;
 
 export const DEV_TIME = {
   /** Completed tiers phase their economic effect in over this many game-days. */

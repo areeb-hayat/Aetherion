@@ -17,7 +17,7 @@ export interface Topic { lens: LensId; title: string; says: string; icon: IconNa
 export const TOPICS = {
   'waiting': { lens: 'overview', title: 'Waiting for our answer', tab: 'Waiting', says: 'Offers and decisions', icon: 'inbox', find: 'inbox post offer decision question' },
   'nation.summary': { lens: 'overview', title: 'Our country', tab: 'State', says: 'The state of the nation', icon: 'nation', find: 'summary growth output' },
-  'nation.goal': { lens: 'overview', title: 'Winning', says: 'Five ways to win, and who is ahead', icon: 'flag', find: 'win victory goal end score' },
+  'nation.goal': { lens: 'overview', title: 'Aims and winning', tab: 'Winning', says: 'What we set out to do, and who is ahead', icon: 'flag', find: 'win victory goal aim glory end score' },
   'nation.government': { lens: 'overview', title: 'Government', tab: 'Cabinet', says: 'Stability, elections, ministers', icon: 'stability', find: 'legitimacy cabinet minister election coup stability' },
   'nation.policy': { lens: 'overview', title: 'Policy', says: 'Laws, home rule and unrest', icon: 'edit', find: 'law censorship welfare draft autonomy' },
   'nation.living': { lens: 'overview', title: 'People', says: 'How our people live', icon: 'people', find: 'population classes living standard' },

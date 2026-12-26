@@ -86,17 +86,6 @@ export const AIMS: Record<FrontAim, { label: string; says: string }> = {
   take: { label: 'Take a place', says: 'Drives for one province.' },
 };
 
-/** The goal (19). The sandbox ends when every province on earth is ours and quiet; a chosen goal is tracked beside it. */
-export type GoalId = 'free' | 'grow' | 'conquer' | 'bloc' | 'survive';
-export const GOALS: Record<GoalId, { label: string; says: string }> = {
-  free: { label: 'No goal', says: 'Play as you like.' },
-  grow: { label: 'Grow', says: 'Double our output.' },
-  conquer: { label: 'Conquer', says: 'Hold three times the land we began with.' },
-  bloc: { label: 'Lead a bloc', says: 'Be sworn to eight countries, and strongest of them.' },
-  survive: { label: 'Survive', says: 'Ten years without losing a province.' },
-};
-export const GOAL = { grow: 2, conquer: 3, bloc: 8, surviveYears: 10 } as const;
-
 /** The first turns (19): nobody attacks us unless we began it, and fewer questions are put to us. */
 export const SAFE_START = { turns: 13, questions: 0.5 } as const;
 

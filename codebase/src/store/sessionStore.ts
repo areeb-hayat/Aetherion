@@ -12,15 +12,11 @@
  *  Transient fields (setup preview state) are excluded from persistence via
  *  `partialize` so they never leak between sessions.
  */
-import type { PaceId } from '@/config/victories';
-import type { GoalId } from '@/config/govern';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { SimSpeed } from '@/types';
 import { vault } from '@/lib/vault';
 import { SIM } from '@/config/gameConfig';
-import { DEFAULT_DIFFICULTY, type Difficulty } from '@/config/ui';
-import { registerDifficultySource } from '@/config/difficulty';
 import { startingTreasuryFor } from '@/sim/nationLedger';
 
 export type Screen = 'menu' | 'setup' | 'playing';
@@ -30,16 +26,10 @@ export type Screen = 'menu' | 'setup' | 'playing';
  *  options are flavour toggles, not micromanagement tiers. */
 export interface GameOptions {
   ironman: boolean;
-  difficulty: Difficulty;
-  /** What we play for (S12); absent = no goal. */
-  goal?: GoalId;
-  /** How long the campaign is meant to be; absent = several evenings. */
-  pace?: PaceId;
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {
   ironman: false,
-  difficulty: DEFAULT_DIFFICULTY,
 };
 
 export interface PersistedSim {
@@ -136,8 +126,6 @@ export const useSessionStore = create<SessionState>()(
         // v1 → v2: the complexity doctrine collapsed into the single mode.
         const s = persisted as { options?: GameOptions & { complexity?: string } };
         if (s?.options && 'complexity' in s.options) delete s.options.complexity;
-        // v2 → v3: difficulty arrived.
-        if (s?.options && !s.options.difficulty) s.options.difficulty = DEFAULT_DIFFICULTY;
         return persisted as SessionState;
       },
       // Persist only durable campaign state — never the transient setup preview.
@@ -157,5 +145,3 @@ export const useSessionStore = create<SessionState>()(
 export const hasCampaign = (s: Pick<SessionState, 'playerNation' | 'startedISO'>) =>
   !!s.playerNation && !!s.startedISO;
 
-// the sim reads the level and the player through config/difficulty and never imports this store (D6)
-registerDifficultySource(() => ({ level: useSessionStore.getState().options.difficulty ?? DEFAULT_DIFFICULTY, player: useSessionStore.getState().playerNation }));

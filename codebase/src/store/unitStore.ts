@@ -25,6 +25,7 @@ import { poolShort, resetManpower } from '@/store/manpower';
 import { resetOccupation } from '@/store/occupation';
 import { resetStanding } from '@/store/standing';
 import { resetGoals } from '@/store/goals';
+import { resetAims } from '@/store/aims';
 import { resetHome } from '@/store/home';
 import { resetProvinceLife } from '@/store/provinceLife';
 import { resetProjects } from '@/store/projects';
@@ -1507,7 +1508,7 @@ export const useUnitStore = create<UnitState>()(
         resetManpower();
         resetOccupation();
         resetStanding();
-        resetGoals();
+        resetGoals(); resetAims();
         resetProvinceLife(); resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();
         useReign.getState().reset();
         useLegacy.getState().reset();

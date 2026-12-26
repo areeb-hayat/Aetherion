@@ -578,3 +578,10 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **On a lake:** oil field, gas works, fishing harbour, wind farm. Nothing else.
 - **Two provinces that touch only across a lake are no longer neighbours**, except where that would cut a piece of land off from the rest.
 - **Short names for six countries:** United States, Tanzania, Serbia, DR Congo, Congo, Micronesia.
+
+## 2026-12-26 to 27 (the realism spec, branch `realism`)
+- **Works pay back in four to six years.** A dollar of roads, factories or port lifts output by at most $0.80 a year (`LIFT_MOST`). Real public works give less, but then nobody would ever see them pay in a game of fifteen years. To change: one number in `config/infrastructure.ts`.
+- **The goal you chose at the start is gone; the country's own aims take its place.** Two lists of things to want would say the same twice. To change: the table in `config/aims.ts`.
+- **Glory counts** aims 35, richer people 20, a higher place 15, life at home 15, a good name 15. To change: `GLORY` in `config/aims.ts`.
+- **Ukraine begins with all its land on this map**, Crimea too, so its aims are to keep it, earn more and find friends, not to win land back.
+- **"Little money" is said only of poor countries.** Estonia is called small beside the great ones, not poor. A giant who likes us or is sworn to us is no danger on the card.

@@ -414,7 +414,7 @@ import { useLegacy } from '@/store/legacy';
 import { setWaterZones, waterProvinces, allWaterZones, waterZoneOf, waterLinks, isWaterZone } from '@/sim/waterZones';
 import { useReign, endReign, tickReign, changeOfGovernment as changeOfGovernmentFn } from '@/store/reign';
 import { KEYS, DEFAULT_KEYS, applyBindings, keyOwner } from '@/config/keybindings';
-import { SAVES, CAMPAIGN, DIFFICULTY } from '@/config/ui';
+import { SAVES, CAMPAIGN } from '@/config/ui';
 import { theme as THEME } from '@/config/tokens';
 import { themeCss } from '@/config/cssVars';
 import { startEngine as startEngineSP, stopEngine as stopEngineSP, setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
@@ -6854,14 +6854,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(KEYS.endTurn === DEFAULT_KEYS.endTurn, 'resetting restores the defaults');
     ok(new Set(Object.values(DEFAULT_KEYS)).size === Object.keys(DEFAULT_KEYS).length, 'default keys are unique');
 
-    // difficulty
-    const tre = (d: 'easy' | 'normal' | 'hard') => {
-      useSessionStore.getState().beginCampaign('TUR', { ...useSessionStore.getState().options, difficulty: d });
-      return useSessionStore.getState().sim.treasury;
-    };
-    const n = tre('normal');
-    ok(tre('easy') === n && tre('hard') === n, 'difficulty does not change the starting treasury (D6: only four knobs move)');
-    tre('normal'); // the checks after this one play the normal game
   });
 
   /* -- Domestic politics: policy dials, elections, AI governments (Ch.13/21) - */

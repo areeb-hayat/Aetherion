@@ -21,14 +21,13 @@ import { coupView } from '@/store/coups';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { paceNow } from '@/store/pace';
 import { ageAt } from '@/store/age';
 import { STORY_AGE } from '@/config/ages';
 import { siteFor } from '@/store/projects';
 import { refugeesOf } from '@/store/refugees';
 import { useSimStore } from '@/store/simStore';
 import { pairKey } from '@/sim/diplomacy';
-import { growthPace, growthRate, yearsElapsed } from '@/sim/growth';
+import { growthRate, yearsElapsed } from '@/sim/growth';
 import { neighbours } from '@/sim/graph';
 import { latitudeOf } from '@/sim/movement';
 import { legitimacyOf } from '@/sim/regime';
@@ -50,7 +49,6 @@ export const resetStories = (): void => useStories.setState(fresh(), true);
 const S = () => useStories.getState(), nm = (n?: string) => (n ? useWorldStore.getState().nations.get(n)?.name ?? '' : '');
 const place = (pid: number | null) => (pid === null ? '' : useWorldStore.getState().provinces.get(pid)?.name ?? '');
 const booksOf = (n: string) => { const own = useEconomyStore.getState().ledger; return own && own.id === n ? own : nationLedger(n); };
-const speed = () => Math.max(0.6, paceNow().speed);
 const fill = (s: string, x: { pid: number; other?: string }, n: string) => s.replace(/\{place\}/g, place(x.pid)).replace(/\{capital\}/g, place(capitalProvinceOf(n))).replace(/\{other\}/g, nm(x.other)).replace(/\{us\}/g, nm(n));
 
 /* ---- what the state of the world calls for ------------------------------------------------------------------------------- */
@@ -64,7 +62,7 @@ export function ripe(id: StoryId, n: string, h: number): Ripe | null {
   const at = (weight: number, pid = city.id, other?: string): Ripe => ({ weight, pid, other }), row = (s: string) => stockView(n).find((r) => r.id === s);
   const second = () => own.map((p) => w.get(p)!).filter((p) => p && !p.isSea).sort((a, b) => b.data.population - a.data.population)[1]?.id ?? city.id;
   const near = () => [...borderingNations(n)].filter((x) => x !== n && !d.wars[pairKey(n, x)]);
-  const growth = growthRate(n, yearsElapsed(h)) / growthPace(), month = new Date(Date.UTC(2026, 0, 1) + h * 3.6e6).getUTCMonth(), south = city.centroid[1] < 0, cool = Math.abs(latitudeOf(city.id)) > 30, people = (x: string) => getNationStat(x)?.population ?? 0;
+  const growth = growthRate(n, yearsElapsed(h)), month = new Date(Date.UTC(2026, 0, 1) + h * 3.6e6).getUTCMonth(), south = city.centroid[1] < 0, cool = Math.abs(latitudeOf(city.id)) > 30, people = (x: string) => getNationStat(x)?.population ?? 0;
   switch (id) {
     case 'drought': { const farm = siteFor(n, 'farm'), dry = own.filter((p) => DRY.has(w.get(p)?.data.terrain ?? '')).length / Math.max(1, own.length), food = row('FOOD'); return farm && (dry > 0.08 || food?.turnsLeft !== null) ? at(0.4 + dry + (food?.short ? 1.5 : food?.turnsLeft !== null ? 0.7 : 0), farm.id) : null; }
     case 'flood': { const r = riverSite(n); return r ? at(0.6 * (workingAt(n, WORK.dam.code).includes(r.id) ? WORK.dam.floods : 1), r.id) : null; }
@@ -121,13 +119,13 @@ function answered(d: Dilemma, option: string, h: number): void {
   const o = STORIES[l.id].steps[l.step].options.find((x) => x.id === option); if (!o) return;
   const to = pick(o.to, l, d.nation), path = [...l.path, o.label];
   if (to.startsWith('end:')) return finish({ ...l, path }, to.slice(4) as Tone, d.nation, h);
-  const [a, b] = STORY.gap, wait = Math.max(1, Math.round((a + unit(`${d.id}:gap`) * (b - a)) / speed()));
+  const [a, b] = STORY.gap, wait = Math.max(1, Math.round((a + unit(`${d.id}:gap`) * (b - a))));
   useStories.setState({ live: { ...l, step: to, asked: undefined, path, next: h + wait * WEEK } });
 }
 function finish(l: Live, end: Tone, n: string, h: number): void {
   const def = STORIES[l.id], e = def.ends[end], title = fill(e.title, l, n), says = fill(e.says, l, n), [a, b] = STORY.rest;
   const done = applyFx(n, { ...toFx(e.fx, n, l.other), boost: e.fx.growth ? [title, ...e.fx.growth] : undefined }, h, title);
-  useStories.setState((s) => ({ live: null, after: h + Math.round((a + unit(`${n}:${h}:rest`) * (b - a)) / speed()) * WEEK, past: [{ id: l.id, end, at: h, says, title, answers: l.path.length }, ...s.past].slice(0, STORY.keep) }));
+  useStories.setState((s) => ({ live: null, after: h + Math.round((a + unit(`${n}:${h}:rest`) * (b - a))) * WEEK, past: [{ id: l.id, end, at: h, says, title, answers: l.path.length }, ...s.past].slice(0, STORY.keep) }));
   useTimeline.getState().record({ at: h, name: title, category: 'politics', nations: [n], pid: l.pid, importance: 2, summary: says, detail: `${l.path.join('. ')}. ${says}`, links: [] });
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'DOMESTIC', kind: 'home', severity: 'HIGH', headline: title, detail: `${says} ${done}.`, pid: l.pid, about: [n] });
 }
@@ -140,7 +138,7 @@ setStories({
 export function storiesWeek(h: number): void {
   const n = playerActor(), week = Math.floor(h / WEEK), s = S();
   if (!n || s.week === week) return;
-  if (s.after < 0) { useStories.setState({ week, after: h + Math.max(1, Math.min(STORY.first, Math.round(STORY.first / speed()))) * WEEK }); return; }
+  if (s.after < 0) { useStories.setState({ week, after: h + Math.max(1, Math.min(STORY.first, Math.round(STORY.first))) * WEEK }); return; }
   useStories.setState({ week });
   if (s.live) {
     const open = dilemmas(n).some((d) => d.tpl === keyOf(s.live!.id, s.live!.step));
@@ -155,7 +153,7 @@ export function storiesWeek(h: number): void {
 }
 /** One of those the world calls for, the loudest most often. */
 export function nextStory(n: string, h: number): StoryId | null {
-  const rest = (STORY.again / speed()) * WEEK, list = STORY_IDS.flatMap((id) => { const last = S().past.find((p) => p.id === id); if (last && h - last.at < rest) return []; const r = ripe(id, n, h); return r && r.weight > 0 ? [{ id, w: r.weight }] : []; });
+  const rest = (STORY.again) * WEEK, list = STORY_IDS.flatMap((id) => { const last = S().past.find((p) => p.id === id); if (last && h - last.at < rest) return []; const r = ripe(id, n, h); return r && r.weight > 0 ? [{ id, w: r.weight }] : []; });
   let x = unit(`${n}:${Math.floor(h / WEEK)}:story`) * list.reduce((t, y) => t + y.w, 0);
   for (const y of list) { x -= y.w; if (x <= 0) return y.id; }
   return list.at(-1)?.id ?? null;

@@ -15,16 +15,13 @@ The main menu has three tabs: **Play**, **How to play** and **Settings**.
 On **Play** you'll find:
 
 - **Continue** (only if you already have a campaign) — shows the game date you left off on.
-- **New game** — pick a nation on the globe or type its name in the search box. Click a nation to review its dossier (population, GDP, treasury, credit, government, terrain, and more). There are switches for **Fog of war** and **One save only**, a goal to play for, and a difficulty choice:
-  - **Gentle**: calmer neighbours, cheaper works and arms, a narrower swing of luck; odds and previews are shown.
-  - **Standard**: the world as it is.
-  - **Grim**: bolder neighbours, dearer works, arms and loans, a wider swing of luck; odds are hidden.
+- **New game** — pick a nation on the globe or type its name in the search box. Click a nation to review its dossier (population, GDP, treasury, credit, government, terrain, and more). There is one switch, **One save only**. The country is the difficulty: its card says how hard the start is and why, and what this country sets out to do (three to five aims of its own). Every game follows the same rules and lasts 8 to 12 hours, with four rivals; after the end you may play on.
   
   Then click **Begin** (it reads "Select a nation" until you have picked one).
 - **Load game** — pick a saved game.
 - **Flag and insignia maker** — design flags and unit badges (see below).
 
-A new campaign opens on your own country with one lit place, one sentence and your goal. Nothing has to be read first.
+A new campaign opens on your own country with one lit place, one sentence and your aims. Nothing has to be read first.
 
 ---
 
@@ -63,7 +60,7 @@ Rest the mouse on any figure to read where it comes from.
 
 ## The four lenses
 
-- **Overview**: our country, the goal, government and ministers, laws, people, security, what waits for an answer, the chronicle.
+- **Overview**: our country, its aims, government and ministers, laws, people, security, what waits for an answer, the chronicle.
 - **Economy**: the treasury, stocks, what is being built, research, industry, debt. To build, click one of our provinces.
 - **Military**: units, battles and sieges, fronts and generals, blockades, land we took, recruiting, call-up, standing orders, nuclear weapons. The map shows ours, allied, neutral and enemy ground.
 - **Diplomacy**: countries, trade, friends and rivals, bases abroad, alliances and the UN. The map shows how each country sees us.

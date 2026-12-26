@@ -19,6 +19,7 @@ import { countriesFor } from '@/store/orgStore';
 import { turnsText } from '@/lib/turnText';
 import { useAccount } from '@/store/accountState';
 import { openTrade, showNation, showPlace } from '@/store/askOrder';
+import { gloryOf } from '@/store/aims';
 import { offers as tradeOffers } from '@/store/dealDesk';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { useDilemmas, dilemmas } from '@/store/dilemmas';
@@ -64,7 +65,7 @@ import { DoctrinePicker } from '@/features/units/Training';
 import { ActiveWars, ForceBar, NuclearProgramme, NuclearRelease, OrderOfBattle } from '@/features/drawers/army';
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
-import { Fronts, Goal, OccupiedLand, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
+import { Fronts, OurAims, OurGlory, OccupiedLand, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
 import { Winning } from '@/features/winning/Winning';
 import { Rivals } from '@/features/winning/Rivals';
 import { Projects } from '@/features/winning/Projects';
@@ -213,7 +214,7 @@ export function TopicBody({ id }: { id: TopicId }) {
   switch (id) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
-    case 'nation.goal': return <><Winning /><Section id="goal.own" title="A goal of our own"><Goal /></Section></>;
+    case 'nation.goal': return <><p className="text-th-row font-semibold">What we set out to do</p><OurAims /><Winning /><Section id="goal.glory" title="Our glory" summary={`${gloryOf(me).total} of 100`}><OurGlory /></Section></>;
     case 'nation.government': return <><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><HomeFront me={me} /></>;
     case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
     case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;

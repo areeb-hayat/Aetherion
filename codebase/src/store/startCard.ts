@@ -9,10 +9,11 @@ import { forcesOf } from '@/sim/military';
 import { structuralLegitimacy } from '@/sim/regime';
 import { computeFlows, type Flow } from '@/sim/stockpiles';
 import { isDependency, isSovereign, sovereignOf } from '@/sim/sovereignty';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { sharesBorder } from '@/store/pretexts';
 import { useWorldStore } from '@/store/worldStore';
 
-export interface StartCard { bars: Record<StartBarId, { level: number; says: string }>; strengths: string[]; dangers: string[]; hard: (typeof HARDNESS)[number]; points: number }
+export interface StartCard { bars: Record<StartBarId, { level: number; says: string }>; strengths: string[]; dangers: string[]; hard: (typeof HARDNESS)[number]; points: number; /** What makes it so. */ why: string }
 
 let world: { rev: unknown; size: number; flows: Map<string, Flow>; gdp: string[]; people: string[]; army: string[]; top: { gdp: number; people: number; army: number } } | null = null;
 function worldNow() {
@@ -35,7 +36,7 @@ export function startCard(n: string): StartCard | null {
   const f = forcesOf(n), flow = w.flows.get(n), nations = useWorldStore.getState().nations, name = (x: string) => nations.get(x)?.name ?? x;
   const own = (id: StockId) => { const k = STOCK_IDS.indexOf(id), use = flow?.base[k] ?? 0; return use > 0 ? (flow!.made[k] ?? 0) / use : 1; };
   const calm = structuralLegitimacy(s.government, devIndex(perCapitaFor(n))), ground = LIFE.reduce((a, id) => a + Math.min(1, own(id)), 0) / LIFE.length;
-  const next = [...nations.keys()].filter((x) => x !== n && isSovereign(x) && x !== sovereignOf(n) && sharesBorder(n, x)), giant = [...next].sort((a, b) => forcesOf(b).total - forcesOf(a).total)[0], over = giant ? forcesOf(giant).total / Math.max(f.total, 1e-9) : 0;
+  const next = [...nations.keys()].filter((x) => x !== n && isSovereign(x) && x !== sovereignOf(n) && sharesBorder(n, x)), giant = [...next].filter((x) => !inDefencePact(n, x) && useDiplomacyStore.getState().opinionOf(x, n) < START.friendly).sort((a, b) => forcesOf(b).total - forcesOf(a).total)[0], over = giant ? forcesOf(giant).total / Math.max(f.total, 1e-9) : 0;
   const foes = [...nations.keys()].filter((x) => x !== n && isRival(n, x)).sort((a, b) => Number(next.includes(b)) - Number(next.includes(a)) || forcesOf(b).total - forcesOf(a).total), foe = foes[0];
   const friends = [...nations.keys()].filter((x) => x !== n && isSovereign(x) && inDefencePact(n, x)).length;
   const up: string[] = [], down: string[] = [], r = { gdp: place(w.gdp, n), people: place(w.people, n), army: place(w.army, n) };
@@ -59,10 +60,18 @@ export function startCard(n: string): StartCard | null {
   if (calm < START.restless) down.push('Its people are restless');
   if (s.gdpPerCapita < 3_000) down.push('Poor: every coin counts');
   if (!down.length) down.push('Everybody expects much of it');
-  const points = (isDependency(n) ? 1.5 : 0) + (foe ? (next.includes(foe) ? 0.6 : 0.3) * Math.min(1.5, forcesOf(foe).total / Math.max(f.total, 1e-9)) : 0) + (over > 1 && friends < 3 ? Math.min(2, Math.log10(over) * 1.3) : over > 1 ? Math.min(1, Math.log10(over) * 0.6) : 0)
-    + (1 - ground) * 1.2 + (calm < 60 ? (60 - calm) / 25 : 0) + (1 - scale(s.gdp, w.top.gdp, 4)) * 2.6;
+  const weigh: [number, string][] = [
+    [isDependency(n) ? 1.5 : 0, 'another country rules us'],
+    [foe ? (next.includes(foe) ? 0.6 : 0.3) * Math.min(1.5, forcesOf(foe).total / Math.max(f.total, 1e-9)) : 0, `${foe ? name(foe) : ''} is an old enemy`],
+    [over > 1 && friends < 3 ? Math.min(2, Math.log10(over) * 1.3) : over > 1 ? Math.min(1, Math.log10(over) * 0.6) : 0, `${giant ? name(giant) : ''}, next door, is far stronger`],
+    [(1 - ground) * 1.2, 'much of what we live on comes from abroad'],
+    [calm < 60 ? (60 - calm) / 25 : 0, 'the people are restless'],
+    [(1 - scale(s.gdp, w.top.gdp, 4)) * 2.6, s.gdpPerCapita > 15_000 ? 'the country is small beside the great ones' : 'there is little money to begin with'],
+  ];
+  const points = weigh.reduce((t, [p]) => t + p, 0), hard = HARDNESS.find((h) => points <= h.upTo)!, heavy = weigh.filter(([p], i) => p >= (i === weigh.length - 1 ? START.poorAt : START.weighty)).sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, t]) => t);
+  const why = heavy.length ? `${heavy.join(', and ')}.`.replace(/^./, (x) => x.toUpperCase()) : hard.says;
   return {
-    points, hard: HARDNESS.find((h) => points <= h.upTo)!, strengths: up.slice(0, START.most), dangers: down.slice(0, START.most),
+    points, hard, why, strengths: up.slice(0, START.most), dangers: down.slice(0, START.most),
     bars: {
       wealth: { level: scale(s.gdp, w.top.gdp, 4), says: r.gdp ? `${r.gdp} of ${w.gdp.length} in the world` : '' }, people: { level: scale(s.population, w.top.people, 4), says: r.people ? `${r.people} of ${w.people.length} in the world` : '' },
       army: { level: scale(f.total, w.top.army, 4), says: r.army ? `${r.army} of ${w.army.length} in the world` : '' }, calm: { level: calm / 100, says: `Support at home ${calm} of 100` }, ground: { level: ground, says: `${Math.round(ground * 100)}% of what it uses` },

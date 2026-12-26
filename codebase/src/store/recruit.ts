@@ -22,7 +22,6 @@ import { recipeOf } from '@/sim/stockpiles';
 import { bagShort, spendBag } from '@/store/stockpiles';
 import { aiPay } from '@/store/aiTreasury';
 import { mayBuild } from '@/store/dealState';
-import { costsFor } from '@/config/difficulty';
 import { TECHS } from '@/config/research';
 import { DESIGNS, isKit, pieces, PLANTS, unitOf } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE } from '@/config/buildings';
@@ -64,7 +63,7 @@ export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getStat
 export function priceOf(nation: string, type: UnitType, code?: string): number {
   const x = code ? modelByCode.get(code) : undefined, dom = powerDomain(domainOfType(type));
   if (dom === 'naval' && !nationCoastal(nation)) return Infinity;
-  return UNIT_PRICE[type] * (x ? x.power * x.cost : 1) * (1 + WAGE_SPREAD[dom] * devIndex(perCapitaFor(nation))) / defenceRate(nation) * perkOf(nation, 'raiseCost') * costsFor(nation);
+  return UNIT_PRICE[type] * (x ? x.power * x.cost : 1) * (1 + WAGE_SPREAD[dom] * devIndex(perCapitaFor(nation))) / defenceRate(nation) * perkOf(nation, 'raiseCost');
 }
 
 /** The power one new unit joins with: the average of its own arm, or, where it is the first of its arm, what such a thing is worth in the world. */

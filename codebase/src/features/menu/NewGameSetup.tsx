@@ -1,18 +1,17 @@
 /**
- * New game (docs/SPEC_SHIP.md 11): pick a country on the globe or from the six we recommend, read its card, pick the length and the
- * difficulty, start. The middle of the screen stays a live globe: hovering lights a country, a click picks it.
+ * New game (docs/SPEC_REALISM.md 16): pick a country on the globe or from the six we recommend, read its card, start. How hard it is comes from the country alone. The middle of the screen stays
+ * a live globe: hovering lights a country, a click picks it.
  */
-import { DEFAULT_PACE, PACES, type PaceId } from '@/config/victories';
-import { GOALS, type GoalId } from '@/config/govern';
 import { RECOMMENDED, START_BARS, type StartBarId } from '@/config/start';
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { aimSays, aimsFor } from '@/store/aims';
+import { AIM_ICON } from '@/config/aims';
 import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { startCard } from '@/store/startCard';
 import { startCampaign } from '@/features/menu/startCampaign';
-import { DIFFICULTY, type Difficulty } from '@/config/ui';
 import { isDependency, hasNoGovernment, sovereignOf } from '@/sim/sovereignty';
 import { Flag } from '@/ui/Flag';
 import { Icon } from '@/ui/icons';
@@ -75,7 +74,7 @@ function Card({ id }: { id: string }) {
     </div>
   );
   return (
-    <div data-testid="country-card" className="pointer-events-auto w-[22rem] border-th border-th-line bg-th-panel p-4 text-th-ink shadow-th-card">
+    <div data-testid="country-card" className="pointer-events-auto min-h-0 w-full overflow-y-auto border-th border-th-line bg-th-panel p-4 text-th-ink shadow-th-card">
       <div className="flex items-center gap-3">
         <Flag iso2={nation.flag} className="h-10 shrink-0 shadow-th-panel" />
         <div className="min-w-0"><h2 className={`font-semibold leading-tight ${nation.name.length > 18 ? 'text-th-title' : 'text-th-screen'}`}>{nation.name}</h2><p className="truncate text-th-row text-th-muted">{compact(stat.population)} people, {money(stat.gdp)} a year</p></div>
@@ -93,53 +92,34 @@ function Card({ id }: { id: string }) {
         {list('Strengths', c.strengths, 'check', 'text-th-good')}
         {list('Dangers', c.dangers, 'alert', 'text-th-war')}
       </div>
-      <p data-testid="hardness" className="mt-4 border-t border-th-hair pt-3 text-th-row"><b>{c.hard.label}.</b> {c.hard.says}</p>
-    </div>
-  );
-}
-
-/** A choice of a few, with the words of the one that is picked under it. */
-function Choice<T extends string>({ title, ids, value, label, says, onPick, testid, wide }: { wide?: boolean; title: string; ids: T[]; value: T; label: (id: T) => string; says: (id: T) => string; onPick: (id: T) => void; testid: string }) {
-  return (
-    <div data-testid={testid} className={`min-w-0 ${wide ? 'grow-[3] basis-0' : 'grow-[2] basis-0'}`}>
-      <div className="mb-1 text-th-label font-semibold text-th-muted">{title}</div>
-      <div role="radiogroup" aria-label={title} className="flex gap-1 bg-th-header p-1">
-        {ids.map((x) => <button key={x} role="radio" aria-checked={x === value} title={says(x)} onClick={() => onPick(x)} className={`h-8 flex-1 whitespace-nowrap px-2 text-th-row ${x === value ? 'bg-th-ink font-semibold text-th-panel' : 'bg-transparent text-th-ink hover:bg-th-panel'}`}>{label(x)}</button>)}
+      <div data-testid="start-aims" className="mt-3 border-t border-th-hair pt-3">
+        <h3 className="text-th-label font-semibold text-th-muted">What we set out to do</h3>
+        {aimsFor(id).map((a) => <p key={a.k} className="mt-1 flex items-center gap-2 text-th-row leading-snug"><Painted name={AIM_ICON[a.k]} size={20} />{aimSays(a, id)}</p>)}
       </div>
-      <p className="mt-1 min-h-8 text-th-label leading-snug text-th-muted">{says(value)}</p>
+      <p data-testid="hardness" className="mt-3 border-t border-th-hair pt-3 text-th-row"><b>{c.hard.label}.</b> {c.why}</p>
     </div>
   );
 }
 
 export function NewGameSetup() {
   const nations = useWorldStore((s) => s.nations), picked = useSessionStore((s) => s.setupNationId), hovered = useSessionStore((s) => s.setupHoverNationId), options = useSessionStore((s) => s.options), { setOptions, goMenu } = useSessionStore.getState();
-  const [more, setMore] = useState(false), over = hovered && hovered !== picked ? nations.get(hovered) : undefined, name = picked ? nations.get(picked)?.name : undefined;
+  const over = hovered && hovered !== picked ? nations.get(hovered) : undefined, name = picked ? nations.get(picked)?.name : undefined;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="pointer-events-none absolute inset-0 z-40 text-th-ink">
       <div className="pointer-events-auto flex h-14 items-center gap-3 border-b border-th-hair bg-th-panel px-3 text-th-ink">
         <Button onClick={goMenu}>Back</Button>
         <h1 className="text-th-title font-semibold">Pick a country</h1>
-        <span className="text-th-row text-th-muted">{over ? over.name : 'Click the globe, or choose one of the six.'}</span>
+        <span className="text-th-row text-th-muted">{over ? over.name : 'Click the globe, or choose one of the six. How hard the game is depends on the country.'}</span>
       </div>
       <div className="absolute left-6 top-20"><Recommended picked={picked} /></div>
-      {picked && <div className="absolute right-6 top-20"><Card key={picked} id={picked} /></div>}
-      <div className="absolute inset-x-0 bottom-6 flex justify-center px-6">
-        <div className="pointer-events-auto w-full max-w-[72rem] border-th border-th-line bg-th-panel p-4 text-th-ink shadow-th-card">
-          <div className="flex items-start gap-6">
-            <Choice<PaceId> wide testid="pace" title="How long" ids={Object.keys(PACES) as PaceId[]} value={options.pace ?? DEFAULT_PACE} label={(p) => PACES[p].label} says={(p) => `${PACES[p].length}. ${PACES[p].says}`} onPick={(pace) => setOptions({ pace })} />
-            <Choice<Difficulty> testid="difficulty" title="How hard the world plays" ids={Object.keys(DIFFICULTY) as Difficulty[]} value={options.difficulty} label={(d) => DIFFICULTY[d].label} says={(d) => DIFFICULTY[d].blurb} onPick={(difficulty) => setOptions({ difficulty })} />
-            <button data-testid="begin" disabled={!picked} onClick={() => picked && startCampaign(picked)} className="flex h-16 w-64 shrink-0 items-center justify-between self-center border-th border-th-line bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:brightness-105 active:scale-[0.98] disabled:cursor-default disabled:opacity-40">
-              <span className="min-w-0"><b className="block text-th-title">Start</b><span className="block truncate text-th-row">{name ? `as ${name}` : 'Pick a country first'}</span></span>
-              <Icon name="play" size={24} fill="currentColor" />
-            </button>
-          </div>
-          <button aria-expanded={more} onClick={() => setMore(!more)} className="bg-transparent text-th-label text-th-muted underline-offset-2 hover:text-th-ink hover:underline">{more ? 'Fewer choices' : 'More choices'}</button>
-          {more && (
-            <div className="mt-2 flex flex-wrap items-start gap-6 border-t border-th-hair pt-3">
-              <Choice<GoalId> testid="goal" title="A goal of our own, beside the five victories" ids={Object.keys(GOALS) as GoalId[]} value={options.goal ?? 'free'} label={(g) => GOALS[g].label} says={(g) => GOALS[g].says} onPick={(goal) => setOptions({ goal })} />
-              <div className="pt-6"><Toggle on={options.ironman} label="One save only" onChange={(ironman) => setOptions({ ironman })} /></div>
-            </div>
-          )}
+      <div className="absolute bottom-6 right-6 top-20 flex w-[24rem] flex-col gap-3">
+        {picked && <Card key={picked} id={picked} />}
+        <div className="pointer-events-auto mt-auto">
+          <button data-testid="begin" disabled={!picked} onClick={() => picked && startCampaign(picked)} className="flex h-16 w-full items-center justify-between border-th border-th-line bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-50">
+            <span className="min-w-0"><b className="block text-th-title">Start</b><span className="block truncate text-th-row">{name ? `as ${name}` : 'Pick a country first'}</span></span>
+            <Icon name="play" size={24} fill="currentColor" />
+          </button>
+          <div className="mt-2 flex items-center justify-between border border-th-hair bg-th-panel px-3 py-1 text-th-ink"><span className="text-th-label text-th-muted">8 to 12 hours, four rivals</span><Toggle on={options.ironman} label="One save only" onChange={(ironman) => setOptions({ ironman })} /></div>
         </div>
       </div>
     </motion.div>

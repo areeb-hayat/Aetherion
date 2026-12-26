@@ -11,6 +11,7 @@ import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
 import { asPersonality } from '@/features/theatre/people';
 import { playerActor } from '@/store/diplomacyStore';
 import { legacyView } from '@/store/legacy';
+import { aimsNow, gloryOf, gloryTable } from '@/store/aims';
 import { officeHolder } from '@/store/peopleViews';
 import { doneBy } from '@/store/projects';
 import { useSessionStore } from '@/store/sessionStore';
@@ -51,7 +52,7 @@ function World({ owner, label }: { owner: (pid: number) => string; label: string
 
 const RANKS: [number, string][] = [[85, 'One for the history books'], [70, 'A great government'], [55, 'A good government'], [40, 'Remembered with mixed feelings'], [0, 'Better forgotten']];
 const STORY: Partial<Record<string, PaintedName>> = { war: 'war', diplomacy: 'talk', politics: 'council', people: 'people' };
-const PAGES = ['The end', 'Then and now', 'Our story', 'The rank'] as const;
+const PAGES = ['The end', 'Then and now', 'Our story', 'Our glory'] as const;
 
 export function Ending() {
   const won = useVictories((s) => s.won), on = useVictories((s) => s.on), playing = useTurns((s) => s.running), [page, setPage] = useState(0), then = useRef<Map<number, string> | null>(null);
@@ -59,7 +60,7 @@ export function Ending() {
   useEffect(() => { if (show && useSimStore.getState().speed !== 0) useSimStore.getState().setSpeed(0); }, [show]);
   const oThen = useRef((pid: number) => (then.current ??= ownersThen()).get(pid) ?? ''), oNow = useRef((pid: number) => useWorldStore.getState().provinces.get(pid)?.nationId ?? '');
   if (!show || !won) return null;
-  const me = playerActor() ?? '', us = won.nation === me, V = VICTORIES[won.victory], s = useVictories.getState(), view = legacyView(me), rank = RANKS.find(([at]) => view.total >= at)![1];
+  const me = playerActor() ?? '', us = won.nation === me, V = VICTORIES[won.victory], s = useVictories.getState(), view = legacyView(me), glory = gloryOf(me), rank = RANKS.find(([at]) => glory.total >= at)![1], place = gloryTable().findIndex((g) => g.nation === me) + 1, aims = aimsNow();
   const races = s.past.filter((x) => x.end === 'won' || x.end === 'caught').length, works = Object.keys(doneBy(me)).length, turns = Math.round((won.at - (s.start?.at ?? 0)) / 168);
   const marks: { at: number; icon: PaintedName; says: string }[] = [
     ...timeline({ nation: me, limit: 400 }).entries.filter((e) => e.importance >= 2).map((e) => ({ at: e.at, icon: STORY[e.category] ?? 'chronicle' as PaintedName, says: e.name })),
@@ -85,7 +86,7 @@ export function Ending() {
             <p className="flex items-center gap-3"><Painted name={V.icon} size={48} /><FlagOf n={won.nation} className="h-10" /></p>
             <p className="font-title text-th-screen leading-tight">{gameDate(won.at)}: {us ? 'the world looks to us.' : `the world looks to ${nameOf(won.nation)}.`}</p>
             <p className="text-th-row">It took {turnsText(turns)}. The rule was: {V.how[0].toLowerCase() + V.how.slice(1)}</p>
-            <p className="text-th-row">{us ? 'Nobody else came as far. What we built stands, and the game may go on as long as we like.' : `We came ${Math.round(100 * Math.max(0.01, view.total / 100))} of 100 by the measure of history. The world goes on, and so may we.`}</p>
+            <p className="text-th-row">{us ? 'Nobody else came as far. What we built stands, and the game may go on as long as we like.' : `Glory counts from where each of us began: ours is ${glory.total} of 100. The world goes on, and so may we.`}</p>
             <div className="border-t border-th-hair pt-3"><p className="mb-1 text-th-row font-semibold">How close the others came</p>{table(won.victory).filter((r) => r.nation !== won.nation).slice(0, 3).map((r) => <Lane key={r.nation} s={r} />)}</div>
           </div>
         </div>}
@@ -96,8 +97,8 @@ export function Ending() {
           <div className="w-96 shrink-0 space-y-4"><Line label="Output" show={money} points={s.story.map((p) => ({ t: p.at, v: p.gdp }))} /><Line label="Our name in the world" show={(v) => String(Math.round(v))} points={s.story.map((p) => ({ t: p.at, v: p.name }))} /></div>
         </div>}
         {page === 3 && <div className="flex gap-6">
-          <div className="w-72 shrink-0 text-center"><p className="text-th-display">{view.total}</p><p className="text-th-label text-th-muted">of 100</p><p className="mt-2 font-title text-th-screen leading-tight">{rank}</p><ul className="mt-4 text-left">{view.components.map((c) => <li key={c.id} className="flex justify-between border-b border-th-hair py-1 text-th-row last:border-b-0"><span>{c.label}</span><b>{Math.round(c.score)}</b></li>)}</ul></div>
-          <ul className="min-w-0 flex-1"><Rec icon="goal" label="Races won against rivals" value={`${races} of ${s.past.length}`} /><Rec icon="build" label="National projects finished" value={String(works)} /><Rec icon="war" label="Wars won and lost" value={`${view.wars?.won ?? 0} and ${view.wars?.lost ?? 0}`} /><Rec icon="people" label="Our people, of the world" value={`${((f1?.people ?? 0) * 100).toFixed(1)}%`} /><Rec icon="council" label="Votes that go our way" value={`${((f1?.votes ?? 0) * 100).toFixed(1)}%`} /><Rec icon="chronicle" label="Turns played" value={compact(turns)} /></ul>
+          <div className="w-72 shrink-0 text-center"><p className="text-th-display">{glory.total}</p><p className="text-th-label text-th-muted">of 100</p><p className="mt-2 font-title text-th-screen leading-tight">{rank}</p><ul className="mt-4 text-left">{glory.parts.map((c) => <li key={c.id} title={c.says} className="flex justify-between border-b border-th-hair py-1 text-th-row last:border-b-0"><span>{c.label}</span><b className="tabular-nums">{c.points} of {c.of}</b></li>)}</ul></div>
+          <ul className="min-w-0 flex-1">{aims.map((a) => <li key={a.says} className="flex items-center gap-3 border-b border-th-hair py-2"><Painted name={a.icon} size={24} /><span className="flex-1 text-th-row">{a.says}</span><b className={`text-th-row ${a.done ? 'text-th-good' : 'text-th-muted'}`}>{a.done ? 'Done' : `${Math.round(a.progress * 100)}%`}</b></li>)}<Rec icon="prestige" label="Glory, among us and our rivals" value={`${place} of ${gloryTable().length}`} /><Rec icon="goal" label="Races won against rivals" value={`${races} of ${s.past.length}`} /><Rec icon="build" label="National projects finished" value={String(works)} /><Rec icon="war" label="Wars won and lost" value={`${view.wars?.won ?? 0} and ${view.wars?.lost ?? 0}`} /><Rec icon="people" label="Our people, of the world" value={`${((f1?.people ?? 0) * 100).toFixed(1)}%`} /><Rec icon="council" label="Votes that go our way" value={`${((f1?.votes ?? 0) * 100).toFixed(1)}%`} /><Rec icon="chronicle" label="Turns played" value={compact(turns)} /></ul>
         </div>}
       </div>
     </Modal>

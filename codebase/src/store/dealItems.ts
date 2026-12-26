@@ -17,7 +17,6 @@ import { INSTALLATION_LABEL, RAISED_AT } from '@/config/installations';
 import { isRetired } from '@/config/unitSpecs';
 import { modelByCode, weightOf, PLAIN, type ModelDef } from '@/config/models';
 import { UNIT_TYPES } from '@/config/units';
-import { costsFor } from '@/config/difficulty';
 import { aiCeiling, deliveredPrice } from '@/sim/stockMarket';
 import { genTier, loanLife, techTier, type DealItem, type ItemKind } from '@/sim/deals';
 import { treatyVerdict } from '@/sim/dialogue';
@@ -204,7 +203,7 @@ function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
 /** What a unit costs them to raise. */
 export const priceAt = (nation: string, type: Unit['type'], code: string): number => priceOf(nation, type, code);
 /** What one costs new: what went into it where a plant makes it, else what it costs to raise. A brigade's soldiers and trucks count too. */
-export const newPrice = (nation: string, type: Unit['type'], code: string): number => (unitOf(code) && Number.isFinite(priceAt(nation, type, code)) ? worthOf(code) * batchOf(code)!.size * costsFor(nation) + crewOf(nation, code).money : priceAt(nation, type, code));
+export const newPrice = (nation: string, type: Unit['type'], code: string): number => (unitOf(code) && Number.isFinite(priceAt(nation, type, code)) ? worthOf(code) * batchOf(code)!.size + crewOf(nation, code).money : priceAt(nation, type, code));
 /** Units of this design that could change hands: whole, idle, and not promised to stay where they are. */
 const spareUnits = (nation: string, code: string): Unit[] => { const x = modelByCode.get(code), listed = dealsNow().listed; return x ? armyOf(nation).units.filter((u) => u.type === x.type && (u.model ?? PLAIN[u.type]) === code && isActive(u) && !u.order && !u.carrier && u.strength > 0.6 && !dealsNow().bound.includes(u.id)).sort((a, b) => Number(listed.includes(b.id)) - Number(listed.includes(a.id))) : []; };
 /** What is left of a used unit's price: its years, its strength, and how far behind the buyer's own army it is (A4). */
@@ -218,7 +217,7 @@ export function fillOf(code: string, count: number, c: Case): { used: boolean; f
   const queue = used ? 0 : armyOf(c.them).units.filter((u) => !isActive(u) && domainOfType(u.type) === domainOfType(x.type)).length + dealsNow().orders.filter((o) => o.seller === c.them && !o.used).reduce((n, o) => n + o.left, 0);
   const build = used ? 0 : turnsFor(c.them, x.type, code);
   const margin = 1 + ORDER.margin[modelTier(x)] * (1 - DRILL_FRIENDS.margin * c.trained) + (c.ourWar ? ORDER.warBuyer : 0);
-  return { used, first: Math.ceil(build * (1 + queue / ORDER.lines)) + ORDER.ship + (c.theirWar && !used ? ORDER.warDelay : 0), every: used ? 0 : Math.max(1, Math.ceil(build / ORDER.lines)), each: newPrice(c.them, x.type, code) * (used ? ORDER.usedPrice : 1) * margin * costsFor(c.me) };
+  return { used, first: Math.ceil(build * (1 + queue / ORDER.lines)) + ORDER.ship + (c.theirWar && !used ? ORDER.warDelay : 0), every: used ? 0 : Math.max(1, Math.ceil(build / ORDER.lines)), each: newPrice(c.them, x.type, code) * (used ? ORDER.usedPrice : 1) * margin };
 }
 const friendWeFight = (c: Case): string | undefined => foesOf(c.me).find((f) => friendOf(c.them, f));
 const unitsItem: Handler<'units'> = {
@@ -349,7 +348,7 @@ const techItem: Handler<'tech'> = {
     if (why) return `${who(to)} cannot use it yet: ${why}`;
     return g === 'them' && (isRival(c.them, c.me) || friendWeFight(c)) ? 'They fear what we would do with it' : null;
   },
-  worth: (i, g, c) => { const t = techBy.get(i.tech)!; return g === 'them' ? -licence(t) * costsFor(c.me) : Math.min(licence(t), 0.01 * gdpOf(c.them)); },
+  worth: (i, g, c) => { const t = techBy.get(i.tech)!; return g === 'them' ? -licence(t) : Math.min(licence(t), 0.01 * gdpOf(c.them)); },
   deliver: (i, g, c) => { const to = g === 'us' ? c.them : c.me; teach(to, i.tech, absorbTurns(to, techBy.get(i.tech)!), g === 'us' ? c.me : c.them); },
   words: (i, g, c) => { const t = techBy.get(i.tech)!; return `how to do ${lower(t.name)}, ${absorbTurns(g === 'us' ? c.them : c.me, t)} turns to learn`; },
 };
@@ -370,7 +369,7 @@ const designItem: Handler<'design'> = {
     if (!armyOf(to).bases.some((n) => n.kind === RAISED_AT[domainOfType(x.type)])) return `${who(to)} need${to === c.me ? '' : 's'} a ${INSTALLATION_LABEL[RAISED_AT[domainOfType(x.type)]].toLowerCase()} to make it at`;
     return g === 'them' && (isRival(c.them, c.me) || friendWeFight(c)) ? 'They fear what we would do with it' : null;
   },
-  worth: (i, g, c) => { const x = modelByCode.get(i.code)!, p = TECH.design * priceAt(g === 'us' ? c.me : c.them, x.type, i.code); return g === 'them' ? -p * costsFor(c.me) : Math.min(p, 0.005 * gdpOf(c.them)); },
+  worth: (i, g, c) => { const x = modelByCode.get(i.code)!, p = TECH.design * priceAt(g === 'us' ? c.me : c.them, x.type, i.code); return g === 'them' ? -p : Math.min(p, 0.005 * gdpOf(c.them)); },
   deliver: (i, g, c) => teach(g === 'us' ? c.them : c.me, i.code, TECH.designTurns, g === 'us' ? c.me : c.them, true),
   words: (i) => `the right to build ${lower(modelByCode.get(i.code)!.name)}s, ${TECH.designTurns} turns to tool up`,
 };

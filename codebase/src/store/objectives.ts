@@ -27,7 +27,6 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { getNationStat } from '@/features/menu/nationStats';
 import { addBoost } from '@/store/boosts';
 import { kindsOf, type Kind } from '@/store/dilemmas';
-import { paceNow } from '@/store/pace';
 import { sharesBorder } from '@/store/pretexts';
 import { controllerOf } from '@/store/unitStore';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -109,7 +108,7 @@ export const useObjectives = create<State>()(
           let k = 0;
           while (list.filter((x) => x.nation === me && x.state === 'active').length < META.objectives.maxActive && pool.length) {
             const id = pool.splice(Math.floor(unit(me, now, 'rot', k++) * pool.length), 1)[0];
-            list.push({ id, nation: me, at: h, deadline: h + (def(id).years * 8766) / paceNow().speed, base: baseOf(me), state: 'active', auto: true });
+            list.push({ id, nation: me, at: h, deadline: h + def(id).years * 8766, base: baseOf(me), state: 'active', auto: true });
           }
         }
         list = list.map((a) => {
@@ -156,7 +155,7 @@ export function chooseObjective(id: string): { ok: boolean; reason?: string } {
   if (s.list.some((x) => x.nation === me && x.id === id && x.state === 'active')) return { ok: false, reason: 'Already pursuing it' };
   if (s.list.filter((x) => x.nation === me && x.state === 'active').length >= META.objectives.maxActive) return { ok: false, reason: `At most ${META.objectives.maxActive} ambitions at once` };
   const h = useSimStore.getState().gameHours;
-  useObjectives.setState({ list: [...s.list, { id, nation: me, at: h, deadline: h + (d.years * 8766) / paceNow().speed, base: baseOf(me), state: 'active' }] });
+  useObjectives.setState({ list: [...s.list, { id, nation: me, at: h, deadline: h + d.years * 8766, base: baseOf(me), state: 'active' }] });
   return { ok: true };
 }
 export function dropObjective(id: string): { ok: boolean; reason?: string } {

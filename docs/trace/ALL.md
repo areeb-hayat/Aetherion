@@ -120,7 +120,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 18 | Front commanders by our aim | S12 | `govern: 13.` |
 | 18 | Standing orders that ask when stuck, all revocable and logged | S12 | `govern: 14.` |
 | 19 | A sandbox that ends when the world is ours and quiet; goals | S12 | `govern: 15.` |
-| 19 | An advisor, reasons on numbers, a safe start, difficulty | S12, S13, D6 | `govern: 16.`, `hud: 6.`, `difficulty: Easy and Hard` |
+| 19 | An advisor, reasons on numbers, a safe start, difficulty | S12, S13, D6 | `govern: 16.`, `hud: 6.`, `difficulty: one set of rules` |
 | 20 | Price, effect and risk first, or a plain reason | S7, S13 | `hud: 3.` |
 | 20 | Each act moves regard, trust, fear, prestige as its row says | S7 | `late: 6.` |
 | 20 | Third parties notice; repeated acts lose worth; deeds are remembered | S7 | `statecraft: friendship cannot be bought`, `statecraft: treaties run` |
@@ -173,7 +173,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 24.1 | Arms table (D3) | D3 | `arms: 0.`, `arms: 9.`, `developments: no row is a free lunch` |
 | 24.1 | Deals table (D4) | D4, S7c | `deals: the table obeys`, `deals: every counter`, `deals: a loan is paid out` |
 | 24.1 | Air and sea table (D5) | D5 | `air: the rules of the air table`, `naval: the rules` |
-| 24.1 | Difficulty table (D6) | D6 | `difficulty: Easy and Hard`, `difficulty: a bolder AI` |
+| 24.1 | Difficulty table (D6) | D6 | `difficulty: one set of rules`, `real: start 1.` |
 | 24.2 | Three units to a zone in quiet, the ground's limit in battle | S3 | `ground battles: the war model records`, `stacks: no province` |
 | 24.2 | No fog since 2026-12-23: the map is open, hidden units show only as odds; units, radar, ships and drones find them | ship 4 | `war map: seen by whom`, `war map: what we do not know` |
 | 24.2 | Digging in and built forts; no engineer unit | S3 | `war model: the hard war`, `combat dictionary: ground` |
@@ -190,7 +190,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 24.5 | A branch for each kind of weapon with generations and years | A2 to A5 | `arms: 8.`, `arms: 15.`, `arms: 25.` |
 | 24.5 | Lifetimes, and a question when a unit is worn out | A6 | `arms: 31.`, `arms: 33.` |
 | 24.7 | Each slice a new save version; an older save says so | every slice | `menu: save slots`, `save/load: a reloaded campaign` |
-| 24.8 | Four knobs only; Hard hides some help | D6, S13 | `difficulty: Easy and Hard`, `late: 9.` |
+| 24.8 | Four knobs only; Hard hides some help | D6, S13 | `difficulty: one set of rules`, `late: 9.` |
 | 24.9 | Desktop, 1024 by 768 at the least; numbered checks; done means done | S13 | `hud: 7.`, `late: 8.` |
 
 ## SPEC_ARMS

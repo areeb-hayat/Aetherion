@@ -33,7 +33,6 @@ import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { captureCampaign } from '@/lib/saveSlots';
 import { flushDeferred } from '@/lib/deferredStorage';
 
-import { costsFor } from '@/config/difficulty';
 import { AIRCRAFT, UNIT_OF } from '@/config/armsDictionary';
 import { MODELS } from '@/config/models';
 import { isRetired } from '@/config/unitSpecs';
@@ -215,7 +214,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(v().design === 'CRUISE' && v().perTurn === 6, `India's plant makes ${v().perTurn} cruise missiles a turn`);
     ok(Math.abs(plantBurn().get('IND')![STOCK_AT.ALLOY] - m.needs.ALLOY! * 6) < 1e-9 && flowsNow().get('IND')!.extra[STOCK_AT.ALLOY] >= m.needs.ALLOY! * 6 - 1e-9, 'its goods are in what the country burns');
     tickPlants();
-    ok(roundsOf('IND').CRUISE === 6 && Math.abs(money - useSimStore.getState().treasury - 6 * m.cost * costsFor('IND')) < 1, `(paid ${money - useSimStore.getState().treasury}) six missiles, and each was paid for`);
+    ok(roundsOf('IND').CRUISE === 6 && Math.abs(money - useSimStore.getState().treasury - 6 * m.cost) < 1, `(paid ${money - useSimStore.getState().treasury}) six missiles, and each was paid for`);
     publishUnmet({ IND: { CHIPS: 0.5 } }); tickPlants();
     ok(roundsOf('IND').CRUISE === 9 && /electronics/.test(v().says) && !WORDS.test(v().says), `short of electronics it makes half: ${v().says}`);
     publishUnmet({}); useSimStore.setState({ treasury: m.cost * 2.5 }); tickPlants();
@@ -339,7 +338,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const base0 = airBases('IND').find((i) => useUnitStore.getState().occupancy(i) >= useUnitStore.getState().capacity(i)) ?? airBases('IND')[0];
     ok(/made|Takes 18/.test(useUnitStore.getState().raise('FIGHTER', base0.province).reason ?? '') && !WORDS.test(notMade('IND', 'AIR-02')), `none in store: ${notMade('IND', 'AIR-02')}`);
     const m0 = useSimStore.getState().treasury;
-    tickPlants(); ok(madeOf('IND', 'AIR-02') === 1 && Math.abs(m0 - useSimStore.getState().treasury - AIRCRAFT['AIR-02'].cost * costsFor('IND')) < 1, `one a turn, paid for (${m0 - useSimStore.getState().treasury})`);
+    tickPlants(); ok(madeOf('IND', 'AIR-02') === 1 && Math.abs(m0 - useSimStore.getState().treasury - AIRCRAFT['AIR-02'].cost) < 1, `one a turn, paid for (${m0 - useSimStore.getState().treasury})`);
     ok(plantBurn().get('IND')![STOCK_AT.CHIPS] === AIRCRAFT['AIR-02'].needs.CHIPS, 'and its goods are burnt');
     for (let i = 0; i < 16; i++) tickPlants();
     ok(!notices().toasts.some((t) => t.id === MADE_NOTICE + 'AIR-02') && !readyMade('IND').length, 'seventeen are not a squadron');

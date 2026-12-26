@@ -1,10 +1,10 @@
 // How fast the finished game is, by real clicks only (works in the installed app, where nothing of ours can be reached from outside).
-//   node measure.mjs "India" 200 [evening|evenings|grand]   starts a campaign from the title and plays so many turns
+//   node measure.mjs "India" 200   starts a campaign from the title and plays so many turns
 //   node measure.mjs --continue 10                          plays on in whatever is open
 // At turn 1, 50 and at the end: drags the map (pictures a second, longest gap) and clicks a figure (time to the next picture). Every turn: how long the week took and the longest stop. Memory at each look.
 import fs from 'node:fs';
 import { page } from './cdp.mjs';
-const S = process.env.SHOTS || '../.scratch/shots', [, , who = 'India', n = '10', len = 'evenings'] = process.argv, turns = Number(n), slug = who.replace(/\W+/g, '').toLowerCase() || 'open';
+const S = process.env.SHOTS || '../.scratch/shots', [, , who = 'India', n = '10'] = process.argv, turns = Number(n), slug = who.replace(/\W+/g, '').toLowerCase() || 'open';
 const { c, js, sleep, errs, close } = await page();
 const press = async ([x, y]) => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await c('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
 const key = async (k, code) => { for (const type of ['keyDown', 'keyUp']) await c('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code }); };
@@ -20,7 +20,6 @@ if (who !== '--continue') {
   await c('Page.navigate', { url: process.env.APP_URL || 'http://tauri.localhost/' }); await sleep(200);
   const title = await until(`(${by('New game')})&&!(${by('New game')}).disabled`); await sleep(500);
   await click(by('New game'), 'New game'); await click(id('find-country'), 'search'); await c('Input.insertText', { text: who }); await sleep(250); await key('Enter', 13); await until(id('country-card'));
-  await click(by({ evening: 'One evening', evenings: 'Several evenings', grand: 'Grand campaign' }[len]), 'length'); await sleep(300);
   const t = Date.now(); await click(id('begin'), 'Start'); await until(id('end-turn')); out.starts = { title, playable: Date.now() - t }; await sleep(1500);
   if (await js(`!!${by('Skip')}`)) await click(by('Skip'), 'Skip');
 }

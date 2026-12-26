@@ -11,7 +11,6 @@ import { premiumFor } from '@/sim/stockMarket';
 import { governmentFor } from '@/sim/economy';
 import { familyOf, cachedLegitimacy } from '@/sim/regime';
 import { inDefencePact, isRival, pactPartnersOf, pairKey, sharesAnyBloc } from '@/sim/diplomacy';
-import { interestFor } from '@/config/difficulty';
 import { fearOf } from '@/sim/fearChannel';
 import { reachBetween, sideOf } from '@/sim/war';
 import { nationLedger } from '@/sim/nationLedger';
@@ -94,6 +93,6 @@ export function caseOf(them: string): Case | string {
 
 /** What they ask a year to lend to us. */
 export const theirRate = (c: Case, pledge: boolean, ask: number): number =>
-  rateFor({ market: c.ours * interestFor(c.me), own: c.market, regard: c.regard, war: c.ourWar, standing: cachedLegitimacy(c.me), pledge, ask });
+  rateFor({ market: c.ours, own: c.market, regard: c.regard, war: c.ourWar, standing: cachedLegitimacy(c.me), pledge, ask });
 /** The most they would pay a year to borrow from us: what the market asks of them, a little more with an empty treasury. */
 export const theirMost = (c: Case, ask: number): number => (c.market + (c.cash > 1 ? LOAN.shaky.add : 0)) / (1 + Math.max(0, ask));

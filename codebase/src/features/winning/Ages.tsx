@@ -7,7 +7,7 @@ import { gameDate } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { ageAt, ageStart, turnsUntil } from '@/store/age';
 import { openTopic } from '@/store/askOrder';
-import { paceNow } from '@/store/pace';
+import { GAME } from '@/config/victories';
 import { useSimStore } from '@/store/simStore';
 import { useTurns } from '@/store/turns';
 import { running, useWorldEvents, wordsOf } from '@/store/worldEvents';
@@ -25,7 +25,7 @@ export function opensIn(i: AgeId): { projects: string[]; weapons: string[]; cris
 }
 export function AgeStrip() {
   const h = useSimStore((s) => Math.floor(s.gameHours / 24) * 24); useWorldEvents((s) => s.past);
-  const now = ageAt(h), turns = paceNow().turns, turn = h / 168, next = now < 2 ? ((now + 1) as AgeId) : null;
+  const now = ageAt(h), turns = GAME.turns, turn = h / 168, next = now < 2 ? ((now + 1) as AgeId) : null;
   return (
     <div data-testid="ages" className="mb-3 bg-th-header p-3">
       <div className="flex gap-1">

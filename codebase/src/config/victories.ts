@@ -1,25 +1,16 @@
 /** Winning and rivals (docs/SPEC_SHIP.md 9 and 10): five ways to win, open to everybody from the first turn, and three to five countries that race us. */
 import type { PaintedName } from '@/ui/icons/Painted';
 
-export type PaceId = 'evening' | 'evenings' | 'grand';
-export interface Pace {
-  label: string; length: string; says: string;
-  /** The end year falls this many turns after the start. */
-  turns: number;
-  /** Growth, building, research and projects go this much faster. */
-  speed: number;
-  rivals: number;
+/** How long a game is meant to be: eight to twelve hours, one set of rules for everybody (docs/SPEC_REALISM.md 16). */
+export const GAME = {
+  /** The end year falls this many turns after the start. After a victory the same world can be played on. */
+  turns: 780,
+  rivals: 4,
   /** What each victory takes. Conquest: share of the world's land and people taken since the start. Economy: times the greatest output of today, and turns held. Diplomacy: share of the world's votes. */
-  conquest: number; economy: number; held: number; votes: number;
-  /** A peace of ours binds this many times shorter than between two others: ten years would be two campaigns of one evening. */
-  truce: number;
-}
-export const PACES: Record<PaceId, Pace> = {
-  evening: { label: 'One evening', length: '2 to 4 hours', says: 'Everything goes faster, and three rivals race us.', turns: 260, speed: 3, rivals: 3, conquest: 0.03, economy: 1.5, held: 13, votes: 0.18, truce: 10 },
-  evenings: { label: 'Several evenings', length: '8 to 12 hours', says: 'The normal rules, with four rivals.', turns: 780, speed: 1, rivals: 4, conquest: 0.07, economy: 1.75, held: 26, votes: 0.25, truce: 4 },
-  grand: { label: 'Grand campaign', length: '25 hours or more', says: 'Slower, with longer races and five rivals.', turns: 2000, speed: 0.6, rivals: 5, conquest: 0.15, economy: 2.6, held: 52, votes: 0.33, truce: 2 },
-};
-export const DEFAULT_PACE: PaceId = 'evenings';
+  conquest: 0.07, economy: 1.75, held: 26, votes: 0.25,
+  /** A peace of ours binds this many times shorter than between two others: ten years would be most of a campaign. */
+  truce: 4,
+} as const;
 
 export type VictoryId = 'conquest' | 'economy' | 'diplomacy' | 'progress' | 'prestige';
 export const VICTORIES: Record<VictoryId, { label: string; icon: PaintedName; how: string; won: string }> = {

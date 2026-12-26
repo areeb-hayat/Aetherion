@@ -1,6 +1,5 @@
 /** A5 (docs/SPEC_ARMS.md 3, 4, 9.5): ships, tanks and guns, and what the infantry carries, out of plants. Registered from run.ts. */
 import { batchOf, CARRIES_KIT, DESIGNS, GEAR, isKit, kitOf, KITS, pieces, PLANTS, SHIPS, VEHICLES } from '@/config/armsDictionary';
-import { costsFor } from '@/config/difficulty';
 import { MODELS, PLAIN } from '@/config/models';
 import { TECHS } from '@/config/research';
 import { STOCK_IDS, TURN_DAYS } from '@/config/stockpiles';
@@ -66,7 +65,7 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     setDesign(yard.id, 'NAV-04'); work(PLANTS.SHIP.tool.turns - 1);
     useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((s) => s.nation !== 'IND' || !['IND-05', 'IND-06', 'IND-08'].includes(s.code) && (s.code !== 'IND-07' || s.id === yard.id))])) }));
     const has = madeOf('IND', 'NAV-04'), m0 = cash(); ok(lineOf(yard.id).part < 1e-6, 'nothing is on the slip yet');
-    work(2); const paid = m0 - cash(), price = SHIPS['NAV-04'].cost * costsFor('IND');
+    work(2); const paid = m0 - cash(), price = SHIPS['NAV-04'].cost;
     ok(madeOf('IND', 'NAV-04') === has && Math.abs(paid - price / 2) < price * 0.02, 'half way through a corvette half of it is paid for, and none is there');
     work(2);
     ok(madeOf('IND', 'NAV-04') === has + 1 && Math.abs(m0 - cash() - price) < price * 0.02, 'after four turns it is there, and paid for once');
@@ -88,7 +87,7 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     ok(/Takes 90/.test(U().raise('ARMOURED', at).reason ?? '') && !WORDS.test(`${notMade('IND', 'ARM-02')} ${notMade('IND', 'NAV-05')}`), `none in store (${U().raise('ARMOURED', at).reason}): ${notMade('IND', 'ARM-02')}. ${notMade('IND', 'NAV-05')}`);
     ok(U().raise('INFANTRY', at).ok, 'infantry needs no plant');
     setKeep(p.id, 90); const m0 = cash(); work(1);
-    ok(madeOf('IND', 'ARM-02') === 4 && Math.abs(m0 - cash() - 4 * VEHICLES['ARM-02'].cost * costsFor('IND')) < 1e5, 'four tanks a turn, paid for');
+    ok(madeOf('IND', 'ARM-02') === 4 && Math.abs(m0 - cash() - 4 * VEHICLES['ARM-02'].cost) < 1e5, 'four tanks a turn, paid for');
     work(22); ok(madeOf('IND', 'ARM-02') === 90 && /a brigade can be recruited/.test(card('ARM-02')?.headline ?? ''), `after twenty-three turns: ${card('ARM-02')?.headline}. ${card('ARM-02')?.detail}`);
     const busy = U().units.filter((u) => u.nation === 'IND' && !isActive(u)); useUnitStore.setState((s) => ({ units: s.units.filter((u) => !busy.includes(u)) }));
     fill('IND'); const crew = crewOf('IND', 'ARM-02'), m1 = cash(), r = U().raise('ARMOURED', at); ok(r.ok && madeOf('IND', 'ARM-02') === 0 && Math.abs(m1 - cash() - crew.money) < 1 && crew.money > 0 && (crew.bag.FOOD ?? 0) > 0, `a brigade forms out of them; its soldiers and trucks cost what infantry does ($${(crew.money / 1e9).toFixed(2)}B), and the tanks are not paid for twice`);

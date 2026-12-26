@@ -30,7 +30,6 @@ import { gameDate } from '@/lib/format';
 import { TECH } from '@/config/dealsDictionary';
 import { dealsNow, partnersOn } from '@/store/dealState';
 import { techNotYet } from '@/store/age';
-import { paceNow } from '@/store/pace';
 
 interface State {
   done: Record<string, string[]>;
@@ -58,14 +57,14 @@ export function perkOf(nation: string, what: Perk): number {
   let cut = 0;
   for (const id of useResearchStore.getState().done[nation] ?? []) cut += techById.get(id)?.perk?.[what] ?? 0;
   // how fast and how dear building is goes with the length of the campaign
-  return Math.max(PERK_FLOOR, 1 - cut) / (what === 'buildDays' || what === 'buildCost' ? paceNow().speed : 1);
+  return Math.max(PERK_FLOOR, 1 - cut);
 }
 perks.of = perkOf;
 
 /** Research points a year: the economy's (a rich state out-researches a poor one, less than in proportion) plus what its buildings add. */
 export function researchRate(nation: string): number {
   const gdp = nationLedger(nation)?.gdp ?? 0;
-  return (Math.max(RESEARCH.floor, RESEARCH.base * Math.pow(gdp / 1e12, RESEARCH.exponent)) + effectsOf(nation).research) * paceNow().speed;
+  return Math.max(RESEARCH.floor, RESEARCH.base * Math.pow(gdp / 1e12, RESEARCH.exponent)) + effectsOf(nation).research;
 }
 
 export interface TechView {
@@ -98,7 +97,7 @@ export function techTree(nation: string, t = useSimStore.getState().gameHours): 
 }
 
 /** Turns one factory needs to work a design out. */
-export const studyTurns = (x: Tech): number => Math.max(STUDY.least, Math.round((Math.sqrt(x.cost) * STUDY.turns) / paceNow().speed));
+export const studyTurns = (x: Tech): number => Math.max(STUDY.least, Math.round(Math.sqrt(x.cost) * STUDY.turns));
 /** What the right to use somebody else's work costs: a share of doing it oneself. */
 export const licencePrice = (x: Tech): number => (STUDIED_AT[x.id] ? x.cost * STUDY.point * STUDY.licence : x.cost * TECH.point * TECH.licence);
 /** How far a nation's factories are with a design, and in which province one is at it (store/plants fills it in). */

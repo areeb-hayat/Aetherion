@@ -10,7 +10,6 @@ import { batchOf, CARRIES_KIT, DESIGNS, designWord, isKit, isMissileId, KITS, MI
 import { TECH } from '@/config/dealsDictionary';
 import { STOCKS, TURN_DAYS, type Bag, type StockId } from '@/config/stockpiles';
 import { BUILDING_BY_CODE, INSTALLATION_KIND } from '@/config/buildings';
-import { costsFor } from '@/config/difficulty';
 import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/installations';
 import { modelByCode } from '@/config/models';
 import { groundWhyNot } from '@/sim/buildings';
@@ -211,10 +210,10 @@ export function nextPlantMoney(nation: string): number {
   let sum = 0;
   for (const s of plantsOf(nation)) {
     const l = lineOf(s.id), set = l.toolUntil !== undefined && l.toolUntil <= end; // set up in time to start this week
-    if (l.study && !stopped(s)) { sum += willing(s) * studyBill(l.study).money * costsFor(nation) * shortage(nation, studyBill(l.study).bag).share; continue; }
+    if (l.study && !stopped(s)) { sum += willing(s) * studyBill(l.study).money * shortage(nation, studyBill(l.study).bag).share; continue; }
     if (l.level === 0 || l.study || (!set && idle(s)) || (set && (useBuildingStore.getState().hurt[s.id] || earnerOf(s.pid, s.zone) !== s.nation || stoppedBySiege(s.pid, s.zone)))) continue;
     const d = DESIGNS[l.design], full = d.perTurn * l.level * shortage(nation, d.needs).share * atHome(nation).arms * willing(s);
-    sum += Math.max(0, Math.min(full, goalOf(nation, l) - heldOf(nation, l.design) - l.part)) * d.cost * costsFor(nation);
+    sum += Math.max(0, Math.min(full, goalOf(nation, l) - heldOf(nation, l.design) - l.part)) * d.cost;
   }
   return sum;
 }
@@ -234,7 +233,7 @@ export function tickPlants(count = 1): void {
     if (idle(s)) { if (s.nation !== me) aiStudy(s, l); continue; }
     const d = DESIGNS[l.design], { share, of } = shortage(s.nation, d.needs);
     const full = d.perTurn * l.level * share * count * atHome(s.nation).arms * willing(s), left = goalOf(s.nation, l) - heldOf(s.nation, l.design) - l.part;
-    const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), cost = d.cost * costsFor(s.nation), can = Math.max(0, purse / cost);
+    const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), cost = d.cost, can = Math.max(0, purse / cost);
     // what it does this turn, a whole piece or part of one, is paid for this turn
     let work = Math.max(0, Math.min(full, left));
     const short = can < work - 1e-9 ? 'money' : share < 0.99 ? of : undefined;
@@ -265,7 +264,7 @@ export const workedOn = (nation: string, tech: string): number => usePlants.getS
 const onIt = (nation: string, tech: string): Site[] => plantsOf(nation).filter((s) => lineOf(s.id).study === tech);
 export const hasPlant = (nation: string, kind: PlantKind): boolean => plantsOf(nation).some((s) => kindOf(s) === kind && lineOf(s.id).level > 0);
 /** The player works at full speed; the others as fast as their defence budget lets them. */
-const studySpeed = (nation: string, tech: string, use = 1): number => (nation === playerActor() ? 1 : Math.min(1, ((forcesOf(nation).budget / 52) * STUDY.purse * use) / (studyBill(tech).money * costsFor(nation))));
+const studySpeed = (nation: string, tech: string, use = 1): number => (nation === playerActor() ? 1 : Math.min(1, ((forcesOf(nation).budget / 52) * STUDY.purse * use) / (studyBill(tech).money)));
 inFactory.of = (nation, id) => { const at = onIt(nation, id)[0], x = techBy.get(id); return { done: x ? Math.min(1, workedOn(nation, id) / studyTurns(x)) : 0, at: at ? useWorldStore.getState().provinces.get(at.pid)?.name ?? '' : null }; };
 
 /** One turn of it: paid for, and added to what all the nation's factories (and those of whoever works on it with us) have done. */
@@ -273,7 +272,7 @@ function studyTurn(s: Site, l: Line, count: number): void {
   const id = l.study!, me = playerActor(), bill = studyBill(id);
   if (knows(s.nation, id)) { save(s.id, { study: undefined }); return; }
   if (stopped(s)) return;
-  const { share, of } = shortage(s.nation, bill.bag), cost = bill.money * costsFor(s.nation), can = Math.max(0, (s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation)) / cost);
+  const { share, of } = shortage(s.nation, bill.bag), cost = bill.money, can = Math.max(0, (s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation)) / cost);
   let work = count * share * studySpeed(s.nation, id) * willing(s);
   const short = can < work - 1e-9 ? 'money' : share < 0.99 ? of : undefined;
   work = Math.min(work, can);
@@ -459,11 +458,11 @@ export function plantView(id: string) {
     /** The nuclear warhead: null for a factory that cannot have to do with it. */
     bomb: kind === 'MISSILE' && programmeStage.of(s.nation) >= 3 ? { on: onBomb(s.nation, l), made: programmeStage.of(s.nation) >= 4 } : null,
     /** What its engineers work on, and what they could. */
-    study: mine && l.study ? { name: techBy.get(l.study)!.name, done: Math.min(1, workedOn(s.nation, l.study) / mine.turns), left: turnsLeft(l.study, onIt(s.nation, l.study).length), others: onIt(s.nation, l.study).length - 1, cost: mine.money * costsFor(s.nation), uses: bagRows(mine.bag) } : null,
-    studies: TECHS.filter((x) => STUDIED_AT[x.id] === kind && !knows(s.nation, x.id) && x.id !== l.study).map((x) => ({ id: x.id, name: x.name, says: x.says, why: studyWhyNot(s, x.id), left: turnsLeft(x.id, onIt(s.nation, x.id).length + 1), cost: studyBill(x.id).money * costsFor(s.nation) })),
+    study: mine && l.study ? { name: techBy.get(l.study)!.name, done: Math.min(1, workedOn(s.nation, l.study) / mine.turns), left: turnsLeft(l.study, onIt(s.nation, l.study).length), others: onIt(s.nation, l.study).length - 1, cost: mine.money, uses: bagRows(mine.bag) } : null,
+    studies: TECHS.filter((x) => STUDIED_AT[x.id] === kind && !knows(s.nation, x.id) && x.id !== l.study).map((x) => ({ id: x.id, name: x.name, says: x.says, why: studyWhyNot(s, x.id), left: turnsLeft(x.id, onIt(s.nation, x.id).length + 1), cost: studyBill(x.id).money })),
     homes: homesFor(l.design), waiting: unitOf(l.design) ? Math.floor((madeOf(s.nation, l.design) - owedBy(s.nation, l.design)) / unitOf(l.design)!.size) : 0,
     kind, design: l.design, name: l.level ? d.name : 'Ammunition', level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), owed: owedBy(s.nation, l.design), perTurn: why ? 0 : full * share, full,
-    cost: d.cost * costsFor(s.nation) * full, unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v * full })),
+    cost: d.cost * full, unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v * full })),
     says: why ?? (l.short === 'money' ? 'The treasury cannot pay for a full turn\'s work.' : share < 0.99 ? `Short of ${of}: it makes ${Math.round(share * 100)}% of a full turn's work.` : 'At work.'),
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,
     designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x) })),

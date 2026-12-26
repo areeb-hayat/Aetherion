@@ -1,10 +1,10 @@
-/** Governing on screen (S12): the people a war takes, the goal, the advisor, front commanders, standing orders, and land we occupy. */
+/** Governing on screen (S12): the people a war takes, our aims and our glory, the advisor, front commanders, standing orders, and land we occupy. */
 import { bagGoods, typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
 import { stockView } from '@/store/stockpiles';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
 import { useState } from 'react';
-import { AIMS, GOALS, MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Story } from '@/config/govern';
+import { AIMS, MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Story } from '@/config/govern';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
 import { RAISE_TURNS } from '@/config/installations';
@@ -13,16 +13,18 @@ import { Button, Meter} from '@/ui/kit';
 import { compact, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
-import { goalView, useGoals, worldView } from '@/store/goals';
+import { worldView } from '@/store/goals';
+import { aimsNow, gloryTable, useAims } from '@/store/aims';
 import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, storyOf, storyPerYear, tellPeople, useManpower, warFactories, worksOf } from '@/store/manpower';
 import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, revoltChance, setGuard, setStandingGuard, useOccupation } from '@/store/occupation';
-import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { addStockRule, addUnitRule, dropRule, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { mapControl } from '@/map/mapControl';
+import { Icon } from '@/ui/icons';
+import { openTopic } from '@/store/askOrder';
 
 const nm = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n;
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
@@ -80,14 +82,28 @@ export function PeopleForWar({ me }: { me: string }) {
 
 /* ---- goal and advice ------------------------------------------------------------------------------------------------------------------------ */
 
-export function Goal() {
-  day(); useGoals((s) => s);
-  const g = goalView(), w = worldView(), set = (id: keyof typeof GOALS) => useSessionStore.getState().setOptions({ goal: id });
+export function OurAims() {
+  day(); useAims((s) => s);
   return (
-    <div className="space-y-2" data-testid="goal">
-      <Pick label="Goal" value={g.id} options={(Object.keys(GOALS) as (keyof typeof GOALS)[]).map((id) => ({ id, label: GOALS[id].label }))} onPick={set} />
-      <Says>{g.says} {g.stands}</Says>
-      {g.id !== 'free' && <Meter value={g.progress} tone={g.failed ? 'war' : 'good'} label={g.reached ? 'Reached' : 'So far'} />}
+    <div data-testid="aims" className="divide-y divide-th-hair">
+      {aimsNow().map((a) => (
+        <button key={a.says} data-noorder data-plain onClick={() => openTopic(a.go)} className="flex w-full items-center gap-3 py-2 text-left leading-tight hover:bg-th-header">
+          <Painted name={a.icon} size={32} />
+          <span className="min-w-0 flex-1"><b className="block text-th-row">{a.says}</b><span className="block text-th-label text-th-muted">{a.stands}</span>
+            <span className="mt-1 block h-2 bg-th-hair"><span className={`block h-full ${a.done ? 'bg-th-good' : 'bg-th-action'}`} style={{ width: `${Math.max(2, a.progress * 100)}%` }} /></span></span>
+          {a.done ? <Icon name="check" size={20} className="shrink-0 text-th-good" /> : <b className="w-10 shrink-0 text-right text-th-label tabular-nums">{Math.round(a.progress * 100)}%</b>}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function OurGlory() {
+  day(); useAims((s) => s); const all = gloryTable(), us = all.find((g) => g.nation === playerActor()), w = worldView(); if (!us) return null;
+  return (
+    <div data-testid="glory" className="space-y-1">
+      <Says>The end counts what we made of the country, not how big it is.</Says>
+      {us.parts.map((p) => <div key={p.id} title={p.says}><Meter value={p.points / p.of} label={`${p.label}: ${p.points} of ${p.of}`} /></div>)}
+      {all.filter((g) => g !== us).map((g) => <Line key={g.nation} label={nm(g.nation)} value={`${g.total} of 100`} />)}
       <Line label="Provinces of the world, ours and quiet" value={`${w.quiet.toLocaleString('en-US')} of ${w.all.toLocaleString('en-US')}`} />
     </div>
   );
