@@ -10,3 +10,5 @@ export const turnWord = (days: number) => { const n = turnsOf(days); return `${n
 export const yearsWord = (years: number) => turnWord((years * YEAR_HOURS) / 24);
 /** The same for a count of turns, in a sentence. */
 export const turnsText = (n: number) => (n === 1 ? 'one turn' : `${n} turns`);
+/** How long a stock lasts: beyond two years the count itself says nothing. */
+export const forTurns = (n: number) => (n > 104 ? 'more than two years' : turnsText(n));

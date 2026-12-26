@@ -3,7 +3,7 @@ import { amountNumber, amountOf } from '@/lib/amount';
 import { REAL } from '@/config/realGoods';
 import { STOCKS, SHORT_BITES, type StockId } from '@/config/stockpiles';
 import { compact, money, signedMoney } from '@/lib/format';
-import { turnsText } from '@/lib/turnText';
+import { forTurns } from '@/lib/turnText';
 import { MAP_LIGHT } from '@/config/mapLook';
 import { askedOf } from '@/store/asked';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -64,12 +64,12 @@ function Stock({ id }: { id: StockId }) {
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
       <LastTurn id={id} />
-      <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.005 * Math.max(r.used, 1) && isFull(r) ? ', and the store is full: what we make on top is lost' : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
+      <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {forTurns(r.turnsLeft)}</span> : net > 0.005 * Math.max(r.used, 1) && isFull(r) ? ', and the store is full: what we make on top is lost' : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
       <Key id={id} />
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${amountNumber(id, r.mined)}`} tone="good" />
       <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${amountNumber(id, abroad)}`} tone="info" />
       <BarRow icon="people" label="The country uses" value={home} of={top} text={less(id, home)} tone="muted" />
-      <BarRow icon="soldiers" label="Forces and works use" value={forces} of={top} text={less(id, forces)} tone="war" />
+      <BarRow icon="soldiers" label="Forces, works and growth" value={forces} of={top} text={less(id, forces)} tone="war" />
       {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
       <p className="mt-2 text-th-micro text-th-muted">A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
       <Head>More of it</Head>

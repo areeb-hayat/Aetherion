@@ -737,3 +737,11 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - Other countries sign trade treaties half as readily: after 8 years the world held 482, over the limit of 480; now about 435.
 - Somaliland and Northern Cyprus have their flags; their place was empty.
 - Manual, guide, handover, spec status and the table of checks describe 0.10.
+### Played by real clicks (small country, great power)
+- **Sri Lanka, 35 turns:** no crash, a turn takes about a second. **United States, with Britain in a war against Iran.** Found and fixed:
+  - After opening a saved game, what our buildings bring counted as nothing until the next turn (income 32.9M shown as 27.2M). Check: `hud: 9b`.
+  - A friend called into a war over the sea took the money and sent nothing. The three strongest fleets of a side now sail, and squadrons and landings follow. Check: `real: allies 7`.
+  - "Call on a friend" was hidden under the peace table. It now stands in the open, those who would come first (`docs/img/realism/call-on-friends.jpg`).
+  - A general was offered a front where our land does not touch theirs. The card now says what is needed first.
+  - "Third Alliance of Azerbaijan and Turkey" counted their other treaties too; "The Turkey Election of 2026" is now "The Election of 2026 in Turkey"; "lasts 99 turns" is "more than two years"; "Forces and works use" also held growth, and says so.
+- **Check moved:** `start: 4` looks for the heading of the home screen as it reads since step 8.

@@ -97,7 +97,7 @@ onProposal('BASING', (p, yes) => { if (yes) { giveLeave(p.to, p.from, 'AIR_BASE'
 function frontOf(n: string, foe: string): number | undefined {
   const fight = activeBattles().find((b) => (coBelligerents(b.attacker, n) || b.attacker === n) && b.defender === foe || (coBelligerents(b.defender, n) || b.defender === n) && b.attacker === foe); if (fight) return fight.pid;
   for (const x of [warOwnerOf(n, foe), n]) { const f = frontierWith(x, foe); if (f.length) return f[Math.floor(f.length / 2)]; }
-  return undefined;
+  return capitalProvinceOf(foe) ?? undefined; // no front on land yet: a war over the sea
 }
 /** An ally the computer plays brings squadrons to a base nearer the front: its own if it has one, else a friend's, with leave. */
 function bringAir(n: string, foe: string): void {
@@ -275,7 +275,7 @@ export function alliesIn(pk: string, us = me()): AllyRow[] {
     const sent = sentBy(id, [foe]), e = S().effort[key(pk, id)], units = U().units.filter((u) => u.nation === id && brigade(u)), wish = wishOf(id);
     const fight = activeBattles().find((b) => units.some((u) => u.location === b.pid || (u.order?.kind === 'MOVE' && u.order.path[u.order.path.length - 1] === b.pid))), going = units.filter((u) => u.order?.kind === 'MOVE' || u.order?.kind === 'LANDING').length;
     const total = sent.brigades + sent.squadrons + sent.ships;
-    const doing = fight ? `Fights at ${place(fight.pid)}` : wish ? `It ${wishWords(wish)}` : !onMap.has(id) ? 'Too far away to send an army. It helps with what it has at home' : going ? `${going} ${going === 1 ? 'brigade is' : 'brigades are'} on the march` : total ? 'Stands at the front' : 'Has sent nothing yet';
+    const doing = fight ? `Fights at ${place(fight.pid)}` : wish ? `It ${wishWords(wish)}` : !onMap.has(id) ? 'Too far away to send an army. It helps with what it has at home' : going ? `${going} ${going === 1 ? 'brigade is' : 'brigades are'} on the march` : sent.brigades ? 'Stands at the front' : sent.ships ? (sent.squadrons ? 'Its ships and aircraft are in the war' : 'Its ships are at sea against the enemy') : total ? 'Its aircraft are in the war' : 'Has sent nothing yet';
     return { id, owner: id === owner, sent, doing, lost: Math.round(e?.lost ?? 0), worn: e?.worn ?? 0, says: e?.toldAt === undefined ? undefined : `Worn out: it goes home in ${turnsText(Math.max(0, Math.ceil((e.toldAt + A.worn.leaves * TURN_H - now()) / TURN_H)))} if the war goes on`, wish };
   });
 }

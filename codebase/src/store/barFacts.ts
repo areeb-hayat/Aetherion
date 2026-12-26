@@ -5,7 +5,7 @@ import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { TopicId } from '@/config/hud';
 import type { PaintedName } from '@/ui/icons/Painted';
 import { compact, money, signedMoney } from '@/lib/format';
-import { turnsText } from '@/lib/turnText';
+import { forTurns } from '@/lib/turnText';
 import { yearsElapsed } from '@/sim/growth';
 import { forcesOf } from '@/sim/military';
 import { populationNow } from '@/sim/nationLedger';
@@ -82,7 +82,7 @@ export function barStocks(me: string): BarStock[][] {
     const full = net > 0 && !still && isFull(r);
     return {
       id, text: amountNumber(id, r.stock), change: still ? '0' : full ? 'full' : signed(net, (v) => amountNumber(id, v)), tone: still || full ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
-      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${turnsText(Math.min(99, r.turnsLeft))}${r.turnsLeft > 99 ? ' and more' : ''}.` : full ? 'The store is full: what we make on top of it is lost. Sell some, or build more room.' : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
+      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${forTurns(r.turnsLeft)}.` : full ? 'The store is full: what we make on top of it is lost. Sell some, or build more room.' : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
     };
   }));
 }

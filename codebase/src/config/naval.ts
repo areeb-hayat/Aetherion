@@ -90,6 +90,8 @@ export const NAVAL_AI = {
   maxShare: 0.5,
   /** Enemy ports it tries to hold the sea off, most valuable first. */
   maxStations: 6,
+  /** Of the helpers of one side who cannot walk to the war, this many send their fleet. */
+  helpers: 3,
   /** Brigades put ashore a week: the lift (AMPHIBIOUS). */
   landPerWeek: AMPHIBIOUS.lift,
 };

@@ -50,6 +50,7 @@ import { stockView } from '@/store/stockpiles';
 import { publishTradeView } from '@/sim/trade';
 import { useCovertStore } from '@/store/covertStore';
 import { useEmblemStore } from '@/store/emblemStore';
+import { effectsOf, publishEffects } from '@/sim/buildingChannel';
 import { wakeCampaign } from '@/store/wake';
 import tailwind from '../../tailwind.config';
 import { OddsBar, Stacks } from '@/ui/kit/pictures';
@@ -275,11 +276,14 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   run('hud: 9b. an opened game says the same as the one that was saved', () => {
-    start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test'); play(WEEK * 9);
+    start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test');
+    // a works that is open: what buildings bring is worked out once a week, and an opened game may not wait for that
+    const cap = capitalProvinceOf('IND')!, b = build(buildOptions(cap).find((x) => x.ok)!.code, cap); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [cap]: s.sites[cap].map((x) => (x.id === b.id ? { ...x, doneAt: WEEK } : x)) } }));
+    play(WEEK * 9); ok(effectsOf('IND').gdp > 0, 'our buildings earn');
     // the picture of the whole trade is made once a month: make it now, as an opened game does, and compare from there
     wakeCampaign(); const said = JSON.stringify([barValues(), barStocks('IND')]);
     // what a save looks like while it is still being read: no trade yet, and lists made before the clock was set
-    const clock = useSimStore.getState().gameHours; publishTradeView(null); useSimStore.setState({ gameHours: 0 }); useCovertStore.getState().publish(); useEmblemStore.getState().publish(0); barValues(); useSimStore.setState({ gameHours: clock });
+    const clock = useSimStore.getState().gameHours; publishTradeView(null); publishEffects(new Map()); useSimStore.setState({ gameHours: 0 }); useCovertStore.getState().publish(); useEmblemStore.getState().publish(0); barValues(); useSimStore.setState({ gameHours: clock });
     const half = JSON.stringify([barValues(), barStocks('IND')]); wakeCampaign(); const after = JSON.stringify([barValues(), barStocks('IND')]);
     ok(after === said, `the two bars read the same (${said.length} letters${half === said ? '' : '; half read they would not'})`);
   });

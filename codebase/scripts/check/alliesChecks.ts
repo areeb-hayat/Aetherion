@@ -11,6 +11,7 @@ import { zonesOf } from '@/sim/zones';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { armySize } from '@/sim/unitChannel';
 import { errs, hurts, judges, paradeOf, planSeen, plans, prone, useAiPlans } from '@/store/aiPlans';
+import { advice } from '@/store/advisor';
 import { alliesIn, alliesWeek, askAlly, askLeave, endLeave, leaveOdds, priceOf, wishOdds } from '@/store/allies';
 import { leaveOf, useAllies } from '@/store/allyState';
 import { baseState } from '@/store/baseHealth';
@@ -105,6 +106,13 @@ export function alliesChecks({ run, ok, freshCampaign, play }: Tools) {
     // we began a war: a friend that is not sworn to come wants something for it
     freshCampaign('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'testing'); const pk = pairKey('IND', 'PAK'); let asks = 0, free = 0;
     for (const n of ['NPL', 'BGD', 'IRN', 'RUS', 'LKA', 'AFG', 'TJK', 'FRA']) { D().applyDelta(n, 'IND', 80); moveTrust(n, 'IND', 20); const p = priceOf(pk, n); if (p) asks++; else free++; } ok(asks > 0, `${asks} of eight friends ask for something first, ${free} do not or would not come`);
+  });
+
+  run('real: allies 7. a friend called into a war over the sea sends its fleet, and later aircraft or troops; and no general is offered a front that is not there', () => {
+    freshCampaign('USA'); D().aiAct('USA', 'IRN', 'declare_war', 'testing'); const pk = pairKey('USA', 'IRN'); D().joinWar(pk, 'attacker', 'GBR', true, 'testing', hours());
+    const row = () => alliesIn(pk).find((r) => r.id === 'GBR')!; play(0.05); const soon = row(); ok(soon.sent.ships >= 3 && /ships/.test(soon.doing), `after three weeks: ${soon.sent.ships} ships (${soon.doing})`);
+    play(0.2); const then = row(); ok(then.sent.ships > 0 && then.sent.squadrons + then.sent.brigades > 0, `after three months: ${then.sent.ships} ships, ${then.sent.squadrons} squadrons, ${then.sent.brigades} brigades`);
+    freshCampaign('USA'); D().aiAct('USA', 'IRN', 'declare_war', 'testing'); ok(!frontierWith('USA', 'IRN').length && !advice().some((x) => /general the front/.test(JSON.stringify(x))), 'without a common edge nobody advises to hand the front to a general');
   });
 
   run('real: allies 6. helpers get thanks, and their part of the war money', () => {

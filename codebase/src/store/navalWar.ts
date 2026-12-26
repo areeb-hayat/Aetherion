@@ -314,7 +314,10 @@ export function* navalWarSteps(gameHours: number): Bits {
       }
       // Allies from across the water ship their armies in.
       for (const [allies, foe] of [[w.attackers, w.defender], [w.defenders, w.attacker]] as const) {
-        for (const s of allies) if (s !== me && s !== w.attacker && s !== w.defender) { sealift(s, foe); yield; }
+        const helpers = allies.filter((s) => s !== me && s !== w.attacker && s !== w.defender);
+        for (const s of helpers) { sealift(s, foe); yield; }
+        // ...and where no road leads to the enemy their fleets come: the strongest few, or a promise to fight beside us would be empty.
+        for (const s of fleetsFirst(helpers.filter((s) => !landBorder(s, foe))).slice(0, NAVAL_AI.helpers)) { navalCommander(s, foe); yield; }
       }
     }
   }
@@ -379,6 +382,14 @@ export function seaBattle(a: readonly Unit[], b: readonly Unit[], skyA = 1, skyB
 
 const SURFACE = new Set(['DESTROYER', 'FRIGATE']);
 const ready = (u: Unit) => isActive(u) && u.strength >= NAVAL.damagedAt && !u.order;
+
+/** Those that have warships, the most of them first. */
+function fleetsFirst(who: readonly string[]): string[] {
+  if (!who.length) return [];
+  const n = new Map<string, number>(who.map((s) => [s, 0]));
+  for (const u of useUnitStore.getState().units) if (SURFACE.has(u.type) && n.has(u.nation)) n.set(u.nation, n.get(u.nation)! + 1);
+  return who.filter((s) => n.get(s)! > 0).sort((a, b) => n.get(b)! - n.get(a)! || (a < b ? -1 : 1));
+}
 
 /** `side`'s weekly naval plan against `foe` (config/naval NAVAL_AI). */
 export function navalCommander(side: string, foe: string) {

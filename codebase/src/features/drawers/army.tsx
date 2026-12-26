@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { showUnit } from '@/store/askOrder';
 import { dropGroup, useStanding } from '@/store/standing';
 import { turnWord, turnsOf, yearsWord } from '@/lib/turnText';
-import { PeaceTable } from './PeaceTable';
+import { CallFriends, PeaceTable } from './PeaceTable';
 import { AlliesAtWar, WarsWeHelp } from '@/features/war/Allies';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
@@ -101,6 +101,7 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   if (!talks) {
     return (
       <div className="mt-3 border-t border-th-hair pt-3">
+        <CallFriends pk={pk} us={playerNation} />
         <PeaceTable pk={pk} us={playerNation} />
         <div className="flex items-center justify-between gap-2">
           <p className=" text-th-micro leading-snug text-th-muted">

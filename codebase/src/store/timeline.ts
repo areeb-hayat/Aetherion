@@ -122,7 +122,7 @@ export const useTimeline = create<State>()(
             const k = `${pk}|${t}`; seen.add(k);
             if (tre[k]) continue;
             const [a, b] = pk.split('|');
-            const [name, names] = unique(get(), `${nm(a)} and ${nm(b)}`, `${t === 'ALLIANCE' ? 'Alliance' : t === 'TRADE' ? 'Trade Accord' : 'Pact'} of `);
+            const [name, names] = unique(get(), `${TREATY_LABEL[t]} of ${nm(a)} and ${nm(b)}`, ''); // each kind is counted by itself
             set({ names });
             const e = get().record({ at: gameHours, name, category: 'diplomacy', nations: [a, b], importance: T.loud.includes(t as never) ? 3 : 2,
               summary: `${nm(a)} and ${nm(b)} sign ${/^[aeiou]/i.test(TREATY_LABEL[t]) ? 'an' : 'a'} ${TREATY_LABEL[t].toLowerCase()}.`, detail: `${TREATY_LABEL[t]} between ${nm(a)} and ${nm(b)}. It holds until either side breaks it or goes to war with the other.`, links: [],
@@ -144,7 +144,7 @@ export const useTimeline = create<State>()(
         for (const c of fresh) {
           const coup = c.came === 'coup' || /coup/i.test(c.why);
           const nat = c.id.split(':')[0];
-          const [name, names] = unique(get(), `${nm(nat)} ${coup ? 'Coup' : c.came === 'election' ? 'Election' : c.came === 'struggle' ? 'Change at the top' : 'Revolution'} of ${year(c.at) + SIM.epoch.year}`, 'The ');
+          const [name, names] = unique(get(), `${coup ? 'Coup' : c.came === 'election' ? 'Election' : c.came === 'struggle' ? 'Struggle for power' : 'Revolution'} of ${year(c.at) + SIM.epoch.year} in ${nm(nat)}`, 'The ');
           set({ names });
           get().record({ at: c.at, name, category: 'politics', nations: [nat], importance: 3, summary: c.why, detail: `${nm(nat)} moves from ${c.from} to ${c.to}. ${c.why}`, links: [] });
         }

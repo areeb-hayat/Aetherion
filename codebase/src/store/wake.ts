@@ -7,6 +7,8 @@ import { settleUnits } from '@/store/unitStore';
 import { publishTradeView } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 import { resetPops } from '@/sim/popsView';
+import { publish as publishBuildings } from '@/store/buildings';
+import { republishBlockade } from '@/store/blockades';
 import { useArmsStore } from '@/store/armsStore';
 import { useCovertStore } from '@/store/covertStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -26,6 +28,8 @@ export function wakeCampaign(): void {
   useNuclearStore.getState().publish();
   settleUnits(); // a save from before the rule of three stands by it too
   publishEvents();
+  publishBuildings(useSimStore.getState().gameHours);
+  republishBlockade();
   publishTradeView(tradeView());
   tradeBooks();
   resetPops();
