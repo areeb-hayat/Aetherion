@@ -27,12 +27,12 @@ import { moveTrust, warm } from '@/store/bonds';
 import { losePrestige } from '@/store/prestige';
 import { sabotageTurn } from '@/store/sabotage';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
-import { absorbTurns, handOver, newPrice, priceAt, friendOf, handlerOf, baseFor, fairMade, wornShare, loanMost, sanctioning, spareUnits, upkeepOf, type Giver } from '@/store/dealItems';
+import { absorbTurns, handOver, newPrice, priceAt, friendOf, handlerOf, baseFor, fairMade, wornShare, loanMost, sanctioning, spareUnits, type Giver } from '@/store/dealItems';
 import { dealsNow, keptFor, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
-import { formingUnit, modelWhyNot, wanted } from '@/store/recruit';
+import { formingUnit, keepPerYear, modelWhyNot, wanted } from '@/store/recruit';
 import { adjust } from '@/store/reputation';
 import { knows, licencePrice, useResearchStore, worthStealing } from '@/store/research';
 import { useCovertStore } from '@/store/covertStore';
@@ -352,11 +352,11 @@ function ordersTurn(h: number): void {
       if (o.used) {
         const u = spareUnits(o.seller, o.code)[0];
         if (!u) { const back = o.left * o.each; if (aiPay(o.seller, back)) spendTreasury(-back, 'arms'); news('MEDIUM', `${nm(o.seller)} cannot spare any more`, `They return ${money(back)}.`); o = { ...o, left: 0 }; break; }
-        handOver(new Set([u.id]), o.seller, me(), at, upkeepOf(o.code, o.each));
+        handOver(new Set([u.id]), o.seller, me(), at, keepPerYear(me(), o.type, o.code));
         setDeals({ bound: [...dealsNow().bound, u.id] });
       } else {
         spendBag(o.seller, bag); aiPay(o.seller, Math.min(aiMoney(o.seller), priceAt(o.seller, o.type, o.code)));
-        const u = { ...formingUnit(me(), o.type, PLAIN[o.type] === o.code ? undefined : o.code, at, 0, h, s.units), id: `${me()}:${o.type}:${o.id}.${o.left}`, upkeep: upkeepOf(o.code, o.each), ...(domainOfType(o.type) === 'naval' ? { home: at } : {}) };
+        const u = { ...formingUnit(me(), o.type, PLAIN[o.type] === o.code ? undefined : o.code, at, 0, h, s.units), id: `${me()}:${o.type}:${o.id}.${o.left}`, upkeep: keepPerYear(me(), o.type, o.code), ...(domainOfType(o.type) === 'naval' ? { home: at } : {}) };
         useUnitStore.setState({ units: [...s.units, u], rev: s.rev + 1 });
         setDeals({ bound: [...dealsNow().bound, u.id] });
       }

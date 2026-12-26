@@ -34,12 +34,12 @@ import { ensureArsenals, ensureWorks } from '@/store/arsenals';
 import { isLake, landZones } from '@/sim/zones';
 import { changedGround, settleOnZones } from '@/store/zonePlace';
 import { create } from 'zustand';
-import { AIRLIFT_KM, modelByCode, rangeFactor, weightOf, paceOf, PLAIN, UPKEEP_SHARE } from '@/config/models';
-import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
+import { AIRLIFT_KM, modelByCode, rangeFactor, paceOf, PLAIN } from '@/config/models';
+import { isRetired } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
 import { agingMonth } from '@/store/aging';
 import { unitOf } from '@/config/armsDictionary';
-import { crewOf, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
+import { crewOf, joinPower, keepPerYear, NO_SEA, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
@@ -122,8 +122,7 @@ import { SEA_WAR } from '@/config/combatDictionary';
 import { seaLift } from '@/sim/seaFight';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
-import { CLOCK, earnedAwards, unitName, domainOfType, takesGround, powerDomain, domainWeight, isActive, type Unit } from '@/sim/units';
-import { forcesOf } from '@/sim/military';
+import { CLOCK, earnedAwards, unitName, domainOfType, takesGround, powerDomain, isActive, type Unit } from '@/sim/units';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -803,7 +802,7 @@ export const useUnitStore = create<UnitState>()(
         if (!roomLeft(me, type)) { const p = landPlaces(me); return { ok: false, reason: `Our army bases are full: ${p.used} units live in ${p.all} places. Build another base, or enlarge one` }; }
         if (domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
         const cost = get().raiseCost(type, model);
-        if (!Number.isFinite(cost)) return { ok: false, reason: `We have no ${domain} arm to add to` };
+        if (!Number.isFinite(cost)) return { ok: false, reason: NO_SEA };
         const crew = made ? crewOf(me, made) : undefined, charge = crew ? crew.money : cost;
         if (useSimStore.getState().treasury < charge) return { ok: false, reason: `It costs ${money(charge)}, more than we have` };
         // ...and stock: its recipe (config/stockpiles), out of the depot; what a plant made was paid for as it was made, and only its soldiers and trucks are still to find
@@ -815,7 +814,7 @@ export const useUnitStore = create<UnitState>()(
         spendBag(me, bag);
         // ...and whole turns, more where the defence industry is idle
         const turns = made ? unitOf(made)!.turns : turnsFor(me, type, model);
-        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: cost * upkeepShareOf(model, UPKEEP_SHARE), ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
+        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
         notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}.${charge > 0 ? ` ${money(charge)}` : ''}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);
@@ -1366,9 +1365,7 @@ export const useUnitStore = create<UnitState>()(
           // day before it joined — so the units still add up to the force.
           const add = new Map<string, number>();
           for (const u of formed) {
-            const dom = powerDomain(domainOfType(u.type));
-            const w = domainWeight(get().units, u.nation, dom);
-            add.set(u.id, w > 0 ? (forcesOf(u.nation)[dom] * weightOf(u)) / w : 0);
+            add.set(u.id, joinPower(u.nation, u, get().units));
           }
           set((s) => ({
             units: s.units.map((u) => (add.has(u.id) ? { ...u, strength: 1, order: undefined, ...(u.order?.kind === 'FORMING' && u.order.refit ? {} : { raised: add.get(u.id) }) } : u)),

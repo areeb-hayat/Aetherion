@@ -14,8 +14,8 @@ import { BASES } from '@/config/overseas';
 import { VOTING } from '@/config/orgs';
 import { TECHS, type Tech } from '@/config/research';
 import { INSTALLATION_LABEL, RAISED_AT } from '@/config/installations';
-import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
-import { modelByCode, weightOf, UPKEEP_SHARE, PLAIN, type ModelDef } from '@/config/models';
+import { isRetired } from '@/config/unitSpecs';
+import { modelByCode, weightOf, PLAIN, type ModelDef } from '@/config/models';
 import { UNIT_TYPES } from '@/config/units';
 import { costsFor } from '@/config/difficulty';
 import { aiCeiling, deliveredPrice } from '@/sim/stockMarket';
@@ -201,10 +201,10 @@ function armyOf(nation: string): { units: Unit[]; bases: Installation[] } {
   }
   return f;
 }
-/** What a unit costs them to raise, from the army they have, met or not. */
-export const priceAt = (nation: string, type: Unit['type'], code: string): number => priceOf(nation, type, code, armyOf(nation).units);
+/** What a unit costs them to raise. */
+export const priceAt = (nation: string, type: Unit['type'], code: string): number => priceOf(nation, type, code);
 /** What one costs new: what went into it where a plant makes it, else what it costs to raise. A brigade's soldiers and trucks count too. */
-export const newPrice = (nation: string, type: Unit['type'], code: string): number => (unitOf(code) && Number.isFinite(priceAt(nation, type, code)) ? worthOf(code) * batchOf(code)!.size * costsFor(nation) + crewOf(nation, code, armyOf(nation).units).money : priceAt(nation, type, code));
+export const newPrice = (nation: string, type: Unit['type'], code: string): number => (unitOf(code) && Number.isFinite(priceAt(nation, type, code)) ? worthOf(code) * batchOf(code)!.size * costsFor(nation) + crewOf(nation, code).money : priceAt(nation, type, code));
 /** Units of this design that could change hands: whole, idle, and not promised to stay where they are. */
 const spareUnits = (nation: string, code: string): Unit[] => { const x = modelByCode.get(code), listed = dealsNow().listed; return x ? armyOf(nation).units.filter((u) => u.type === x.type && (u.model ?? PLAIN[u.type]) === code && isActive(u) && !u.order && !u.carrier && u.strength > 0.6 && !dealsNow().bound.includes(u.id)).sort((a, b) => Number(listed.includes(b.id)) - Number(listed.includes(a.id))) : []; };
 /** What is left of a used unit's price: its years, its strength, and how far behind the buyer's own army it is (A4). */
@@ -230,7 +230,6 @@ const unitsItem: Handler<'units'> = {
     if (barred(g, c)) return barred(g, c);
     const buyer = g === 'us' ? c.them : c.me, domain = domainOfType(x.type), what = lower(x.name);
     if (domain === 'naval' && !nationCoastal(buyer)) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
-    if (!Number.isFinite(priceAt(buyer, x.type, i.code))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domain} arm to add to`;
     // a squadron made of jets we bought is as bound as the jets were (A4)
     const kept = g === 'us' && unitOf(i.code) ? keptFor(i.code, c.them) : undefined;
     if (kept) return `We promised ${nm(kept)} not to pass these on`;
@@ -241,7 +240,7 @@ const unitsItem: Handler<'units'> = {
     if (!armyOf(c.them).bases.some((n) => n.kind === RAISED_AT[domain])) return `${nm(c.them)} has nowhere to make it`;
     const lack = recruitRefusal(c.them);
     if (lack) return `${nm(c.them)} cannot fill an order now: ${lower(lack)}`;
-    if (!Number.isFinite(priceAt(c.them, x.type, i.code))) return `${nm(c.them)} has no ${domain} arm of its own`;
+    if (!Number.isFinite(priceAt(c.them, x.type, i.code))) return `${nm(c.them)} has no coast to build it on`;
     if (baseFor(c.me, x.type) === undefined) return `We have no ${INSTALLATION_LABEL[RAISED_AT[domain]].toLowerCase()} with room for it: build one first`;
     const friend = friendWeFight(c);
     return friend ? `${nm(c.them)} will not arm us against ${nm(friend)}` : null;
@@ -287,7 +286,7 @@ const madeItem: Handler<'made'> = {
     const why = saleWhyNot(seller, buyer, i.design);
     if (why) return why;
     if (x && domainOfType(x.type) === 'naval' && !nationCoastal(buyer)) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
-    if (x && !Number.isFinite(priceAt(buyer, x.type, i.design))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no ${domainOfType(x.type)} arm to add to`;
+    if (x && !Number.isFinite(priceAt(buyer, x.type, i.design))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
     if (dealsNow().arms.some((o) => o.seller === seller && o.buyer === buyer && o.design === i.design)) return 'An order for these is running between us already';
     if (g === 'us') return isRival(c.them, c.me) ? 'They would not fight with what a rival can take away' : null;
     return i.price * Math.min(i.count, lotOf(i.design)) > treasury() ? 'The treasury cannot pay for the first of them' : null;
@@ -509,5 +508,4 @@ const liftItem: Handler<'lift'> = {
 
 export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
 export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
-export const upkeepOf = (code: string, price: number): number => price * upkeepShareOf(code, UPKEEP_SHARE);
 export { sanctioning, spareUnits, friendOf };

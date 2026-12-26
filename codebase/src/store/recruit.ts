@@ -12,7 +12,7 @@ import type { InstallationKind } from '@/config/installations';
 import type { Installation } from '@/sim/orbat';
 import { useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
-import { MODELS, modelByCode, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
+import { FIRST_POWER, KEEP_MOST, MODELS, modelByCode, UNIT_PRICE, WAGE_SPREAD, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import type { Bag } from '@/config/stockpiles';
 import { INSTALLATIONS, RAISE_TURNS, RAISED_AT } from '@/config/installations';
@@ -30,6 +30,9 @@ import { giveKit, madeOf, plantsOf, readyMade, takeMade, wantMade } from '@/stor
 import { aiWorksMonth, growArms } from '@/store/aiArms';
 import { MILITARY, genQuality } from '@/config/military';
 import { forcesOf } from '@/sim/military';
+import { nationCoastal } from '@/sim/geography';
+import { devIndex } from '@/config/economy';
+import { perCapitaFor } from '@/sim/economy';
 import { countsOf } from '@/sim/orbat';
 import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
@@ -57,28 +60,40 @@ export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getStat
   return null;
 }
 
-/** Dollars to raise one green unit of this kind: the power it adds, at what that power costs at home. */
-export function priceOf(nation: string, type: UnitType, code?: string, army: readonly Unit[] = useUnitStore.getState().units): number {
-  const x = code ? modelByCode.get(code) : undefined;
-  const f = forcesOf(nation);
-  const dom = powerDomain(domainOfType(type));
-  const w = domainWeight(army, nation, dom);
-  if (w <= 0) return Infinity;
-  const power = (f[dom] * weightOf({ type, model: code })) / w;
-  const costEdge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare);
-  const premium = x ? x.cost / x.power : 1;
-  return ((power * 1e9) / (genQuality(f.generation) * costEdge) / defenceRate(nation)) * premium * perkOf(nation, 'raiseCost') * costsFor(nation);
+/** Dollars to raise one green unit of this kind: what the thing is, then a little by what people are paid here (SPEC_REALISM 4.3), and more while the arms industry is short of what it needs. Infinity where there is no sea to sail it on. */
+export function priceOf(nation: string, type: UnitType, code?: string): number {
+  const x = code ? modelByCode.get(code) : undefined, dom = powerDomain(domainOfType(type));
+  if (dom === 'naval' && !nationCoastal(nation)) return Infinity;
+  return UNIT_PRICE[type] * (x ? x.power * x.cost : 1) * (1 + WAGE_SPREAD[dom] * devIndex(perCapitaFor(nation))) / defenceRate(nation) * perkOf(nation, 'raiseCost') * costsFor(nation);
+}
+
+/** The power one new unit joins with: the average of its own arm, or, where it is the first of its arm, what such a thing is worth in the world. */
+export function joinPower(nation: string, u: Pick<Unit, 'type' | 'model'>, army: readonly Unit[] = useUnitStore.getState().units): number {
+  const f = forcesOf(nation), dom = powerDomain(domainOfType(u.type)), w = domainWeight(army, nation, dom);
+  return weightOf(u) * (w > 0 && f[dom] > 0 ? f[dom] / w : FIRST_POWER[dom] * genQuality(f.generation));
+}
+
+/** A year of keeping one: a share of what such a unit is worth in this country's own army, so a rich army costs what rich armies cost. */
+export function keepPerYear(nation: string, type: UnitType, code?: string, army: readonly Unit[] = useUnitStore.getState().units): number {
+  const f = forcesOf(nation), dom = powerDomain(domainOfType(type)), x = code ? modelByCode.get(code) : undefined, price = priceOf(nation, type, code);
+  if (!Number.isFinite(price)) return 0;
+  const edge = f.stock / Math.max(1, f.budget * MILITARY.serviceLife * MILITARY.equipShare), first = domainWeight(army, nation, dom) <= 0 || f[dom] <= 0 || edge <= 0;
+  const own = first ? price : (joinPower(nation, { type, model: code }, army) * 1e9 * (x ? x.cost / x.power : 1)) / (genQuality(f.generation) * edge);
+  return Math.min(own, KEEP_MOST * price) * upkeepShareOf(code, UPKEEP_SHARE);
 }
 
 /** What a unit out of a plant still takes when it forms (A5): ninety tanks are not yet a brigade, so its soldiers, trucks and shells cost what an infantry brigade does. Aircraft, ships and missile batteries are bought whole. */
-export function crewOf(nation: string, code: string, army?: readonly Unit[]): { money: number; bag: Bag } {
-  return unitOf(code) && domainOfType(modelByCode.get(code)!.type) === 'land' ? { money: priceOf(nation, 'INFANTRY', PLAIN.INFANTRY, army), bag: recipeOf('INFANTRY') } : { money: 0, bag: {} };
+export function crewOf(nation: string, code: string): { money: number; bag: Bag } {
+  return unitOf(code) && domainOfType(modelByCode.get(code)!.type) === 'land' ? { money: priceOf(nation, 'INFANTRY', PLAIN.INFANTRY), bag: recipeOf('INFANTRY') } : { money: 0, bag: {} };
 }
 
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
 export const turnsFor = (nation: string, type: UnitType, code?: string): number => Math.max(1, Math.ceil((turnsOfModel(code, RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns') * atHome(nation).raise) / defenceRate(nation) - 1e-9));
 /** The same in months (a turn is a week), for the screens that still say months. */
 export const monthsFor = (nation: string, type: UnitType, code?: string): number => (turnsFor(nation, type, code) * TURN_DAYS) / 30;
+
+/** Why a country without a coast can have no ships. */
+export const NO_SEA = 'We have no coast to sail from';
 
 export interface RecruitOption {
   code: string; name: string; type: UnitType; typeLabel: string; domain: string;
@@ -101,8 +116,8 @@ export function notMade(nation: string, code: string): string {
 export function recruitOptions(nation: string): RecruitOption[] {
   return MODELS.filter((x) => !isRetired(x.code)).map((x) => {
     const worth = priceOf(nation, x.type, x.code), unit = unitOf(x.code), held = unit ? madeOf(nation, x.code) : 0, crew = crewOf(nation, x.code), cost = unit ? crew.money : worth;
-    const reason = (held >= (unit?.size ?? Infinity) ? null : modelWhyNot(nation, x)) ?? (Number.isFinite(worth) ? undefined : `We have no ${domainOfType(x.type)} arm to add to`) ?? (unit && held < unit.size ? notMade(nation, x.code) : undefined);
-    return { ...(unit ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: unit ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: unit?.turns ?? turnsFor(nation, x.type, x.code), bag: unit ? crew.bag : recipeOf(x.type), upkeepPerYear: worth * upkeepShareOf(x.code, UPKEEP_SHARE), speed: x.speed, range: x.range, ok: !reason, reason };
+    const reason = (held >= (unit?.size ?? Infinity) ? null : modelWhyNot(nation, x)) ?? (Number.isFinite(worth) ? undefined : NO_SEA) ?? (unit && held < unit.size ? notMade(nation, x.code) : undefined);
+    return { ...(unit ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: unit ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: unit?.turns ?? turnsFor(nation, x.type, x.code), bag: unit ? crew.bag : recipeOf(x.type), upkeepPerYear: keepPerYear(nation, x.type, x.code), speed: x.speed, range: x.range, ok: !reason, reason };
   });
 }
 
@@ -217,7 +232,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       if (bagShort(nation, crew.bag) || (crew.money > 0 && !aiPay(nation, crew.money))) continue;
       spendBag(nation, crew.bag);
       if (ready) takeMade(nation, x.code);
-      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: cost * upkeepShareOf(x.code, UPKEEP_SHARE) });
+      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: keepPerYear(nation, type, x.code, mine) });
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
       orders--;
     }

@@ -206,6 +206,22 @@ export const LIFTED = 0.8;
  *  (the starting order of battle is paid for by the defence budget). */
 export const UPKEEP_SHARE = 0.08;
 
+/** What one plain unit of a kind costs to stand up in a country that pays its people least, US dollars: weapons, vehicles, first shells and training (our reading of
+ *  public programme prices, rounded). A model's own worth and premium come on top (docs/SPEC_REALISM.md 4.3). */
+export const UNIT_PRICE: Record<UnitType, number> = {
+  INFANTRY: 0.95e9, MECHANISED: 1.2e9, ARMOURED: 1.5e9, ARTILLERY: 1.1e9, AIRBORNE: 1e9, SPECIAL_FORCES: 0.9e9, SUPPORT: 0.6e9,
+  FIGHTER: 1.5e9, STRIKE: 1e9, BOMBER: 6.3e9, AEW: 1.6e9, TANKER: 1.8e9, HELICOPTER: 0.7e9, TRANSPORT: 0.9e9,
+  CARRIER: 9e9, DESTROYER: 1.8e9, FRIGATE: 0.8e9, SUBMARINE: 2e9, AMPHIBIOUS: 1.5e9, AUXILIARY: 0.5e9,
+  SAM_LONG: 0.9e9, SAM_SHORT: 0.2e9, BALLISTIC: 0.25e9, CRUISE: 0.2e9, COASTAL: 0.2e9,
+  DRONE_ISR: 0.1e9, DRONE_STRIKE: 0.35e9, RECON_SAT: 0.7e9, COMSAT: 0.5e9, ASAT: 0.6e9, SIGINT_AIRCRAFT: 0.5e9, RECON_TEAM: 0.05e9,
+};
+/** How much dearer the richest country pays than the poorest, over one: a brigade is mostly people, a warship is mostly steel that costs the same everywhere. At most three times as much, by the owner's word. */
+export const WAGE_SPREAD: Record<'land' | 'air' | 'naval', number> = { land: 1.9, air: 0.4, naval: 0.15 };
+/** What one weight of a country's very first ship, squadron or brigade is worth at the front, for hardware of the middle generation: the middle of what the world's own forces come to. */
+export const FIRST_POWER: Record<'land' | 'air' | 'naval', number> = { land: 2.5, air: 5, naval: 3.3 };
+/** Keeping a unit costs what this country's own army costs it, so soldiers and upkeep limit the rich; never more than this many times what the unit cost. */
+export const KEEP_MOST = 8;
+
 export const modelByCode = new Map(MODELS.map((x) => [x.code, x]));
 /** The plain model of each type — what a unit with no model is equipped with. */
 export const PLAIN: Partial<Record<UnitType, string>> = {

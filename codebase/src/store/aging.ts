@@ -4,8 +4,8 @@
  */
 import { DESIGNS, MISSILE_IDS, PLANTS, unitOf } from '@/config/armsDictionary';
 import { UNIT_STATE } from '@/config/combatDictionary';
-import { modelByCode, MODELS, PLAIN, UPKEEP_SHARE, type ModelDef } from '@/config/models';
-import { isRetired, upkeepShareOf } from '@/config/unitSpecs';
+import { modelByCode, MODELS, PLAIN, type ModelDef } from '@/config/models';
+import { isRetired } from '@/config/unitSpecs';
 import { UNIT_TYPES } from '@/config/units';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
@@ -21,7 +21,7 @@ import { disband, newPrice } from '@/store/dealItems';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { madeOf, plantsOf, takeMade, wantMade } from '@/store/plants';
-import { modelWhyNot, priceOf } from '@/store/recruit';
+import { keepPerYear, modelWhyNot } from '@/store/recruit';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { addMissiles, roundsOf } from '@/store/warfare';
@@ -86,7 +86,7 @@ export function upgrade(id: string): Result {
   const x = successor(u)!, cost = newPrice(u.nation, u.type, x.code) * S.upgradeCost;
   if (!pay(u.nation, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
   takeMade(u.nation, x.code);
-  send(id, unitOf(x.code)!.turns, { model: x.code === PLAIN[u.type] ? undefined : x.code, born: now(), refits: undefined, ...(u.upkeep === undefined ? {} : { upkeep: priceOf(u.nation, u.type, x.code) * upkeepShareOf(x.code, UPKEEP_SHARE) }) });
+  send(id, unitOf(x.code)!.turns, { model: x.code === PLAIN[u.type] ? undefined : x.code, born: now(), refits: undefined, ...(u.upkeep === undefined ? {} : { upkeep: keepPerYear(u.nation, u.type, x.code) }) });
   settleWorn(u.nation);
   return { ok: true };
 }

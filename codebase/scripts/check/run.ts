@@ -140,7 +140,7 @@ import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
 import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, satelliteSeen, useWarfare } from '@/store/warfare';
 import { promise, payAid } from '@/store/pledges';
-import { MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
+import { KEEP_MOST as KEEP_MOST_CK, MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
 import { recoveryPerDay as recoveryPerDayCk } from '@/store/unitStore';
 import * as specFireCk from '@/sim/specFire';
 import { hitZone as hitZoneCk, mendZones as mendZonesCk, wearOf as wearOfCk, resetZoneWear as resetZoneWearCk } from '@/store/zoneDamage';
@@ -153,7 +153,7 @@ import { RECOVERY as RECOVERY_CK } from '@/config/combat';
 import { RECOVERY as RECOVERY_CK } from '@/config/combat';
 import { isIdle as isIdleCk } from '@/sim/units';
 import { SPECS, SPEC_BY_CODE, RETIRED as RETIRED_CK, isRetired as isRetiredCk, fightOn as fightOnCk, coverFrom as coverFromCk, specOf as specOfCk, HEIGHT_COVER } from '@/config/unitSpecs';
-import { recruitOptions, aiRecruitMonth } from '@/store/recruit';
+import { recruitOptions, aiRecruitMonth, priceOf as priceOfCk } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
 import { ASSETS as ASSETS_CHECK } from '@/features/units3d/catalog';
 import { AIR_ROLE as AIR_ROLE_CHECK } from '@/config/air';
@@ -202,6 +202,7 @@ import { pictureChecks } from './pictureChecks';
 import { mapLookChecks } from './mapLookChecks';
 import { townChecks } from './townChecks';
 import { holdChecks } from './holdChecks';
+import { realismChecks } from './realismChecks';
 import { warMapChecks } from './warMapChecks';
 import { playtests } from './playtests';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
@@ -7140,6 +7141,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
   townChecks({ run, ok, freshCampaign });
   holdChecks({ run, ok, freshCampaign, play: playCampaign });
+  realismChecks({ run, ok, freshCampaign, play: playCampaign });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {
@@ -8770,9 +8772,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!useUnitStore.getState().raise('SUPPORT' as never, useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!.province).ok && !useUnitStore.getState().raise('FIGHTER' as never, useUnitStore.getState().installations.find((i) => i.nation === 'IND' && i.kind === 'AIR_BASE')!.province, 'AIR-01').ok, 'a cut model is refused even if asked for by name');
     // units a nation already fields of a cut type keep working: their model still draws and weighs
     ok(MODELS.filter((m) => isRetiredCk(m.code)).every((m) => modelByCodeCk.get(m.code)?.type), 'the cut models stay in the table, so a unit already fielded of that type still draws and weighs');
-    // money upkeep is the spec's own share, and a fresh unit's upkeep is its price times it
+    // money upkeep is the spec's own share of what such a unit is worth in the country's own army, and never of more than so many times its price (SPEC_REALISM 4.3)
     const opt = (c: string) => offered.find((o) => o.code === c)!;
-    ok(Math.abs(opt('AIR-03').upkeepPerYear / useUnitStore.getState().raiseCost('FIGHTER', 'AIR-03') - SPEC_BY_CODE.get('AIR-03')!.upkeep.money) < 1e-9 && Math.abs(opt('INF-01').upkeepPerYear / opt('INF-01').cost - 0.06) < 1e-9 && opt('AIR-03').cost === 0 && DESIGNS_AC['AIR-03'].cost > DESIGNS_AC['AIR-02'].cost, 'a stealth fighter costs more a year than a rifle brigade of the same worth, and more to make than a plain one');
+    ok(opt('AIR-03').upkeepPerYear > opt('INF-01').upkeepPerYear && ['AIR-03', 'INF-01'].every((c) => opt(c).upkeepPerYear <= KEEP_MOST_CK * priceOfCk('IND', opt(c).type, c) * SPEC_BY_CODE.get(c)!.upkeep.money + 1) && opt('AIR-03').cost === 0 && DESIGNS_AC['AIR-03'].cost > DESIGNS_AC['AIR-02'].cost, 'a stealth fighter costs more a year than a rifle brigade of the same worth, and more to make than a plain one');
     useUnitStore.getState().reset();
   });
 
