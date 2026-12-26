@@ -48,6 +48,7 @@ export const DIALOGUE = {
     PEACE: 21,
     COUNTER: 21,
     /** A friendly act, a quiet request, a base on our land (S11). */
+    BASING: 14,
     GESTURE: 21,
     DEMAND: 14,
     LEASE: 28,

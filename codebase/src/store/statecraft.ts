@@ -9,6 +9,7 @@
  */
 import { SAFE_START } from '@/config/govern';
 import { earlyDays } from '@/store/aiTemper';
+import { errs, hurts, prone, useAiPlans, paradeOf} from '@/store/aiPlans';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -33,7 +34,7 @@ import { unmetOf } from '@/sim/stockChannel';
 import { inDefencePact, isRival, pairKey, dirKey } from '@/sim/diplomacy';
 import { setStatecraft } from '@/sim/statecraftChannel';
 import type { TermItem } from '@/sim/peaceTerms';
-import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
+import { ACTING_POWERS, warOdds } from '@/sim/aiForeignPolicy';
 import { capitalProvinceOf } from '@/sim/territory';
 import { neighbours } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
@@ -174,6 +175,7 @@ function verbBlock(actor: string, them: string, verb: string): string | null {
   }
 }
 function verbDone(actor: string, them: string, verb: string): void {
+  if (verb === 'show_of_force') paradeOf(actor); // whoever watches takes it for stronger than it is
   const paper = ACTION_BY_ID.get(verb)?.effect.addTreaty;
   if (paper && actor === me()) setPact(pactKey(actor, them, paper), { ...freshPact(paper, now()), ours: true });
   tradeVerbDone(actor, them, verb);
@@ -233,6 +235,7 @@ export function breakPact(by: string, them: string, t: TreatyType, why = ''): { 
   setPact(pactKey(by, them, t), null);
   adjust(by, them, -row.name, `Tore up the ${word} with ${nm(them)}`, now(), -row.trust);
   D().applyDelta(them, by, -row.regard);
+  if (sworn && them !== me()) { errs({ who: them, kind: 'friend', foe: by, saw: 0, were: 0 }); for (const m of useAiPlans.getState().errors) if (m.who === them && m.kind === 'friend' && !m.told) hurts(m); }
   if (sworn) { D().addCasusBelli(them, by, `Tearing up the ${word}`, 'brokenPact'); addInfamy(by, WORLD.infamy.brokenPact); }
   if (by === me()) { losePrestige(row.prestige, `tore up the ${word} with ${nm(them)}`); news('HIGH', `We tear up the ${word} with ${nm(them)}`, 'It ends today. Every country has seen what our signature is worth.'); }
   else if (them === me()) news('CRITICAL', `${nm(by)} tears up the ${word}`, `${why}${sworn ? 'It ends today, and it gives us a reason to act.' : 'It ends today.'}`);
@@ -376,7 +379,7 @@ export function demandOdds(from: string, them: string, demands: readonly Demand[
   if (!demands.length) return { chance: 0, says: 'Nothing is demanded', reasons: [] };
   const view = { ...diplomacyView(), trustOf, fearOf }, land = (d: Demand) => (d.pids ? Math.max(0.5, Math.min(2, share(them, d.pids) * 10)) : 1);
   const each = demands.map((d) => compliance(from, them, d.id, view, land(d))).sort((a, b) => a.probability - b.probability), c = each[0];
-  const fear = ULTIMATUM.fear * fearOf(them, from) / 100, word = ULTIMATUM.name * (trustOf(them, from) - 50) / 50, hard = -ULTIMATUM.ruthless * 2 * (holderOf(them, 'head').stats.ruthlessness - 0.5);
+  const fear = ULTIMATUM.fear * fearOf(them, from) / 100, word = ULTIMATUM.name * (trustOf(them, from) - 50) / 50, hard0 = -ULTIMATUM.ruthless * 2 * (holderOf(them, 'head').stats.ruthlessness - 0.5), hard = hard0 > 0 ? hard0 * prone(them, 'fright') : hard0;
   const more = -0.05 * (demands.length - 1), soft = quiet ? -ULTIMATUM.demand.less : 0;
   const bomb = forcesOf(them).warheads > 0 ? c.terms.cost * ULTIMATUM.bomb : 0, rival = isRival(from, them) ? -ULTIMATUM.rival : 0;
   const p = c.terms.power + c.terms.dependency + c.terms.coalition + c.terms.cost + c.terms.pride + fear + word + hard + more + soft + bomb + rival;
@@ -463,6 +466,8 @@ export function carryOut(giver: string, to: string, demands: readonly Demand[]):
 }
 const dropUltimatum = (id: string) => useStatecraft.setState((s) => ({ ultimatums: s.ultimatums.filter((u) => u.id !== id) }));
 function gaveIn(u: Ultimatum, demands: readonly Demand[]): void {
+  // it bent before somebody who could not have beaten it: told, and remembered
+  if (u.to !== me() && warOdds(u.from, u.to) < 0.8) { errs({ who: u.to, kind: 'fright', foe: u.from, saw: 0, were: warOdds(u.from, u.to) }); for (const m of useAiPlans.getState().errors) if (m.who === u.to && m.kind === 'fright' && !m.told) hurts(m); }
   const Y = ULTIMATUM.yield;
   dropUltimatum(u.id);
   carryOut(u.to, u.from, demands);

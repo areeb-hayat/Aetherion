@@ -48,7 +48,7 @@ export function drawWays(w: number, h: number): { list: DrawnWay[]; places: Plac
   return { list, places };
 }
 
-const hue = (o: OrderWay) => (!o.own ? WAR.way.foe : o.odds ? WAR.odds[o.odds] : WAR.way[o.how]);
+const hue = (o: OrderWay) => (o.ally ? WAR.way.ally : !o.own ? WAR.way.foe : o.odds ? WAR.odds[o.odds] : WAR.way[o.how]);
 function pick(o: OrderWay) {
   const m = useUnitMarkerStore.getState(); useUIStore.setState({ pick: null, selectedProvinceId: null });
   if (o.ids.length > 1) m.setGroup(o.ids); else m.selectUnit(o.ids[0]);

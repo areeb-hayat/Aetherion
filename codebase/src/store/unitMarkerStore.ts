@@ -10,9 +10,9 @@ import { create } from 'zustand';
 export interface UnitMarker {
   /** Stable across frames: province id × 3 + kind. */
   key: number;
-  /** Our units, the enemy's, or a province held by an occupier with no
+  /** Our units, an ally's, the enemy's, or a province held by an occupier with no
    *  units in it. */
-  side: 'own' | 'enemy' | 'held';
+  side: 'own' | 'ally' | 'enemy' | 'held';
   x: number;
   y: number;
   /** Glyph of the stack's strongest unit, and its name or "N units". */

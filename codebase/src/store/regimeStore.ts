@@ -18,6 +18,7 @@
  *  before, and a replayed campaign changes the same governments on the same
  *  days.
  */
+import { coupDue, coupHook } from '@/store/moveState';
 import { PRESTIGE, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
 import { useEmblemStore } from '@/store/emblemStore';
@@ -438,7 +439,7 @@ export const useRegimeStore = create<RegimeState>()(
         const plotSeen = { ...s.plotSeen };
         const loyalty = { ...s.loyalty };
         const purged = { ...s.purged };
-        const changes: RegimeChange[] = [];
+        const changes: RegimeChange[] = [], bought: string[] = [];
         let playerChanged = false;
 
         // Bought loyalty is rented: it drains whether or not it was needed.
@@ -521,17 +522,18 @@ export const useRegimeStore = create<RegimeState>()(
           // to be worth removing. A junta is held clear right through to its
           // consolidation, because a junta IS the army — see `settleYears`.
           const grace = facts.government === C.installs ? C.consolidateYears + 1 : C.settleYears;
-          const pressure = facts.yearsInPower < grace ? 0 : coupPressure(facts);
-          if (plotting(pressure)) {
-            const since = plots[id];
+          const due = id !== player && id !== actor && coupDue(id), pressure = facts.yearsInPower < grace ? 0 : coupPressure(facts);
+          if (due || plotting(pressure)) {
+            const since = due ? -1e9 : plots[id];
             if (since == null) {
               plots[id] = gameHours;
               // The player learns of it when the home service finds it —
               // `watchPlots`, daily. Nobody else is told anything.
             } else if (gameHours - since >= C.plotDays * 24) {
               const coup = resolveCoup(id, gameHours);
-              if (coup.success) {
+              if (coup.success || due) {
                 change(id, successorOf(), 'coup', coupReason(facts));
+                if (due) bought.push(id);
                 onCoupWon(id, coup.leader, gameHours);
               } else {
                 // The plot is crushed: the leader is gone, the officer corps purged.
@@ -624,6 +626,7 @@ export const useRegimeStore = create<RegimeState>()(
           history: [...changes, ...st.history].slice(0, 40),
           rev: st.rev + changes.length + 1,
         }));
+        for (const id of bought) coupHook.done(id);
         get().syncOverrides();
         get().publishLegitimacy(gameHours, known);
         useEmblemStore.getState().tick(gameHours);

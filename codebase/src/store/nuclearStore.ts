@@ -81,6 +81,7 @@ import { forcesOf, invalidateForces } from '@/sim/military';
 import { yearsElapsed } from '@/sim/growth';
 import { isSovereign } from '@/sim/sovereignty';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
+import { told } from '@/store/aiPlans';
 import { getNationStat } from '@/features/menu/nationStats';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -728,6 +729,12 @@ function considerProgramme(id: string, motive: Motive): boolean {
   // someone's services, on the same clock as any other.
   return true;
 }
+
+/** Has it the ground for a bomb, and nobody who would use his for it? */
+export const couldSeekBomb = (id: string): boolean => !useNuclearStore.getState().programmes[id] && holdsGround(id, NUCLEAR.needsUranium) && !underUmbrella(id, tiesFrom(useDiplomacyStore.getState()));
+/** Its plan is a bomb of its own (store/aiPlans). */
+export const seekBomb = (id: string, other: string): boolean => considerProgramme(id, { kind: 'RIVAL', other });
+Object.assign(told, { couldSeekBomb, seekBomb });
 
 /** Daily: has anyone lost land to a nuclear power since the last pass? The
  *  annexation record is the peace's (diplomacyStore), so this reads only the

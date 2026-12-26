@@ -26,6 +26,10 @@ import { resetOccupation } from '@/store/occupation';
 import { resetStanding } from '@/store/standing';
 import { resetGoals } from '@/store/goals';
 import { resetAims } from '@/store/aims';
+import { resetAiPlans } from '@/store/aiPlans';
+import { resetMoves } from '@/store/moveState';
+import { leaveOf, resetAllies } from '@/store/allyState';
+import { resetHappenings } from '@/store/placeState';
 import { resetHome } from '@/store/home';
 import { resetProvinceLife } from '@/store/provinceLife';
 import { resetProjects } from '@/store/projects';
@@ -298,13 +302,15 @@ export function controllerOf(pid: number): string {
 
 /** The bases of a kind `nation` can use: any standing on ground it holds, its own or captured, and those it leases while the host still holds the ground (S7b). */
 export const usableBases = (nation: string, kind: InstallationKind): Installation[] => useUnitStore.getState().installations.filter((i) => i.kind === kind && usable(i, nation));
-const usable = (i: Installation, nation: string): boolean => (i.lease ? i.nation === nation && controllerOf(i.province) === i.lease : controllerOf(i.province) === nation);
+const usable = (i: Installation, nation: string): boolean => { const by = controllerOf(i.province); return i.lease ? i.nation === nation && by === i.lease : by === nation || leaveOf(by, nation, i.kind) !== undefined; };
+/** The country whose base it is, when an ally only lends us places there. */
+export const hostOf = (i: Installation, nation: string): string | undefined => { const by = i.lease ?? controllerOf(i.province); return by === nation ? undefined : by; };
 /** The base of a kind the country itself has in a province (never a foreign one standing beside it). */
 const homeBase = (list: readonly Installation[], pid: number, kind: InstallationKind): Installation | undefined => list.find((i) => i.province === pid && i.kind === kind && !i.lease);
 /** Units on their way to this base: their berths are taken. */
 const inbound = (units: readonly Unit[], inst: Installation, nation: string): number => {
   const dom = inst.kind === 'AIR_BASE' ? 'air' : inst.kind === 'NAVAL_YARD' ? 'naval' : 'land';
-  return units.filter((x) => x.nation === nation && x.location !== inst.province && domainOfType(x.type) === dom && !!x.order
+  return units.filter((x) => (x.nation === nation || (!inst.lease && leaveOf(controllerOf(inst.province), x.nation, inst.kind) !== undefined)) && x.location !== inst.province && domainOfType(x.type) === dom && !!x.order
     && ((x.order.kind === 'TRANSFER' || x.order.kind === 'LANDING') ? x.order.dest === inst.province : (x.order.kind === 'SAIL' || x.order.kind === 'MOVE') && x.order.path[x.order.path.length - 1] === inst.province)).length;
 };
 /** Places left at a base for `nation`, those on the way counted in. */
@@ -332,7 +338,7 @@ export function movesFor(id: string): Move[] {
   if (!u) return [];
   const dom = domainOfType(u.type), kind = RAISED_AT[dom], hops = dom === 'land' || dom === 'naval' ? null : hopsFrom(u);
   return usableBases(u.nation, kind).filter((i) => i.province !== u.location).map((i): Move => {
-    const free = berthsFree(i, u.nation), base = { province: i.province, name: useWorldStore.getState().provinces.get(i.province)?.name ?? '', host: i.lease, free, places: s.capacity(i) };
+    const free = berthsFree(i, u.nation), base = { province: i.province, name: useWorldStore.getState().provinces.get(i.province)?.name ?? '', host: hostOf(i, u.nation), free, places: s.capacity(i) };
     const plan = planMove(u, i, hops);
     return 'reason' in plan ? { ...base, reason: plan.reason } : { ...base, days: plan.days };
   }).sort((a, b) => Number(!!a.reason) - Number(!!b.reason) || (a.days ?? 0) - (b.days ?? 0) || a.name.localeCompare(b.name));
@@ -514,6 +520,19 @@ export const onTheMap = (nation: string): boolean => index().enemies.has(nation)
 export function coBelligerents(a: string, b: string): boolean {
   return a !== b && !!index().friends.get(a)?.has(b);
 }
+
+/** Whose war it is when `by` takes ground from `against`: the country that declared it or was declared on, never one that only helps (docs/SPEC_REALISM.md 15.5). */
+export function warOwnerOf(by: string, against: string): string {
+  let best: string | null = null, since = Infinity;
+  for (const w of Object.values(useDiplomacyStore.getState().wars)) {
+    if (by === w.attacker ? against === w.defender : by === w.defender && against === w.attacker) return by;
+    const { attackers, defenders } = mapSides(w), own = attackers.includes(by) && defenders.includes(against) ? w.attacker : defenders.includes(by) && attackers.includes(against) ? w.defender : null;
+    if (own && (w.since < since || (w.since === since && best !== null && own < best))) { best = own; since = w.since; }
+  }
+  return best ?? by;
+}
+/** Who gets ground of `owner` that `by` takes from `against`: its owner when he is on our side, else whoever's war it is. */
+export const takesFor = (owner: string, by: string, against: string): string => (owner === by || coBelligerents(owner, by) ? owner : warOwnerOf(by, against));
 
 /** Brigades `nation` can have at sea at once: pressed shipping, and its amphibious ships (sim/seaFight). */
 export const liftOf = (units: readonly Unit[], nation: string): number => seaLift(units.filter((x) => x.nation === nation && x.type === 'AMPHIBIOUS' && isActive(x)));
@@ -763,7 +782,8 @@ export const useUnitStore = create<UnitState>()(
 
       occupancy: (inst) => {
         const holder = inst.lease ? inst.nation : controllerOf(inst.province);
-        const here = get().units.filter((x) => x.nation === holder && x.location === inst.province && !x.carrier);
+        // an ally's guests take places like anybody else
+        const here = get().units.filter((x) => (x.nation === holder || (!inst.lease && leaveOf(holder, x.nation, inst.kind) !== undefined)) && x.location === inst.province && !x.carrier);
         if (inst.lease && inst.kind === 'ACADEMY') return here.filter((x) => domainOfType(x.type) === 'land').length;
         if (inst.kind === 'AIR_BASE') return here.filter((x) => domainOfType(x.type) === 'air').length;
         if (inst.kind === 'NAVAL_YARD') return here.filter((x) => domainOfType(x.type) === 'naval').length;
@@ -1508,7 +1528,7 @@ export const useUnitStore = create<UnitState>()(
         resetManpower();
         resetOccupation();
         resetStanding();
-        resetGoals(); resetAims();
+        resetGoals(); resetAims(); resetAiPlans(); resetMoves(); resetAllies(); resetHappenings();
         resetProvinceLife(); resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();
         useReign.getState().reset();
         useLegacy.getState().reset();

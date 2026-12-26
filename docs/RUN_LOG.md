@@ -645,3 +645,13 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - **Glory** at the end counts aims, richer people, a higher place, life at home and a good name, from where we began: Rwanda risen beats America standing still.
 - **Checks changed in what they measure:** the two on Gentle and Grim are now one that says an AI country pays, fights and fears as we do; "no act has been lost" looks for our aims where it looked for the one goal we chose; `start: 4` asks that there is nothing else to choose.
 - Games from before do not open (saved rules 32).
+### The others play the game, and allies fight as one (spec 15, 18.4, 18.5)
+- **Every active country has a plan of its own** (grow richer, arm, win land back, find friends, keep quiet...), changes it as things go, and its army, works and friends follow it. In twenty years nearly all of the 103 active countries changed all three, with 9 to 13 wars.
+- **They err, with a reason**: too proud, badly informed, a second war, an empty purse. It is told in the chronicle, and whoever was hurt errs less that way. A parade makes us look stronger than we are.
+- **Great moves** (a strike at dawn, a coup, a pact come to light, a debt bought, a landing, a change of sides, an offer of peace): three a year at the very most, each with signs before it, each by the ordinary rules.
+- **The world's front page**: a full sheet with a photograph from the map, now and then.
+- **Allies fight as one**: ground goes to the country whose war it is, places at each other's bases with leave, one request at a time (attack, hold, cover), who sent what and what it cost him on the war sheet. **Allies' brigades and their ways are now on the map**; before, one saw only one's own and the enemy's.
+- **Things that happen in a place**: a flood, a strike in a port, a find in the ground, a city's fair, on the map where they happen, with a button on the card of the place.
+- **Found on the way:** a lease that ended in the middle of a turn stopped the game; the money of a peace was never taken from the loser's treasury; quiet countries built works and never bought what those works use, so 59 ran short of metal or power in three years (now they buy it).
+- **Checks changed in what they measure:** the list of built-up provinces after three years may hold 800, not 400 (the others build more; the map has 15,334).
+- Games from before do not open (saved rules 33).

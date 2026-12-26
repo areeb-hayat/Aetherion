@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { canSettle, handOf, propose, readTerms, settle, termsProblem } from '@/store/peaceTable';
 import { aimsHeld, callAlly, callOdds, captivesOf, termWords, useStatecraft } from '@/store/statecraft';
+import { askIn, priceOf } from '@/store/allies';
 import { bindsToFight } from '@/config/diplomacy';
 import { pactPartnersOf } from '@/sim/diplomacy';
 import { sideOf } from '@/sim/war';
@@ -59,7 +60,7 @@ export function PeaceTable({ pk, us }: { pk: string; us: string }) {
       </div>
       {said && <p>{said}</p>}
       {friends.length > 0 && <p className="mt-1 font-semibold">Call on a friend</p>}
-      {friends.map((n) => <p key={n}>{name(n)}: {callOdds(pk, n, us).says}. <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'join').reason ?? 'They join us')}>ask to join</button> <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'supplies').reason ?? 'They send supplies')}>ask for supplies</button></p>)}
+      {friends.map((n) => <p key={n}>{name(n)}: {callOdds(pk, n, us).says}{priceOf(pk, n) ? `, but it ${priceOf(pk, n)!.says}` : ''}. <button className="underline" onClick={() => setSaid(askIn(pk, n).says)}>{priceOf(pk, n) ? 'agree, and call it in' : 'ask to join'}</button> <button className="underline" onClick={() => setSaid(callAlly(pk, n, 'supplies').reason ?? 'They send supplies')}>ask for supplies</button></p>)}
     </div>
   );
 }

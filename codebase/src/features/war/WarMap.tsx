@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
-import { markBoxes, warMap, SIZE, type BattleMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
+import { markBoxes, warMap, SIZE, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { drawWays, OrderWays, type DrawnWay } from './OrderWays';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
@@ -19,7 +19,7 @@ import { NEAR, useShown } from '@/features/living/shown';
 import { WAR } from '@/config/mapLook';
 import { font, z } from '@/config/tokens';
 import { publishFronts } from '@/store/landWar';
-import { openTopic, showBattle } from '@/store/askOrder';
+import { openTopic, showBattle, showPlace } from '@/store/askOrder';
 import { openBase } from '@/store/basePanel';
 import { leasesAt } from '@/sim/leaseChannel';
 import { playerActor } from '@/store/diplomacyStore';
@@ -95,7 +95,7 @@ function Marker({ m }: { m: Mark }) {
   return (
     <Pinned at={m.at} style={{ width: 0, height: 0, zIndex: m.kind === 'units' && m.picked ? 2 : 1 }}>
       <div className="absolute" style={{ left: m.dx - m.w / 2, top: m.dy - m.h / 2, width: m.w, height: m.h }}>
-        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : <Sign m={m} />}
+        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : m.kind === 'happening' ? <Happens m={m} /> : <Sign m={m} />}
       </div>
     </Pinned>
   );
@@ -154,6 +154,11 @@ function Project({ m }: { m: ProjectMark }) {
       {going && <svg className="absolute bottom-0 left-0" width={m.w} height={bar + 1} aria-hidden>{Array.from({ length: m.stages }, (_, i) => { const full = i < m.stage ? 1 : i === m.stage ? m.part : 0; return <g key={i}><rect x={i * each} width={each} height={bar + 1} fill="var(--th-header)" /><rect x={i * each} width={each * full} height={bar + 1} fill="var(--th-action)" /><rect x={i * each + 1} y={0.75} width={each - 2} height={bar - 0.5} fill="none" stroke="var(--th-ink)" strokeWidth={1.5} /></g>; })}</svg>}
     </Btn>
   );
+}
+
+/** Something that happens in this one place. */
+function Happens({ m }: { m: HappeningMark }) {
+  return <Btn title={m.says} aria-label={m.says} data-testid="happening-marker" onClick={() => showPlace(m.pid)}><Round r={16} fill={m.bad ? WAR.trouble : WAR.calm} edge={WAR.ink}><span style={{ color: m.bad ? WAR.light : WAR.ink }}><Painted name={m.icon} size={20} /></span></Round></Btn>;
 }
 
 /** A battle: a square marker, crossed swords over a bar split like the odds. */

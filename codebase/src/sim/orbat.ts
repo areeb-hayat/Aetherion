@@ -30,6 +30,7 @@
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
 import { START_FORCE } from '@/config/govern';
+import { armySize } from '@/sim/unitChannel';
 import { ORBAT, INVENTORY, BOMBERS, TANKERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
 import { MILITARY, genQuality } from '@/config/military';
 import { isSovereign } from '@/sim/sovereignty';
@@ -131,7 +132,8 @@ export function countsOf(id: string): Counts {
   const brigades = Math.round((f.personnel * MILITARY.landManpowerShare) / ORBAT.brigadeSlice);
   const inv = INVENTORY[id];
   const coastal = f.naval > 0;
-  if (inv) return { brigades, aircraft: inv.aircraft, surface: coastal ? inv.surface : 0, subs: coastal ? inv.subs : 0, carriers: coastal ? inv.carriers : 0 };
+  const k = armySize(id);
+  if (inv) return { brigades, aircraft: Math.round(inv.aircraft * k), surface: coastal ? Math.round(inv.surface * k) : 0, subs: coastal ? Math.round(inv.subs * k) : 0, carriers: coastal ? inv.carriers : 0 };
   const cal = usCalibration();
   const q = genQuality(f.generation);
   const d = MILITARY.domains;

@@ -20,6 +20,7 @@ import { useTimeline } from '@/store/timeline';
 import { useNotificationStore } from '@/store/notificationStore';
 import { usePeopleStore, holderOf } from '@/store/peopleStore';
 import { useSecurity, securityView, crackdown } from '@/store/security';
+import { placeHook } from '@/store/placeState';
 import { refugeesOf } from '@/store/refugees';
 import { pairKey } from '@/sim/diplomacy';
 import { bindsToFight } from '@/config/diplomacy';
@@ -52,9 +53,9 @@ const D = META.dilemmas;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const gdp = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
 
-export interface Fx { treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string]; /** Points of support, of prestige; goods into a stock (below 0: out of it). */ support?: number; fame?: number; stock?: [StockId, number] }
+export interface Fx { /** Something that happened in one place, settled by this (store/placeEvents). */ place?: string; treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string]; /** Points of support, of prestige; goods into a stock (below 0: out of it). */ support?: number; fame?: number; stock?: [StockId, number] }
 export interface Opt { /** The chance that it goes well, where there is one. */ odds?: number; id: string; label: string; says: string; fx: (n: string, ctx: Ctx) => Fx }
-export interface Ctx { other?: string }
+export interface Ctx { other?: string; /** What happened, where the question is about one place. */ place?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
 const pct = (n: string, x: number) => gdp(n) * x;
 /** The books a nation is judged on: the player's own ledger (what the Nation drawer shows), the modelled one for everyone else. */
@@ -224,11 +225,19 @@ export const TEMPLATES: Tpl[] = [
     options: [
       { id: 'listen', label: 'Meet them halfway', says: 'Spend 0.1% of output on wages and price relief; the marches fade and goodwill returns.', fx: (n) => ({ treasury: pct(n, 0.001), unrest: -1.5, rep: 1 }) },
       { id: 'crush', label: 'Clear the streets', says: 'Cheap and quick; the anger goes underground and the world is watching.', fx: () => ({ unrest: 2.5, rep: -3, crack: true }) }] },
-  { id: 'disaster', slot: 'interior', title: () => 'Disaster strikes', body: (n) => `A flood has cut through towns in ${nm(n)}. Thousands are homeless.`,
-    when: (n, h) => (unit(n, Math.floor(h / 336), 'disaster') < 0.3 ? {} : null), default: 'relief', ai: (t) => (t > 0.6 ? 'minimal' : 'relief'),
+  // these three have an address: store/placeEvents raises them when they happen, never the fortnight's draw
+  { id: 'disaster', slot: 'interior', title: () => 'A flood', body: () => '', when: () => null, default: 'leave', ai: () => 'relief',
     options: [
-      { id: 'relief', label: 'Full relief effort', says: 'Spend 0.2% of output; people are housed and the government is praised.', fx: (n) => ({ treasury: pct(n, 0.002), unrest: -1, rep: 2 }) },
-      { id: 'minimal', label: 'Minimal relief', says: 'Spend 0.03%; the rest is left to charities. Anger builds.', fx: (n) => ({ treasury: pct(n, 0.0003), unrest: 2, rep: -1 }) }] },
+      { id: 'relief', label: 'Send help', says: 'Money, boats and engineers: most of what was lost comes back, and people do not forget who came.', fx: (_n, c) => ({ treasury: placeHook.cost(c.place), place: c.place, support: 1 }) },
+      { id: 'leave', label: 'Leave it to the province', says: 'It costs nothing. They rebuild alone, over years, and they are angry.', fx: () => ({ support: -1 }) } ] },
+  { id: 'dock-strike', slot: 'interior', title: () => 'A port stands still', body: () => '', when: () => null, default: 'leave', ai: () => 'pay',
+    options: [
+      { id: 'pay', label: 'Pay what they ask', says: 'The cranes move again tomorrow.', fx: (_n, c) => ({ treasury: placeHook.cost(c.place), place: c.place }) },
+      { id: 'leave', label: 'Wait them out', says: 'It costs nothing now. The province makes less every turn, for two months at most, and stays bitter.', fx: () => ({}) } ] },
+  { id: 'city-fair', slot: 'interior', title: () => 'A great fair', body: () => '', when: () => null, default: 'leave', ai: () => 'great',
+    options: [
+      { id: 'great', label: 'Make it a great one', says: 'New halls, guests from every country: it leaves the city richer for years, and our name with it.', fx: (_n, c) => ({ treasury: placeHook.cost(c.place), place: c.place, fame: 1 }) },
+      { id: 'leave', label: 'Let it be what it is', says: 'A good month for the city, and no bill.', fx: () => ({}) } ] },
   { id: 'investor', slot: 'finance', title: () => 'A foreign firm wants to build here', body: (n, c) => `${c.other ? nm(c.other) : 'A foreign'} conglomerate offers to build a plant in ${nm(n)} if the state gives it tax breaks and land.`,
     when: (n, h) => { const x = byOpinion(n, ACTING_POWERS.filter((o) => o !== n), -1)[Math.floor(unit(n, Math.floor(h / 336), 'inv') * 5)]; return x && unit(n, Math.floor(h / 336), 'invs') < 0.5 && boostsOf(n, h).filter((b) => b.label === 'Foreign plant' && b.running).length < 2 ? { other: x } : null; }, default: 'accept', ai: (t) => (t > 0.5 ? 'refuse' : 'accept'),
     options: [
@@ -268,6 +277,7 @@ function apply(n: string, o: Opt, ctx: Ctx, h: number, title = ''): string { ret
 export function applyFx(n: string, fx: Fx, h: number, title = '', label = title): string {
   const me = playerActor(), parts: string[] = [];
   if (fx.treasury && n === me) { spendTreasury(fx.treasury, 'home'); parts.push(`${fx.treasury > 0 ? 'Paid' : 'Received'} ${money(Math.abs(fx.treasury))}`); }
+  if (fx.place) placeHook.settle(fx.place, n);
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push(fx.unrest > 0 ? 'Unrest rose' : 'Unrest fell'); }
   if (fx.support && n === me) { deed(fx.support, title || label); parts.push(`Support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`); }
   if (fx.fame && n === me) { if (fx.fame > 0) gainPrestige(fx.fame, title || label); else losePrestige(-fx.fame, title || label); parts.push(`Prestige ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`); }

@@ -34,6 +34,7 @@ import { declareBlock } from '@/sim/escalationChannel';
 import '@/sim/escalationNow'; // registers the gate
 import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
 import { greatRestraint, safeFrom, warMood } from '@/store/aiTemper';
+import { judges, planAct, planWar, prone, told } from '@/store/aiPlans';
 import BLOCS_JSON from '@/config/blocs.json';
 import { dirKey, baselineOpinion, pactPartnersOf } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation, isSovereign, controls } from '@/sim/sovereignty';
@@ -100,7 +101,7 @@ for (const bloc of Object.values(blocs)) {
   }
 }
 const sharesBlocKind = (a: string, b: string, kind: string) => !!kindMates.get(kind)?.get(a)?.has(b);
-const sharesAnyBloc = (a: string, b: string) => [...kindMates.keys()].some((k) => sharesBlocKind(a, b, k));
+export const sharesAnyBloc = (a: string, b: string) => [...kindMates.keys()].some((k) => sharesBlocKind(a, b, k));
 
 /** The powers with a foreign policy: everyone named anywhere in blocs.json. */
 export const ACTING_POWERS: string[] = [...new Set([...blocMates.keys(), ...counterparts.keys()])].sort();
@@ -225,11 +226,17 @@ export function warOdds(actor: string, them: string): number {
   prospect.defenderAllies = defendersOf(them);
   return coalitionStrength(prospect, 'attacker', 0) / coalitionStrength(prospect, 'defender', 0);
 }
+told.odds = warOdds;
+/** The odds as it sees them itself: its leader's pride or fear, what its spies missed, and how much it wants this war (store/aiPlans). */
+export const seenOdds = (actor: string, them: string): number => warOdds(actor, them) * judges(actor, them).by;
 /** Could it act on a threat to `them`: allowed, in no world crisis, and not hopeless? (store/aiStatecraft) */
 export function wouldFight(actor: string, them: string, least: number): boolean {
   const band = wwpiNow().band;
-  return band !== 'CRISIS' && band !== 'EMERGENCY' && !safeFrom(actor, them) && warPermitted(actor, them, useDiplomacyStore.getState()) && warOdds(actor, them) >= least && !declareBlock(actor, them, false);
+  return band !== 'CRISIS' && band !== 'EMERGENCY' && !safeFrom(actor, them) && warPermitted(actor, them, useDiplomacyStore.getState()) && seenOdds(actor, them) >= least && !declareBlock(actor, them, false);
 }
+
+/** One war at a time, unless the leader is sure of himself and has not learnt better: how much a war it is already in weighs against another. */
+const busy = (actor: string): number => (Object.values(useDiplomacyStore.getState().wars).some((w) => sideOf(w, actor)) ? 0.9 - 0.7 * Math.max(0, judges(actor, actor).by - 1) * prone(actor, 'second') : 0);
 
 /** How badly `actor` wants to do this to `them`, and why. One rule per action,
  *  because the actions are not interchangeable: a non-aggression pact is what
@@ -300,10 +307,10 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       // consolation. Without it the AI weighed Estonia and invaded Estonia;
       // with it, it weighs NATO and stays home — which is the entire point of
       // the institution being in the game.
-      const odds = warOdds(actor, them);
+      const odds = seenOdds(actor, them);
       if (!Number.isFinite(odds)) return { score: -1, motive: '' };
       // A terrified power near parity may strike first (pre-emption).
-      const margin = odds - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
+      const margin = odds + planWar(actor, them) - busy(actor) - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
       if (margin <= 0) return { score: -1, motive: '' };
       // GDD 4.1: the same four locks the player faces (backing, odds, runway,
       // nuclear shadow). Tested last — it is the dear check and most states
@@ -332,7 +339,8 @@ export function chooseMove(actor: string, day: number, player: string | null): A
     for (const def of MENU_ACTIONS) {
       if (limited && def.kind !== 'positive') continue;
       if (!permitted(def, actor, them, s, now, player)) continue;
-      const { score, motive } = appetite(def, actor, them, s);
+      const { score: raw, motive } = appetite(def, actor, them, s), lean = raw === -1 || raw < -40 || def.effect.war ? 0 : planAct(actor, def.id);
+      const score = raw + (def.id === 'alliance' ? lean * prone(actor, 'friend') : lean);
       if (score > bestScore) {
         bestScore = score;
         best = { actor, target: them, action: def, motive };

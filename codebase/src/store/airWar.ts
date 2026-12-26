@@ -58,6 +58,7 @@ import { reachKm } from '@/sim/reach';
 import { useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { mapWars, mapFoesOf, score, seenBy } from '@/store/landWar';
+import { wishOf } from '@/store/allyState';
 import { goalsOf } from '@/store/aiCampaign';
 import { AI_AIR } from '@/config/aiDictionary';
 import { playerActor } from '@/store/diplomacyStore';
@@ -829,10 +830,11 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly U
   const goals = goalsOf(enemy), wanted = (pid: number) => (goals.includes(pid) || neighbours(pid).some((nb) => goals.includes(nb)) ? 1 : 0);
   const targets = [...count].sort((a, b) => wanted(b[0]) - wanted(a[0]) || b[1] - a[1] || a[0] - b[0]).map(([pid]) => pid);
   const first = targets.length ? openers(enemy, foes, targets[0]) : [];
+  const asked = wishOf(enemy);
   // Call off strikes on ground we have left.
   for (const u of own) {
     // ...only strikes on this foe: a nation in two wars keeps the other's.
-    if (u.order?.kind === 'MISSION' && (u.order.mission === 'ESCORT' || u.order.mission === 'STRIKE' || u.order.mission === 'PATROL') && !count.has(u.order.target) && !first.some((x) => x.pid === (u.order as { target: number }).target)
+    if (u.order?.kind === 'MISSION' && (u.order.mission === 'ESCORT' || u.order.mission === 'STRIKE' || u.order.mission === 'PATROL') && !count.has(u.order.target) && !first.some((x) => x.pid === (u.order as { target: number }).target) && !(asked?.what === 'cover' && asked.pid === u.order.target)
       && foesOrNone(defenderAt(enemy, u.order.target), foes)) store.ground(u.id);
   }
   if (!count.size) return;

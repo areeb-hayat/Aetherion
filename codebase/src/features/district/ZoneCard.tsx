@@ -7,7 +7,8 @@ import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter } from '@/ui/kit';
 import { canTake, developmentsAt, repair, townRoom, useBuildingStore } from '@/store/buildings';
-import { useUnitStore } from '@/store/unitStore';
+import { coBelligerents, useUnitStore } from '@/store/unitStore';
+import { Flag } from '@/ui/Flag';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
@@ -83,8 +84,9 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         </div>
       ))}
       {!foreign && units.length > 0 && <p data-testid="zone-room" className="mt-2 text-th-label text-th-muted">{units.length} of {ZONE_CAP} places taken by units</p>}
-      {units.map((u) => (foreign && u.nation !== playerActor()
-        ? <p key={u.id} className="mt-1 text-th-row text-th-war">{unitName(u)}</p>
+      {/* every flag in it: ours to pick, a friend's and an enemy's to read */}
+      {units.map((u) => (u.nation !== playerActor()
+        ? <p key={u.id} className={`mt-1 flex items-center gap-2 text-th-row ${coBelligerents(u.nation, playerActor() ?? '') ? '' : 'text-th-war'}`}><Flag iso2={useWorldStore.getState().nations.get(u.nation)?.flag ?? null} className="h-4 w-6 shrink-0" />{unitName(u)}, of {useWorldStore.getState().nations.get(u.nation)?.name}</p>
         : <Button key={u.id} className="mt-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>
       ))}
       {foreign && !here.length && !units.length && !wonderOn(zone) && !landmarksSeen(pid, zone).length && <p className="text-th-label text-th-muted">Nothing built or seen here.</p>}

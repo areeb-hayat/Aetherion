@@ -13,6 +13,7 @@
  *    4  BLOCKADE: what every port loses to the ships on station (store/blockades)
  *    5  the enemy's idle warships sortie against ours in its waters
  */
+import { landsNow } from '@/store/moveState';
 import { seaHazardsDay } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { NAVAL, NAVAL_AI, ASW, SAIL_KM_PER_DAY } from '@/config/naval';
@@ -405,7 +406,7 @@ export function navalCommander(side: string, foe: string) {
 
   /* -- landings, against an enemy it cannot reach by land -- */
   // By the map's borders, not the front: a beachhead is not a land route. Where the two do share a border, a landing behind a front that has not moved for weeks.
-  if (landBorder(side, foe) && stuckFor(side, foe) < AI_SEA.stuckDays) return;
+  if (landBorder(side, foe) && stuckFor(side, foe) < AI_SEA.stuckDays && !landsNow(side, foe)) return;
   const view = seenBy(side);
   // Who is where, gathered once — not a scan of every unit per beach.
   const fleetAt = new Map<number, Set<string>>();

@@ -1,3 +1,7 @@
+import { START_FORCE } from '@/config/govern';
+import { PLAN } from '@/config/aiPlans';
+import { armyShare, plans, shrank } from '@/store/aiPlans';
+import { armySize } from '@/sim/unitChannel';
 /**
  * Recruiting by model (P-041): what a nation may raise, what it costs, the
  * AI's own recruiting, and the running cost of what the player raised. The
@@ -142,10 +146,24 @@ const EXTRAS: [UnitType, number][] = [
   ['AMPHIBIOUS', 12], ['AUXILIARY', 12], ['RECON_SAT', 30], ['COMSAT', 40], ['ASAT', 60],
 ];
 
+/** The size its forces are to have: those of a country of its kind, as its economy and its plan want them (store/aiPlans). */
+export function sizeFor(nation: string): ReturnType<typeof countsOf> {
+  const c = countsOf(nation), k = armyShare(nation) / armySize(nation), least = Math.max(1, Math.min(START_FORCE.most, Math.round((useWorldStore.getState().basePopulation.get(nation) ?? 0) / START_FORCE.perPeople)));
+  const up = (x: number) => (k > 1 ? Math.ceil(x * k) : Math.round(x * k));
+  return { brigades: Math.max(least, up(c.brigades)), aircraft: up(c.aircraft), surface: up(c.surface), subs: up(c.subs), carriers: c.carriers };
+}
+/** A country at peace whose plan asks for less lets a unit go: the worst of the arm it has most too many of. */
+function spare(nation: string, mine: readonly Unit[]): Unit | null {
+  const c = sizeFor(nation), of = (d: string, not?: UnitType[]) => mine.filter((u) => domainOfType(u.type) === d && isActive(u) && !u.order && !not?.includes(u.type));
+  const over = ([[of('land', ['SUPPORT']), Math.min(ORBAT.cap, c.brigades)], [mine.filter((u) => (['FIGHTER', 'STRIKE'] as UnitType[]).includes(u.type) && isActive(u) && !u.order), Math.min(ORBAT.cap, c.aircraft / ORBAT.squadron)], [mine.filter((u) => u.type === 'FRIGATE' && isActive(u) && !u.order), Math.min(ORBAT.cap, c.surface)]] as [Unit[], number][])
+    .filter(([l, want]) => l.length > 1 && l.length > want * PLAN.slack + 0.5).sort((a, b) => b[0].length / Math.max(1, b[1]) - a[0].length / Math.max(1, a[1]))[0];
+  return over ? [...over[0]].sort((a, b) => a.strength - b.strength || (a.id < b.id ? -1 : 1))[0] : null;
+}
+
 /** What the AI should raise next, most urgent first: replace what is short of its force model, then add an arm it lacks. */
 export function wanted(nation: string, units: readonly Unit[]): UnitType[] {
   const mine = units.filter((u) => u.nation === nation);
-  const c = countsOf(nation);
+  const c = sizeFor(nation);
   const n = (types: UnitType[]) => mine.filter((u) => types.includes(u.type)).length;
   const out: UnitType[] = [];
   const brigades = mine.filter((u) => domainOfType(u.type) === 'land' && u.type !== 'SUPPORT').length;
@@ -198,12 +216,14 @@ export function aiRecruitMonth(t: number, me: string | null): void {
   }
   const added: Unit[] = [];
   const founded: Installation[] = [];
-  const forming = new Map<string, number>();
+  const forming = new Map<string, number>(), gone = new Set<string>();
   for (const u of store.units) if (!isActive(u)) forming.set(`${u.nation}|${u.location}`, (forming.get(`${u.nation}|${u.location}`) ?? 0) + 1);
   for (const [nation, mine] of byNation) {
     if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS || recruitRefusal(nation)) continue;
     const atWar = Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === nation || w.defender === nation);
     let orders = atWar ? 2 : 1;
+    const plan = plans(nation)?.id; if (!atWar && (plan === 'arm' || plan === 'regain')) orders = 2;
+    if (!atWar) { const u = spare(nation, mine); if (u) { gone.add(u.id); if (u.upkeep === undefined) shrank(nation, 1 / mine.length); continue; } }
     for (const d of readyMade(nation)) if (isKit(d)) giveKit(d, undefined, nation); // new weapons go to the infantry as they come (A5)
     const list = wanted(nation, mine);
     // in a war nobody waits for tanks to leave the plant: infantry fills the gap (A5)
@@ -236,7 +256,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       orders--;
     }
   }
-  if (added.length) useUnitStore.setState((s) => ({ units: [...s.units, ...added], installations: founded.length ? [...s.installations, ...founded] : s.installations, rev: s.rev + 1 }));
+  if (added.length || gone.size) useUnitStore.setState((s) => ({ units: [...(gone.size ? s.units.filter((u) => !gone.has(u.id)) : s.units), ...added], installations: founded.length ? [...s.installations, ...founded] : s.installations, rev: s.rev + 1 }));
 }
 
 /** The people the player's raised units take out of the workforce. */

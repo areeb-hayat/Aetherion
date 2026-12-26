@@ -24,11 +24,11 @@ import type { TermItem } from '@/sim/peaceTerms';
 /** What yes and no are called for each kind of offer. An ultimatum is not accepted, it is yielded to, and the button says so. */
 export const ANSWERS: Record<ProposalKind, readonly [yes: string, no: string]> = {
   TREATY: ['Sign', 'Decline'], CEASEFIRE: ['Agree', 'Fight on'], ULTIMATUM: ['Comply', 'Defy'],
-  GESTURE: ['Accept', 'Turn it down'], DEMAND: ['Agree', 'Refuse'], LEASE: ['Lease it to them', 'Refuse'],
+  GESTURE: ['Accept', 'Turn it down'], DEMAND: ['Agree', 'Refuse'], LEASE: ['Lease it to them', 'Refuse'], BASING: ['Let them in', 'Refuse'],
   MEDIATION: ['Go to the talks', 'Fight on'], CALL: ['Join the war', 'Stay out'], PEACE: ['Sign', 'Fight on'], COUNTER: ['Accept their offer', 'Refuse it'],
 };
 
-export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER' | 'GESTURE' | 'DEMAND' | 'LEASE';
+export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER' | 'GESTURE' | 'DEMAND' | 'LEASE' | 'BASING';
 
 export interface Proposal {
   id: string;

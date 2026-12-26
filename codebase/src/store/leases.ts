@@ -238,9 +238,8 @@ export function leasesTurn(h: number): void {
   struckTurn();
   for (const { id } of useOverseasStore.getState().bases) {
     const now = () => useOverseasStore.getState().bases.find((x) => x.id === id);
-    if (landTurn(now()!) || termTurn(now()!, h)) continue;
-    rentTurn(now()!);
-    welcomeTurn(now()!, h);
+    // one that ends may take others with it: each step asks again whether it still stands
+    for (const step of [landTurn, termTurn, rentTurn, welcomeTurn] as ((b: Base, h: number) => unknown)[]) { const b = now(); if (!b || step(b, h) === true) break; }
   }
 }
 onStatecraftTurn(leasesTurn);

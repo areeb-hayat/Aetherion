@@ -7,6 +7,7 @@ import { showUnit } from '@/store/askOrder';
 import { dropGroup, useStanding } from '@/store/standing';
 import { turnWord, turnsOf, yearsWord } from '@/lib/turnText';
 import { PeaceTable } from './PeaceTable';
+import { AlliesAtWar, WarsWeHelp } from '@/features/war/Allies';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
@@ -300,9 +301,10 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
 
   const mine = Object.values(wars).filter((w) => w.attacker === playerNation || w.defender === playerNation);
   if (mine.length === 0) {
-    if (fatigue <= 0.02) return null;
+    if (fatigue <= 0.02) return <WarsWeHelp us={playerNation} />;
     return (
       <>
+        <WarsWeHelp us={playerNation} />
         <SectionTitle right={<span className="text-th-row tabular-nums text-th-war">{pct(fatigue, 0)}</span>}>
           Tired of war
         </SectionTitle>
@@ -318,6 +320,7 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
       <SectionTitle right={<span className="text-th-row tabular-nums text-th-war">{mine.length}</span>}>
         {mine.length === 1 ? 'At war' : 'Wars'}
       </SectionTitle>
+      <WarsWeHelp us={playerNation} />
       {mine.map((w) => {
         const attacking = w.attacker === playerNation;
         const foe = attacking ? w.defender : w.attacker;
@@ -337,14 +340,12 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
                 war, and the front bar alone cannot say so. */}
             {(w.attackerAllies.length > 0 || w.defenderAllies.length > 0) && (
               <div className="mt-1 space-y-1 text-th-row">
-                {(attacking ? w.attackerAllies : w.defenderAllies).length > 0 && (
-                  <div className="flex items-center gap-2 text-th-good">With us <FlagRow ids={attacking ? w.attackerAllies : w.defenderAllies} /></div>
-                )}
                 {(attacking ? w.defenderAllies : w.attackerAllies).length > 0 && (
                   <div className="flex items-center gap-2 text-th-war">Against us <FlagRow ids={attacking ? w.defenderAllies : w.attackerAllies} /></div>
                 )}
               </div>
             )}
+            <AlliesAtWar pk={pairKey(w.attacker, w.defender)} us={playerNation} />
             <PeaceProcess war={w} playerNation={playerNation} />
           </div>
         );

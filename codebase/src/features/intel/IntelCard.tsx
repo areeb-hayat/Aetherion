@@ -5,6 +5,7 @@
  * are deep enough to open a backchannel.
  */
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { planSeen } from '@/store/aiPlans';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { Bar } from '@/ui/Bar';
@@ -93,6 +94,7 @@ export function IntelCard({ targetNationId }: { targetNationId: string }) {
           intelligence
         </span>
       </div>
+      <p className="mb-2 text-th-row font-semibold" data-testid="their-plan">{planSeen(targetNationId).says}</p>
       {DISCIPLINES.map((d) => (
         <Line key={d} icon={SEEN_BY[d]} label={DISCIPLINE_LABEL[d]} value={r.coverage[d]} title={DISCIPLINE_ABOUT[d]} />
       ))}

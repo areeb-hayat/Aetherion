@@ -40,6 +40,7 @@ import { MainMenu } from '@/features/menu/MainMenu';
 import '@/store/clickStrike';
 import { Ending } from '@/features/winning/Ending';
 import { AgeCard } from '@/features/winning/Ages';
+import { FrontPage } from '@/features/winning/FrontPage';
 import { ReignEnd } from '@/features/state/ReignEnd';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
@@ -304,6 +305,7 @@ export default function App() {
       {playing && <ChronicleScreen />}
       {playing && <ReignEnd />}
       {playing && <AgeCard />}
+      {playing && <FrontPage />}
       {playing && <Ending />}
       {playing && <NewGovernment />}
       {playing && <BoxSelect />}

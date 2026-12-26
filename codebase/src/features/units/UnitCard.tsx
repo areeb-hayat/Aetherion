@@ -25,6 +25,7 @@ import { useFlagStore, isInsignia
  } from '@/features/flags/flagStore';
 import { askPlace, span, tell } from './orderMove';
 import { ArmsMix } from './ArmsMix';
+import { AskBases } from '@/features/war/Allies';
 import { MODELS } from '@/config/models';
 import { ModelCard, modelOfUnit } from '@/features/paper/paper';
 import { Abilities } from './Abilities';
@@ -57,6 +58,7 @@ function DeployTo({ id }: { id: string }) {
       </div>
       {said && <p role="status" className={`text-th-label ${said.bad ? 'text-th-war' : ''}`}>{said.text}</p>}
       {open && moves.length === 0 && <p className="text-th-label text-th-muted">We have no other base of its kind. Build one, or lease one abroad.</p>}
+      {open && domainOfType(u.type) !== 'land' && <AskBases kind={domainOfType(u.type) === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'} />}
       {moves.slice(0, 30).map((m) => (
         <button key={m.province} disabled={!!m.reason} title={m.reason} className="flex min-h-9 w-full items-baseline gap-2 border-b border-th-hair text-left text-th-row disabled:text-th-muted"
           onClick={() => { const r = s.rebase(id, m.province); setSaid({ text: r.ok ? `On its way to ${m.name}: ${span(r.days ?? 0)}` : r.reason ?? 'Not possible', bad: !r.ok }); if (r.ok) setOpen(false); }}>

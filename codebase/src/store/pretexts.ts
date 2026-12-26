@@ -15,6 +15,7 @@ import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { plans, useAiPlans } from '@/store/aiPlans';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -102,10 +103,10 @@ function aiBuildCases(t: number): void {
   const d = useDiplomacyStore.getState();
   const me = playerActor();
   for (const a of ACTING_POWERS) {
-    if (a === me || hash01(`${a}@case${month}`) > 0.08) continue;
+    if (a === me || hash01(`${a}@case${month}:${useAiPlans.getState().seed}`) > (plans(a)?.id === 'regain' ? 0.3 : plans(a)?.id === 'arm' ? 0.14 : 0.03)) continue;
     // the border first: it is cached, an opinion is not, and this is every pair
     const foe = ACTING_POWERS.filter((b) => sharesBorder(a, b) && d.opinionOf(a, b) < -10)
-      .sort((x, y) => d.opinionOf(a, x) - d.opinionOf(a, y) || (x < y ? -1 : 1))[0];
+      .sort((x, y) => Number(y === plans(a)?.foe) - Number(x === plans(a)?.foe) || d.opinionOf(a, x) - d.opinionOf(a, y) || (x < y ? -1 : 1))[0];
     if (foe && !d.wars[pairKey(a, foe)] && (d.treaties[pairKey(a, foe)] ?? []).length === 0) aiPretext(a, foe, t);
   }
 }

@@ -5,6 +5,7 @@ import { useSimStore } from '@/store/simStore';
 import { sortedDeposits, resourceById } from '@/config/resources';
 import { BUILDINGS, BUILDING_BY_NAME } from '@/config/buildings';
 import { LAKES } from '@/config/zones';
+import { findIn } from '@/sim/findsChannel';
 import { isLake, zonesOf, type Zone } from '@/sim/zones';
 import { wonderOn } from '@/config/landmarks';
 import { zoneWhyNot } from '@/sim/zoneRules';
@@ -20,7 +21,14 @@ export const worksFor = (res: string): string | undefined => WORKS_FOR[res];
 const cache = new WeakMap<object, Deposit[]>();
 const scatter = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
 
+/** What the world began with there, and what was found since (sim/findsChannel). */
 export function depositsOf(pid: number): Deposit[] {
+  const f = findIn(pid), base = laidDown(pid); if (!f) return base;
+  const had = withFind.get(f); if (had) return had;
+  const all = [...base, { zone: f.zone, res: f.res }]; withFind.set(f, all); return all;
+}
+const withFind = new WeakMap<object, Deposit[]>();
+function laidDown(pid: number): Deposit[] {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p || p.isSea || !p.data.resources) return [];
   const hit = cache.get(p.data.resources);

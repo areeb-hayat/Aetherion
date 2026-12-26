@@ -23,11 +23,16 @@ import { occupationSync, occupationWeek } from '@/store/occupation';
 import { standingWeek } from '@/store/standing';
 import { goalsDay } from '@/store/goals';
 import { aimsWeek } from '@/store/aims';
+import { alliesWeek } from '@/store/allies';
+import { plansDay } from '@/store/aiPlans';
+import { greatMovesDay } from '@/store/greatMoves';
+import { happeningsWeek } from '@/store/placeEvents';
+import { frontPageWeek } from '@/store/frontPage';
 import { homeWeek } from '@/store/home';
 import { projectsWeek } from '@/store/projects';
 import { pollVotes, victoriesWeek } from '@/store/victories';
 import { storiesWeek } from '@/store/stories';
-import { worldEventsWeek } from '@/store/worldEvents';
+import { useWorldEvents, worldEventsWeek } from '@/store/worldEvents';
 import { publishCommanders } from '@/store/command';
 import { useTimeline } from '@/store/timeline';
 import { useReputation } from '@/store/reputation';
@@ -398,6 +403,9 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
+    push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
+    push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });
+    push(() => alliesWeek(gameHours));
     push(() => aimsWeek(gameHours)); // what this start set out to do (store/aims)
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(() => pollVotes(gameHours));

@@ -37,6 +37,8 @@ import { POLITICS } from '@/config/autonomy';
 import { tc } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
 import { WarSection } from '@/features/war/WarSection';
+import { AskAlly } from '@/features/war/Allies';
+import { HappensHere } from './HappensHere';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
@@ -382,6 +384,7 @@ export function DistrictDetailPanel() {
           <div data-testid="place-card">
           {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
           <TerritoryBanner pid={province.id} />
+          <HappensHere pid={province.id} />
           <OccupiedBlock pid={province.id} />
           <SkyLine pid={province.id} />
           <SiegeBlock pid={province.id} />
@@ -412,6 +415,7 @@ export function DistrictDetailPanel() {
           {/* one job at a time: the rest of the card folds away until it is done */}
           {!job && (<>
           <UnitsHere pid={province.id} />
+          <AskAlly key={`ask${province.id}`} pid={province.id} />
           {!province.isSea && <TroopsBlock key={province.id} pid={province.id} />}
           {!province.isSea && <PortBlock pid={province.id} />}
 

@@ -203,6 +203,7 @@ import { mapLookChecks } from './mapLookChecks';
 import { townChecks } from './townChecks';
 import { holdChecks } from './holdChecks';
 import { realismChecks } from './realismChecks';
+import { alliesChecks } from './alliesChecks';
 import { warMapChecks } from './warMapChecks';
 import { playtests } from './playtests';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
@@ -7134,6 +7135,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   townChecks({ run, ok, freshCampaign });
   holdChecks({ run, ok, freshCampaign, play: playCampaign });
   realismChecks({ run, ok, freshCampaign, play: playCampaign });
+  alliesChecks({ run, ok, freshCampaign, play: playCampaign });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {

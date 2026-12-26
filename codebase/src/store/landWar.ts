@@ -102,7 +102,9 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
+import { ALLIES } from '@/config/allies';
+import { wishOf } from '@/store/allyState';
+import { warOwnerOf, resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -1312,16 +1314,17 @@ export function landWarDay(gameHours: number) {
     const prev = contest[pid];
     if (!takers.length && (!prev || won)) continue;
     const present = takers.length ? takers.sort((a, b) => (a.id < b.id ? -1 : 1)) : [];
-    const by = won ? won.by : present.length ? present[0].nation : prev!.by;
+    // whoever stands there, the ground is taken for the country whose war it is: helpers never keep it, and the order of the units says nothing
+    const by = won ? warOwnerOf(won.by, holder) : present.length ? warOwnerOf(present[0].nation, holder) : prev!.by;
     const backHome = !overwhelming && here.some((u) => u.nation === holder || (coBelligerents(u.nation, holder) && present.some((t) => mapEnemies(t.nation, u.nation))));
-    const liberation = ownerHere === by || coBelligerents(ownerHere, by);
-    const days = captureDays(holdInput(pid, Math.max(1, present.filter((t) => t.nation === by).length), liberation));
+    const liberation = ownerHere === by || coBelligerents(ownerHere, by) || present.some((t) => t.nation === ownerHere || coBelligerents(ownerHere, t.nation));
+    const days = captureDays(holdInput(pid, Math.max(1, present.length), liberation));
     const step: ReturnType<typeof stepGrip> = won ? { grip: null, fell: true } : stepGrip(prev, by, present.length > 0, backHome, days);
     // The local force fights the occupier a little every day until the clock overruns it (P-016).
     if (present.length > 0 && !backHome && !step.fell) {
       const lf = localForceOf(pid);
       const bleed = lf.strength > 0 ? Math.min(0.3, (LOCAL.lossPerDay * lf.strength) / present.length) : 0;
-      if (bleed > 0) for (const t of present) if (t.nation === by) localHurt.set(t.id, bleed);
+      if (bleed > 0) for (const t of present) localHurt.set(t.id, bleed);
     }
     if (step.fell) {
       delete editContest()[pid];
@@ -1329,21 +1332,23 @@ export function landWarDay(gameHours: number) {
       else mutable()[pid] = by;
       // A taken district loses its laid field; ours is not the enemy's to keep.
       if (MINES.survivesConquest === false && (mines[pid] ?? 0) > 0) delete editMines()[pid];
-      const taker = present.filter((t) => t.nation === by);
+      // those who did it: the country's own brigades first
+      const taker = [...present].sort((a, b) => Number(b.nation === by) - Number(a.nation === by)), hand = taker[0]?.nation ?? won?.by ?? by, goes = liberation ? ownerHere : by;
       pillage(pid, 'capture', gameHours);
       centreFell(pid, holder, by, gameHours);
       cityFell(pid, by, won?.how, { gameHours, me });
       score(by, holder, 'zone', WAR_SCORE.zone * valueOf(pid));
-      recordStrike({ kind: 'ground', side: by, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', model: taker[0]?.model, at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(by)}` });
+      recordStrike({ kind: 'ground', side: hand, against: holder, targetPid: pid, unitType: taker[0]?.type ?? 'INFANTRY', model: taker[0]?.model, at: gameHours, outcome: 'taken', note: `${provinceName(pid)} falls to ${nationName(goes)}` });
       for (const t of taker) bump(t.id, 'provincesTaken');
-      tl(by, 'provincesTaken');
+      tl(hand, 'provincesTaken');
       tl(holder, 'provincesLost');
-      if (by === me) notify('HIGH', `We take ${provinceName(pid)}`, taker.length ? `${unitName(taker[0])}: the occupation is complete.` : undefined);
-      else if (holder === me) notify('CRITICAL', `${provinceName(pid)} falls to ${nationName(by)}`, 'The occupation is complete.');
+      if (taker.some((t) => t.nation === me)) notify('HIGH', goes === me ? `We take ${provinceName(pid)}` : `We take ${provinceName(pid)} for ${nationName(goes)}`, goes === me ? `${unitName(taker.find((t) => t.nation === me)!)}: the occupation is complete.` : liberation ? 'It was theirs, and it is theirs again.' : 'It is their war, so it is their ground. They will not forget who took it.');
+      else if (by === me) notify('HIGH', hand === me ? `We take ${provinceName(pid)}` : `${nationName(hand)} takes ${provinceName(pid)}${goes === me ? ' for us' : ''}`, hand === me ? undefined : goes === me ? 'It is our war, so it is our ground.' : 'It goes back to its owner.');
+      else if (holder === me) notify('CRITICAL', `${provinceName(pid)} falls to ${nationName(hand)}`, 'The occupation is complete.');
     } else if (step.grip) {
       if (!prev && present.length) {
         if (holder === me) notify('HIGH', `The enemy is taking ${provinceName(pid)}`, `About ${turnWord(days)} unless they are driven out.`);
-        else if (by === me) notify('MEDIUM', `We are taking ${provinceName(pid)}`, `About ${turnWord(days)} to secure it.`);
+        else if (by === me || present.some((t) => t.nation === me)) notify('MEDIUM', `We are taking ${provinceName(pid)}`, `About ${turnWord(days)} to secure it.`);
       }
       if (!prev || prev.by !== step.grip.by || Math.abs(prev.p - step.grip.p) > 1e-12) editContest()[pid] = step.grip;
     } else if (prev) delete editContest()[pid];
@@ -1539,7 +1544,7 @@ export function reinforce(side: string, foe: string) {
   const targets = [...new Set(sideOf(side).flatMap((c) => frontierWith(c, foe)))].sort((a, b) => a - b);
   if (!targets.length) return;
   const store = useUnitStore.getState();
-  const onTarget = new Set(targets);
+  const onTarget = new Set(targets), fights = friendsFight(side, foe), hot = new Set(targets.filter((t) => [...neighbours(t)].some((q) => fights.has(q))));
   const partners = new Set(sideOf(side));
   const capital = capitalProvinceOf(side);
   let brigades = 0;
@@ -1579,7 +1584,8 @@ export function reinforce(side: string, foe: string) {
     let km = Infinity;
     for (const t of targets) {
       if (landmass(t) !== mass) continue;
-      const d = distanceKm(u.location, t);
+      // he comes to where his friends are fighting, not only to the nearest quiet stretch
+      const d = distanceKm(u.location, t) * (hot.has(t) ? 0.5 : 1);
       if (d < km) {
         km = d;
         best = t;
@@ -1648,7 +1654,7 @@ export function enemyAttacks(side: string, foe: string) {
   // where it could not bring enough, it gathers on its own side of the line for another week: at the place worth most for what is still missing there, so that one week's gathering is built on by the next
   const w = wants.sort((a, b) => b.worth - a.worth || a.target - b.target)[0];
   if (!w) return;
-  const posts = [...neighbours(w.target)].filter((p) => controllerOf(p) === side).sort((a, b) => a - b);
+  const posts = [...neighbours(w.target)].filter((p) => controllerOf(p) === side || coBelligerents(controllerOf(p), side)).sort((a, b) => a - b);
   let sent = 0;
   for (const u of w.short) {
     if (sent >= AI_CAMPAIGN.gather || !posts.length) break;
@@ -1667,6 +1673,15 @@ export interface Thrust {
   defence: number;
 }
 
+/** Enemy ground a friend of `side` is fighting for or marching on, and what lies next to it. */
+function friendsFight(side: string, foe: string): ReadonlySet<number> {
+  const friends = new Set(sideOf(side)), out = new Set<number>();
+  if (!friends.size) return out;
+  const at = (pid: number) => { if (controllerOf(pid) !== foe) return; out.add(pid); for (const q of neighbours(pid)) if (controllerOf(q) === foe) out.add(q); };
+  for (const [pid, b] of battles) if (friends.has(b.attacker)) at(pid);
+  for (const u of useUnitStore.getState().units) if (friends.has(u.nation) && u.order?.kind === 'MOVE') at(u.order.path[u.order.path.length - 1]);
+  return out;
+}
 /** What `enemy` would attack this week, and with what — nothing ordered. */
 export function planOffensive(enemy: string, me: string, wants: Want[] = [], only?: (u: Unit) => boolean): Thrust[] {
   const store = useUnitStore.getState();
@@ -1701,21 +1716,23 @@ export function planOffensive(enemy: string, me: string, wants: Want[] = [], onl
     const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier(pid);
     return (mineAt.get(pid) ?? []).reduce((n, u) => n + worth(u) * (ROLES[u.type]?.defence ?? 0), 0) * effectOf(pid, 'defence') * fort * WAR_RULES.defenderEdge;
   };
-  const capital = capitalProvinceOf(enemy);
+  const capital = capitalProvinceOf(enemy), asked = wishOf(enemy);
   let idle = units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'land' && !u.order && !isShutIn(u.id) && isActive(u) && !inCity(u) && u.posture !== 'WITHDRAW'
-    && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && controllerOf(u.location) === enemy && (!only || only(u)));
+    && u.strength >= OFFENSIVE.minStrength && ROLES[u.type]?.holds && !ROLES[u.type]?.support && u.location !== capital && !(asked?.what === 'hold' && u.location === asked.pid) && (controllerOf(u.location) === enemy || coBelligerents(controllerOf(u.location), enemy)) && (!only || only(u)));
   // What it is after decides the order: ground on the way there, ground that cuts others off, then the weakest and the richest. Each counts for less the harder it is held.
   const goal = objectiveOf(enemy, me, frontier), seen = (pid: number) => mineAt.get(pid)?.length ?? 0;
   const raw = frontier.map((pid) => ({ pid, def: holding(pid), value: (provinces.get(pid)?.data.value ?? 0) * (1 + CENTRE.ai * centreWeightOf(pid)) }));
   const top = Math.max(1e-9, ...raw.map((t) => t.value)), one = idle.length ? idle.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0) / idle.length : 1;
-  const targets = raw.map((t) => ({ ...t, plan: (t.value / top + planWorth(t.pid, me, goal?.away ?? null, seen)) / (1 + t.def / Math.max(1e-9, one)) }))
+  // allies fight as one: the place a friend asked us to attack first, and the ground beside where a friend is fighting (store/allies)
+  const wish = asked?.what === 'attack' ? asked.pid : -1, beside = friendsFight(enemy, me);
+  const targets = raw.map((t) => ({ ...t, plan: (t.value / top + planWorth(t.pid, me, goal?.away ?? null, seen) + (t.pid === wish ? ALLIES.wish.weighs : 0) + (beside.has(t.pid) ? ALLIES.joint : 0)) / (1 + t.def / Math.max(1e-9, one)) }))
     .sort((a, b) => b.plan - a.plan || a.def - b.def || b.value - a.value || a.pid - b.pid);
   let committed = 0;
   for (const t of targets) {
     if (committed >= OFFENSIVE.maxCommit || !idle.length) break;
     const near = idle.filter((u) => distanceKm(u.location, t.pid) <= OFFENSIVE.reachKm && landmass(u.location) === landmass(t.pid))
       .sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
-    const need = Math.max(t.def * OFFENSIVE.ratio, 1e-9);
+    const need = Math.max(t.def * OFFENSIVE.ratio * (t.pid === wish ? ALLIES.wish.edge : 1), 1e-9);
     const group: Unit[] = [];
     let fire = 0;
     for (const u of fromAllSides(near, t.pid)) {
@@ -1724,7 +1741,7 @@ export function planOffensive(enemy: string, me: string, wants: Want[] = [], onl
       fire += worth(u) * (ROLES[u.type]?.attack ?? 0);
     }
     if (fire < need || !group.length) {
-      const short = idle.filter((u) => controllerOf(u.location) === enemy && landmass(u.location) === landmass(t.pid) && distanceKm(u.location, t.pid) <= 3 * OFFENSIVE.reachKm).sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
+      const short = idle.filter((u) => (controllerOf(u.location) === enemy || coBelligerents(controllerOf(u.location), enemy)) && landmass(u.location) === landmass(t.pid) && distanceKm(u.location, t.pid) <= 3 * OFFENSIVE.reachKm).sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
       if (short.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0) >= need) wants.push({ target: t.pid, short, worth: t.plan / (1 + (need - near.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0)) / Math.max(1e-9, one)) });
       continue;
     }

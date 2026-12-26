@@ -113,6 +113,8 @@ import { GAME } from '@/config/victories';
 import { turnsText } from '@/lib/turnText';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
 import { peaceFelt } from '@/store/warMood';
+import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
+import { useAllies } from '@/store/allyState';
 
 export interface ActResult {
   ok: boolean;
@@ -1949,8 +1951,11 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             });
             continue;
           }
-          if (sch.payer === player) spendTreasury(sch.each, 'peace');
-          else if (sch.payee === player) spendTreasury(-sch.each, 'peace');
+          // those who fought beside the winner get their part of each payment (store/allies)
+          const parts = Object.entries(useAllies.getState().shares[pk] ?? {}), left = 1 - parts.reduce((t, [, x]) => t + x, 0);
+          const sum = sch.payer === player ? sch.each : Math.min(sch.each, Math.max(0, aiMoney(sch.payer))); // (a poor country pays what it has: nothing comes from nowhere)
+          if (sch.payer === player) spendTreasury(sum, 'peace'); else aiPay(sch.payer, sum);
+          for (const [n, part] of [[sch.payee, left] as [string, number], ...parts]) if (n === player) spendTreasury(-sum * part, 'peace'); else if (n !== sch.payer) aiReceive(n, sum * part);
           paidThisPass.push({ payer: sch.payer, payee: sch.payee });
           peace[pk] = {
             ...talks,

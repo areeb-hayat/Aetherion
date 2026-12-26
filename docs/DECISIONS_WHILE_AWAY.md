@@ -585,3 +585,8 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Glory counts** aims 35, richer people 20, a higher place 15, life at home 15, a good name 15. To change: `GLORY` in `config/aims.ts`.
 - **Ukraine begins with all its land on this map**, Crimea too, so its aims are to keep it, earn more and find friends, not to win land back.
 - **"Little money" is said only of poor countries.** Estonia is called small beside the great ones, not poor. A giant who likes us or is sworn to us is no danger on the card.
+- **Whose war it is:** the country that declared it or was declared on. Its friends get trust, a quarter of the war money between them (a tick on the war sheet turns it off), and one wish before they join. To change: `config/allies.ts`.
+- **Leave to use a base ends with the war**, or when the host takes it back; then there are some turns to fly home. To change: `leave` in `config/allies.ts`.
+- **An ally does one thing at a time for us.** More would make him a tool, not a country.
+- **An army changes size without units on the map** for countries far from us: they buy and sell in the books until they matter to us, then the units stand there. To change: `config/aiPlans.ts`.
+- **What happens in a place moves that province, not the country's total** (as all of a province's growth does), and its people's anger. About four a year to us. To change: `config/placeEvents.ts`.

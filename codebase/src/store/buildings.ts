@@ -37,7 +37,9 @@ import { evaluate, crewOf, stockToBuild, outputScale, type Source, type DevProvi
 import { DEV_BY_CODE, SLOT_CODE, BASE_CODE, OVERSEAS_CODE } from '@/config/developments';
 import { useOverseasStore } from '@/store/overseas';
 import { bagShort, spendBag } from '@/store/stockpiles';
-import { aiPay } from '@/store/aiTreasury';
+import { aiMoney, aiPay } from '@/store/aiTreasury';
+import { PLAN, PLANS } from '@/config/aiPlans';
+import { planBuilds, plans, purseOf, spentAll } from '@/store/aiPlans';
 import { STOCK_AT, N as STOCK_N } from '@/sim/stockpiles';
 import { trendRateAt, yearsElapsed } from '@/sim/growth';
 import { TRADE } from '@/config/economy';
@@ -961,6 +963,9 @@ export function buildingEffectsView(nation: string) {
 }
 
 
+/** Its provinces along the border with another. */
+const frontierOf = (n: string, foe: string): Set<number> => new Set(provincesOf(n).filter((p) => neighbours(p).some((q) => getProvince(q)?.nationId === foe)));
+
 /* -- a light AI: rich nations build something now and then -------------------- */
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
 const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'NXT-06', 'PWR-01'];
@@ -969,13 +974,18 @@ function aiBuild(month: number): void {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
   for (const n of nations) {
-    if (hash(`${n}:build:${month}`) * BUILD_RULES_OF.aiEveryMonths >= 1) continue;
-    if ((nationLedger(n)?.gdp ?? 0) < BUILD_RULES_OF.aiMinGdp) continue;
+    if (hash(`${n}:build:${month}`) * PLAN.buildEvery >= 1) continue;
+    if ((nationLedger(n)?.gdp ?? 0) < PLAN.leastGdp) continue;
+    const plan = plans(n), purse = purseOf(n), have = aiMoney(n);
     // What the country has least of comes first (the order of the list between equals), in the biggest of its five largest provinces that has none: not a fourth hospital in the capital.
-    const big = provincesOf(n).filter((pid) => controllerOf(pid) === n).sort((a, b) => (getProvince(b)?.data.population ?? 0) - (getProvince(a)?.data.population ?? 0)).slice(0, AI_PROVINCES);
+    const own = provincesOf(n).filter((pid) => controllerOf(pid) === n && !getProvince(pid)?.isSea).sort((a, b) => (getProvince(b)?.data.population ?? 0) - (getProvince(a)?.data.population ?? 0));
+    // where: most people first; along the border it watches; or away from every border (store/aiPlans)
+    const where = plan ? PLANS[plan.id].where : 'people', edge = where === 'front' && plan?.foe ? frontierOf(n, plan.foe) : null;
+    const spots = where === 'front' && edge?.size ? [...own.filter((p) => edge.has(p)).slice(0, PLAN.places / 2), ...own.filter((p) => !edge.has(p)).slice(0, PLAN.places / 2)] : where === 'inland' ? own.slice(0, 40).filter((p) => neighbours(p).every((q) => getProvince(q)?.nationId === n)).concat(own.slice(0, AI_PROVINCES)) : own;
+    const big = [...new Set(spots)].slice(0, own.length > 60 ? PLAN.places : AI_PROVINCES);
     const has = (pid: number, code: string) => (st().sites[pid] ?? []).some((s) => s.code === code), grid = effectsOf(n).powerRatio;
-    const wants = AI_WANTS.map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(grid >= 1 && (BUILDING_BY_CODE.get(w.code)!.eff.power ?? 0) > 0)).sort((a, b) => a.have - b.have || a.i - b.i);
-    build: for (const w of wants) for (const pid of big) if (!has(pid, w.code) && build(w.code, pid, n).ok) break build;
+    const wants = planBuilds(n, AI_WANTS).filter((c) => priceHere(c, big[0]) * purse <= have).map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(grid >= 1 && (BUILDING_BY_CODE.get(w.code)!.eff.power ?? 0) > 0)).sort((a, b) => a.have - b.have || a.i - b.i).slice(0, 8);
+    build: for (const w of wants) for (const pid of big) if (!has(pid, w.code) && build(w.code, pid, n).ok) { if (purse < PLAN.purse) spentAll(n); break build; }
   }
 }
 

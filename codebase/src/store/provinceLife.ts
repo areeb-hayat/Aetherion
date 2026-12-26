@@ -98,6 +98,13 @@ export function aheadOf(pid: number): { output: number; people: number } {
   return s ? { output: (Math.exp(out[pid]) * s.earn) / s.earnNow, people: (Math.exp(people[pid]) * s.people) / s.peopleNow } : { output: 1, people: 1 };
 }
 
+/** Something that happened there moves what it makes at once: a flood, a strike, a great fair (store/placeEvents). By `by`, as a share. */
+export function shake(pid: number, by: number): void {
+  kept(); if (!(pid < out.length)) return;
+  out[pid] = tidy(out[pid] + Math.log(Math.max(0.5, 1 + by))); rev++;
+  const data = pack(); seen = data; useProvinceLife.setState({ data });
+}
+
 const years = () => yearsElapsed(useSimStore.getState().gameHours);
 /** How many times its opening number of people a province holds today: births, those who followed the work, and those its new work has drawn in. */
 export function peopleTimes(pid: number): number {

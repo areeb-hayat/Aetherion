@@ -31,7 +31,7 @@
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
 import { builtWarheads, spentWarheads } from '@/sim/nuclearChannel';
 import { importedPower, supplyLost } from '@/sim/armsChannel';
-import { raisedPower } from '@/sim/unitChannel';
+import { armySize, raisedPower } from '@/sim/unitChannel';
 import { IMPORTERS, WORLD_ARMS_TRADE } from '@/config/arms';
 import { MACRO, FALLBACK, devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
@@ -148,10 +148,10 @@ function computeForces(id: string, years: number, scar: number): Forces {
   // The economy has grown; the force follows it with a lag.
   const grown = growthFactor(id, Math.max(0, years), scar);
   const tracked = 1 + (grown - 1) * clamp(MILITARY.budgetTracking * Math.max(0, years), 0, 1);
-  const budget = Math.max(0, seed.b) * 1e9 * tracked;
+  const size = armySize(id), budget = Math.max(0, seed.b) * 1e9 * tracked * size;
   // GDD 13: conscription raises more men (sim/policy); at its customary
   // setting this is exactly 1.
-  const personnel = Math.max(0, seed.p) * 1e3 * policyEffects(id).manpowerMult;
+  const personnel = Math.max(0, seed.p) * 1e3 * policyEffects(id).manpowerMult * size;
 
   // A dollar buys more army in a poor country than a rich one (config comment).
   const costEdge = 1 + MILITARY.domesticEdge * (1 - devIndex(perCapitaFor(id)));

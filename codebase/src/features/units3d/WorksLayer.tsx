@@ -313,7 +313,7 @@ export function WorksLayer() {
           const dom = domainOfType(u.type);
           if (u.carrier || u.type.endsWith('SAT') || u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || useStanding.getState().hopping.includes(u.id)) continue;
           const home = dom === 'land' ? u.zone ?? null : (dom === 'naval' ? undefined : u.zone) ?? baseZones(u.location).find((b) => b.kind === (dom === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'))?.zone ?? null;
-          const k = `${u.location}-${home ?? ''}-${m.side}${dom === 'land' ? '' : `-${dom}`}`;
+          const k = `${u.location}-${home ?? ''}-${m.side}${m.side === 'ally' ? u.nation : ''}${dom === 'land' ? '' : `-${dom}`}`;
           (stand.get(k) ?? stand.set(k, { units: [], pid: u.location, zone: home, side: m.side }).get(k)!).units.push(u);
         }
         const claimed = new Set<Sprite>(); // one group answers for a building: a second one would take it away again
@@ -329,6 +329,7 @@ export function WorksLayer() {
             if (rad) { px = rad.x; py = rad.y; s = Math.max(DRAW.unitLeast, widthFor(rad.r, DRAW.unit)) / WIDTH; }
           }
           // the enemy stands beside ours when they share the ground
+          if (g.side === 'ally') px -= WIDTH * s * 0.6;
           if (g.side === 'enemy' && stand.has(`${g.pid}-${g.zone ?? ''}-own`)) px += WIDTH * s * 0.6;
           if (px < -40 || px > w + 40 || py < -40 || py > h + 40 || covered(px, py, 10)) continue;
           // a unit on a zone hides everything built on that zone, so only the unit is seen; off any zone it hides what it stands on
@@ -487,7 +488,7 @@ export function WorksLayer() {
         return (
           <g key={s.key} transform={`translate(${s.x} ${s.y})`} style={{ pointerEvents: 'auto', cursor: 'var(--cur-point)' }} className="paper-art"
             onClick={(e) => { if (side === 'own') clickUnit(ids, e.ctrlKey || e.metaKey || e.shiftKey); }}>
-            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} side={side as Side} strip={useWorldStore.getState().nations.get(useUnitStore.getState().units.find((u) => u.id === ids[0])?.nation ?? '')?.color} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
+            <g transform={`translate(0 ${17 * k}) scale(${k})`}><Standee glyph={glyph} model={model} side={(side === 'ally' ? 'allied' : side) as Side} strip={useWorldStore.getState().nations.get(useUnitStore.getState().units.find((u) => u.id === ids[0])?.nation ?? '')?.color} count={ids.length} strength={strength} picked={on} label={on ? label : undefined} /></g>
             {under && (
               <g transform={`translate(${-(28 * k + 10)} ${-up * 0.5})`} onClick={(e) => { e.stopPropagation(); if (!peek.current.delete(s.key)) peek.current.add(s.key); shown.current.sig = ''; }}>
                 <title>{peek.current.has(s.key) ? `Hide ${under}` : `${under} is here: show it`}</title>

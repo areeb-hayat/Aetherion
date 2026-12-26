@@ -16,6 +16,7 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
+import { foundPoints } from '@/sim/findsChannel';
 import { angryYield, atHome } from '@/sim/homeChannel';
 import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, BOOM_USE, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, AMMO_RULES, type Bag, type StockId } from '@/config/stockpiles';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
@@ -147,7 +148,7 @@ export function groundYield(pid: number, res: string): number {
 export const groundOf = (pid: number, k: number): number => realNow().at.get(pid)?.[k] ?? 0;
 /** What new works on ALL of a deposit add a turn: as much as such ground gives in the world, or in this country where it is richer (config/realGoods RICH_GROUND). */
 export function worksYield(pid: number, res: string): number {
-  const p = useWorldStore.getState().provinces.get(pid), k = FEEDS.get(res), pts = p?.data.resources?.[res] ?? 0;
+  const p = useWorldStore.getState().provinces.get(pid), k = FEEDS.get(res), pts = (p?.data.resources?.[res] ?? 0) + foundPoints(pid, res);
   if (!p || k === undefined || !(pts > 0)) return 0;
   const R = realNow(), here = R.point.get(homeOf(pid, p.nationId))?.[k] ?? 0;
   return pts * WORKS_BONUS * Math.max(R.mean[k], Math.min(here, R.mean[k] * RICH_GROUND));

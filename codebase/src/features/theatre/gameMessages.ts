@@ -108,6 +108,7 @@ const ASK: Record<Proposal['kind'], { expression: ExpressionId; label: string }>
   GESTURE: { expression: 'confident', label: 'A friendly offer' },
   DEMAND: { expression: 'worried', label: 'A quiet request' },
   LEASE: { expression: 'confident', label: 'Request for a base' },
+  BASING: { expression: 'worried', label: 'Places at our bases' },
 };
 
 /** A foreign envoy puts an offer. */

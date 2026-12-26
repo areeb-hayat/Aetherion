@@ -9,7 +9,7 @@ import { zoneProvince } from '@/config/zones';
 import { angryYield } from '@/sim/homeChannel';
 import { zoneById } from '@/sim/zones';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
-import { coBelligerents, controllerOf, mapEnemies, onTheMap, useUnitStore } from '@/store/unitStore';
+import { coBelligerents, controllerOf, mapEnemies, onTheMap, takesFor, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
@@ -38,14 +38,14 @@ function now() {
     const by = new Map<string, number>();
     for (const u of here) if (ROLES[u.type]?.holds && mapEnemies(u.nation, holder)) by.set(u.nation, (by.get(u.nation) ?? 0) + u.strength);
     const best = [...by].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
-    if (best) zones.set(zone, best[0]);
+    if (best) zones.set(zone, takesFor(w.provinces.get(zoneProvince(zone))?.nationId ?? '', best[0], holder)); // the oil goes with the ground: to whoever's war it is
   }
   const sea = new Map<number, string>();
   for (const [cell, here] of ships) {
     const owner = w.provinces.get(cell)?.nationId;
     if (!owner || here.some((u) => u.nation === owner || coBelligerents(u.nation, owner))) continue;
     const foe = here.filter((u) => mapEnemies(u.nation, owner)).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1))[0];
-    if (foe) sea.set(cell, foe.nation);
+    if (foe) sea.set(cell, takesFor(owner, foe.nation, owner));
   }
   return (kept = { units, control, wars, owners: w.sovereigntyRev, zones, sea, key: `${[...zones].sort((a, b) => a[0] - b[0]).join(';')}|${[...sea].sort((a, b) => a[0] - b[0]).join(';')}` });
 }

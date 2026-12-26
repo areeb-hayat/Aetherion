@@ -289,12 +289,22 @@ const posted = (res: StockId): number => useMarket.getState().posts.reduce((n, p
 const ELSEWHERE = '';
 const orderOf = (res: StockId): Omit<BuyOrder, 'res'> => useMarket.getState().orders[res] ?? { on: true, maxMarkup: R.buyCeiling };
 
+let warsKept: { wars: unknown; in: Set<string> } | null = null;
+/** Every country in a war, its own or a friend's. */
+const fighting = (): Set<string> => {
+  const { wars } = useDiplomacyStore.getState();
+  if (warsKept?.wars !== wars) warsKept = { wars, in: new Set(Object.values(wars).flatMap((w) => [w.attacker, w.defender, ...w.attackerAllies, ...w.defenderAllies])) };
+  return warsKept.in;
+};
+
 /** The market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
  *  only rebuilt once nothing extra is being burnt. Ground lost does not add to the order, ground taken does not shrink it. */
 const wantOf = (me: string | null, s: Side, k: number): number => {
+  // the others build works all the time: at peace what those burn is bought like the rest, or a country would starve by building
+  const calm = s.id !== me && !fighting().has(s.id);
   // what is made has no home use: the standing order keeps the small stock every depot opens with
   if (isMade(STOCK_IDS[k])) return Math.max(0, MADE_DEPOT.opening - s.own[k] - s.imp[k] - s.made[k] - contractFlow(me, s.id, k, 'in'));
-  const extra = s.flow.extra[k];
+  const extra = calm ? 0 : s.flow.extra[k];
   // what new wells and works give is not bought any more; what a war takes comes out of the depot, not off the market
   return wantedOf(s.use[k] - extra, Math.max(s.flow.home[k], s.made[k]), contractFlow(me, s.id, k, 'in'), extra > 1e-9 ? Infinity : s.own[k] + s.imp[k]);
 };

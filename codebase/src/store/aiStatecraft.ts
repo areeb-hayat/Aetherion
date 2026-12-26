@@ -25,6 +25,7 @@ import { statecraft } from '@/sim/statecraftChannel';
 import { reachBetween, sideOf } from '@/sim/war';
 import { capitalProvinceOf } from '@/sim/territory';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
+import { planAct } from '@/store/aiPlans';
 import { greatRestraint, rankOf, speaksNow, temperOf, type Temper } from '@/store/aiTemper';
 import { borderNations } from '@/store/borders';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -165,7 +166,7 @@ interface Idea { score: number; them: string; verb: string; why: string }
 /** Everything it might do about one country, each with how much it wants to. */
 export function ideasAbout(n: string, them: string, t: Temper): Idea[] {
   const s = D(), mine = s.opinionOf(n, them), theirs = s.opinionOf(them, n), fear = fearOf(n, them), out: Idea[] = [];
-  const add = (verb: string, score: number, why: string) => { if (score > 0) out.push({ score, them, verb, why }); };
+  const add = (verb: string, score: number, why: string) => { const s1 = score > 0 ? score + planAct(n, verb) : 0; if (s1 > 0) out.push({ score: s1, them, verb, why }); };
   if (mine >= A.aid.mine && inCrisis(them)) add('crisis_aid', 30 + 40 * t.warm + mine / 4, 'helping a friend in trouble');
   if (theirs < A.gift.theirsUnder) {
     if (fear >= A.gift.fear && theirs < 0) add('gift', 20 + 0.4 * fear, 'buying the goodwill of a country it fears');
