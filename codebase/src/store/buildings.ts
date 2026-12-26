@@ -461,7 +461,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
   const zone = at ?? freeZone(def.name, pid, true).zone?.id;
-  spendBag(who, stockToBuild(code));
+  spendBag(who, stockToBuild(code), 'Building');
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
   if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, `${money(cost)}; done in ${turnWord(realDays(who, days))}.${slowWhy(who) ? ` ${slowWhy(who)}` : ''}`);
   return { ok: true, cost, days, id, zone };
@@ -513,7 +513,7 @@ export function upgrade(id: string, nation?: string): { ok: boolean; reason?: st
   if (r.reason) return { ok: false, reason: r.reason };
   if (who === playerActor()) spendTreasury(r.cost, 'build');
   else if (!aiPay(who, r.cost)) return { ok: false, reason: `Needs ${money(r.cost)}: the treasury is short` };
-  spendBag(who, stockToBuild(r.code));
+  spendBag(who, stockToBuild(r.code), 'Building');
   const t = now();
   useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].map((q) => (q.id === id ? { ...q, up: { code: r.code, since: t, doneAt: t + r.days * DAY } } : q)) } }));
   if (who === playerActor()) noteQuiet(`${BUILDING_BY_CODE.get(site.code)!.name} in ${getProvince(site.pid)!.name} is being raised`, `${r.name}: ${money(r.cost)}; done in ${turnWord(realDays(who, r.days))}.`);
@@ -529,7 +529,7 @@ export function cancelSite(id: string): { ok: boolean; reason?: string } {
   // half of what was taken out of the depot comes back with half the price
   const back: Record<string, number> = {};
   for (const [k, v] of Object.entries(stockToBuild(site.code))) back[k] = -v! * 0.5;
-  spendBag(site.nation, back);
+  spendBag(site.nation, back, 'Back from a building site');
   useBuildingStore.setState((x) => ({ sites: { ...x.sites, [site.pid]: x.sites[site.pid].filter((q) => q.id !== id) } }));
   return { ok: true };
 }

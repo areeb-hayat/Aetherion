@@ -21,6 +21,7 @@ import { offers } from '@/store/dealDesk';
 import { warnings } from '@/store/warnings';
 import { stockView, tradeReport } from '@/store/stockpiles';
 import { valuesNow } from '@/store/barFacts';
+import { causesNow, whyMoved, type Causes } from '@/store/whyMoved';
 import { useWeekCard, weekLines } from '@/store/weekCard';
 import { useStanding } from '@/store/standing';
 import { reportLine } from '@/store/tradeLine';
@@ -30,7 +31,7 @@ import { money, gameDate } from '@/lib/format';
 import { turnWord, turnsText } from '@/lib/turnText';
 import type { GameEvent, ReportSection } from '@/types';
 
-export interface Snap { treasury: number; hours: number; logHead: string | undefined; at: Record<string, number>; stability: number | null; values: Record<string, number> | null }
+export interface Snap { treasury: number; hours: number; logHead: string | undefined; at: Record<string, number>; stability: number | null; values: Record<string, number> | null; causes?: Causes | null }
 const stability = () => { const me = playerActor(); return me ? legitimacyOf(useRegimeStore.getState().factsFor(me, useSimStore.getState().gameHours)) : null; };
 
 /** How things stand as the turn is ended. */
@@ -39,7 +40,7 @@ export function snapshot(): Snap {
   const at: Record<string, number> = {};
   for (const u of useUnitStore.getState().units) if (u.nation === me && u.strength > 0) at[u.id] = u.location;
   const { treasury, gameHours } = useSimStore.getState();
-  return { treasury, hours: gameHours, logHead: useNotificationStore.getState().log[0]?.id, at, stability: stability(), values: valuesNow() };
+  return { treasury, hours: gameHours, logHead: useNotificationStore.getState().log[0]?.id, at, stability: stability(), values: valuesNow(), causes: causesNow() };
 }
 
 /** Money since the last account, by cause. The lumps are booked as they happen; the steady budget is what is left, so the lines always add up. */
@@ -130,8 +131,9 @@ export function closeTurn(before: Snap, turn: number): void {
   ].filter((s) => s.lines.length);
   const { gameHours } = useSimStore.getState(), date = gameDate(gameHours);
   const values = valuesNow() as Record<string, number> | null, week = values && before.values ? Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v - (before.values![k] ?? v)])) : undefined;
-  keepRecord({ turn, date, before: m.opened, after: m.now, money: m.lines, sections }, week);
-  const lines = weekLines(me, turn, ours, week, { before: m.opened, after: m.now });
+  const why = before.causes && week ? whyMoved(before.causes, { ...week, money: change }, { before: m.opened, lines: m.lines }) : undefined;
+  keepRecord({ turn, date, before: m.opened, after: m.now, money: m.lines, sections }, week, why);
+  const lines = weekLines(me, turn, ours, week, { before: m.opened, after: m.now }, why);
   useWeekCard.setState({ sheet: lines.length ? { turn, date, lines } : null });
   useNotificationStore.getState().push({
     id: `turn-${turn}-${gameHours}`, gameDate: date, category: 'ECONOMIC', severity: 'INFO', kind: 'account', about: [me],

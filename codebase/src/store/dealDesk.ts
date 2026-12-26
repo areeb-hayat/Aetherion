@@ -356,7 +356,7 @@ function ordersTurn(h: number): void {
         handOver(new Set([u.id]), o.seller, me(), at, keepPerYear(me(), o.type, o.code));
         setDeals({ bound: [...dealsNow().bound, u.id] });
       } else {
-        spendBag(o.seller, bag); aiPay(o.seller, Math.min(aiMoney(o.seller), priceAt(o.seller, o.type, o.code)));
+        spendBag(o.seller, bag, 'Arms we sold'); aiPay(o.seller, Math.min(aiMoney(o.seller), priceAt(o.seller, o.type, o.code)));
         const u = { ...formingUnit(me(), o.type, PLAIN[o.type] === o.code ? undefined : o.code, at, 0, h, s.units), id: `${me()}:${o.type}:${o.id}.${o.left}`, upkeep: keepPerYear(me(), o.type, o.code), ...(domainOfType(o.type) === 'naval' ? { home: at } : {}) };
         useUnitStore.setState({ units: [...s.units, u], rev: s.rev + 1 });
         setDeals({ bound: [...dealsNow().bound, u.id] });

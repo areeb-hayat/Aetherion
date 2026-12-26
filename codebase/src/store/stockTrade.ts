@@ -31,6 +31,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { flowsNow, useStockpiles, touchStockpiles, type Offer, type Deal, type Result } from '@/store/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
+import { noteGoods } from '@/store/accountState';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useOrgStore, allOrgs } from '@/store/orgStore';
 import { mapSides } from '@/store/unitStore';
@@ -399,7 +400,8 @@ function note(severity: 'LOW' | 'MEDIUM' | 'HIGH', headline: string, detail?: st
 
 /** Move goods between two depots now; what arrives counts as imported. */
 function ship(from: string, to: string, id: StockId, sent: number, arrived: number): void {
-  const st = useStockpiles.getState();
+  const st = useStockpiles.getState(), me = playerActor();
+  if (from === me) noteGoods({ [id]: -sent }, 'Sold abroad'); if (to === me) noteGoods({ [id]: arrived }, 'Bought abroad');
   const world = sides();
   const total = (n: string) => { const s = world.get(n); const k = STOCK_IDS.indexOf(id); return s ? s.own[k] + s.imp[k] : 0; };
   useStockpiles.setState({ stock: { ...st.stock, [from]: { ...st.stock[from], [id]: Math.max(0, total(from) - sent) }, [to]: { ...st.stock[to], [id]: total(to) + arrived } } });

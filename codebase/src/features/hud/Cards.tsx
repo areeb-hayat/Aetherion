@@ -33,6 +33,8 @@ import { Flag } from '@/ui/Flag';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { OddsBar } from '@/ui/kit/pictures';
 import { colorsOf } from './sides';
+import { lordOf } from '@/store/statecraft';
+import { OurFlag } from '@/features/flags/OurFlag';
 import { RelationSection } from '@/features/district/RelationSection';
 import { DiplomacyCard } from '@/features/diplomacy/DiplomacyCard';
 import { IntelCard } from '@/features/intel/IntelCard';
@@ -237,6 +239,7 @@ export function NationBlock({ id }: { id: string }) {
   const me = playerActor() ?? '';
   return (
     <>
+      {lordOf(id) === me && <Section id="card.flag" title="Its flag" picture="prestige"><OurFlag key={id} target={id} /></Section>}
       <Section id="card.country" title="Between us" picture="ally" defaultOpen><DiplomacyCard targetNationId={id} /><RelationSection key={id} us={me} them={id} /></Section>
       <Section id="card.intel" picture="spy" title="What our spies know"><IntelCard targetNationId={id} /></Section>
     </>

@@ -10,6 +10,7 @@ import { buildMap } from './build-map.mjs';
 import { buildSea } from './build-sea.mjs';
 import { buildResources } from './build-resources.mjs';
 import { buildAdjacency } from './build-adjacency.mjs';
+import { execFileSync } from 'node:child_process';
 import { buildTerrain } from './build-terrain.mjs';
 import { buildReaches } from './build-reaches.mjs';
 import { buildZones } from './build-zones.mjs';
@@ -27,6 +28,7 @@ buildAdjacency(); // province graph for the war model (needs the fills)
 await buildSea(); // sea provinces + land terrain classification
 buildTerrain(); // relief, rivers and the ground on every border (needs fills, graph, DEM)
 buildResources(); // deposits + economy (needs terrain from buildSea)
+execFileSync(process.execPath, ['scripts/etl/build-names.mjs'], { stdio: 'inherit' }); // names a person would use, before anything is named after them
 buildReaches(); // navigable rivers, ids after the last province
 buildZones(); // building zones on the coast-clean fill
 buildRiverZones(); // each province's share of the navigable river

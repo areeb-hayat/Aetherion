@@ -103,7 +103,7 @@ export function MessageStage({ message, onClose, scale, light: asked, next }: { 
       <motion.div className="room-desk" {...enter(0.02, { y: 60 })} />
 
       <motion.article data-card-title={message.headline} className={`letter ${ask ? 'asks' : ''}`} {...enter(0.2, { y: 70, rotate: 1.6 })}>
-        <header><b>{dept.name}</b><span>{message.date}</span></header>
+        <header><b>{message.speaker.office ?? dept.name}</b><span>{message.date}</span></header>
         <div className="hud-scroll letter-page">
           <h2>{message.headline}</h2>
           {message.urgency && <p className="letter-when">{message.urgency}</p>}

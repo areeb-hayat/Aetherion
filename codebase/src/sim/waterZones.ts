@@ -57,6 +57,9 @@ export const allWaterZones = (): readonly [number, WaterZone][] => list.map((z, 
 /** The water zones this one opens into. */
 export const waterLinks = (id: number): number[] => waterZone(id)?.links.map((p) => idOfProv.get(p)!) ?? [];
 
+const named = (z: WaterZone, at: string) => (z.r !== undefined && rivers[z.r] ? `${rivers[z.r].name} at ${at}` : `${at || 'Unnamed'} river`);
+/** What a river zone is called, by the name of the land it runs through. */
+export const waterNameOf = (id: number, at: string): string => named(list[id - first], at);
 /** Each river zone as a water province. `land` gives its province's name and ground. */
 export function waterProvinces(land: (pid: number) => Province | undefined): Province[] {
   const [thin, wide] = REACH.widthKm;
@@ -64,7 +67,7 @@ export function waterProvinces(land: (pid: number) => Province | undefined): Pro
     const all = z.strips.reduce((a, b) => (b.pts.length > a.pts.length ? b : a));
     const mid = (all.pts.length >> 2) * 2;
     return {
-      id: first + k, name: z.r !== undefined && rivers[z.r] ? `${rivers[z.r].name} at ${land(z.p)?.name ?? ''}` : `${land(z.p)?.name ?? 'Unnamed'} river`, nationId: '', color: REACH.waterColor,
+      id: first + k, name: named(z, land(z.p)?.name ?? ''), nationId: '', color: REACH.waterColor,
       centroid: [all.pts[mid], all.pts[mid + 1]], isSea: true,
       data: { terrain: 'OCEAN', population: 0, economy: { gdp: 0, resourceOutput: 0 }, resources: {}, value: 0, area: Math.round(z.km * (thin + (wide - thin) * z.imp)) },
     } as Province;

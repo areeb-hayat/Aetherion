@@ -136,7 +136,7 @@ export function beginDrill(id: string, partner?: string, wanted?: Skill): Result
   if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
   if (lack) return { ok: false, reason: lack };
   spendTreasury(cost, 'drills');
-  spendBag(us, bag);
+  spendBag(us, bag, 'Exercises');
   startDrill(id, skill, partner);
   return { ok: true };
 }
@@ -222,7 +222,7 @@ export function aiDrillMonth(units: readonly Unit[], us: string | null): void {
       if (free <= 0) break;
       const bag = drillBag(u);
       if (bagShort(nation, bag) || !aiPay(nation, drillCost(u, mine))) break;
-      spendBag(nation, bag);
+      spendBag(nation, bag, 'Exercises');
       go.set(u.id, teachable(u, h)[0]);
       free--;
     }

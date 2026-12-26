@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import type { FlagDesign } from '@/config/flagParts';
 
-interface State { /** By country. */ flags: Record<string, FlagDesign>; /** By unit or ship. */ units: Record<string, FlagDesign>; /** By the name on the map. */ cities: Record<string, string> }
+interface State { /** By country. */ flags: Record<string, FlagDesign>; /** By unit or ship. */ units: Record<string, FlagDesign>; /** By province and the name on the map ("812:Cairo"). */ cities: Record<string, string> }
 const fresh = (): State => ({ flags: {}, units: {}, cities: {} });
 export const useMarks = create<State>()(persist(fresh, { name: 'aetherion-marks', version: 1, storage: deferredStorage<State>() }));
 /** The name of a country's drawn flag, as the rest of the game asks for it: another drawing, another name. */

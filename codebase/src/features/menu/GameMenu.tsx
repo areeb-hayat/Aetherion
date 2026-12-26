@@ -15,7 +15,6 @@ export function GameMenu({ onResume }: { onResume: () => void }) {
         <Button kind="primary" onClick={onResume}>Resume</Button>
         <Button onClick={() => set({ saveLoad: 'save' })}>Save game</Button>
         <Button onClick={() => set({ saveLoad: 'load' })}>Load game</Button>
-        <Button onClick={() => set({ flagMakerOpen: true })}>Flag and insignia maker</Button>
         <Button onClick={() => set({ settingsOpen: true })}>Settings</Button>
         <Button onClick={() => { onResume(); set({ welcomeOpen: true }); }}>How to play</Button>
         <Button onClick={() => { set({ gameMenuOpen: false }); void writeOrders().then(quit); }}>Quit to main menu</Button>

@@ -610,3 +610,9 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Landing ships are counted out of each navy's frigates** at the start, so fleets keep their size. To change: `config/navalCities.ts`.
 - **A crossing that was blown up is built again by itself** 40 weeks after the fighting over it ends, $900M shared by both ends. The computer blows one up when it is the attacked side. To change: `config/crossings.ts`.
 - **The Himalayas and the Darién are named walls with named passes**, because the map's heights are too coarse to stop an army. To change: `WALLS` there.
+- **A province is named after the great city in it** (Alexandria, not Bab Sharqi). To change: `scripts/etl/build-names.mjs`.
+- **Only we rename cities**, not the other countries. To change: `store/ownNames.ts`.
+- **The flag maker is opened where a flag flies** (country, vassal, unit), not from the menu.
+- **A vassal we made minds a new flag half as much** as a free country would. To change: `emblemStore.ts`.
+- **Saying nothing costs no money, but anger**, everywhere. To change: the `default` of a question in `store/dilemmas.ts`, `quiet` in `config/stories.ts`.
+- **"A lot" is** 5% of the treasury, 2 points of 100, or 15% of a stock in one week. To change: `MOVED` in `store/whyMoved.ts`.

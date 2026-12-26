@@ -236,6 +236,8 @@ export function dialogueTick(now: number, candidates: readonly string[]): void {
 
   /* -- silence is an answer --------------------------------------------- */
   for (const p of [...store.pending]) {
+    // a ceasefire asked for in a war that has since ended has nothing left to stop: it goes, and nobody is refused
+    if (p.kind === 'CEASEFIRE' && p.war && !useDiplomacyStore.getState().wars[p.war]) { useDialogueStore.getState().take(p.id); continue; }
     if (now < p.expires) continue;
     const taken = useDialogueStore.getState().take(p.id);
     if (!taken) continue;

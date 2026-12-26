@@ -17,7 +17,8 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { battlePids, battleAt } from '@/store/landWar';
 import { needs, type Need } from '@/store/needs';
 import { baseZones } from '@/store/baseZones';
-import { zoneById } from '@/sim/zones';
+import { zoneById, zonesOf } from '@/sim/zones';
+import { portCell } from '@/sim/naval';
 import { PROJECTS } from '@/config/projects';
 import { partOf, projectsOnMap } from '@/store/projects';
 import type { PaintedName } from '@/ui/icons/Painted';
@@ -56,7 +57,17 @@ const centre = (pid: number) => useWorldStore.getState().provinces.get(pid)?.cen
 const nameOf = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 
 /** Where a unit is now: on its place, or on its way through the zones. */
-export const whereIs = (u: Unit): Place | undefined => wayOf(u)?.pts[0] ?? centre(u.location);
+const quays = new Map<number, Place | undefined>();
+/** Where the ships of a province lie: its stretch of shore nearest the open sea, not the middle of its land. */
+export function quayOf(pid: number): Place | undefined {
+  if (!quays.has(pid)) {
+    const cell = portCell(pid), sea = cell === null ? undefined : centre(cell), shore = sea ? zonesOf(pid).filter((z) => z.g.includes('coast')) : [];
+    const d = (z: { c: readonly number[] }) => Math.hypot(z.c[0] - sea![0], z.c[1] - sea![1]);
+    quays.set(pid, shore.length ? (shore.reduce((a, b) => (d(b) < d(a) ? b : a)).c as Place) : centre(pid));
+  }
+  return quays.get(pid);
+}
+export const whereIs = (u: Unit): Place | undefined => wayOf(u)?.pts[0] ?? (domainOfType(u.type) === 'naval' && !useWorldStore.getState().provinces.get(u.location)?.isSea ? quayOf(u.location) : centre(u.location));
 
 /* -- the front, in stretches ------------------------------------------------------------------ */
 interface Contact { at: Place; ours: number; theirs: number; us: string; them: string }
@@ -202,7 +213,7 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const mx = list.reduce((t, q) => t + centre(q)![0], 0) / list.length, my = list.reduce((t, q) => t + centre(q)![1], 0) / list.length, near = (q: number) => (centre(q)![0] - mx) ** 2 + (centre(q)![1] - my) ** 2, pid = list.reduce((a, b) => (near(b) < near(a) ? b : a));
     add({ kind: 'rebels', key: `rebels${pid}`, at: centre(pid)!, pid, ...size('rebels'), rank: 7, says: list.length === 1 ? `Rebels hold ${nameOf(pid)}` : `Rebels hold ${list.length} provinces here`, bad: true, count: list.length });
   }
-  if (!far && !v.living) for (const [pid, list] of group(useUnitStore.getState().installations.filter((i) => i.nation === me && controllerOf(i.province) === (i.lease ?? me)), (i) => i.province)) { const at = centre(pid), kinds = list.map((i) => i.kind); if (at) add({ kind: 'base', key: `base${pid}`, at, pid, ...size('base'), rank: 9, says: kinds.map((k) => INSTALLATION_LABEL[k]).join(', '), bad: false, bases: kinds, count: kinds.length }); }
+  if (!far && !v.living) for (const [pid, list] of group(useUnitStore.getState().installations.filter((i) => i.nation === me && controllerOf(i.province) === (i.lease ?? me)), (i) => i.province)) { const kinds = list.map((i) => i.kind), at = kinds.every((k) => k === 'NAVAL_YARD') ? quayOf(pid) : centre(pid); if (at) add({ kind: 'base', key: `base${pid}`, at, pid, ...size('base'), rank: 9, says: kinds.map((k) => INSTALLATION_LABEL[k]).join(', '), bad: false, bases: kinds, count: kinds.length }); }
 
   const { spots, joined } = spread(things, [...v.panels, ...(v.capitals ?? [])], had);
   const final = (k: string): string => (joined.has(k) ? final(joined.get(k)!) : k);

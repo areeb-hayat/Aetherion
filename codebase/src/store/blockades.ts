@@ -219,8 +219,9 @@ export function blockadesNow(units: readonly Unit[], gameHours: number, harmless
 /** Share of a country's sea trade a blockade stops: its ports by the size of their harbours. */
 export function tradeCut(b: Blockade): number {
   let all = 0, lost = 0;
-  const best = harbourAt(b.target);
-  for (const [pid, cell] of portsOf(b.target)) { const w = 1 + (best.get(cell) ?? 0); all += w; lost += w * (b.cut.get(pid) ?? 0); }
+  const best = harbourAt(b.target), { linked } = openOcean();
+  // (a port on a sea with no way out, as Iran's on the Caspian, ships little of a country's trade)
+  for (const [pid, cell] of portsOf(b.target)) { const w = (1 + (best.get(cell) ?? 0)) * (linked[cell] === 1 ? 1 : 0.2); all += w; lost += w * (b.cut.get(pid) ?? 0); }
   return all > 0 ? lost / all : 0;
 }
 

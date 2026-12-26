@@ -46,6 +46,7 @@ import { useBuildingStore, developmentBurn, siteOutput } from '@/store/buildings
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { depositOn, depositsOf } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
+import { noteGoods } from '@/store/accountState';
 import { pushUnrest } from '@/store/emblemStore';
 import { gameDate } from '@/lib/format';
 
@@ -463,7 +464,7 @@ export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turn
   const bag = orderBag(u, o.turns ?? plan.turns, o.munitions ?? false, o.munitions || isAttack(u, target) ? 1 : 0);
   const lack = bagShort(u.nation, bag);
   if (lack) return { ok: false, reason: `Cannot supply it. ${lack}` };
-  if (!(o.standing ?? plan.standing)) spendBag(u.nation, bag);
+  if (!(o.standing ?? plan.standing)) spendBag(u.nation, bag, o.munitions ? 'Strikes and attacks' : 'Moving our units');
   return { ok: true };
 }
 
@@ -481,7 +482,8 @@ export function bagShort(nation: string, bag: Bag): string | null {
 export const bagText = (bag: Bag): string => bagGoods(bag);
 
 /** Take `bag` out of `nation`'s depot (what is not there is taken as far as it goes: call bagShort first). */
-export function spendBag(nation: string, bag: Bag): void {
+export function spendBag(nation: string, bag: Bag, why: string): void {
+  if (nation === playerActor()) noteGoods(Object.fromEntries(Object.entries(bag).map(([k, v]) => [k, -v!])), why);
   const held = useStockpiles.getState().stock[nation];
   const cur: Depot = {};
   // a depot that has never been written keeps its ammunition as the flows give it (ammunition arrives as a nation's factories open; frozen at the first spend it would stay what it was that day)

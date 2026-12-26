@@ -18,6 +18,7 @@ import { neighbours } from '@/sim/graph';
 import { SPARE_COUNTRIES, isUnfounded, setFounded } from '@/sim/sovereignty';
 import { capitalProvinceOf } from '@/sim/territory';
 import { flagKey, useMarks } from '@/store/marks';
+import { setLordOf } from '@/store/emblemStore';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -47,6 +48,7 @@ function dress(c: Founded): void {
   for (const p of c.pids) for (const q of neighbours(p)) { const n = W().provinces.get(q)?.nationId; if (n && !mine.has(q)) around.add(n); }
   W().dress(c.id, { name: c.name, color: newColour(c.id, [...around]), flag: useMarks.getState().flags[c.id] ? flagKey(c.id) : null });
 }
+setLordOf((n) => lordOf(n));
 const publish = () => setFounded(S().list.map((c) => c.id));
 publish();
 // an order taken back puts the list back as it was: the countries on it stand again under their names

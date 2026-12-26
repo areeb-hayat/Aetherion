@@ -7,6 +7,7 @@ import { turnsText } from '@/lib/turnText';
 import { MAP_LIGHT } from '@/config/mapLook';
 import { askedOf } from '@/store/asked';
 import { useSettingsStore } from '@/store/settingsStore';
+import { whyOf } from '@/store/whyMoved';
 import { isFull, isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
 import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
@@ -62,6 +63,7 @@ function Stock({ id }: { id: StockId }) {
   const abroad = r.bought + Math.max(0, r.dealt), top = Math.max(r.mined, abroad, home, forces, r.sold, 0.1), chances = chancesFor(id), sources = sourcesOf(id), supplies = suppliesOf(id);
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
+      <LastTurn id={id} />
       <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {turnsText(Math.min(99, r.turnsLeft))}</span> : net > 0.005 * Math.max(r.used, 1) && isFull(r) ? ', and the store is full: what we make on top is lost' : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
       <Key id={id} />
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${amountNumber(id, r.mined)}`} tone="good" />
@@ -81,6 +83,9 @@ function Stock({ id }: { id: StockId }) {
 }
 
 const MOOD = ['The strongest anger', 'Where it is worst'];
+/** What moved it last turn, where that was a lot. */
+function LastTurn({ id }: { id: string }) { const why = whyOf(id); return why ? <p data-testid="why-moved" className="mb-3 border-l-4 border-th-action pl-3 text-th-row"><span className="text-th-muted">Last turn: </span>{why.split(': ')[0]}{why.includes(': ') && <b className="ml-2 whitespace-nowrap font-semibold">{why.split(': ')[1]}</b>}</p> : null; }
+
 function Value({ id }: { id: ValueId }) {
   const me = playerActor() ?? '', now = valuesNow(), v = VALUES[id], h = useSimStore.getState().gameHours, places = placesOf(id);
   if (!now) return null;
@@ -88,11 +93,12 @@ function Value({ id }: { id: ValueId }) {
   return (
     <CardFrame title={v.label} icon={<Painted name={v.icon} size={32} />} onClose={close}>
       <p className="mb-3 text-th-title font-semibold">{text}</p>
+      <LastTurn id={id} />
       {id === 'money' && (() => { const lines = nextTurnMoney().lines, top = Math.max(1, ...lines.map((l) => Math.abs(l.amount))); return lines.map((l) => <BarRow key={l.label} icon={l.amount < 0 ? 'council' : 'money'} label={l.label} value={Math.abs(l.amount)} of={top} text={signedMoney(l.amount)} tone={l.amount < 0 ? 'war' : 'good'} />); })()}
       {id === 'unrest' && (() => { const parts = angerCauses(popFactsFor(me, h), now.unrest), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return <><h3 className="mb-1 text-th-row font-semibold">Why</h3>{parts.map((x) => <BarRow key={x.label} icon={x.points > 0 ? 'grumbling' : 'calm'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points > 0 ? 'war' : 'good'} />)}<Head>Who is angry</Head></>; })()}
       {(id === 'unrest' || id === 'people') && popsFor(me, h).map((p) => <BarRow key={p.cls} icon={id === 'people' ? 'people' : p.militancy >= 40 ? 'protest' : p.militancy >= 20 ? 'grumbling' : 'calm'} label={POP_LABEL[p.cls]} value={id === 'people' ? p.share * 100 : p.militancy} of={100} text={id === 'people' ? compact(p.share * now.people) : String(Math.round(p.militancy))} tone={id === 'people' ? 'info' : p.militancy >= 40 ? 'war' : 'muted'} />)}
       {id === 'support' && (() => { const parts = legitimacyParts(useRegimeStore.getState().factsFor(me, h)).filter((x) => Math.abs(x.points) >= 0.5), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return parts.map((x) => <BarRow key={x.label} icon={x.points < 0 ? 'grumbling' : 'support'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points < 0 ? 'war' : 'good'} />); })()}
-      {id === 'prestige' && (() => { const log = usePrestige.getState().log.slice(-6).reverse(); return log.length ? log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b className={e.delta < 0 ? 'text-th-war' : 'text-th-good'}>{e.delta < 0 ? '−' : '+'}{Math.abs(Math.round(e.delta * 10) / 10)}</b></p>) : <p className="text-th-row text-th-muted">Nothing has moved it yet.</p>; })()}
+      {id === 'prestige' && (() => { const log = usePrestige.getState().log.slice(0, 6); return log.length ? log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b className={e.delta < 0 ? 'text-th-war' : 'text-th-good'}>{e.delta < 0 ? '−' : '+'}{Math.abs(Math.round(e.delta * 10) / 10)}</b></p>) : <p className="text-th-row text-th-muted">Nothing has moved it yet.</p>; })()}
       {places.length > 0 && id !== 'prestige' && <><Head>{id === 'support' ? 'Where they are against us: unrest there' : id === 'unrest' ? MOOD[1] : id === 'soldiers' ? 'Where they stand' : id === 'money' ? 'Where most is produced, a turn' : 'Where most live'}</Head>{places.slice(0, 5).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={id === 'unrest' || id === 'support' ? String(Math.round(s.amount)) : id === 'money' ? money(s.amount) : compact(s.amount)} />)}</>}
       <Button className="mt-3 w-full" onClick={() => openTopic(v.topic)}>{BUTTON[id]}</Button>
     </CardFrame>

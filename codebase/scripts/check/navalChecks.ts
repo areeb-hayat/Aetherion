@@ -170,9 +170,9 @@ export function navalChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     ok(cut(line) === 0.4, `a line of ${all.length} stretches round ${nameOf(port)} holds back as much as its weakest (${pct(cut(line))})`);
     line.delete(all[0]);
     ok(cut(line) === 0, 'and one gap leaks everything');
-    for (const c of all) for (let i = 0; i < 3; i++) ship('IND', 'DESTROYER', c);
+    for (const c of all) for (let i = 0; i < 4; i++) ship('IND', 'DESTROYER', c); // (four, not three: on the real coast one of these stretches has a port of its own to close)
     republishBlockade();
-    ok(ring.length < all.length || blockadeCut(port) > 0.5, `with three destroyers on each, the port loses ${pct(blockadeCut(port))} though no ship is off it`);
+    ok(ring.length < all.length || blockadeCut(port) > 0.5, `with four destroyers on each, the port loses ${pct(blockadeCut(port))} though no ship is off it`);
     // Hormuz, at peace with everybody
     stage(false);
     const hormuz = STRAITS[0];
@@ -262,11 +262,13 @@ export function navalChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     ship('IND', 'DESTROYER', cell);
     const men = U().units.filter((u) => u.nation === 'IND' && u.type === 'INFANTRY').slice(0, 6).map((u) => u.id);
     men.forEach((id) => put(id, { location: from.p, zone: undefined, strength: 1, supply: 1 }));
-    ok(liftOf(U().units, 'IND') === SEA_WAR.convoy.pressed, 'without amphibious ships three brigades can be at sea');
-    const sent = men.map((id) => U().land(id, port));
-    ok(sent.filter((r) => r.ok).length === 3 && /carries 3 brigades at once/.test(sent[3].reason ?? '') && !WORDS.test(sent[3].reason ?? ''), `the fourth is refused: "${sent[3].reason}"`);
+    ok(liftOf(U().units, 'IND') === SEA_WAR.convoy.pressed, 'without amphibious ships three brigades can be at sea, on hired ships between friendly ports');
+    ok(/needs landing ships of our own/.test(U().land(men[0], port).reason ?? ''), 'and none lands on an enemy beach (docs/SPEC_REALISM.md 2.5)');
     ship('IND', 'AMPHIBIOUS', from.p);
-    ok(liftOf(U().units, 'IND') === SEA_WAR.convoy.pressed + SEA_WAR.convoy.perShip && U().land(men[3], port).ok, 'an amphibious ship carries two more');
+    const sent = men.map((id) => U().land(id, port)), carried = SEA_WAR.convoy.perShip;
+    ok(sent.filter((r) => r.ok).length === carried && /carry 2 brigades at once/.test(sent[carried].reason ?? '') && !WORDS.test(sent[carried].reason ?? ''), `the third is refused: "${sent[carried].reason}"`);
+    ship('IND', 'AMPHIBIOUS', from.p);
+    ok(liftOf(U().units, 'IND') === SEA_WAR.convoy.pressed + 2 * carried && U().land(men[2], port).ok && U().land(men[3], port).ok, 'an amphibious ship carries two more');
     // an enemy squadron on their way
     const mid = convoyAt(get(men[0])!, hours() + 24)!;
     ok(from.r!.path.includes(mid), 'a brigade at sea is somewhere along its way');

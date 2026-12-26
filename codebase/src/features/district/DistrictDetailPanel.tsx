@@ -34,6 +34,8 @@ import { reintegrationOdds } from '@/sim/independence';
 import { effectiveForeignPolicyNation, sovereigntyDescriptor } from '@/sim/sovereignty';
 import { devSlotList, DEV_SLOTS, type DevSlotId } from '@/config/infrastructure';
 import { POLITICS } from '@/config/autonomy';
+import { CityNames } from './CityNames';
+import { citiesIn } from '@/store/ownNames';
 import { tc } from '@/config/tokens';
 import type { InfraLevels, Province } from '@/types';
 import { WarSection } from '@/features/war/WarSection';
@@ -429,6 +431,7 @@ export function DistrictDetailPanel() {
               <GroundSection province={province} />
             </Section>
           )}
+          {owned && !province.isSea && citiesIn(province.id).length > 0 && <Section id="card.names" picture="p_land" title={citiesIn(province.id).length > 1 ? 'Its towns' : 'Its town'}><CityNames key={`names${province.id}`} pid={province.id} /></Section>}
           {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (
             <Section id="card.stability" picture="calm" title="Stability">
               <StabilitySection province={province} owned={owned} />

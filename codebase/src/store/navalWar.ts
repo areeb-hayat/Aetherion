@@ -20,7 +20,7 @@ import { recordStrike } from '@/store/strikeStore';
 import { NAVAL, NAVAL_AI, ASW, SAIL_KM_PER_DAY } from '@/config/naval';
 import { RADIUS_KM } from '@/config/air';
 import { ROLES } from '@/config/combat';
-import { berthOf, plotCourse, portCell, legHoursAtSea, isSea, seaRoute } from '@/sim/naval';
+import { berthOf, closedSea, plotCourse, portCell, legHoursAtSea, isSea, seaRoute } from '@/sim/naval';
 import { fightPower, domainOfType, domainWeight, isActive, unitName, effectiveness, type Unit } from '@/sim/units';
 import { seaFire } from '@/sim/specFire';
 import { airBonus } from '@/sim/hold';
@@ -45,7 +45,7 @@ import { COVER } from '@/config/combat';
 import { landmass } from '@/sim/graph';
 import { useUnitStore, mapEnemies, gunsQuiet, coBelligerents, controllerOf, landBorder, seaOpen, beachLift } from '@/store/unitStore';
 import { AT_SEA } from '@/config/seaways';
-import { courseFor, seaLaw } from '@/sim/seaways';
+import { courseFor, frozen, seaLaw } from '@/sim/seaways';
 import { crossingsDay, seaDay } from '@/store/ways';
 import { mapWars, score, seenBy, sideOf, frontierWith } from '@/store/landWar';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -400,6 +400,10 @@ export function navalCommander(side: string, foe: string) {
     if (!stations.includes(c.cell)) stations.push(c.cell);
     if (stations.length >= NAVAL_AI.maxStations) break;
   }
+  // and the best stretch of its coast that none of its ships guards: that is where a landing gets ashore
+  const watched = new Set(store.units.filter((u) => u.nation === foe && SURFACE.has(u.type) && u.strength >= NAVAL.damagedAt).map((u) => (isSea(u.location) ? u.location : portCell(u.location))));
+  const quiet = beachLift(store.units, side) > 0 ? coast.find((c) => controllerOf(c.pid) !== side && !watched.has(c.cell) && !frozen(c.cell, seaLaw(side).month) && !closedSea(c.pid))?.cell : undefined;
+  if (quiet !== undefined && !stations.includes(quiet)) stations.splice(Math.min(1, stations.length), 0, quiet);
   const ours = (cell: number) => mine.filter((u) => SURFACE.has(u.type) && (u.location === cell || (u.order?.kind === 'SAIL' && u.order.path[u.order.path.length - 1] === cell))).length;
 
   /* -- sea control -- */

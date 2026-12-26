@@ -16,6 +16,9 @@ const DESK: Record<PersonView['department'], DepartmentId> = {
   intel: 'intelligence', army: 'military', opposition: 'opposition', party: 'public',
 };
 
+/** A minister of defence is drawn in a suit like the one for abroad; the letter is still from their own ministry. */
+const OFFICE: Partial<Record<PersonView['department'], string>> = { defence: 'Ministry of Defence', party: 'The Party' };
+
 export function asPersonality(v: PersonView): Personality {
   const allowed = FACES[v.cultureId];
   const home = cultureOfNation(v.nation);
@@ -25,6 +28,7 @@ export function asPersonality(v: PersonView): Personality {
     nation: v.nation,
     role: v.role,
     department: DESK[v.department],
+    ...(OFFICE[v.department] ? { office: OFFICE[v.department] } : {}),
     age: v.age,
     sex: v.sex,
     cultureId: !allowed || allowed.includes(home) ? home : allowed[0],

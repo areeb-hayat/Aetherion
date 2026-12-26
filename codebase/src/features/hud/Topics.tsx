@@ -59,6 +59,7 @@ import { usePaperStore } from '@/features/theatre/paperStore';
 import { accountMessage } from '@/features/theatre/gameMessages';
 import { useChronicleUi } from '@/features/chronicle/ChronicleScreen';
 import { Cell, feelingTone } from '@/features/drawers/parts';
+import { OurFlag } from '@/features/flags/OurFlag';
 import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSection, PeopleSection, AutonomySection } from '@/features/drawers/nation';
 import { Weapons } from '@/features/drawers/Weapons';
 import { DoctrinePicker } from '@/features/units/Training';
@@ -215,7 +216,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
     case 'nation.goal': return <><p className="text-th-row font-semibold">What we set out to do</p><OurAims /><Winning /><Section id="goal.glory" title="Our glory" summary={`${gloryOf(me).total} of 100`}><OurGlory /></Section></>;
-    case 'nation.government': return <><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><HomeFront me={me} /></>;
+    case 'nation.government': return <><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><Section id="gov.flag" title="Our flag" picture="prestige"><OurFlag key={me} target={me} /></Section><HomeFront me={me} /></>;
     case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
     case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;
     case 'people.security': return <SecurityTab nation={me} />;

@@ -109,10 +109,11 @@ export const TEMPLATES: Tpl[] = [
       { id: 'go', label: 'Authorise it', says: 'Hurts them and costs money. If it is traced, relations sour badly.', fx: (n, c) => ({ treasury: pct(n, 0.0004), opinion: [[c.other!, -8]], rep: -1 }) },
       { id: 'decline', label: 'Decline', says: 'No risk, no gain.', fx: () => ({}) }] },
   { id: 'refugees', slot: 'interior', title: () => 'Refugees at the border', body: (n) => `${Math.round(refugeesOf(n).hosted / 1000)}k people sheltering here are asking for more room.`,
-    when: (n) => (refugeesOf(n).hosted > 100_000 ? {} : null), default: 'open', ai: (t) => (t > 0.55 ? 'close' : 'open'),
+    when: (n) => (refugeesOf(n).hosted > 100_000 ? {} : null), default: 'wait', ai: (t) => (t > 0.55 ? 'close' : 'open'),
     options: [
       { id: 'open', label: 'Keep the border open', says: 'The world sees us as humane. Camps strain the budget and local patience.', fx: (n) => ({ treasury: pct(n, 0.0003), unrest: 1, rep: 3 }) },
-      { id: 'close', label: 'Close the border', says: 'Saves money and calms the locals; the world calls it cruel.', fx: () => ({ rep: -4 }) }] },
+      { id: 'close', label: 'Close the border', says: 'Saves money and calms the locals; the world calls it cruel.', fx: () => ({ rep: -4 }) },
+      { id: 'wait', label: 'Leave it as it is', says: 'It costs nothing. The camps fill up, and people on both sides grow angry.', fx: () => ({ unrest: 1.5 }) }] },
   { id: 'hunger', slot: 'finance', title: () => 'Bread is short', body: (n) => `Food imports are down ${Math.round(liveFoodShock(n) * 100)}%. The finance minister wants a plan.`,
     when: (n) => (liveFoodShock(n) > 0.04 && hungerNear(n) ? {} : null), default: 'ration', ai: (t) => (t > 0.5 ? 'ration' : 'subsidy'),
     options: [
@@ -167,7 +168,7 @@ export const TEMPLATES: Tpl[] = [
       { id: 'disarm', label: 'Order them to disarm', says: 'Shows who rules; some refuse and the anger spreads.', fx: () => ({ crack: true, unrest: 2 }) },
       { id: 'ignore', label: 'Look away', says: 'No cost now.', fx: () => ({}) }] },
   { id: 'ally-asks', slot: 'foreign', title: () => 'An ally asks for troops', body: (_n, c) => `${nm(c.other!)} asks us to show the flag beside them.`,
-    when: (n) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && d.opinionOf(n, o) > 20).sort((a, b) => d.opinionOf(n, b) - d.opinionOf(n, a) || (a < b ? -1 : 1))[0]; return x ? { other: x } : null; }, default: 'advisers', ai: (t) => (t > 0.5 ? 'refuse' : 'advisers'),
+    when: (n) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && d.opinionOf(n, o) > 20).sort((a, b) => d.opinionOf(n, b) - d.opinionOf(n, a) || (a < b ? -1 : 1))[0]; return x ? { other: x } : null; }, default: 'refuse', ai: (t) => (t > 0.5 ? 'refuse' : 'advisers'),
     options: [
       { id: 'send', label: 'Send a brigade', says: 'Spend 0.1% of output; they remember it for years.', fx: (n, c) => ({ treasury: pct(n, 0.001), opinion: [[c.other!, 10]], rep: 1 }) },
       { id: 'advisers', label: 'Send advisers', says: 'Cheap and quiet; a little goodwill.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 4]] }) },
@@ -198,13 +199,13 @@ export const TEMPLATES: Tpl[] = [
       { id: 'tax', label: 'Take a cut', says: 'Officials get paid and look away: the treasury gains 0.05% of output, reputation down.', fx: (n) => ({ treasury: -pct(n, 0.0005), rep: -2 }) },
       { id: 'ignore', label: 'Look away', says: 'No cost; the guns reach the militias.', fx: () => ({ unrest: 1 }) }] },
   { id: 'mutiny-pay', slot: 'defence', title: () => 'The barracks want their pay', body: (n) => `Soldiers in ${nm(n)} have gone unpaid for many turns and are talking.`,
-    when: (n) => (coupView(n).pressure > 0.1 ? {} : null), default: 'pay', ai: (t) => (t > 0.5 ? 'courts' : 'pay'),
+    when: (n) => (coupView(n).pressure > 0.1 ? {} : null), default: 'promise', ai: (t) => (t > 0.5 ? 'courts' : 'pay'),
     options: [
       { id: 'pay', label: 'Pay the arrears', says: 'Spend 0.1% of output; the officers stand down.', fx: (n) => ({ treasury: pct(n, 0.001) }) },
       { id: 'promise', label: 'Promise it in a few turns', says: 'Free for now; the promise will be remembered.', fx: () => ({ unrest: 1 }) },
       { id: 'courts', label: 'Court-martial the ringleaders', says: 'Quick and frightening; the army resents it.', fx: () => ({ unrest: 2, rep: -2, sack: 'general1' }) }] },
   { id: 'export-boom', slot: 'finance', title: () => 'Our exports are in demand', body: (n) => `Buyers abroad are bidding up what ${nm(n)} sells. Finance wants to back an export drive before the window closes.`,
-    when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && /^Export/.test(b.label)) ? {} : null), default: 'modest', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'boom') < 0.6 && !boostsOf(n, h).some((b) => b.running && /^Export/.test(b.label)) ? {} : null), default: 'sit', ai: (t) => (t > 0.5 ? 'modest' : 'drive'),
     options: [
       { id: 'drive', label: 'Back an export drive', says: 'Spend 0.5% of a year\'s output on ports, credit and trade missions: growth runs 2.5 points a year higher for two years. The economy runs hot; a bubble may follow.', fx: (n) => ({ treasury: pct(n, 0.005), boost: ['Export boom', 0.025, 2] }) },
       { id: 'modest', label: 'A modest push', says: 'Spend 0.1%: growth 0.8 points a year higher for two years. Safe.', fx: (n) => ({ treasury: pct(n, 0.001), boost: ['Export push', 0.008, 2] }) },
@@ -215,16 +216,17 @@ export const TEMPLATES: Tpl[] = [
       { id: 'cool', label: 'Cool the market', says: 'Raise reserves and tighten credit: growth 1 point a year lower for a year, but the crash is averted.', fx: () => ({ boost: ['Credit tightening', -0.01, 1], rep: 1 }) },
       { id: 'ride', label: 'Ride it', says: 'Growth 1.5 points a year higher for a year. Then it bursts, and the state will have to pick up the pieces.', fx: () => ({ boost: ['Bubble', 0.015, 1], rep: 0 }) }] },
   { id: 'crash', slot: 'finance', title: () => 'The bubble has burst', body: (n) => `Asset prices have collapsed in ${nm(n)}. Banks are failing and firms are laying off. Finance asks what the state will do.`,
-    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Bubble' && h - b.from > 24 * 330 && !boostsOf(n, h).some((x) => x.label === 'Crash' && x.from > b.from)) ? {} : null), default: 'bailout', ai: (t) => (t > 0.55 ? 'austerity' : 'bailout'),
+    when: (n, h) => (boostsOf(n, h).some((b) => b.label === 'Bubble' && h - b.from > 24 * 330 && !boostsOf(n, h).some((x) => x.label === 'Crash' && x.from > b.from)) ? {} : null), default: 'austerity', ai: (t) => (t > 0.55 ? 'austerity' : 'bailout'),
     options: [
       { id: 'bailout', label: 'Bail out the banks', says: 'Spend 1.5% of a year\'s output: growth 2 points a year lower for a year, then it recovers. Voters resent the banks being saved.', fx: (n) => ({ treasury: pct(n, 0.015), boost: ['Crash', -0.02, 1], unrest: 1.5, rep: -1 }) },
       { id: 'austerity', label: 'Let them fail, cut spending', says: 'No bailout cost: growth 4 points a year lower for two years and a lot of anger in the street.', fx: () => ({ boost: ['Crash', -0.04, 2], unrest: 4 }) },
       { id: 'imf', label: 'Call in the IMF', says: 'Credit lines and conditions: growth 2.5 points lower for a year; our standing abroad suffers.', fx: () => ({ boost: ['Crash', -0.025, 1], rep: -3, unrest: 2 }) }] },
   { id: 'protest', slot: 'interior', title: () => 'Crowds in the capital', body: (n) => `Tens of thousands march in ${nm(n)} over prices and jobs. The interior minister wants orders.`,
-    when: (n, h) => (unit(n, Math.floor(h / 336), 'prot') < 0.45 ? {} : null), default: 'listen', ai: (t) => (t > 0.5 ? 'crush' : 'listen'),
+    when: (n, h) => (unit(n, Math.floor(h / 336), 'prot') < 0.45 ? {} : null), default: 'wait', ai: (t) => (t > 0.5 ? 'crush' : 'listen'),
     options: [
       { id: 'listen', label: 'Meet them halfway', says: 'Spend 0.1% of output on wages and price relief; the marches fade and goodwill returns.', fx: (n) => ({ treasury: pct(n, 0.001), unrest: -1.5, rep: 1 }) },
-      { id: 'crush', label: 'Clear the streets', says: 'Cheap and quick; the anger goes underground and the world is watching.', fx: () => ({ unrest: 2.5, rep: -3, crack: true }) }] },
+      { id: 'crush', label: 'Clear the streets', says: 'Cheap and quick; the anger goes underground and the world is watching.', fx: () => ({ unrest: 2.5, rep: -3, crack: true }) },
+      { id: 'wait', label: 'Let them march', says: 'It costs nothing. They go home in the end, angrier than they came.', fx: () => ({ unrest: 1.5, support: -1 }) }] },
   // these three have an address: store/placeEvents raises them when they happen, never the fortnight's draw
   { id: 'disaster', slot: 'interior', title: () => 'A flood', body: () => '', when: () => null, default: 'leave', ai: () => 'relief',
     options: [
@@ -244,7 +246,7 @@ export const TEMPLATES: Tpl[] = [
       { id: 'accept', label: 'Welcome them', says: 'A plant and jobs: growth 0.6 points a year higher for three years. They keep a lot of the profit and the donor nation grows closer.', fx: (_n, c) => ({ boost: ['Foreign plant', 0.006, 3], opinion: [[c.other!, 5]] }) },
       { id: 'refuse', label: 'Refuse the terms', says: 'Keep control of the land and our economy; the investor goes elsewhere.', fx: (_n, c) => ({ opinion: [[c.other!, -2]] }) }] },
   { id: 'summit', slot: 'foreign', title: () => 'Invited to a summit', body: (_n, c) => `${nm(c.other!)} is hosting a summit of neighbours and invites us to the table.`,
-    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && d.opinionOf(n, o) > -20).sort()[Math.floor(unit(n, Math.floor(h / 336), 'sum') * 8)]; return x ? { other: x } : null; }, default: 'attend', ai: () => 'attend',
+    when: (n, h) => { const d = useDiplomacyStore.getState(); const x = ACTING_POWERS.filter((o) => o !== n && d.opinionOf(n, o) > -20).sort()[Math.floor(unit(n, Math.floor(h / 336), 'sum') * 8)]; return x ? { other: x } : null; }, default: 'decline', ai: () => 'attend',
     options: [
       { id: 'attend', label: 'Attend', says: 'Costs a little; the host and its friends warm to us.', fx: (n, c) => ({ treasury: pct(n, 0.0002), opinion: [[c.other!, 6]], rep: 1 }) },
       { id: 'decline', label: 'Stay home', says: 'Saves the trip. The host takes note.', fx: (_n, c) => ({ opinion: [[c.other!, -3]] }) }] },
@@ -281,7 +283,7 @@ export function applyFx(n: string, fx: Fx, h: number, title = '', label = title)
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push(fx.unrest > 0 ? 'Unrest rose' : 'Unrest fell'); }
   if (fx.support && n === me) { deed(fx.support, title || label); parts.push(`Support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`); }
   if (fx.fame && n === me) { if (fx.fame > 0) gainPrestige(fx.fame, title || label); else losePrestige(-fx.fame, title || label); parts.push(`Prestige ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`); }
-  if (fx.stock) { spendBag(n, { [fx.stock[0]]: -fx.stock[1] }); parts.push(`${fx.stock[1] > 0 ? 'More' : 'Less'} ${STOCKS[fx.stock[0]].label.toLowerCase()} in store`); }
+  if (fx.stock) { spendBag(n, { [fx.stock[0]]: -fx.stock[1] }, 'A decision at home'); parts.push(`${fx.stock[1] > 0 ? 'More' : 'Less'} ${STOCKS[fx.stock[0]].label.toLowerCase()} in store`); }
   if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   // (a quarrel inside a war or a peace table is the war's business, not a minister's decision)
   for (const [x, dl] of (fx.opinion ?? []).filter(([x]) => !useDiplomacyStore.getState().wars[pairKey(n, x)] && !useDiplomacyStore.getState().peace[pairKey(n, x)])) { useDiplomacyStore.getState().applyDelta(x, n, dl); parts.push(`${nm(x)} ${dl > 0 ? 'warmer' : 'colder'}`); }

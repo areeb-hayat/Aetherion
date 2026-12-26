@@ -78,7 +78,7 @@ export const STORIES: Record<StoryId, Story> = {
         o('own', 'Leave it to the town', 'It has a fire brigade.', 'anger', { unrest: 3, support: -2 })] },
       camps: { title: 'A town in tents', body: 'The schools are full of beds. People ask when they can go home.', from: 'interior', quiet: 'tents', options: [
         o('homes', 'Build them new homes', 'On higher ground, before winter.', 'blame', { pay: 0.0012, support: 2 }),
-        o('tents', 'More tents', 'It will do until spring.', 'anger', { pay: 0.0002, unrest: 1 })] },
+        o('tents', 'Leave them in the tents', 'It costs nothing, and winter is coming.', 'anger', { unrest: 1.5 })] },
       mud: { title: 'Mud to the knees', body: 'The water stopped a hand below the top. The cellars are full, the houses stand.', from: 'interior', quiet: 'thanks', options: [
         o('thanks', 'Thank the helpers', 'A medal costs little.', 'blame', { support: 0.5 }),
         o('clean', 'Pay for the cleaning', 'Fast, and nobody has to beg.', 'blame', { pay: 0.0003, support: 1 })] },
@@ -115,9 +115,10 @@ export const STORIES: Record<StoryId, Story> = {
       clash: { title: 'Stones at the depot', body: 'One man is dead. Each side says the other threw first.', from: 'interior', quiet: 'order', options: [
         o('mourn', 'Go to the funeral', 'The owners will not like it.', 'deal', { support: 2, unrest: -1 }),
         o('order', 'Restore order', 'Arrest whoever is nearest.', 'winter', { unrest: 2, fame: -2 })] },
-      deal: { title: 'A paper with two signatures missing', body: 'More pay now, or a share of the profits later. The unions would take either.', from: 'finance', quiet: 'pay', options: [
+      deal: { title: 'A paper with two signatures missing', body: 'More pay now, or a share of the profits later. The unions would take either.', from: 'finance', quiet: 'wait', options: [
         o('share', 'A share of the profits', 'New here, and it may last.', 'end:good', { growth: [0.002, 3] }),
-        o('pay', 'More pay now', 'Everybody understands it.', 'end:mixed', { pay: 0.0008, unrest: -2 })] },
+        o('pay', 'More pay now', 'Everybody understands it.', 'end:mixed', { pay: 0.0008, unrest: -2 }),
+        o('wait', 'Sign nothing', 'It costs nothing. They go back to work, and they remember.', 'end:bad', { unrest: 1 })] },
       winter: { title: 'Fires in oil drums', body: 'They stand at the gates day and night. Other towns send them soup.', from: 'interior', quiet: 'break', options: [
         o('yield', 'Give them what they asked', 'It would have been cheaper in the first week.', 'end:mixed', { pay: 0.0012, support: -1 }),
         o('break', 'Break the strike', 'They go back to work, and they do not look up.', 'end:bad', { unrest: 1 })] },
@@ -141,9 +142,10 @@ export const STORIES: Record<StoryId, Story> = {
       late: { title: 'A doctor has talked', body: 'It has been five weeks, and it is in six cities. She says she was told to be silent.', from: 'foreign', quiet: 'deny', options: [
         o('sorry', 'Admit it', 'It hurts today.', 'wave', { support: -2, fame: 1 }),
         o('deny', 'Call it a rumour', 'The wards are full of rumours.', 'wards', { unrest: 2, support: -2, fame: -2 })] },
-      wave: { title: 'The hospitals are filling', body: 'Beds in {capital} will run out within the month.', from: 'interior', quiet: 'halls', options: [
+      wave: { title: 'The hospitals are filling', body: 'Beds in {capital} will run out within the month.', from: 'interior', quiet: 'course', options: [
         o('home', 'Everybody stays at home', 'The streets are empty, and so are the tills.', 'vaccine', { growth: [-0.006, 1], unrest: 1 }),
-        o('halls', 'Beds in every sports hall', 'Dear, and life goes on.', ['vaccine', 0.6, 'wards'], { pay: 0.0012 })] },
+        o('halls', 'Beds in every sports hall', 'Dear, and life goes on.', ['vaccine', 0.6, 'wards'], { pay: 0.0012 }),
+        o('course', 'Let it run its course', 'It costs nothing. People die who need not have.', 'wards', { support: -2, unrest: 1 })] },
       wards: { title: 'Beds in the corridors', body: 'Nurses sleep in their cars. They ask us for one honest sentence.', from: 'interior', quiet: 'later', options: [
         o('pay', 'Pay them double', 'And say why.', 'vaccine', { pay: 0.0008, support: 1.5 }),
         o('later', 'Thank them on television', 'They turn it off.', 'end:bad', { support: -2 })] },
@@ -170,13 +172,13 @@ export const STORIES: Record<StoryId, Story> = {
         o('shut', 'Shut the bridge', 'It is somebody else\'s war.', 'fence', { fame: -2, support: 1 })] },
       fence: { title: 'Snow on the bridge', body: 'Eleven people froze last night. The cameras are there, and so are the smugglers.', from: 'foreign', quiet: 'wire', options: [
         o('buses', 'Send buses', 'Late, but in time for most.', 'camp', { pay: 0.0004, support: -0.5 }),
-        o('wire', 'More wire', 'They find another way.', 'smugglers', { pay: 0.0002, fame: -2 })] },
+        o('wire', 'Leave the wire up', 'They find another way.', 'smugglers', { fame: -2 })] },
       camp: { title: 'A second town grows', body: 'It has streets, a school and a barber. {place} is not sure what to think of it.', from: 'interior', quiet: 'camp', options: [
         o('work', 'Let them work', 'They pay for themselves, and somebody shouts about wages.', ['neighbours', 0.7, 'fire'], { growth: [0.002, 2], unrest: 1 }),
-        o('camp', 'Keep them in the camp', 'Quiet, for as long as it lasts.', 'fire', { pay: 0.0003 }),
+        o('camp', 'Keep them in the camp', 'Quiet, for as long as it lasts.', 'fire'),
         o('spread', 'Spread them over the country', 'A few in every town.', 'neighbours', { pay: 0.0006, unrest: 0.5 })] },
       smugglers: { title: 'A lorry by the road', body: 'Thirty people inside, and nobody opened it in time.', from: 'intel', quiet: 'hunt', options: [
-        o('hunt', 'Hunt the smugglers', 'We catch some. The way stays open.', 'home', { pay: 0.0002 }),
+        o('hunt', 'Leave it to the police', 'They catch some. The way stays open.', 'home'),
         o('legal', 'Open a lawful way', 'Fewer lorries, more papers.', 'neighbours', { support: -1, fame: 2 })] },
       fire: { title: 'The camp burned', body: 'Somebody lit it. Half the town came to help, the other half to watch.', from: 'interior', quiet: 'quiet', options: [
         o('justice', 'Find who did it', 'Whoever it was.', 'neighbours', { support: 1, unrest: 1 }),
@@ -234,9 +236,10 @@ export const STORIES: Record<StoryId, Story> = {
         o('invite', 'Invite them to dinner here', 'And let them talk.', 'wants', { support: 0.5 }),
         o('arrest', 'Arrest them tonight', 'If we are right, it is over. If not, it begins.', ['trial', 0.55, 'tanks'], { unrest: 1 }),
         o('listen', 'Put an ear in the wall', 'We will know more, and later.', 'plan')] },
-      wants: { title: 'What the army wants', body: 'New boots, back pay, and somebody who listens. One of them wants more than that.', from: 'defence', quiet: 'part', options: [
+      wants: { title: 'What the army wants', body: 'New boots, back pay, and somebody who listens. One of them wants more than that.', from: 'defence', quiet: 'none', options: [
         o('pay', 'Pay what is owed', 'Eight of nine are content.', 'ninth', { pay: 0.0008 }),
-        o('part', 'Pay some of it', 'Six of nine are content.', 'plan', { pay: 0.0003 })] },
+        o('part', 'Pay some of it', 'Six of nine are content.', 'plan', { pay: 0.0003 }),
+        o('none', 'Pay nothing', 'None of the nine is content.', 'plan', { unrest: 1 })] },
       plan: { title: 'A map with the radio station on it', body: 'It has a date as well. It is soon.', from: 'intel', quiet: 'move', options: [
         o('move', 'Move first', 'Loyal troops, before dawn.', ['trial', 0.7, 'tanks']),
         o('press', 'Print the map', 'A plan everybody knows is no plan.', 'ninth', { support: 1, fame: -1 })] },
@@ -329,10 +332,10 @@ export const STORIES: Record<StoryId, Story> = {
   hacking: {
     label: 'The silent attack', icon: 'hacking', first: 'screens',
     steps: {
-      screens: { title: 'Every screen shows the same sentence', body: 'The banks are down, and the airport. The sentence is not polite.', from: 'intel', quiet: 'mend', options: [
+      screens: { title: 'Every screen shows the same sentence', body: 'The banks are down, and the airport. The sentence is not polite.', from: 'intel', quiet: 'unplug', options: [
         o('mend', 'First get things running', 'Whoever it was can wait.', 'trail', { pay: 0.0005 }),
         o('ransom', 'Pay what they ask', 'It is quick. They will know we pay.', ['trail', 0.5, 'again'], { pay: 0.0004 }),
-        o('unplug', 'Unplug everything', 'A country without screens for a week.', 'trail', { growth: [-0.002, 1], unrest: 1 })] },
+        o('unplug', 'Wait until it passes', 'A country without screens for a week.', 'trail', { growth: [-0.002, 1], unrest: 1 })] },
       again: { title: 'They want more', body: 'Of course they do.', from: 'intel', quiet: 'no', options: [
         o('no', 'Not a penny', 'A dark week follows.', 'trail', { growth: [-0.003, 1], support: 1 }),
         o('trap', 'Pay with marked money', 'And watch where it goes.', 'proof', { pay: 0.0003 })] },

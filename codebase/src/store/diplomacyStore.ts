@@ -2193,7 +2193,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (!a) return 0;
         // ...or as soon as it is won over (store/assimilation), and its way adds to it or calms it meanwhile
         const v = occupationUnrest(a, a.since + (gameHours - a.since) / settleShare(a.from, a.to)), l = newLandAt(provinceId);
-        return l ? Math.max(0, Math.min(v, TERRITORY.resentmentUnrest * (1 - l.heart)) + l.mood) : v;
+        return l && v > 0 ? Math.max(0, Math.min(v, TERRITORY.resentmentUnrest * (1 - l.heart)) + l.mood) : v;
       },
 
       applyAnnexations: () => {

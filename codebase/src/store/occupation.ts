@@ -107,7 +107,7 @@ export function requisition(pid: number, by = me()!): Haul {
   if (!h.ok) return h;
   const owner = W().provinces.get(pid)!.nationId, minus: Bag = {};
   for (const [k, v] of Object.entries(h.bag)) minus[k as 'OIL'] = -v!;
-  spendBag(owner, h.bag); spendBag(by, minus);
+  spendBag(owner, h.bag, 'Taken by an army on our land'); spendBag(by, minus, 'Taken from land we occupy');
   if (by === me()) spendTreasury(-h.money, 'seized'); else aiReceive(by, h.money);
   useOccupation.setState((s) => ({ land: { ...s.land, [pid]: { ...s.land[pid], anger: Math.min(100, s.land[pid].anger + V.anger), seized: now() } } }));
   addInfamy(by, V.infamy); pushUnrest(by, V.unrest);

@@ -11,6 +11,8 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Flag } from '@/ui/Flag';
+import { FlagSvg } from '@/features/flags/FlagSvg';
+import { useUnitFlag } from '@/features/flags/flagStore';
 import made from '../signs.json';
 import sheet from '../signs.png';
 import { pieceOf, useShown, type Post } from '../shown';
@@ -29,10 +31,11 @@ export function Silhouette({ id, w }: { id: string; w: number }) { const i = at.
 
 /** What a marker shows: the silhouette, then the flag, the strength and how many. */
 export function MarkerFace({ ids, nation, strength, picked, w }: { ids: readonly string[]; nation: string; strength: number; picked: boolean; w: number }) {
-  const flag = useWorldStore.getState().nations.get(nation)?.flag ?? null, n = ids.length, v = Math.max(0.04, Math.min(1, strength));
+  const flag = useWorldStore.getState().nations.get(nation)?.flag ?? null, own = useUnitFlag(ids, nation), n = ids.length, v = Math.max(0.04, Math.min(1, strength));
   return (
     <>
       <Silhouette id={signFor(ids)} w={w} />
+      {own && <span data-testid="own-flag" className="absolute left-0 bottom-[14px] block h-[34px]" style={{ borderLeft: `2px solid ${WAR.ink}` }}><FlagSvg design={own} className="h-[13px]" /></span>}
       <span className="absolute inset-x-0 bottom-0 flex items-center" style={{ height: 14, ...block(picked) }}>
         <Flag iso2={flag} className="h-[10px] shrink-0" />
         <span className="relative mx-1 h-[4px] flex-1" style={{ background: WAR.ink }}><span className="absolute inset-y-0 left-0" style={{ width: `${v * 100}%`, background: hue(v) }} /></span>
@@ -49,12 +52,13 @@ export function Forces() {
   return <MapSheet style={{ zIndex: z.mapTheatres, fontFamily: font.sans }} data-testid="forces">{posts.map((p) => <Health key={p.key} p={p} picked={p.ids.some((id) => id === selected || group.includes(id))} />)}</MapSheet>;
 }
 function Health({ p, picked }: { p: Post; picked: boolean }) {
-  const v = Math.max(0.04, Math.min(1, p.strength)), n = p.ids.length, w = 38, own = p.side === 'own', nation = useWorldStore.getState().nations.get(p.nation)?.name ?? p.nation, says = `${own ? 'Ours' : nation}: ${p.label}, ${Math.round(v * 100)}% strength`;
+  const flag = useUnitFlag(p.ids, p.nation), v = Math.max(0.04, Math.min(1, p.strength)), n = p.ids.length, w = 38, own = p.side === 'own', nation = useWorldStore.getState().nations.get(p.nation)?.name ?? p.nation, says = `${own ? 'Ours' : nation}: ${p.label}, ${Math.round(v * 100)}% strength`;
   return (
     <Pinned at={p.at} style={{ width: 0, height: 0 }}>
       <button data-mapmark="" data-plain="" data-side={p.side} title={says} aria-label={says} className="map-mark pointer-events-auto absolute block p-0" style={{ left: -Math.max(w, p.up) / 2 - 4, top: -p.up - 10, width: Math.max(w, p.up) + 8, height: p.up + 22 }}
         onClick={(e) => { if (own) clickUnit([...p.ids], e.ctrlKey || e.metaKey || e.shiftKey); else { useZoneSelect.setState({ pid: p.pid, zone: p.zone ?? null }); useUIStore.getState().select(p.pid); } }} onDoubleClick={() => own && selectAllOfType(p.ids[0])}>
         <span className="absolute left-1/2 top-0 block -translate-x-1/2" style={{ width: w, height: 8, background: WAR.ink, border: `1.5px solid ${WAR.ink}`, boxShadow: picked ? `0 0 0 2px ${ON_MAP.picked}` : `0 0 0 1px ${WAR.light}` }}><span className="absolute inset-y-0 left-0" style={{ width: `${v * 100}%`, background: hue(v) }} /></span>
+        {flag && <span data-testid="own-flag" className="absolute left-1/2 top-[-21px] block h-[18px]" style={{ borderLeft: `2px solid ${WAR.ink}` }}><FlagSvg design={flag} className="h-[15px]" /></span>}
         {n > 1 && <span className="absolute top-[-3px] leading-none" style={{ left: `calc(50% + ${w / 2 + 4}px)`, color: WAR.light, fontSize: 12, fontWeight: 700, WebkitTextStroke: `3px ${WAR.ink}`, paintOrder: 'stroke' }}>{n}</span>}
       </button>
     </Pinned>

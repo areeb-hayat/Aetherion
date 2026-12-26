@@ -588,7 +588,7 @@ export const useEconomyStore = create<EconomyState>()(
         const bag = stockToBuild(SLOT_CODE[slotId], tier + 1);
         const lack = bagShort(pid, bag);
         if (lack) return { ok: false, reason: lack, cost };
-        spendBag(pid, bag);
+        spendBag(pid, bag, 'Building');
 
         const now = useSimStore.getState().gameHours;
         const days = buildTimeDays(p, slotId, tier);

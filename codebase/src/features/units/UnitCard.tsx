@@ -9,7 +9,6 @@ import { UnitVerbs, unitDoing } from './UnitVerbs';
 import { StrikeLine } from './Stationed';
 import { useUnitStore, usableBases, movesFor } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { useUIStore } from '@/store/uiStore';
 import { useDesk } from '@/store/desk';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -20,9 +19,9 @@ import { RAISED_AT } from '@/config/installations';
 import { UnitTraining } from './Training';
 import { UnitWarControls } from '@/features/war/UnitWarControls';
 import { CommanderBadge } from '@/features/theatre/CommanderBadge';
-import { useFlagStore, isInsignia
-, useInsignia
- } from '@/features/flags/flagStore';
+import { drawFlag, giveUnitFlag, useFlagStore, useUnitFlag } from '@/features/flags/flagStore';
+import { FlagSvg } from '@/features/flags/FlagSvg';
+import { Flag } from '@/ui/Flag';
 import { askPlace, span, tell } from './orderMove';
 import { ArmsMix } from './ArmsMix';
 import { AskBases } from '@/features/war/Allies';
@@ -86,8 +85,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const [msg, setMsg] = useState('');
   const stack = useUnitMarkerStore((s) => s.stack);
   const gameHours = useSimStore((s) => s.gameHours);
-  const insignia = useInsignia(u.id);
-  const badges = useFlagStore((s) => s.designs).filter(isInsignia);
+  const own = useUnitFlag([u.id], u.nation);
   const store = useUnitStore.getState();
   const domain = domainOfType(u.type);
   const name = unitName(u);
@@ -103,7 +101,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const age = isActive(u) && u.born !== undefined ? ageView(u) : null;
   const act = (r: { ok: boolean; reason?: string }, said: string) => setMsg(r.ok ? said : r.reason ?? 'Not possible');
   return (
-    <CardFrame title={name} onClose={() => useDesk.setState({ full: false })}>
+    <CardFrame title={name} icon={<><Flag iso2={useWorldStore.getState().nations.get(u.nation)?.flag ?? null} className="h-4 shrink-0" />{own && <FlagSvg design={own} className="h-5 shrink-0" />}</>} onClose={() => useDesk.setState({ full: false })}>
       {stack.length > 1 && (() => {
         const i = Math.max(0, stack.indexOf(u.id)), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
         return (
@@ -159,19 +157,33 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         )}
         {ours && isActive(u) && <Section id="unit.training" picture="p_school" title="Skills and exercises"><UnitTraining key={u.id} unit={u} /></Section>}
         {ours && (
-          <Section id="unit.command" picture="prestige" title="Name, commander, insignia">
+          <Section id="unit.command" picture="prestige" title="Name, commander, flag">
             <Named key={u.id} u={u} />
             <CommanderBadge unitId={u.id} />
-            <select aria-label="Insignia" value={insignia?.name ?? ''} className="mt-1 min-h-9 w-full border border-th-hair bg-th-panel px-1 text-th-row"
-              onChange={(e) => { if (e.target.value === '__make') useUIStore.getState().setFrontOverlay({ flagMakerOpen: true }); else useFlagStore.getState().assign(u.id, e.target.value || null); }}>
-              <option value="">No insignia</option>
-              {badges.map((b) => <option key={b.name} value={b.name}>{b.name}</option>)}
-              <option value="__make">Design new…</option>
-            </select>
+            <OwnFlag u={u} />
           </Section>
         )}
       </div>
     </CardFrame>
+  );
+}
+
+/** A flag of its own, flown beside the country's on the map and on this card. */
+function OwnFlag({ u }: { u: Unit }) {
+  const own = useUnitFlag([u.id], u.nation), saved = useFlagStore((s) => s.designs), what = domainOfType(u.type) === 'naval' ? 'ship' : 'unit';
+  return (
+    <div className="mt-2 space-y-1" data-testid="unit-flag">
+      <div className="flex items-center gap-2">
+        {own && <FlagSvg design={own} className="h-10 shrink-0" />}
+        <Button className="flex-1" onClick={() => drawFlag({ start: own, square: !own, label: `Give it to this ${what}`, note: `A flag or badge for ${unitName(u)}.`, use: (d) => giveUnitFlag([u.id], d) })}>{own ? 'Change its flag' : `A flag for this ${what}`}</Button>
+        {own && <Button onClick={() => giveUnitFlag([u.id], null)}>Take it down</Button>}
+      </div>
+      {saved.length > 0 && (
+        <div className="flex flex-wrap gap-1" aria-label="Flags we drew before">
+          {saved.slice(-8).map((d) => <button key={d.name} title={d.name} aria-label={`Fly ${d.name}`} aria-pressed={own?.name === d.name} onClick={() => giveUnitFlag([u.id], d)} className={`grid h-10 w-12 place-items-center border ${own?.name === d.name ? 'border-th-ink bg-th-header' : 'border-th-hair hover:bg-th-header'}`}><FlagSvg design={d} className="h-7" /></button>)}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,6 +1,6 @@
 /** What can lie on the table (Table.tsx), one thing at a time: an order to confirm, a base, a unit, several units, a place, the week, or the notices that wait. Each is a row of sheets of the same height. */
 import { knownFor } from '@/features/district/Landmarks';
-import { useEffect, useState, type ReactNode } from 'react';
+import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
 import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/installations';
@@ -26,7 +26,7 @@ import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
 import { zonesOf } from '@/sim/zones';
 import { openTopic, showNation, showPlace } from '@/store/askOrder';
-import { baseState } from '@/store/baseHealth';
+import { baseState, basesTitle } from '@/store/baseHealth';
 import { useBasePanel } from '@/store/basePanel';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
 import { allSpent, strikersPicked } from '@/store/clickStrike';
@@ -162,7 +162,7 @@ export function BaseRow({ pid, kind }: { pid: number; kind: InstallationKind | n
   const s = kind ? baseState(pid, kind) : null, pick = (ids: string[]) => { const m = useUnitMarkerStore.getState(); if (ids.length > 1) m.setGroup(ids); else { m.setStack(here.map((u) => u.id)); m.selectUnit(ids[0]); } };
   return (
     <>
-      <Dealt><Head title={kind ? INSTALLATION_LABEL[kind] : 'Recruit'} src={kind ? shotOfBase(kind) : undefined} wide={!!kind} close={() => useBasePanel.setState({ pid: null })}>
+      <Dealt><Head title={basesTitle(pid, kind)} src={kind ? shotOfBase(kind) : undefined} wide={!!kind} close={() => useBasePanel.setState({ pid: null })}>
         <p className="font-semibold">{placeName(pid)}</p>{s && s.health >= 1 && <p className="dim">In good order. {ready.length ? `${ready.length} of ${here.length} can strike now.` : here.length ? `${here.length} stationed here.` : 'Nobody is stationed here.'}</p>}{kind && <BaseHealth pid={pid} kind={kind} />}
         <button data-noorder data-plain className="line-link" onClick={() => showPlace(pid)}>See the province</button>
       </Head></Dealt>
@@ -234,7 +234,7 @@ export function WeekSheet() {
   return (
     <Dealt><section data-testid="week-card" aria-label={`Turn ${sheet.turn}`} className="paper week">
       <header><h2>The week</h2><span>{sheet.date}</span><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={closeWeek}><Icon name="close" size={16} /></button></header>
-      <ul>{sheet.lines.map((l, i) => <li key={i}><button data-noorder data-plain data-testid="week-line" onClick={() => follow(l)}><Painted name={l.icon} size={24} /><span>{l.says}</span>{l.ask ? <b className="week-ask">{l.ask}</b> : l.value && <b className={TONE[l.tone]}>{l.value}</b>}</button></li>)}</ul>
+      <ul>{sheet.lines.map((l, i) => <li key={i}><button data-noorder data-plain data-testid="week-line" onClick={() => follow(l)}><Painted name={l.icon} size={24} /><span>{l.says}{l.why && <small data-testid="week-why">{l.why}</small>}</span>{l.ask ? <b className="week-ask">{l.ask}</b> : l.value && <b className={TONE[l.tone]}>{l.value}</b>}</button></li>)}</ul>
     </section></Dealt>
   );
 }
@@ -248,16 +248,16 @@ export const NOTICE_FACE: Record<NoticeKind, { icon: PaintedName; label: string 
 const read = (n: Notice) => { const e = n.items[0]; if (n.items.length === 1 && e.topic) { useNotificationStore.getState().dismiss(n.id); openTopic(e.topic); } else usePaperStore.getState().open(noticeMessage(n)); };
 
 /** A question, closed: who asks and what, nothing more. All of it is pressed; it opens over the whole screen, and the answers are there. */
-export function Note({ n, i = 0 }: { n: Notice; i?: number }) {
+export const Note = forwardRef<HTMLButtonElement, { n: Notice; i?: number }>(function Note({ n, i = 0 }, ref) {
   const night = useSettingsStore((s) => s.light === 'night'), who = speakerOfEvent(n), tone = toneOfEvent(n), dept = departmentOf(who.department);
   return (
-    <motion.button layout data-noorder data-plain data-testid="notice" data-kind={n.kind} aria-label={`Open: ${n.headline}`} onClick={() => read(n)} className="paper note"
+    <motion.button ref={ref} layout data-noorder data-plain data-testid="notice" data-kind={n.kind} aria-label={`Open: ${n.headline}`} onClick={() => read(n)} className="paper note"
       initial={{ y: 60, rotate: 5, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ y: 70, rotate: -4, opacity: 0, transition: { duration: 0.18 } }} transition={{ ...M.spring.soft, delay: i * 0.06 }}>
       <span className="snap" style={{ background: dept.sheetA[night ? 1 : 0] }}><CharacterRenderer person={who} expression={tone.expression} bust className="absolute -bottom-1 left-0 w-full" /></span>
       <span className="note-says"><b>{toastLine(saidBy(n.headline, who.role), 14)}</b><small>{who.name}<br />{who.role}</small></span>
     </motion.button>
   );
-}
+});
 /** The rest, in one pile: a line for each kind, worst first. */
 export function Pile({ list: all, most }: { list: readonly Notice[]; most: number }) {
   const [open, setOpen] = useState(false), shown = open ? all : all.slice(0, most);

@@ -32,6 +32,9 @@ import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 import { soften } from '@/sim/moods';
+import type { FlagDesign } from '@/config/flagParts';
+import { flagKey, useMarks } from '@/store/marks';
+import { useWorldStore } from '@/store/worldStore';
 
 const MONTH_H = 30 * 24;
 
@@ -41,6 +44,8 @@ export interface FlagProposal {
   kind: FlagTarget;
   target: string;
   flagId: string;
+  /** The drawing itself: what goes up the pole if it is approved. */
+  design?: FlagDesign;
   change: number;
   path: FlagPath;
   bypassed: boolean;
@@ -79,12 +84,27 @@ interface State {
   impulses: Impulse[];
   seq: number;
   quote: (kind: FlagTarget, target: string, change: number, opts?: { bypass?: boolean; force?: boolean }) => FlagQuote;
-  propose: (p: { kind: FlagTarget; target: string; flagId: string; change: number; bypass?: boolean; force?: boolean }) => { ok: boolean; reason?: string; path?: FlagPath | 'CONSENT'; days?: number; id?: number };
+  propose: (p: { kind: FlagTarget; target: string; flagId: string; design?: FlagDesign; change: number; bypass?: boolean; force?: boolean }) => { ok: boolean; reason?: string; path?: FlagPath | 'CONSENT'; days?: number; id?: number };
   tick: (gameHours: number) => void;
   publish: (gameHours: number) => void;
   reset: () => void;
 }
 
+/** Whose vassal a country is: store/release tells it (statecraft would close a ring of imports). */
+let lordOf: (nation: string) => string | null = () => null;
+export const setLordOf = (f: typeof lordOf): void => { lordOf = f; };
+/** The flags of the real countries, of those that fly another now. */
+const realFlag = new Map<string, string | null>();
+function hoist(): void {
+  const { flags } = useMarks.getState(), w = useWorldStore.getState();
+  for (const id of new Set([...realFlag.keys(), ...Object.keys(flags)])) {
+    const n = w.nations.get(id); if (!n) continue;
+    if (flags[id]) { if (!realFlag.has(id)) realFlag.set(id, n.flag?.startsWith('own:') ? null : n.flag ?? null); w.dress(id, { flag: flagKey(id) }); }
+    else { w.dress(id, { flag: realFlag.get(id) ?? null }); realFlag.delete(id); }
+  }
+}
+useMarks.subscribe((s, was) => { if (s.flags !== was.flags) hoist(); });
+export const flyFlag = (nation: string, design: FlagDesign): void => useMarks.setState((s) => ({ flags: { ...s.flags, [nation]: structuredClone(design) } }));
 export const pathFor = (change: number): FlagPath => (change < FLAGS.decreeBelow ? 'DECREE' : change < FLAGS.assemblyBelow ? 'ASSEMBLY' : 'REFERENDUM');
 
 export function nationalismOf(id: string): number {
@@ -112,7 +132,7 @@ export function flagUnrest(id: string, change: number, relief: number, mult = 1)
   return FLAGS.unrestMax * change * (0.35 + 0.65 * tradition(id)) * (0.5 + nationalismOf(id)) * (1 - relief) * mult;
 }
 
-const vassalWeight = (id: string) => AUTONOMY[DEPENDENCIES[id]?.tier ?? 'INTEGRAL']?.independenceEase ?? 0.5;
+const vassalWeight = (id: string) => (DEPENDENCIES[id] ? AUTONOMY[DEPENDENCIES[id].tier]?.independenceEase : undefined) ?? 0.5;
 
 export const useEmblemStore = create<State>()(
   persist(
@@ -130,29 +150,28 @@ export const useEmblemStore = create<State>()(
         if (!me) return { ok: false, reason: 'No nation is ours', days: 0, unrest: 0, why };
         if (kind === 'vassal') {
           const dep = DEPENDENCIES[target];
-          if (!dep || dep.sovereign !== me) return { ok: false, reason: 'Not a vassal of ours', days: 0, unrest: 0, why };
+          if (dep?.sovereign !== me && lordOf(target) !== me) return { ok: false, reason: 'Not a vassal of ours', days: 0, unrest: 0, why };
           const w = vassalWeight(target);
           const consents = c * w < FLAGS.vassalConsentBelow;
-          why.push(`${AUTONOMY[dep.tier].label}: ${Math.round(w * 100)}% weight on its own symbols; the change is ${Math.round(c * 100)}% of a flag`);
-          if (consents) return { ok: true, path: 'CONSENT', days: 0, unrest: 0, why: [...why, 'It consents.'] };
-          if (!opts.force) return { ok: false, reason: 'It will not consent to a change this large. Force it, and its streets answer.', path: 'CONSENT', days: 0, unrest: flagUnrest(target, c, 0, FLAGS.vassalForcedMult), why };
-          return { ok: true, path: 'CONSENT', days: 0, unrest: flagUnrest(target, c, 0, FLAGS.vassalForcedMult), why: [...why, 'Imposed over its objection: loyalty drops.'] };
+          why.push(consents ? 'It does not mind so small a change' : 'It does not want to give up its flag');
+          if (consents) return { ok: true, path: 'CONSENT', days: 0, unrest: 0, why };
+          if (!opts.force) return { ok: false, reason: 'It does not agree to a change this large', path: 'CONSENT', days: 0, unrest: flagUnrest(target, c, 0, FLAGS.vassalForcedMult), why };
+          return { ok: true, path: 'CONSENT', days: 0, unrest: flagUnrest(target, c, 0, FLAGS.vassalForcedMult), why: [...why, 'We force it: its people are angry'] };
         }
         if (target !== me) return { ok: false, reason: 'Only our own flag can be changed here', days: 0, unrest: 0, why };
         const gov = governmentFor(me);
         const closed = familyOf(gov) === 'CLOSED';
         const need = pathFor(c);
-        why.push(`A ${Math.round(c * 100)}% change needs a ${need.toLowerCase()}`);
-        if (closed && need !== 'DECREE') why.push(`${gov}: no vote is held; it is a decree`);
+        why.push(need === 'DECREE' || closed ? 'The government decides it at once' : need === 'ASSEMBLY' ? 'Parliament votes on a change this large' : 'The people vote on a change this large');
         const path: FlagPath = closed ? 'DECREE' : opts.bypass ? 'DECREE' : need;
         const bypassed = !closed && path === 'DECREE' && need !== 'DECREE';
         const relief = bypassed || closed ? 0 : FLAGS.relief[path];
         const unrest = flagUnrest(me, c, relief, bypassed ? FLAGS.bypassUnrestMult : 1);
-        if (bypassed) why.push(`Skipping the ${need.toLowerCase()}: ${Math.round((FLAGS.bypassUnrestMult - 1) * 100)}% more unrest`);
+        if (bypassed) why.splice(0, 1, `We skip the vote: ${Math.round((FLAGS.bypassUnrestMult - 1) * 100)}% more anger, and nothing eases it`);
         return { ok: true, path, days: FLAGS.days[path], unrest, why };
       },
 
-      propose: ({ kind, target, flagId, change, bypass, force }) => {
+      propose: ({ kind, target, flagId, design, change, bypass, force }) => {
         const q = get().quote(kind, target, change, { bypass, force });
         if (!q.ok || !q.path) return { ok: false, reason: q.reason };
         if (!flagId.trim()) return { ok: false, reason: 'No flag design given' };
@@ -168,10 +187,11 @@ export const useEmblemStore = create<State>()(
             results: [r, ...s.results].slice(0, FLAGS.keepResults),
             impulses: q.unrest > 0 ? [...s.impulses, { nation: target, points: q.unrest, at: now }] : s.impulses,
           }));
+          if (design) flyFlag(target, design);
           get().publish(now);
           return { ok: true, path: q.path, days: 0, id };
         }
-        set((s) => ({ seq: id, pending: [...s.pending, { id, kind, target, flagId, change: c, path: q.path as FlagPath, bypassed: false, forced: false, resolveAt: now + FLAGS.days[q.path as FlagPath] * 24 }] }));
+        set((s) => ({ seq: id, pending: [...s.pending, { id, kind, target, flagId, design, change: c, path: q.path as FlagPath, bypassed: false, forced: false, resolveAt: now + FLAGS.days[q.path as FlagPath] * 24 }] }));
         return { ok: true, path: q.path, days: FLAGS.days[q.path as FlagPath], id };
       },
 
@@ -185,16 +205,17 @@ export const useEmblemStore = create<State>()(
           for (const p of due) {
             const leg = cachedLegitimacy(p.target);
             const need = p.path === 'ASSEMBLY' ? FLAGS.assemblyBase + p.change * FLAGS.assemblyChangeCost : FLAGS.referendumBase + p.change * FLAGS.referendumChangeCost;
-            const label = p.path === 'ASSEMBLY' ? 'The assembly' : 'The referendum';
+            const label = p.path === 'ASSEMBLY' ? 'Parliament' : 'The people';
             const pass = leg >= need;
             const unrest = pass ? flagUnrest(p.target, p.change, FLAGS.relief[p.path]) : 0;
             if (pass) {
               flags[p.target] = p.flagId;
+              if (p.design) flyFlag(p.target, p.design);
               if (unrest > 0) impulses.push({ nation: p.target, points: unrest, at: gameHours });
             }
             const reason = pass
-              ? `${label} approves (standing ${Math.round(leg)}, needed ${Math.round(need)}).`
-              : `${label} rejects it (standing ${Math.round(leg)}, needed ${Math.round(need)}). The flag stays.`;
+              ? `${label} said yes: the government stands at ${Math.round(leg)} of 100, and ${Math.round(need)} was enough.`
+              : `${label} said no: the government stands at ${Math.round(leg)} of 100, and it took ${Math.round(need)}. The old flag stays.`;
             results.push({ id: p.id, kind: p.kind, target: p.target, flagId: p.flagId, path: p.path, outcome: pass ? 'APPROVED' : 'REJECTED', reason, at: gameHours, unrest });
             useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'GLOBAL', severity: 'INFO', headline: pass ? 'The new flag is adopted' : 'The new flag is rejected', detail: reason });
           }

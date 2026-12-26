@@ -20,6 +20,8 @@ import { signedMoney } from '@/lib/format';
 
 export interface WeekLine {
   icon: PaintedName; says: string; value?: string; tone: 1 | 0 | -1;
+  /** What did it, where a figure moved a lot. */
+  why?: string;
   /** Heavier stands higher. */
   weight: number;
   open?: { topic: TopicId } | { stock: StockId } | { pid: number } | { event: string } | { support: true };
@@ -38,7 +40,7 @@ const BAD_HEADLINE = /\b(lost|fell|falls|defeat|broke|killed|revolt|rebel|strike
 const LOST = /\b(lost|lose|fell|defeat|thrown back|routed)\b/i, WON = /\b(victory|won|win|hold|held|took|beat)\b/i;
 
 /** The week in lines: `fresh` is what was reported about us, `week` what the six values moved. */
-export function weekLines(me: string, turn: number, fresh: readonly GameEvent[], week: Partial<Record<string, number>> | undefined, treasury: { before: number; after: number }): WeekLine[] {
+export function weekLines(me: string, turn: number, fresh: readonly GameEvent[], week: Partial<Record<string, number>> | undefined, treasury: { before: number; after: number }, why: Partial<Record<string, string>> = {}): WeekLine[] {
   const told = useWeekCard.getState().told, out: (WeekLine & { key?: string; again?: number })[] = [];
   const kind = (k: string) => fresh.filter((e) => kindOf(e) === k);
   for (const d of dilemmas()) out.push({ icon: iconOf(d.tpl), says: d.title, tone: 0, weight: 100 - d.daysLeft / 7, open: { topic: 'waiting' }, ask: 'Decide', key: `ask:${d.id}`, again: d.daysLeft <= 7 ? 1 : 99 });
@@ -58,9 +60,11 @@ export function weekLines(me: string, turn: number, fresh: readonly GameEvent[],
   }
   for (const e of kind('home').filter((x) => x.severity === 'CRITICAL' || x.severity === 'HIGH').slice(0, 2)) out.push({ icon: /revolt|rebel|rise/i.test(e.headline) ? 'revolt' : /strike/i.test(e.headline) ? 'riot' : 'council', says: e.headline, tone: BAD_HEADLINE.test(e.headline) ? -1 : 0, weight: e.severity === 'CRITICAL' ? 90 : 70, open: e.pid !== undefined ? { pid: e.pid } : { event: e.id } });
   const u = week?.unrest ?? 0, s = week?.support ?? 0, change = treasury.after - treasury.before;
-  if (Math.abs(u) >= 2) out.push({ icon: 'protest', says: u > 0 ? 'Unrest is growing' : 'The country calms down', value: `${u > 0 ? '+' : '−'}${Math.round(Math.abs(u))}`, tone: u > 0 ? -1 : 1, weight: u > 0 ? 66 + Math.min(20, u) : 34, open: { topic: 'nation.policy' } });
-  if (Math.abs(s) >= 2) out.push({ icon: 'support', says: s > 0 ? 'More stand behind the government' : 'The government loses support', value: `${s > 0 ? '+' : '−'}${Math.round(Math.abs(s))}`, tone: s > 0 ? 1 : -1, weight: s < 0 ? 64 + Math.min(20, -s) : 32, open: { support: true } });
-  if (Math.abs(change) > Math.max(5e7, Math.abs(treasury.before) * 0.05)) out.push({ icon: 'money', says: change > 0 ? 'The treasury grew' : 'The treasury shrank', value: signedMoney(change), tone: change > 0 ? 1 : -1, weight: change < 0 ? 60 : 30, open: { topic: 'nation.budget' }, key: `money:${Math.sign(change)}`, again: 4 });
+  if (Math.abs(u) >= 2) out.push({ icon: 'protest', says: u > 0 ? 'Unrest is growing' : 'The country calms down', value: `${u > 0 ? '+' : '−'}${Math.round(Math.abs(u))}`, tone: u > 0 ? -1 : 1, why: why.unrest, weight: u > 0 ? 66 + Math.min(20, u) : 34, open: { topic: 'nation.policy' } });
+  if (Math.abs(s) >= 2) out.push({ icon: 'support', says: s > 0 ? 'More stand behind the government' : 'The government loses support', value: `${s > 0 ? '+' : '−'}${Math.round(Math.abs(s))}`, tone: s > 0 ? 1 : -1, why: why.support, weight: s < 0 ? 64 + Math.min(20, -s) : 32, open: { support: true } });
+  if (Math.abs(change) > Math.max(5e7, Math.abs(treasury.before) * 0.05)) out.push({ icon: 'money', says: change > 0 ? 'The treasury grew' : 'The treasury shrank', value: signedMoney(change), tone: change > 0 ? 1 : -1, why: why.money, weight: change < 0 ? 60 : 30, open: { topic: 'nation.budget' }, key: `money:${Math.sign(change)}:${why.money?.split(':')[0] ?? ''}`, again: 4 });
+  const f = week?.prestige ?? 0; if (why.prestige) out.push({ icon: 'prestige', says: f > 0 ? 'Our name rises' : 'Our name suffers', value: `${f > 0 ? '+' : '−'}${Math.round(Math.abs(f))}`, tone: f > 0 ? 1 : -1, why: why.prestige, weight: f < 0 ? 58 : 31, open: { topic: 'people.standing' } });
+  for (const id of STOCK_IDS) if (why[id]) { const less = why[id]!.includes('−'); out.push({ icon: id as PaintedName, says: `${STOCKS[id].label} ${less ? 'fell' : 'rose'} at once`, tone: less ? -1 : 1, why: why[id], weight: less ? 40 : 28, open: { stock: id }, key: `jump:${id}`, again: 4 }); }
   const made = kind('made'); if (made.length) out.push({ icon: 'recruit', says: made.length === 1 ? made[0].headline : `${made.length} new units can be raised`, tone: 1, weight: 50, open: { topic: 'army.recruit' }, key: `made:${made[0].id}`, again: 99 });
   const works = kind('works'); if (works.length) out.push({ icon: 'build', says: works.length === 1 ? works[0].headline : `${works.length} works finished`, tone: 1, weight: 46, open: works.length === 1 && works[0].pid !== undefined ? { pid: works[0].pid } : { topic: 'build.now' } });
   const n = offers().length; if (n) out.push({ icon: 'trade', says: n === 1 ? 'A trade offer waits' : `${n} trade offers wait`, tone: 0, weight: 42, open: { topic: 'waiting' }, ask: 'Look', key: 'offers', again: 5 });

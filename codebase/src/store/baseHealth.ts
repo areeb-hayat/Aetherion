@@ -56,3 +56,10 @@ export function mendBases(gameHours: number): void {
     } else if (base.nation !== me) repairBase(pid, kind, base.nation);
   }
 }
+
+/** What the sheet of our bases in a province is called: the one that was clicked, or all that stand there. */
+export function basesTitle(pid: number, kind: InstallationKind | null): string {
+  if (kind) return INSTALLATION_LABEL[kind];
+  const kinds = [...new Set(useUnitStore.getState().installations.filter((i) => i.province === pid).map((i) => INSTALLATION_LABEL[i.kind]))];
+  return kinds.length ? kinds.map((k, i) => (i ? k.toLowerCase() : k)).join(', ').replace(/, ([^,]*)$/, ' and $1') : 'Recruit';
+}

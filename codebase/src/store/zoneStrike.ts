@@ -322,7 +322,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   const { z, foe, row: kind } = w, side = w.who[0].nation, me = playerActor(), row = STRIKES[kind], pid = z.p, crew = [...w.who, ...w.escorts];
   const bag = priceOf(crew), lack = bagShort(side, bag);
   if (lack) return { ok: false, reason: `Cannot supply it. ${lack}` };
-  spendBag(side, bag);
+  spendBag(side, bag, 'Strikes and attacks');
   const units = everyone(), where = zoneWords(z), name = useWorldStore.getState().provinces.get(pid)?.name ?? '';
   const seed = `${turnAt(h)}|${side}|${zone}|${w.who.map((u) => u.id).join()}`, dice = (what: string) => roll(`${seed}|${what}`);
   const loss = new Map<string, number>(), add = (id: string, l: number) => { if (l > 0) loss.set(id, 1 - (1 - (loss.get(id) ?? 0)) * (1 - Math.min(1, l))); };

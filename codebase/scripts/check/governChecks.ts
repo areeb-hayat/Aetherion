@@ -183,7 +183,7 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     const have = SO.haveOf('INFANTRY'); ok(SO.addUnitRule('INFANTRY', have + 3).ok, 'a rule'); const t0 = cash(); later(1); SO.standingWeek(hours());
     ok(SO.haveOf('INFANTRY') > have && SO.haveOf('INFANTRY') <= have + 3, `${SO.haveOf('INFANTRY') - have} started`); void t0; for (let i = 0; i < 12; i++) { later(1); SO.standingWeek(hours()); }
     ok(SO.haveOf('INFANTRY') <= have + 3, 'never more than asked');
-    spendBag('IND', { RARE: stockOf('IND', 'RARE') }); SO.addStockRule('RARE', 60); const t1 = cash(); later(1); SO.standingWeek(hours()); const said = SO.useStanding.getState();
+    spendBag('IND', { RARE: stockOf('IND', 'RARE') }, 'Used'); SO.addStockRule('RARE', 60); const t1 = cash(); later(1); SO.standingWeek(hours()); const said = SO.useStanding.getState();
     ok(stockOf('IND', 'RARE') > 0 || said.done.some((d) => /bought/.test(d)) || !!said.rules.find((r) => r.kind === 'stock')?.stuck, `${said.done.join(' ')} ${said.rules.find((r) => r.kind === 'stock')?.stuck ?? ''}`); ok(t1 - cash() <= STANDING.spend * t1 + 1, 'within its share of the treasury');
     useSimStore.setState({ treasury: 0 }); SO.addUnitRule('ARMOURED', 500); const n = news().length; later(1); SO.standingWeek(hours()); const told = news().length - n; later(1); SO.standingWeek(hours());
     ok(told >= 1 && news().length - n === told, 'stuck, it asks once and not every turn'); plain([...news().slice(0, 4).flatMap((e) => [e.headline, e.detail]), ...SO.useStanding.getState().rules.map(SO.ruleWords)], 'what it says');
@@ -204,7 +204,7 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(!safeFrom('RUS', 'UKR'), 'the others have no such luck'); useDiplomacyStore.setState((s) => ({ sanctions: { ...s.sanctions, [dirKey('POL', 'RUS')]: ['SANCTIONS'] as never } })); ok(!safeFrom('RUS', 'POL') && safeFrom('DEU', 'POL'), 'we sanction somebody: that one may');
     later(SAFE_START.turns); ok(!safeFrom('DEU', 'POL'), 'and after a season everybody may');
     for (const n of ['EST', 'IND', 'USA', 'NGA']) { freshCampaign(n); const a = advice(); ok(a.length > 0 && a.every((x) => x.text && x.why && (x.go || x.stock || x.build || x.unit || x.pid !== undefined)), `${n}: ${a[0].text}. ${a[0].why}`); plain(a.flatMap((x) => [x.text, x.why]), 'the advice'); }
-    freshCampaign('EST'); useSimStore.setState({ treasury: 0 }); spendBag('EST', { FOOD: stockOf('EST', 'FOOD') }); ok(advice().some((x) => x.id === 'broke' || x.id === 'stock' || x.id === 'build' || x.id === 'research'), 'it sees what is wrong');
+    freshCampaign('EST'); useSimStore.setState({ treasury: 0 }); spendBag('EST', { FOOD: stockOf('EST', 'FOOD') }, 'Used'); ok(advice().some((x) => x.id === 'broke' || x.id === 'stock' || x.id === 'build' || x.id === 'research'), 'it sees what is wrong');
   });
 
   run('govern: 17. everybody starts with soldiers and a free place at a base', () => {

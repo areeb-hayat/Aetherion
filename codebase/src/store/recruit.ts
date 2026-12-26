@@ -249,7 +249,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const cost = priceOf(nation, type, x.code);
       const crew = ready ? crewOf(nation, x.code) : { money: cost, bag: recipeOf(type) };
       if (bagShort(nation, crew.bag) || (crew.money > 0 && !aiPay(nation, crew.money))) continue;
-      spendBag(nation, crew.bag);
+      spendBag(nation, crew.bag, 'Raising units');
       if (ready) takeMade(nation, x.code);
       added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: keepPerYear(nation, type, x.code, mine) });
       forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);

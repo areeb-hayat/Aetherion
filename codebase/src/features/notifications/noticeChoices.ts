@@ -67,7 +67,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
   if (e.id.startsWith('trade:')) {
     const o = offers().find((x) => x.id === e.id.slice(6));
     if (o) {
-      out.push({ id: 'trade-yes', label: 'Accept', hint: o.says, run: () => { const r = answerOffer(o.id, true); return r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
+      out.push({ id: 'trade-yes', label: 'Accept', run: () => { const r = answerOffer(o.id, true); return r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
       out.push({ id: 'trade-no', label: 'Decline', kind: 'secondary', run: () => { answerOffer(o.id, false); return 'Declined'; } });
     } else out.push({ id: 'trade-gone', label: 'It has lapsed', kind: 'secondary', run: () => undefined });
   }

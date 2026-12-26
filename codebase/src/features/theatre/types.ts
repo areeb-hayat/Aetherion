@@ -30,6 +30,8 @@ export interface Personality {
   /** Plain words: "Chief of the General Staff". */
   role: string;
   department: DepartmentId;
+  /** What stands at the head of their letter, where it is not the name of the department they are drawn as. */
+  office?: string;
   age: number;
   sex: Sex;
   /** Names, dress and appearance ranges. */

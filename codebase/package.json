@@ -24,6 +24,7 @@
     "etl:elev": "node --max-old-space-size=8192 scripts/etl/build-elevation.mjs",
     "etl:adj": "node --max-old-space-size=8192 scripts/etl/build-adjacency.mjs",
     "etl:look": "node scripts/art/close-holes.mjs && node scripts/art/build-lines.mjs && node scripts/art/build-colours.mjs",
+    "etl:names": "node scripts/etl/build-names.mjs",
     "etl:lakes": "node --max-old-space-size=8192 scripts/art/build-lakes.mjs",
     "etl:steps": "node --max-old-space-size=8192 scripts/art/build-steps.mjs",
     "etl:zones": "node --max-old-space-size=8192 scripts/etl/build-zones.mjs && node scripts/etl/build-river-zones.mjs",

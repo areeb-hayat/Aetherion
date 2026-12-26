@@ -23,6 +23,12 @@ function hudRects(): DOMRect[] {
   if (typeof document === 'undefined') return [];
   return Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect());
 }
+/** The box a city's name covers on the screen, its dot at `p`: whatever else is written on the map keeps off it. */
+export function nameBox(l: CityLabel, p: { x: number; y: number }): [number, number, number, number] {
+  const long = l.name.length * SIZE[l.cls] * 0.55 + 12, up = l.side === 'over' ? 24 : 10, down = l.side === 'under' ? 24 : 10;
+  const x0 = l.side === 'right' ? p.x - 7 : l.side === 'left' ? p.x - long : p.x - long / 2;
+  return [x0, p.y - up, x0 + long + (l.side === 'right' || l.side === 'left' ? 7 : 0), p.y + down];
+}
 const underPanel = (l: CityLabel, r: DOMRect) => {
   const long = l.name.length * SIZE[l.cls] * 0.6 + 12, x0 = l.side === 'right' ? l.x - 6 : l.side === 'left' ? l.x - long : l.x - long / 2, x1 = l.side === 'right' ? l.x + long : l.side === 'left' ? l.x + 6 : l.x + long / 2;
   return x1 >= r.left - 2 && x0 <= r.right + 2 && l.y >= r.top - 24 && l.y <= r.bottom + 24;

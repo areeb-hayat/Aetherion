@@ -407,6 +407,9 @@ import { usedChecks } from './usedChecks';
 import { landChecks } from './landChecks';
 import { carrierChecks } from './carrierChecks';
 import { wayChecks } from './wayChecks';
+import { nameChecks } from './nameChecks';
+import { faultChecks } from './faultChecks';
+import { beachLift as beachLiftCk } from '@/store/unitStore';
 import { waterClass as waterClassCk, waterZone as waterZoneCk } from '@/sim/waterZones';
 import { weightOf as weightOfCheck } from '@/config/models';
 import { createLane, runJob } from '@/engine/batchLane';
@@ -5317,12 +5320,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     if (bare !== undefined) ok(!uStore().land(bde.id, bare).ok, 'a landing where our warships do not hold the sea is refused');
     const l = uStore().land(bde.id, beach);
     ok(l.ok, `${unitName(bde)} embarks at ${embark.name} for ${world.provinces.get(beach)?.name} (${l.days?.toFixed(1)} days at sea): our ships hold the sea off it`);
-    // The lift (config/naval AMPHIBIOUS): three brigades at sea at once.
-    const more = units().filter((x) => x.nation === 'IND' && x.type === 'INFANTRY' && !x.order && x.id !== bde.id).slice(0, AMPHIBIOUS_CHECK.lift);
+    // The lift: on an enemy beach only what our own landing ships carry (docs/SPEC_REALISM.md 2.5).
+    const LIFT_CK = { lift: beachLiftCk(units(), 'IND') };
+    const more = units().filter((x) => x.nation === 'IND' && x.type === 'INFANTRY' && !x.order && x.id !== bde.id).slice(0, LIFT_CK.lift);
+    ok(LIFT_CK.lift > 0 && more.length === LIFT_CK.lift, `India's landing ships carry ${LIFT_CK.lift} brigades`);
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (more.some((m) => m.id === x.id) ? { ...x, location: embark.id } : x)) }));
     const tries = more.map((m) => uStore().land(m.id, beach));
-    ok(tries.slice(0, AMPHIBIOUS_CHECK.lift - 1).every((t) => t.ok) && !tries[AMPHIBIOUS_CHECK.lift - 1].ok,
-      `the amphibious lift carries ${AMPHIBIOUS_CHECK.lift} brigades at once, no more (${tries[AMPHIBIOUS_CHECK.lift - 1].reason})`);
+    ok(tries.slice(0, LIFT_CK.lift - 1).every((t) => t.ok) && !tries[LIFT_CK.lift - 1].ok,
+      `the amphibious lift carries ${LIFT_CK.lift} brigades at once, no more (${tries[LIFT_CK.lift - 1].reason})`);
     useUnitStore.setState((st) => ({ units: st.units.map((x) => (more.some((m) => m.id === x.id) ? { ...x, order: undefined } : x)) }));
     advance(Math.ceil(l.days ?? 1) + 1);
     const ashore = u(bde.id);
@@ -6036,7 +6041,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const p = em().propose({ kind: 'nation', target: 'GBR', flagId: 'f2', change: 0.4 });
     ok(p.ok && em().flags.GBR === 'f1' && em().pending.length === 1, 'an assembly takes time: the old flag flies meanwhile');
     em().tick(useSimStore.getState().gameHours + 31 * 24);
-    ok(em().pending.length === 0 && em().results[0].outcome !== undefined && /standing/.test(em().results[0].reason), 'it resolves with a plain-words reason: ' + em().results[0].reason);
+    ok(em().pending.length === 0 && em().results[0].outcome !== undefined && /government stands at/.test(em().results[0].reason), 'it resolves with a plain-words reason: ' + em().results[0].reason);
     // decay: nothing left after 18 months
     em().publish(useSimStore.getState().gameHours + 20 * 30 * 24);
     ok(purgeUnrestOfFn('GBR') === 0, 'the unrest has faded after eighteen months');
@@ -6044,7 +6049,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const dep = Object.entries(DEPENDENCIES_CHECK).find(([, d]) => d.sovereign === 'GBR')!;
     ok(em().quote('vassal', dep[0], 0.1).path === 'CONSENT' && em().quote('vassal', dep[0], 0.1).ok, 'a vassal consents to a small change');
     const big = em().quote('vassal', dep[0], 0.95);
-    ok(!big.ok && /consent/.test(big.reason ?? ''), 'but not to a big one: ' + big.reason);
+    ok(!big.ok && /does not agree/.test(big.reason ?? ''), 'but not to a big one: ' + big.reason);
     ok(em().propose({ kind: 'vassal', target: dep[0], flagId: 'v1', change: 0.95, force: true }).ok && em().results[0].outcome === 'IMPOSED' && purgeUnrestOfFn(dep[0]) > 0, 'forced on it: imposed, and its streets answer');
     ok(!em().quote('vassal', 'FRA', 0.1).ok, 'not ours: refused');
   });
@@ -7148,6 +7153,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   usedChecks({ run, ok, freshCampaign });
   landChecks({ run, ok, freshCampaign, play: playCampaign });
   carrierChecks({ run, ok, freshCampaign });
+  nameChecks({ run, ok, freshCampaign });
+  faultChecks({ run, ok, freshCampaign });
   wayChecks({ run, ok, freshCampaign, war: (a, b) => useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pairKeyFn(a, b)]: freshWar(a, b, useSimStore.getState().gameHours) } })) });
   warMapChecks(run, ok, freshCampaign, aiTick);
 

@@ -310,7 +310,7 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
     let went = false; for (let i = 0; i < 4 && !went; i++) { const h = hours() + 24; useSimStore.setState({ gameHours: h }); navalWarDay(h); went = U().units.some((u) => u.nation === 'PAK' && u.order?.kind === 'SAIL' && last(u) === gate); }
     ok(straitsHeld().some((x) => x.cell === gate && x.against === 'PAK') && went, 'shut out of a strait, its fleet comes to open it');
     war('CHL', 'PAK', 'IND'); C.objectiveOf('PAK', 'IND', frontierWith('IND', 'PAK')); ok(C.stuckFor('PAK', 'IND') === 0, 'a new campaign is not stuck'); later(AI_SEA.stuckDays / 7 + 1); ok(C.stuckFor('PAK', 'IND') >= AI_SEA.stuckDays, 'one that has not moved for two months is');
-    const landing = (stuck: boolean) => { war('CHL', 'IND', 'PAK'); C.objectiveOf('IND', 'PAK', frontierWith('PAK', 'IND')); if (stuck) later(AI_SEA.stuckDays / 7 + 1); for (let i = 0; i < 10; i++) { const h = hours() + 24; useSimStore.setState({ gameHours: h }); navalWarDay(h); } for (let i = 0; i < 6; i++) navalCommander('IND', 'PAK'); return U().units.filter((u) => u.nation === 'IND' && (u.order?.kind === 'LANDING')).length; };
+    const landing = (stuck: boolean) => { war('CHL', 'IND', 'PAK'); C.objectiveOf('IND', 'PAK', frontierWith('PAK', 'IND')); if (stuck) later(AI_SEA.stuckDays / 7 + 1); for (let i = 0; i < 17; i++) { const h = hours() + 24; useSimStore.setState({ gameHours: h }); navalWarDay(h); } for (let i = 0; i < 6; i++) navalCommander('IND', 'PAK'); return U().units.filter((u) => u.nation === 'IND' && (u.order?.kind === 'LANDING')).length; };
     const a = landing(false), b = landing(true); ok(a === 0 && b > 0, `landings on a neighbour: ${a} while the front moves, ${b} once it is stuck`);
   });
 

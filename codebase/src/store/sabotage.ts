@@ -48,7 +48,7 @@ function wreck(n: string, a: Asset, h: number): string {
   const loss = SABOTAGE.aims[a.aim].loss;
   if (a.aim === 'shield') return hitShield(a.id!, loss, h) ? 'It is destroyed.' : 'It covers far less until it mends.';
   if (a.aim === 'plant') { pillageAt(a.pid!, 'sabotage', h, a.id); return 'It makes nothing until it is repaired.'; }
-  if (a.aim === 'depot') { spendBag(n, { AMMO: stockOf(n, 'AMMO') * loss, OIL: stockOf(n, 'OIL') * loss }); return `${Math.round(loss * 100)}% of the shells and oil in store is gone.`; }
+  if (a.aim === 'depot') { spendBag(n, { AMMO: stockOf(n, 'AMMO') * loss, OIL: stockOf(n, 'OIL') * loss }, 'Saboteurs'); return `${Math.round(loss * 100)}% of the shells and oil in store is gone.`; }
   const infra = { ...useUnitStore.getState().infra, [`${a.pid}:RAIL`]: { health: 0, until: h + repairDays('RAIL') * 24 } };
   useUnitStore.setState({ infra }); publishInfra(infra);
   return `Expect ${INFRA_TARGETS.RAIL.effect.replace(/^supply/, 'that supply')}, for ${turnWord(repairDays('RAIL'))}.`;

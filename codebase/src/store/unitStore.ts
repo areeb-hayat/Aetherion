@@ -856,7 +856,7 @@ export const useUnitStore = create<UnitState>()(
         if (lack) return { ok: false, reason: lack };
         if (made) takeMade(me, made);
         if (charge > 0) spendTreasury(charge, 'units');
-        spendBag(me, bag);
+        spendBag(me, bag, 'Raising units');
         // ...and whole turns, more where the defence industry is idle
         const turns = made ? unitOf(made)!.turns : turnsFor(me, type, model);
         const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
@@ -1231,7 +1231,7 @@ export const useUnitStore = create<UnitState>()(
         const bag = stockToBuild(BASE_CODE.ACADEMY, level + 1), lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
         spendTreasury(cost, 'units');
-        spendBag(me, bag);
+        spendBag(me, bag, 'Building');
         set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -1261,7 +1261,7 @@ export const useUnitStore = create<UnitState>()(
         const bag = stockToBuild(BASE_CODE[kind], level + 1), lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
         spendTreasury(cost, 'units');
-        spendBag(me, bag);
+        spendBag(me, bag, 'Building');
         const days = buildTimeDays(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level);
         set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
@@ -1505,7 +1505,7 @@ export const useUnitStore = create<UnitState>()(
             }),
             rev: s.rev + 1,
           }));
-          for (const [n, oil] of burnt) spendBag(n, { OIL: oil });
+          for (const [n, oil] of burnt) spendBag(n, { OIL: oil }, 'Moving our units');
           // Two enemy columns that swapped ground on the same road met on it: the later-numbered one is stopped
           // where the other now stands, and the battle is fought there (they cannot march through each other).
           {

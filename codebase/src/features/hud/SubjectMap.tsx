@@ -6,6 +6,9 @@ import { amountNumber } from '@/lib/amount';
 import { compact, money } from '@/lib/format';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
+import { nameBox } from '@/features/map/CityLabels';
+import { useLayers } from '@/features/map/layers';
+import { useLabelStore } from '@/store/labelStore';
 import { capitalProvinceOf } from '@/sim/territory';
 import { askBuild, showPlace } from '@/store/askOrder';
 import { askedOf, showAsked } from '@/store/asked';
@@ -39,21 +42,26 @@ function ringsOf(s: Subject): { rings: Ring[]; lines: Line[] } {
   return { rings, lines };
 }
 
-/** Which places show their figure: the first come first, none on another. Zooming in brings out the rest. */
-function useTags(rings: readonly Ring[]): Set<number> {
-  const [on, setOn] = useState<Set<number>>(new Set());
+/** Which places show their figure, and how far above or below their middle: the first come first, none on another and none on a city's name. Zooming in brings out the rest. */
+const STEPS = [0, 26, -26, 50, -50];
+function useTags(rings: readonly Ring[]): Map<number, number> {
+  const [on, setOn] = useState<Map<number, number>>(new Map());
   useEffect(() => {
     let last = '', timer = 0;
     const look = () => {
       timer = 0;
-      const p = { x: 0, y: 0 }, used: [number, number, number, number][] = [], out = new Set<number>();
+      const p = { x: 0, y: 0 }, used: [number, number, number, number][] = [], out = new Map<number, number>();
+      if (useLayers.getState().names) for (const l of useLabelStore.getState().labels) if (l.alpha >= 0.4 && mapControl.project(l.at[0], l.at[1], p)) used.push(nameBox(l, p));
       for (const r of rings) {
         if (!mapControl.project(r.at[0], r.at[1], p)) continue;
-        const w = 20 + r.text.length * 5, box: [number, number, number, number] = [p.x - w, p.y - 15, p.x + w, p.y + 15];
-        if (used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
-        used.push(box); out.add(r.pid);
+        const w = 20 + r.text.length * 5;
+        for (const dy of STEPS) {
+          const box: [number, number, number, number] = [p.x - w, p.y + dy - 14, p.x + w, p.y + dy + 14];
+          if (used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
+          used.push(box); out.set(r.pid, dy); break;
+        }
       }
-      const key = [...out].join(); if (key !== last) { last = key; setOn(out); }
+      const key = [...out].join(';'); if (key !== last) { last = key; setOn(out); }
     };
     look();
     const off = onMapFrame(() => { timer ||= window.setTimeout(look, 250); });
@@ -111,7 +119,7 @@ function Shown({ subject }: { subject: Subject }) {
       <MapSheet className="" style={{ zIndex: z.mapLabels + 3 }} data-testid="subject-map">
         {rings.filter((r) => tags.has(r.pid)).map((r) => (
           <Pinned key={`${r.kind}${r.pid}`} at={r.at} style={{ width: 0, height: 0 }}>
-            <button data-noorder data-plain data-ring={r.kind} aria-label={`${useWorldStore.getState().provinces.get(r.pid)?.name}: ${r.text}`} title={`${useWorldStore.getState().provinces.get(r.pid)?.name}${r.chance ? `: open it for ${r.text} a turn` : ''}`} onClick={() => (r.chance ? askBuild(r.chance) : showPlace(r.pid))}
+            <button style={{ marginTop: tags.get(r.pid) }} data-noorder data-plain data-ring={r.kind} aria-label={`${useWorldStore.getState().provinces.get(r.pid)?.name}: ${r.text}`} title={`${useWorldStore.getState().provinces.get(r.pid)?.name}${r.chance ? `: open it for ${r.text} a turn` : ''}`} onClick={() => (r.chance ? askBuild(r.chance) : showPlace(r.pid))}
               className={`${r.chance && lit?.pid === r.pid ? 'hud-lit ' : ''}pointer-events-auto absolute flex h-6 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap border-th px-1 text-th-micro font-semibold ${r.kind === 'chance' ? 'border-dashed border-th-line bg-th-header text-th-ink hover:bg-th-action hover:text-th-onAction' : 'border-th-line bg-th-panel text-th-ink hover:bg-th-header'}`}>
               {r.kind === 'chance' ? <Icon name="plus" size={12} /> : <Painted name={icon} size={16} />}{r.text.replace(/^\+/, '')}
             </button>

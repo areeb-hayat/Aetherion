@@ -699,3 +699,22 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - **Found on the way:** distances over the date line were 11,000 km too long away from the equator, so ships went round the world instead of over the North Pacific.
 - **Checks moved with the design:** the old river check sails a great river under its owner's flag (it took any river, for anybody); the unit weights in "units add up to power" use each carrier's own weight; oil burnt by a unit measured again (2.127 to 2.033) because fleets changed.
 - Checks: `real: ways 1` to `10`. Games from before do not open (saved rules 37).
+### Flags, names and the home screen (spec 8 and 9)
+- **Every province has a name a person would use:** 2,920 of 15,334 were numbers, codes, cut words or foreign letters. A great city names its province, then a town in it, its region, the nearest town, a lake. `scripts/etl/build-names.mjs`.
+- **Our cities take new names** on the province's card: on the map, the province, its river and in the news. A country that takes its own city back drops our name.
+- **Our flag:** draw a new one under Cabinet. How much it differs from the old one is measured on the picture, and decides whether people shrug, vote or get angry. Ours can be decreed or forced. **A vassal we made** takes a flag of our choosing.
+- **A unit's own flag** flies on a pole over its marker and stands on its card; drawn or given there, for one or many. The flag maker is opened from those places and is gone from the menus.
+- **Home screen:** the paper sheet that was approved (`docs/img/realism/home-screen.jpg`).
+- Ships in port and naval bases stand at the shore on the far map, not in the middle of their province.
+- Checks: `real: names 1` and `2`, `real: flags 1` and `2`. Two old `flags:` checks follow the new plain words.
+### Small faults, and "why did that happen?" (spec 10 and 18.8)
+- **A letter left unanswered never spends our money.** Seven questions and eight steps of the stories did (a bank rescue took 1.5% of a year's output). Silence now has its own answer, with its own price in anger.
+- A ceasefire offer stands two turns, not six, and goes by itself when the war is over. The minister of defence no longer writes as "Foreign Ministry". A trade letter says its sentence once.
+- Figures on the resource map keep off city names. A click on several bases together opens "Air base and army base", not "Recruit". The marsh grows reeds, not rows of wheat (`docs/img/realism/marsh.jpg`).
+- **Why:** money, support, unrest, prestige, people, soldiers and every stock say in one line what moved them when they moved a lot: on the week's paper and at the top of the figure's own card (`docs/img/realism/why.jpg`). Stock is now booked by cause, like money.
+- A generation after a war nothing is left of the anger, also where nobody had won the land over.
+- Checks: `real: letters 1` to `3`, `real: why 1`.
+### After the sea
+- India's navy also sits at Jamnagar; the computer counts ports on a sea without a way out for little, so it closes Hormuz, not the Caspian; its landing ships look for the least guarded coast.
+- **Checks moved with the design:** a landing in the war model counts our own landing ships; "a landing" takes 17 days instead of 10 (it sails farther, to a coast nobody guards); four destroyers a stretch of sea instead of three.
+- Games from before do not open (saved rules 38).

@@ -40,8 +40,8 @@ export const DIALOGUE = {
     TREATY: 90,
     /** An ultimatum is a clock. That is what makes it an ultimatum. */
     ULTIMATUM: 30,
-    /** Guns are firing while this one waits. */
-    CEASEFIRE: 45,
+    /** Guns are firing while this one waits: two turns, and the front has moved on. */
+    CEASEFIRE: 14,
     /** Two turns to say whether a third country may host; three to answer a friend's call or terms of peace (S7). */
     MEDIATION: 14,
     CALL: 14,
