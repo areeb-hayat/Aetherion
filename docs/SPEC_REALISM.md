@@ -1,6 +1,6 @@
 # Spec: things that must make sense
 
-Written 2026-12-26 for the owner. **Nothing here is built yet.** Every "today" line was seen by running the real rules, unless it says *(read)*: then it comes from reading the rules and must be proven before it is fixed.
+Written 2026-12-26 for the owner. **Built 2026-12-26 to 27 on the branch `realism`** (version 0.10.0): what was built for each section and the check that proves it stand in `docs/trace/ALL.md`, the choices made on the way in `docs/DECISIONS_WHILE_AWAY.md`, the reports in `docs/RUN_LOG.md`. What follows is the spec as it was written: "today" means before. Every "today" line was seen by running the real rules, unless it says *(read)*: then it comes from reading the rules and must be proven before it is fixed.
 
 Marks: **A** ruins the game, **B** a player will notice, **C** small. **Decided** = the owner chose it on 2026-12-26; section 12 has the list. Numbers called *first guess* are to be measured before they are fixed.
 
@@ -234,7 +234,7 @@ One long run, each step with its own check on the real rules so the same nonsens
 
 > **The owner's choices for this part (2026-12-26):** one length, 8 to 12 hours, and play on after winning · other countries believable, with surprises · nobody builds for us, the game only advises · a story per country, front page and events, the film of the game, and our own wonder all go in.
 
-Added 2026-12-26, later the same day, on the owner's word. **Not built yet**, except where it says so. The "today" lines were measured on the real rules (ten years played as Pakistan, ten as Rwanda).
+Added 2026-12-26, later the same day, on the owner's word. **Built** (see the top). The "today" lines were measured on the real rules (ten years played as Pakistan, ten as Rwanda).
 
 ## 14. A province is a place of its own
 

@@ -333,11 +333,12 @@ let placed: unknown = null;
 function ensureZones(): boolean {
   if (!hasZones() || placed === st().sites) return false;
   let changed = false;
-  const sites = { ...st().sites };
-  for (const [pidS, list] of Object.entries(sites)) {
+  const were = st().sites; let sites = were;
+  for (const [pidS, list] of Object.entries(were)) {
     if (list.every((s) => s.zone !== undefined)) continue;
     const pid = Number(pidS);
     const use = siteZones(pid);
+    if (sites === were) sites = { ...were };
     sites[pid] = list.map((s) => {
       if (s.zone !== undefined) return s;
       const def = BUILDING_BY_CODE.get(s.code)!;
@@ -798,7 +799,8 @@ export function* buildingsDay(t: number): Bits<boolean> {
   }
   const s = st();
   const hurt = { ...s.hurt };
-  const sites = { ...s.sites };
+  let sites = s.sites; // (thousands of provinces: copied only on a day something in it changes)
+  const set = (pid: number, list: Site[]) => { if (sites === s.sites) sites = { ...s.sites }; sites[pid] = list; };
   const player = playerActor();
   for (const [id, h] of Object.entries(s.hurt)) {
     const pid = Number(id.split(':')[0]);
@@ -808,7 +810,7 @@ export function* buildingsDay(t: number): Bits<boolean> {
       if (owner && owner !== player && controllerOf(pid) === owner && t - h.since >= (h.gone ? Math.max(DAMAGE.aiRepairDays, h.days) : DAMAGE.aiRepairDays) * DAY && !(h.gone && Object.values(slotLayout(pid)).some((z) => hotTurns(pid, z, t) > 0)) && aiPay(owner, mendCost(h))) { delete hurt[id]; changed = true; }
       else if (t - h.since >= DAMAGE.ruinAfterDays * DAY && id.includes('#')) {
         delete hurt[id];
-        sites[pid] = (sites[pid] ?? []).filter((x) => x.id !== id);
+        set(pid, (sites[pid] ?? []).filter((x) => x.id !== id));
         changed = true;
       }
     }
@@ -817,13 +819,13 @@ export function* buildingsDay(t: number): Bits<boolean> {
   for (const [pidS, list] of Object.entries(sites)) {
     if (!list.some((x) => x.up && t >= x.up.doneAt)) continue;
     changed = true;
-    sites[Number(pidS)] = list.map((x) => {
+    set(Number(pidS), list.map((x) => {
       if (!x.up || t < x.up.doneAt) return x;
       const def = BUILDING_BY_CODE.get(x.up.code)!, pid = Number(pidS);
       if (x.nation === player) note('INFO', `${def.name} ready in ${getProvince(pid)?.name}`, def.says);
       const { up, ...rest } = x;
       return { ...rest, code: up.code, cost: buildingCost(def, getProvince(pid)!), days: buildingDays(def, getProvince(pid)!) };
-    });
+    }));
   }
   // A finished site's first day: tell the player.
   if (player) for (const list of Object.values(s.sites)) for (const x of list) if (!x.seed && x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '));
@@ -1053,6 +1055,13 @@ function sitesByNation(): SitesBy {
   return by;
 }
 /** Clusters of developed zones in a nation (size >= ECONOMIC.minZones), biggest first. */
+/** The roads each country laid, sorted once for as long as no road changes. */
+let laid: { of: unknown; by: Map<string, string[]> } = { of: null, by: new Map() };
+function linksOf(nation: string): readonly string[] {
+  const { links } = useRoadStore.getState();
+  if (laid.of !== links) { laid = { of: links, by: new Map() }; for (const [key, l] of Object.entries(links)) { const v = laid.by.get(l.nation); if (v) v.push(key); else laid.by.set(l.nation, [key]); } }
+  return laid.by.get(nation) ?? [];
+}
 export function economicZones(nation: string, withSlots = true, by: SitesBy = sitesByNation()): EconomicZone[] {
   if (!hasZones()) return [];
   const dev = new Set<number>();
@@ -1074,8 +1083,7 @@ export function economicZones(nation: string, withSlots = true, by: SitesBy = si
   for (const z of dev) parent.set(z, z);
   const join = (a: number, b: number) => { if (parent.has(a) && parent.has(b)) parent.set(find(a), find(b)); };
   for (const z of dev) for (const n of zoneById(z)?.nb ?? []) join(z, n);
-  for (const [key, l] of Object.entries(useRoadStore.getState().links)) {
-    if (l.nation !== nation) continue;
+  for (const key of linksOf(nation)) {
     const [a, b] = key.split('|').map(Number);
     const chain = linkZones(a, b).filter((z) => dev.has(z));
     for (let i = 1; i < chain.length; i++) join(chain[0], chain[i]);

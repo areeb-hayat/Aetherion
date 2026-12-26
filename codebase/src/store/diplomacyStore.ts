@@ -14,6 +14,7 @@
  */
 import { newLandAt, settleShare } from '@/sim/homeChannel';
 import { create } from 'zustand';
+import { running } from '@/sim/bits';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import {
@@ -403,6 +404,14 @@ export function warPrice(actor: string, them: string, undeclared = false): WarPr
   const says = `Our reason: ${ground.words}. It costs ${prestige} prestige${stability > 0 ? ` and ${stability} stability at home for ${WAR_COST.stabilityTurns} turns` : ''}.${ground.id === 'none' ? ' Every country thinks less of us, and the war counts as unprovoked: build a reason first (a border dispute, a claim, an ultimatum) to avoid it.' : ''}${resuming ? ' It also tears up the settlement we signed with them.' : ''}`;
   return { ground, size, prestige, stability, turns: WAR_COST.stabilityTurns, anger: Math.min(1, size + WAR_COST.angerNoReason * bad), says };
 }
+let restsOwn: unknown = null, restsRun = 0;
+/** What countries think of each other, to be added to: one copy for each run of the world's work (sim/bits). */
+let feltOwn: unknown = null, feltRun = 0;
+function ownDeltas(deltas: Record<string, number>): Record<string, number> {
+  if (running.id && feltRun === running.id && feltOwn === deltas) return deltas;
+  const mine = { ...deltas }; feltOwn = mine; feltRun = running.id;
+  return mine;
+}
 function applyEffects(
   s: DiplomacyState,
   def: ActionDef,
@@ -423,7 +432,7 @@ function applyEffects(
   let deltas = s.deltas;
   // A friendly act is goodwill, which is capped and fades by itself (store/bonds, `feelIt`); a hostile one is a grudge, kept here.
   if (!isWarm(def) && (e.opinionSelf || e.opinionThem)) {
-    deltas = { ...s.deltas };
+    deltas = ownDeltas(s.deltas);
     if (e.opinionSelf) deltas[dirKey(actor, them)] = (deltas[dirKey(actor, them)] ?? 0) + e.opinionSelf;
     if (e.opinionThem) deltas[dirKey(them, actor)] = (deltas[dirKey(them, actor)] ?? 0) + Math.max(-DIPLO_MOST, e.opinionThem * bend);
   }
@@ -498,7 +507,8 @@ function applyEffects(
 
   let cooldowns = s.cooldowns;
   if (def.cooldownDays > 0) {
-    cooldowns = { ...s.cooldowns };
+    // one copy for each run of the world's work, without what has already passed
+    if (!running.id || restsRun !== running.id || restsOwn !== cooldowns) { cooldowns = Object.fromEntries(Object.entries(cooldowns).filter(([, until]) => until > now)); restsOwn = cooldowns; restsRun = running.id; }
     cooldowns[`${dk}:${def.id}`] = now + def.cooldownDays * 24;
   }
 
@@ -1386,9 +1396,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
       },
 
       applyDelta: (a, b, v) =>
-        set((s) => ({ deltas: { ...s.deltas, [dirKey(a, b)]: (s.deltas[dirKey(a, b)] ?? 0) + v }, rev: s.rev + 1 })),
+        set((s) => { const deltas = ownDeltas(s.deltas), k = dirKey(a, b); deltas[k] = (deltas[k] ?? 0) + v; return { deltas, rev: s.rev + 1 }; }),
       applyDeltas: (who, b, v) => {
-        if (who.length) set((s) => { const deltas = { ...s.deltas }; for (const a of who) deltas[dirKey(a, b)] = (deltas[dirKey(a, b)] ?? 0) + v; return { deltas, rev: s.rev + who.length }; });
+        if (who.length) set((s) => { const deltas = ownDeltas(s.deltas); for (const a of who) deltas[dirKey(a, b)] = (deltas[dirKey(a, b)] ?? 0) + v; return { deltas, rev: s.rev + who.length }; });
       },
 
       worldReaction: (target, amount) =>

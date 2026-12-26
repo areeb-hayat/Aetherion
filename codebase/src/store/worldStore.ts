@@ -50,7 +50,7 @@ interface WorldState {
 /** Flags we carry that the map data leaves out. */
 /** What people call them, where the map data gives the full name of the state. */
 const NAME_OF: Record<string, string> = { USA: 'United States', TZA: 'Tanzania', SRB: 'Serbia', COD: 'DR Congo', COG: 'Congo', FSM: 'Micronesia' };
-const FLAG_OF: Record<string, string> = { XKX: 'xk' };
+const FLAG_OF: Record<string, string> = { XKX: 'xk', SOL: 'sol', CYN: 'cyn' };
 /** Western Sahara and South Sudan stand in the map data twice, the second time without people: one country each. */
 const TWIN: Record<string, string> = { ESH: 'SAH', SSD: 'SDS' };
 

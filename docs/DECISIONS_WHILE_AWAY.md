@@ -618,3 +618,4 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **"A lot" is** 5% of the treasury, 2 points of 100, or 15% of a stock in one week. To change: `MOVED` in `store/whyMoved.ts`.
 - **Our own wonder:** 2% of a year's output in all, about 2.3 years, one in ten years. Only we build one, other countries do not. To change: `wonder` in `config/projects.ts`, `config/ourWonder.ts`. The look follows the approved landmarks; the owner has not seen it yet (`docs/img/realism/own-wonders.jpg`).
 - **The film shows borders, not front lines:** land counts when it changes owner in a peace, not while an army stands on it.
+- **Other countries sign trade treaties half as readily**, so the web of treaties stops growing without end. To change: `trade_agreement` in `config/aiPlans.ts`.

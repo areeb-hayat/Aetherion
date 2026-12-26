@@ -66,7 +66,7 @@ import { WAR } from '@/config/diplomacy';
 import { BRIEFING } from '@/config/briefing';
 import { composeBriefing } from '@/sim/briefing';
 import { coalitionTick } from '@/sim/coalition';
-import { statecraftSteps } from '@/store/statecraft';
+import { statecraftSteps, tradersSteps } from '@/store/statecraft';
 import { SECESSION } from '@/config/diplomacyDictionary';
 import { POLITICS } from '@/config/autonomy';
 import { useMoods } from '@/store/moods';
@@ -89,7 +89,7 @@ import { useRoadStore } from '@/store/roadStore';
 import { buildingsDay } from '@/store/buildings';
 import { provincesSteps } from '@/store/provinceLife';
 import { shieldsDay } from '@/store/shields';
-import { bites, type Bits } from '@/sim/bits';
+import { bites, running, type Bits } from '@/sim/bits';
 import '@/store/buildingWork';
 import { tickResearch } from '@/store/research';
 import { tickWarfare } from '@/store/warfare';
@@ -286,13 +286,14 @@ export const jobStats = { pumps: 0, jobs: 0, maxPumpMs: 0, forced: 0, /** For me
 export function pumpAi(budgetMs = Infinity): number {
   const t0 = budgetMs === Infinity ? 0 : performance.now();
   jobStats.pumps++;
-  while (queueHead < queue.length) {
+  running.id = jobStats.pumps;
+  try { while (queueHead < queue.length) {
     const job = queue[queueHead++], at = jobStats.watch ? performance.now() : 0, rest = job();
     if (jobStats.watch) jobStats.watch(job, performance.now() - at);
     if (rest?.length) queue.splice(queueHead, 0, ...rest);
     jobStats.jobs++;
     if (budgetMs !== Infinity && performance.now() - t0 >= budgetMs) break;
-  }
+  } } finally { running.id = 0; }
   if (queueHead >= queue.length) {
     queue = [];
     queueHead = 0;
@@ -305,6 +306,9 @@ export function pumpAi(budgetMs = Infinity): number {
 /** The monthly passes keep their own clocks (each runs when it is due), but they used to fall due on the same day, so one game-day in thirty
  *  cost five times the others and broke the frame. Each is offered the world only on its own day of the month (S0, docs/RUN_LOG.md). */
 const onMonthDay = (today: number, offset: number, fn: Job): Job => () => { if (today % 30 === offset) fn(); };
+
+/** Work that is done once a week and that nobody waits for on the last day has a day of its own, so that the week's work does not all fall on one day. Done as soon as that day is reached, however far the clock moved. */
+const onWeekDay = (today: number, was: number, offset: number, fn: Job): Job => () => (Math.floor((today - offset) / 7) > Math.floor((was - offset) / 7) ? fn() : undefined);
 
 /** Reset internal clocks (fresh campaign or engine restart). */
 export function initAiScheduler(gameHours: number) {
@@ -326,7 +330,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     lastHours = gameHours;
     return 0;
   }
-  const dt = gameHours - lastHours;
+  const dt = gameHours - lastHours, dayBefore = Math.floor(lastHours / 24), dayNow = Math.floor(gameHours / 24);
   if (dt < 1) return queue.length - queueHead; // less than a game-hour: nothing to do
   lastHours = gameHours;
 
@@ -336,7 +340,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
   // ramps filling, sovereign finance accruing: bonds, loans, IMF tranches).
   push(() => usePoliticsStore.getState().tickPolitics(gameHours, dt));
   push(() => useDiplomacyStore.getState().tickWars(gameHours));
-  push(() => useMoods.getState().tick(gameHours));
+  push(onWeekDay(dayNow, dayBefore, 5, () => useMoods.getState().tick(gameHours)));
   push(() => useEconomyStore.getState().tickEconomy(gameHours));
 
   // Budgeted daily pass (catch up at most 3 days per call after a long stall).
@@ -404,7 +408,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { recoverBreakaways(gameHours); });
     push(() => useDilemmas.getState().tick(gameHours));
     push(() => tickReign(gameHours));
-    push(bites(() => statecraftSteps(gameHours))); // pacts, ultimatums, calls, talks others host, coalitions (S7): once a turn
+    push(bites(() => statecraftSteps(gameHours, false))); // pacts, ultimatums, calls, talks others host, coalitions (S7): once a turn
     push(() => useWarLedger.getState().sync(gameHours)); // the war ledger opens and closes its records off the diplomacy store's wars (S1)
     // the war's day in the spec's order (section 0): the air first, then the sea, then the land battles under the sky they won
     push(bites(() => airWarSteps(gameHours)));
@@ -415,7 +419,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });
-    push(() => alliesWeek(gameHours));
+    push(onWeekDay(dayNow, dayBefore, 3, () => alliesWeek(gameHours)));
     push(() => aimsWeek(gameHours)); // what this start set out to do (store/aims)
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(() => pollVotes(gameHours));
@@ -428,6 +432,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
     push(bites(() => stockpilesDay(gameHours)));
+    push(bites(() => tradersSteps(gameHours))); // offers, orders, arms and used arms, with the stocks as they now stand
     if (today % 30 === PASS_DAY) push(bites(() => useRegimeStore.getState().regimesDay(gameHours)));
     // Has our own service found a plot against us yet? (GDD 26.6) Daily,
     // because a warning that waits for the monthly pass is a month late.

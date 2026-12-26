@@ -110,8 +110,10 @@ export function marketBoard(years: number): { category: ResourceCategory; index:
 
 /** Commodity intensity: how much of its output a nation spends on raw inputs.
  *  A service economy burns less per dollar than a smelting one. */
+const devs = new Map<string, number>(); // (of the opening year: it never moves)
 export function intensity(nationId: string, category: ResourceCategory): number {
-  const dev = devIndex(MACRO[nationId]?.pc ?? FALLBACK.perCapita);
+  let dev = devs.get(nationId);
+  if (dev === undefined) devs.set(nationId, (dev = devIndex(MACRO[nationId]?.pc ?? FALLBACK.perCapita)));
   return (MARKET.consumption[category] ?? 0) * (1 - MARKET.intensityDevSlope * dev);
 }
 
@@ -192,18 +194,9 @@ export function commodityPosition(
   years: number,
 ): CommodityPosition {
   const scale = marketScale();
-  let exports = 0;
-  let exportGain = 0; // the part of exports that is PRICE MOVEMENT, not baseline
-  for (const [id, points] of Object.entries(deposits)) {
-    const def = resourceById.get(id);
-    if (!def || points <= 0) continue;
-    const opening = points * def.value * 1e6 * scale; // index -> the market's units
-    // What is behind the lines or blockaded in does not sell (GDD 14.2): the
-    // lost volume counts against the nation exactly as a lower price would.
-    const sold = opening * (1 - offMarket(nationId, id)) * priceIndex(id, years);
-    exports += sold;
-    exportGain += sold - opening;
-  }
+  const dug = oursToday(deposits, years, nationId);
+  let exports = dug.exports;
+  let exportGain = dug.gain; // the part of exports that is PRICE MOVEMENT, not baseline
   // ground taken from others sells for whoever holds it, and what an enemy brigade stands on does not sell for us
   for (const [id, points] of Object.entries(groundSwing(nationId))) {
     const sold = points * (resourceById.get(id)?.value ?? 0) * 1e6 * scale * priceIndex(id, years);
@@ -237,15 +230,37 @@ export function commodityPosition(
 // fix belongs in build-resources.mjs, not here, and re-validating the fiscal
 // numbers is the real cost of it.
 
-/** A nation's extractive output valued at TODAY'S prices, which is what the
- *  royalty line in the ledger should be taxing. */
-export function pricedResourceOutput(deposits: Record<string, number>, years: number, nation?: string): number {
-  let total = 0;
+/** What lies in a nation's own ground, sold at today's prices: the same for as long as the prices stand, and asked for many times a day. */
+interface Dug { exports: number; gain: number; priced: number }
+let dugNow: { prices: unknown; scale: number; by: Map<string | undefined, { of: unknown; d: Dug }> } = { prices: null, scale: 0, by: new Map() };
+function oursToday(deposits: Record<string, number>, years: number, nation?: string): Dug {
+  const scale = marketScale();
+  if (years > 0) {
+    priceIndex('', years); // (puts today's prices in place)
+    if (dugNow.prices !== kept || dugNow.scale !== scale) dugNow = { prices: kept, scale, by: new Map() };
+    const hit = dugNow.by.get(nation);
+    if (hit?.of === deposits) return hit.d;
+  }
+  const d: Dug = { exports: 0, gain: 0, priced: 0 };
   for (const [id, points] of Object.entries(deposits)) {
     const def = resourceById.get(id);
     if (!def || points <= 0) continue;
-    total += points * (1 - offMarket(nation, id)) * def.value * 1e6 * priceIndex(id, years);
+    const opening = points * def.value * 1e6 * scale; // index -> the market's units
+    // What is behind the lines or blockaded in does not sell (GDD 14.2): the
+    // lost volume counts against the nation exactly as a lower price would.
+    const off = offMarket(nation, id), price = priceIndex(id, years), sold = opening * (1 - off) * price;
+    d.exports += sold;
+    d.gain += sold - opening;
+    d.priced += points * (1 - off) * def.value * 1e6 * price;
   }
+  if (years > 0) dugNow.by.set(nation, { of: deposits, d });
+  return d;
+}
+
+/** A nation's extractive output valued at TODAY'S prices, which is what the
+ *  royalty line in the ledger should be taxing. */
+export function pricedResourceOutput(deposits: Record<string, number>, years: number, nation?: string): number {
+  let total = oursToday(deposits, years, nation).priced;
   for (const [id, points] of Object.entries(groundSwing(nation))) total += points * (resourceById.get(id)?.value ?? 0) * 1e6 * priceIndex(id, years);
   return Math.max(0, total);
 }

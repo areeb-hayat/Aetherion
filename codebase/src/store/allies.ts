@@ -106,7 +106,9 @@ function bringAir(n: string, foe: string): void {
   let need = Math.min(A.comes.squadrons, Math.floor(planes.length * (1 - A.comes.share))) - near; if (need <= 0) return;
   const w = Object.values(D().wars).find((x) => sideOf(x, n) && sideOf(x, foe) && sideOf(x, n) !== sideOf(x, foe)); if (!w) return;
   const side = sideOf(w, n)!, hosts = [side === 'attacker' ? w.attacker : w.defender, ...(side === 'attacker' ? w.attackerAllies : w.defenderAllies)].filter((x) => x !== n && coBelligerents(x, n));
-  const close = (x: string) => usableBases(x, 'AIR_BASE').filter((i) => controllerOf(i.province) === x && distanceKm(i.province, front) <= A.comes.frontKm && berthsFree(i, n) > 0);
+  const near1 = new Map<string, ReturnType<typeof usableBases>>();
+  const close = (x: string) => { let v = near1.get(x); if (!v) near1.set(x, (v = placesNear(x))); return v; };
+  const placesNear = (x: string) => usableBases(x, 'AIR_BASE').filter((i) => controllerOf(i.province) === x && distanceKm(i.province, front) <= A.comes.frontKm && berthsFree(i, n) > 0);
   if (!close(n).length && !hosts.some((x) => leaveOf(x, n, 'AIR_BASE') && close(x).length)) {
     const host = hosts.filter((x) => close(x).length && !resting(`leave:${x}>${n}:AIR_BASE`))[0]; if (!host) return;
     if (host === me()) {

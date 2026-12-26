@@ -732,3 +732,8 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - The three new carriers have their drawings in the art folder too.
 - Places kept empty for countries founded later are not asked for a name, a government or a colour. Tunnels and bridges over the sea do not make two countries touch on the map, so their colours need not differ as much.
 - The world's books of the first day are compared without soldiers, because soldiers calm the place they stand in since step 5. The limits did not move.
+### A quicker day, and version 0.10.0
+- The computer's weekly work is spread over the week: moods on one day, allied help on another; traders count after the market. Lists that every country copied for itself are now shared for the day. A late game day of Nigeria went from 123 to about 91 thousandths of a second (measured, not yet the whole suite).
+- Other countries sign trade treaties half as readily: after 8 years the world held 482, over the limit of 480; now about 435.
+- Somaliland and Northern Cyprus have their flags; their place was empty.
+- Manual, guide, handover, spec status and the table of checks describe 0.10.

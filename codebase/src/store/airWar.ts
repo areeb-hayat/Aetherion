@@ -599,6 +599,8 @@ export function* airWarSteps(gameHours: number): Bits {
   units = units.filter((u) => !isShieldUnit(u));
   const gone: Unit[] = [];
   const grounded: Unit[] = [];
+  // where a fleet has its oiler and stores with it (P-041)
+  const oilers = new Set<string>(); for (const o of units) if (o.type === 'AUXILIARY' && o.strength > 0 && isActive(o)) oilers.add(`${o.nation}|${o.location}`);
   units = units.map((u) => {
     const l = losses.get(u.id);
     const c = credit.get(u.id);
@@ -629,7 +631,7 @@ export function* airWarSteps(gameHours: number): Bits {
     else if (isActive(v) && domainOfType(v.type) !== 'land' && l === undefined && v.strength < 1 && !(v.order?.kind === 'MISSION')
       && !(domainOfType(v.type) === 'naval' && (useWorldStore.getState().provinces.get(v.location)?.isSea ?? false)
         // ...unless a fleet oiler and its stores are with them (P-041).
-        && !units.some((o) => o.type === 'AUXILIARY' && o.nation === v.nation && o.location === v.location && o.strength > 0 && isActive(o)))) {
+        && !oilers.has(`${v.nation}|${v.location}`))) {
       const add = Math.min(recoveryPerDay(v), 1 - v.strength);
       v = { ...v, strength: v.strength + add, record: { ...v.record, replaced: v.record.replaced + add } };
     }

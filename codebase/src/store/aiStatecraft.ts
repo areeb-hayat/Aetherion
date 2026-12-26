@@ -4,6 +4,7 @@
  * one act each, chosen from the same catalogue the player has and paid for out of their own treasuries. What is done to us waits for our answer
  * on the desk; pressure comes at once, with its reason. Everything is read off the state of the world and the seeded luck, so a reloaded campaign goes the same way.
  */
+import { pactsOf } from '@/sim/pairIndex';
 import type { Bits } from '@/sim/bits';
 import { AI_DEALS, AI_STATE, DEMAND_ORDER } from '@/config/aiDictionary';
 import { MEDIATE, PACTS, VERBS } from '@/config/diplomacyDictionary';
@@ -100,7 +101,7 @@ export function offerUs(actor: string, verb: string, motive: string): boolean {
 /* ---- treaties it no longer wants --------------------------------------------------------------------------------------------------- */
 
 const strength = (a: string, b: string) => forcesOf(a).total / Math.max(1e-9, forcesOf(b).total);
-const treatiesOf = (n: string): [string, TreatyType][] => Object.entries(D().treaties).flatMap(([k, l]) => { const [a, b] = k.split('|'); return a === n ? l.map((t): [string, TreatyType] => [b, t]) : b === n ? l.map((t): [string, TreatyType] => [a, t]) : []; });
+const treatiesOf = (n: string): [string, TreatyType][] => pactsOf(D().treaties, n).flatMap(([who, l]) => l.map((t): [string, TreatyType] => [who, t]));
 export function reviewTreaties(n: string, t: Temper): boolean {
   for (const [them, kind] of treatiesOf(n)) {
     if (kind === 'VASSAL' || !isSovereign(them)) continue;

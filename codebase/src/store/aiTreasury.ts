@@ -7,6 +7,7 @@
  *  time, the first time a nation is asked (no daily pass over the world), from last month's ledger: the same books the player reads.
  *  Saved with the campaign ('aetherion-ai-treasury').
  */
+import { running } from '@/sim/bits';
 import { effectsOf } from '@/sim/buildingChannel';
 import { tradeKeptOf } from '@/sim/tradeChannel';
 import { create } from 'zustand';
@@ -29,6 +30,15 @@ export const useAiTreasury = create<State>()(
   ),
 );
 export const resetAiTreasury = () => useAiTreasury.getState().reset();
+
+/** Write down what a nation holds. Hundreds of payments fall in one run of the world's work: they share one copy of the books. */
+let own: unknown = null, ownRun = 0;
+function put(nation: string, e: Entry): void {
+  const { money } = useAiTreasury.getState();
+  if (running.id && ownRun === running.id && own === money) { money[nation] = e; return useAiTreasury.setState({ money }); }
+  own = { ...money, [nation]: e }; ownRun = running.id;
+  useAiTreasury.setState({ money: own as State['money'] });
+}
 
 /** A year of what an AI nation's raised units cost to keep (only those raised this campaign carry an upkeep: the starting forces are in its defence budget). */
 function raisedUpkeep(nation: string): number {
@@ -58,7 +68,7 @@ function settle(nation: string): Entry {
     const m = Math.min(AI_TREASURY.capYears * revenue, Math.max(0, e.m + (perYear * months) / 12));
     e = { m, at: e.at + months * AI_TREASURY.monthHours };
   }
-  if (e !== held) useAiTreasury.setState((s) => ({ money: { ...s.money, [nation]: e } }));
+  if (e !== held) put(nation, e);
   return e;
 }
 
@@ -68,13 +78,13 @@ export const aiMoney = (nation: string): number => settle(nation).m;
 /** Money comes in (a deal with the player). The yearly ceiling still trims it at the next month. */
 export function aiReceive(nation: string, amount: number): void {
   const e = settle(nation);
-  if (amount > 0) useAiTreasury.setState((s) => ({ money: { ...s.money, [nation]: { ...e, m: e.m + amount } } }));
+  if (amount > 0) put(nation, { ...e, m: e.m + amount });
 }
 
 /** Pay `amount`; false (and nothing paid) when the treasury is short. */
 export function aiPay(nation: string, amount: number): boolean {
   const e = settle(nation);
   if (amount > e.m) return false;
-  useAiTreasury.setState((s) => ({ money: { ...s.money, [nation]: { ...e, m: e.m - amount } } }));
+  put(nation, { ...e, m: e.m - amount });
   return true;
 }

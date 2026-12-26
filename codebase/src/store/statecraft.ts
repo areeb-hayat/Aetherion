@@ -805,7 +805,10 @@ const extraTurns: ((h: number) => void | Bits)[] = [];
 /** The peace table hangs its own weekly work here (it imports this store). */
 export const onStatecraftTurn = (f: (h: number) => void | Bits) => { if (!extraTurns.includes(f)) extraTurns.push(f); };
 export const statecraftDay = (h: number): void => whole(statecraftSteps(h));
-export function* statecraftSteps(h: number): Bits {
+/** The traders' part of the turn (deals and used arms) may wait until the market has had its week: then the world's stocks are counted once for both. */
+let owed = false;
+export function* tradersSteps(h: number): Bits { if (!owed) return; owed = false; for (const f of extraTurns) { const more = f(h); if (more) yield* more; yield; } }
+export function* statecraftSteps(h: number, tradersToo = true): Bits {
   const turn = Math.floor(h / TURN_H);
   if (turn === S().lastTurn) return;
   useStatecraft.setState({ lastTurn: turn });
@@ -817,7 +820,8 @@ export function* statecraftSteps(h: number): Bits {
   mediationTurn(h);
   coalitionTurn(h);
   leaderTurn();
-  for (const f of extraTurns) { yield; const more = f(h); if (more) yield* more; }
+  if (tradersToo) for (const f of extraTurns) { yield; const more = f(h); if (more) yield* more; }
+  else owed = true;
   const s = S();
   if (Object.values(s.demil).some((r) => r.until <= h) || Object.values(s.arms).some((r) => r.until <= h)) useStatecraft.setState({ demil: Object.fromEntries(Object.entries(s.demil).filter(([, r]) => r.until > h)) as State['demil'], arms: Object.fromEntries(Object.entries(s.arms).filter(([, r]) => r.until > h)) });
 }

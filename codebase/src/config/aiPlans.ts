@@ -19,13 +19,13 @@ export interface PlanDef {
 }
 export const PLANS: Record<PlanId, PlanDef> = {
   rich: { says: 'Means to grow rich: works, schools and trade', icon: 'money', army: 0.85, builds: ['IND-01', 'LIF-02', 'CIV-02', 'IND-03', 'LIF-01', 'LIF-05', 'PWR-04', 'NXT-06'], where: 'people',
-    acts: { trade_agreement: 12, improve: 14, exchange: 14, summit: 6, non_aggression: 8, denounce: -12, show_of_force: -20, export_controls: -8 }, war: { foe: -99, other: -99 } },
+    acts: { trade_agreement: 6, improve: 14, exchange: 14, summit: 6, non_aggression: 8, denounce: -12, show_of_force: -20, export_controls: -8 }, war: { foe: -99, other: -99 } },
   arm: { says: 'Arms itself against {foe}', icon: 'soldiers', army: 1.4, builds: ['MIL-04', 'MIL-05', 'MIL-06', 'MIL-10', 'IND-01', 'GOV-03'], where: 'front',
     acts: { alliance: 10, defence_pact: 14, joint_exercise: 12, show_of_force: 14, share_intel: 10, export_controls: 8 }, war: { foe: 0.55, other: -1 } },
   regain: { says: 'Wants its land back from {foe}', icon: 'map', army: 1.35, builds: ['MIL-06', 'MIL-04', 'IND-01', 'MIL-05', 'CIV-01'], where: 'front',
     acts: { alliance: 8, show_of_force: 16, denounce: 14, sanctions: 6, close_border: 6 }, war: { foe: 0.9, other: -1 } },
   lead: { says: 'Wants to lead its part of the world', icon: 'council', army: 1.15, builds: ['CIV-02', 'LIF-05', 'CIV-01', 'NXT-06', 'MIL-05', 'IND-03'], where: 'people',
-    acts: { alliance: 10, gift: 22, crisis_aid: 16, summit: 14, envoy: 12, improve: 12, trade_agreement: 5 }, war: { foe: 0.05, other: -0.4 } },
+    acts: { alliance: 10, gift: 22, crisis_aid: 16, summit: 14, envoy: 12, improve: 12, trade_agreement: 2 }, war: { foe: 0.05, other: -0.4 } },
   bomb: { says: 'Wants a bomb of its own', icon: 'missile', army: 1.1, builds: ['PWR-02', 'CIV-02', 'MIL-04', 'MIL-05', 'IND-03'], where: 'inland',
     acts: { expel_diplomats: 10, close_sky: 8, improve: 4 }, war: { foe: -1, other: -2 } },
   quiet: { says: 'Wants to stay out of trouble', icon: 'talk', army: 0.95, builds: ['CIV-01', 'LIF-01', 'LIF-02', 'SOC-02', 'PWR-03', 'GOV-03', 'MIL-10'], where: 'people',

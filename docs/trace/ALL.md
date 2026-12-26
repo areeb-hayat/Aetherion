@@ -280,3 +280,30 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | C4 | A landing by sea ordered, or refused with a reason | S6, S13 | `hud: 12.` |
 | C5 | Every nation starts with a force and free places | S12 | `govern: 17.` |
 | C6 | A market earns by local demand | S8 | `trade web: 16.` |
+
+## Things that must make sense (`docs/SPEC_REALISM.md`), 2026-12-27
+
+| Spec | What was built | Checks |
+|---|---|---|
+| 1 | Rivers, harbours, canals, ice, no river as a short cut | `real: ways 1`, `real: ways 2`, `real: ways 3`, `real: ways 4` |
+| 2 | The open sea: straits, weeks at sea, room at sea, hired ships, closed seas, the way over the date line | `real: ways 5`, `real: ways 6`, `real: ways 7`, `real: ways 10` |
+| 3, 4.4 | Four kinds of aircraft carrier, who may build them, squadrons on deck | `real: carriers 1` to `real: carriers 5` |
+| 4.1 to 4.3 | Any country can start a navy or air force; prices by the thing itself | `real: small countries 1`, `real: small countries 2`, `real: small countries 3` |
+| 5 | Tunnels, bridges, mountain roads and passes | `real: ways 8`, `real: ways 9` |
+| 6 | Disband, sell and buy used; the others trade too | `real: used 1`, `real: used 2`, `real: used 3` |
+| 7 | Soldiers calm a province; three ways to win it over; releasing a country | `real: land 1` to `real: land 6` |
+| 8 | Real names, renamed cities, our flag, flags of units and vassals | `real: names 1`, `real: names 2`, `real: flags 1`, `real: flags 2` |
+| 9 | The home screen | `real: flags 2` |
+| 10 | Letters, offers of peace, sheet titles, reeds in the marsh | `real: letters 1`, `real: letters 2`, `real: letters 3` |
+| 14 | Provinces that grow by themselves and show their books | `real: provinces 1`, `real: provinces 2`, `real: provinces 3` |
+| 15.1 to 15.4 | Every country has a plan, errs for a reason, and now and then makes a great move | `real: others 1`, `real: others 2`, `real: others 3`, `real: great moves 1` |
+| 15.5 | Allies fight as one | `real: allies 1` to `real: allies 6` |
+| 16 | The country is the difficulty; one length | `real: start 1`, `real: start 2` |
+| 17 | Speed: a turn in about a second, the ground ready before we come | `real: speed 1`, `real: speed 2`, `performance: a game-day`, `performance: the frame` |
+| 18.1 | Advice, never automatic | `real: advice 1`, `real: advice 2` |
+| 18.2, 18.3 | Aims of our own and glory by where we began | `real: aims 1`, `real: aims 2`, `real: glory 1` |
+| 18.4 | The world's front page | `real: great moves 1` |
+| 18.5 | Things that happen in a place | `real: places 1` |
+| 18.6 | The film of the map and a picture to send | `real: film 1` |
+| 18.7 | Our own wonder | `real: wonder 1`, `real: wonder 2` |
+| 18.8 | Why did that happen? | `real: why 1` |

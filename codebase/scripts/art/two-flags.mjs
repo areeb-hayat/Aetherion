@@ -1,0 +1,6 @@
+// The two flags the flag set leaves out: Somaliland and Northern Cyprus, drawn at the size of the others.
+import sharp from 'sharp';
+const star = (cx, cy, r, turn = 0) => Array.from({ length: 10 }, (_, i) => { const a = (Math.PI / 5) * i - Math.PI / 2 + turn, q = i % 2 ? r * 0.382 : r; return `${(cx + q * Math.cos(a)).toFixed(1)},${(cy + q * Math.sin(a)).toFixed(1)}`; }).join(' ');
+const out = async (name, w, h, body) => { const f = `public/data/flags/${name}.png`; await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`)).png({ palette: true }).toFile(f); console.log(f); };
+await out('sol', 320, 160, `<path fill="#fff" d="M0 0h320v160H0z"/><path fill="#006c35" d="M0 0h320v53.3H0z"/><path fill="#d21034" d="M0 106.7h320V160H0z"/><polygon points="${star(160, 81, 22)}"/><text x="160" y="36" font-family="Arial,Segoe UI" font-size="27" font-weight="700" fill="#fff" text-anchor="middle" direction="rtl">لا إله إلا الله محمد رسول الله</text>`);
+await out('cyn', 320, 213, `<path fill="#fff" d="M0 0h320v213H0z"/><path fill="#e30a17" d="M0 21h320v21H0zM0 171h320v21H0z"/><circle cx="118" cy="106.5" r="43" fill="#e30a17"/><circle cx="129" cy="106.5" r="34.5" fill="#fff"/><polygon fill="#e30a17" points="${star(178, 106.5, 22, -Math.PI / 2 + Math.PI / 2)}"/>`);

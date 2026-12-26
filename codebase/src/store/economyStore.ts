@@ -27,6 +27,7 @@
  *                                           → reserves: treasury drains (crisis)
  */
 import { atHome, newLandLost } from '@/sim/homeChannel';
+import { laidOn, pactsOf } from '@/sim/pairIndex';
 import { afterWarPerYear } from '@/store/manpower';
 import { guardBill } from '@/store/occupation';
 import { settlingBill } from '@/store/assimilation';
@@ -271,11 +272,9 @@ function tradeMultFor(actor: string, myGdp: number): number {
   if (myGdp <= 0) return 1;
   const view = tradeView();
   let boost = 0;
-  for (const [pk, list] of Object.entries(useDiplomacyStore.getState().treaties)) {
+  for (const [other, list] of pactsOf(useDiplomacyStore.getState().treaties, actor)) {
     if (!list.includes('TRADE')) continue;
-    const [a, b] = pk.split('|');
-    if (a !== actor && b !== actor) continue;
-    boost += TRADE.treatyBoost * Math.max(0, Math.min(1, tradeShare(actor, a === actor ? b : a, view)));
+    boost += TRADE.treatyBoost * Math.max(0, Math.min(1, tradeShare(actor, other, view)));
   }
   return (1 + Math.min(TRADE.treatyBoostCap, boost)) * tradeKeptOf(actor);
 }
@@ -311,9 +310,8 @@ export function sanctionWeight(actor: string): number {
   if (worldOutput.rev !== w.sovereigntyRev) worldOutput = { rev: w.sovereigntyRev, v: [...w.nations.keys()].reduce((n, id) => n + (getNationStat(id)?.gdp ?? 0), 0) || 1 };
   const unit = GROWTH.sanctionUnit * worldOutput.v;
   let n = 0;
-  for (const [k, list] of Object.entries(useDiplomacyStore.getState().sanctions)) {
-    if (!list.length || !k.endsWith(`>${actor}`)) continue;
-    const from = k.split('>')[0];
+  for (const [from, list] of laidOn(useDiplomacyStore.getState().sanctions, actor)) {
+    if (!list.length) continue;
     // sanctions aimed at some goods only weigh as much as those goods do
     n += ((getNationStat(from)?.gdp ?? 0) / unit) * (list.includes('EMBARGO') ? 1 : weightOfSectors(sanctionedSectors(from, actor)));
   }

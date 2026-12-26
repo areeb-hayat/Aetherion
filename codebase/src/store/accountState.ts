@@ -26,7 +26,7 @@ interface State {
   week?: Partial<Record<string, number>>;
   why?: Partial<Record<string, string>>;
 }
-const fresh = (): State => ({ opened: null, lumps: {}, records: [] });
+const fresh = (): State => ({ opened: null, lumps: {}, records: [], goods: {} });
 export const useAccount = create<State>()(persist(fresh, { name: 'aetherion-account', version: 1, storage: deferredStorage<State>() }));
 export const resetAccount = () => useAccount.setState(fresh(), true);
 
