@@ -119,11 +119,12 @@ function Front({ foe }: { foe: string }) {
   const f = useStanding((s) => s.fronts.find((x) => x.foe === foe)), [slot, setSlot] = useState<SlotId>(f?.slot ?? 'general1'), [msg, setMsg] = useState<string | null>(null);
   const give = (aim: FrontAim, target?: number, who: SlotId = slot) => { const r = giveFront(foe, who, aim, target); setMsg(r.ok ? null : r.reason ?? null); };
   const pick = () => useUIStore.getState().setPick({ label: 'Which place should they take?', go: (pid) => { useUIStore.getState().setPick(null); give('take', pid); } });
-  useUnitStore((s) => s.control); const none = !f && !frontierWith(playerActor() ?? '', foe).length;
+  useUnitStore((s) => s.control); const none = !frontierWith(playerActor() ?? '', foe).length;
   if (none) return (
     <div className="space-y-2 border-b border-th-hair py-2 last:border-b-0" data-testid={`front-${foe}`}>
       <p className="text-th-row font-semibold"><Country id={foe}>Against {nm(foe)}</Country></p>
       <Says>No front yet: our land does not touch theirs. Put brigades ashore from landing ships, and a general can run the front from there.</Says>
+      {f && <Button className="w-full" onClick={() => takeBackFront(foe)}>Take command back</Button>}
     </div>
   );
   return (

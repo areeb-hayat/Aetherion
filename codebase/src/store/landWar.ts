@@ -331,6 +331,10 @@ function settle() {
       if (occ === owner || !mapEnemies(occ, owner)) {
         if (control === s.control) control = { ...s.control };
         delete control[Number(pidS)];
+      } else {
+        // his own war is over and he only helps in another: what he holds belongs to whoever's war that is (spec 15.5)
+        const whose = warOwnerOf(occ, owner);
+        if (whose !== occ) { if (control === s.control) control = { ...s.control }; control[Number(pidS)] = whose; }
       }
     }
     // A clock only runs against someone we are at war with.

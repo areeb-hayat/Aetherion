@@ -745,3 +745,7 @@ The owner asked for four things before friends get it: no freeze on the first cl
   - A general was offered a front where our land does not touch theirs. The card now says what is needed first.
   - "Third Alliance of Azerbaijan and Turkey" counted their other treaties too; "The Turkey Election of 2026" is now "The Election of 2026 in Turkey"; "lasts 99 turns" is "more than two years"; "Forces and works use" also held growth, and says so.
 - **Check moved:** `start: 4` looks for the heading of the home screen as it reads since step 8.
+- **From the whole suite and the long games:**
+  - A country whose own war was over, and who still helped in another war against the same enemy, kept the land it held. It now goes to whoever's war goes on. Check: `real: allies 8`.
+  - **A small war stays small.** Countries tip into war at the same point, so 45 could join against Iran in two days. Without a treaty only the four nearest join each side; the rest answer with words, trade and sanctions.
+  - Troops of a friend no longer read red on the table.

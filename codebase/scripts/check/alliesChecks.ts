@@ -2,7 +2,10 @@
 import { GREAT, MOVES, PLANS, type MoveId } from '@/config/aiPlans';
 import { ALLIES } from '@/config/allies';
 import { seenOdds, warOdds, ACTING_POWERS } from '@/sim/aiForeignPolicy';
-import { pairKey } from '@/sim/diplomacy';
+import { inDefencePact, pairKey } from '@/sim/diplomacy';
+import { bindsToFight } from '@/config/diplomacy';
+import { COALITION } from '@/config/coalition';
+import { registerEscalationGate } from '@/sim/escalationChannel';
 import { neighbours } from '@/sim/graph';
 import { isSovereign } from '@/sim/sovereignty';
 import { domainOfType, type Unit } from '@/sim/units';
@@ -113,6 +116,16 @@ export function alliesChecks({ run, ok, freshCampaign, play }: Tools) {
     const row = () => alliesIn(pk).find((r) => r.id === 'GBR')!; play(0.05); const soon = row(); ok(soon.sent.ships >= 3 && /ships/.test(soon.doing), `after three weeks: ${soon.sent.ships} ships (${soon.doing})`);
     play(0.2); const then = row(); ok(then.sent.ships > 0 && then.sent.squadrons + then.sent.brigades > 0, `after three months: ${then.sent.ships} ships, ${then.sent.squadrons} squadrons, ${then.sent.brigades} brigades`);
     freshCampaign('USA'); D().aiAct('USA', 'IRN', 'declare_war', 'testing'); ok(!frontierWith('USA', 'IRN').length && !advice().some((x) => /general the front/.test(JSON.stringify(x))), 'without a common edge nobody advises to hand the front to a general');
+  });
+
+  run('real: allies 8. a small war stays small: only the nearest few join without a treaty; and who only helps holds no land, also when a war of his own is over', () => {
+    freshCampaign('NZL'); useDiplomacyStore.setState((s) => { const deltas = { ...s.deltas }; for (const n of ACTING_POWERS) if (n !== 'IRN') deltas[`${n}>IRN`] = -160; return { deltas }; });
+    ok(D().opinionOf('ETH', 'IRN') < -45 && D().opinionOf('FRA', 'IRN') < -45, 'the whole world dislikes Iran'); D().aiAct('IRN', 'TUR', 'declare_war', 'testing'); const k = pairKey('IRN', 'TUR'); 
+    // their parliaments all tip at the same point: when they do, not everybody may march
+    const was = registerEscalationGate({ declare: () => null, join: () => null }); play(0.02); registerEscalationGate(was);
+    const w = D().wars[k], free = w.defenderAllies.filter((n) => !inDefencePact(n, 'TUR') && !bindsToFight(D().pairMods(n, 'TUR').treaties)); ok(free.length > 0 && free.length <= COALITION.interest.volunteers, `beside Turkey without a treaty: ${free.join(', ') || 'nobody'}`);
+    let at = 0; shared((all) => { at = edge(); return [foot(all, 'POL', 'a0', { location: at, zone: zonesOf(at)[0]?.id })]; }); const both = D().wars; useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pairKey('POL', 'RUS')]: { ...s.wars[PK], attacker: 'POL', defender: 'RUS', attackerAllies: [], defenderAllies: [] } } }));
+    useUnitStore.setState((s) => ({ control: { ...s.control, [at]: 'POL' }, rev: s.rev + 1 })); days(1); ok(controllerOf(at) === 'POL', 'Poland holds it in a war of its own'); useDiplomacyStore.setState({ wars: both }); days(1); ok(controllerOf(at) === 'UKR', `when that war is over it is Ukraine's, whose war goes on (${controllerOf(at)})`);
   });
 
   run('real: allies 6. helpers get thanks, and their part of the war money', () => {

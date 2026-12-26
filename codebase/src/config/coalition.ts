@@ -67,6 +67,8 @@ export const COALITION = {
     /** A war beyond this reach (in `WAR_RULES.projectionRange` units) is
      *  somebody else's problem, for an ally as much as for an aggressor. */
     reachLimit: 1.5,
+    /** Countries no treaty calls that join one side of one war: the nearest few. The rest of the world takes a stand with words, trade and sanctions. */
+    volunteers: 4,
     /** A non-aggression pact with a belligerent bars joining against them.
      *  It is a smaller promise than an alliance and it still means something. */
     napBinds: true,

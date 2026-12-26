@@ -619,3 +619,5 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Our own wonder:** 2% of a year's output in all, about 2.3 years, one in ten years. Only we build one, other countries do not. To change: `wonder` in `config/projects.ts`, `config/ourWonder.ts`. The look follows the approved landmarks; the owner has not seen it yet (`docs/img/realism/own-wonders.jpg`).
 - **The film shows borders, not front lines:** land counts when it changes owner in a peace, not while an army stands on it.
 - **Other countries sign trade treaties half as readily**, so the web of treaties stops growing without end. To change: `trade_agreement` in `config/aiPlans.ts`.
+- **At most four countries without a treaty join each side of a war**, the nearest first. Before, 45 could join a small war in two days. To change: `volunteers` in `config/coalition.ts`.
+- **Of helpers who cannot walk to the war, the three strongest fleets sail.** To change: `helpers` in `config/naval.ts`.

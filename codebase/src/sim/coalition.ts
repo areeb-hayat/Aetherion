@@ -296,7 +296,14 @@ export function coalitionTick(gameHours: number, years: number, candidates: read
     }
     if (age < 0 || age > lastPass) continue;
 
-    for (const id of candidates.slice(0, COALITION.maxCandidates)) {
+    // those no treaty calls are few, and the nearest come first
+    const asked = candidates.slice(0, COALITION.maxCandidates), chosen = new Map<string, number>([['attacker', 0], ['defender', 0]]);
+    if (age !== P.obligation) {
+      const far = new Map(asked.map((n) => [n, reachBetween(n, war.defender)]));
+      asked.sort((a, b) => far.get(a)! - far.get(b)! || (a < b ? -1 : 1));
+      for (const [side, list] of [['attacker', war.attackerAllies], ['defender', war.defenderAllies]] as const) for (const n of list) if (!inDefencePact(n, war[side]) && !bindsToFight(d.pairMods(n, war[side]).treaties)) chosen.set(side, chosen.get(side)! + 1);
+    }
+    for (const id of asked) {
       // Re-read the war each time: a verdict committed a moment ago changed the
       // balance, and the next state to be asked should see that. This is what
       // makes a coalition SNOWBALL within a pass rather than all of it being
@@ -308,7 +315,8 @@ export function coalitionTick(gameHours: number, years: number, candidates: read
       if (v.kind === 'join') {
         // GDD 4.1: a state that joins by CHOICE steps the war up a rung and faces
         // the same locks; one bound by a pact answers its obligation regardless.
-        if (!v.bound && joinBlock(pk, id, v.side)) continue;
+        if (!v.bound && (chosen.get(v.side)! >= COALITION.interest.volunteers || joinBlock(pk, id, v.side))) continue;
+        if (!v.bound) chosen.set(v.side, chosen.get(v.side)! + 1);
         useDiplomacyStore.getState().joinWar(pk, v.side, id, v.bound, v.reason, gameHours);
       } else if (v.kind === 'clause') {
         useDiplomacyStore.getState().standAside(id, current.defender, true, v.reason, gameHours);

@@ -11,8 +11,11 @@ export interface Gate {
   join: (pk: string, joiner: string, side: 'attacker' | 'defender') => string | null;
 }
 let gate: Gate | null = null;
-export const registerEscalationGate = (g: Gate) => {
+/** Puts a gate in place, and hands back the one that stood there. */
+export const registerEscalationGate = (g: Gate | null): Gate | null => {
+  const was = gate;
   gate = g;
+  return was;
 };
 export const declareBlock = (actor: string, them: string, undeclared: boolean) => gate?.declare(actor, them, undeclared) ?? null;
 export const joinBlock = (pk: string, joiner: string, side: 'attacker' | 'defender') => gate?.join(pk, joiner, side) ?? null;
