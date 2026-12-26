@@ -5,7 +5,6 @@
  */
 import { MONEY, type MoneyCause } from '@/config/notices';
 import { TURN_DAYS } from '@/config/stockpiles';
-import { useAccount } from '@/store/accountState';
 import { nextArmsMoney } from '@/store/armsOrders';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -51,7 +50,6 @@ export function nextTurnMoney(): NextMoney {
   if (!ledger || !me) return { total: 0, bonds: 0, lines: [] };
   const now = useSimStore.getState().gameHours, until = (Math.floor(now / TURN_H + 1e-6) + 1) * TURN_H;
   const steady = financing?.treasuryDriftPerYear ?? ledger.balance, income = ledger.revenue.total, bonds = financing?.bondIssuancePerYear ?? 0;
-  const last = useAccount.getState().records[0]?.money ?? [];
   const by = (k: MoneyCause, amount: number): NextLine => ({ label: MONEY[k], amount });
   const all: NextLine[] = [
     { label: 'Taxes, trade and royalties', amount: income / TURNS, budget: true },
@@ -65,8 +63,6 @@ export function nextTurnMoney(): NextMoney {
     by('peace', instalments(me, until) + nextTribute(me)),
     by('loans', nextLent() + rescuePart(until)),
     by('nuclear', -bombs(me)),
-    // what the ministers of the regions spend is up to them: as much as last turn
-    ...last.filter((l) => l.label === MONEY.regions),
   ];
   const lines = all.filter((l) => Math.abs(l.amount) >= 1);
   return { total: lines.reduce((n, l) => n + l.amount, 0), bonds: bonds / TURNS, lines };

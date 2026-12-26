@@ -25,7 +25,6 @@
  *  police relief and resentment, grows insurgencies, drips campaign support,
  *  resolves scheduled referendums, and grinds wars of independence.
  */
-import { regionMood } from '@/sim/homeChannel';
 import { controllerOf } from '@/store/unitStore';
 import { turnWord } from '@/lib/turnText';
 import { create } from 'zustand';
@@ -384,7 +383,7 @@ export const usePoliticsStore = create<PoliticsState>()(
           fallout: falloutUnrestAt(p.id, gameHours),
           activeProjectProgress,
           builtEconTiers,
-          devUnrest: devUnrestOf(p.id, p.nationId) + siegeUnrestAt(p.id) + (owned ? regionMood(p.id) : 0),
+          devUnrest: devUnrestOf(p.id, p.nationId) + siegeUnrestAt(p.id),
           gameHours,
         }, parts);
       },

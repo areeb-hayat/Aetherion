@@ -89,7 +89,7 @@ export const WANTS = def({
   study: { group: 'thinkers', asks: 'a finished research', short: 'A finished research', points: 5, turns: 52, need: 1, count: (n) => (useResearchStore.getState().done[n] ?? []).length, open: 'build.research' },
   peace: { group: 'faithful', asks: 'peace', short: 'Peace', points: 7, turns: 20, need: 1, count: (n, _at, o) => Number(!foes(n, 0).includes(o ?? '')), when: (n) => foes(n, 12).length > 0, other: (n) => foes(n, 12)[0], open: 'army.war' },
   hospital: { group: 'faithful', asks: 'a new hospital', short: 'A new hospital', points: 4, turns: 26, need: 1, count: (n, at) => begun(n, at, ['CIV-01']), open: 'build.now' },
-  calm: { group: 'faithful', asks: 'quiet at home: half the rebel provinces back', short: 'Half the rebels gone', points: 7, turns: 26, need: (n) => Math.ceil(rebels(n) / 2), count: (n) => -rebels(n), when: (n) => rebels(n) >= 4, open: 'nation.regions' },
+  calm: { group: 'faithful', asks: 'quiet at home: half the rebel provinces back', short: 'Half the rebels gone', points: 7, turns: 26, need: (n) => Math.ceil(rebels(n) / 2), count: (n) => -rebels(n), when: (n) => rebels(n) >= 4, open: 'people.security' },
 });
 function granary(n: string): boolean { const f = stockView(n).find((r) => r.id === 'FOOD'); return !!f && !f.short && (f.turnsLeft === null || f.turnsLeft >= 26); }
 const want = (id: WantId): Want => WANTS[id];

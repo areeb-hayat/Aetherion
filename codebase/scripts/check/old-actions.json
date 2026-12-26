@@ -430,8 +430,6 @@
 "usePretexts:list",
 "useRegimeStore:reset",
 "useRegimeStore:rev",
-"useRegions:posts",
-"useRegions:regions",
 "useReign:end",
 "useReputation:pledges",
 "useResearchStore:current",

@@ -23,7 +23,6 @@
 import { work } from '@/sim/buildingChannel';
 import { poolShort, resetManpower } from '@/store/manpower';
 import { resetOccupation } from '@/store/occupation';
-import { resetRegions } from '@/store/regions';
 import { resetStanding } from '@/store/standing';
 import { resetGoals } from '@/store/goals';
 import { resetHome } from '@/store/home';
@@ -1507,7 +1506,6 @@ export const useUnitStore = create<UnitState>()(
         resetRecover();
         resetManpower();
         resetOccupation();
-        resetRegions();
         resetStanding();
         resetGoals();
         resetHome(); resetProjects(); resetVictories(); resetStories(); resetWorldEvents();

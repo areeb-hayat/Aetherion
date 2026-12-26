@@ -20,7 +20,6 @@
  */
 import { manpowerDay } from '@/store/manpower';
 import { occupationSync, occupationWeek } from '@/store/occupation';
-import { regionsWeek } from '@/store/regions';
 import { standingWeek } from '@/store/standing';
 import { goalsDay } from '@/store/goals';
 import { homeWeek } from '@/store/home';
@@ -396,7 +395,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => landWarDay(gameHours));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); manpowerDay(gameHours); });
-    push(() => { regionsWeek(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
+    push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(() => pollVotes(gameHours));
     push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });

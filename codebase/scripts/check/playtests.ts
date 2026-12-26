@@ -6,7 +6,6 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { RADIUS_KM, SHIELD } from '@/config/air';
 import { AIRCRAFT } from '@/config/armsDictionary';
 import { LOAN } from '@/config/dealsDictionary';
-import { MINISTER } from '@/config/govern';
 import { TECHS } from '@/config/research';
 import { STRAITS } from '@/config/straits';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -41,7 +40,6 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useOverseasStore } from '@/store/overseas';
 import { handOf, propose } from '@/store/peaceTable';
 import { knows, startResearch, techTree } from '@/store/research';
-import * as R from '@/store/regions';
 import { trustOf } from '@/store/reputation';
 import { shields } from '@/store/shields';
 import { cityZone, siegeAt, surroundCity } from '@/store/siegeWar';
@@ -217,15 +215,6 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
     ok(s0.length > 0 && s0.every((id) => U().rebase(id, b.province).ok), `${s0.length} squadrons leave for ${name(b.province)}`); let there = 0; turns(4, (i) => { if (!there && s0.every((id) => get(id)?.location === b.province && !get(id)?.order)) { there = i; say('They have landed'); } });
     ok(there > 0, `they land within ${there} turns`); ok(usableBases('IND', 'AIR_BASE').some((i) => i.province === b.province), 'and the base is ours to use');
     turns(8); ok(s0.every((id) => get(id)?.location === b.province), 'they are still there two months later'); const back = own('IND', (u) => s0.includes(u.id))[0]; const home = movesFor(back.id).find((m) => !m.reason && controllerOf(m.province) === 'IND'); ok(!!home && U().rebase(back.id, home.province).ok, 'and one can be called home');
-  });
-
-  scene('10-region', 'a region under a minister who steals, and the audit', () => {
-    start('IND'); useSimStore.setState({ treasury: 5e11 }); day(8); const r = R.regionsNow()[0], list = R.candidates(r.id), worst = [...list].sort((a, b) => R.skimShare(b.person) - R.skimShare(a.person))[0];
-    let salt = worst.salt, most = R.skimShare(worst.person); for (let s = 0; s < 60; s++) { R.useRegions.setState((x) => ({ posts: { ...x.posts, [r.id]: { salt: s, since: 0, budget: 1, policy: 'balanced', purse: 0, spent: 0, given: 0, works: 0, skimmed: 0 } as never } })); const v = R.skimShare(R.ministerOf(r.id)!); if (v > most) { most = v; salt = s; } } R.useRegions.setState({ posts: {} });
-    const a = R.appoint(r.id, salt, R.budgetsFor(r)[2]); ok(a.ok, `${R.ministerOf(r.id)?.name} gets ${r.name}, and takes ${pct(most)} of what passes`);
-    turns(30); const p = () => R.useRegions.getState().posts[r.id]; ok((p()?.skimmed ?? 0) > 0 && !news(/stealing/), `${bn(p()?.skimmed ?? 0)} is gone and nobody says so`); ok((p()?.works ?? 0) > 0 || (p()?.spent ?? 0) > 0, 'some of the rest is built with');
-    let found = 0; for (let k = 1; k <= 6 && !found; k++) { const x = R.audit(r.id); ok(x.ok, `audit ${k} is ordered (${x.reason ?? 'paid'})`); turns(MINISTER.audit.turns + 1); if (news(/stealing/)) found = k; } ok(found > 0, `audit ${found} finds it`);
-    const out = R.letGo(r.id); ok(out.ok, 'and the minister goes'); turns(4); ok(!R.useRegions.getState().posts[r.id] || R.useRegions.getState().posts[r.id].salt !== salt, 'the post is free again');
   });
 
   scene('11-first-minute', 'the first minutes of a country with almost nothing', () => {

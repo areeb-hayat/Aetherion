@@ -73,39 +73,6 @@ export type Story = 0 | 1 | 2;
 /** What a war leaves behind, for the winner too (22.7): pensions for each soldier lost (times income a head) and rebuilding (a share of output for each year fought), paid over `years`. */
 export const AFTER_WAR = { years: 3, perLost: 4, rebuild: 0.002, mostYears: 3 } as const;
 
-/** The player's regions (18, 24.6). */
-export const REGIONS = {
-  /** Defaults: a country starts with about as many as the root of its provinces, at least one, at most `most`; under `whole` provinces it is one. */
-  most: 12, whole: 6,
-  /** No region holds more than this share of a big country (`big` provinces and up). */
-  cap: 0.35, big: 24,
-  nameMax: 28,
-} as const;
-
-/** What a region's minister does with the money, in order of what they look at first. */
-export type Policy = 'balanced' | 'build' | 'order' | 'repair';
-export const MINISTER = {
-  policies: { balanced: 'A bit of everything', build: 'Build first', order: 'Order first', repair: 'Repair first' } as Record<Policy, string>,
-  /** Candidates offered for a post. */
-  candidates: 3,
-  /** Yearly budgets offered, as shares of what the region yields the treasury. */
-  budgets: [0.02, 0.05, 0.1, 0.2],
-  /** The share skimmed off: corruption times this, less what a free press and a good secret service deter. */
-  skim: 0.45, /** A minister who is not loyal gives this share of building contracts to friends: the work costs that much more. */ cronies: 0.25,
-  /** Skill: works cost this much less at the best, and as much more at the worst. */
-  thrift: 0.15,
-  /** Unrest a month in the region: neglect (no budget), abuse (a large skim) and care (order first, a skilled hand). */
-  neglect: 1.2, abuse: 3, care: 2.5,
-  /** An audit: its price as a share of the yearly budget, turns it takes, and the chance it finds everything (better with a good service). */
-  audit: { price: 0.05, turns: 4, finds: 0.55, service: 0.45 },
-  /** Letting one go: unrest in the region for a while, and the chance their friends hit back (times ambition times disloyalty). */
-  oust: { unrest: 4, months: 3, backlash: 0.8, nation: 1.5, caught: 0.4 },
-  /** More police in one province: a share of what the region yields in a year, and the unrest it takes off (it fades). */
-  police: { price: 0.004, relief: 12 },
-  /** Orders a minister gives in a turn, at the most. */
-  works: 2,
-} as const;
-
 /** What runs by itself until we say stop (18). */
 export const STANDING = {
   rules: 8, /** Orders placed for one rule in a turn. */ orders: 2, /** Most of the treasury one rule may spend in a turn. */ spend: 0.1,

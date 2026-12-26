@@ -21,7 +21,6 @@ import { offers } from '@/store/dealDesk';
 import { warnings } from '@/store/warnings';
 import { stockView, tradeReport } from '@/store/stockpiles';
 import { valuesNow } from '@/store/barFacts';
-import { useRegions } from '@/store/regions';
 import { useWeekCard, weekLines } from '@/store/weekCard';
 import { useStanding } from '@/store/standing';
 import { reportLine } from '@/store/tradeLine';
@@ -124,7 +123,7 @@ export function closeTurn(before: Snap, turn: number): void {
     { title: 'Stocks', lines: stockLines(me, ours) },
     { title: 'Trade', lines: traded ? [`${traded}.`] : [] },
     { title: 'Look out', lines: lookOut(me, before) },
-    { title: 'Done for us', lines: more([...useStanding.getState().done, ...useRegions.getState().done]) },
+    { title: 'Done for us', lines: more([...useStanding.getState().done]) },
     { title: 'The war', lines: more(heads(is('war', 'battle'))) },
     { title: 'Finished', lines: more([...together(heads(is('works', 'forces'))), ...(moved ? [`${moved === 1 ? 'One unit' : `${moved} units`} moved.`] : [])]) },
     { title: 'Also', lines: more(heads(is('home', 'money', 'abroad', 'secret', 'trade'))) },

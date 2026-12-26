@@ -1,5 +1,5 @@
 /** Governing (S12): occupied land, the people a war takes, regions and ministers, standing orders, the goal, the safe start, the starting force. Numbered as in docs/trace/S12.md. */
-import { AFTER_WAR, GOAL, GOALS, MINISTER, MOBILISE, OCCUPY, REGIONS, SAFE_START, SERVICE, STANDING, START_FORCE, WAR_ECONOMY } from '@/config/govern';
+import { AFTER_WAR, GOAL, GOALS, MOBILISE, OCCUPY, SAFE_START, SERVICE, STANDING, START_FORCE, WAR_ECONOMY } from '@/config/govern';
 import { INSTALLATIONS } from '@/config/installations';
 import { STOCKS } from '@/config/stockpiles';
 import { STRIKE_LABEL } from '@/config/nuclear';
@@ -8,10 +8,9 @@ import { captureCampaign } from '@/lib/saveSlots';
 import { ACTING_POWERS, wouldFight } from '@/sim/aiForeignPolicy';
 import { dirKey, pairKey } from '@/sim/diplomacy';
 import { neighbours } from '@/sim/graph';
-import { atHome, angryYield, regionMood, settleShare } from '@/sim/homeChannel';
+import { atHome, angryYield, settleShare } from '@/sim/homeChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { buildOrbat, seedInstallations } from '@/sim/orbat';
-import { capFor, cutInTwo, defaultRegions, divisionOf, touching, upToDate } from '@/sim/regions';
 import { legitimacyOf } from '@/sim/regime';
 import { isSovereign } from '@/sim/sovereignty';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -30,7 +29,6 @@ import { leverPrice, usePoliticsStore } from '@/store/politicsStore';
 import { POLITICS } from '@/config/autonomy';
 import { usePolicyStore } from '@/store/policyStore';
 import { turnsFor } from '@/store/recruit';
-import * as R from '@/store/regions';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useReign } from '@/store/reign';
 import { useSessionStore } from '@/store/sessionStore';
@@ -165,70 +163,6 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     later(52 * AFTER_WAR.years + 1); ok(M.afterWarPerYear('IND') === 0, 'and it ends');
   });
 
-  run('govern: 9. regions from real states and provinces: few, whole, none too large, small countries one', () => {
-    freshCampaign('IND');
-    let most = 0, n = 0; const bad: string[] = [];
-    for (const id of W().nations.keys()) {
-      const pids = land(id); if (!pids.length) continue; n++;
-      const rs = defaultRegions(pids, neighbours, id), all = rs.flatMap((r) => r.pids); most = Math.max(most, rs.length);
-      if (all.length !== pids.length || new Set(all).size !== pids.length) bad.push(`${id} loses land`);
-      if (pids.length < REGIONS.whole && rs.length !== 1) bad.push(`${id} is small and split`);
-      if (rs.some((r) => r.pids.length > capFor(pids.length)) || rs.some((r) => !r.name || !r.pids.length)) bad.push(`${id} has a region too large, or nameless`);
-      if (new Set(rs.map((r) => r.id)).size !== rs.length) bad.push(`${id} ids`);
-    }
-    ok(!bad.length && most <= REGIONS.most + 2, `${n} countries, at most ${most} regions (${bad.slice(0, 5).join(', ')})`);
-    const ind = R.regionsNow(); ok(ind.length >= 8 && ind.every((r) => new Set(r.pids.map(divisionOf)).size >= 1), `India: ${ind.map((r) => `${r.name} ${r.pids.length}`).join(', ')}`);
-    plain(ind.map((r) => r.name), 'their names'); ok(JSON.stringify(defaultRegions(land('FRA'), neighbours, 'France')) === JSON.stringify(defaultRegions(land('FRA'), neighbours, 'France')), 'the same every time');
-  });
-
-  run('govern: 10. we draw them: join, split, rename; no region too large; land gained and lost finds its place', () => {
-    freshCampaign('IND');
-    const a = R.regionsNow()[0], near = R.regionsNow().filter((r) => r.id !== a.id && touching(a.pids, r.pids, neighbours)).sort((x, y) => x.pids.length - y.pids.length), far = R.regionsNow().find((r) => r.id !== a.id && !touching(a.pids, r.pids, neighbours));
-    ok(R.renameRegion(a.id, '  Home  counties ').ok && R.regionById(a.id)!.name === 'Home counties', 'renamed'); ok(!R.renameRegion(near[0].id, 'home counties').ok && !R.renameRegion(a.id, ' ').ok, 'not the same name twice, nor none');
-    ok(!far || /touch/.test(R.mergeRegions(a.id, far.id).reason ?? ''), 'two that do not touch cannot be one');
-    const n = R.regionsNow().length, small = R.regionsNow().flatMap((x) => R.regionsNow().filter((y) => x.id < y.id && R.mayMerge(x.id, y.id).ok).map((y) => [x, y] as const))[0];
-    ok(R.mergeRegions(small[0].id, small[1].id).ok && R.regionsNow().length === n - 1 && R.regionById(small[0].id)!.pids.length === small[0].pids.length + small[1].pids.length, 'joined');
-    let x = 0; while (x < 20) { const [p, q] = R.regionsNow().flatMap((i) => R.regionsNow().filter((j) => i.id < j.id && R.mayMerge(i.id, j.id).ok).map((j) => [i, j]))[0] ?? []; if (!p) break; R.mergeRegions(p.id, q.id); x++; }
-    ok(R.regionsNow().every((r) => r.pids.length <= capFor(land('IND').length)), 'however often we join, none is larger than its share');
-    const big = R.regionsNow()[0], m = R.regionsNow().length; ok(R.splitRegion(big.id).ok && R.regionsNow().length === m + 1 && new Set(R.regionsNow().map((r) => r.name)).size === m + 1, 'split, and each has its own name');
-    ok(new Set(R.regionsNow().flatMap((r) => r.pids)).size === land('IND').length, 'no province is lost');
-    const cut = cutInTwo({ id: 'r1', name: 'X', pids: land('EST') }, neighbours, 'r2')!; ok(cut[0].pids.length + cut[1].pids.length === land('EST').length && cut.every((r) => r.pids.length), 'a small one splits too');
-    R.resetRegions(); R.renameRegion(R.regionsNow()[0].id, 'Home counties'); const pak = frontierWith('PAK', 'IND').filter((p) => W().provinces.get(p)!.nationId === 'PAK')[0], had = R.regionsNow(); W().transfer([pak], 'IND');
-    ok(!!R.regionOf(pak) && R.regionsNow().length === had.length && touching([pak], R.regionOf(pak)!.pids.filter((p) => p !== pak), neighbours), `land we gain joins the region beside it (${R.regionOf(pak)?.name}, ${had.length} to ${R.regionsNow().length})`);
-    W().transfer([pak], 'PAK'); ok(!R.regionOf(pak) && upToDate([], land('EST'), neighbours).length > 0, 'land we lose leaves it');
-  });
-
-  run('govern: 11. a minister builds, mends and keeps order with the budget we set, and hands it back when asked', () => {
-    freshCampaign('IND'); useSimStore.setState({ treasury: 2e11 });
-    const r = R.regionsNow()[0], c = R.candidates(r.id); ok(c.length === MINISTER.candidates && new Set(c.map((x) => x.person.name)).size > 1 && JSON.stringify(c) === JSON.stringify(R.candidates(r.id)), 'three to choose from, the same until we choose');
-    const b = R.budgetsFor(r); ok(b.every((x, i) => x > 0 && (!i || x > b[i - 1])), 'four budgets, from what the region brings');
-    ok(R.appoint(r.id, c[0].salt, b[3]).ok && !R.appoint(r.id, c[1].salt, b[1]).ok, 'one at a time');
-    const t0 = cash(); for (let i = 0; i < 40; i++) { later(1); R.regionsWeek(hours()); }
-    const p = R.useRegions.getState().posts[r.id], out = t0 - cash();
-    ok(p.works > 0 && p.spent > 0, `${p.works} works for ${Math.round(p.spent / 1e6)}m`);
-    ok(Math.abs(out - p.spent - p.skimmed) < 2 + 0.001 * out, `every dollar that left the treasury is spent or missing (${Math.round(out / 1e6)}m, ${Math.round(p.skimmed / 1e6)}m missing)`);
-    ok(p.spent + p.skimmed <= p.given * 1.35 + 1 && p.given <= (b[3] * 41) / 52 + 1, 'and never more than the budget');
-    R.regionsWeek(hours()); const again = R.useRegions.getState().posts[r.id].works; ok(again === p.works, 'once a turn, not twice'); plain(R.useRegions.getState().done, 'what was done');
-    const only = r.pids; ok(news().filter((e) => e.category === 'DOMESTIC').length >= 1 && only.length > 0, 'the appointment is news');
-    ok(R.letGo(r.id).ok && !R.useRegions.getState().posts[r.id], 'taken back'); const t1 = cash(); later(1); R.regionsWeek(hours()); ok(cash() === t1, 'and it costs nothing more');
-  });
-
-  run('govern: 12. a crooked minister steals quietly; an audit finds out; letting them go may cost us; neglect makes the region angry', () => {
-    freshCampaign('IND'); useSimStore.setState({ treasury: 5e11 });
-    const r = R.regionsNow()[0];
-    let crook = 0, saint = 0, worst = -1, best = 9; for (let s = 0; s < 60; s++) { R.useRegions.setState((x) => ({ posts: { ...x.posts, [r.id]: { salt: s, since: 0, budget: 1, policy: 'balanced', purse: 0, spent: 0, given: 0, works: 0, skimmed: 0 } } })); const v = R.skimShare(R.ministerOf(r.id)!); if (v > worst) { worst = v; crook = s; } if (v < best) { best = v; saint = s; } }
-    ok(worst > 0.12 && best < 0.05, `the worst takes ${Math.round(worst * 100)}% and the best ${Math.round(best * 100)}%`);
-    const put = (salt: number) => { R.useRegions.setState({ posts: {}, mood: {} }); R.appoint(r.id, salt, R.budgetsFor(r)[2]); }, run1 = (n: number) => { for (let i = 0; i < n; i++) { later(1); R.regionsWeek(hours()); } };
-    put(crook); run1(30); const bad = R.useRegions.getState().posts[r.id]; ok(bad.skimmed > 0.1 * bad.given && !news().some((e) => /stealing/.test(e.headline)), 'money goes missing and nobody says so');
-    let found = false; for (let k = 0; k < 6 && !found; k++) { const t = cash(), price = R.auditPrice(r.id); ok(R.audit(r.id).ok && Math.abs(t - cash() - price) < 1, 'an audit is paid for'); run1(MINISTER.audit.turns + 1); const a = R.useRegions.getState().posts[r.id].audit; found = !!a && 'found' in a && a.found; }
-    ok(found && news().some((e) => /stealing/.test(e.headline)), 'an audit finds it sooner or later'); plain(news().slice(0, 8).flatMap((e) => [e.headline, e.detail]), 'the news');
-    ok(regionMood(r.pids[0]) > 0, 'the region blames the thief'); const u0 = usePoliticsStore.getState().unrestOf(W().provinces.get(r.pids[0])!);
-    const mood = regionMood(r.pids[0]); R.letGo(r.id); ok(regionMood(r.pids[0]) > mood && u0 > 0, 'letting them go stirs it for a while'); run1(60); ok(regionMood(r.pids[0]) < 0.5, 'and then it settles');
-    put(saint); R.setPolicyOf(r.id, 'order'); run1(30); ok(regionMood(r.pids[0]) < 0, 'an honest one who puts order first calms it');
-    let hit = 0; for (let s = 0; s < 40; s++) { put(s); if (R.letGo(r.id).backlash) hit++; } ok(hit > 0 && hit < 20, `the friends of ${hit} in 40 hit back`);
-    put(saint); R.setBudget(r.id, 0); run1(30); ok(regionMood(r.pids[0]) > 0, 'a post with no money angers the region');
-  });
-
   run('govern: 13. a general runs a front to our aim: hold, push or take; never the units we keep, and handed back when the war is over', () => {
     freshCampaign('IND'); const pk = war('IND', 'PAK'); ok(!SO.giveFront('CHN', 'general1', 'hold').ok && !SO.giveFront('PAK', 'finance' as never, 'hold').ok, 'only a war, only a general');
     ok(SO.giveFront('PAK', 'general1', 'push').ok, 'given');
@@ -314,8 +248,8 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   run('govern: 19. it all comes back from a save, and a year with it plays the same twice', () => {
-    const go = () => { freshCampaign('IND'); useSimStore.setState({ treasury: 3e11 }); const r = R.regionsNow()[0]; R.appoint(r.id, R.candidates(r.id)[1].salt, R.budgetsFor(r)[2]); M.mobilise(1); war('IND', 'PAK'); SO.giveFront('PAK', 'general1', 'push'); SO.addUnitRule('INFANTRY', SO.haveOf('INFANTRY') + 2); O.setStandingGuard(2); play(0.5); return JSON.stringify([R.useRegions.getState(), M.useManpower.getState(), O.useOccupation.getState(), SO.useStanding.getState(), GL.useGoals.getState(), Math.round(cash())]); };
+    const go = () => { freshCampaign('IND'); useSimStore.setState({ treasury: 3e11 }); M.mobilise(1); war('IND', 'PAK'); SO.giveFront('PAK', 'general1', 'push'); SO.addUnitRule('INFANTRY', SO.haveOf('INFANTRY') + 2); O.setStandingGuard(2); play(0.5); return JSON.stringify([M.useManpower.getState(), O.useOccupation.getState(), SO.useStanding.getState(), GL.useGoals.getState(), Math.round(cash())]); };
     const one = go(), two = go(); ok(one === two, 'the same twice');
-    flushDeferred(); const keys = Object.keys(captureCampaign(localStorage as never)); ok(['aetherion-regions', 'aetherion-manpower', 'aetherion-occupation', 'aetherion-standing', 'aetherion-goals'].every((k) => keys.includes(k)), 'all of it is in the save'); void controlState;
+    flushDeferred(); const keys = Object.keys(captureCampaign(localStorage as never)); ok(['aetherion-manpower', 'aetherion-occupation', 'aetherion-standing', 'aetherion-goals'].every((k) => keys.includes(k)), 'all of it is in the save'); void controlState;
   });
 }

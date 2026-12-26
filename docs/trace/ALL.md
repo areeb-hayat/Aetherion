@@ -117,8 +117,6 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 17 | One mark, one record, one report | S3, S10 | `reports: 7.`, `reports: 10.` |
 | 17 | The loser goes past the battle and pays; those cut off are trapped | S3 | `trapped brigades`, `ground battles: phases` |
 | 17 | Cost by the fight, not by the province | S3 | `performance: a game-day` |
-| 18 | Regions, a minister with a budget, back to manual at any time | S12 | `govern: 9.`, `govern: 11.`, `play: a region` |
-| 18 | Corruption, audit, dismissal, unrest | S12 | `govern: 12.`, `play: a region` |
 | 18 | Front commanders by our aim | S12 | `govern: 13.` |
 | 18 | Standing orders that ask when stuck, all revocable and logged | S12 | `govern: 14.` |
 | 19 | A sandbox that ends when the world is ours and quiet; goals | S12 | `govern: 15.` |
@@ -191,7 +189,6 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 24.4 | Treaties for a term, renewed, with notice | S7 | `statecraft: treaties run` |
 | 24.5 | A branch for each kind of weapon with generations and years | A2 to A5 | `arms: 8.`, `arms: 15.`, `arms: 25.` |
 | 24.5 | Lifetimes, and a question when a unit is worn out | A6 | `arms: 31.`, `arms: 33.` |
-| 24.6 | We draw the regions, with defaults and a size cap | S12 | `govern: 9.`, `govern: 10.` |
 | 24.7 | Each slice a new save version; an older save says so | every slice | `menu: save slots`, `save/load: a reloaded campaign` |
 | 24.8 | Four knobs only; Hard hides some help | D6, S13 | `difficulty: Easy and Hard`, `late: 9.` |
 | 24.9 | Desktop, 1024 by 768 at the least; numbered checks; done means done | S13 | `hud: 7.`, `late: 8.` |

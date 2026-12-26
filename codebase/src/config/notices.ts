@@ -61,7 +61,6 @@ export const MONEY = {
   attacks: 'Damage by attackers',
   seized: 'Taken from land we occupy',
   annexed: 'Land made ours',
-  regions: 'Ministers of the regions',
 } as const;
 export type MoneyCause = keyof typeof MONEY;
 

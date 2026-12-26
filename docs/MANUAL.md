@@ -63,7 +63,7 @@ Rest the mouse on any figure to read where it comes from.
 
 ## The four lenses
 
-- **Overview**: our country, the goal, government and ministers, regions, laws, people, security, what waits for an answer, the chronicle.
+- **Overview**: our country, the goal, government and ministers, laws, people, security, what waits for an answer, the chronicle.
 - **Economy**: the treasury, stocks, what is being built, research, industry, debt. To build, click one of our provinces.
 - **Military**: units, battles and sieges, fronts and generals, blockades, land we took, recruiting, call-up, standing orders, nuclear weapons. The map shows ours, allied, neutral and enemy ground.
 - **Diplomacy**: countries, trade, friends and rivals, bases abroad, alliances and the UN. The map shows how each country sees us.

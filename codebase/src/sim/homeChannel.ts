@@ -23,10 +23,6 @@ let settle: (from: string, to: string) => number = () => 1;
 export const setSettleSource = (f: typeof settle): void => { settle = f; };
 /** How long a people taken from `from` minds the flag of `to`, against the usual. */
 export const settleShare = (from: string, to: string): number => settle(from, to);
-let moodAt: (pid: number) => number = () => 0;
-export const setRegionMood = (f: typeof moodAt): void => { moodAt = f; };
-/** Unrest the running of its region adds to a province of ours (a good minister calms), in points. */
-export const regionMood = (pid: number): number => moodAt(pid);
 
 /** Politics at home (store/home), for the layers below it: what we did for people, who holds a grudge, which laws a programme that is not ours has set. */
 export type Fall = 'election' | 'struggle' | 'coup';

@@ -1,19 +1,16 @@
-/** Governing on screen (S12): regions and their ministers, the people a war takes, the goal, the advisor, front commanders, standing orders, and land we occupy. */
+/** Governing on screen (S12): the people a war takes, the goal, the advisor, front commanders, standing orders, and land we occupy. */
 import { bagGoods, typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
 import { stockView } from '@/store/stockpiles';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
-import { Bar } from '@/ui/Bar';
 import { useState } from 'react';
-import { AIMS, GOALS, MINISTER, MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Policy, type Story } from '@/config/govern';
+import { AIMS, GOALS, MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Story } from '@/config/govern';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
 import { RAISE_TURNS } from '@/config/installations';
 import type { SlotId } from '@/config/people';
 import { Button, Meter} from '@/ui/kit';
-import { neighbours } from '@/sim/graph';
-import { touching } from '@/sim/regions';
-import { compact, gameDate, money } from '@/lib/format';
+import { compact, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { goalView, useGoals, worldView } from '@/store/goals';
@@ -22,7 +19,6 @@ import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, r
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { addStockRule, addUnitRule, dropRule, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
-import * as R from '@/store/regions';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -42,75 +38,6 @@ const Pick = <T extends string | number>({ value, options, onPick, label }: { va
     {options.map((o) => <option key={String(o.id)} value={String(o.id)}>{o.label}</option>)}
   </select>
 );
-
-/* ---- regions ------------------------------------------------------------------------------------------------------------------------------- */
-
-const word = (v: number, words: [string, string, string]) => (v < 0.4 ? words[0] : v < 0.65 ? words[1] : words[2]);
-
-function RegionCard({ id, most, open, onOpen }: { id: string; /** What the richest of them brings, for the bars. */ most: number; open: boolean; onOpen: () => void }) {
-  const [msg, setMsg] = useState<string | null>(null), [name, setName] = useState<string | null>(null), [sure, setSure] = useState(false);
-  const r = R.regionById(id), post = useRegions((s) => s.posts[id]);
-  if (!r) return null;
-  const who = R.ministerOf(id), budgets = R.budgetsFor(r), a = post?.audit;
-  const near = open ? R.regionsNow().filter((x) => x.id !== id && touching(r.pids, x.pids, neighbours)) : [];
-  const did = (x: { ok: boolean; reason?: string }) => setMsg(x.ok ? null : x.reason ?? null);
-  return (
-    <div className="border-b border-th-hair py-1 last:border-b-0" data-testid={`region-${id}`}>
-      <button className="flex min-h-11 w-full items-center gap-2 text-left hover:bg-th-header" aria-expanded={open} onClick={onOpen}>
-        {post && <Painted name="envoy" size={24} />}
-        <span className="min-w-0 flex-1"><b className="block truncate text-th-row">{r.name}</b><span className="block text-th-label text-th-muted">{r.pids.length} {r.pids.length === 1 ? 'province' : 'provinces'}{who ? `, run by ${who.name}` : ''}</span></span>
-        <span className="w-28 shrink-0 text-right text-th-label" title={`Brings the treasury ${money(R.regionYield(r))} a year${post ? `; its minister spends ${money(post.budget)}` : ''}`}>{money(R.regionYield(r))} a year<Bar value={R.regionYield(r) / most} color="var(--th-action)" height={5} /></span>
-      </button>
-      {open && (
-        <div className="space-y-2 pb-2">
-          <Line label="Brings the treasury" value={`${money(R.regionYield(r))} a year`} />
-          {post && who ? (
-            <>
-              <Says>{who.name}. {word(who.stats.competence, ['A poor hand', 'An able hand', 'A skilled hand'])}; {word(who.stats.loyalty, ['not ours', 'loyal enough', 'loyal'])}.</Says>
-              <Line label="Given so far" value={money(post.given)} />
-              <Line label="Seen in works and order" value={money(post.spent)} tone={post.given > 0 && post.spent < post.given * 0.5 ? 'text-th-war' : ''} />
-              <Line label="Not spent yet" value={money(post.purse)} />
-              {a && 'found' in a && <Says>{!a.found ? `Audit of ${gameDate(a.at)}: nothing found.` : a.share > 0.02 ? `Audit of ${gameDate(a.at)}: ${Math.round(a.share * 100)}% of the budget is stolen.` : `Audit of ${gameDate(a.at)}: honest books.`}</Says>}
-              <Pick label="Budget" value={budgets.findIndex((b) => Math.abs(b - post.budget) < 1) >= 0 ? budgets.findIndex((b) => Math.abs(b - post.budget) < 1) : ''} options={budgets.map((b, i) => ({ id: i, label: `${money(b)} a year` }))} onPick={(i) => R.setBudget(id, budgets[i])} />
-              <Pick<Policy> label="What to do first" value={post.policy} options={(Object.entries(MINISTER.policies) as [Policy, string][]).map(([k, label]) => ({ id: k, label }))} onPick={(p) => R.setPolicyOf(id, p)} />
-              <div className="flex gap-2">
-                <Button className="flex-1" disabled={!!a && 'until' in a} onClick={() => did(R.audit(id))} title="Auditors look through the books">{a && 'until' in a ? 'Auditors at work' : `Audit, ${money(R.auditPrice(id))}`}</Button>
-                <Button className="flex-1" kind={sure ? 'danger' : 'secondary'} onClick={() => { if (!sure) return setSure(true); setSure(false); did(R.letGo(id)); }} title="Some unrest there; friends of theirs may hit back">{sure ? 'Yes, let them go' : 'Take it back'}</Button>
-              </div>
-            </>
-          ) : (
-            <>
-              <Says>Put a minister in charge. They build, repair and keep order with the money we set.</Says>
-              {R.candidates(id).map(({ salt, person }) => (
-                <div key={salt} className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 text-th-label"><b className="block truncate text-th-row">{person.name}</b>{word(person.stats.competence, ['Poor hand', 'Able', 'Skilled'])}, {word(person.stats.loyalty, ['not ours', 'loyal enough', 'loyal'])}, {word(person.stats.ambition, ['modest', 'ambitious', 'very ambitious'])}</span>
-                  <Button className="shrink-0" onClick={() => did(R.appoint(id, salt, budgets[1]))} title={`${money(budgets[1])} a year; change it afterwards`}>Appoint, {money(budgets[1])} a year</Button>
-                </div>
-              ))}
-            </>
-          )}
-          <div className="flex gap-2">
-            <input aria-label="Name of the region" value={name ?? r.name} maxLength={28} onKeyDown={(e) => e.stopPropagation()} onChange={(e) => setName(e.target.value)} className="min-h-9 min-w-0 flex-1 border border-th-hair bg-th-panel px-2 text-th-row" />
-            <Button disabled={name === null || name === r.name} onClick={() => { const x = R.renameRegion(id, name ?? ''); did(x); if (x.ok) setName(null); }}>Rename</Button>
-          </div>
-          <div className="flex gap-2">
-            <div className="min-w-0 flex-1"><Pick label="Join it with" value="" options={near.map((x) => ({ id: x.id, label: `${x.name} joins it` }))} onPick={(b) => did(R.mergeRegions(id, b))} /></div>
-            <Button disabled={r.pids.length < 2} onClick={() => did(R.splitRegion(id))}>Split</Button>
-          </div>
-          {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
-        </div>
-      )}
-    </div>
-  );
-}
-const useRegions = R.useRegions;
-export function RegionsList() {
-  day(); useRegions((s) => s.regions); useRegions((s) => s.posts); useWorldStore((s) => s.sovereigntyRev);
-  const [open, setOpen] = useState<string | null>(null), list = R.regionsNow();
-  if (!list.length) return null;
-  const most = Math.max(1, ...list.map((r) => R.regionYield(r)));
-  return <>{list.map((r) => <RegionCard key={r.id} id={r.id} most={most} open={open === r.id} onOpen={() => { setOpen(open === r.id ? null : r.id); if (open !== r.id) { const c = useWorldStore.getState().provinces.get(r.pids[0])?.centroid; if (c) mapControl.focus(c[0], c[1]); } }} />)}</>;
-}
 
 /* ---- the people a war takes ---------------------------------------------------------------------------------------------------------------- */
 

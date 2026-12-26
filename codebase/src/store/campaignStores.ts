@@ -54,7 +54,6 @@ import { useManpower } from '@/store/manpower';
 import { useOccupation } from '@/store/occupation';
 import { usePlants } from '@/store/plants';
 import { usePrestige } from '@/store/prestige';
-import { useRegions } from '@/store/regions';
 import { useRelief } from '@/store/relief';
 import { useSieges } from '@/store/siegeWar';
 import { useStanding } from '@/store/standing';
@@ -67,5 +66,5 @@ import { useDialogueStore } from '@/store/dialogueStore';
 export interface Kept { getState: () => object; setState: (s: object) => void; persist: { getOptions: () => { name?: string; version?: number; storage?: { setItem: (k: string, v: unknown) => unknown }; partialize?: (s: never) => unknown }; rehydrate: () => unknown } }
 /** Every store of a campaign, in the order a loaded game wakes them. */
 export const CAMPAIGN = [
-  useMoods, useWarMood, useStories, useWorldEvents, useTradeState, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoosts, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard, useStockpiles, useAccount, useAiCampaign, useAiTreasury, useAssaults, useBlockades, useBonds, useDeals, useGoals, useHome, useProjects, useVictories, useLandBattles, useManpower, useOccupation, usePlants, usePrestige, useRegions, useRelief, useSieges, useStanding, useStatecraft, useMarket, useTraining, useWarLedger, useDialogueStore,
+  useMoods, useWarMood, useStories, useWorldEvents, useTradeState, usePolicyStore, useSecurity, useOrgStore, usePeopleStore, useReputation, useRefugeeStore, useOverseasStore, useRoadStore, useEmblemStore, useWwpiStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useDilemmas, useWarfare, useStatsStore, useTimeline, useReign, useLegacy, useRiverPorts, useTransition, useEconomyStore, usePoliticsStore, useDiplomacyStore, useRegimeStore, useBoosts, useBuildingStore, useResearchStore, useUnitStore, usePretexts, useObjectives, useGovCard, useStockpiles, useAccount, useAiCampaign, useAiTreasury, useAssaults, useBlockades, useBonds, useDeals, useGoals, useHome, useProjects, useVictories, useLandBattles, useManpower, useOccupation, usePlants, usePrestige, useRelief, useSieges, useStanding, useStatecraft, useMarket, useTraining, useWarLedger, useDialogueStore,
 ] as unknown as Kept[];

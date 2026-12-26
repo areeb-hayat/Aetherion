@@ -275,6 +275,8 @@ Zones in a fight are shown and resolved as **one battle cluster**, so there are 
 - **Bounded cost**: cluster membership and resolution run per cluster, not per province; the daily step touches only zones in a fight (performance rule).
 
 ## 18. Regions and ministers (owner, 2026-12-21)
+> **Taken out on 2026-12-26 on the owner's word**: no regions, no ministers who run them. Front commanders and standing orders stay.
+
 - **Fixed regions**: the game defines regions (clusters of provinces from geography, culture and existing admin divisions). A small nation can be one region.
 - **A region can be delegated to a minister** with a **yearly budget set by the player**. The minister builds, spends, repairs and keeps order inside the region by standing policy, bringing the player only decisions. The player can take any region back to **manual** at any time.
 - **Corruption**: a minister may **skim the budget** (shown only as lower results until audited), **back their own faction** (cronies, sold contracts, resisting orders, plotting if ousted), and neglect or abuse can **cause unrest** in the region (unrest events point back to the minister). **An audit** (costs money and time; intelligence helps) reveals the leak; **ousting** returns the region to manual control, with a short unrest cost and a chance of a faction backlash.
@@ -553,6 +555,8 @@ Each dictionary ships: config table, generated doc, nine-style checks, a world-t
 - **Retire or upgrade is a decision with a price**: at wear thresholds a decision card appears: **retire** (sell or scrap), **refurbish** (partial reset, cheaper), or **upgrade to the latest generation** (needs the design and a plant or a purchase); the unit is out of action for turns.
 
 ### 24.6 Regions and ministers (updates 18)
+> **Taken out on 2026-12-26** (see 18).
+
 - **The player draws regions** (owner's latest answer; replaces "fixed regions"): the game offers **sensible defaults** from existing admin divisions and geography so nothing starts empty; the player may **merge, split and rename** them. A region has a size cap (no one region larger than a set share of a big nation). Ministers come from the nation's people with skill and loyalty traits; the player appoints and dismisses. All other rules in section 18 stand.
 
 ### 24.7 Saves
