@@ -227,3 +227,131 @@ One long run, each step with its own check on the real rules so the same nonsens
 8. Old saves purged, the full checks, a game played by clicks, one new package for friends.
 
 **Stops for the owner's eye:** the carrier models, and flags on 3D units.
+
+---
+
+# Part two: a living country and a living world
+
+> **The owner's choices for this part (2026-12-26):** one length, 8 to 12 hours, and play on after winning · other countries believable, with surprises · nobody builds for us, the game only advises · a story per country, front page and events, the film of the game, and our own wonder all go in.
+
+Added 2026-12-26, later the same day, on the owner's word. **Not built yet**, except where it says so. The "today" lines were measured on the real rules (ten years played as Pakistan, ten as Rwanda).
+
+## 14. A province is a place of its own
+
+### 14.1 Clicking a province shows the whole of it (A, asked for)
+**Today** the table shows two figures: people, and output a year. What it earns us, what it costs, and why it grows or not is nowhere in one place. Single buildings show their earnings after two clicks.
+
+**Should be** beside the build row, one paper with everything about the whole province:
+
+| Block | What it says |
+|---|---|
+| People | how many, how many more or fewer than last year, jobs, how content they are |
+| Economy | output a year, income a head, growth a year, and **the three things that push it most, up or down** |
+| Earns us | tax, resources (oil, food, metal and so on), trade and port, landmarks and wonders; each a line, with a total a turn |
+| Costs us | upkeep of works, garrison, unrest |
+| Gives us | soldiers, research, power, calm |
+
+1. Every figure is the same number the treasury books. The lines of all provinces add up to the national total, and a check proves it.
+2. A line opens what it speaks of.
+3. Another country's province shows what we can know of it, and what it **would** earn us if we took it.
+4. Occupied land shows our share, and why it is not more.
+
+### 14.2 Landmarks and wonders stand among the built things (A, asked for)
+A province with a landmark or a natural wonder shows it **first in the built row**, with its photograph. A click shows what it gives, who gets it now, and what would stop it. *(Half built on the branch `landmarks`: the place card has it, the built row does not yet.)*
+
+### 14.3 Every province grows by itself (A, asked for)
+**Today every province of a country grows by the same number.** After ten years as Pakistan, Karachi, Faisalabad, central Chagai and Qilla Saifullah had each grown 1.28 times in income and 1.17 times in people. Buildings add something on top; the ground, the port, the road, the war and the unrest hardly do.
+
+**Should be** a province's growth is its own, from things we can see and change:
+
+| Engine | Lifts it | Holds it back |
+|---|---|---|
+| Work | factories, mines and farms that have power and materials | no power, no materials, no workers |
+| Trade | road, rail, port, a rich neighbour | cut off, blockaded, a closed border |
+| People | schools, hospitals, homes, people moving in | hunger, war, people leaving |
+| Calm | content people, soldiers after a war | unrest, occupation, fighting |
+| Visitors | landmarks and wonders | war close by |
+| Room | free zones to build on | a full province: growth spills to the neighbours |
+
+1. The country's total on the first day stays as real as it is now; only **where** it grows changes.
+2. People move from poor provinces to those with work. A city we feed gets bigger on the map, one we starve empties (the towns already change their look with people and wealth).
+3. No runaway: growth slows as a place gets rich and full. Every engine has a ceiling, measured over 30 years before it is fixed.
+
+**Check:** two equal provinces, one with road, school and factory, one without: the first is clearly ahead after ten years, and the reason is on its card. Ten countries over 30 years: none explodes, none dies without a cause.
+
+## 15. The other countries play the game (A, asked for)
+
+**Today**
+- They start wars (nine in ten years), make deals, hold grudges and have a leader's temper.
+- **They hardly run their countries.** Of 103 active countries, 89 had exactly as many units after ten years as on the first day.
+- They build only in their five largest provinces, from the same list of 12 buildings, whoever they are.
+- 29 of 15,334 provinces changed hands in ten years. The world stands still unless we move it.
+- Before a battle they work out the odds; nothing makes them misjudge on purpose.
+
+**Should be**
+
+### 15.1 Each has a plan
+A country picks an aim for some years from what it is and who leads it: get rich, arm against a neighbour, win back lost land, lead its region, get the bomb, stay out of trouble. It builds, buys, allies and fights **for that aim**, in the provinces where it makes sense. We can find the aim out by spies, or guess it from what it does.
+
+### 15.2 It makes mistakes, for a reason
+Never dice alone. A mistake comes from the leader and from what he does not know, and the news tells it so that we understand:
+- a proud leader attacks a stronger army; a frightened one gives in too early;
+- bad spying: it thinks we are weak because we hid it, or strong because we paraded;
+- it goes too far from its supplies, opens a second front, trusts a false friend;
+- it borrows too much and goes broke; it builds a grand project and forgets bread.
+
+Better generals and honest ministers make fewer. A country **learns**: the same mistake is rarer after it hurt.
+
+### 15.3 It makes great moves (decided: believable, with surprises)
+Rare, prepared for months, and possible to see coming: a surprise strike on our airfields, a landing behind the front, a secret pact of two of our neighbours, a rival changing sides, buying a third country's debt, an offer of peace just when we are stretched, a coup we did not expect. At most a few a year in the whole world, so that each one is remembered.
+
+### 15.4 The same rules for all
+They pay, wait and lose like we do. No hidden money, no seeing through the fog. The strength of a great power comes from the country, not from a gift.
+
+**Checks:** over 20 years most active countries change their army, their works and their friends; at least some wars are lost by whoever began them; no country does the same thing three times running; the same start with another chance gives another history; a turn stays as quick as it is now.
+
+## 16. The country is the difficulty (A, asked for)
+**Today** the start has three levels (Gentle, Standard, Grim: prices, interest, neighbours' boldness, luck, help) and three lengths (One evening, Several evenings, Grand campaign: speed, number of rivals, what winning takes). The country's card already works out how hard a start is: America, China and France gentle, India fair, Egypt and Estonia hard, Pakistan and Rwanda very hard.
+
+**Decided:** both choices go. One set of rules, the calibrated one; how hard it is comes only from the country picked.
+1. The start screen: globe, country, its card with **how hard this start is and why**, Start. The six suggested countries go from easiest to hardest.
+2. It must be true: a check plays each of ten countries with the same simple play and the order must match what the card says.
+3. **Decided:** one length for every game, today's middle one (8 to 12 hours, four rivals). After a victory the same world can be played on for as long as we like.
+4. A hard start is hard, never hopeless. Every country has a way forward in its first ten turns.
+
+## 17. Fast, and it always looks finished (A, asked for)
+**Today** the close-up world is already made only where we look: the ground near the camera, a little in each picture, and up to 110 pieces kept for when we come back. The first close zoom stood still for up to 0.16 seconds at the last measuring. The slowest single game day in the ten-year run took 0.37 seconds on this machine.
+
+**Should be**
+1. **Remember the answer, not the work.** Where every town, road, field and landmark stands is worked out once, stored with the game, and only read afterwards. Only what changed is worked out again.
+2. **Ahead of the eye.** The game makes the ground where the camera is going, and the places we visit most (capital, front, the last battle), before we arrive.
+3. **Never an empty place.** Far away there is always the simple picture of the same place; the full one fades in over it. No popping, no bare ground, no loading sign.
+4. **Figures too.** What a province earns is worked out once a turn and stored, so its paper opens at once.
+5. **Other countries think in small bites** between pictures, and during our own turn, so End turn does not wait for them.
+
+**Limits, held by checks** (first guess, to be measured on the slowest machine we care for): moving the map at 60 pictures a second, no stop longer than 0.05 seconds, a province's paper within 0.1 seconds, a turn within 1 second in peace and 2 in a world war, start to play within 10 seconds.
+
+## 18. What rounds it off
+Suggested, then chosen by the owner. 18.8 was not asked about: it is a known fault and goes in with the small faults (10).
+
+| | What | Why it matters |
+|---|---|---|
+| 18.1 | **Decided: advice, no governors.** Every province of ours names its best next step, why, what it costs and what it brings ("a road to Hyderabad: its factories wait for steel"). One press says yes. A list for the whole country puts the best first, and several can be accepted at once within a sum we set. It never builds by itself | America has 651 provinces and China 1,082. We stay the ones who decide, without searching a thousand places by hand |
+| 18.2 | **Decided: A story of its own for each start.** Three to five aims that fit the country: Rwanda doubles its income and gets a way to the sea; Ukraine wins its land back; Japan finds its oil | With the levels gone, this makes a small country worth playing. Today every country has the same five victories |
+| 18.3 | **Decided: Glory by where we began.** The end counts what we made of the country, not how big it is: Rwanda in the richest forty can beat America staying first | Otherwise only the giants can shine |
+| 18.4 | **Decided: The world's front page.** Now and then one full sheet: the great move, the fallen giant, the new pact, with a picture from the map | The great moves of section 15 are worth nothing if we miss them |
+| 18.5 | **Decided: Things that happen in a place.** A flood in one valley, a strike in one port, a find of oil, a city's great fair. Seen on the map where they happen | Provinces with a life need events with an address |
+| 18.6 | **Decided: Look back.** At the end, a film of the map: how the borders moved, year by year, and a picture to send to friends | A game among friends needs something to show |
+| 18.7 | **Decided: Our own wonder.** Build one great landmark in a city of ours, once in a long time, for years and much money | The landmarks are there; making one is the proud moment |
+| 18.8 | **Why did that happen?** Any figure that moves a lot says why in one line, and opens the cause | Known fault: some weeks the money jumps by about $1.8B with no reason given |
+
+## 19. New order of work
+Sections 14 to 17 change how the whole world grows and thinks, so they come where their numbers still count:
+1. Landmarks and wonders, and who earns occupied land *(being built now)*.
+2. Small countries and prices (4): every country can play.
+3. Provinces that grow by themselves (14), measured over 30 years.
+4. The country is the difficulty (16).
+5. The other countries (15): plans first, then mistakes, then great moves.
+6. Speed (17) is a check in **every** step, with one step of its own after 15.
+7. The rest of part one, in its order (section 13): conquered land, carriers, the map rebuild, the open sea, flags and home screen, small faults.
+8. Section 18: advice right after step 3, which it needs; front page and events with step 5; stories per country and glory with step 4; our own wonder and the film last. The look of our own wonder is **shown to the owner first**.
