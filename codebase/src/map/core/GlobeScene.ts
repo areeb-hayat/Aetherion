@@ -295,13 +295,13 @@ export class GlobeScene {
     });
 
     if (import.meta.env.DEV) (window as unknown as { __globe: GlobeScene }).__globe = this;
-    this.owners = { nation: nationTex, wide: this.overlay.width };
+    this.owners = { nation: nationTex, wide: this.overlay.width }; if (useSettingsStore.getState().graphics !== 'low') this.openWorld();
   }
 
   // -- the living map (features/living/world): it takes over from the paper map when the camera comes near
   private world: World | null = null; private opening = false; private cover = 0; private owners: { nation: THREE.Texture; wide: number }; private plain = { value: 0 };
   private get living() { return this.mode === 'play' && useSettingsStore.getState().graphics !== 'low'; }
-  /** Fetched once, the first time the player comes near the ground. */
+  /** Fetched once, as soon as the map stands: it learns to draw behind the home screen, long before the player comes near the ground. */
   private openWorld() {
     if (this.opening) return; this.opening = true; const v = (value: unknown) => ({ value });
     void import('@/features/living/nations').then(({ setNations }) => { setNations([...useWorldStore.getState().nations.values()].map((n) => ({ id: n.id, flag: n.flag ?? '', colour: n.color }))); return import('@/features/living/world/world'); }).then(({ World }) => World.open(this.renderer, { tSides: v(this.land.sides.texture), tColours: v(this.land.sides.colours), tPalette: v(this.overlay.texture), tWaste: v(this.land.wasteland), tNation: v(this.owners.nation), uWide: v(this.owners.wide), uPlain: this.plain, uHoverId: this.hoverId, uSelId: this.selId, uHiNation: this.hiNation, uBrass: v(new THREE.Color('#d9a23b')) }, () => this.wake())).then((w) => {

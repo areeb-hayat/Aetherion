@@ -200,6 +200,7 @@ import { lateChecks } from './lateChecks';
 import { hudChecks } from './hudChecks';
 import { pictureChecks } from './pictureChecks';
 import { mapLookChecks } from './mapLookChecks';
+import { townChecks } from './townChecks';
 import { warMapChecks } from './warMapChecks';
 import { playtests } from './playtests';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
@@ -7135,6 +7136,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   mapLookChecks({ run, ok, freshCampaign });
+
+  townChecks({ run, ok, freshCampaign });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {
@@ -9465,10 +9468,11 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!bal.error && !mil.error, 'both bots play without an exception');
     // since A3 it cannot pour money into jets without a plant: the depots, not a day's shortage, are what the spam empties
     const dry = Object.keys(b.cover).filter((k) => m.cover[k] === 0 && b.cover[k] >= 3);
-    ok(dry.length >= 2 && b.short.length === 0, `the spamming bot ends with no ${dry.join(', ') || '(nothing)'} at all, where balanced play has turns of each in hand and is short of ${b.short.join(', ') || 'nothing'}`);
+    // 2026-12-26: over three seeds, with the old and the new speed of research, the food is always gone and the score never half; how many other depots are empty on the last day is luck (one to four)
+    ok(dry.includes('FOOD') && b.short.length === 0, `the spamming bot ends with no ${dry.join(', ') || '(nothing)'} at all, where balanced play has turns of each in hand and is short of ${b.short.join(', ') || 'nothing'}`);
     const cover = (c: Record<string, number>) => Math.min(...Object.values(c));
     ok(cover(m.cover) < cover(b.cover) || cover(m.cover) === 0, `and its thinnest depot covers ${cover(m.cover)} turns against balanced play's ${cover(b.cover)}`);
-    ok(m.legacy < b.legacy, `and it scores ${m.legacy} against ${b.legacy}`);
+    ok(m.legacy < b.legacy / 2, `and it scores ${m.legacy}, not half of ${b.legacy}`);
     useUnitStore.getState().reset();
   });
 

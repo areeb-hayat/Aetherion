@@ -10,6 +10,10 @@ const FILM = '/film/daisy.mp4', LAST = '/film/rest.mp4', SEEN = 'aetherion.openi
 /** In seconds. `not`: when "They love us not." is there, from the petals falling until daisies stand up out of the dust. `home`: the camera of the last film has all but come to rest. */
 const AT = { not: [9.65, 27.9], home: 2.45 } as const;
 
+let over: () => void = () => undefined;
+/** No film is running (it has ended, or never began): the picture on the screen stands still. */
+export const filmOver = new Promise<void>((r) => { over = r; });
+
 let box = typeof document === 'undefined' ? null : document.getElementById('opening'), plays = false, ready = false, last: HTMLVideoElement | null = null, ends = false;
 const page = () => document.documentElement.dataset;
 
@@ -26,7 +30,7 @@ function pressed(e: Event) {
 function leave(how: 'rest' | 'skip') {
   const was = box; if (!was) return;
   box = null; window.removeEventListener('keydown', pressed, true); was.removeEventListener('click', pressed);
-  was.classList.add('over', how); setTimeout(() => clear(was), 1300);
+  was.classList.add('over', how); setTimeout(() => { clear(was); over(); }, 1300);
   if (page().opening) { page().opening = how; setTimeout(() => { delete page().opening; }, 3000); } // the home screen comes in (index.css, .home)
 }
 function clear(was: HTMLElement) { was.querySelectorAll('video').forEach((v) => { v.pause(); URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load(); }); was.remove(); }
@@ -34,9 +38,9 @@ function clear(was: HTMLElement) { was.querySelectorAll('video').forEach((v) => 
 const whole = async (v: HTMLVideoElement, file: string) => { v.src = URL.createObjectURL(await (await fetch(file)).blob()); };
 
 function start() {
-  if (!box) return;
+  if (!box) return over();
   const [v, end] = box.querySelectorAll('video'), first = !sessionStorage.getItem(SEEN); sessionStorage.setItem(SEEN, '1');
-  if (!first || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { box.classList.add('not'); return; }
+  if (!first || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { box.classList.add('not'); return over(); }
   plays = true; page().opening = 'on';
   const fails = () => { plays = false; box?.classList.remove('plays'); if (ready) leave('skip'); };
   v.addEventListener('playing', () => box?.classList.add('plays'));
@@ -53,6 +57,6 @@ export function openingReady() {
   window.addEventListener('keydown', pressed, true); box.addEventListener('click', pressed);
 }
 /** Something went wrong and the player must see it: no film in front of it. */
-export function openingGone() { if (!box) return; const was = box; box = null; clear(was); delete page().opening; }
+export function openingGone() { over(); if (!box) return; const was = box; box = null; clear(was); delete page().opening; }
 
 start();

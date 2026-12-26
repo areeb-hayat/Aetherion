@@ -6,14 +6,17 @@
 import * as THREE from 'three';
 import { Crowd } from '../crowd';
 import { Fx } from '../fx';
+import { FLAGS, loadFlags, ROUNDS } from '../flags';
+import { filmOver } from '@/features/menu/opening';
 import { Glass } from '../glass';
+import { makeRoads } from '../roads';
 import { LAMPS } from '../glsl';
 import { useZones } from '../land';
 import { STEP } from '../look';
 import { PIECES, type PieceId } from '../pieces';
 import { LOOP } from '../site';
 import { Stage } from '../stage';
-import { Earth, fall, frameAt, layOn, RADIUS, type Frame, type Head, type Plot } from './earth';
+import { Earth, fall, frameAt, layOn, place, RADIUS, type Frame, type Head, type Plot } from './earth';
 import { makeGround, type Owners } from './ground';
 import { Sea } from './sea';
 import { standsAtSea, standsIn, standsRev, watchStands, wordOf, type Stand } from './stands';
@@ -38,6 +41,8 @@ interface Piece {
   yard: Yard; stands: (Stand | undefined)[]; built: Part; fx: Fx | null; /** What grows: made zone by zone when we come near. */ grown: Part | null; growing: Yard; next: number;
 }
 
+/** The middle of the great city a zone holds a part of, as this piece of ground has it. */
+const coreOf = (head: Head, s?: Stand) => (s?.part ? place(head.frame, s.part.at[0], s.part.at[1]) : undefined);
 export class World {
   private readonly ways: Ways; readonly troops = new Troops(); private readonly strikes: Strikes; private near = false; private step = 0; private using: unknown = null;
   readonly stage: Stage; readonly crowd: Crowd; private readonly sea: Sea; private readonly stock: Stock; private readonly glass: Glass; private readonly pieces = new Map<number, Piece>(); private shown: Piece[] = []; private tick = 0; private frame: Frame = frameAt(0, 0); private t = 0; private off: () => void; private moving = 0;
@@ -46,7 +51,7 @@ export class World {
     this.stage = new Stage(renderer, true); this.stage.set('P', 'day'); this.sea = new Sea(this.stage.shared); this.stage.scene.add(this.sea.sheet); this.stage.scene.matrixWorldAutoUpdate = true; this.crowd = new Crowd(this.stage.scene, this.stage.shared); this.stage.before = () => this.sea.before(renderer, this.stage.camera);
     this.stock = new Stock(this.crowd); this.stage.scene.add(this.stock.group); this.glass = new Glass(this.stage); this.off = watchStands(wake); this.ways = new Ways(earth, this.stage.scene, this.stage.shared, wake); this.strikes = new Strikes(this.stage, earth, this.troops, wake);
   }
-  static async open(renderer: THREE.WebGLRenderer, owners: Owners, wake: () => void): Promise<World> { const w = new World(renderer, await Earth.load(), owners, wake); w.stage.size(16, 16); w.rehearse(); return w; }
+  static async open(renderer: THREE.WebGLRenderer, owners: Owners, wake: () => void): Promise<World> { const w = new World(renderer, await Earth.load(), owners, wake); w.stage.size(16, 16); await w.warm(); w.rehearse(); return w; }
   /** The models of a strike are made while nothing happens, so that the first one does not stutter. */
   private rehearse() { const ids: PieceId[] = ['missile', 'missileBig', 'multirole', 'jetBomber', 'oneWay', 'wake', 'heli', 'attacker', 'wingman', 'tank', 'soldier', 'howitzer']; const next = () => { const id = ids.pop(); if (!id) return; for (let l = 0; l < 2; l++) PIECES[id].geometry(l); setTimeout(next, 120); }; setTimeout(next, 1500); }
   light(l: 'day' | 'night') { this.stage.set('P', l); }
@@ -57,7 +62,7 @@ export class World {
   private use(plots: Plot[]) { if (this.using !== plots) { this.using = plots; useZones(plots, STEP); } }
   private make(head: Head): Piece {
     const plots = this.earth.plots(head), group = new THREE.Group(), free: (() => void)[] = []; group.matrixAutoUpdate = false; const road = this.ways.over(head); this.using = null; this.use(plots);
-    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', road.at));
+    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', road.at, coreOf(head, stands[i])));
     const ground = makeGround(plots, this.stage.shared, this.owners, yard.holds, yard.sheets), water = this.sea.water(this.earth.rivers(head), plots.filter((p) => p.lake)), coast = this.sea.coast(plots); for (const m of [ground, water]) if (m) { group.add(m); free.push(m.userData.free as () => void); } if (coast) { this.sea.coasts.add(coast); free.push(() => { this.sea.coasts.remove(coast); (coast.userData.free as () => void)(); }); }
     return this.finish({ head, group, plots, coast, used: this.tick, free, word: `${stands.map(wordOf).join(';')}#${road.word}`, road: road.at, rev: this.rev, yard, stands, built: new Part(head.frame, yard.still), fx: null, grown: null, growing: new Yard(), next: 0 });
   }
@@ -79,7 +84,7 @@ export class World {
   }
   /** Plants of the next zone. */
   private grow(p: Piece) {
-    this.use(p.plots); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', p.road);
+    this.use(p.plots); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', p.road, coreOf(p.head, p.stands[i]));
     for (const [, l] of one.still) { if (l.puts.length > 400) this.crowd.plant(l.id, l.puts.map((q) => ({ ...q, y: q.y - fall(q.x, q.z) })), l.far, l.puts.length > 900 ? 1 : 0, 0, p.group); else for (const q of l.puts) p.growing.add(l.id, l.far > 200 ? GROW : l.far, q); }
     if (p.next >= p.plots.length) { p.next = 1e9; p.grown = new Part(p.head.frame, p.growing.still); }
   }
@@ -123,6 +128,18 @@ export class World {
     this.glass.set(domes); for (const l of lamps.sort((a, b) => a.d - b.d)) { if (k >= LAMPS || l.d > far * 0.75 + l.r) break; const b = dim * (0.8 + 0.2 * Math.sin(t * 13)); lp[k].set(l.x, l.y, l.z, l.r); lc[k++].set(l.c[0] * b, l.c[1] * b, l.c[2] * b, 0); } s.uLamps.value = k;
   }
   draw(cover: number) { const { stage, crowd, t } = this, far = stage.at.far; crowd.near = 46 * (stage.h / 992); crowd.begin(stage.camera, far); this.actors(far); crowd.end(far); stage.render(t % LOOP, t, 0, cover); }
-  warm() { return this.stage.warm(); }
-  dispose() { this.off(); this.strikes.dispose(); this.ways.dispose(); for (const p of [...this.pieces.values(), ...this.afloat]) this.drop(p); this.stock.dispose(); this.sea.dispose(); }
+  /**
+   * Everything the graphics card has to learn before the first picture, learnt while the paper map is still on the screen: left to the first picture
+   * it holds up the game for five seconds. One of each kind is kept, or the card forgets it when the last piece that used it is let go.
+   */
+  private kept: THREE.Material[] = [];
+  async warm() {
+    const { stage, crowd, sea } = this, ground = makeGround([], stage.shared, this.owners, new Map(), []), roads = makeRoads([], stage.shared).mesh, fx = new Fx(stage.shared, stage.depth, LOOP), of = (m: THREE.Mesh) => m.material as THREE.Material, shade = (m: THREE.Mesh) => m.userData.shadow as THREE.Material;
+    this.kept = [of(ground), of(roads), shade(roads), of(fx.puffs), of(fx.shade), of(fx.marks)];
+    await stage.warm({ main: [crowd.material, sea.material, of(ground), of(roads)], sun: [crowd.shadow, shade(ground), shade(roads), of(fx.shade)], over: [of(fx.puffs), of(fx.marks), of(this.glass.mesh)], shore: sea.first });
+    // the flags on cloth and the roundels on vehicles; then the large pictures go to the card, one at a time
+    await loadFlags(false); for (const t of [FLAGS, ROUNDS, stage.shared.tPaper.value, stage.shared.tNoise.value]) { await new Promise((r) => setTimeout(r, 60)); stage.renderer.initTexture(t); }
+    await filmOver; await stage.strokes([crowd.material, sea.material, of(ground), of(roads)]);
+  }
+  dispose() { this.kept.forEach((m) => m.dispose()); this.off(); this.strikes.dispose(); this.ways.dispose(); for (const p of [...this.pieces.values(), ...this.afloat]) this.drop(p); this.stock.dispose(); this.sea.dispose(); }
 }

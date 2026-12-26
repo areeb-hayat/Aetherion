@@ -42,6 +42,7 @@ export class Stage {
     this.mPrint = pass({ t: v<THREE.Texture | null>(null), b: v<THREE.Texture | null>(null), uEx: v(1), uSat: v(1), uSeed: v(0), uAsp: v(1), uVig: v(0.3), uFade: v(0), uPage: v(new THREE.Color('#ece4d2')), uNight: v(0), uCover: v(1) }, `uniform sampler2D t,b; uniform float uEx,uSat,uSeed,uAsp,uVig,uFade,uNight,uCover; uniform vec3 uPage; float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+uSeed)*43758.5453); }
       vec3 neutral(vec3 c){ float x=min(c.r,min(c.g,c.b)), off=x<0.08?x-6.25*x*x:0.04; c-=off; float p=max(c.r,max(c.g,c.b)); const float s=0.70; if(p<s) return c; float d=1.0-s, n=1.0-d*d/(p+d-s); c*=n/p; float g=1.0-1.0/(0.15*(p-n)+1.0); return mix(c,vec3(n),g); }
       void main(){ vec3 c=texture(t,vUv).rgb+texture(b,vUv).rgb*0.10; vec2 d=(vUv-0.5)*vec2(uAsp*0.62,1.0); c*=uEx*(1.0-uVig*smoothstep(0.10,0.62,dot(d,d))); c=neutral(c); float l=dot(c,vec3(0.2126,0.7152,0.0722)); c=mix(vec3(l),c,uSat); c=mix(c,c*vec3(0.92,0.99,1.08),(1.0-smoothstep(0.0,0.35,l))*0.22*(1.0-uNight)); c*=mix(vec3(1),vec3(1.012,1.0,0.985),smoothstep(0.3,0.9,l)); c=pow(max(c,0.0),vec3(1.0/2.2)); c=mix(c,smoothstep(0.0,1.0,c),0.16); c+=(h(gl_FragCoord.xy)-0.5)*0.020*(1.0-l*0.6); c=mix(c,pow(uPage,vec3(1.0/2.2)),uFade); o=vec4(c,uCover); }`);
+    this.mPrint.transparent = true; // always: switched on and off it would be two programs, and the second is learnt in the middle of a zoom
   }
   size(w: number, h: number) {
     if (w === this.w && h === this.h && this.main) return; this.w = w; this.h = h; if (!this.guest) { this.renderer.setPixelRatio(1); this.renderer.setSize(w, h, false); } for (const t of [this.main, this.ao, this.ao2, this.a, this.b, ...this.mips, ...this.ups]) t?.dispose();
@@ -59,12 +60,21 @@ export class Stage {
   /** Ground units in one pixel at the middle of the picture. */
   get pixel() { return (2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.look.far * this.deep) / this.h; }
   private go(m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null, u: Record<string, unknown>) { for (const k in u) m.uniforms[k].value = u[k]; this.quad.material = m; this.renderer.setRenderTarget(to); this.renderer.render(this.flat, this.cam2); }
-  /** Makes every shader ready, all at the same time and without holding up the page. */
-  async warm() {
+  /** Makes every shader ready, all at the same time and without holding up the page. `more`: what is not in the scene yet, by the picture it is drawn into. */
+  async warm(more: Partial<Record<'main' | 'over' | 'sun' | 'shore', THREE.Material[]>> = {}) {
     const r = this.renderer, wait: Promise<unknown>[] = [], old = r.getRenderTarget(), one = (o: THREE.Object3D, cam: THREE.Camera, to: THREE.WebGLRenderTarget | null) => { r.setRenderTarget(to); wait.push(r.compileAsync(o, cam)); };
     this.scene.children.filter((o) => o.visible).forEach((o) => one(o, this.camera, this.main)); for (const m of [...this.marks, ...this.smoke]) one(m, this.camera, this.a);
-    for (const m of [this.mAo, this.mBlur, this.mJoin, this.mDown, this.mUp, this.mPrint]) { this.quad.material = m; one(this.quad, this.cam2, m === this.mPrint ? null : this.a); }
+    const any = new THREE.Mesh(new THREE.BufferGeometry()), into = { main: this.main, over: this.a, sun: this.sun, shore: this.a }; for (const k of ['main', 'over', 'sun', 'shore'] as const) for (const m of more[k] ?? []) { any.material = m; one(any, this.camera, into[k]); }
+    for (const m of [this.mAo, this.mBlur, this.mJoin, this.mDown, this.mUp, this.mFocus, this.mPrint]) { this.quad.material = m; one(this.quad, this.cam2, m === this.mPrint ? null : this.a); }
     r.setRenderTarget(old); await Promise.all(wait);
+  }
+  /**
+   * The first strokes. Windows ends the making of a shader that writes two pictures only when it first draws with it, and everything waits for that: up to
+   * half a second each, once on every computer. So each is drawn with once, a triangle nobody sees, at a moment when nothing on the screen moves.
+   */
+  async strokes(list: THREE.Material[]) {
+    const r = this.renderer, g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g), scene = new THREE.Scene(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)); mesh.frustumCulled = false; scene.add(mesh);
+    for (const m of list) { mesh.material = m; const old = r.getRenderTarget(), clears = r.autoClear; r.autoClear = false; r.setRenderTarget(this.main); r.render(scene, this.camera); r.setRenderTarget(old); r.autoClear = clears; await new Promise((ok) => setTimeout(ok, 200)); } g.dispose();
   }
   /** `cover`: 0 to 1, how much of the picture under it is covered. */
   render(t: number, run = t, fade = 0, cover = 1) {
@@ -82,6 +92,6 @@ export class Stage {
     for (const m of [...this.marks, ...this.smoke]) if (m.visible) { this.flat.remove(this.quad); this.flat.add(m); r.setRenderTarget(this.a); r.render(this.flat, c); this.flat.remove(m); this.flat.add(this.quad); }
     let src = this.a.texture, sw = w, sh = h; this.mips.forEach((m, i) => { this.go(this.mDown, m, { t: src, uPx: new THREE.Vector2(1 / sw, 1 / sh), uFirst: i ? 0 : 1 }); src = m.texture; sw = m.width; sh = m.height; }); for (let i = this.mips.length - 2; i >= 0; i--) this.go(this.mUp, this.ups[i], { t: this.mips[i].texture, b: (i === this.mips.length - 2 ? this.mips[i + 1] : this.ups[i + 1]).texture, uPx: new THREE.Vector2(1 / this.mips[i + 1].width, 1 / this.mips[i + 1].height) });
     const lens = b.focus * (h / 1000) * 13 * (1 - Math.min(1, Math.max(0, (this.look.far - 30) / 130))); if (lens > 0.3) this.go(this.mFocus, this.b, { t: this.a.texture, uPx: px, uNF: nf, uAt: this.look.far, uLens: lens, uMax: 9 * (h / 1000) });
-    this.mPrint.transparent = cover < 1; this.go(this.mPrint, null, { uCover: cover, t: (lens > 0.3 ? this.b : this.a).texture, b: this.ups[0].texture, uEx: L.exposure, uSat: b.sat, uSeed: (t * 37.7) % 10, uAsp: w / h, uVig: (L.night ? 0.42 : 0.26) * (this.guest ? 0.5 : 1), uFade: fade, uNight: L.night }); r.autoClear = clears;
+    this.go(this.mPrint, null, { uCover: cover, t: (lens > 0.3 ? this.b : this.a).texture, b: this.ups[0].texture, uEx: L.exposure, uSat: b.sat, uSeed: (t * 37.7) % 10, uAsp: w / h, uVig: (L.night ? 0.42 : 0.26) * (this.guest ? 0.5 : 1), uFade: fade, uNight: L.night }); r.autoClear = clears;
   }
 }

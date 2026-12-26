@@ -9,10 +9,11 @@
  *  an AI takes the cheapest it can). `year` is the first year anyone can START
  *  it: fusion is not a 2026 project however rich you are.
  *
- *  Rate: base x (GDP in $tn)^exponent. The exponent is below 1 on purpose: a
+ *  Rate: base x (GDP in $tn)^exponent. The exponent is far below 1 on purpose: a
  *  rich state out-researches a poor one, but not in proportion (a small
- *  country buys, copies and borrows). The US (~$27tn) earns ~400 a year, a
- *  $1tn economy 40, a $50bn one ~5.
+ *  country buys, copies and borrows). It is set on the time a design takes in a
+ *  factory (STUDY: 13 weeks for 150 points): a first discovery takes the US 10
+ *  weeks, India 16, Pakistan 27 and Estonia 49 at the normal pace.
  */
 export interface Tech {
   id: string;
@@ -88,10 +89,10 @@ export const TECHS: Tech[] = [
 /** What the others work on next is the cheapest for its use to them: arms count this much more in a war or beside a rival, and what they could not field anyway hardly counts. The rest counts more in peace. */
 export const AI_RESEARCH = { war: 2.5, rival: 1.5, useless: 0.15, civilPeace: 1.3, civilWar: 0.6 };
 export const RESEARCH = {
-  base: 40,
-  exponent: 0.7,
+  base: 380,
+  exponent: 0.25,
   /** An AI nation chooses a tech this often if none is under way (months). */
   aiPickMonths: 1,
   /** Research a nation of any size earns, so no one is frozen out (points/yr). */
-  floor: 2,
+  floor: 100,
 };

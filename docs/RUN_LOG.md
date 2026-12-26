@@ -602,3 +602,19 @@ Played by clicks as India for 54 turns: money, people, laws, talks, a war with P
 - **Checks changed in what they measure:** the check on the arrow's outline is gone with the arrow. New ones for the ways, the flights, the side of the border, the first day of a war, and what the India play found. Two scripted plays were put right: the blockade sends twenty ships instead of six (six win once in twelve tries, twenty every time), and the missile play sends all three batteries at both places, not one at the second. Their limits are the same.
 - **Checks:** every ordinary check and 97 of 97 speed checks.
 - **Not fixed:** the close-up world takes about six seconds to prepare the first time; the friends' package is from 24 December.
+
+## 2026-12-26, later: before the friends' package (version 0.9.1)
+The owner asked for four things before friends get it: no freeze on the first close zoom, quicker research, towns that follow the people and wealth of their province, and the package itself. Pictures: `docs/img/towns/`.
+- **The first close zoom.** On a computer that never ran the game it stood still for five seconds while the graphics card learnt every material at once. They are now learnt one at a time behind the home screen: the longest stop fell from 4,954 ms to 159 ms on the zoom, 259 ms on the home screen (fresh profile, this machine).
+- **Flags and roundels** were never loaded in the game itself, only in the sample: 3D vehicles and bases had none. They do now.
+- **Research at home** was about six times slower than designs in a factory (India: 93 weeks for a first discovery, Estonia: over forty years). It is now set on the factory's time: at the normal length USA 10 weeks, India 16, Pakistan 27, Estonia 49 for a first discovery. Universities and data centres count six times as much, so they weigh about what they did. It moves every week, not every month, and other countries follow the same rule.
+- **Towns** (no new pieces, only the approved ones):
+  - Wealth is the province's own: the country's income a head as it grows, what war has cost us, what is built there, and the size of its town (output goes with people to the power 1.15, the known rule for cities). The country as a whole stays as rich as it was. Between poor, getting by and rich a town has some houses of each.
+  - Size goes by the people of today, not of 2026, in quarter steps.
+  - 231 great cities stood on too little ground (Paris was a castle and two huts, Kolkata was not drawn at all). They are now laid round their middle over the zones that lie there, highest in the middle, one landmark each, never over a border, and never on ground where something is built.
+  - This is only how they look: no figure of the game changed.
+- **Large country names** sank into the globe in stripes ("INDIA" on the first screen). They are raised by as much as the globe bulges.
+- **Guide** for friends brought up to the new screen, with a new picture. It says that campaigns from 0.9.0 do not open.
+- **Checks:** three new ones (towns, great cities, research).
+- **A check changed in what it measures:** "military spam starves" asked for two empty depots on the last day. Over three seeds that is luck, with the old speed of research too (the food is always gone, the score is 0 to 39 against 85). It now asks for empty granaries and a score under half of balanced play, not just lower.
+- **Found on the way:** loading a game gave a week of research for nothing (which week was last counted is now saved), and the news of a finished discovery listed building codes; it now gives their names. The other countries' research is counted in the middle of the week, away from the busiest day: a heavy game-day takes what it took before (57.5 ms; it was 59 while all of it fell on one day).

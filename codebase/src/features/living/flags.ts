@@ -19,9 +19,10 @@ const kept = (globalThis as { __flags?: Record<string, string> }).__flags;
 const draw = async (src: string, t: THREE.DataArrayTexture, layer: number, w: number, h: number) => { const i = new Image(); i.src = src; await i.decode(); const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.translate(0, h); g.scale(1, -1); g.drawImage(i, 0, 0, w, h); (t.image.data as Uint8Array).set(g.getImageData(0, 0, w, h).data, layer * w * h * 4); if (!MANY) t.needsUpdate = true; };
 /** The roundel, painted from its row, or from the three colours most seen in the flag. */
 const paintRoundel = (layer: number) => { const id = NATIONS[layer].id, f = FLAGS.image.data as Uint8Array, seen = new Map<string, number>(); for (let i = layer * W * H * 4; i < (layer + 1) * W * H * 4; i += 148) { const k = '#' + [f[i], f[i + 1], f[i + 2]].map((v) => (v & 0xe0 | 0x10).toString(16).padStart(2, '0')).join(''); seen.set(k, (seen.get(k) ?? 0) + 1); } const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d', { willReadFrequently: true })!; g.translate(0, W); g.scale(1, -1); drawRoundel(g, W, id, [...seen].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k]) => k)); (ROUNDS.image.data as Uint8Array).set(g.getImageData(0, 0, W, W).data, layer * W * W * 4); if (!MANY) ROUNDS.needsUpdate = true; };
-export const loadFlags = () => Promise.all([
+/** `signs`: the silhouettes too, for the markers of the sample; the game draws its own. */
+export const loadFlags = (signs = true) => Promise.all([
   ...NATIONS.map((n, i) => (n.flag ? draw(kept?.[n.flag] ?? `/data/flags/${n.flag}.png`, FLAGS, i, W, H).catch(() => undefined) : null)),
-  loadSigns(),
+  signs ? loadSigns() : null,
 ]).then(async () => { for (const [i, n] of NATIONS.entries()) { if (n.id) paintRoundel(i); if (i % 6 === 5) await new Promise((r) => setTimeout(r)); } FLAGS.needsUpdate = ROUNDS.needsUpdate = true; });
 
 /** Sizes of a marker, in points of the screen. */

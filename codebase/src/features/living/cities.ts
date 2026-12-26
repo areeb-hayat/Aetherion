@@ -104,5 +104,9 @@ export type CityPiece = `${Region}${`Low${Wealth}` | `Mid${Wealth}` | `High${Wea
 export function cityRows<R>(row: (name: string, scale: number, model: (t: Tools) => G) => R): Record<CityPiece, R> { const o: Record<string, R> = {}, K = 0.2; for (const r of REGIONS) { const n = STYLES[r].name; for (const w of [0, 1, 2] as Wealth[]) { o[`${r}Low${w}`] = row(`${n} house`, K, low(r, w)); o[`${r}Mid${w}`] = row(`${n} street`, K, mid(r, w)); o[`${r}High${w}`] = row(`${n} tower`, K, high(r, w)); } for (const k of [0, 1] as const) o[`${r}Sky${k}`] = row(`${n} new tower`, K, sky(r, k)); o[`${r}Mark`] = row(`${n} landmark`, K, mark(r)); } return o as Record<CityPiece, R>; }
 
 /** How far a city of each of the game's ten sizes reaches (share of the zone), and how many great, high and middling houses it has, by wealth. */
+/** A row of these tables at a size between two of the ten. */
+export const between = (row: readonly number[], at: number): number => { const i = Math.floor(at), f = at - i; return f ? row[i] + (row[i + 1] - row[i]) * f : row[i]; };
 export const SIZES = [0.3, 0.4, 0.5, 0.6, 0.7, 0.78, 0.86, 0.92, 0.97, 1.05];
 export const GREAT: [number[], number[], number[]] = [[0, 0, 0, 0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1, 1, 2, 4], [0, 0, 0, 0, 1, 2, 3, 5, 8, 12]], HIGHS: [number[], number[], number[]] = [[0, 0, 0, 0, 0, 1, 2, 3, 5, 7], [0, 0, 0, 0, 1, 3, 5, 7, 10, 13], [0, 0, 0, 1, 2, 4, 7, 9, 12, 14]], MIDS = [0, 0, 1, 3, 6, 9, 12, 14, 16, 18];
+/** How far a city of each size spreads, in ground units: by its people, not by how large its zone is. */
+export const SPREAD = [1.8, 2.5, 3.3, 4.2, 5.2, 6.4, 7.8, 9.2, 10.8, 12.5];

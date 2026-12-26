@@ -1,6 +1,6 @@
 # Daisy Doctrine: handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-25.
+Any Claude can take over from this file. Last updated 2026-12-26.
 
 **The name is Daisy Doctrine** (owner, 2026-12-24, "for now"). It was called Aetherion. The old name lives on only where a change would cost players their saves (`com.aetherion.game`, the save folder, the storage keys) and in the repository's name. One place holds the shown name: `config/meta.ts`.
 
@@ -27,6 +27,7 @@ A **turn-based** game of leading one real country on a map of the whole world, o
   - Bottom left: a table with the small map and the four views (`Table.tsx`). What is picked, asked or waiting is laid on it as sheets (`rows.tsx`); with nothing on it, it is only as wide as map and views. **Its height never changes** (`size.bar`).
   - **Decisions are not made on the table.** A letter opens over the whole screen (`features/theatre/`), out of the note that was clicked: who says it, the paper with its answers, and photographs of the places it speaks of (`photos.ts` flies the map's own camera there while the paper covers it). Few buttons: only real answers.
   - What a click opens in full is still at the right (`Dock.tsx`). The ministers are the paper figures of `CharacterRenderer`: realistic ones and redrawn ones were both turned down.
+- **Towns follow the people and wealth of their province** (owner, 2026-12-26). Wealth and people: `src/store/townLife.ts`. Great cities over several zones: `src/features/living/world/spill.ts`. Only approved pieces, mixed; nothing here changes a figure of the game.
 - **Units on the move have a thin line through the zones they cross** (owner, 2026-12-26: the huge white arrows were ugly and did not match). Solid this week, dashed later, a stitch per zone, the weeks to go at the end; the marker walks on it. `store/marchWays.ts` reckons the way, `orderWays` in `store/warMap.ts` gathers the orders, `features/war/OrderWays.tsx` draws them. Of an enemy only the next province is shown.
 - **The land keeps the colours of its ground at every height**, cut in steps, one sun and one shadow (`config/mapLook.ts`, `map/land/Steps.ts`); the country's colour runs along its borders. The small map is the same land.
 - **Zones are one solid colour by their ground**, on our own stepped terrain. No painted or photographed ground.

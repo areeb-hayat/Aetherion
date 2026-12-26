@@ -173,7 +173,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('IND-08', 'Tank and gun factory', 'Industry', 2.2 * bn, 420, 0.04, BASE, { gdp: 0.025, trade: 0.015, pollution: 5, power: -0.09 }, 'Makes tanks, guns and carriers. A brigade is recruited out of what it has made.', { max: 2 }),
   // ---- Society -------------------------------------------------------------
   D('CIV-01', 'Hospital', 'Society', 0.4 * bn, 540, 0.06, BASE, { living: 1.6, power: -0.02 }, 'Halves the risk of a fever here. Brigades here and next door recover half as fast again.', { covers: 2e6, max: 4 }),
-  D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 12, living: 0.8, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),
+  D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 72, living: 0.8, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),
   D('CIV-03', 'Refugee camp', 'Society', 0.05 * bn, 60, 0.12, [...STEEP, 'POLAR', 'SWAMP'], { living: -0.2, pollution: 2 }, 'Shelters people driven from their homes; keeps unrest down, costs a lot to run.', { covers: 1e6, max: 3 }),
   // ---- Settlements (how a place is built up) --------------------------------
   D('SOC-01', 'Village', 'Settlement', 0.02 * bn, 90, 0.04, ['POLAR'], { living: 0.2 }, 'A farming village: homes, a well and a track to market.', { max: 4, covers: 2e5 }),
@@ -186,9 +186,9 @@ export const BUILDINGS: BuildingDef[] = [
   D('GOV-03', 'Police station', 'State', 0.05 * bn, 120, 0.1, STEEP, { security: 0.8, power: -0.01 }, 'Police for a province: crime down, more foreign agents caught, and some freedom gone.', { covers: 5e5, max: 6 }),
   D('GOV-04', 'Prison', 'State', 0.2 * bn, 360, 0.08, BASE, { security: 0.5, legitimacy: -0.4, power: -0.03 }, 'Holds prisoners and foreign agents; a harsh state is a feared one.', { covers: 2e6, max: 3 }),
   D('GOV-05', 'Central bank', 'State', 0.35 * bn, 540, 0.03, BASE, { legitimacy: 0.8, power: -0.02 }, 'Keeps the currency steady: the state pays a tenth less on its debt.', { covers: 50e6 }),
-  D('GOV-06', 'Cyber command', 'State', 0.45 * bn, 360, 0.06, STEEP, { security: 1.2, research: 4, power: -0.08 }, 'Guards networks and reaches into the enemy\'s.', { covers: 50e6, tech: 'cyber' }),
+  D('GOV-06', 'Cyber command', 'State', 0.45 * bn, 360, 0.06, STEEP, { security: 1.2, research: 24, power: -0.08 }, 'Guards networks and reaches into the enemy\'s.', { covers: 50e6, tech: 'cyber' }),
   // ---- Public life -----------------------------------------------------------
-  D('LIF-01', 'School', 'Public life', 0.04 * bn, 270, 0.07, STEEP, { living: 0.7, research: 2 }, 'Teaches a district\'s children; pays back for a generation.', { covers: 3e5, max: 8 }),
+  D('LIF-01', 'School', 'Public life', 0.04 * bn, 270, 0.07, STEEP, { living: 0.7, research: 12 }, 'Teaches a district\'s children; pays back for a generation.', { covers: 3e5, max: 8 }),
   D('LIF-02', 'Market', 'Public life', 0.03 * bn, 120, 0.05, STEEP, { trade: 0.03, gdp: 0.0075, living: 0.3 }, 'A trading place: goods and gossip.', { covers: 4e5, max: 6 }),
   D('LIF-03', 'Stadium', 'Public life', 0.35 * bn, 600, 0.04, BASE, { living: 0.4, legitimacy: 0.3, power: -0.02 }, 'Bread and circuses: cheers instead of riots.', { covers: 3e6, minPop: 300_000 }),
   D('LIF-04', 'Place of worship', 'Public life', 0.03 * bn, 240, 0.04, [], { legitimacy: 0.1 }, 'A shrine, church or mosque: stability among the faithful.', { covers: 4e5, max: 6 }),
@@ -198,12 +198,12 @@ export const BUILDINGS: BuildingDef[] = [
   D('NXT-02', 'Arcology', 'Future', 12 * bn, 2000, 0.03, BASE, { living: 2.5, gdp: 0.011, pollution: -6, power: -1.2 }, 'A whole city under one roof: power-hungry, clean and dense.', { minPop: 2_000_000, covers: 8e6, tech: 'arcology' }),
   D('NXT-03', 'Maglev line', 'Future', 3 * bn, 1100, 0.03, BASE, { trade: 0.1, gdp: 0.023, power: -0.3 }, 'Floating trains, faster than any other: moves people and goods without delay.', { tech: 'maglev' }),
   D('NXT-04', 'Vertical farm', 'Future', 0.8 * bn, 400, 0.05, [...STEEP, 'POLAR'], { living: 0.8, pollution: -1, power: -0.2 }, 'Food grown in towers beside the city: a harvest in any weather.', { covers: 2e6, minPop: 500_000, tech: 'verticalFarm' }),
-  D('NXT-05', 'Spaceport', 'Future', 6 * bn, 1500, 0.04, [...BASE, 'HILLS', 'HIGHLANDS', 'RAINFOREST'], { research: 25, trade: 0.02, legitimacy: 1.2, pollution: 3, power: -0.1 }, 'Launches satellites; prestige and the road to orbit.', { water: 'coast', tech: 'spaceflight' }),
-  D('NXT-06', 'Data centre', 'Future', 1.4 * bn, 360, 0.06, BASE, { research: 10, gdp: 0.018, power: -0.5, pollution: 1 }, 'Rows of servers: the machine that runs the country.', { tech: 'datacentres' }),
+  D('NXT-05', 'Spaceport', 'Future', 6 * bn, 1500, 0.04, [...BASE, 'HILLS', 'HIGHLANDS', 'RAINFOREST'], { research: 150, trade: 0.02, legitimacy: 1.2, pollution: 3, power: -0.1 }, 'Launches satellites; prestige and the road to orbit.', { water: 'coast', tech: 'spaceflight' }),
+  D('NXT-06', 'Data centre', 'Future', 1.4 * bn, 360, 0.06, BASE, { research: 60, gdp: 0.018, power: -0.5, pollution: 1 }, 'Rows of servers: the machine that runs the country.', { tech: 'datacentres' }),
   D('NXT-07', 'Drone port', 'Future', 0.7 * bn, 300, 0.05, [...BROKEN, ...SOFT], { defence: 0.06, trade: 0.02, power: -0.08 }, 'Hangars and pads for swarms of drones: the province is harder to take.', { max: 2, tech: 'drones' }),
   D('NXT-08', 'Hydrogen plant', 'Future', 2.5 * bn, 700, 0.04, BASE, { power: 0.6, pollution: 0, gdp: 0.015 }, 'Splits water into clean fuel; stores power for a week.', { tech: 'hydrogen' }),
   D('NXT-09', 'Carbon capture', 'Future', 1.8 * bn, 600, 0.06, [...STEEP, 'POLAR'], { pollution: -9, power: -0.3, legitimacy: 0.3 }, 'Pulls carbon out of the air and stores it.', { max: 3, tech: 'carbonCapture' }),
-  D('NXT-10', 'Satellite ground station', 'Future', 0.5 * bn, 300, 0.05, BASE, { research: 5, security: 0.6, power: -0.05 }, 'Talks to satellites: imagery, signals and navigation.', { tech: 'satellites' }),
+  D('NXT-10', 'Satellite ground station', 'Future', 0.5 * bn, 300, 0.05, BASE, { research: 30, security: 0.6, power: -0.05 }, 'Talks to satellites: imagery, signals and navigation.', { tech: 'satellites' }),
 ];
 
 export const BUILDING_BY_CODE = new Map(BUILDINGS.map((b) => [b.code, b]));

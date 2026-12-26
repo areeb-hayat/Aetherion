@@ -130,7 +130,7 @@ export class Names {
     const mid = new THREE.Vector3(), one = new THREE.Vector3(); for (const p of best) mid.addScaledVector(one.set(...spherifyPoint(p.centroid[0], p.centroid[1], 1)), p.data.area || 1e-6); mid.normalize();
     const east = new THREE.Vector3(0, 1, 0).cross(mid).normalize(), north = new THREE.Vector3().crossVectors(mid, east);
     const fit = this.fit(new Set(best.map((p) => p.id)), best, mid, east, north, w.w / EM, Math.sqrt(bestArea));
-    const { ux, uy, centre, letter, A, B, C, len } = fit, wide = (letter * w.w) / EM, tall = (letter * ROW) / EM;
+    const { ux, uy, centre, letter, A, B, C, len } = fit, wide = (letter * w.w) / EM, tall = (letter * ROW) / EM; const lift = 1 + (tall * tall + (wide / STEPS) ** 2) / 8; // the strip is flat between its corners: it is raised by as much as the globe bulges under it, or large letters sink in
     const H = SHEET, T = (this.text!.image as { height: number }).height;
     const at = (u: number, v: number, out: THREE.Vector3) => { const x = fit.x + u * ux - v * uy, y = fit.y + u * uy + v * ux; return out.copy(mid).multiplyScalar(Math.sqrt(Math.max(0, 1 - x * x - y * y))).addScaledVector(east, x).addScaledVector(north, y).normalize().multiplyScalar(R); };
     const mark = at(centre, A, new THREE.Vector3()), p = new THREE.Vector3(), line: THREE.Vector3[] = [];
@@ -139,7 +139,7 @@ export class Names {
       if (k % 2) line.push(at(u, v, new THREE.Vector3()));
       for (const side of [0, 1]) {
         const o = s * per + k * 2 + side, d = (side ? 0.5 : -0.5) * tall;
-        at(u - slope * q * d, v + q * d, p); this.pos.set([p.x, p.y, p.z], o * 3); this.mid.set([mark.x, mark.y, mark.z], o * 3);
+        at(u - slope * q * d, v + q * d, p).multiplyScalar(lift); this.pos.set([p.x, p.y, p.z], o * 3); this.mid.set([mark.x, mark.y, mark.z], o * 3);
         this.uv.set([(w.x + (k / STEPS) * w.w) / H, (w.y + (side ? 0 : ROW)) / T], o * 2); this.size[o] = letter * 0.72;
       }
     }

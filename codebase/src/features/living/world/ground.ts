@@ -12,8 +12,8 @@ let shadow: THREE.ShaderMaterial | null = null;
 const LONG = 40;
 
 export function makeGround(plots: Plot[], shared: Shared, owners: Owners, holds: Map<number, Hold>, sheets: Sheet[]): THREE.Mesh {
-  const pos: number[] = [], nor: number[] = [], zn: number[] = [], at: number[] = [], tone: number[] = [], top: number[] = [], idx: number[] = [], edges: number[] = []; let first = 0, count = 0, hold = 0, wide = 0, z: Zone = plots[0], col = lin('#ffffff');
-  const put = (x: number, h: number, w: number, nx: number, ny: number, nz: number, t: number) => { pos.push(x, h, w); nor.push(nx, ny, nz); zn.push(first, count, hold, seedOf(z.id)); at.push(z.c[0], z.c[1], wide || z.r, z.step); tone.push(col.r, col.g, col.b); top.push(t); return pos.length / 3 - 1; };
+  const pos: number[] = [], nor: number[] = [], zn: number[] = [], at: number[] = [], tone: number[] = [], top: number[] = [], idx: number[] = [], edges: number[] = []; let first = 0, count = 0, hold = 0, wide = 0, mid: XZ | undefined, z: Zone = plots[0], col = lin('#ffffff');
+  const put = (x: number, h: number, w: number, nx: number, ny: number, nz: number, t: number) => { pos.push(x, h, w); nor.push(nx, ny, nz); zn.push(first, count, hold, seedOf(z.id)); at.push((mid ?? z.c)[0], (mid ?? z.c)[1], wide || z.r, z.step); tone.push(col.r, col.g, col.b); top.push(t); return pos.length / 3 - 1; };
   const flat = (rings: XZ[][], y: number) => {
     const v = rings.map((r) => r.map(([x, w]) => new THREE.Vector2(x, w))), all = v.flat(), made = new Map<string, number>(), ids = all.map((p) => put(p.x, y, p.y, 0, 1, 0, 1));
     const half = (a: number, b: number) => { const k = a < b ? `${a}|${b}` : `${b}|${a}`; let m = made.get(k); if (m === undefined) made.set(k, (m = put((pos[a * 3] + pos[b * 3]) / 2, y, (pos[a * 3 + 2] + pos[b * 3 + 2]) / 2, 0, 1, 0, 1))); return m; }, long = (a: number, b: number) => (pos[a * 3] - pos[b * 3]) ** 2 + (pos[a * 3 + 2] - pos[b * 3 + 2]) ** 2;
@@ -24,14 +24,14 @@ export function makeGround(plots: Plot[], shared: Shared, owners: Owners, holds:
   const holes = new Map<Zone, XZ[]>(); for (const s of sheets) if (s.from === s.zone.y && s.y < s.from) holes.set(s.zone, s.ring);
   for (const me of plots) {
     z = me; if (me.lake) { // the lake itself is water (sea.ts); only its rim is ground, where the land beside it lies lower
-      first = 0; count = 0; hold = 0; wide = 0; col = lin(GROUND.HILLS); let e = 0; for (const r of [me.ring, ...me.holes]) r.forEach((a, i) => { const low = me.edges[e * 2] >> 4; e++; if (low < me.step) wall(a, r[(i + 1) % r.length], me.y + WATER_Y + 0.02, low * STEP - 0.05, 1); }); continue; }
-    const cut = holes.get(me), rings = [me.ring, ...me.holes]; first = edges.length / 8; hold = code(holds.get(me.id)); wide = holds.get(me.id)?.reach ?? 0; col = lin(GROUND[me.t] ?? GROUND.STEPPE); let e = 0;
+      first = 0; count = 0; hold = 0; wide = 0; mid = undefined; col = lin(GROUND.HILLS); let e = 0; for (const r of [me.ring, ...me.holes]) r.forEach((a, i) => { const low = me.edges[e * 2] >> 4; e++; if (low < me.step) wall(a, r[(i + 1) % r.length], me.y + WATER_Y + 0.02, low * STEP - 0.05, 1); }); continue; }
+    const cut = holes.get(me), rings = [me.ring, ...me.holes]; first = edges.length / 8; hold = code(holds.get(me.id)); wide = holds.get(me.id)?.reach ?? 0; mid = holds.get(me.id)?.at; col = lin(GROUND[me.t] ?? GROUND.STEPPE); let e = 0;
     for (const r of rings) r.forEach((a, i) => { const b = r[(i + 1) % r.length], w = me.edges[e * 2]; edges.push(a[0], a[1], b[0], b[1], w & 15, w >> 4, me.edges[e * 2 + 1], me.p); e++; }); cut?.forEach((a, i) => { const b = cut[(i + 1) % cut.length]; edges.push(a[0], a[1], b[0], b[1], 5, me.step - 1, me.p, me.p); }); count = edges.length / 8 - first;
     flat(cut ? [...rings, cut] : rings, me.y); e = 0;
     for (const r of rings) r.forEach((a, i) => { const w = me.edges[e * 2], kind = w & 15, low = w >> 4; e++; if (kind < 3 && low >= me.step) return; wall(a, r[(i + 1) % r.length], me.y, kind >= 3 ? Math.min(low, me.step) * STEP + WATER_Y - 0.5 : low * STEP - 0.05, 1); });
   }
   for (const s of sheets) {
-    wide = 0; z = s.zone; first = edges.length / 8; hold = code(s.hold); const n = s.ring.length, down = s.y < s.from, k = HOLDS.indexOf(s.hold.id) * 3; col = s.tone ? lin(s.tone) : down ? PALETTE[k + 1].clone().lerp(PALETTE[k + 2], 0.45) : lin(GROUND[z.t] ?? GROUND.STEPPE).lerp(PALETTE[k + 2], 0.6);
+    wide = 0; mid = undefined; z = s.zone; first = edges.length / 8; hold = code(s.hold); const n = s.ring.length, down = s.y < s.from, k = HOLDS.indexOf(s.hold.id) * 3; col = s.tone ? lin(s.tone) : down ? PALETTE[k + 1].clone().lerp(PALETTE[k + 2], 0.45) : lin(GROUND[z.t] ?? GROUND.STEPPE).lerp(PALETTE[k + 2], 0.6);
     s.ring.forEach((a, i) => { const b = s.ring[(i + 1) % n]; edges.push(a[0], a[1], b[0], b[1], 0, down ? z.step + 1 : z.step - 1, z.p, z.p); }); s.hole?.forEach((a, i) => { const b = s.hole![(i + 1) % s.hole!.length]; edges.push(a[0], a[1], b[0], b[1], 5, z.step - 1, z.p, z.p); }); count = edges.length / 8 - first;
     flat(s.hole ? [s.ring, s.hole] : [s.ring], s.y); s.ring.forEach((a, i) => wall(a, s.ring[(i + 1) % n], Math.max(s.y, s.from), Math.min(s.y, s.from), down ? -1 : 1));
   }

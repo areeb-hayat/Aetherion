@@ -5,7 +5,7 @@
  *  Every nation earns research points (economy + universities and the like,
  *  sim/buildingChannel research), works on one tech at a time, and unlocks the
  *  buildings and units the tree names (config/research). The player chooses;
- *  an AI takes the cheapest for its use to it (usefulness). Monthly, persisted
+ *  an AI takes the cheapest for its use to it (usefulness). Weekly, persisted
  *  ('aetherion-research' v1).
  */
 import { create } from 'zustand';
@@ -36,13 +36,15 @@ interface State {
   done: Record<string, string[]>;
   /** Tech under way per nation, and points put into it. */
   current: Record<string, { id: string; points: number }>;
+  /** The last week counted: ours, and the others'. */
+  counted: [number, number];
   reset: () => void;
 }
 
 export const useResearchStore = create<State>()(
   persist(
-    (set) => ({ done: {}, current: {}, reset: () => { lastMonth = -1; set({ done: {}, current: {} }); } }),
-    { name: 'aetherion-research', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ done: s.done, current: s.current }) },
+    (set) => ({ done: {}, current: {}, counted: [-1, -1], reset: () => set({ done: {}, current: {}, counted: [-1, -1] }) }),
+    { name: 'aetherion-research', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ done: s.done, current: s.current, counted: s.counted }) },
   ),
 );
 
@@ -149,18 +151,17 @@ export function usefulness(n: string): (x: Tech) => number {
   return (x) => (x.branch !== 'Arms' && x.branch !== 'Security' ? (war ? A.civilWar : A.civilPeace) : arms * (x.branch === 'Arms' && ((x.unlocks.length > 0 && !x.unlocks.some(fits)) || (missiles.has(x.id) && !rockets) || (x.id === 'navalReactors' && !c.subs)) ? A.useless : 1));
 }
 
-let lastMonth = -1;
-/** Monthly: every sovereign nation adds a month of research; a finished tech opens its buildings and units. */
+/** Every week each sovereign nation adds a week of research; a finished tech opens its buildings and units. Ours on the day the turn ends, the others' in the middle of
+ *  the week, when the world has less to do. Which week was last counted is saved, so that loading a game never gives a week for nothing. */
 export function tickResearch(t: number): void {
-  const month = Math.floor(t / (24 * 30));
-  if (month === lastMonth) return;
-  lastMonth = month;
+  const week = Math.floor(t / (24 * 7)), half = Math.floor((t + 4 * 24) / (24 * 7));
   const me = playerActor();
-  const s = useResearchStore.getState();
+  const s = useResearchStore.getState(), ours = week !== s.counted[0], theirs = half !== s.counted[1];
+  if (!ours && !theirs) return;
   const done = { ...s.done };
   const current = { ...s.current };
   for (const n of useWorldStore.getState().nations.keys()) {
-    if (!isSovereign(n)) continue;
+    if (!(n === me ? ours : theirs) || !isSovereign(n)) continue;
     let cur = current[n];
     if (!cur && n !== me) {
       const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && !techNotYet(x.year, t) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
@@ -170,15 +171,17 @@ export function tickResearch(t: number): void {
     if (!cur) continue;
     const x = techById.get(cur.id)!;
     // a joint programme (S7c): each partner works on the same thing, and what one finds the other has
-    const points = cur.points + (researchRate(n) + partnersOn(n, cur.id).reduce((t, p) => t + (s.current[p]?.id === cur.id ? TECH.joint * researchRate(p) : 0), 0)) / 12;
+    const points = cur.points + (researchRate(n) + partnersOn(n, cur.id).reduce((t, p) => t + (s.current[p]?.id === cur.id ? TECH.joint * researchRate(p) : 0), 0)) / 52;
     if (points >= x.cost) {
       done[n] = [...(done[n] ?? []), x.id];
       delete current[n];
-      if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', kind: 'works', severity: 'INFO', headline: `Research complete: ${x.name}`, detail: `${x.says} Unlocks ${x.unlocks.join(', ')}.` });
+      if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', kind: 'works', severity: 'INFO', headline: `Research complete: ${x.name}`, detail: `${x.says}${opened(x) ? ` It opens: ${opened(x)}.` : ''}` });
     } else current[n] = { id: cur.id, points };
   }
-  useResearchStore.setState({ done, current });
+  useResearchStore.setState({ done, current, counted: [week, half] });
 }
+/** What it opens, by name. */
+const opened = (x: Tech): string => x.unlocks.map((c) => BUILDING_BY_CODE.get(c)?.name ?? modelByCode.get(c)?.name).filter(Boolean).join(', ');
 
 export function researchSelfCheck(): boolean {
   const ok = (c: boolean, w: string) => { if (!c) throw new Error(`research self-check failed: ${w}`); };

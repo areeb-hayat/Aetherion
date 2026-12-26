@@ -7,7 +7,7 @@ import { plume, type Air, type Mark, type P3, type Puff } from '../fx';
 import { zoneAt, type Sheet, type XZ, type Zone } from '../land';
 import { STEP, WATER_Y, type Hold, type Side } from '../look';
 import { PIECES, type PieceId } from '../pieces';
-import { SIZES } from '../cities';
+import { between, SIZES, SPREAD } from '../cities';
 import { Site, type Actor, type Host, type Lamp } from '../site';
 import { ITEMS } from '../sites';
 import type { Plot } from './earth';
@@ -74,17 +74,15 @@ function waterside(z: Plot, kinds: number[]): number | null { let x = 0, y = 0, 
 /** The height of the water beside a zone: the sea, or its river, which stands higher inland. */
 const bankOf = (z: Plot) => { let low = 0; if (!z.kinds.some((k, i) => i % 2 === 0 && k === 4)) z.kinds.forEach((k, i) => { if (i % 2 === 0 && k === 3) low = Math.max(low, z.kinds[i + 1]); }); return low * STEP + WATER_Y; };
 
-/** How far a city of each size spreads, in ground units: by its people, not by how large its zone is. */
-const SPREAD = [1.8, 2.5, 3.3, 4.2, 5.2, 6.4, 7.8, 9.2, 10.8, 12.5];
 /** The houses of prayer, as `faith` counts them. */
 const PRAYER = ['mosque', 'latinMark', 'temple', 'islesMark', 'eastMark'];
 /** Puts up one zone. `rough`: what stands there and what it does to the ground; `fine`: what grows round it. */
-export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean) {
+export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean, core?: XZ) {
   if (z.r < 0.9) return; const id = stand?.id, wide = Math.min(3.2, Math.max(0.35, (z.r / 9) ** 2));
-  if (!stand || !z.main) { if (pass === 'fine' && !z.lake) { const c = new Corner(yard, z, 0, pass, '', 0, road), s = new Site(c, '', z.c, z.id, false, c.own); s.green(Math.round((WILD[z.t] ?? 8) * wide)); } return; }
+  if (!stand || (!z.main && !stand.part)) { if (pass === 'fine' && !z.lake) { const c = new Corner(yard, z, 0, pass, '', 0, road), s = new Site(c, '', z.c, z.id, false, c.own); s.green(Math.round((WILD[z.t] ?? 8) * wide)); } return; }
   const shore = SHORE.has(id!) && !z.lake, turn = shore ? waterside(z, [4, 6]) ?? waterside(z, [3]) : 0, c = new Corner(yard, z, stand.side, pass, stand.stage, turn ?? 0, road, stand.harm, stand.mend), s = new Site(c, id!, z.c, z.id, false, c.own); s.water = z.lake ? c.own.y : bankOf(z); s.fit = Math.min(MOST, z.r / (ROOM[id!] ?? 8.8));
   if (shore && turn !== null) c.own.kinds.forEach((k, i) => { if (i % 2 === 0 && k === 3 && waterside(z, [4, 6]) === null) c.own.kinds[i] = 4; });
-  if (id === 'city') { s.reach = Math.min(z.r, SPREAD[stand.size] / SIZES[stand.size]); s.city(stand.region, stand.size, stand.wealth, stand.among?.map((e) => ({ id: (e.id === 'market' ? 'marketHall' : e.id === 'worship' ? PRAYER[stand.faith] : e.id) as PieceId, o: STAGE[e.stage] })).filter((e) => e.id in PIECES)); }
+  if (id === 'city') { const part = stand.part && core ? { x: core[0] - z.c[0], z: core[1] - z.c[1], wide: stand.part.wide, mark: stand.part.mark && z.main, full: stand.part.full } : undefined; s.reach = Math.min(z.r, between(SPREAD, stand.size) / between(SIZES, stand.size)); s.city(stand.region, stand.size, stand.wealth, stand.among?.map((e) => ({ id: (e.id === 'market' ? 'marketHall' : e.id === 'worship' ? PRAYER[stand.faith] : e.id) as PieceId, o: STAGE[e.stage] })).filter((e) => e.id in PIECES), part); }
   else if (id === 'villages') { s.villages(stand.region, stand.wealth, stand.size); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.7)); }
   else if (id === 'fish' && !stand.worked) { if (z.lake) s.shoal(); else if (turn !== null) { const [x, y] = s.coast(0), wet = new Site(c, 'fish', [x, y + 5], z.id, true); wet.shoal(); } s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
   else if (id === 'fish' && z.lake) { s.shoal(); for (const [i, [x, y]] of [[-0.5, 0.1], [0.4, 0.4], [0.2, -0.5]].entries()) s.float(i % 2 ? 'boatRed' : 'boatBlue', s.c[0] + x * z.r, s.c[1] + y * z.r, i * 1.9); }

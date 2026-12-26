@@ -49,6 +49,8 @@ export class Sea {
   }
   /** Once a picture, before the world is drawn. */
   before(r: THREE.WebGLRenderer, camera: THREE.Camera) { r.setRenderTarget(this.target); r.setClearColor(0xff0000, 1); r.clear(); far1.uniforms.v.value = 99; quadScene.children[0].visible = true; r.render(quadScene, flatCam); r.render(this.coasts, camera); }
+  /** What draws the distance to the shore. */
+  get first(): THREE.Material[] { return [this.shore, far1]; }
   dispose() { this.target.dispose(); this.material.dispose(); this.shore.dispose(); this.sheet.geometry.dispose(); this.quad.dispose(); }
 }
 type XZ2 = readonly [number, number];

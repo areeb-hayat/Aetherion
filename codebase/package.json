@@ -1,6 +1,6 @@
 {
   "name": "aetherion",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Lead one real country on a map of the whole world, a week at a time",
   "type": "module",
   "private": true,
