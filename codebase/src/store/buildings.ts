@@ -24,10 +24,12 @@ import { depositsOf, soilWhyNot, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
 import { PLANTS } from '@/config/armsDictionary';
 import { turnWord } from '@/lib/turnText';
-import { OCCUPIED } from '@/config/hardWar';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { BUILDINGS, BUILDING_BY_CODE, BUILD_RULES_OF, DAMAGE, SLOT_KIND, type BuildingDef } from '@/config/buildings';
+import { landmarkCalm, landmarkEffects, watchLandmarks } from '@/store/landmarks';
+import { earnerOf, heldWaters, heldZones, holdKey, takenShare } from '@/store/zoneHold';
+import { wonderIn, wonderOn } from '@/config/landmarks';
 import { DEV_SLOT_ORDER } from '@/config/infrastructure';
 import { buildingCost, buildingDays, damagedOutput, groundWhyNot, powerRatio, repairCost, repairDays } from '@/sim/buildings';
 import { NO_EFFECTS, effectsOf, onPillage, publishEffects, publishHurt, setDevMood, type NationEffects, type PillageCause } from '@/sim/buildingChannel';
@@ -186,6 +188,8 @@ function stateOf(s: Site, t: number): { state: SiteState; progress: number; outp
   const h = st().hurt[s.id];
   return hurtState(h, t);
 }
+/** How much of its full work it does today: 1 whole, less while it lies in ruins or is mended, none before it opens. */
+export const siteOutput = (s: Site): number => stateOf(s, now()).output;
 function hurtState(h: Hurt | undefined, t: number): { state: SiteState; progress: number; output: number; h?: Hurt } {
   if (!h) return { state: 'intact', progress: 1, output: 1 };
   if (h.state === 'pillaged') return { state: 'pillaged', progress: 0, output: damagedOutput('pillaged', 0), h };
@@ -255,6 +259,8 @@ const siteZones = (pid: number): Use => {
   for (const s of st().sites[pid] ?? []) if (s.zone !== undefined && !lineOf(s.code)) put(out, s.zone);
   const port = useRiverPorts.getState().built[pid]?.zone;
   if (port !== undefined) put(out, port);
+  const wonder = wonderIn(pid);
+  if (wonder) out.set(wonder.zone, WHOLE); // a natural wonder takes its zone, for good
   for (const z of leasedZones(pid)) out.set(z, WHOLE); // given up to a foreign base for as long as it stands (S7b)
   return out;
 };
@@ -295,7 +301,7 @@ function bestZone(kind: string, pid: number, use: Use, whyNot = placeWhyNot): Zo
   return best;
 }
 
-const anyGround = (kind: string, _pid: number, z: Zone) => (isTown(z) || isLake(z) || waterNeed(kind) ? 'Not here' : null);
+const anyGround = (kind: string, _pid: number, z: Zone) => (isTown(z) || wonderOn(z.id) || isLake(z) || waterNeed(kind) ? 'Not here' : null);
 /** Where the six slot developments stand: laid out deterministically around the placed buildings, one zone each. */
 export function slotLayout(pid: number): Record<string, number> {
   const out: Record<string, number> = {};
@@ -347,7 +353,7 @@ export function zoneChoices(code: string, pid: number): { zone: Zone; reason: st
   const use = openZones(pid), lent = leasedZones(pid), line = lineOfKind(def.name), bases = new Set(baseZones(pid).map((b) => b.zone));
   return zonesOf(pid).map((zone) => {
     const ground = placeWhyNot(def.name, pid, zone);
-    return { zone, reason: lent.includes(zone.id) ? 'A foreign base stands on it' : bases.has(zone.id) ? 'A base takes the whole zone' : line ? ground ?? (hasRoom(zone, use, def.name) ? null : isLake(zone) ? 'Open water' : sharing(zone).length ? `${line.name} here already` : 'A fort takes the whole zone') : isTown(zone) ? ground ?? (hasRoom(zone, use) ? null : 'The town is full') : hasRoom(zone, use) ? ground : 'Already built on' };
+    return { zone, reason: wonderOn(zone.id) ? ground : lent.includes(zone.id) ? 'A foreign base stands on it' : bases.has(zone.id) ? 'A base takes the whole zone' : line ? ground ?? (hasRoom(zone, use, def.name) ? null : isLake(zone) ? 'Open water' : sharing(zone).length ? `${line.name} here already` : 'A fort takes the whole zone') : isTown(zone) ? ground ?? (hasRoom(zone, use) ? null : 'The town is full') : hasRoom(zone, use) ? ground : 'Already built on' };
   });
 }
 
@@ -618,9 +624,10 @@ function gather(t: number): Map<number, Source[]> {
     const ctl = controllerOf(pid);
     for (const x of list) {
       if (!BUILDING_BY_CODE.has(x.code) || x.seed || (x.code === 'MIL-06' && x.since === x.doneAt)) continue; // (a save from before the flag: the starting factories stood up in no time)
+      const who = earnerOf(pid, x.zone), to = who === ctl ? undefined : who;
       const v = stateOf(x, t);
       if (v.state === 'building') { add(pid, { code: x.code, units: 1, out: 0, age: 0, crew: crewOf(x.code) }); continue; }
-      add(pid, { code: x.code, units: 1, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * (ctl === p.nationId || ctl === x.nation ? 1 : OCCUPIED.yield), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
+      add(pid, { code: x.code, units: 1, to, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * (who === x.nation ? 1 : takenShare(pid, who)), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
     }
   }
   // the six slots: the tiers built since the start, each with its own age; the ones being built have a crew
@@ -629,7 +636,7 @@ function gather(t: number): Map<number, Source[]> {
     const pid = Number(pidS);
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
-    const share = controllerOf(pid) === p.nationId ? 1 : OCCUPIED.yield;
+    const share = takenShare(pid, controllerOf(pid));
     const layout = siegeEffects().has(pid) ? slotLayout(pid) : null;
     for (const slot of DEV_SLOT_ORDER) {
       const n = b[slot] ?? 0;
@@ -656,6 +663,8 @@ function gather(t: number): Map<number, Source[]> {
 export interface DevIndex {
   /** What the developments do in each province that has any (every other province is untouched, and is never visited). */
   provinces: Map<number, DevProvince>;
+  /** The same for the few places where more than one earns: what each of them gets out of it (jobs and mood stay the province's). */
+  earners: Map<number, Map<string, DevProvince>>;
   /** Unrest points each nation's state buildings spread over all its provinces. */
   nation: Map<string, number>;
   /** Stock each nation's developments burn a turn (indexed by sim/stockpiles STOCK_AT). */
@@ -663,15 +672,15 @@ export interface DevIndex {
   /** The sources behind each entry, for a preview of one more. */
   sources: Map<number, Source[]>;
 }
-let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; sieges: unknown; idx: DevIndex } | null = null;
+let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; sieges: unknown; control: unknown; held: string; idx: DevIndex } | null = null;
 
 /** The developments' effects for every province that has any, kept for the game-day and until a site, a repair, a base or a posting changes: the unrest scan asks it
  *  of every province every day and finds most of them empty, so it must be one lookup, never a walk over the world. */
 export function developmentIndex(): DevIndex {
   const t = now(), day = Math.floor(t / DAY);
   const s = st(), eco = useEconomyStore.getState(), U = useUnitStore.getState(), O = useOverseasStore.getState();
-  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases && memo.sieges === siegeEffects()) return memo.idx;
-  const provinces = new Map<number, DevProvince>();
+  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases && memo.control === U.control && memo.held === worksHeld() && memo.sieges === siegeEffects()) return memo.idx;
+  const provinces = new Map<number, DevProvince>(), earners = new Map<number, Map<string, DevProvince>>();
   const nation = new Map<string, number>();
   const burn = new Map<string, Float64Array>();
   const peopleMemo = new Map<string, number>();
@@ -681,22 +690,27 @@ export function developmentIndex(): DevIndex {
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
     const n = p.nationId;
-    const dp = evaluate(srcs, p.data.population, devIndex(perCapitaFor(n)), people(n), outputScale(perCapitaFor(n)));
+    const sum = (list: readonly Source[]) => evaluate(list, p.data.population, devIndex(perCapitaFor(n)), people(n), outputScale(perCapitaFor(n))), ctl = controllerOf(pid);
+    const dp = sum(srcs);
     provinces.set(pid, dp);
-    if (dp.nation) nation.set(n, (nation.get(n) ?? 0) + dp.nation);
+    if (srcs.some((x) => x.to)) earners.set(pid, new Map([...new Set([ctl, ...srcs.map((x) => x.to ?? ctl)])].map((who) => [who, sum(srcs.filter((x) => (x.to ?? ctl) === who))])));
+    // a parliament in enemy hands calms nobody
+    if (dp.nation && ctl === n) nation.set(n, (nation.get(n) ?? 0) + dp.nation);
     for (const x of srcs) {
       const run = DEV_BY_CODE.get(x.code)?.run;
       if (!run || x.crew !== undefined) continue;
-      let row = burn.get(n);
-      if (!row) burn.set(n, (row = new Float64Array(STOCK_N)));
+      // whoever it works for feeds it
+      const who = x.to ?? ctl;
+      let row = burn.get(who);
+      if (!row) burn.set(who, (row = new Float64Array(STOCK_N)));
       for (const [id, v] of Object.entries(run)) row[STOCK_AT[id as StockId]] += v! * x.units * x.out * (x.ramp ?? 1);
     }
   }
-  const idx: DevIndex = { provinces, nation, burn, sources: by };
-  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, sieges: siegeEffects(), idx };
+  const idx: DevIndex = { provinces, earners, nation, burn, sources: by };
+  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, sieges: siegeEffects(), control: U.control, held: worksHeld(), idx };
   return idx;
 }
-setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0); });
+setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0) - landmarkCalm(pid); });
 
 /** Stock a turn the developments of each nation burn (gas and coal, oil, materials...): the stockpiles add it to what the nation uses. */
 export const developmentBurn = (): ReadonlyMap<string, Float64Array> => developmentIndex().burn;
@@ -733,11 +747,38 @@ export function previewAt(code: string, pid: number, age = 0): DevProvince {
 let lastDay = -1;
 let lastMonth = -1;
 let lastSieges = siegeEffects();
+let lastControl: unknown = null, lastHolders = '', lastOwners = -1;
+let worked: { held: string; sites: unknown; key: string } | null = null;
+/** Who holds what of the ground and water that has something on it. A brigade that steps onto bare ground changes nothing here, and nothing is counted again for it. */
+function worksHeld(): string {
+  const held = holdKey(); if (held === '|') return held; const s = st().sites; if (worked && worked.held === held && worked.sites === s) return worked.key;
+  const on = (pid: number, zone?: number) => (s[pid] ?? []).some((x) => !x.seed && (zone === undefined || x.zone === zone));
+  const key = `${[...heldZones()].filter(([z]) => wonderOn(z) || on(zoneProvince(z), z)).join(';')}|${[...heldWaters()].filter(([c]) => on(c)).join(';')}`; worked = { held, sites: s, key }; return key;
+}
+/** Ground that changed hands for good takes what stands on it along: a site is entered under its new owner once nobody else holds the place. */
+function deeds(): boolean {
+  const rev = useWorldStore.getState().sovereigntyRev;
+  if (rev === lastOwners) return false;
+  lastOwners = rev;
+  const next: Record<number, Site[]> = {};
+  for (const [pidS, list] of Object.entries(st().sites)) {
+    const pid = Number(pidS), owner = getProvince(pid)?.nationId;
+    if (owner && controllerOf(pid) === owner && list.some((s) => s.nation !== owner)) next[pid] = list.map((s) => (s.nation === owner ? s : { ...s, nation: owner }));
+  }
+  if (!Object.keys(next).length) return false;
+  useBuildingStore.setState((s) => ({ sites: { ...s.sites, ...next } }));
+  return true;
+}
 export function tickBuildings(t: number): boolean {
   const day = Math.floor(t / DAY);
   if (day === lastDay) return false;
   lastDay = day;
   let changed = ensureZones();
+  changed = deeds() || changed;
+  // ground that changed hands works for its new holder from the same day
+  const holders = worksHeld();
+  if (useUnitStore.getState().control !== lastControl || holders !== lastHolders) { lastControl = useUnitStore.getState().control; lastHolders = holders; changed = true; }
+  watchLandmarks();
   // a ring that opened or closed yesterday round somewhere with developments: what they add up to is counted again (the war is last turn's here, never this one's)
   if (siegeEffects() !== lastSieges) {
     const src = developmentIndex().sources;
@@ -813,34 +854,36 @@ export function publish(t: number): void {
   for (const [pid, dp] of idx.provinces) {
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
-    const e = eff(controllerOf(pid));
-    const g = provinceGdp(controllerOf(pid), p.data.population, p.data.economy.resourceOutput, 1);
-    e.gdp += g * (dp.gdp + dp.level);
-    e.trade += g * dp.trade * TRADE.baseShare;
-    e.living += dp.living; e.legitimacy += dp.legitimacy; e.security += dp.security; e.pollution += dp.pollution;
-    e.jobs += dp.jobs;
+    for (const [who, d] of idx.earners.get(pid) ?? [[controllerOf(pid), dp] as const]) {
+      const e = eff(who), g = provinceGdp(who, p.data.population, p.data.economy.resourceOutput, 1);
+      e.gdp += g * (d.gdp + d.level);
+      e.trade += g * d.trade * TRADE.baseShare;
+      e.living += d.living; e.legitimacy += d.legitimacy; e.security += d.security; e.pollution += d.pollution;
+      e.jobs += d.jobs;
+    }
     const o = eff(p.nationId);
     o.people += dp.migrants;
     o.stability -= (dp.unrest * p.data.population) / people(p.nationId);
   }
   for (const [n, u] of idx.nation) eff(n).stability -= u;
+  // landmarks and natural wonders pay whoever has them (store/landmarks)
+  for (const [n, l] of landmarkEffects()) { const e = eff(n); e.visitors += l.visitors; e.known += l.output; e.living += l.living; e.legitimacy += l.legitimacy; }
   // power, research and upkeep stand on the buildings themselves
   for (const [pidS, list] of Object.entries(s.sites)) {
     const pid = Number(pidS);
     const p = getProvince(pid);
     if (!p || !p.nationId) continue;
     // Whoever holds it gets it: the owner nothing, an occupier a degraded share.
-    const n = controllerOf(pid);
-    const e = eff(n);
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
       if (!def || x.seed) continue; // what a nation started with is in its figures already
+      const n = earnerOf(pid, x.zone), e = eff(n);
       const v = stateOf(x, t);
       e.upkeep += x.cost * def.upkeep * (v.state === 'building' ? 0 : 1);
       if (v.state === 'building') continue;
       // Output ramps in over a couple of months after the doors open.
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
-      const out = (stoppedBySiege(pid, x.zone) ? 0 : 1) * v.output * ramp * (n === p.nationId || n === x.nation ? 1 : OCCUPIED.yield);
+      const out = (stoppedBySiege(pid, x.zone) ? 0 : 1) * v.output * ramp * (n === x.nation ? 1 : takenShare(pid, n));
       const f = def.eff;
       if (f.power) { if (f.power > 0) e.powerSupply += f.power * out; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }
       e.research += (f.research ?? 0) * out;
@@ -972,7 +1015,7 @@ export interface EconomicZone {
 type SitesBy = Map<string, [number, Site[]][]>;
 function sitesByNation(): SitesBy {
   const by: SitesBy = new Map();
-  for (const [pidS, list] of Object.entries(st().sites)) { const pid = Number(pidS), n = nationOf(pid); if (n) (by.get(n) ?? by.set(n, []).get(n)!).push([pid, list]); }
+  for (const [pidS, list] of Object.entries(st().sites)) { const pid = Number(pidS), n = nationOf(pid); if (n && controllerOf(pid) === n) (by.get(n) ?? by.set(n, []).get(n)!).push([pid, list]); }
   return by;
 }
 /** Clusters of developed zones in a nation (size >= ECONOMIC.minZones), biggest first. */
@@ -988,9 +1031,10 @@ export function economicZones(nation: string, withSlots = true, by: SitesBy = si
   // slot developments exist in provinces with no site too: count them
   // (a monthly pass over every province of every nation is dear: the ledger asks withSlots = false)
   if (withSlots) for (const p of useWorldStore.getState().provinces.values()) {
-    if (p.nationId !== nation || p.isSea || st().sites[p.id]) continue;
+    if (p.nationId !== nation || p.isSea || st().sites[p.id] || controllerOf(p.id) !== nation) continue;
     for (const z of Object.values(slotLayout(p.id))) dev.add(z);
   }
+  if (dev.size < ECONOMIC.minZones) return [];
   const parent = new Map<number, number>();
   const find = (a: number): number => { let r = a; while (parent.get(r)! !== r) r = parent.get(r)!; parent.set(a, r); return r; };
   for (const z of dev) parent.set(z, z);

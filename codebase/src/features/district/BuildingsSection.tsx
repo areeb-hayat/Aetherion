@@ -1,5 +1,6 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
+import { earnerOf } from '@/store/zoneHold';
 import { amountOf } from '@/lib/amount';
 import { earningsOf, type Earning } from '@/store/earnings';
 import { turnWord } from '@/lib/turnText';
@@ -61,7 +62,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
           {openDev === d.id && d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
           {openDev === d.id && mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={setMsg} /></>}
-          {openDev === d.id && d.code && mine && <PlantCard id={d.id} />}
+          {openDev === d.id && d.code && earnerOf(pid, d.zone ?? undefined) === (playerActor() ?? '') && <PlantCard id={d.id} />}
           {openDev === d.id && d.code === STATION && mine && d.state === 'intact' && <StationCard />}
           {openDev === d.id && d.code === SILO.code && mine && <SiloCard site={d.id} />}
         </div>

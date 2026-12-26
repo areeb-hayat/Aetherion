@@ -17,6 +17,12 @@ import { isLake, zonesOf } from '@/sim/zones';
 import { unitName } from '@/sim/units';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { money } from '@/lib/format';
+import { wonderOn } from '@/config/landmarks';
+import { landmarksSeen } from '@/features/living/world/stands';
+import { KnownBy, WonderRow } from './Landmarks';
+import { PlantCard } from './PlantCard';
+import { WhoEarns } from './WhoEarns';
+import { earnerOf } from '@/store/zoneHold';
 import { BunkerWords, Raise } from './Raise';
 import { useWorldStore } from '@/store/worldStore';
 import { conditionWords, provincesReached, shields } from '@/store/shields';
@@ -41,6 +47,9 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
   return (
     <div className="mb-2 border-b border-th-hair py-3">
       <div className="text-th-row"><b>Zone {n + 1}</b> <span className="text-th-muted">{tags}</span></div>
+      <WhoEarns pid={pid} zone={zone} />
+      {wonderOn(zone) && <WonderRow w={wonderOn(zone)!} />}
+      {landmarksSeen(pid, zone).map((l) => <KnownBy key={l.piece} l={l} />)}
       {lake && <p className="mt-1 text-th-label text-th-muted">Open water. Units go round it. A rig, a fishing harbour or a wind farm can stand here.</p>}
       {deposit && (
         <p className="mt-1 flex items-center gap-2 text-th-row">
@@ -69,6 +78,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
               </div>
             );
           })()}
+          {foreign && d.code && earnerOf(pid, zone) === playerActor() && <PlantCard id={d.id} />}
           {!foreign && <Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={setMsg} />}
         </div>
       ))}
@@ -77,7 +87,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         ? <p key={u.id} className="mt-1 text-th-row text-th-war">{unitName(u)}</p>
         : <Button key={u.id} className="mt-1 w-full" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}>{unitName(u)}</Button>
       ))}
-      {foreign && !here.length && !units.length && <p className="text-th-label text-th-muted">Nothing built or seen here.</p>}
+      {foreign && !here.length && !units.length && !wonderOn(zone) && !landmarksSeen(pid, zone).length && <p className="text-th-label text-th-muted">Nothing built or seen here.</p>}
       {town !== null && !foreign && <p className="mt-1 text-th-label text-th-muted">{town ? `A town. It has room for ${town} more town building${town === 1 ? '' : 's'}: a hospital, a school, a market.` : 'A town, and it is full.'}</p>}
       {!foreign && playerActor() && open && (
         <Button kind="primary" className="mt-1 w-full" onClick={() => { useUIStore.getState().setPick(null); onBuild(); }}>{here.length ? 'Build something with it' : 'Build here'}</Button>

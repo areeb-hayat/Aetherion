@@ -2,6 +2,7 @@
  *  inside that is a hut. Such a city is laid round its middle over whatever zones lie there; where something else is built, it leaves that ground free. */
 import { CITY_TIERS } from '@/features/units3d/cities';
 import { allZones, cityPeople, isLake, ringsOfZone, zonesOf, type Zone } from '@/sim/zones';
+import { wonderOn } from '@/config/landmarks';
 import { neighbours } from '@/sim/graph';
 import { yearsElapsed } from '@/sim/growth';
 import { useSimStore } from '@/store/simStore';
@@ -34,11 +35,15 @@ export function greatCities(): Map<number, Part> {
     const size = sizeFrom(people * Math.min(1, (p.data.population ?? 0) / Math.max(1, zonesOf(z.p).reduce((n, q) => n + cityPeople(q), 0))) * peopleTimes(z.p)), need = groundOf(size); if (size < FROM || roomIn(z) >= need) continue;
     // the smallest zones have no neighbours written down, so what lies round a city is found by how far off it is
     const most = between(SPREAD, size) * FARTHER, round = new Set([z.p]); for (let k = 0; k < 2; k++) for (const q of [...round]) for (const n of neighbours(q)) if (w.provinces.get(n)?.nationId === p.nationId) round.add(n);
-    const near = [...round].flatMap((q) => zonesOf(q)).filter((b) => !isLake(b) && Math.hypot(b.c[0] - z.c[0], b.c[1] - z.c[1]) * RADIUS < most + 2.5 * Math.sqrt(roomIn(b) / Math.PI)).map((b) => { const r = ringsOfZone(b)[0]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return { b, r, x0, x1, y0, y1, n: 0 }; });
+    const near = [...round].flatMap((q) => zonesOf(q)).filter((b) => !isLake(b) && !wonderOn(b.id) && Math.hypot(b.c[0] - z.c[0], b.c[1] - z.c[1]) * RADIUS < most + 2.5 * Math.sqrt(roomIn(b) / Math.PI)).map((b) => { const r = ringsOfZone(b)[0]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < r.length; i += 2) { x0 = Math.min(x0, r[i]); x1 = Math.max(x1, r[i]); y0 = Math.min(y0, r[i + 1]); y1 = Math.max(y1, r[i + 1]); } return { b, r, x0, x1, y0, y1, n: 0 }; });
     // points from the middle outward, until the city has the ground it needs
     const dots: [number, number, number][] = [], m = Math.ceil(most / GRID); for (let i = -m; i <= m; i++) for (let j = -m; j <= m; j++) { const d = Math.hypot(i, j) * GRID; if (d <= most) dots.push([z.c[0] + (i * GRID) / RADIUS, z.c[1] + (j * GRID) / RADIUS, d]); } dots.sort((q, o) => q[2] - o[2]);
     let left = need, wide = 0, mark = 0; for (const [x, y, d] of dots) { const o = near.find((q) => x >= q.x0 && x <= q.x1 && y >= q.y0 && y <= q.y1 && holds(q.r, x, y)); if (!o) continue; o.n++; wide = d; if (!mark && o.b.r * RADIUS > ROOMY) mark = o.b.id; left -= GRID * GRID; if (left <= 0) break; }
     for (const { b, n } of near) { const had = by.get(b.id); if ((!n && b !== z) || (had && had.size >= size)) continue; by.set(b.id, { at: z.c, wide, size, pid: z.p, mark: b.id === mark, full: n * GRID * GRID > roomIn(b) * 0.85 }); }
   }
   return by;
+}
+/** How far inside a zone a place on the flat map lies (below 0: outside it). */
+export function insideZone(z: Zone, x: number, y: number): number {
+  const rings = ringsOfZone(z); let d = 1e9, inside = false; rings.forEach((r, k) => { if (holds(r, x, y)) inside = k === 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j], ay = r[j + 1], bx = r[i] - ax, by = r[i + 1] - ay, l = bx * bx + by * by, t = l ? Math.max(0, Math.min(1, ((x - ax) * bx + (y - ay) * by) / l)) : 0; d = Math.min(d, Math.hypot(ax + bx * t - x, ay + by * t - y)); } }); return inside ? d : -d;
 }

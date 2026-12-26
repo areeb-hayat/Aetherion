@@ -1,5 +1,6 @@
 /** A new campaign: every system starts from a clean slate, in this order. */
 import { resetPrestige } from '@/store/prestige';
+import { forgetLandmarks } from '@/store/landmarks';
 import { useOrgStore } from '@/store/orgStore';
 import { useMoods } from '@/store/moods';
 import { useWwpiStore } from '@/store/wwpiStore';
@@ -25,7 +26,7 @@ import { useFirstSteps } from '@/store/firstSteps';
 
 export function startCampaign(nation: string): void {
   for (const s of [useEconomyStore, usePoliticsStore, useDiplomacyStore, useBriefingStore, useDialogueStore, useRegimeStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useWwpiStore]) s.getState().reset();
-  resetPrestige(); useMoods.getState().reset();
+  resetPrestige(); forgetLandmarks(); useMoods.getState().reset();
   useOrgStore.getState().reset();
   useSessionStore.getState().beginCampaign(nation, useSessionStore.getState().options);
   // The order of battle needs the player's nation: raised after it is set.

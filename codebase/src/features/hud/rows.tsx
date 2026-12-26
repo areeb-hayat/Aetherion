@@ -1,4 +1,5 @@
 /** What can lie on the table (Table.tsx), one thing at a time: an order to confirm, a base, a unit, several units, a place, the week, or the notices that wait. Each is a row of sheets of the same height. */
+import { knownFor } from '@/features/district/Landmarks';
 import { useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
@@ -9,7 +10,7 @@ import type { Bag } from '@/config/stockpiles';
 import { UNIT_TYPES, type Domain } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { BaseHealth } from '@/features/units/Stationed';
-import { Shot, shotOfBase, shotOfBuilding, shotOfNamed, shotOfUnit } from '@/features/living/Shot';
+import { Shot, shot, shotOfBase, shotOfBuilding, shotOfNamed, shotOfUnit } from '@/features/living/Shot';
 import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
 import { departmentOf } from '@/features/theatre/DepartmentRegistry';
 import { eventMessage, noticeMessage, saidBy, speakerOfEvent } from '@/features/theatre/gameMessages';
@@ -182,6 +183,7 @@ export function PlaceRow({ pid }: { pid: number }) {
   const p = useWorldStore((s) => s.provinces.get(pid))!, nation = useWorldStore((s) => s.nations.get(p.nationId)), me = playerActor(), job = useDesk((s) => s.job), zone = useZoneSelect((s) => (s.pid === pid ? s.zone : null)), seen = useUnitMarkerStore((s) => s.markers);
   const holder = controllerOf(pid), owned = p.nationId === me && holder === me, buildable = holder === me, water = p.isSea || !!waterZone(pid), stands = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact'), known = new Set(seen.flatMap((m) => m.unitIds));
   const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && !u.carrier && (u.nation === me || known.has(u.id))), zs = zone === null ? [] : zonesOf(pid), z = zs.find((x) => x.id === zone);
+  const famous = p.isSea ? [] : knownFor(pid);
   const jobs = JOBS.filter(([id]) => id === 'build' ? buildable : owned && !p.isSea);
   return (
     <>
@@ -192,8 +194,9 @@ export function PlaceRow({ pid }: { pid: number }) {
       </Head></Dealt>
       {jobs.length > 0 && <Dealt i={1} className="views jobs">{jobs.map(([id, label, icon]) => <button key={id} data-noorder data-plain data-tour={id} aria-pressed={job === id} onClick={() => setJob(job === id ? null : id)}>{job === id && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name={icon} size={24} /><span>{label}</span></button>)}</Dealt>}
       {buildable && job === 'build' ? <BuildRow pid={pid} at={zone ?? undefined} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />
-        : (stands.length > 0 || units.length > 0) && (
+        : (stands.length > 0 || units.length > 0 || famous.length > 0) && (
           <div className="felt-run hud-run felt-tall">
+            {famous.map((x, i) => <Dealt key={x.id} i={i + 2}><button data-noorder data-plain data-testid="famous" title={x.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={shot(x.id)} className="unit-shot" /><b>{x.name}</b><span className={x.ours ? 'text-th-good font-semibold' : ''}>{x.gain}</span></button></Dealt>)}
             {units.map((u, i) => <Dealt key={u.id} i={i + 2}>{u.nation === me ? <UnitSheet u={u} onClick={() => { const m = useUnitMarkerStore.getState(); m.setStack(units.filter((x) => x.nation === me).map((x) => x.id)); m.selectUnit(u.id); }} /> : <span className="paper unit"><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span className="text-th-war">Of {useWorldStore.getState().nations.get(u.nation)?.name}</span></span>}</Dealt>)}
             {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + 2}><button data-noorder data-plain title={d.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b><span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
           </div>)}

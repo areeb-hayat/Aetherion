@@ -293,11 +293,13 @@ export interface Inputs {
   /** nation -> the share of its output its buildings add (they burn stock for it). */
   boom?: ReadonlyMap<string, number>;
   /** Finished resource buildings: the province and the deposits each works. */
-  works?: readonly { pid: number; needs: readonly string[]; /** the share of each deposit's points this works draws (one of the zones it lies on): default all */ share?: number }[];
-  /** Working ammunition factories: the province of each. */
-  arsenals?: readonly number[];
+  works?: readonly { pid: number; /** Whoever it works for; default whoever holds the province. */ holder?: string; needs: readonly string[]; /** the share of each deposit's points this works draws (one of the zones it lies on): default all */ share?: number }[];
+  /** Deposits an enemy brigade stands on inside a province it has not taken: this share of the deposit is his. */
+  taken?: readonly { pid: number; res: string; share: number; holder: string }[];
+  /** Working ammunition factories: the province of each, and whoever it works for. */
+  arsenals?: readonly { pid: number; holder: string }[];
   /** Working steelworks, smelters, electronics plants and chemical works: the province, what it makes, and how much of a full turn's worth. */
-  makers?: readonly { pid: number; id: MadeStock; share: number }[];
+  makers?: readonly { pid: number; holder: string; id: MadeStock; share: number }[];
   /** nation -> what the developments it built this campaign burn a turn (config/developments `run`). */
   built?: ReadonlyMap<string, Float64Array>;
 }
@@ -332,9 +334,9 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const provinces = useWorldStore.getState().provinces;
     for (const w of inp.works) {
       const p = provinces.get(w.pid);
-      const owner = g.ownerOf.get(w.pid);
+      const owner = p?.nationId; // (a rig stands in waters, which are no ground of the table)
       if (!p || !owner) continue;
-      const holder = inp.control[w.pid] ?? owner;
+      const holder = w.holder ?? inp.control[w.pid] ?? owner;
       const share = (w.share ?? 1) * (holder === owner ? 1 : OCCUPIED.yield * angryYield(w.pid));
       for (const r of w.needs) {
         const k = FEEDS.get(r);
@@ -343,16 +345,15 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     }
   }
   // ammunition comes out of factories, to whoever holds them
-  for (const pid of inp.arsenals ?? []) {
+  for (const { pid, holder } of inp.arsenals ?? []) {
     const owner = useWorldStore.getState().provinces.get(pid)?.nationId;
     if (!owner) continue;
-    const holder = inp.control[pid] ?? owner;
     rowOf(holder)[STOCK_AT.AMMO] += AMMO_RULES.perFactory * atHome(holder).shells * (holder === owner ? 1 : OCCUPIED.yield * angryYield(pid));
   }
   for (const m of inp.makers ?? []) {
     const owner = useWorldStore.getState().provinces.get(m.pid)?.nationId;
     if (!owner) continue;
-    const holder = inp.control[m.pid] ?? owner;
+    const { holder } = m;
     rowOf(holder)[STOCK_AT[m.id]] += WORKS[m.id].makes * m.share * (holder === owner ? 1 : OCCUPIED.yield * angryYield(m.pid));
   }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
@@ -371,6 +372,16 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
       o[k] -= y[k];
       h[k] += y[k] * share * cut;
     }
+  }
+
+  // ...and a deposit an enemy brigade stands on is his while he stands there
+  for (const x of inp.taken ?? []) {
+    const owner = g.ownerOf.get(x.pid), k = FEEDS.get(x.res);
+    if (!owner || k === undefined) continue;
+    const from = inp.control[x.pid] ?? owner, part = (n: string) => (n === owner ? 1 : OCCUPIED.yield * angryYield(x.pid));
+    const all = groundYield(x.pid, x.res) * x.share * (1 - STOCK_RULES.blockadeCut * (inp.blockaded.get(x.pid) ?? 0)) * (knocked.has(x.pid) ? 1 - STOCK_RULES.damageCut : 1);
+    rowOf(from)[k] -= all * part(from);
+    rowOf(x.holder)[k] += all * part(x.holder);
   }
 
   // ...and new mines open as fast as the world's use grows

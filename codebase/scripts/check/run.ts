@@ -201,6 +201,7 @@ import { hudChecks } from './hudChecks';
 import { pictureChecks } from './pictureChecks';
 import { mapLookChecks } from './mapLookChecks';
 import { townChecks } from './townChecks';
+import { holdChecks } from './holdChecks';
 import { warMapChecks } from './warMapChecks';
 import { playtests } from './playtests';
 import { MISSILE_IDS as MISSILE_IDS_CK } from '@/config/armsDictionary';
@@ -7138,6 +7139,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   mapLookChecks({ run, ok, freshCampaign });
 
   townChecks({ run, ok, freshCampaign });
+  holdChecks({ run, ok, freshCampaign, play: playCampaign });
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {
@@ -8494,8 +8496,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(b0 < -0.02 && b1 >= 0, `two dial moves take India from ${(b0 * 100).toFixed(1)}% to ${(b1 * 100).toFixed(1)}% of GDP`);
     // the decision itself moves those two dials
     freshCampaign('IND');
-    for (let f = 1; f <= 12; f++) { const hh = f * 336 + 1; useSimStore.setState({ gameHours: hh }); useDilemmas.getState().tick(hh); }
-    const open = useDilemmas.getState().list.find((x) => x.nation === 'IND' && x.tpl === 'balance-budget' && x.state === 'open');
+    // answered when it comes up, as a player would: left alone it lapses
+    const asked = () => useDilemmas.getState().list.find((x) => x.nation === 'IND' && x.tpl === 'balance-budget' && x.state === 'open');
+    for (let f = 1; f <= 12 && !asked(); f++) { const hh = f * 336 + 1; useSimStore.setState({ gameHours: hh }); useDilemmas.getState().tick(hh); }
+    const open = asked();
     ok(!!open && open.options.length === 4, 'it offers four ways out');
     if (open) {
       const r = choose(open.id, 'both');

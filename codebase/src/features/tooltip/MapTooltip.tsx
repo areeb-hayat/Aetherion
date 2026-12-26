@@ -9,6 +9,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { motion as M, size } from '@/config/tokens';
 import { OrderHint } from '@/features/map/OrderHint';
 import { Flag } from '@/ui/Flag';
+import { wonderIn } from '@/config/landmarks';
+import { landmarksSeen } from '@/features/living/world/stands';
 import { compact } from '@/lib/format';
 import { sortedDeposits, resourceColor } from '@/config/resources';
 
@@ -21,6 +23,7 @@ export function MapTooltip() {
   const province = useWorldStore((s) => (hoveredId ? s.provinces.get(hoveredId) : undefined));
   const nation = useWorldStore((s) => (province ? s.nations.get(province.nationId) : undefined));
   const deposits = province ? sortedDeposits(province) : [];
+  const known = province ? [...landmarksSeen(province.id).map((l) => l.name), ...(wonderIn(province.id) ? [wonderIn(province.id)!.name] : [])] : [];
   // the map keeps its last hover when the pointer moves onto a panel
   const overPanel = !!province && !!document.elementFromPoint(pointer.x, pointer.y)?.closest('[data-hud]');
 
@@ -61,6 +64,7 @@ export function MapTooltip() {
                   {compact(people)} people
                 </span>
               </div>}
+              {known.length > 0 && <div className="mt-1 max-w-[220px] text-th-micro font-semibold text-th-ink">{known.join(', ')}</div>}
               {deposits.length > 0 && (
                 <div className="mt-1 flex items-center gap-2">
                   {deposits.map(({ def }) => (

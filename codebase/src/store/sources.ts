@@ -5,18 +5,19 @@
 import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { WORKS } from '@/config/armsDictionary';
 import { AMMO_RULES, STOCK_IDS, type StockId } from '@/config/stockpiles';
-import { groundOf, stockFed, worksYield } from '@/sim/stockpiles';
+import { groundOf, groundYield, stockFed, worksYield } from '@/sim/stockpiles';
 import { domainOfType, isActive } from '@/sim/units';
-import { workingArsenals, workingMakers, FACTORY } from '@/store/arsenals';
+import { arsenalsAtWork, workingMakers, FACTORY } from '@/store/arsenals';
 import type { ValueId } from '@/store/barFacts';
-import { buildOptions, useBuildingStore } from '@/store/buildings';
+import { buildOptions, sitesCoded, useBuildingStore } from '@/store/buildings';
+import { earnerOf, takenShare } from '@/store/zoneHold';
 import { depositsOf, worksFor } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
-import { earningsOf } from '@/store/earnings';
+import { earningsOf, RIG, rigGives } from '@/store/earnings';
 import { crewSize } from '@/store/manpower';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
-import { deals, flowsNow, tradeReport } from '@/store/stockpiles';
+import { deals, flowsNow, takenDeposits, tradeReport } from '@/store/stockpiles';
 import { nextBuys } from '@/store/stockTrade';
 import { ways } from '@/store/tradeLanes';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
@@ -51,8 +52,11 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
       add(pid, (worksYield(pid, res) * works) / zones, works > 0);
     }
   }
-  if (id === 'AMMO') for (const pid of workingArsenals(h)) if (controllerOf(pid) === me) add(pid, AMMO_RULES.perFactory, true);
-  if (id in WORKS) for (const m of workingMakers(h)) if (m.id === id && controllerOf(m.pid) === me) add(m.pid, WORKS[m.id].makes * m.share, true);
+  // what our brigades stand on inside a province that is not ours yet, and the rigs we have at sea
+  for (const x of takenDeposits()) if (x.holder === me && stockFed(x.res) === id) add(x.pid, groundYield(x.pid, x.res) * x.share * takenShare(x.pid, me), false);
+  for (const x of sitesCoded(RIG)) if (x.doneAt <= h && earnerOf(x.pid) === me) add(x.pid, rigGives(x.pid, id) * takenShare(x.pid, me), true);
+  if (id === 'AMMO') for (const x of arsenalsAtWork(h)) if (x.holder === me) add(x.pid, AMMO_RULES.perFactory, true);
+  if (id in WORKS) for (const m of workingMakers(h)) if (m.id === id && m.holder === me) add(m.pid, WORKS[m.id].makes * m.share, true);
   const list = [...by.values()], sum = list.reduce((n, s) => n + s.amount, 0), made = flowsNow().get(me)?.made[STOCK_IDS.indexOf(id)] ?? 0;
   if (sum > 0 && made > 0) for (const s of list) s.amount *= made / sum; // new mines, blockades and damage, spread over the places
   return list.sort((a, b) => b.amount - a.amount || a.pid - b.pid);

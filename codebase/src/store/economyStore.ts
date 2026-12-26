@@ -463,8 +463,8 @@ export const useEconomyStore = create<EconomyState>()(
         // Buildings of config/buildings (P-040): their output, trade and upkeep, as published
         // by store/buildings (damage, power shortage and ramp already applied).
         const bld = effectsOf(pid);
-        extraGdp += bld.gdp;
-        extraTrade += bld.trade;
+        extraGdp += bld.gdp + bld.known;
+        extraTrade += bld.trade + bld.visitors * tradeKeptOf(pid);
         extraUpkeep += bld.upkeep;
 
         // Freshly completed tiers haven't reached full effect yet: withhold the

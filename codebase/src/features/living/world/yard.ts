@@ -11,6 +11,7 @@ import { between, SIZES, SPREAD } from '../cities';
 import { Site, type Actor, type Host, type Lamp } from '../site';
 import { ITEMS } from '../sites';
 import type { Plot } from './earth';
+import type { Mark as Landmark } from './marks';
 import type { Stand } from './stands';
 
 /** A struck base: how many of its things are burnt, how badly, how many craters, how many columns of smoke. */
@@ -77,12 +78,13 @@ const bankOf = (z: Plot) => { let low = 0; if (!z.kinds.some((k, i) => i % 2 ===
 /** The houses of prayer, as `faith` counts them. */
 const PRAYER = ['mosque', 'latinMark', 'temple', 'islesMark', 'eastMark'];
 /** Puts up one zone. `rough`: what stands there and what it does to the ground; `fine`: what grows round it. */
-export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean, core?: XZ) {
+export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean, core?: XZ, marks?: (Landmark & { on: XZ })[]) {
   if (z.r < 0.9) return; const id = stand?.id, wide = Math.min(3.2, Math.max(0.35, (z.r / 9) ** 2));
   if (!stand || (!z.main && !stand.part)) { if (pass === 'fine' && !z.lake) { const c = new Corner(yard, z, 0, pass, '', 0, road), s = new Site(c, '', z.c, z.id, false, c.own); s.green(Math.round((WILD[z.t] ?? 8) * wide)); } return; }
   const shore = SHORE.has(id!) && !z.lake, turn = shore ? waterside(z, [4, 6]) ?? waterside(z, [3]) : 0, c = new Corner(yard, z, stand.side, pass, stand.stage, turn ?? 0, road, stand.harm, stand.mend), s = new Site(c, id!, z.c, z.id, false, c.own); s.water = z.lake ? c.own.y : bankOf(z); s.fit = Math.min(MOST, z.r / (ROOM[id!] ?? 8.8));
   if (shore && turn !== null) c.own.kinds.forEach((k, i) => { if (i % 2 === 0 && k === 3 && waterside(z, [4, 6]) === null) c.own.kinds[i] = 4; });
-  if (id === 'city') { const part = stand.part && core ? { x: core[0] - z.c[0], z: core[1] - z.c[1], wide: stand.part.wide, mark: stand.part.mark && z.main, full: stand.part.full } : undefined; s.reach = Math.min(z.r, between(SPREAD, stand.size) / between(SIZES, stand.size)); s.city(stand.region, stand.size, stand.wealth, stand.among?.map((e) => ({ id: (e.id === 'market' ? 'marketHall' : e.id === 'worship' ? PRAYER[stand.faith] : e.id) as PieceId, o: STAGE[e.stage] })).filter((e) => e.id in PIECES), part); }
+  if (id === 'city') { const part = stand.part && core ? { x: core[0] - z.c[0], z: core[1] - z.c[1], wide: stand.part.wide, mark: stand.part.mark && z.main, full: stand.part.full } : undefined; s.reach = Math.min(z.r, between(SPREAD, stand.size) / between(SIZES, stand.size)); s.city(stand.region, stand.size, stand.wealth, stand.among?.map((e) => ({ id: (e.id === 'market' ? 'marketHall' : e.id === 'worship' ? PRAYER[stand.faith] : e.id) as PieceId, o: STAGE[e.stage] })).filter((e) => e.id in PIECES), part, marks?.map((m) => ({ piece: m.piece, x: m.on[0] - z.c[0], z: m.on[1] - z.c[1], r: m.r, size: m.size, here: m.zone === z.id && z.main }))); }
+  else if (id === 'wonder') { s.wonder(stand.wonder!); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.6)); }
   else if (id === 'villages') { s.villages(stand.region, stand.wealth, stand.size); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.7)); }
   else if (id === 'fish' && !stand.worked) { if (z.lake) s.shoal(); else if (turn !== null) { const [x, y] = s.coast(0), wet = new Site(c, 'fish', [x, y + 5], z.id, true); wet.shoal(); } s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
   else if (id === 'fish' && z.lake) { s.shoal(); for (const [i, [x, y]] of [[-0.5, 0.1], [0.4, 0.4], [0.2, -0.5]].entries()) s.float(i % 2 ? 'boatRed' : 'boatBlue', s.c[0] + x * z.r, s.c[1] + y * z.r, i * 1.9); }

@@ -7,10 +7,13 @@ import type { Put } from './crowd';
 import { burst, plume, shot, type Air, type P3 } from './fx';
 import { drawIn, inset, insetOf, zone, type Sheet, type XZ, type Zone } from './land';
 import { WATER_Y, type Hold, type HoldId, type Side } from './look';
+import type { LandmarkPiece } from './landmarks';
 import { PIECES, type PieceId } from './pieces';
 import { Path } from './roads';
 import { between, GREAT, HIGHS, MIDS, SIZES, type Region, type Wealth } from './cities';
 
+/** The radius of the greatest natural wonder: in a zone wider than that, wild country lies round it. */
+const WONDER_MOST = 20;
 /** Everything repeats after so many seconds. */
 export const LOOP = 40;
 const PI = Math.PI, clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v)), smooth = (a: number, b: number, t: number) => { const u = clamp((t - a) / (b - a)); return u * u * (3 - 2 * u); }, frac = (v: number) => v - Math.floor(v);
@@ -63,9 +66,11 @@ export class Site {
   /** Poor, middling or rich, for one house of a place that lies between two of them. */
   private kindOf(wealth: number): Wealth { const i = Math.floor(wealth), f = wealth - i; return (f && this.q() < f ? i + 1 : i) as Wealth; }
   /** A city: streets as in the ground's own picture (blocks of 2.6), the landmark in the middle, great towers next to it, lower houses farther out. `tier` 0-9: the ten sizes of the game; `wealth`: poor, middling, rich. Both may lie between two: then the counts do too, and some houses are of the one kind and some of the other. */
-  city(r: Region, tier: number, wealth: number, among: { id: PieceId; o: Partial<Put> }[] = [], part?: { x: number; z: number; wide: number; mark: boolean; full: boolean }) {
+  city(r: Region, tier: number, wealth: number, among: { id: PieceId; o: Partial<Put> }[] = [], part?: { x: number; z: number; wide: number; mark: boolean; full: boolean }, marks: { piece: LandmarkPiece; x: number; z: number; r: number; size: number; here: boolean }[] = []) {
     const z = this.zone, a = seedOf(z.id) * 1.7, c = Math.cos(a), s = Math.sin(a), B = 2.6, ox = part?.x ?? 0, oz = part?.z ?? 0, u0 = c * (z.c[0] + ox) + s * (z.c[1] + oz), v0 = -s * (z.c[0] + ox) + c * (z.c[1] + oz), blocks: { x: number; w: number; d: number }[] = [], kind = () => this.kindOf(wealth), many = (t: readonly (readonly number[])[]) => { const i = Math.floor(wealth), f = wealth - i, a = between(t[i], tier); return f ? a + (between(t[i + 1], tier) - a) * f : a; }, reach = part ? part.wide : between(SIZES, tier) * (this.reach || z.r) * (tier > 5 ? 1.18 : 1), q = this.q, snug = Math.min(1, z.r / 4); if (part) this.show.holds.set(z.id, part.full ? { id: 'town', worked: true } : { id: 'town', reach: (reach + 1.6) / 1.3, at: [z.c[0] + ox, z.c[1] + oz] }); else if ((tier > 2 || wealth >= 0.5) && (!this.reach || z.r < this.reach + 1)) this.hold('town', true); else this.hold('town', false, this.reach ? (reach + 1.6) / 1.3 : undefined);
-    for (let i = Math.floor((u0 - 20) / B); i < (u0 + 20) / B; i++) for (let j = Math.floor((v0 - 20) / B); j < (v0 + 20) / B; j++) { const u = (i + 0.5) * B, v = (j + 0.5) * B, x = c * u - s * v - z.c[0], w = s * u + c * v - z.c[1], d = Math.hypot(x - ox, w - oz); if (d < reach + 0.6 && this.edge(x, w) > 1.15 * snug) blocks.push({ x, w, d: d + (q() - 0.5) * 1.6 }); }
+    for (let i = Math.floor((u0 - 20) / B); i < (u0 + 20) / B; i++) for (let j = Math.floor((v0 - 20) / B); j < (v0 + 20) / B; j++) { const u = (i + 0.5) * B, v = (j + 0.5) * B, x = c * u - s * v - z.c[0], w = s * u + c * v - z.c[1], d = Math.hypot(x - ox, w - oz); if ((d < reach + 0.6 || marks.some((m) => Math.hypot(x - m.x, w - m.z) < m.r + 4.4)) && this.edge(x, w) > 1.15 * snug) blocks.push({ x, w, d: d + (q() - 0.5) * 1.6 }); }
+    // what the city is known by stands free, seen from the front, with low houses round it
+    const square = a - Math.round(a / (PI / 2)) * (PI / 2), low = new Set<{ x: number; w: number; d: number }>(); for (const m of marks) { if (m.here) this.at(m.piece, z.c[0] + m.x, z.c[1] + m.z, z.y, square, { size: m.size, seed: 0 }); this.keep.push([m.x, m.z, m.r]); for (let k = blocks.length - 1; k >= 0; k--) { const d = Math.hypot(blocks[k].x - m.x, blocks[k].w - m.z); if (d < m.r * 0.9 + 0.9) blocks.splice(k, 1); else if (d < m.r + 2.4 || (blocks[k].w > m.z && Math.abs(blocks[k].x - m.x) < m.r + 1 && d < m.r + 5)) low.add(blocks[k]); } }
     // the hospital, the station, the parliament: each clears a few blocks, or stands at the edge of a small town
     among.forEach(({ id, o }, i) => {
       const big = blocks.length > 30, room = (big ? 2.5 : 1.7) * snug, want = big ? reach * 0.6 : reach + 1.2, turn = a + 0.6 + i * 2.4, tx = Math.cos(turn) * want, tz = Math.sin(turn) * want; let best: [number, number] | null = null, least = 1e9;
@@ -73,16 +78,19 @@ export class Site {
       if (!best) return; const [x, w] = best, g = PIECES[id].geometry(1).boundingBox!, size = (room * 1.9) / (Math.max(g.max.x - g.min.x, g.max.z - g.min.z) * PIECES[id].scale); this.keep.push([x, w, room]); this.at(id, z.c[0] + x, z.c[1] + w, z.y, a, { size, ...o }); for (let k = blocks.length - 1; k >= 0; k--) if (Math.hypot(blocks[k].x - x, blocks[k].w - w) < room + 0.9) blocks.splice(k, 1);
     });
     if (!blocks.length && !among.length && !part) blocks.push({ x: 0, w: 0, d: 0 }); blocks.sort((p, o) => p.d - o.d); const n = part ? (PI * reach * reach) / (B * B) : blocks.length, put = (id: PieceId, x: number, w: number, turn: number, size = 1, far = 1e9) => this.show.plant(id, { x: z.c[0] + x, y: z.y, z: z.c[1] + w, heading: turn, seed: q(), size: size * snug }, far, z.id), face = () => a + Math.floor(q() * 2) * PI * (q() < 0.25 ? 0.5 : 0);
-    if (part ? part.mark && blocks.length : tier > 2 && blocks.length > 1) { const m = blocks.shift()!; put(`${r}Mark`, m.x, m.w, a, tier > 4 ? 0.74 : 0.62); }
+    if (!marks.length && (part ? part.mark && blocks.length : tier > 2 && blocks.length > 1)) { const m = blocks.shift()!; put(`${r}Mark`, m.x, m.w, a, tier > 4 ? 0.74 : 0.62); }
     const mids = between(MIDS, tier), want = many(GREAT) + many(HIGHS) + mids, fit = Math.min(1, (n * 0.86) / Math.max(1, want)), great = Math.round(many(GREAT) * fit), high = Math.round(many(HIGHS) * fit), mid = Math.round(mids * fit);
     blocks.forEach((b, i) => {
       const k = part ? Math.max(0, Math.floor((0.65 * PI * b.d * b.d) / (B * B)) - 1) : i; // a part of a city: how high it is built goes by how far off the middle of the whole lies (a third of the blocks are lost to rivers and the edges of zones)
       const own = kind();
       if (own === 2 && tier > 3 && i % 6 === 4) { for (let i = 0; i < 7; i++) put('tree', b.x + (q() - 0.5) * 1.7, b.w + (q() - 0.5) * 1.7, q() * 6, 0.5 + q() * 0.3, 220); return; }
+      if (low.has(b)) { for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const e = 0.58; put(q() < 0.18 ? 'tree' : `${r}Low${own}`, b.x + c * i * e - s * j * e, b.w + s * i * e + c * j * e, a, (own === 2 ? 0.74 : 0.84) + q() * 0.12); } return; }
       if (k < great) put(`${r}Sky${(i % 2) as 0 | 1}`, b.x, b.w, a, (k < 2 ? 0.98 : 0.6 + q() * 0.26) * (0.8 + tier * 0.022)); else if (k < great + high) put(`${r}High${own}`, b.x, b.w, face(), 0.8 + q() * 0.24); else if (k < great + high + mid) put(`${r}Mid${own}`, b.x, b.w, face(), 0.86 + q() * 0.14);
       else { const e = own ? 0.56 : 0.6; for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { if (q() < (tier < 3 ? 0.42 : 0.06) + (own === 2 ? 0.14 : 0)) { if (own) put('tree', b.x + c * i * e - s * j * e, b.w + s * i * e + c * j * e, q() * 6, 0.5, 220); continue; } const x = b.x + c * i * e - s * j * e, w = b.w + s * i * e + c * j * e; if (!own && tier > 3 && q() < 0.4) put(`shack${Math.floor(q() * 4)}` as PieceId, x, w, a + Math.floor(q() * 4) * PI / 2, 1.05); else put(`${r}Low${own}`, x, w, a + (q() < 0.8 ? 0 : PI / 2), (own === 2 ? 0.74 : 0.84) + q() * 0.16); } } });
     this.keep.push([ox, oz, reach + 0.6]); this.green(wealth < 0.5 ? 8 : 16);
   }
+  /** A natural wonder: it fills the zone it has to itself. */
+  wonder(piece: LandmarkPiece) { const r = Math.min(WONDER_MOST, this.zone.r * 1.04); this.keep.push([0, 0, r]); this.at(piece, this.c[0], this.c[1], this.y, 0, { size: r, seed: 0 }); }
   /** Air defence or bunkers in a corner of a zone that something else has: where there is most room. */
   guard(id: string, o: Partial<Put>) {
     const k = Math.min(1, Math.max(0.42, this.zone.r / 10)), R = this.zone.r, room = 2 * k; let x = 0, z = 0, most = -1e9; for (let i = 0; i < 70; i++) { const a = this.q() * 6.283, d = Math.sqrt(this.q()) * R * 1.3, u = Math.cos(a) * d, v = Math.sin(a) * d, e = this.edge(u, v); if (e < room * 0.7) continue; const clear = Math.min(room * 1.2, ...this.keep.map(([p, q, r]) => Math.hypot(p - u, q - v) - r)) - Math.abs(e - room) * 0.08; if (clear > most) { most = clear; x = u; z = v; } } if (most < -1e8) return; this.keep.push([x, z, room]);

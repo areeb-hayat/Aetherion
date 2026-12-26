@@ -508,6 +508,8 @@ export function gunsQuiet(a: string, b: string): boolean {
 export const QUIET = 'A ceasefire holds: walk out of the talks to fight on';
 
 /** Are `a` and `b` on the same side of a war on the map? */
+/** Is it in a war fought on the map? */
+export const onTheMap = (nation: string): boolean => index().enemies.has(nation);
 export function coBelligerents(a: string, b: string): boolean {
   return a !== b && !!index().friends.get(a)?.has(b);
 }

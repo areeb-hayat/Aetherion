@@ -1,4 +1,5 @@
 /** The cards of a battle, a siege, a stretch of sea, a port and a country (S13, SPEC_HUD 3): what it is, the numbers that matter, and only what can be done now. */
+import { WhoEarns } from '@/features/district/WhoEarns';
 import { unitPicture } from '@/ui/unitPicture';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country, FlagRow } from '@/ui/Country';
@@ -179,6 +180,7 @@ export function SeaBlock({ pid }: { pid: number }) {
   const [who, setWho] = useState<string | null>(null), target = who ?? [...near.keys()][0];
   return (
     <div data-testid="sea-block">
+      <WhoEarns pid={pid} />
       <Stat label="Ships here" value={here.length ? [...new Set(here.map((u) => u.nation))].map((n) => `${here.filter((u) => u.nation === n).length} of ${n === me ? 'ours' : nameOf(n)}`).join(', ') : 'None seen'} />
       <Stat label="Blockade" value={holds.length ? holds.map((b) => `${pct(b.held.get(pid) ?? 0)} shut to ${nameOf(b.target)}`).join(', ') : 'None'} bad={holds.some((b) => b.target === me)} />
       {strait && <p className="py-1 text-th-label">{strait.behind ? `Every country on ${strait.behind} has its way out through here.` : 'A narrow passage: a few ships can close it.'}</p>}

@@ -31,6 +31,7 @@
  *  reason does, or under an ultimatum — from the player (`demandHalt`) or from
  *  the strongest nuclear power that has seen its missiles.
  */
+import { holdsGround } from '@/store/zoneHold';
 import { recordStrike } from '@/store/strikeStore';
 import { aiAtom, atomPace, stationsOf } from '@/store/atom';
 import { hotTurns, programmeStage } from '@/sim/nuclearChannel';
@@ -192,8 +193,7 @@ export const useNuclearStore = create<NuclearState>()(
         if (!isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (get().programmes[me]) return { ok: false, reason: 'A programme is already under way' };
         if (forcesOf(me).warheads > 0) return { ok: false, reason: 'We are already a nuclear power' };
-        const uranium = getNationStat(me)?.resourceTotals?.[NUCLEAR.needsUranium] ?? 0;
-        if (uranium <= 0) return { ok: false, reason: 'We have no uranium of our own to enrich' };
+        if (!holdsGround(me, NUCLEAR.needsUranium)) return { ok: false, reason: 'We hold no ground with uranium to enrich' };
         if (!stationsOf(me).length) return { ok: false, reason: 'It is worked out in a nuclear power station: build one first' };
         return { ok: true };
       },
@@ -717,7 +717,7 @@ function considerProgramme(id: string, motive: Motive): boolean {
   if (id === playerActor() || !isSovereign(id)) return false;
   const s = useNuclearStore.getState();
   if (s.programmes[id] || forcesOf(id).warheads > 0) return false;
-  if ((getNationStat(id)?.resourceTotals?.[NUCLEAR.needsUranium] ?? 0) <= 0) return false;
+  if (!holdsGround(id, NUCLEAR.needsUranium)) return false;
   if (underUmbrella(id, tiesFrom(useDiplomacyStore.getState()))) return false;
   useNuclearStore.setState((st) => ({
     programmes: { ...st.programmes, [id]: newProgramme(id, now()) },

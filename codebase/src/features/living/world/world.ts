@@ -43,6 +43,8 @@ interface Piece {
 
 /** The middle of the great city a zone holds a part of, as this piece of ground has it. */
 const coreOf = (head: Head, s?: Stand) => (s?.part ? place(head.frame, s.part.at[0], s.part.at[1]) : undefined);
+/** The landmarks of a city, as this piece of ground has them. */
+const marksOf = (head: Head, s?: Stand) => s?.marks?.map((m) => ({ ...m, on: place(head.frame, m.at[0], m.at[1]) }));
 export class World {
   private readonly ways: Ways; readonly troops = new Troops(); private readonly strikes: Strikes; private near = false; private step = 0; private using: unknown = null;
   readonly stage: Stage; readonly crowd: Crowd; private readonly sea: Sea; private readonly stock: Stock; private readonly glass: Glass; private readonly pieces = new Map<number, Piece>(); private shown: Piece[] = []; private tick = 0; private frame: Frame = frameAt(0, 0); private t = 0; private off: () => void; private moving = 0;
@@ -62,7 +64,7 @@ export class World {
   private use(plots: Plot[]) { if (this.using !== plots) { this.using = plots; useZones(plots, STEP); } }
   private make(head: Head): Piece {
     const plots = this.earth.plots(head), group = new THREE.Group(), free: (() => void)[] = []; group.matrixAutoUpdate = false; const road = this.ways.over(head); this.using = null; this.use(plots);
-    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', road.at, coreOf(head, stands[i])));
+    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', road.at, coreOf(head, stands[i]), marksOf(head, stands[i])));
     const ground = makeGround(plots, this.stage.shared, this.owners, yard.holds, yard.sheets), water = this.sea.water(this.earth.rivers(head), plots.filter((p) => p.lake)), coast = this.sea.coast(plots); for (const m of [ground, water]) if (m) { group.add(m); free.push(m.userData.free as () => void); } if (coast) { this.sea.coasts.add(coast); free.push(() => { this.sea.coasts.remove(coast); (coast.userData.free as () => void)(); }); }
     return this.finish({ head, group, plots, coast, used: this.tick, free, word: `${stands.map(wordOf).join(';')}#${road.word}`, road: road.at, rev: this.rev, yard, stands, built: new Part(head.frame, yard.still), fx: null, grown: null, growing: new Yard(), next: 0 });
   }
@@ -84,7 +86,7 @@ export class World {
   }
   /** Plants of the next zone. */
   private grow(p: Piece) {
-    this.use(p.plots); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', p.road, coreOf(p.head, p.stands[i]));
+    this.use(p.plots); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', p.road, coreOf(p.head, p.stands[i]), marksOf(p.head, p.stands[i]));
     for (const [, l] of one.still) { if (l.puts.length > 400) this.crowd.plant(l.id, l.puts.map((q) => ({ ...q, y: q.y - fall(q.x, q.z) })), l.far, l.puts.length > 900 ? 1 : 0, 0, p.group); else for (const q of l.puts) p.growing.add(l.id, l.far > 200 ? GROW : l.far, q); }
     if (p.next >= p.plots.length) { p.next = 1e9; p.grown = new Part(p.head.frame, p.growing.still); }
   }

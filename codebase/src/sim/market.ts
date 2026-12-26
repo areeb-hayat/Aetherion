@@ -20,6 +20,7 @@
  *  Like sim/growth, this is closed-form in game time: no market state, no
  *  per-tick clearing loop, no order book. Knobs in config/market.ts.
  */
+import { groundSwing } from '@/sim/heldGround';
 import { MARKET } from '@/config/market';
 import { RESOURCES, resourceById, type ResourceCategory } from '@/config/resources';
 import { devIndex, MACRO, FALLBACK } from '@/config/economy';
@@ -203,6 +204,12 @@ export function commodityPosition(
     exports += sold;
     exportGain += sold - opening;
   }
+  // ground taken from others sells for whoever holds it, and what an enemy brigade stands on does not sell for us
+  for (const [id, points] of Object.entries(groundSwing(nationId))) {
+    const sold = points * (resourceById.get(id)?.value ?? 0) * 1e6 * scale * priceIndex(id, years);
+    exports += sold;
+    exportGain += sold;
+  }
 
   let imports = 0;
   let importCost = 0; // likewise: only the movement counts against them
@@ -239,7 +246,8 @@ export function pricedResourceOutput(deposits: Record<string, number>, years: nu
     if (!def || points <= 0) continue;
     total += points * (1 - offMarket(nation, id)) * def.value * 1e6 * priceIndex(id, years);
   }
-  return total;
+  for (const [id, points] of Object.entries(groundSwing(nation))) total += points * (resourceById.get(id)?.value ?? 0) * 1e6 * priceIndex(id, years);
+  return Math.max(0, total);
 }
 
 /* ---- Self-check ----------------------------------------------------------

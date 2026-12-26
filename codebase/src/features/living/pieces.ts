@@ -16,6 +16,7 @@ import * as CI from './civic';
 import * as BA from './bases';
 import * as PA from './parts';
 import { cityRows, temple } from './cities';
+import { landmarkRows } from './landmarks';
 
 interface Row { name: string; /** Ground units to a metre of the model. Machines are larger than houses, as on any map table. */ scale: number; model: (t: Tools) => THREE.BufferGeometry }
 const row = (name: string, scale: number, model: Row['model']): Row => ({ name, scale, model });
@@ -56,7 +57,7 @@ const TABLE = {
   fishDark: row('Fish', 0.3, IN.fish), gull: row('Gull', 0.34, IN.gull), mast: row('Flag pole', 0.3, (t) => join(CI.pole(t, 0, 0, 0, 9))), watchTower: row('Watch tower', 0.24, (t) => join(PA.watch(t, 0, 0, 6.4, '#a39b88'))),
   fenceRun: row('Fence', 0.24, BA.fenceRun), shed: row('Site office', 0.23, CI.shed), crates: row('Crates', 0.23, CI.crates), lamps: row('Yard light', 0.23, (t) => join(PA.light(t, 0, 0, 9))), carRow: row('Parked cars', CIVIL, CI.carRow), planter: row('Planted square', 0.25, CI.planter), slab: row('Path', 0.25, CI.slab), wake: row('Wake', 0.24, NA.wake), tracks: row('Siding', 0.25, CI.tracks), revetment: row('Earth wall', 0.25, BA.revetment),
   // -- the cities, by region and wealth --
-  ...cityRows(row), temple: row('Temple', 0.24, temple),
+  ...cityRows(row), ...landmarkRows(row), temple: row('Temple', 0.24, temple),
   // -- the state and the town --
   parliament: row('Parliament', 0.24, CI.parliament), palace: row('Presidential palace', 0.24, CI.palace), police: row('Police station', 0.27, CI.police), prison: row('Prison', 0.23, CI.prison), bank: row('Central bank', 0.27, CI.bank), cyber: row('Cyber command', 0.25, CI.cyber), cottage0: row('Cottage', 0.21, CI.cottage(0)), cottage1: row('Cottage', 0.21, CI.cottage(1)), cottage2: row('Cottage', 0.21, CI.cottage(2)), shack0: row('Shack', 0.23, CI.shack(0)), shack1: row('Shack', 0.23, CI.shack(1)), shack2: row('Shack', 0.23, CI.shack(2)), shack3: row('Shack', 0.23, CI.shack(3)),
   sky0: row('Skyscraper', 0.2, CI.skyscraper(0)), sky1: row('Skyscraper', 0.2, CI.skyscraper(1)), sky2: row('Skyscraper', 0.2, CI.skyscraper(2)), sky3: row('Skyscraper', 0.2, CI.skyscraper(3)), hospital: row('Hospital', 0.27, CI.hospital), university: row('University', 0.27, CI.university), tent: row('Tent', 0.22, CI.tent), waterTower: row('Water tower', 0.22, CI.waterTower), school: row('School', 0.27, CI.school), marketHall: row('Market hall', 0.24, CI.marketHall), stall0: row('Stall', 0.26, CI.stall(0)), stall1: row('Stall', 0.26, CI.stall(1)), stall2: row('Stall', 0.26, CI.stall(2)), stall3: row('Stall', 0.26, CI.stall(3)), stadium: row('Stadium', 0.27, CI.stadium),
@@ -73,7 +74,7 @@ type OreRow = `${Ore}Works` | `${Ore}Rock` | `${Ore}Load`;
 const ORE_ROWS = Object.fromEntries(ORES.flatMap((o) => { const c = RESOURCES[o].c[0]; return [[`${o}Works`, row('Mine', 0.21, IN.crusher(c))], [`${o}Rock`, row('Ore', 0.3, W.rock(c))], [`${o}Load`, row('Ore', 0.12, IN.load(c))]]; })) as Record<OreRow, Row>;
 export type PieceId = keyof typeof TABLE | OreRow;
 const THIRD = new Set(['Tree', 'Bush', 'Acacia']);
-class Piece {
+export class Piece {
   readonly name: string; readonly scale: number; private made: THREE.BufferGeometry[] = [];
   constructor(private row: Row) { this.name = row.name; this.scale = row.scale; }
   /** The model at one level of detail (0 near, 1 far), made the first time it is asked for. */

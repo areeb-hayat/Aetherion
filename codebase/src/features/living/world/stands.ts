@@ -6,7 +6,7 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { resourceById } from '@/config/resources';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 import { lineOfKind } from '@/config/levels';
-import { isLake, zonesOf } from '@/sim/zones';
+import { cityPeople, isLake, zonesOf } from '@/sim/zones';
 import { BASE as BASE_RULES, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { baseState } from '@/store/baseHealth';
 import { baseZones } from '@/store/baseZones';
@@ -23,12 +23,18 @@ import { REGION_OF, type Region } from '../cities';
 import { sideOf, type Side } from '../look';
 import { calm } from '../shown';
 import { NAMED } from '../siteNames';
+import { LANDMARKS, landmarksIn, wonderIn, type Landmark } from '@/config/landmarks';
+import { zoneProvince } from '@/config/zones';
+import { landmarkZone } from '@/store/landmarks';
+import { zoneById } from '@/sim/zones';
+import type { LandmarkPiece } from '../landmarks';
+import { layMarks, type Mark } from './marks';
 import { greatCities, sizeFrom, type Part } from './spill';
 
 type Infra = ReturnType<typeof useUnitStore.getState>['infra'];
 /** `id`: a row of sites.ts, or 'city', 'villages', 'riverPort', 'bridge'. */
 export interface Stand { id: string; /** A resource: people work it. */ worked: boolean; /** Being built (1, 2), looted (X), under repair (R). */ stage: '' | '1' | '2' | 'X' | 'R'; side: Side; region: Region; /** 0 poor, 1 getting by, 2 rich, and between them. */ wealth: number; /** City: 0 to 9, and between them. Villages: how many. */ size: number; /** Which house of prayer. */ faith: number; /** A base that was struck: scarred, half wrecked, out of work. */ harm?: 1 | 2 | 3; /** ...and it is being repaired. */ mend?: boolean;
-  /** A city too great for one zone: which part of it stands here. */ part?: Part;
+  /** A city too great for one zone: which part of it stands here. */ part?: Part; /** The landmarks of this city, wherever in it they stand. */ marks?: readonly Mark[]; /** A natural wonder: it has the zone to itself. */ wonder?: LandmarkPiece;
   /** Buildings that stand among the houses of a city. */ among?: Extra[]; /** Air defence and bunkers, small beside whatever else is on the zone. */ beside?: Extra[] }
 export interface Extra { id: string; stage: Stand['stage'] }
 /** The game's names against the rows of sites.ts, where they differ. */
@@ -52,28 +58,52 @@ function harmOf(pid: number, kind: InstallationKind): Pick<Stand, 'harm' | 'mend
   const before = was.get(`${pid}:${kind}`); if (before && performance.now() < before.until) return { harm: before.harm };
   const s = baseState(pid, kind); if (s.health >= 1 && !s.out) return {}; return { harm: s.out ? 3 : s.health < 0.78 ? 2 : 1, mend: s.turns !== null };
 }
-const known = new Map<number, Map<number, Stand>>();
+const known = new Map<number, Map<number, Stand>>(), rough = new Map<number, Built>(), marked = new Map<number, readonly Mark[]>();
+/** The landmarks of the city whose own zone this is, and where they stand: in its middle, or on the roomiest of its zones near it that nothing else has taken. */
+function marksOf(own: number): readonly Mark[] {
+  let m = marked.get(own); if (m) return m; const z = zoneById(own); if (!z) return []; const over = greatCities().get(own), lord = over && over.at !== z.c && over.size >= sizeFrom(cityPeople(z)) ? ownOf(over) : undefined;
+  if (lord !== undefined && lord !== own) { marked.set(own, []); marked.set(own, (m = marksOf(lord))); return m; } marked.set(own, (m = []));
+  // a greater city that has grown over a smaller one (Cairo over Giza) shows the landmarks of both
+  const spread = [...greatCities()].filter(([, p]) => p.pid === z.p && p.at === z.c).map(([id]) => zoneById(id)!), all = [z, ...spread.filter((q) => q.id !== own && q.g.includes('urban') && sizeFrom(cityPeople(q)) <= greatCities().get(q.id)!.size)].flatMap((q) => landmarksIn(q.p).filter((l) => landmarkZone(l) === q.id).map((l) => ({ model: l.piece, own: q }))); if (!all.length) return m;
+  const free = spread.filter((q) => q.id !== own && !q.g.includes('urban') && !builtIn(q.p).out.has(q.id) && !builtIn(q.p).hidden.has(q.id));
+  marked.set(own, (m = layMarks(all, [z, ...free], spread.filter((q) => q.id !== own && !builtIn(q.p).out.has(q.id) && !builtIn(q.p).hidden.has(q.id))))); return m;
+}
+/** What a province is known for: its own landmarks, and one of the city next door that stands on its ground. `zone`: only what stands there. */
+export function landmarksSeen(pid: number, zone?: number): Landmark[] {
+  const here = new Set([...standsIn(pid).values()].flatMap((s) => (s.marks ?? []).filter((m) => (zone === undefined ? zoneProvince(m.zone) === pid : m.zone === zone)).map((m) => m.piece)));
+  return [...(zone === undefined ? landmarksIn(pid) : []), ...LANDMARKS.filter((l) => here.has(`lm:${l.piece}`) && (zone !== undefined || l.pid !== pid))];
+}
+/** The zone of its own of the city a zone holds a part of. */
+const ownOf = (part: Part) => zonesOf(part.pid).find((q) => q.c === part.at)?.id;
+interface Built { out: Map<number, Stand>; hidden: Set<number>; towns: Map<number, Extra[]>; guards: Map<number, Extra[]>; plain: Omit<Stand, 'id'> }
 /** Goes up whenever something may stand differently. */
 export let standsRev = 1;
-export function standsIn(pid: number): Map<number, Stand> {
-  let out = known.get(pid); if (out) return out; out = new Map(); known.set(pid, out); const p = useWorldStore.getState().provinces.get(pid); if (!p || p.isSea) return out;
+/** What has been built, dug up or based on the zones of a province, before the houses. */
+function builtIn(pid: number): Built {
+  const had = rough.get(pid); if (had) return had; const out = new Map<number, Stand>(), p = useWorldStore.getState().provinces.get(pid)!;
   const nation = p.nationId, look = lookOf(nation, p.centroid), side = sideOf(controllerOf(pid) ?? nation), plain = { ...look, wealth: wealthOf(pid), worked: false, stage: '' as const, side, size: 0 };
   const on = useLayers.getState(), hidden = new Set<number>(); // what the player turned off under "Show" leaves its ground bare
   const towns = new Map<number, Extra[]>(), guards = new Map<number, Extra[]>(), put = (m: Map<number, Extra[]>, z: number, e: Extra) => { const l = m.get(z); if (l) l.push(e); else m.set(z, [e]); };
   for (const s of sitesOf(p, true)) {
-    if (!s.zone) continue; const [name, stage = ''] = s.kind.split('|'), town = s.zone.g.includes('urban'), guard = !!lineOfKind(name); if (!town && !guard && out.has(s.zone.id)) continue; if (!on[name === 'RAW' ? 'resources' : layerOf(name)]) { hidden.add(s.zone.id); continue; }
+    if (!s.zone || s.zone.id === wonderIn(pid)?.zone) continue; const [name, stage = ''] = s.kind.split('|'), town = s.zone.g.includes('urban'), guard = !!lineOfKind(name); if (!town && !guard && out.has(s.zone.id)) continue; if (!on[name === 'RAW' ? 'resources' : layerOf(name)]) { hidden.add(s.zone.id); continue; }
     if (name === 'RAW') { out.set(s.zone.id, { ...plain, id: stage }); continue; }
     const st = (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stand['stage'], def = BUILDING_BY_NAME.get(name), res = def?.group === 'Resources' || name === 'Offshore rig' && !def?.atSea ? depositOn(pid, s.zone.id)?.res ?? def?.needs?.find((r) => p.data.resources?.[r]) ?? def?.needs?.[0] : undefined;
     if (town || guard) { if (NAMED[name]) put(guard ? guards : towns, s.zone.id, { id: NAMED[name], stage: st }); continue; }
     const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st });
   }
   if (on.military) for (const b of baseZones(pid)) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
+  const made: Built = { out, hidden, towns, guards, plain }; rough.set(pid, made); return made;
+}
+export function standsIn(pid: number): Map<number, Stand> {
+  let out = known.get(pid); if (out) return out; const p = useWorldStore.getState().provinces.get(pid); if (!p || p.isSea) { known.set(pid, (out = new Map())); return out; }
+  const { out: was, hidden, towns, guards, plain } = builtIn(pid), on = useLayers.getState(), wonder = wonderIn(pid); out = new Map(was); known.set(pid, out); if (wonder) out.set(wonder.zone, { ...plain, id: 'wonder', wonder: `nat:${wonder.piece}` });
   const times = peopleTimes(pid), people = new Map(growthOf(pid).zones.map((z) => [z.zone, z.people * times]));
   if (on.towns) for (const z of zonesOf(pid)) {
     if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; const n = people.get(z.id) ?? 0;
-    const town = z.g.includes('urban') ? sizeFrom(n) : -1, part = greatCities().get(z.id);
-    if (part && part.size >= town) out.set(z.id, { ...plain, id: 'city', size: part.size, wealth: wealthOf(part.pid), part });
-    else if (town >= 0) out.set(z.id, { ...plain, id: 'city', size: town });
+    const town = z.g.includes('urban') || landmarksIn(pid).some((l) => landmarkZone(l) === z.id) ? sizeFrom(n) : -1, part = greatCities().get(z.id);
+    if (part && part.size >= town) out.set(z.id, { ...plain, id: 'city', size: part.size, wealth: wealthOf(part.pid), part, ...seen(marksOf(ownOf(part) ?? -1)) });
+    // a town that keeps its own look beside a greater city still has what that city put on its ground
+    else if (town >= 0) out.set(z.id, { ...plain, id: 'city', size: town, ...seen([...marksOf(z.id), ...(part ? marksOf(ownOf(part) ?? -1).filter((m) => m.zone === z.id && !marksOf(z.id).includes(m)) : [])]) });
     else { const k = VILLAGES.filter((v) => n >= v).length; if (k) out.set(z.id, { ...plain, id: 'villages', size: k }); }
   }
   // a town keeps its houses, with these among them; if towns are not shown, the first of them stands alone
@@ -82,8 +112,9 @@ export function standsIn(pid: number): Map<number, Stand> {
   for (const [z, l] of guards) { let had = out.get(z); if (!had || had.id === 'villages') { const raw = on.resources ? depositOn(pid, z) : undefined; if (raw) out.set(z, (had = { ...plain, id: raw.res })); else { out.set(z, { ...plain, id: l[0].id, stage: l[0].stage, ...(l.length > 1 ? { beside: l.slice(1) } : {}) }); continue; } } had.beside = l; }
   return out;
 }
+const seen = (m: readonly Mark[]) => (m.length ? { marks: m } : {});
 const list = (l?: Extra[]) => l?.map((e) => e.id + e.stage).join('+') ?? '';
-export const wordOf = (s?: Stand) => (s ? `${s.id},${s.worked},${s.stage},${s.side},${s.region},${s.wealth},${s.size},${s.harm ?? ''}${s.mend ? 'm' : ''},${s.part ? `${s.part.wide.toFixed(1)}/${s.part.pid}` : ''},${list(s.among)},${list(s.beside)}` : '');
+export const wordOf = (s?: Stand) => (s ? `${s.id},${s.worked},${s.stage},${s.side},${s.region},${s.wealth},${s.size},${s.harm ?? ''}${s.mend ? 'm' : ''},${s.part ? `${s.part.wide.toFixed(1)}/${s.part.pid}` : ''},${s.marks?.map((m) => `${m.piece}@${m.zone}`).join('+') ?? s.wonder ?? ''},${list(s.among)},${list(s.beside)}` : '');
 /** What stands at sea: rigs and wind farms, each in the middle of its cell. */
 export function standsAtSea(): { pid: number; at: [number, number]; list: Stand[] }[] {
   const { provinces } = useWorldStore.getState(), now = useSimStore.getState().gameHours, out: ReturnType<typeof standsAtSea> = [];
@@ -97,7 +128,7 @@ export function watchStands(changed: () => void): () => void {
     let late = false; for (const i of useUnitStore.getState().installations) { const k = `${i.province}:${WORKS_AS[i.kind]}`, h = now[k]?.health ?? 1, h0 = old[k]?.health ?? 1; if (h >= h0 || calm()) continue; const key = `${i.province}:${i.kind}`, had = was.get(key), t = performance.now(); if (!had || had.until < t) was.set(key, { harm: h0 >= 1 ? undefined : h0 <= BASE_RULES.outAt ? 3 : h0 < 0.78 ? 2 : 1, until: t + LANDS }); late = true; }
     again(); if (late) setTimeout(again, LANDS + 60);
   };
-  const again = () => { known.clear(); looks.clear(); standsRev++; changed(); }, off = [
+  const again = () => { known.clear(); rough.clear(); marked.clear(); looks.clear(); standsRev++; changed(); }, off = [
     useLayers.subscribe(again),
     useEconomyStore.subscribe((s, p) => { if (s.built !== p.built || s.projects !== p.projects) again(); }), useRiverPorts.subscribe((s, p) => { if (s.built !== p.built) again(); }), useBuildingStore.subscribe((s, p) => { if (s.sites !== p.sites || s.hurt !== p.hurt) again(); }),
     useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); if (s.infra !== p.infra) struck(s.infra, p.infra); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];

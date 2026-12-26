@@ -17,6 +17,9 @@
  */
 import { SHOCK } from '@/config/market';
 import { resourceById } from '@/config/resources';
+import { publishGround, type Points } from '@/sim/heldGround';
+import { takenDeposits } from '@/store/stockpiles';
+import { takenShare } from '@/store/zoneHold';
 import { computeShock, NO_SHOCK, type Shock } from '@/sim/shock';
 import { computeIndustry, publishIndustry, industryNow, makerShare, manufacturingShare, FULL_INDUSTRY } from '@/sim/industry';
 import { GOODS, GOOD_ORDER, INDUSTRY, type Good } from '@/config/industry';
@@ -27,7 +30,7 @@ import { provincesOf } from '@/store/worldStore';
 import { publishShock, currentShock } from '@/sim/market';
 import { blockadeCuts, knockedOutNow, isKnockedOut, seaCutOf } from '@/sim/damageChannel';
 import { T } from '@/store/tradeState';
-import { useUnitStore, mapEnemies } from '@/store/unitStore';
+import { controllerOf, useUnitStore, mapEnemies } from '@/store/unitStore';
 import { BLOCS, PARTNERSHIPS, DEFENCE_PACTS } from '@/config/diplomacy';
 import { neighbours } from '@/sim/graph';
 import { useWorldStore } from '@/store/worldStore';
@@ -42,6 +45,7 @@ let lastDay = -1;
 export function resetMarketWatch() {
   lastDay = -1;
   publishShock(NO_SHOCK);
+  publishGround(new Map());
   publishIndustry(FULL_INDUSTRY);
   industryKey = '';
   closedAi = new Set();
@@ -60,10 +64,28 @@ export function disruptedProvinces(): Map<number, number> {
   return new Map([...out].sort((a, b) => a[0] - b[0]));
 }
 
+/** What ground in other hands than its owner's yields today, by whoever works it: the part an occupier gets, and none where the works are knocked out. */
+export function groundInOtherHands(): Map<string, Points> {
+  const world = useWorldStore.getState().provinces, out = new Map<string, Points>(), cuts = blockadeCuts(), knocked = new Set(knockedOutNow());
+  const add = (n: string, res: string, v: number) => { if (!v) return; let row = out.get(n); if (!row) out.set(n, (row = {})); row[res] = (row[res] ?? 0) + v; };
+  const sells = (pid: number) => (knocked.has(pid) ? 0 : 1 - (cuts.get(pid) ?? 0));
+  for (const [pidS, holder] of Object.entries(useUnitStore.getState().control)) {
+    const pid = Number(pidS), p = world.get(pid);
+    if (!p?.data.resources || p.isSea || p.nationId === holder) continue;
+    for (const [res, pts] of Object.entries(p.data.resources)) if (pts > 0) add(holder, res, pts * takenShare(pid, holder) * sells(pid));
+  }
+  for (const x of takenDeposits()) {
+    const pts = (world.get(x.pid)?.data.resources?.[x.res] ?? 0) * x.share * sells(x.pid), from = controllerOf(x.pid);
+    add(from, x.res, -pts * takenShare(x.pid, from)); add(x.holder, x.res, pts * takenShare(x.pid, x.holder));
+  }
+  return out;
+}
+
 export function marketWatchDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
   lastDay = day;
+  publishGround(groundInOtherHands());
   const before = currentShock();
   const next = computeShock(disruptedProvinces());
   if (next !== before && !(next.price.size === 0 && before.price.size === 0)) {

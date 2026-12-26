@@ -6,6 +6,7 @@ import { sortedDeposits, resourceById } from '@/config/resources';
 import { BUILDINGS, BUILDING_BY_NAME } from '@/config/buildings';
 import { LAKES } from '@/config/zones';
 import { isLake, zonesOf, type Zone } from '@/sim/zones';
+import { wonderOn } from '@/config/landmarks';
 import { zoneWhyNot } from '@/sim/zoneRules';
 import { useWorldStore } from '@/store/worldStore';
 
@@ -24,7 +25,7 @@ export function depositsOf(pid: number): Deposit[] {
   if (!p || p.isSea || !p.data.resources) return [];
   const hit = cache.get(p.data.resources);
   if (hit) return hit;
-  const zones = zonesOf(pid).filter((z) => !z.g.includes('urban'));
+  const zones = zonesOf(pid).filter((z) => !z.g.includes('urban') && !wonderOn(z.id)); // nobody digs up a natural wonder
   if (!zones.length) return [];
   const out: Deposit[] = [];
   const taken = new Set<number>();
@@ -52,7 +53,7 @@ export function placeWhyNot(kind: string, pid: number, z: Zone): string | null {
 /** Why `kind` cannot stand on this zone, now or ever: resource works only on their own deposit, everything else by the ground. */
 export function soilWhyNot(kind: string, pid: number, z: Zone): string | null {
   const def = BUILDING_BY_NAME.get(kind);
-  if (def?.group !== 'Resources') return zoneWhyNot(kind, z);
+  if (def?.group !== 'Resources' || wonderOn(z.id)) return zoneWhyNot(kind, z);
   const d = depositOn(pid, z.id);
   if (d && def.needs?.includes(d.res)) return null;
   const mine = depositsOf(pid).filter((x) => def.needs?.includes(x.res));

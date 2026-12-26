@@ -28,10 +28,15 @@ const EFFECT_WORDS: [keyof Effects, string, number][] = [
   ['research', 'Research', 1], ['power', 'Power (GW)', 1], ['pollution', 'Pollution', 1], ['defence', 'Defence', 100],
 ];
 
+export const RIG = 'SEA-01';
+/** What a rig in these waters brings up a turn of a good, by what lies under them. */
+export const rigGives = (pid: number, id: StockId): number => (BUILDING_BY_CODE.get(RIG)!.needs ?? []).reduce((n, r) => n + (stockFed(r) === id ? worksYield(pid, r) : 0), 0);
+
 /** Stock a turn from a works standing on `zone` (or the best free deposit zone): its zone's share of the deposit, plus WORKS_BONUS of it. */
 function stockFrom(code: string, pid: number, zone?: number): Earnings['stock'] {
   const def = BUILDING_BY_CODE.get(code);
   const p = useWorldStore.getState().provinces.get(pid);
+  if (code === RIG) return (def!.needs ?? []).flatMap((r) => { const id = stockFed(r), perTurn = worksYield(pid, r); return id && perTurn > 0 ? [{ id, label: STOCKS[id].label, perTurn, from: `${resourceById.get(r)?.name ?? r} under the sea` }] : []; });
   if (!def || def.group !== 'Resources' || !def.needs || !p) return [];
   const mine = depositsOf(pid).filter((d) => def.needs!.includes(d.res));
   const used = new Set((useBuildingStore.getState().sites[pid] ?? []).map((s) => s.zone));

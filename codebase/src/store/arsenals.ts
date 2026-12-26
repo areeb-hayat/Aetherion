@@ -12,7 +12,8 @@ import { STOCKS } from '@/config/warfare';
 import { MISSILE_FORCES } from '@/config/units';
 import { forcesOf } from '@/sim/military';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
-import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { useUnitStore } from '@/store/unitStore';
+import { earnerOf } from '@/store/zoneHold';
 import { useBuildingStore, freeZone, zoneChoices } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import { countsOf, type Installation } from '@/sim/orbat';
@@ -78,23 +79,25 @@ function startWorks(nation: string): void {
 export const worksShare = (id: MadeStock, nation: string): number => 1 - Math.max(...Object.keys(WORKS[id].burns).map((r) => unmetOf(nation, r as StockId)));
 
 /** The works running today and how much of a full turn each makes: short of what it burns, it makes that much less. */
-export function workingMakers(hours: number): { pid: number; id: MadeStock; share: number }[] {
-  const { sites, hurt } = useBuildingStore.getState(), out: { pid: number; id: MadeStock; share: number }[] = [];
+export function workingMakers(hours: number): { pid: number; holder: string; id: MadeStock; share: number }[] {
+  const { sites, hurt } = useBuildingStore.getState(), out: { pid: number; holder: string; id: MadeStock; share: number }[] = [];
   for (const [pid, list] of Object.entries(sites)) for (const s of list) {
     const id = WORKS_BY_CODE.get(s.code);
     if (!id || hours < s.doneAt || hurt[s.id] || stoppedBySiege(Number(pid), s.zone)) continue;
     // a new works fills up over its first turns, as what it burns does (store/buildings gather)
     const full = s.seed ? 1 : Math.min(1, (hours - s.doneAt) / (BUILD_RULES_OF.rampDays * 24));
-    const holder = controllerOf(Number(pid)) ?? s.nation;
-    out.push({ pid: Number(pid), id, share: full * worksShare(id, holder) });
+    const holder = earnerOf(Number(pid), s.zone) || s.nation;
+    out.push({ pid: Number(pid), holder, id, share: full * worksShare(id, holder) });
   }
   return out;
 }
 
 /** The provinces where a factory is working today, one entry a factory. */
-export function workingArsenals(hours: number): number[] {
+export const workingArsenals = (hours: number): number[] => arsenalsAtWork(hours).map((x) => x.pid);
+/** The same, with whoever each works for. */
+export function arsenalsAtWork(hours: number): { pid: number; holder: string }[] {
   const { sites, hurt } = useBuildingStore.getState();
-  const out: number[] = [];
-  for (const [pid, list] of Object.entries(sites)) for (const s of list) if (s.code === FACTORY && hours >= s.doneAt && !hurt[s.id]) out.push(Number(pid));
+  const out: { pid: number; holder: string }[] = [];
+  for (const [pid, list] of Object.entries(sites)) for (const s of list) if (s.code === FACTORY && hours >= s.doneAt && !hurt[s.id] && !stoppedBySiege(Number(pid), s.zone)) out.push({ pid: Number(pid), holder: earnerOf(Number(pid), s.zone) || s.nation });
   return out;
 }

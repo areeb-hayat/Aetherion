@@ -7,6 +7,8 @@
  *  time, the first time a nation is asked (no daily pass over the world), from last month's ledger: the same books the player reads.
  *  Saved with the campaign ('aetherion-ai-treasury').
  */
+import { effectsOf } from '@/sim/buildingChannel';
+import { tradeKeptOf } from '@/sim/tradeChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -46,9 +48,11 @@ function settle(nation: string): Entry {
   const months = Math.floor((hours - e.at) / AI_TREASURY.monthHours);
   if (months > 0) {
     const l = nationLedger(nation);
-    const revenue = l?.revenue.total ?? 0;
+    // ...and what its landmarks and wonders bring it, as ours do us
+    const fx = effectsOf(nation), known = fx.visitors * tradeKeptOf(nation) + (l && l.gdp > 0 ? (fx.known * l.revenue.tax) / l.gdp : 0);
+    const revenue = (l?.revenue.total ?? 0) + known;
     const net = useMarket.getState().tradeNet[nation] ?? 0;
-    const perYear = aiSurplus(l?.balance ?? 0, net) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
+    const perYear = aiSurplus((l?.balance ?? 0) + known, net) + AI_TREASURY.setAsideShare * revenue - raisedUpkeep(nation);
     const m = Math.min(AI_TREASURY.capYears * revenue, Math.max(0, e.m + (perYear * months) / 12));
     e = { m, at: e.at + months * AI_TREASURY.monthHours };
   }

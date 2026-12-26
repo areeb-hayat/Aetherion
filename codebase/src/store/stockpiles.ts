@@ -28,7 +28,10 @@ import { yearsElapsed } from '@/sim/growth';
 import { blockadeCuts, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { ensureWorks, workingArsenals, workingMakers } from '@/store/arsenals';
+import { arsenalsAtWork, ensureWorks, workingMakers } from '@/store/arsenals';
+import { earnerOf, heldZones } from '@/store/zoneHold';
+import { zoneProvince } from '@/config/zones';
+import { stoppedBySiege } from '@/sim/siegeChannel';
 import { useWorldStore } from '@/store/worldStore';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
@@ -38,7 +41,7 @@ import { blockadeShareOf } from '@/store/marketWatch';
 import { marketTurn, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { useBuildingStore, developmentBurn } from '@/store/buildings';
+import { useBuildingStore, developmentBurn, siteOutput } from '@/store/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { depositOn, depositsOf } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
@@ -145,7 +148,7 @@ function hostileNow(): { hostile: Map<string, Set<string>>; atWar: Set<string> }
 function raisedBurn(): Map<string, Float64Array> {
   const out = new Map<string, Float64Array>();
   // standing ammunition (drill, spares, the shelf) is drawn only where something makes it: a nation with no working arsenal has none to draw
-  const makers = new Set(workingArsenals(useSimStore.getState().gameHours).map((pid) => useWorldStore.getState().provinces.get(pid)?.nationId));
+  const makers = new Set(arsenalsAtWork(useSimStore.getState().gameHours).map((x) => x.holder));
   for (const u of useUnitStore.getState().units) {
     if (!(u.strength > 0) || !isActive(u)) continue;
     const standing = u.order?.kind === 'MISSION' || u.order?.kind === 'FIRE';
@@ -189,7 +192,8 @@ function inputs(): Inputs {
     raised: raisedBurn(),
     atWar,
     works: finishedWorks(hours),
-    arsenals: workingArsenals(hours),
+    taken: takenDeposits(),
+    arsenals: arsenalsAtWork(hours),
     makers: workingMakers(hours),
     built: withPlants(developmentBurn()),
     boom: boomNow(),
@@ -217,16 +221,26 @@ function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<strin
   return out;
 }
 
-function finishedWorks(hours: number): { pid: number; needs: readonly string[]; share?: number }[] {
-  const out: { pid: number; needs: readonly string[]; share?: number }[] = [];
+/** The deposits an enemy brigade stands on inside a province it has not taken, and the part of the deposit under each. */
+export function takenDeposits(): { pid: number; res: string; share: number; holder: string }[] {
+  const out: { pid: number; res: string; share: number; holder: string }[] = [];
+  for (const [zone, holder] of heldZones()) { const pid = zoneProvince(zone), d = depositOn(pid, zone); if (d) out.push({ pid, res: d.res, holder, share: 1 / depositsOf(pid).filter((x) => x.res === d.res).length }); }
+  return out;
+}
+
+/** Every finished oil field, mine, farm and rig: what it draws, how much of a full turn's work it does today, and whoever it works for. */
+function finishedWorks(hours: number): { pid: number; holder: string; needs: readonly string[]; share: number }[] {
+  const out: { pid: number; holder: string; needs: readonly string[]; share: number }[] = [];
   for (const [pid, list] of Object.entries(useBuildingStore.getState().sites)) {
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
-      if (def?.group !== 'Resources' || !def.needs || hours < x.doneAt) continue;
+      if ((def?.group !== 'Resources' && !def?.atSea) || !def.needs || hours < x.doneAt || stoppedBySiege(Number(pid), x.zone)) continue;
+      const holder = earnerOf(Number(pid), x.zone), at = siteOutput(x);
+      if (at <= 0) continue;
       // a works stands on one deposit zone and draws that zone's share of the deposit: several zones, several works, each adds its part
       const on = x.zone === undefined ? undefined : depositOn(Number(pid), x.zone);
-      if (on && def.needs.includes(on.res)) out.push({ pid: Number(pid), needs: [on.res], share: 1 / depositsOf(Number(pid)).filter((d) => d.res === on.res).length });
-      else out.push({ pid: Number(pid), needs: def.needs });
+      if (on && def.needs.includes(on.res)) out.push({ pid: Number(pid), holder, needs: [on.res], share: at / depositsOf(Number(pid)).filter((d) => d.res === on.res).length });
+      else out.push({ pid: Number(pid), holder, needs: def.needs, share: at });
     }
   }
   return out;

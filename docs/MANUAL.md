@@ -74,6 +74,10 @@ The search box finds anything else: a country, a place, a unit, a building, or a
 
 Declaring war costs standing if there is no good reason for it. Battles last some turns; their cards show who is winning and who can help. A city is surrounded, starved or stormed. A war ends only by talks: open **Wars** in the Military lens. Land taken in war stays the enemy's until a treaty, an annexation or a long quiet, and it is angry until then.
 
+**Who earns captured ground**: whoever stands on it. A brigade of ours on an enemy oil field, mine or factory sends us part of what it makes, and the owner gets nothing; it stops the moment the brigade leaves. An offshore rig works for whoever holds the water alone. The card says who earns. Angry people make less for an occupier.
+
+**Landmarks and natural wonders**: great cities have their landmark, and it brings visitors' money, a better life or calmer people to whoever holds the place. A natural wonder fills a whole zone: nothing can be built there, but its holder gains from it. War, sieges and blockades keep visitors away.
+
 **Strikes**: click an air base, a missile silo or guns, choose who strikes, click one of the gold zones and confirm. It hits at once, once a turn each. Air bases have health: hit often enough, one stops working until it is repaired.
 
 **Air defence and bunkers** take no zone of their own: build them beside what is there, then raise them. Guns become a shield site, then a large one; trenches become bunkers, then deep bunkers. A base or a fort takes its whole zone.

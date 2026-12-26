@@ -45,6 +45,8 @@ export interface Source {
   code: string;
   /** Buildings, tiers or levels it counts for (1 for a building). */
   units: number;
+  /** Whoever earns from it, where that is not whoever holds the province: an enemy brigade stands on its zone, or enemy warships lie at it. */
+  to?: string;
   /** Share of full output from its state: 1 working, `DAMAGE.pillagedOutput` pillaged, climbing while repaired. */
   out: number;
   /** 0..1: how far hiring and trade have come since it opened (config/buildings BUILD_RULES_OF.rampDays); 1 when ramped. */

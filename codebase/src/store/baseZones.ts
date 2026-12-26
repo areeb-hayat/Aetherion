@@ -5,11 +5,12 @@ import { useUnitStore } from '@/store/unitStore';
 import { freeZone, developmentsAt } from '@/store/buildings';
 import type { InstallationKind } from '@/config/installations';
 import { INSTALLATION_KIND } from '@/config/buildings';
+import { wonderOn } from '@/config/landmarks';
 
 export function baseZones(pid: number): { kind: InstallationKind; zone: number; nation: string }[] {
   const all = useUnitStore.getState().installations.filter((i) => i.province === pid), here = all.filter((i) => !i.lease);
   if (!all.length) return [];
-  const zones = zonesOf(pid);
+  const zones = zonesOf(pid).filter((z) => !wonderOn(z.id));
   const devs = developmentsAt(pid);
   const taken = new Set<number>(devs.flatMap((d) => (d.zone === null ? [] : [d.zone])));
   const out: { kind: InstallationKind; zone: number; nation: string }[] = [];

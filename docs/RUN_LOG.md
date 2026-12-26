@@ -618,3 +618,12 @@ The owner asked for four things before friends get it: no freeze on the first cl
 - **Checks:** three new ones (towns, great cities, research).
 - **A check changed in what it measures:** "military spam starves" asked for two empty depots on the last day. Over three seeds that is luck, with the old speed of research too (the food is always gone, the score is 0 to 39 against 85). It now asks for empty granaries and a score under half of balanced play, not just lower.
 - **Found on the way:** loading a game gave a week of research for nothing (which week was last counted is now saved), and the news of a finished discovery listed building codes; it now gives their names. The other countries' research is counted in the middle of the week, away from the busiest day: a heavy game-day takes what it took before (57.5 ms; it was 59 while all of it fell on one day).
+
+## 2026-12-26: landmarks, natural wonders, and captured ground that pays its holder
+
+- **186 landmarks in 175 cities**, each standing out of its town, and **39 natural wonders**, each with a zone to itself where nothing can be built, based or dug. Small bonuses: visitors' money, a better life, trust, calmer people. A blockade, sanctions, a siege or a nuclear strike keeps visitors away.
+- **Whoever stands on it earns from it**: deposits, oil and gas works, mines, farms, factories and what they make, arms plants, offshore rigs, uranium, buildings. An occupier gets 40% of it, less where people are angry; the owner gets nothing. The card of the place says who earns.
+- **Ministers who run regions are gone**, on the owner's word.
+- **Found on the way:** landmarks were counted as new growth that burns more oil and food (they have always stood there); two cities stood on ground too small to draw anything on, so their landmark was missing (Aswan, Hanoi).
+- **A check changed in how it asks:** the budget decision is now answered when it comes up; before, it waited 24 weeks and relied on it coming a second time.
+- Left as it was: ground in enemy hands counts as wholly off the world market when prices are made, though the occupier sells a part of it.

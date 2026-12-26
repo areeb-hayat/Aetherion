@@ -44,6 +44,8 @@ import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
 import { ZoneCard } from './ZoneCard';
+import { LandmarksBlock } from './Landmarks';
+import { WhoEarns } from './WhoEarns';
 import { RiverCard } from './RiverCard';
 import { TerritoryBanner } from '@/features/war/Territory';
 import { OccupiedBlock } from '@/features/drawers/govern';
@@ -394,6 +396,8 @@ export function DistrictDetailPanel() {
           </div>
           </>)}
           <FalloutLine provinceId={province.id} />
+          {zoneSel === null && !job && <WhoEarns pid={province.id} />}
+          {!province.isSea && !job && <LandmarksBlock pid={province.id} zone={zoneSel} />}
 
           {buildable && (
             <div className="mb-1 grid grid-cols-4 gap-1">

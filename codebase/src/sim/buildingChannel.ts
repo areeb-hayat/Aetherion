@@ -10,10 +10,12 @@ export interface NationEffects {
   powerSupply: number; powerDraw: number; powerRatio: number;
   /** $ a year the buildings add to output and trade (the economy adds these to the ledger). */
   gdp: number; trade: number; upkeep: number;
+  /** $ a year landmarks and natural wonders bring: visitors, before what a blockade keeps away, and the business round them. They have always stood there, so nothing new is burnt for them. */
+  visitors: number; known: number;
   /** People the developments' jobs draw into the nation's provinces (they join its population), and the people they put to work (config/developments). */
   people: number; jobs: number;
 }
-export const NO_EFFECTS: NationEffects = { living: 0, stability: 0, legitimacy: 0, pollution: 0, research: 0, security: 0, powerSupply: 0, powerDraw: 0, powerRatio: 1, gdp: 0, trade: 0, upkeep: 0, people: 0, jobs: 0 };
+export const NO_EFFECTS: NationEffects = { living: 0, stability: 0, legitimacy: 0, pollution: 0, research: 0, security: 0, powerSupply: 0, powerDraw: 0, powerRatio: 1, gdp: 0, trade: 0, upkeep: 0, visitors: 0, known: 0, people: 0, jobs: 0 };
 
 let effects: ReadonlyMap<string, NationEffects> = new Map();
 export const publishEffects = (m: ReadonlyMap<string, NationEffects>) => { effects = m; };
