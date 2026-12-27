@@ -310,14 +310,14 @@ export function* navalWarSteps(gameHours: number): Bits {
   if (day % NAVAL_AI.everyDays === 3) {
     for (const w of wars) {
       for (const [side, foe] of [[w.attacker, w.defender], [w.defender, w.attacker]] as const) {
-        if (side !== me) { navalCommander(side, foe); yield; }
+        if (side !== me) { yield* commandSteps(side, foe); yield; }
       }
       // Allies from across the water ship their armies in.
       for (const [allies, foe] of [[w.attackers, w.defender], [w.defenders, w.attacker]] as const) {
         const helpers = allies.filter((s) => s !== me && s !== w.attacker && s !== w.defender);
         for (const s of helpers) { sealift(s, foe); yield; }
         // ...and where no road leads to the enemy their fleets come: the strongest few, or a promise to fight beside us would be empty.
-        for (const s of fleetsFirst(helpers.filter((s) => !landBorder(s, foe))).slice(0, NAVAL_AI.helpers)) { navalCommander(s, foe); yield; }
+        for (const s of fleetsFirst(helpers.filter((s) => !landBorder(s, foe))).slice(0, NAVAL_AI.helpers)) { yield* commandSteps(s, foe); yield; }
       }
     }
   }
@@ -392,7 +392,8 @@ function fleetsFirst(who: readonly string[]): string[] {
 }
 
 /** `side`'s weekly naval plan against `foe` (config/naval NAVAL_AI). */
-export function navalCommander(side: string, foe: string) {
+export const navalCommander = (side: string, foe: string): void => whole(commandSteps(side, foe));
+function* commandSteps(side: string, foe: string): Bits {
   const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
   const mine = store.units.filter((u) => u.nation === side && domainOfType(u.type) === 'naval');
@@ -428,6 +429,7 @@ export function navalCommander(side: string, foe: string) {
     idle.sort((a, b) => distanceKm(a.location, cell) - distanceKm(b.location, cell) || (a.id < b.id ? -1 : 1));
     while (need > 0 && room > 0 && idle.length) {
       const u = idle.shift()!;
+      yield;
       if (useUnitStore.getState().sail(u.id, cell).ok) {
         need--;
         room--;
@@ -436,6 +438,7 @@ export function navalCommander(side: string, foe: string) {
   }
 
   /* -- carriers: within an air wing's reach of the enemy -- */
+  yield;
   fillDecks(side);
   const reach = RADIUS_KM.CARRIER ?? 700;
   const capital = capitalProvinceOf(foe);
@@ -445,6 +448,7 @@ export function navalCommander(side: string, foe: string) {
     if (to !== undefined && to !== cv.location) useUnitStore.getState().sail(cv.id, to);
   }
 
+  yield;
   /* -- landings, against an enemy it cannot reach by land -- */
   // By the map's borders, not the front: a beachhead is not a land route. Where the two do share a border, a landing behind a front that has not moved for weeks.
   if (landBorder(side, foe) && stuckFor(side, foe) < AI_SEA.stuckDays && !landsNow(side, foe)) return;

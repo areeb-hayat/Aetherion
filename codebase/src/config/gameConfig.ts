@@ -51,6 +51,8 @@ export const SIM = {
   weekMs: 900,
   /** The world's work is cut into pieces of this length (ms), one a frame, so the map goes on moving; and the longer pieces once the player has asked to skip. */
   sliceMs: 7,
+  /** ...and how long a piece may grow in a week that is late, while the pictures still come on time (a picture lasts 16.7 ms). */
+  lateSliceMs: 10,
   skipSliceMs: 24,
   /** Behind another window Windows hands out about one frame a second: then nobody is looking, and the pieces are this long, or the week would crawl. */
   unseenSliceMs: 250,

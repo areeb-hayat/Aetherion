@@ -183,6 +183,9 @@ export function blockadesNow(units: readonly Unit[], gameHours: number, harmless
   const sky = skyReader(units);
   const { cell: open, linked } = openOcean();
   const out: Blockade[] = [];
+  // a ship or a gun is the same whoever it stands against: weighed once a day, not once for every country
+  const forces = new Map<string, ReturnType<typeof asForce>>(), forceOf = (u: Unit) => { let f = forces.get(u.id); if (!f) forces.set(u.id, (f = asForce(units, u, gameHours))); return f; };
+  const reaches = new Map<string, number>(), gunReach = (g: Unit) => { let r = reaches.get(g.id); if (r === undefined) reaches.set(g.id, (r = reachKm(units, g))); return r; };
   for (const target of [...targets].sort()) {
     const ports = portsOf(target);
     if (!ports.length) continue;
@@ -194,9 +197,9 @@ export function blockadesNow(units: readonly Unit[], gameHours: number, harmless
     for (const cell of new Set(ships.filter(against).map((u) => u.location))) {
       const here = at.get(cell)!;
       const ours = here.filter((u) => onStation(u) && against(u));
-      const force = stationForce(ours.map((u) => asForce(units, u, gameHours)));
-      let resist = stationForce(here.filter((u) => theirs(u.nation)).map((u) => asForce(units, u, gameHours)));
-      for (const g of guns) if (theirs(g.nation) && distanceKm(g.location, cell) <= reachKm(units, g)) resist += BLOCKADE.shoreGuns * g.strength;
+      const force = stationForce(ours.map(forceOf));
+      let resist = stationForce(here.filter((u) => theirs(u.nation)).map(forceOf));
+      for (const g of guns) if (theirs(g.nation) && distanceKm(g.location, cell) <= gunReach(g)) resist += BLOCKADE.shoreGuns * g.strength;
       // whoever holds the sky over it sees and strikes the ships below
       const up = sky(cell, theirs), down = sky(cell, (n) => ours.some((u) => u.nation === n));
       if (up > down) resist += force * BLOCKADE.enemySky * (1 - down / up);

@@ -27,6 +27,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useProjects } from '@/store/projects';
 import { useSimStore } from '@/store/simStore';
+import { useTurns } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
@@ -36,6 +37,7 @@ import { Icon } from '@/ui/icons';
 import { Painted } from '@/ui/icons/Painted';
 import { Flag } from '@/ui/Flag';
 
+const PASSING = 400; // ...and while the week goes by, when every day moves something
 const EVERY = 170; // ms between two layouts while the map moves; the places themselves ride every picture
 const colourOf = (id: string) => useWorldStore.getState().nations.get(id)?.color ?? WAR.nobody;
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
@@ -66,7 +68,7 @@ export function WarMap({ signs }: { signs: boolean }) {
       if (drawn.length || spans.length) { const v = mapControl.view(); void v; for (const k of useWorldStore.getState().provinces.values()) { if (pts.length > 40) break; if (!k.isSea && mapControl.project(k.centroid[0], k.centroid[1], p) && p.x > 0 && p.x < w && p.y > 0 && p.y < h) pts.push(k.centroid as Place); } }
       setWays((o) => (drawn.length || spans.length || o.list.length || o.spans.length ? { list: drawn, spans, anchors: anchorsOf(pts) } : o));
     };
-    const ask = () => { if (later) return; const wait = EVERY - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
+    const ask = () => { if (later) return; const wait = (useTurns.getState().running ? PASSING : EVERY) - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
     const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();

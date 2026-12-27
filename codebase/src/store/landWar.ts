@@ -644,6 +644,57 @@ export function* landWarSteps(gameHours: number): Bits {
     return field;
   };
   for (const n of [...sides].sort()) if (retrace.has(n) || !fieldCache.has(n)) { yield; trace(n); }
+  const cuts = knockedOut('RAIL');
+  /** The lines of one side: from home, and past the railways that are cut. */
+  const linesOf = (n: string) => {
+    const passable = roadsOf(n);
+    // The domestic hub is the capital; with it lost, whatever home ground is
+    // still held. Reused until THIS side's lines can have changed: its allies,
+    // or who holds ground that it or an ally owns or occupies. A province
+    // changing hands between two other countries cannot touch them — with
+    // every war on the map (slice 8b), retracing every side whenever anything
+    // anywhere moved was most of a game-day.
+    const key = supplyKey(n, d.treaties, useUnitStore.getState().control);
+    const had = fieldCache.get(n);
+    let field = had?.key === key ? had.field : undefined;
+    // Out of date and not this day's turn: keep the old line (but never go without one).
+    if (!field) field = had?.field ?? trace(n);
+
+    // GDD 18.3: a severed rail line cuts the supply that must pass it by 70%.
+    // Traced again around every severed province; a unit only reachable
+    // through one gets 30% of its line.
+    let clear: SupplyLines | null = null;
+    // (only a line on ground its own side may use: a railway cut in a war of others changes nothing for it)
+    const railsOut = cuts.filter(passable).join();
+    if (railsOut) {
+      const owners = useWorldStore.getState().provinces, kept = clearCache.get(n), k = `${fieldCache.get(n)!.key}#${railsOut}`; // (as old as the line it is compared with)
+      clear = kept?.key === k ? kept.field : supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
+      if (kept?.key !== k) clearCache.set(n, { key: k, field: clear });
+    }
+    // On ground its side does not hold a force is fed from the supplied ground beside it; with none beside it, it is encircled.
+    const world = useWorldStore.getState().provinces;
+    const isHome = (pid: number) => world.get(pid)?.nationId === n && controllerOf(pid) === n;
+    const legs = new Map<number, number | undefined>(), legsClear = new Map<number, number | undefined>();
+    const lineTo = (f: SupplyLines, pid: number): number | undefined => {
+      if (f.has(pid) || passable(pid)) return f.get(pid);
+      const kept = f === field ? legs : legsClear;
+      if (!kept.has(pid)) kept.set(pid, reachFrom(f, pid, isHome));
+      return kept.get(pid);
+    };
+    return { field: field!, clear, lineTo };
+  };
+  /** Whose lines a force without its own may draw on: whose ground it is comes first, and when his line serves it in full nobody else needs to be asked. */
+  const hostsFirst = (n: string, pid: number): string[] => { const host = controllerOf(pid); return [...sides].filter((c) => coBelligerents(c, n)).sort((a, b) => Number(b === host) - Number(a === host)); };
+  // Asked ahead for every place where a side has brigades, side by side, so that the map can draw in between; below the answers are at hand.
+  const lines = new Map<string, ReturnType<typeof linesOf>>();
+  for (const n of [...sides].sort()) {
+    yield;
+    const l = linesOf(n); lines.set(n, l);
+    for (const pid of new Set(useUnitStore.getState().units.flatMap((u) => (u.nation === n && domainOfType(u.type) === 'land' && isActive(u) ? [u.location] : [])))) {
+      if (supplyLevel(l.lineTo(l.field, pid)) > 0) { if (l.clear) l.lineTo(l.clear, pid); }
+      else for (const c of hostsFirst(n, pid)) { yield; if (supplyLevel(fieldCache.get(c)?.field.get(pid)) >= 1) break; }
+    }
+  }
   yield; // (what follows holds the day's brigades in hand until they are put back)
   const units0 = useUnitStore.getState().units;
   // Each side's brigades, gathered once rather than searched for per side.
@@ -674,41 +725,10 @@ export function* landWarSteps(gameHours: number): Bits {
   const dis = useUnitStore.getState().disrupted;
   const anyDisrupted = Object.keys(dis).length > 0;
   const disruptedNear = (pid: number) => (dis[pid] ?? 0) > gameHours || [...neighbours(pid)].some((nb) => (dis[nb] ?? 0) > gameHours);
-  const newlyCut: Unit[] = [], railsOut = knockedOut('RAIL').join();
+  const newlyCut: Unit[] = [];
   const stranded: Unit[] = [];
   for (const n of [...sides].sort()) {
-    const passable = roadsOf(n);
-    // The domestic hub is the capital; with it lost, whatever home ground is
-    // still held. Reused until THIS side's lines can have changed: its allies,
-    // or who holds ground that it or an ally owns or occupies. A province
-    // changing hands between two other countries cannot touch them — with
-    // every war on the map (slice 8b), retracing every side whenever anything
-    // anywhere moved was most of a game-day.
-    const key = supplyKey(n, d.treaties, useUnitStore.getState().control);
-    const had = fieldCache.get(n);
-    let field = had?.key === key ? had.field : undefined;
-    // Out of date and not this day's turn: keep the old line (but never go without one).
-    if (!field) field = had?.field ?? trace(n);
-
-    // GDD 18.3: a severed rail line cuts the supply that must pass it by 70%.
-    // Traced again around every severed province; a unit only reachable
-    // through one gets 30% of its line.
-    let clear: SupplyLines | null = null;
-    if (railsOut) {
-      const owners = useWorldStore.getState().provinces, kept = clearCache.get(n), k = `${fieldCache.get(n)!.key}#${railsOut}`; // (as old as the line it is compared with)
-      clear = kept?.key === k ? kept.field : supplyField(hubs(n, (pid) => !isKnockedOut(pid, 'RAIL')), (pid) => passable(pid) && !isKnockedOut(pid, 'RAIL'), (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
-      if (kept?.key !== k) clearCache.set(n, { key: k, field: clear });
-    }
-    // On ground its side does not hold a force is fed from the supplied ground beside it; with none beside it, it is encircled.
-    const world = useWorldStore.getState().provinces;
-    const isHome = (pid: number) => world.get(pid)?.nationId === n && controllerOf(pid) === n;
-    const legs = new Map<number, number | undefined>();
-    const lineTo = (f: SupplyLines, pid: number): number | undefined => {
-      if (f.has(pid) || passable(pid)) return f.get(pid);
-      if (f !== field) return reachFrom(f, pid, isHome);
-      if (!legs.has(pid)) legs.set(pid, reachFrom(f, pid, isHome));
-      return legs.get(pid);
-    };
+    const { field, clear, lineTo } = lines.get(n)!;
     // Trucks in the same district, or an air bridge from transports in range, hold a thinner line up (P-041).
     const helpers = helpersOf.get(n) ?? [], trucks = supportAt(helpers, n, 'logistics');
     const lifts = helpers.filter((x) => x.type === 'TRANSPORT' && x.strength > 0 && isActive(x));
@@ -738,7 +758,7 @@ export function* landWarSteps(gameHours: number): Bits {
   // host's lines — the best line of any co-belligerent that reaches it.
   for (const u of stranded) {
     let level = 0;
-    for (const c of sides) if (coBelligerents(c, u.nation)) level = Math.max(level, supplyLevel(fieldCache.get(c)?.field.get(u.location)));
+    for (const c of hostsFirst(u.nation, u.location)) { level = Math.max(level, supplyLevel(fieldCache.get(c)?.field.get(u.location))); if (level >= 1) break; }
     const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
     // a brigade that jumped lives on what it carried for a while
     if (cutDays <= 0 && level === 0) level = SUPPLY.partialFloor;

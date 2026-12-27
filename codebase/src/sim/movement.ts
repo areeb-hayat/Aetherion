@@ -16,6 +16,7 @@ import {
 } from '@/config/units';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { roundAt } from '@/map/data/sphere';
+import { perDay } from '@/sim/bits';
 import { hopCost, seasonOf } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
 import { groundOf } from '@/sim/terrain';
@@ -122,14 +123,20 @@ export const seasonLeg = (to: number, gameHours: number): number => {
 export function legHours(type: UnitType, from: number, to: number, built?: BuiltRoads, model?: string): number {
   const speed = specOf({ type, model })?.speed ?? 0;
   if (speed <= 0) return Infinity;
-  const lift = Math.max(riverLift(from, to), canalLift(from, to));
-  if (lift > (MARCH_KM_PER_DAY[type] ?? 0)) return (distanceKm(from, to) / (lift * linkSpeed(from, to))) * 24;
+  const leg = built ? legOf(from, to, built) : legToday(from, to);
+  if (leg.lift > (MARCH_KM_PER_DAY[type] ?? 0)) return leg.barge;
+  return leg.work / speed;
+}
+/** What a leg is, whoever makes it: how fast a barge carries it, and the hours it takes at one zone a turn. */
+function legOf(from: number, to: number, built?: BuiltRoads): { lift: number; barge: number; work: number } {
+  const lift = Math.max(riverLift(from, to), canalLift(from, to)), barge = lift > 0 ? (distanceKm(from, to) / (lift * linkSpeed(from, to))) * 24 : Infinity;
   const zones = distanceKm(from, to) / ((zoneWidth(from) + zoneWidth(to)) / 2);
   const t = groundOf(to).terrain;
   const here = roadTier(from, built), there = roadTier(to, built), roads = (here + there) / 2;
-  const perTurn = (speed / (t ? hopCost({ terrain: t }) : 1)) * crossingSpeed(from, to, here, there) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
-  return Number.isFinite(zones) ? (zones / perTurn) * TURN_HOURS : Infinity;
+  const perTurn = (1 / (t ? hopCost({ terrain: t }) : 1)) * crossingSpeed(from, to, here, there) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
+  return { lift, barge, work: Number.isFinite(zones) ? (zones / perTurn) * TURN_HOURS : Infinity };
 }
+const legToday = perDay((from, to) => legOf(from, to));
 
 /* -- A* --------------------------------------------------------------------------- */
 

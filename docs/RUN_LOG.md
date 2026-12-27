@@ -749,3 +749,9 @@ The owner asked for four things before friends get it: no freeze on the first cl
   - A country whose own war was over, and who still helped in another war against the same enemy, kept the land it held. It now goes to whoever's war goes on. Check: `real: allies 8`.
   - **A small war stays small.** Countries tip into war at the same point, so 45 could join against Iran in two days. Without a treaty only the four nearest join each side; the rest answer with words, trade and sanctions.
   - Troops of a friend no longer read red on the table.
+- **A world war was too slow: 2.0 to 2.3 seconds a turn, measured in the window.** Now 1.0 to 1.6 (test build; the first week of four new wars 2.2). What it was:
+  - Helpers looked for air bases and routes that do not exist again every week; now they look again after three.
+  - Ships searched the whole ocean for ports on closed seas; brigades in a pocket had their supply traced to the end of the world; brigades of one kind each searched the same road.
+  - The figures bar and the warnings counted everything again every day of the week. They now stand still while the week goes by and change when it is over.
+  - A week that is late does up to 10 ms of work for each picture instead of 7, as long as the pictures come on time.
+  - The check `performance: a turn takes a second in peace and two in a world war` now counts the pictures as they come (16.7 ms at least, 6.7 ms of it drawing) instead of using a fixed sum; the limits are the same. New: `scripts/play/war.mjs` measures the same in the window.

@@ -72,8 +72,8 @@ export function watchWarnings(): () => void {
     useDeals.subscribe((s, prev) => { if (s.offers !== prev.offers) settle(); }),
     usePlants.subscribe((s, prev) => { if (s.made !== prev.made) settle(); }),
     useSimStore.subscribe((s, prev) => {
-      if (Math.floor(s.gameHours / 24) === Math.floor(prev.gameHours / 24)) return;
-      const turn = Math.floor(s.gameHours / 168);
+      // once a turn, when the week is over: nobody can act in the middle of it
+      const turn = Math.floor(s.gameHours / 168); if (turn === Math.floor(prev.gameHours / 168)) return;
       if (s.gameHours < prev.gameHours) told.clear(); // another campaign
       for (const w of warnings()) {
         if (w.level === 'rumour' || turn - (told.get(w.id) ?? -AGAIN) < AGAIN) continue;

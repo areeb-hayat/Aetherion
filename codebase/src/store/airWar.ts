@@ -408,7 +408,7 @@ export function* airWarSteps(gameHours: number): Bits {
     for (const [mine, theirs] of [[w.attackers, w.defenders], [w.defenders, w.attackers]] as const) {
       const foes = new Set(theirs);
       const prey = useUnitStore.getState().units.filter((u) => foes.has(u.nation) && domainOfType(u.type) === 'land'); // nobody moves on the ground while they plan
-      for (const s of mine) if (s !== me) { enemyStrikes(s, foes, prey); yield; }
+      for (const s of mine) if (s !== me) { yield* enemyStrikes(s, foes, prey); yield; }
     }
   }
 
@@ -803,7 +803,7 @@ function hitThere(id: string, pid: number, aim?: 'UNITS' | 'AIRBASE' | 'AIR_DEFE
   return z ? strikeZone(guard ? [id, guard] : [id], z.id) : { ok: false, reason: 'Nothing there' };
 }
 /** `enemy`'s idle strike aircraft clear the way, then hit the brigades its army is up against, the biggest gathering in reach first (any AI side, against its foe). */
-function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly Unit[]) {
+function* enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly Unit[]): Bits {
   const store = useUnitStore.getState(), own = store.units.filter((u) => u.nation === enemy);
   const provinces = useWorldStore.getState().provinces;
   // Our brigades it can see on its ground, or massed on the frontier next to
@@ -814,10 +814,11 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly U
   // across the water (slice 8d), not only its own frontier.
   const oursAt = new Set<number>();
   for (const u of own) if (domainOfType(u.type) === 'land' && isActive(u)) oursAt.add(u.location);
+  const near = new Map<number, boolean>(), beside = (pid: number): boolean => { let v = near.get(pid); if (v === undefined) near.set(pid, (v = neighbours(pid).some((nb) => controllerOf(nb) === enemy || oursAt.has(nb)))); return v; };
   for (const u of prey) {
     if (view && !view.has(u.id)) continue;
     const onIts = provinces.get(u.location)?.nationId === enemy;
-    const atIts = !onIts && [...neighbours(u.location)].some((nb) => controllerOf(nb) === enemy || oursAt.has(nb));
+    const atIts = !onIts && beside(u.location);
     if (onIts || atIts || oursAt.has(u.location)) count.set(u.location, (count.get(u.location) ?? 0) + 1);
   }
   // where its army is going first, then where most of ours stand
@@ -841,6 +842,7 @@ function enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly U
     if (u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
     if (dayOf(u.id) !== today || (!missile && (!AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER')) || strikerWhyNot(u)) continue;
+    yield;
     if (missile) { aimAt(u, targets, (id) => store.load(u.id, id), (t) => hitThere(u.id, t, 'UNITS')); continue; }
     const far = reachKm(store.units, u);
     // the sky first: what shields the target, then the field its fighters rise from; the army's own fight after that

@@ -6,7 +6,8 @@ export const ALLIES = {
   /** Places at an ally's base: the trust (0 to 100) he wants, less when he is sworn to us; and how many of his own places he keeps. */
   leave: { trust: 45, sworn: 25, keeps: 2, rest: 4, /** Turns the guests get to fly or sail home when it ends. */ home: 2 },
   /** Squadrons an ally the computer plays brings to a base nearer the front; the share of them it keeps at home; and the farthest front it bothers to come for. */
-  comes: { squadrons: 6, share: 0.35, frontKm: 900 },
+  /** `again`: weeks before a helper whose aircraft found no way there looks again. */
+  comes: { squadrons: 6, share: 0.35, frontKm: 900, again: 3 },
   /** One request at a time: how long he works at it, by when he must have begun, and what he needs to say yes. */
   wish: { trust: 35, turns: 8, begins: 4, rest: 2, holders: 3, /** How much more the place we named weighs in his plans, and how much smaller an edge he is content with. */ weighs: 6, edge: 0.7, brokenTrust: 2 },
   /** Ground next to where a friend is fighting, or marching to, is worth this much more to an ally's plans. */

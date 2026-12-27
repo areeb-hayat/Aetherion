@@ -12,6 +12,7 @@
  */
 import { SUPPLY } from '@/config/combat';
 import { SUPPLY as REACH } from '@/config/combatDictionary';
+import { perDay } from '@/sim/bits';
 import { neighbours } from '@/sim/graph';
 import { zonesBetween, roadTier } from '@/sim/movement';
 import { costOf, crossingSupplyCost } from '@/sim/terrain';
@@ -22,8 +23,9 @@ import { linkSupplyCost } from '@/sim/roads';
  *  to cross, so every home province joined to the capital is at 0 and a
  *  pocket cut off from it is not reached at all. `passable`: held by the side
  *  or an ally. `head`: zones a source reaches further than a depot does (a logistics hub, S7b). */
-const legCost = (cur: number, nb: number, half: boolean): number =>
-  zonesBetween(cur, nb) * (half ? 0.5 : 1) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb);
+const legFull = perDay((cur, nb) =>
+  zonesBetween(cur, nb) * costOf(nb, 'logistics') * crossingSupplyCost(cur, nb, roadTier(cur), roadTier(nb)) * linkSupplyCost(cur, nb));
+const legCost = (cur: number, nb: number, half: boolean): number => legFull(cur, nb) * (half ? 0.5 : 1);
 
 /** How far down the line a force stands that is on ground its side does not hold: the shortest leg in from supplied ground beside it. Undefined when none of
  *  that ground is its side's: it is encircled (spec 2: "no friendly zone on any approach"). An army that has just crossed a border is not cut off by having done so. */
@@ -40,6 +42,8 @@ export function reachFrom(field: SupplyLines, pid: number, isHome: (pid: number)
 
 /** The lines of one side, traced only as far as they are asked about: in a war of a hundred countries most of them never leave home, and tracing every line to the
  *  end of the connected world each day was half the game-day (S11). An answer is the same as with everything traced on the same ground: a province is settled when nothing nearer is left. */
+/** Places in a pocket that is still walked through from the inside. */
+const POCKET = 60;
 export interface SupplyLines { get(pid: number): number | undefined; has(pid: number): boolean }
 export function supplyField(sources: readonly number[], passable: (pid: number) => boolean, isHome: (pid: number) => boolean, head?: (pid: number) => number): SupplyLines {
   const dist = new Map<number, number>();
@@ -105,7 +109,24 @@ export function supplyField(sources: readonly number[], passable: (pid: number) 
       }
     }
   };
+  /** Looked at from the other end: a beachhead or a pocket is a few places wide, and to walk through it is quicker than to trace the lines to the end of the world. */
+  const shut = new Set<number>();
+  const pocketed = (pid: number): boolean => {
+    if (shut.has(pid)) return true;
+    const all = [pid], seen = new Set(all);
+    for (let i = 0; i < all.length; i++) for (const nb of neighbours(all[i])) {
+      if (seen.has(nb)) continue;
+      if (dist.has(nb)) return false;
+      if (!passable(nb)) continue;
+      seen.add(nb); all.push(nb);
+      if (all.length > POCKET) return false;
+    }
+    for (const p of all) shut.add(p);
+    return true;
+  };
   const get = (pid: number) => {
+    // ground nobody of ours may cross has no line, and no search to the end of the world is needed to say so
+    if (!dist.has(pid) && (!passable(pid) || (hk.length && pocketed(pid)))) return undefined;
     let d = dist.get(pid);
     while (hk.length && (d === undefined || hk[0] < d)) { step(); d = dist.get(pid); }
     return d;

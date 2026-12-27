@@ -107,7 +107,8 @@ export function zoneReach(u: Unit): ZoneReach {
   return { km, has: (z) => !isLake(z) && (beside.has(z.id) || apart(at, z.c) <= km) };
 }
 
-const foesOn = (z: Zone, side: string): Unit[] => useUnitStore.getState().units.filter((u) => u.location === z.p && u.strength > 0 && isActive(u) && mapEnemies(u.nation, side) && standsOn(u, z));
+const foesIn = (pid: number, side: string): Unit[] => useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && isActive(u) && mapEnemies(u.nation, side));
+const foesOn = (z: Zone, side: string, there = foesIn(z.p, side)): Unit[] => there.filter((u) => standsOn(u, z));
 /** Whether a unit is on this zone: brigades on theirs, aircraft at their air base, ships in the port. */
 export function standsOn(u: Unit, z: Zone): boolean {
   const d = domainOfType(u.type);
@@ -448,9 +449,10 @@ export function bestZone(u: Unit, pid: number, aim?: 'AIR_DEFENCE' | 'AIRBASE' |
   if (held && aim !== 'UNITS') for (const d of developmentsAt(pid)) if (d.zone !== null && d.state === 'intact') works.set(d.zone, Math.max(works.get(d.zone) ?? 0, isShieldCode(d.code ?? '') ? (aim === 'AIR_DEFENCE' ? 5 : 0.6) : lineOf(d.code ?? '') ? 0.2 : 0.5));
   if (aim !== 'UNITS') for (const b of baseZones(pid)) if (mapEnemies(b.nation, u.nation)) works.set(b.zone, (works.get(b.zone) ?? 0) + (b.kind === 'AIR_BASE' ? (aim === 'AIRBASE' ? 5 : 0.9) : 0.6));
   let best: Zone | null = null, top = 0;
+  const there = foesIn(pid, u.nation);
   for (const z of zonesFor(u, pid, r)) {
     let v = works.get(z.id) ?? 0;
-    foesOn(z, u.nation).forEach((t, i) => { if (known(t)) v += UNIT_TYPES[t.type].weight * t.strength * shareOf(row, coverOf(t, z, h), 0.5) * (i ? row.others : 1) * fitOf(u, t) * (aim === 'AIR_DEFENCE' && /^SAM/.test(t.type) ? 8 : 4); });
+    foesOn(z, u.nation, there).forEach((t, i) => { if (known(t)) v += UNIT_TYPES[t.type].weight * t.strength * shareOf(row, coverOf(t, z, h), 0.5) * (i ? row.others : 1) * fitOf(u, t) * (aim === 'AIR_DEFENCE' && /^SAM/.test(t.type) ? 8 : 4); });
     if (v > top || (v === top && best && z.id < best.id)) { top = v; best = z; }
   }
   return best;

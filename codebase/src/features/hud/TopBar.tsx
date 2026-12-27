@@ -13,6 +13,7 @@ import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
 import { useSessionStore } from '@/store/sessionStore';
 import { nextTurnMoney } from '@/store/nextTurn';
+import { useTurns } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNow } from './useNow';
@@ -62,16 +63,18 @@ function Stock({ s, on, hint, lit, made }: { s: BarStock; on: boolean; hint?: st
 export function TopBar() {
   useNow();
   const first = useFirstSteps((s) => s.at), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
+  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][] } | null>(null);
   if (!me || !nation) return null;
-  const us = playerActor() ?? me;
+  // while the week goes by the figures stand still, and roll to their new places when it is over
+  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me) };
   return (
     <header data-hud data-hud-name="top bar" className="tape paper pointer-events-auto z-20">
       <div className="tape-row">
         <span className="tape-us"><button data-noorder data-plain title="Our country" onClick={() => openTopic('nation.summary')} className="!justify-start !px-4"><Flag iso2={nation.flag} className="h-5 shrink-0" /><b className="max-w-40 truncate text-th-title">{nation.name}</b></button></span>
-        {barValues().map((v) => <Value key={v.id} v={v} on={subject?.kind === 'value' && subject.id === v.id} />)}
+        {shown.current.values.map((v) => <Value key={v.id} v={v} on={subject?.kind === 'value' && subject.id === v.id} />)}
       </div>
       <div data-hud-name="stock bar" className="tape-row">
-        {barStocks(us).flatMap((g, i) => g.map((s, k) => <Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />))}
+        {shown.current.stocks.flatMap((g, i) => g.map((s, k) => <Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />))}
       </div>
     </header>
   );

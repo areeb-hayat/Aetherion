@@ -67,9 +67,11 @@ export function seenSet(
   const seen = new Set<string>(), known = new Map<number, boolean>();
   /** On ground we hold, or right beside it. */
   const besides = (pid: number) => { let v = known.get(pid); if (v === undefined) { v = holdsHere(pid); if (!v) for (const n of neighbours(pid)) if (holdsHere(n)) { v = true; break; } known.set(pid, v); } return v; };
+  /** Under a satellite's track or in reach of a radar: the same for all who stand there. */
+  const afar = new Map<number, boolean>(), fromAfar = (pid: number) => { let v = afar.get(pid); if (v === undefined) afar.set(pid, (v = isrOrbits.some((o) => distanceKm(o, pid) <= DETECTION.isrRadiusKm) || radars.some((r) => distanceKm(r.at, pid) <= r.km))); return v; };
   for (const e of enemies) {
     if (near.has(e.location) || besides(e.location) || idFraction(e.id) < geoint || (spies > 0 && idFraction(`${e.id}|spy`) < spies)
-      || isrOrbits.some((o) => distanceKm(o, e.location) <= DETECTION.isrRadiusKm) || radars.some((r) => distanceKm(r.at, e.location) <= r.km)) seen.add(e.id);
+      || fromAfar(e.location)) seen.add(e.id);
   }
   return seen;
 }

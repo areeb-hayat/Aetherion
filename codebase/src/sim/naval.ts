@@ -24,6 +24,8 @@ const ROUTE_MEMO = 12000;
 type SeaWay = { path: number[]; km: number } | null;
 const routeMemo = new Map<string, Map<number, SeaWay>>();
 let remembered = 0;
+/** Waters a fruitless search ran through to the end, by course: whoever is in one gets to nothing outside it, so nobody searches the whole ocean twice for a port on a closed sea. */
+const pockets = new Map<string, Set<number>[]>();
 const memoKey = (a: number, b: number) => a * 1_000_003 + b;
 /** The way by water between two stretches of it. Without a course: any merchant ship, nothing shut but the ice. */
 export function seaRoute(from: number, to: number, c: Course = { hull: 'mouth', big: false, law: FREE }): SeaWay {
@@ -33,8 +35,8 @@ export function seaRoute(from: number, to: number, c: Course = { hull: 'mouth', 
   if (!memo) routeMemo.set(key, (memo = new Map()));
   const k = memoKey(from, to), hit = memo.get(k);
   if (hit !== undefined) return hit;
-  const r = searchSea(from, to, c);
-  if (remembered >= ROUTE_MEMO) { routeMemo.clear(); routeMemo.set(key, (memo = new Map())); remembered = 0; }
+  const r = pockets.get(key)?.some((p) => p.has(from) && !p.has(to)) ? null : searchSea(from, to, c, key);
+  if (remembered >= ROUTE_MEMO) { routeMemo.clear(); pockets.clear(); routeMemo.set(key, (memo = new Map())); remembered = 0; }
   memo.set(k, r); remembered++;
   return r;
 }
@@ -54,7 +56,7 @@ export function riverMouths(): Map<number, number[]> {
   return links;
 }
 
-function searchSea(from: number, to: number, c: Course): SeaWay {
+function searchSea(from: number, to: number, c: Course, key: string): SeaWay {
   const mouths = riverMouths(), ends = new Set(c.law.gates.flatMap((g) => g.gate.ends));
   const g = new Map<number, number>([[from, 0]]);
   const prev = new Map<number, number>();
@@ -79,7 +81,7 @@ function searchSea(from: number, to: number, c: Course): SeaWay {
     for (const nb of seaNeighbours(cur)) if (mayEnter(cur, nb, c)) go(nb);
     if (isWaterZone(cur) || mouths.has(cur) || ends.has(cur)) for (const nb of waysOn(cur, c, mouths)) go(nb);
   }
-  if (!g.has(to)) return null;
+  if (!g.has(to)) { const l = pockets.get(key); if (l) l.push(closed); else pockets.set(key, [closed]); return null; }
   const path = [to];
   while (path[0] !== from) path.unshift(prev.get(path[0])!);
   return { path, km: g.get(to)! };

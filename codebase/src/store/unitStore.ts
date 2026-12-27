@@ -320,8 +320,8 @@ const homeBase = (list: readonly Installation[], pid: number, kind: Installation
 /** Units on their way to this base: their berths are taken. */
 const inbound = (units: readonly Unit[], inst: Installation, nation: string): number => {
   const dom = inst.kind === 'AIR_BASE' ? 'air' : inst.kind === 'NAVAL_YARD' ? 'naval' : 'land';
-  return units.filter((x) => (x.nation === nation || (!inst.lease && leaveOf(controllerOf(inst.province), x.nation, inst.kind) !== undefined)) && x.location !== inst.province && domainOfType(x.type) === dom && !!x.order
-    && ((x.order.kind === 'TRANSFER' || x.order.kind === 'LANDING') ? x.order.dest === inst.province : (x.order.kind === 'SAIL' || x.order.kind === 'MOVE') && x.order.path[x.order.path.length - 1] === inst.province)).length;
+  return units.filter((x) => !!x.order && x.location !== inst.province && ((x.order.kind === 'TRANSFER' || x.order.kind === 'LANDING') ? x.order.dest === inst.province : (x.order.kind === 'SAIL' || x.order.kind === 'MOVE') && x.order.path[x.order.path.length - 1] === inst.province)
+    && domainOfType(x.type) === dom && (x.nation === nation || (!inst.lease && leaveOf(controllerOf(inst.province), x.nation, inst.kind) !== undefined))).length;
 };
 /** Places left at a base for `nation`, those on the way counted in. */
 export const berthsFree = (inst: Installation, nation: string): number => { const s = useUnitStore.getState(); return s.capacity(inst) - s.occupancy(inst) - inbound(s.units, inst, nation); };
@@ -582,6 +582,13 @@ export function seaOpen(units: readonly Unit[], cell: number, nation: string): b
  *  is possible is a pure function of who holds what and who may cross whose
  *  ground, so the memo is exact — it only skips searches that would fail. */
 const routed = { day: -1, n: 0 };
+/** Ways the others found today: brigades of one kind at one place ask for the same way to the same place, and the ground has not changed hands since. */
+const ways = { day: -1, found: new Map<string, Route | null>() };
+function sameWay(key: string, day: number, search: () => Route | null): Route | null {
+  if (ways.day !== day) { ways.day = day; ways.found.clear(); }
+  const hit = ways.found.get(key); if (hit !== undefined) return hit;
+  const r = search(); ways.found.set(key, r); return r;
+}
 const noRoute = new Map<string, Set<number>[]>();
 /** Destinations a search gave up on (hit its node cap without proving there is
  *  no way): asked again for the same nation and destination within the same
@@ -606,6 +613,7 @@ export function routeImpossible(nation: string, from: number, dest: number): boo
   if (epoch.some((x, i) => x !== noRouteEpoch[i])) {
     noRoute.clear();
     cappedOut.clear();
+    ways.found.clear();
     noRouteEpoch = epoch;
   }
   if (cappedOut.has(`${nation}>${dest}`)) return true;
@@ -626,6 +634,7 @@ export const resetRouteMemo = () => {
   routed.day = -1;
   noRoute.clear();
   cappedOut.clear();
+  ways.found.clear();
   noRouteEpoch = [];
 };
 
@@ -807,7 +816,7 @@ export const useUnitStore = create<UnitState>()(
       occupancy: (inst) => {
         const holder = inst.lease ? inst.nation : controllerOf(inst.province);
         // an ally's guests take places like anybody else
-        const here = get().units.filter((x) => (x.nation === holder || (!inst.lease && leaveOf(holder, x.nation, inst.kind) !== undefined)) && x.location === inst.province && !x.carrier);
+        const here = get().units.filter((x) => x.location === inst.province && !x.carrier && (x.nation === holder || (!inst.lease && leaveOf(holder, x.nation, inst.kind) !== undefined)));
         if (inst.lease && inst.kind === 'ACADEMY') return here.filter((x) => domainOfType(x.type) === 'land').length;
         if (inst.kind === 'AIR_BASE') return here.filter((x) => domainOfType(x.type) === 'air').length;
         if (inst.kind === 'NAVAL_YARD') return here.filter((x) => domainOfType(x.type) === 'naval').length;
@@ -921,14 +930,16 @@ export const useUnitStore = create<UnitState>()(
           routed.n = 0;
         }
         if (u.nation !== playerActor() && routed.n > ROUTING.dailyNodes) return false;
+        if (firedNow(u)) return false;
         const ran = new Set<number>();
-        const work = { n: 0 };
-        const route = findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, u.nation === playerActor(), u.model, u.nation === playerActor() ? dearFor(u) : undefined);
+        const work = { n: 0 }, ours = u.nation === playerActor();
+        const search = () => findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, ours, u.model, ours ? dearFor(u) : undefined);
+        const route = ours ? search() : sameWay(`${u.nation}|${u.type}|${u.model ?? ''}|${from}|${dest}`, today, search);
         routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
         else if (!route) cappedOut.add(`${u.nation}>${dest}`);
         if (!route || route.path.length < 2) return false;
-        if (firedNow(u) || marchLack(u, route.path)) return false;
+        if (marchLack(u, route.path)) return false;
         if (!payOrder(u, dest).ok) return false;
         const at = now();
         const legEnd = at + legHours(u.type, route.path[0], route.path[1], builtRoads(u.nation), u.model) * seasonLeg(route.path[1], at) / marchPace(u);

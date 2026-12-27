@@ -21,13 +21,16 @@ export interface Week { /** One frame's worth. True when the week is over. */ fr
 
 export function makeWeek(host: WeekHost, to: number, startedAt: number): Week {
   const from = host.hour();
-  let start = startedAt, last = startedAt, fast = false, left = 0;
+  let start = startedAt, last = startedAt, fast = false, left = 0, piece: number = SIM.sliceMs;
   return {
     skip: () => { fast = true; },
     frame(now, clock = () => performance.now(), unseen = false) {
       if (host.held()) { start += now - last; last = now; return false; }
+      // a heavy week does a little more for each picture, as long as none comes late for it
+      const late = now - start > SIM.weekMs;
+      piece = !late || now - last > 18 ? SIM.sliceMs : Math.min(SIM.lateSliceMs, piece + 0.5);
       last = now;
-      const budget = unseen ? SIM.unseenSliceMs : fast ? SIM.skipSliceMs : SIM.sliceMs, t0 = clock();
+      const budget = unseen ? SIM.unseenSliceMs : fast ? SIM.skipSliceMs : piece, t0 = clock();
       for (;;) {
         const room = budget - (clock() - t0);
         if (room <= 0) return false;

@@ -26,7 +26,7 @@ import { sweep } from '@/store/release';
 import { standingWeek } from '@/store/standing';
 import { goalsDay } from '@/store/goals';
 import { aimsWeek } from '@/store/aims';
-import { alliesWeek } from '@/store/allies';
+import { alliesSteps } from '@/store/allies';
 import { plansDay } from '@/store/aiPlans';
 import { greatMovesDay } from '@/store/greatMoves';
 import { happeningsWeek } from '@/store/placeEvents';
@@ -335,6 +335,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
   lastHours = gameHours;
 
   const push = (j: Job) => void queue.push(j);
+  push(() => { running.day++; });
   // Continuous processes (police decay, insurgency growth, wars advancing to
   // their conclusions, operations resolving, construction delivering + effect
   // ramps filling, sovereign finance accruing: bonds, loans, IMF tranches).
@@ -419,7 +420,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });
-    push(onWeekDay(dayNow, dayBefore, 3, () => alliesWeek(gameHours)));
+    push(onWeekDay(dayNow, dayBefore, 3, bites(() => alliesSteps(gameHours))));
     push(() => aimsWeek(gameHours)); // what this start set out to do (store/aims)
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(() => pollVotes(gameHours));

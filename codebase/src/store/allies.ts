@@ -10,6 +10,7 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { makeProposal, onProposal } from '@/sim/dialogueEngine';
+import { whole, type Bits } from '@/sim/bits';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { neighbours, landmass } from '@/sim/graph';
 import { nationLedger } from '@/sim/nationLedger';
@@ -55,7 +56,7 @@ export function leaveOdds(host: string, guest: string, kind: LeaveKind): Answer 
   const l = leaveOf(host, guest, kind); if (l && l.until === undefined) return { ok: false, says: `They have opened their ${K.bases} to us` };
   const theirs = usableBases(host, kind).filter((i) => !i.lease && controllerOf(i.province) === host);
   if (!theirs.length) return { ok: false, says: `${nm(host)} has no ${K.base}` };
-  const free = theirs.filter((i) => berthsFree(i, host) > 0), room = free.reduce((n, i) => n + berthsFree(i, host), 0) - A.leave.keeps; if (room <= 0) return { ok: false, says: `Every place at its ${K.bases} is taken` };
+  const places = theirs.map((i) => berthsFree(i, host)), free = theirs.filter((_, k) => places[k] > 0), room = places.reduce((n, p) => n + Math.max(0, p), 0) - A.leave.keeps; if (room <= 0) return { ok: false, says: `Every place at its ${K.bases} is taken` };
   if (free.every((i) => neighbours(i.province).some((q) => mapEnemies(controllerOf(q), host)))) return { ok: false, says: `The enemy stands at the gates of its ${K.bases}: it needs them itself` };
   if (trustOf(host, guest) < A.leave.trust - (sworn(host, guest) ? A.leave.sworn : 0)) return { ok: false, says: `${nm(host)} does not trust us enough for that` };
   return { ok: true, says: `Room for ${room} of our ${K.units}` };
@@ -101,6 +102,7 @@ function frontOf(n: string, foe: string): number | undefined {
 }
 /** An ally the computer plays brings squadrons to a base nearer the front: its own if it has one, else a friend's, with leave. */
 function bringAir(n: string, foe: string): void {
+  if (resting(`air:${n}>${foe}`)) return;
   const front = frontOf(n, foe); if (front === undefined) return;
   const planes = U().units.filter((u) => u.nation === n && (u.type === 'FIGHTER' || u.type === 'STRIKE') && !u.carrier && isActive(u)), near = planes.filter((u) => distanceKm(u.location, front) <= A.comes.frontKm || u.order?.kind === 'TRANSFER').length;
   let need = Math.min(A.comes.squadrons, Math.floor(planes.length * (1 - A.comes.share))) - near; if (need <= 0) return;
@@ -110,7 +112,7 @@ function bringAir(n: string, foe: string): void {
   const close = (x: string) => { let v = near1.get(x); if (!v) near1.set(x, (v = placesNear(x))); return v; };
   const placesNear = (x: string) => usableBases(x, 'AIR_BASE').filter((i) => controllerOf(i.province) === x && distanceKm(i.province, front) <= A.comes.frontKm && berthsFree(i, n) > 0);
   if (!close(n).length && !hosts.some((x) => leaveOf(x, n, 'AIR_BASE') && close(x).length)) {
-    const host = hosts.filter((x) => close(x).length && !resting(`leave:${x}>${n}:AIR_BASE`))[0]; if (!host) return;
+    const host = hosts.find((x) => !resting(`leave:${x}>${n}:AIR_BASE`) && close(x).length); if (!host) return;
     if (host === me()) {
       const odds = leaveOdds(host, n, 'AIR_BASE'); rest(`leave:${host}>${n}:AIR_BASE`, A.leave.rest * 3); if (!odds.ok && !/trust/.test(odds.says)) return;
       useDialogueStore.getState().open(makeProposal({ kind: 'BASING', from: n, to: host, at: now(), headline: `${nm(n)} asks for places at our air bases`, detail: `It would send up to ${need} squadrons to fight ${nm(foe)} beside us. They take places our own squadrons could use, and they leave when the war ends or when we ask them to.`, consequence: 'Say no and its aircraft stay at home.' }));
@@ -119,10 +121,13 @@ function bringAir(n: string, foe: string): void {
     if (!askLeave(host, 'AIR_BASE', n).ok) return;
   }
   const to = [...close(n), ...hosts.filter((x) => leaveOf(x, n, 'AIR_BASE') && leaveOf(x, n, 'AIR_BASE')!.until === undefined).flatMap(close)].sort((a, b) => distanceKm(a.province, front) - distanceKm(b.province, front) || a.province - b.province);
+  const stuck = new Set<string>(); let moved = false;
   for (const u of planes.filter((x) => !x.order && distanceKm(x.location, front) > A.comes.frontKm).sort((a, b) => distanceKm(a.location, front) - distanceKm(b.location, front) || (a.id < b.id ? -1 : 1)).slice(0, need + 4)) {
     if (need <= 0) return;
-    if (to.some((i) => berthsFree(i, n) > 0 && U().rebase(u.id, i.province, true).ok)) need--;
+    const like = `${u.type}@${u.location}`; if (stuck.has(like)) continue; // another like it, at the same base, found no way
+    if (to.some((i) => berthsFree(i, n) > 0 && U().rebase(u.id, i.province, true).ok)) { need--; moved = true; } else stuck.add(like);
   }
+  if (!moved) rest(`air:${n}>${foe}`, A.comes.again); // no way there now: it looks again in some weeks
 }
 
 /* ---- one request at a time ------------------------------------------------------------------------------------------------------------------- */
@@ -281,10 +286,12 @@ export function alliesIn(pk: string, us = me()): AllyRow[] {
 }
 
 /** Once a turn. */
-export function alliesWeek(h: number): void {
+/** Once a turn, country by country, so the map can draw in between. */
+export function* alliesSteps(h: number): Bits {
   const turn = Math.floor(h / TURN_H); if (turn === S().turn) return;
   useAllies.setState({ turn }); effortTurn(h); leavesTurn(h);
   for (const w of S().wishes) if (w.state === 'asked' || w.state === 'doing') work(w, h);
   const us = me();
-  for (const w of Object.values(D().wars)) for (const [list, foe] of [[w.attackerAllies, w.defender], [w.defenderAllies, w.attacker]] as const) for (const n of list) if (n !== us) bringAir(n, foe);
+  for (const w of Object.values(D().wars)) for (const [list, foe] of [[w.attackerAllies, w.defender], [w.defenderAllies, w.attacker]] as const) for (const n of list) if (n !== us) { bringAir(n, foe); yield; }
 }
+export const alliesWeek = (h: number): void => whole(alliesSteps(h));
