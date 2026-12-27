@@ -37,6 +37,7 @@ import { resetHome } from '@/store/home';
 import { resetProvinceLife } from '@/store/provinceLife';
 import { resetProjects } from '@/store/projects';
 import { resetFilm } from '@/store/film';
+import { resetWays } from '@/store/ways';
 import { resetVictories } from '@/store/victories';
 import { resetStories } from '@/store/stories';
 import { resetWorldEvents } from '@/store/worldEvents';
@@ -1590,7 +1591,7 @@ export const useUnitStore = create<UnitState>()(
         resetStockpiles();
         resetAiTreasury();
         resetWarLedger();
-        publishInfra({});
+        publishInfra({}); resetWays();
         publishRaisedOf([]);
         const me = playerActor();
         if (me) get().ensureOrbat(me);

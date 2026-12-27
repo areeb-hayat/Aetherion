@@ -774,3 +774,8 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - **Rwanda's first steps said "Click the lit place", and nothing was lit:** the rule that keeps figures off city names left no room for any of them in a small crowded country. The lit place and the best few now always show (`real: letters 4`).
 - **Check moved:** "marches" reads the marching rule in the code; the rule is the same, it is written in other words since the speed work.
 - **The whole suite on the final code (`6837ef80`): 8,039 of 8,039**, speed included: a late game day 57 ms at 95%, limit 61.
+
+### Checked again by the parent session (2026-12-27)
+- The whole suite run a second time: all green but `real: ways 8`, which failed only because its worker had played another war before it. **A real fault behind it:** a new game never cleared blown-up bridges and tunnels or shut canals, so they stood over from the last game. Now they are cleared (`resetWays`).
+- New check `start: 5`: a war is played, a new game is started, and every book of a campaign (76) must be as on a first day. Only that one was not.
+- A late game day in this run: 55 ms at 95%, limit 61.

@@ -191,6 +191,8 @@ export function blowUp(id: string, by: string): { ok: boolean; reason?: string }
   if (me && [controllerOf(c.a), controllerOf(c.b), by].includes(me)) tell('HIGH', `${name} is blown up`, by === me ? 'No army crosses there until it is built again.' : `${nm(by)} brought it down. No army crosses there until it is built again.`);
   return { ok: true };
 }
+/** A new campaign: every canal is open and every crossing stands. After the map's damage is cleared: a struck railway keeps a crossing shut. */
+export const resetWays = (): void => useWays.getState().reset();
 /** Once a day: a computer whose enemy holds the far end brings the crossing down; one that nobody fights over any more is built again. */
 export function crossingsDay(gameHours: number): void {
   const me = playerActor(), { down } = useWays.getState();

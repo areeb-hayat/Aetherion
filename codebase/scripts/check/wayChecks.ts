@@ -162,7 +162,8 @@ export function wayChecks({ run, ok, freshCampaign, war }: Kit) {
     ok(adjacent(138, 2829), 'and in peace it is built again within the year');
     war('RUS', 'UKR'); crossingsDay(useSimStore.getState().gameHours);
     ok(!!useWays.getState().down.kerch === (controllerOf(13178) !== controllerOf(10781)), 'a computer brings down a bridge its enemy holds the far end of');
-    useWays.getState().reset(); ok(adjacent(13178, 10781), 'a new campaign finds them standing');
+    useWays.setState({ down: { kerch: { by: 'UKR', until: 0 } }, shut: { suez: 'EGY' } }); crossingsDay(useSimStore.getState().gameHours); ok(!adjacent(13178, 10781), 'the bridge is down');
+    freshCampaign('GBR'); ok(adjacent(13178, 10781) && !Object.keys(useWays.getState().shut).length, 'a new campaign finds them standing, and every canal open');
   });
 
   run('real: ways 9: the Himalayas by road or pass, and no road through the Darién', () => {

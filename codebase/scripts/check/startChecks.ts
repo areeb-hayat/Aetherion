@@ -12,6 +12,10 @@ import { PROMISE, report } from '@/features/menu/SpeedTest';
 import { hasNoGovernment } from '@/sim/sovereignty';
 import { askBuild, confirmNow } from '@/store/askOrder';
 import { buildOptions, useBuildingStore } from '@/store/buildings';
+import { CAMPAIGN } from '@/store/campaignStores';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { startCampaign } from '@/features/menu/startCampaign';
+import { blowUp } from '@/store/ways';
 import { dealIdea, sendDeal } from '@/store/dealDesk';
 import { litNow, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
 import { hintsNow } from '@/store/hints';
@@ -62,6 +66,16 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
       look(1); play(28 / 360, (d) => { if (d % 7 === 0) look(1 + d / 7); });
       ok(['building', 'deal', 'rival', 'story'].every((k) => when[k] <= 5), `${me}: ${['building', 'deal', 'rival', 'story'].map((k) => `${k} ${when[k] ? `in turn ${when[k]}` : 'not yet'}`).join(', ')}${h() < 0 ? '!' : ''}`);
     }
+  });
+  run('start: 5. a new campaign finds nothing of the last one', () => {
+    // (what each store would save; `rev` only counts changes)
+    const saved = () => CAMPAIGN.map((s) => { const o = s.persist.getOptions(); return [o.name ?? '', JSON.stringify(o.partialize ? o.partialize(s.getState() as never) : s.getState()).replace(/"rev":\d+/g, '')] as const; });
+    const begin = () => { useSimStore.setState({ gameHours: 0 }); startCampaign('GBR'); useSimStore.setState({ gameHours: 0 }); return saved(); };
+    begin(); const first = begin();
+    useDiplomacyStore.getState().aiAct('GBR', 'FRA', 'declare_war', 'test'); useDiplomacyStore.getState().aiAct('RUS', 'UKR', 'declare_war', 'test'); blowUp('channel', 'GBR'); play(0.4);
+    const moved = saved().filter((x, i) => x[1] !== first[i][1]).length, again = begin(), left = again.filter((x, i) => x[1] !== first[i][1]).map((x) => x[0]);
+    ok(moved > 40 && left.length === 0, `${moved} of ${first.length} books were written in, ${left.length ? `and these were not cleared: ${left.join(', ')}` : 'and every one is clean again'}`);
+    freshCampaign('IND');
   });
   run('start: 4. the title, the choice and the speed test say what is true', () => {
     freshCampaign('IND'); const src = ['package.json', 'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml'].map((f) => readFileSync(f, 'utf8').match(/^\s*"?version"?\s*[:=]\s*"([^"]+)"/m)?.[1]);
