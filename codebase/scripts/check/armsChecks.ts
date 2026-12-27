@@ -6,7 +6,7 @@ import { distanceKm } from '@/sim/movement';
 import { missileKm, reachKm } from '@/sim/reach';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { knows, techTree, useResearchStore } from '@/store/research';
-import { addLine, keepOf, lineOf, mayMake, plantBurn, plantsOf, plantView, setDesign, setKeep, tickPlants, usePlants } from '@/store/plants';
+import { addLine, keepOf, lineOf, mayMake, orderMissiles, plantBurn, plantsOf, plantView, setDesign, setKeep, tickPlants, usePlants } from '@/store/plants';
 import { callOff, launch, launcherById, loadable, loads, loadSilo, missileFor, readySilos, reloadTurns, siloUnits } from '@/store/silos';
 import { addMissiles, openingRounds, roundsOf, spendStock, stockOf as roundsByClass, useWarfare } from '@/store/warfare';
 import { airWarDay } from '@/store/airWar';
@@ -210,6 +210,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   run('arms: 10. a plant turns money and goods into missiles, less when short, and rests when there are enough', () => {
     start('IND'); rich('IND'); noJets('IND'); rounds('IND', { CRUISE: 0 });
     const s = plant('IND'), m = MISSILES.CRUISE, v = () => plantView(s.id)!;
+    ok(v().perTurn === 0 && /nobody has asked/.test(v().says), 'a missile factory of ours makes nothing until we order'); orderMissiles(s.id, null);
     const money = useSimStore.getState().treasury;
     ok(v().design === 'CRUISE' && v().perTurn === 6, `India's plant makes ${v().perTurn} cruise missiles a turn`);
     ok(Math.abs(plantBurn().get('IND')![STOCK_AT.ALLOY] - m.needs.ALLOY! * 6) < 1e-9 && flowsNow().get('IND')!.extra[STOCK_AT.ALLOY] >= m.needs.ALLOY! * 6 - 1e-9, 'its goods are in what the country burns');
@@ -219,9 +220,9 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(roundsOf('IND').CRUISE === 9 && /electronics/.test(v().says) && !WORDS.test(v().says), `short of electronics it makes half: ${v().says}`);
     publishUnmet({}); useSimStore.setState({ treasury: m.cost * 2.5 }); tickPlants();
     ok(roundsOf('IND').CRUISE === 11 && /treasury/.test(v().says), 'with money for two it makes two, and says so');
-    useSimStore.setState({ treasury: 1e13 }); setKeep(s.id, 12); tickPlants();
+    useSimStore.setState({ treasury: 1e13 }); orderMissiles(s.id, 0); orderMissiles(s.id, 1); tickPlants();
     ok(roundsOf('IND').CRUISE === 12 && /rests/.test(v().says) && !plantBurn().has('IND'), 'it stops at the number we asked for, and then burns nothing');
-    useBuildingStore.setState((b) => ({ hurt: { ...b.hurt, [s.id]: { at: 0, until: null, cause: 'strike' } as never } })); setKeep(s.id, 500); tickPlants();
+    useBuildingStore.setState((b) => ({ hurt: { ...b.hurt, [s.id]: { at: 0, until: null, cause: 'strike' } as never } })); orderMissiles(s.id, 500); tickPlants();
     ok(roundsOf('IND').CRUISE === 12 && /hit/.test(v().says), 'a plant that was hit makes nothing');
     useBuildingStore.setState({ hurt: {} });
   });
@@ -231,7 +232,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const s = plant('IND'), t = PLANTS.MISSILE;
     ok(!setDesign(s.id, 'MRBM').ok && /research/i.test(setDesign(s.id, 'MRBM').reason!) && !setDesign(s.id, 'TANK').ok, `refused: ${setDesign(s.id, 'MRBM').reason}`);
     const m0 = useSimStore.getState().treasury;
-    ok(setDesign(s.id, 'SRBM').ok && m0 - useSimStore.getState().treasury === t.tool.cost, 'turned over to the short ballistic missile, and paid for');
+    ok(setDesign(s.id, 'SRBM').ok && m0 - useSimStore.getState().treasury === t.tool.cost, 'turned over to the short ballistic missile, and paid for'); orderMissiles(s.id, null);
     tickPlants();
     ok(roundsOf('IND').SRBM === 0 && /new design/.test(plantView(s.id)!.says), plantView(s.id)!.says);
     useSimStore.setState({ gameHours: t.tool.turns * 168 }); tickPlants();

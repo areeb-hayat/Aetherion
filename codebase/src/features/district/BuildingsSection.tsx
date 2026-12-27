@@ -12,7 +12,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
 import { BunkerWords, Raise } from './Raise';
-import { useBuildingStore, developmentsAt, repair, growthOf } from '@/store/buildings';
+import { useBuildingStore, developmentsAt, repair, growthOf, type DevelopmentView } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
 import { realDays } from '@/sim/stockChannel';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
@@ -32,6 +32,20 @@ export const art = (code: string, _pid: number) => {
   return name ? <DevGlyph name={name} size={72} /> : undefined;
 };
 
+/** What one building brings and what can be done with it: raised, set to other work, aimed. */
+export function Works({ d, pid, onSay, choose }: { d: DevelopmentView; pid: number; onSay: (s: string) => void; /** A factory opens on what else it could make. */ choose?: boolean }) {
+  const mine = controllerOf(pid) === (playerActor() ?? ''), runs = !!d.code && earnerOf(pid, d.zone ?? undefined) === (playerActor() ?? '');
+  return (
+    <>
+      {runs && <PlantCard id={d.id} choose={choose} />}
+      {d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
+      {mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={onSay} /></>}
+      {d.code === STATION && mine && d.state === 'intact' && <StationCard />}
+      {d.code === SILO.code && mine && <SiloCard site={d.id} />}
+    </>
+  );
+}
+
 /** What stands in the province: its state, its earnings, what can be raised or repaired. Building something new is done on the table (features/hud/BuildRow). */
 export function BuildingsSection({ pid }: { pid: number }) {
   useBuildingStore((s) => s.sites);
@@ -40,7 +54,6 @@ export function BuildingsSection({ pid }: { pid: number }) {
   useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState(''), [openDev, setOpenDev] = useState<string | null>(null);
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
-  const mine = controllerOf(pid) === (playerActor() ?? '');
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
   const port = riverPortView(pid);
@@ -60,11 +73,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
             )}
           </div>
           {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
-          {openDev === d.id && d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
-          {openDev === d.id && mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={setMsg} /></>}
-          {openDev === d.id && d.code && earnerOf(pid, d.zone ?? undefined) === (playerActor() ?? '') && <PlantCard id={d.id} />}
-          {openDev === d.id && d.code === STATION && mine && d.state === 'intact' && <StationCard />}
-          {openDev === d.id && d.code === SILO.code && mine && <SiloCard site={d.id} />}
+          {openDev === d.id && <Works d={d} pid={pid} onSay={setMsg} />}
         </div>
       ))}
       {port && (
@@ -116,6 +125,7 @@ function EarnBox({ code, pid, zone, says }: { code: string; pid: number; zone?: 
         {e.lines.length === 0 && <li className="text-th-muted">Nothing it earns by itself.</li>}
       </ul>
       {e.lines.length > 0 && <p className="mt-1 flex justify-between border-t border-th-hair pt-1"><span>To the treasury</span><b>{e.net >= 0 ? '+' : '-'}{money(Math.abs(e.net))} a turn</b></p>}
+      {Math.abs(e.worth) >= 1000 && <p className="flex justify-between"><span>The goods are worth</span><b>{e.worth >= 0 ? '+' : '-'}{money(Math.abs(e.worth))} a turn</b></p>}
       {e.lines.length > 0 && <p className="text-th-muted">It starts small when it opens and pays in full {turnWord(BUILD_RULES_OF.rampDays)} later.</p>}
     </div>
   );

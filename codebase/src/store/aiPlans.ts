@@ -3,6 +3,7 @@
  * and the diplomats ask here what it is after. A country judges the odds of a war through its leader's eyes and its spies' reports, so it can be wrong, always for a reason; what it cost teaches it.
  * One call a week for each country, a few countries a day. The chance in it is the campaign's own draw (store/worldEvents), so two campaigns go their own ways and a loaded one goes the same way.
  */
+import { seenNuclear } from '@/sim/nuclearChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { CLAIMS, MISTAKE, MISTAKES, PLAN, PLANS, type MistakeId, type PlanId } from '@/config/aiPlans';
@@ -75,7 +76,7 @@ export function reasonsFor(n: string, t: Temper): { id: PlanId; foe?: string; po
   if (foe) out.push({ id: 'arm', foe, points: 18 + 40 * t.bold + (isRival(n, foe) ? 14 : 0) + Math.min(18, Math.max(0, 14 * Math.log10(Math.max(1, strength(foe, n))))) + (S().plans[foe]?.id === 'arm' || S().plans[foe]?.id === 'regain' ? 12 : 0) });
   if (robber) out.push({ id: 'regain', foe: robber, points: 26 + 46 * t.bold - (strength(robber, n) > 6 ? 22 : 0) - (beaten ? 20 : 0) });
   if (![...borderNations(n)].some((x) => isSovereign(x) && strength(x, n) > 1.8) && rankOf(n) <= 60) out.push({ id: 'lead', points: 30 + 30 * holderOf(n, 'head').stats.ambition + (rankOf(n) <= 12 ? 12 : 0) });
-  if (foe && forcesOf(n).warheads === 0 && told.couldSeekBomb(n) && t.bold >= PLAN.bomb.bold && gdpOf(n) >= PLAN.bomb.gdp && forcesOf(foe).warheads > 0) out.push({ id: 'bomb', foe, points: 26 + 34 * t.bold });
+  if (foe && forcesOf(n).warheads === 0 && told.couldSeekBomb(n) && t.bold >= PLAN.bomb.bold && gdpOf(n) >= PLAN.bomb.gdp && forcesOf(foe).warheads > 0 && seenNuclear.share(n, foe) > 0) out.push({ id: 'bomb', foe, points: 26 + 34 * t.bold });
   return out;
 }
 function choose(n: string, h: number): Plan {

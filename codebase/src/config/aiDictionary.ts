@@ -105,4 +105,6 @@ export const AI_AIR = {
   shieldsFirst: 1, fieldsFirst: 1.1,
   /** Transports flown toward a surrounded city. */
   airlift: 2,
+  /** Strikes on ships at sea a country sends a day, at most. */
+  shipStrikes: 3,
 } as const;

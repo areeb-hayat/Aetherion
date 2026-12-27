@@ -621,3 +621,17 @@ Numbers by dictionary sessions D1-D6 with calibration rules; realistic grind let
 - **Other countries sign trade treaties half as readily**, so the web of treaties stops growing without end. To change: `trade_agreement` in `config/aiPlans.ts`.
 - **At most four countries without a treaty join each side of a war**, the nearest first. Before, 45 could join a small war in two days. To change: `volunteers` in `config/coalition.ts`.
 - **Of helpers who cannot walk to the war, the three strongest fleets sail.** To change: `helpers` in `config/naval.ts`.
+
+## The long playtest and the ways to a weapon (2026-12-27)
+**Chosen by the owner:** marches at once and battles at the end of the turn; strikes in the same turn, with a report the next; faster units cross more zones; a zone gives what it says and no more; everything can be knocked out by a strike and starve a country; a bomb need not be tested; uranium may be bought from close friends; arms are sold by the old rules, but shown; 72 turns from nothing to a first own squadron.
+
+**My picks, easy to change:**
+- **A secret bomb** frightens those who found it out 40% less than a tested one, costs half the anger, and no trade. The best spies need about a year. To change: `secret` in `config/nuclear.ts`.
+- **Uranium:** 15 t to begin, 3 t a turn for each station at work, 30 t to start a new station. To change: `fuel` there.
+- **The other countries still test at once** and still need uranium in their own ground. Otherwise dozens would hold secret bombs.
+- **A country that has had the bomb from the start cannot build more:** its number is as large as it needs.
+- **A harbour town may hold a shipyard**, and every depot has room for 500 t of uranium and of rare materials.
+- **A mine pushes aside the works a country starts with**; forts, airfields and what we built ourselves stay.
+- **A sea battle is over on the day the last ship of a side sinks**, and told that day.
+- **Up to three weapons can be followed.** To change: `MOST_FOLLOWED` in `store/pathFollow.ts`.
+- **A check was rewritten, not loosened:** "military spam starves" tested that a country which only buys arms runs out of food. Since our standing orders buy all we use (the owner's word: "always in a negative"), it runs out of money instead: $1B left against about $200B, its debts eat more than its revenue, its economy shrinks. That is what the check demands now.

@@ -14,9 +14,9 @@ export function zoneWhyNot(kind: string, z: Zone): string | null {
   const wonder = wonderOn(z.id);
   if (wonder) return `${wonder.name}: nobody builds here`;
   // a city's zone is the city's: only what belongs in a town is raised in it, on any ground the town itself stands on
-  if (z.g.includes('urban')) return TOWN.kinds.includes(kind) || lineOfKind(kind) ? null : `${z.n ?? 'The city'} stands here`;
+  if (z.g.includes('urban')) return TOWN.kinds.includes(kind) || lineOfKind(kind) || (TOWN.shore.includes(kind) && z.g.includes('coast')) ? null : `${z.n ?? 'The city'} stands here`;
   if (z.g.includes('water')) return LAKES.builds.includes(kind) ? null : `${kind} cannot be built on a lake`;
-  const g = groundReason(kind, z.t, TERRAIN_NAMES);
+  const g = TOWN.shore.includes(kind) ? null : groundReason(kind, z.t, TERRAIN_NAMES);
   if (g) return g;
   const need = waterNeed(kind, BUILDING_BY_NAME.get(kind));
   if (need === 'coast' && !z.g.includes('coast')) return `${kind} needs a zone on the coast`;
@@ -27,7 +27,7 @@ export function zoneWhyNot(kind: string, z: Zone): string | null {
 
 /** Why no zone of the province can take the kind: the reason the biggest zone gives, or null when one can. */
 export function provinceZoneBlock(kind: string, zones: readonly Zone[]): string | null {
-  const open = zones.filter((z) => !z.g.includes('urban') || TOWN.kinds.includes(kind));
+  const open = zones.filter((z) => !z.g.includes('urban') || TOWN.kinds.includes(kind) || (TOWN.shore.includes(kind) && z.g.includes('coast')));
   if (!open.length) return null;
   let first: string | null = null;
   for (const z of open.sort((a, b) => b.a - a.a)) {

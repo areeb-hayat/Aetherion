@@ -105,7 +105,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
     ok(phases.size > 1, `the fights went through their stages (${[...phases].join(', ')})`);
     ok(taken.size > 0, `ground changed hands: ${[...taken].slice(0, 5).map(name).join(', ')}`);
     const w = useWarLedger.getState().wars[pairKey('IND', 'PAK')]; ok(!!w && Object.values(w.score.attacker).some((x) => (x ?? 0) > 0), `the war is scored (${JSON.stringify(w?.score)})`);
-    ok(own('IND', land).some((u) => u.strength < 1) && own('PAK', land).some((u) => u.strength < 1), 'both armies are bled');
+    ok(own('IND', land).some((u) => u.strength < 1) && own('PAK', land).some((u) => u.strength < 1), `both armies are bled: ours ${own('IND', land).map((u) => u.strength).sort((a, b) => a - b).slice(0, 4).map((x) => x.toFixed(2))} of ${own('IND', land).length}, theirs ${own('PAK', land).map((u) => u.strength).sort((a, b) => a - b).slice(0, 4).map((x) => x.toFixed(2))} of ${own('PAK', land).length}`);
   });
 
   scene('02-siege', 'a city is ringed, runs out of food and falls', () => {

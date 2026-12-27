@@ -13,7 +13,7 @@ import type { UnitType } from '@/config/units';
 export type Side = 'a' | 'd';
 /** Everything that can tilt a day's fire, as the fight's own multipliers. */
 export type Cause = 'numbers' | 'supply' | 'skill' | 'arms' | 'air' | 'flank' | 'reserves' | 'surprise' | 'landing' | 'ground' | 'works' | 'mines' | 'streets' | 'luck' | 'upset';
-export type StoryKey = 'ambush' | 'landing' | 'drop' | 'storm' | 'rain' | 'clear' | 'sky' | 'reserves' | 'stalemate' | 'upset' | 'tide' | 'breaks' | 'yields' | 'caught' | 'surrenders' | 'breakout' | 'city' | 'sighted' | 'port' | 'sunk';
+export type StoryKey = 'ambush' | 'landing' | 'drop' | 'storm' | 'rain' | 'clear' | 'sky' | 'reserves' | 'stalemate' | 'upset' | 'tide' | 'breaks' | 'yields' | 'caught' | 'surrenders' | 'destroyed' | 'breakout' | 'city' | 'sighted' | 'port' | 'sunk';
 export interface StoryEvent { at: number; k: StoryKey; side?: Side; name?: string; to?: string }
 export interface Soldier { name: string; type: UnitType; nation: string; side: Side; lost: number; gone?: true; /** Left the fight for port. */ fled?: true; /** Its worth in the field on the day it came: strength lost in the fight is an outcome, not a cause. */ worth: number }
 export interface Tale {
@@ -40,7 +40,7 @@ export function weigh(t: Tale, lost: number, factors: Partial<Record<Cause, numb
 
 /** What each cause says when it helped `us`, and when it helped them. */
 const SAYS: Record<Cause, [string, string]> = {
-  numbers: ['We had the greater numbers.', 'They had the greater numbers.'],
+  numbers: ['We had the stronger force.', 'They had the stronger force.'],
   supply: ['We were better supplied.', 'They were better supplied.'],
   skill: ['Our people were better trained and more experienced.', 'Their people were better trained and more experienced.'],
   arms: ['Our tanks, guns and infantry worked together better.', 'Their tanks, guns and infantry worked together better.'],
@@ -67,7 +67,7 @@ export function causes(t: Tale, us: Side, won: boolean): { cause: Cause; ours: b
   const b = t.before, side: Side = us === 'a' ? 'd' : 'a', odds = us === 'a' ? b.odds : 1 / b.odds;
   /** What was true at the start and what decided it may differ: then it is said that it changed, not the opposite of the line above. */
   const plain = (c: { cause: Cause; ours: boolean }): string => {
-    if (c.cause === 'numbers' && (c.ours ? odds <= 1 / 1.15 : odds >= 1.15)) return c.ours ? 'We had the greater numbers, though the odds were against us.' : 'They had the greater numbers, though the odds were against them.';
+    if (c.cause === 'numbers' && (c.ours ? odds <= 1 / 1.15 : odds >= 1.15)) return c.ours ? 'We had the stronger force, though the odds were against us.' : 'They had the stronger force, though the odds were against them.';
     if (c.cause === 'air' && b.sky !== (c.ours ? us : side)) return c.ours ? 'Later on our aircraft took the sky.' : 'Later on their aircraft took the sky.';
     if (c.cause === 'supply' && (fed(b.supply[us]) === fed(b.supply[side]) || b.supply[us] > b.supply[side] !== c.ours)) return c.ours ? 'Our supplies held out longer.' : 'Their supplies held out longer.';
     return SAYS[c.cause][c.ours ? 0 : 1];
@@ -96,6 +96,7 @@ function tell(e: StoryEvent, us: Side): string {
     case 'yields': return `${name} gave ground, as ordered, and went back to ${e.to ?? 'the rear'}.`;
     case 'caught': return `${name} broke, and was caught on the road to ${e.to ?? 'the rear'}.`;
     case 'surrenders': return `${name} laid down its arms.`;
+    case 'destroyed': return `${name} was destroyed.`;
     case 'breakout': return `${name}, surrounded, cut its way out to ${e.to ?? 'safety'}.`;
     case 'sighted': return ours ? 'we found them before they found us.' : 'they found us before we found them.';
     case 'port': return `${name} broke off and made for port.`;
@@ -148,9 +149,9 @@ function whyLines(t: Tale, e: Pick<Ending, 'us' | 'won'>): string[] {
   return [...(c.some((x) => x.ours === e.won) ? [] : [e.won ? 'It was close. Our people held out longer.' : 'It was close. Their people held out longer.']), ...c.map((x) => x.says)];
 }
 
-/** Who had the better of a fight at sea: whoever still has ships there, or else whoever was hurt less. Null if nobody was hurt. */
+/** Who had the better of a fight at sea: whoever still has ships there, or else whoever lost the smaller share of its own fleet. Null if nobody was hurt. */
 export function wonAtSea(t: Tale): Side | null {
-  const of = (s: Side) => Object.values(t.units).filter((u) => u.side === s), hurt = (s: Side) => of(s).reduce((n, u) => n + u.lost * u.worth, 0), left = (s: Side) => of(s).some((u) => !u.gone && !u.fled);
+  const of = (s: Side) => Object.values(t.units).filter((u) => u.side === s), hurt = (s: Side) => of(s).reduce((n, u) => n + (u.gone ? 1 : u.lost) * u.worth, 0) / Math.max(1e-9, of(s).reduce((n, u) => n + u.worth, 0)), left = (s: Side) => of(s).some((u) => !u.gone && !u.fled);
   if (Math.max(...Object.values(t.units).map((u) => u.lost)) <= 0.005) return null;
   return left('a') !== left('d') ? (left('a') ? 'a' : 'd') : hurt('a') <= hurt('d') ? 'a' : 'd';
 }

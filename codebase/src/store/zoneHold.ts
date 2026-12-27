@@ -10,6 +10,7 @@ import { angryYield, newLandAt } from '@/sim/homeChannel';
 import { zoneById } from '@/sim/zones';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { coBelligerents, controllerOf, mapEnemies, onTheMap, takesFor, useUnitStore } from '@/store/unitStore';
+import { depositsOf } from '@/store/deposits';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
@@ -62,8 +63,8 @@ export const earnerOf = (pid: number, zone?: number): string =>
   holdKey() === '|' ? controllerOf(pid) : useWorldStore.getState().provinces.get(pid)?.isSea ? heldWaters().get(pid) ?? controllerOf(pid) : (zone === undefined ? undefined : heldZones().get(zone)) ?? controllerOf(pid);
 /** The part of it he gets: the owner all of it, an occupier what the people there let him have. */
 export const takenShare = (pid: number, holder: string): number => (useWorldStore.getState().provinces.get(pid)?.nationId === holder ? newLandAt(pid)?.gives ?? 1 : OCCUPIED.yield * angryYield(pid));
-/** Has he ground of his own, or taken, with this under it? */
-export function holdsGround(nation: string, res: string): boolean {
-  const w = useWorldStore.getState().provinces, has = (p: number) => { const x = w.get(p); return !!x && !x.isSea && (x.data.resources?.[res] ?? 0) > 0 && controllerOf(p) === nation; };
+/** Has he ground of his own, or taken, with this under it, where it can be dug? `dug` false: whether any of a zone is laid out for it or not (three countries have uranium and no zone of it). */
+export function holdsGround(nation: string, res: string, dug = true): boolean {
+  const w = useWorldStore.getState().provinces, has = (p: number) => { const x = w.get(p); return !!x && !x.isSea && (x.data.resources?.[res] ?? 0) > 0 && controllerOf(p) === nation && (!dug || depositsOf(p).some((d) => d.res === res)); };
   return provincesOf(nation).some(has) || Object.entries(useUnitStore.getState().control).some(([p, n]) => n === nation && has(Number(p)));
 }

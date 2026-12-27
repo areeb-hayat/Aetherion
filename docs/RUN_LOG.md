@@ -780,3 +780,42 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - New check `start: 5`: a war is played, a new game is started, and every book of a campaign (76) must be as on a first day. Only that one was not.
 - A late game day in this run: 55 ms at 95%, limit 61.
 - After the fix the game was built again (same version, 0.10.0), opened with an empty profile and played by clicks as Turkey: 25 turns, a turn 0.95 s in the middle, longest 1.05; saved, opened again and played on. The whole suite on the final code: **8,041 of 8,041**, a late game day 54 ms at 95%, limit 60.
+
+## 2026-12-27: the owner's long playtest and the way to every weapon (version 0.11.0)
+**Asked:** missiles with no count, goods always short, strikes that did nothing, moves that showed nothing, filters on the map, counts of forces; then the way to every aircraft, ship, missile and the nuclear weapon, who sells them, all of it hard but possible. The owner's answers are in `docs/DECISIONS_WHILE_AWAY.md`.
+
+**Built:** `docs/SPEC_WORKFLOWS.md` and the last two tables of `docs/trace/ALL.md` (`play: 1` to `13`, `path: 1` to `10`).
+
+**Measured by a player who only presses the card's buttons** (`path: fair`):
+| Country | Wants | Turns |
+|---|---|---|
+| Pakistan | a fighter squadron | 20 |
+| Kenya | the same, from nothing | 34 |
+| Bangladesh | a corvette | 25 |
+| Indonesia | a submarine | 18 |
+| Poland | a cruise missile | 10 |
+| Belgium, Vietnam | the nuclear weapon | 181, 283 |
+| Estonia, Mongolia | the nuclear weapon | not within 330: too poor |
+
+- **Very long:** the newest things (railgun tank, powered armour) take Pakistan close to 800 turns, longer than a game. They are to be bought or left.
+
+**Found and fixed on the way:** a ring round the capital starved the army of the whole country; aircraft stood at full strength in towns the enemy had taken; a sea battle went on after the last ship of a side was gone; two same buildings in one zone shared a drawing key.
+
+**A check rewritten:** "military spam starves" is now "military spam ruins". Standing orders buy what we use, so a country that only buys arms runs out of money, not of bread. Three seeds: $1B left against about $200B, debts above its revenue, economy shrinking.
+
+**Speed.** The first timing failed. It ran while the laptop was on its battery (every figure two to three times too long), but on mains one check still failed, so there was a real fault:
+| A heavy week of a world war | 0.10.0 | Before | Now |
+|---|---|---|---|
+| Longest stop of the picture | 31 ms | **119 ms** | 29 to 31 ms |
+| To watch | 1.9 to 2.0 s | 2.5 s | about 2.0 s (the limit is 2.0) |
+- Causes: aircraft leaving a hurt carrier asked every base for room, twice each; a base counted its free places by going through all units of the world; every bomber looked over all the sea by itself; the table of opinions took 60 ms to fade when whole numbers became fractions.
+- Now: `soonestBase` and `placesOf` in `store/unitStore.ts`, `afloatNow` in `store/seaStrike.ts`, a plain dictionary in `decayBatch`, and the armies' orders in small bites. The new count of places was compared with the slow one 1,600 times: no difference.
+- **A fault in the war itself came out of it:** a brigade that had used up its supplies had its march taken away every day, even the march home, though the game said "It can turn back". The other countries ordered the same brigades forward again every day for weeks: 1,258 orders where 211 were real. Now a march on is refused at once with the reason, and the way home is always open (`tooFarOut` in `store/unitStore.ts`, check `play: 13`).
+- A country with empty depots no longer looks for a way before it finds out it cannot pay for the march; distances are read from two plain rows; bases, decks and the units of a country are looked up once. The war's own work fell by 18%.
+- **Time only on mains power.** On battery the figures mean nothing.
+
+**One red that was the checks' own fault.** `hud: 9b` failed when it ran after `real: names 2` in the same worker. That one loaded the list of cities and left it standing, so every later check of the same worker had the real capitals (Delhi, not the largest province), and the first building offered there earns nothing. It now puts the list back, and `hud: 9b` picks a building that earns.
+- **Worth knowing:** the checks run without the list of cities, so a country's capital there is its most populous province. In the game it is the real one.
+- With the real list, an opened save forecasts the use of gas and coal 5 parts in a million differently from the running game, which can turn the last digit shown (−506.9K, −506.8K). Not touched.
+
+**Final run:** the whole suite 8,163 of 8,163, timing 103 of 103 on mains power. The built 0.11.0 was then opened twice: a new game as India, six turns, and a copy of the owner's save (Pakistan, turn 147), four turns on into the war with India; about 1.1 to 1.3 seconds a turn. The missile card and the map filters opened in it.

@@ -56,6 +56,7 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Supersonic cruise missile | $5M | 0.3 steel, 0.7 aluminium, 0.5 electronics, 0.5 explosives | 4 | any | Supersonic cruise missiles, 2029 | generation 4.5 and newer |
 | Intermediate-range ballistic missile | $20M | 1 steel, 1.2 aluminium, 0.6 electronics, 2 explosives | 2 | any | Intermediate-range ballistic missiles, 2032 | generation 4.8 and newer |
 | Hypersonic glider | $15M | 0.5 steel, 1.5 aluminium, 1 electronics, 1 explosives, 0.5 rare materials | 2 | any | Hypersonic gliders, 2034 | none |
+| Interceptor missile | $1.5M | 0.1 steel, 0.2 aluminium, 0.25 electronics, 0.1 explosives | 12 | any | open to all | all |
 | Multirole fighter | $80M | 0.5 steel, 2 aluminium, 1 electronics, 0.2 explosives, 0.3 rare materials | 1 | 18 | Multirole fighters, 2026 | generation 3 and newer |
 | Stealth fighter | $110M | 0.5 steel, 2.5 aluminium, 1.6 electronics, 0.2 explosives, 0.6 rare materials | 1 | 18 | Stealth fighters, 2026 | generation 4 and newer |
 | Ground attack jet | $45M | 1 steel, 1.5 aluminium, 0.5 electronics, 0.3 explosives, 0.1 rare materials | 1 | 18 | open to all | all |

@@ -27,6 +27,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { Button } from '@/ui/kit';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { CardFrame } from './CardFrame';
+import { FindCard } from './FindCard';
+import { ForceCard } from './ForceCard';
 import { useNow } from './useNow';
 
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
@@ -71,6 +73,7 @@ function Stock({ id }: { id: StockId }) {
       <BarRow icon="people" label="The country uses" value={home} of={top} text={less(id, home)} tone="muted" />
       <BarRow icon="soldiers" label="Forces, works and growth" value={forces} of={top} text={less(id, forces)} tone="war" />
       {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
+      {r.used > 0 && <p data-testid="own-share" className="mt-2 text-th-row">{r.mined >= r.used ? <><b>All we use is our own</b>, and {amountOf(id, r.mined - r.used)} a turn is left over.</> : <><b>{Math.round((r.mined / r.used) * 100)}%</b> of what we use is our own.{r.bought > 0 ? ` The rest is bought. Every new works here cuts that by what its zone gives.` : ' Nothing is bought: switch buying on under Buy or sell.'}</>}</p>}
       <p className="mt-2 text-th-micro text-th-muted">A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
       <Head>More of it</Head>
       {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${amountOf(id, c.gain)}`} onClick={() => askBuild(c)} />)}
@@ -108,5 +111,5 @@ const BUTTON: Record<ValueId, string> = { money: 'Taxes and spending', people: '
 
 export function SubjectCard({ subject }: { subject: Subject }) {
   useNow();
-  return subject.kind === 'stock' ? <Stock id={subject.id} /> : <Value id={subject.id} />;
+  return subject.kind === 'stock' ? <Stock id={subject.id} /> : subject.kind === 'force' ? <ForceCard id={subject.id} /> : subject.kind === 'find' ? <FindCard /> : <Value id={subject.id} />;
 }

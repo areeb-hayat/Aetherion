@@ -184,6 +184,7 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
       freshCampaign('PAK'); const before = { u: 0, s: 0 }, h = () => useSimStore.getState().gameHours, sup = () => legitimacyOf(useRegimeStore.getState().factsFor('PAK', h()));
       play(0.32, (d) => {
         if (d === 28) { before.u = meanUnrest('PAK'); before.s = sup(); useDiplomacyStore.getState().act('declare_war', 'IRN'); }
+        if (d >= 28) useUnitStore.setState((s) => (s.units.some((u) => u.nation === 'IRN') ? { units: s.units.filter((u) => u.nation !== 'IRN') } : s)); // only the victories told below count: nobody marches on an army that stands idle
         if (d > 42 && d % 7 === 0) { gloried(win ? 'PAK' : 'IRN', win ? 'IRN' : 'PAK', 11); mourned('PAK', win ? 900 : 4000); }
       });
       return { was: before, u: meanUnrest('PAK'), s: sup(), causes: angerCauses(popFactsFor('PAK', h()), nationMilitancy('PAK', h())), bar: nationMilitancy('PAK', h()), parts: legitimacyParts(useRegimeStore.getState().factsFor('PAK', h())) };

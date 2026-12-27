@@ -23,6 +23,9 @@ import { landmarksSeen } from '@/features/living/world/stands';
 import { KnownBy, WonderRow } from './Landmarks';
 import { PlantCard } from './PlantCard';
 import { WhoEarns } from './WhoEarns';
+import { groundBack, groundHurt, repairGround, zoneGives } from '@/store/groundHurt';
+import { amountOf } from '@/lib/amount';
+import { DAMAGE } from '@/config/buildings';
 import { earnerOf } from '@/store/zoneHold';
 import { BunkerWords, Raise } from './Raise';
 import { useWorldStore } from '@/store/worldStore';
@@ -58,6 +61,17 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
           <span className="text-th-label text-th-muted">{here.some((d) => d.kind === worksFor(deposit.res)) ? 'being worked' : worksFor(deposit.res) ? `${worksFor(deposit.res)} can be built here` : 'adds to output as it is'}</span>
         </p>
       )}
+      {(() => { // what this zone gives a turn, to the last tonne: nothing here grows by levels
+        const g = zoneGives(pid, zone); if (!g) return null;
+        const flat = groundHurt(zone), works = here.find((d) => deposit && d.kind === worksFor(deposit.res)), on = !!works && works.output > 0;
+        return (
+          <div data-testid="zone-gives" className="mt-1 border-th border-th-hair bg-th-header p-2 text-th-label">
+            <p className="flex justify-between gap-2"><span>It gives a turn</span><b className={flat ? 'text-th-war' : ''}>{amountOf(g.id, flat ? 0 : g.itself + (on ? g.works * works!.output : 0))}</b></p>
+            {flat ? <p className="text-th-war">Struck flat. It gives again in {groundBack(flat)} turn{groundBack(flat) === 1 ? '' : 's'}.</p> : <p className="flex justify-between gap-2 text-th-muted"><span>{on ? `Of that, the ${works!.kind.toLowerCase()}` : `${worksFor(deposit!.res)} would add`}</span><b>+{amountOf(g.id, on ? g.works * works!.output : g.works)}</b></p>}
+            {flat && !flat.mending && !foreign && <Button className="mt-1 w-full" onClick={() => { const r = repairGround(zone); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Have it back in {DAMAGE.groundFast} turns, {money(DAMAGE.groundPrice)}</Button>}
+          </div>
+        );
+      })()}
       {here.map((d) => (
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-2 text-th-row">

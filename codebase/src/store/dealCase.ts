@@ -23,7 +23,9 @@ import { holderOf } from '@/store/peopleStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
+import { uraniumFriend } from '@/sim/stockChannel';
 import { tradeFacts, type TradeFacts } from '@/store/stockTrade';
+import { NUCLEAR } from '@/config/nuclear';
 import { dealsNow } from '@/store/dealState';
 import { TRADE_CATEGORIES, suppliersOf } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
@@ -60,6 +62,8 @@ export function closeTo(them: string): { close: Closeness; arms: Closeness; trai
   // it opens the door to a friend a little sooner; it makes no friend of a stranger
   return { hostile, trained, close, arms: trained > 0 && close.tier >= 1 ? closeness({ ...s, regard: s.regard + DRILL_FRIENDS.regard * trained, trust: s.trust + DRILL_FRIENDS.trust * trained }) : close };
 }
+
+uraniumFriend.is = (them) => closeTo(them).close.tier >= NUCLEAR.uraniumTier;
 
 export function caseOf(them: string): Case | string {
   const us = me();

@@ -7,6 +7,7 @@ import { recordBattle, type TimelineEntry } from '@/store/timeline';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useWorldStore } from '@/store/worldStore';
+import { useUnitStore } from '@/store/unitStore';
 import { crimeWords } from '@/store/warfare';
 import { TIMELINE } from '@/config/timeline';
 import { straitAt } from '@/config/straits';
@@ -36,6 +37,9 @@ export function closeSeaBattles(over: readonly string[], me: string | null, sinc
     const t = tales[key], [cell, a, d] = key.split('|');
     if (!t) continue;
     delete tales[key];
+    // sunk or driven off by a strike and not by the battle itself: it is not there any more all the same
+    const now = new Map(useUnitStore.getState().units.map((u) => [u.id, u]));
+    for (const [id, u] of Object.entries(t.units)) { const x = now.get(id); if (!x) u.gone = true; else if (x.location !== Number(cell)) u.fled = true; }
     const best = wonAtSea(t), us: Side = a === me ? 'a' : 'd';
     if (!best) continue; // they passed each other in the dark
     const won = best === us, pid = Number(cell), days = Math.max(1, t.days), of = (s: Side) => Object.values(t.units).filter((u) => u.side === s).length, place = straitAt(pid)?.name ?? world.provinces.get(pid)?.name ?? 'the open sea';

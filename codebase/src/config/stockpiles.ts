@@ -73,6 +73,8 @@ export const STOCK_RULES = {
   startTurns: 8,
   /** A depot holds at most this many turns of the larger of what the nation makes and burns; the rest is lost. Our pick: half a year. */
   capTurns: 26,
+  /** ...and at least this much, whatever the country uses today: a depot with no room is one nothing can be bought into (owner's playtest, 2026-12-27). Our picks: ten nuclear stations' first fuel, a few squadrons' rare materials. */
+  least: { URANIUM: 500, RARE: 500 } as Partial<Record<StockId, number>>,
   /** Share of a province's yield lost while an enemy fleet blockades it, and while a strike has knocked something out there. Our picks. */
   blockadeCut: 0.3,
   damageCut: 0.5,

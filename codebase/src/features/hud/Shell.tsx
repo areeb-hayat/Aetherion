@@ -34,7 +34,7 @@ export function OrderBar() {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.('input,select,textarea')) return;
       if (e.code === 'Escape') { e.stopImmediatePropagation(); if (confirm) useUIStore.getState().setConfirm(null); else useUIStore.getState().setPick(null); }
-      else if (confirm && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.stopImmediatePropagation(); e.preventDefault(); confirmNow(); }
+      else if (confirm && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.stopImmediatePropagation(); e.preventDefault(); if (!confirm.why) confirmNow(); }
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
@@ -43,9 +43,9 @@ export function OrderBar() {
   if (confirm) return (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
       {confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
-      <div className="order-says"><h2>{confirm.title}</h2>{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
+      <div className="order-says"><h2>{confirm.title}</h2>{confirm.why && <p data-testid="confirm-why" className="!text-th-war font-semibold">{confirm.why}</p>}{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
       <div className="order-do">
-        <button data-noorder data-plain data-testid="confirm-go" className="gold" title="Enter" onClick={confirmNow}>Confirm</button>
+        <button data-noorder data-plain data-testid="confirm-go" className="gold" title={confirm.why ?? 'Enter'} disabled={!!confirm.why} onClick={confirmNow}>{confirm.why ? 'Not possible' : 'Confirm'}</button>
         {confirm.also && <button data-noorder data-plain data-testid="confirm-also" className="plain" onClick={confirm.also.go}>{confirm.also.label}</button>}
         <button data-noorder data-plain className="plain" title="Esc" onClick={() => useUIStore.getState().setConfirm(null)}>Cancel</button>
       </div>

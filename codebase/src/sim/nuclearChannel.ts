@@ -57,6 +57,10 @@ export function publishNuclear(
 export const builtWarheads = (id: string) => Math.floor(arsenal.get(id) ?? 0);
 /** Warheads fired this campaign — off the seeded arsenal or the built one. */
 export const spentWarheads = (id: string) => spent[id] ?? 0;
+/** What `observer` counts of another's nuclear weapons, 0 to 1: a bomb never tested frightens nobody who has not found it out (store/nuclearStore sets it). */
+export const seenNuclear = { share: (_observer: string, _nation: string): number => 1, /** Whether the whole world knows. */ open: (_nation: string): boolean => true };
+/** The uranium each programme takes a turn, where the ground gives none (store/nuclearStore sets it; store/plants counts it). */
+export const atomFuel = { list: (): [string, number][] => [] };
 /** Tested and embargoed: GDD 17's "credit collapse". */
 export const nuclearIsolated = (id: string) => isolated.has(id);
 

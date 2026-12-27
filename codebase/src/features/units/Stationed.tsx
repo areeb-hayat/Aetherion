@@ -14,6 +14,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { strikerOf, strikerWhyNot, zoneReach } from '@/store/zoneStrike';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { money } from '@/lib/format';
+import { seaTargets } from '@/store/seaStrike';
 import { turnWord } from '@/lib/turnText';
 
 const PLACE: Record<InstallationKind, (u: Unit) => boolean> = {
@@ -28,11 +29,11 @@ const farOf = (u: Unit): string => { const km = zoneReach(u).km; return km > 0 ?
 export function StrikeLine({ u }: { u: Unit }) {
   const k = strikerOf(u);
   if (!k) return null;
-  const why = strikerWhyNot(u), best = bestAgainst(specOf(u)?.code ?? '');
+  const why = strikerWhyNot(u), best = bestAgainst(specOf(u)?.code ?? ''), afloat = seaTargets([u.id]).length;
   return (
     <p className="text-th-label" data-testid="strike-line">
       {farOf(u)}{best.length ? `, best against ${list(best)}` : ''}. {STRIKES[k].others < 0.3 ? 'It hits one unit hard.' : STRIKES[k].others === 1 ? 'It hits everything on the zone.' : ''}{' '}
-      <b className={why ? 'text-th-war' : ''}>{why ?? 'Ready: click a gold zone'}</b>
+      <b className={why ? 'text-th-war' : ''}>{why ?? 'Ready: click a gold zone'}</b>{afloat > 0 && <b data-testid="ships-in-reach"> Enemy ships in reach: click them at sea.</b>}
     </p>
   );
 }

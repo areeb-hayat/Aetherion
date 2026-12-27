@@ -3,15 +3,15 @@
  * strength in five days and fell back; nine months of war took nothing).
  *
  * assaultPlan(ids, target)  - what it would take: the staging district, how long, the odds in plain words.
- * launchAssault(ids, target) - every brigade is timed to ARRIVE ON THE SAME DAY (the near ones leave later), so no one
- *   walks in alone and no one waits at the border for the enemy to bring up reserves.
+ * launchAssault(ids, target) - every brigade sets out at once: those near enough stand in the province this turn, and the battle is fought
+ *   when the turn ends; the others come up as they can. One the province has no room for yet waits for a place.
  * Groups are saved with the campaign (aetherion-assaults).
  */
 import { create } from 'zustand';
-import { turnWord } from '@/lib/turnText';
+import { turnWord, whenWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { useUnitStore, controllerOf, mapEnemies, gunsQuiet, QUIET } from '@/store/unitStore';
+import { useUnitStore, controllerOf, hoursTo, mapEnemies, marchLeft, gunsQuiet, QUIET } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -23,8 +23,7 @@ import { effectOf } from '@/sim/terrain';
 import { AMPHIBIOUS } from '@/config/naval';
 import { domainOfType, unitName, isActive, domainWeight, fightPower, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
-import { neighbours } from '@/sim/graph';
-import { CONTACT_HOURS, ROLES } from '@/config/combat';
+import { ROLES } from '@/config/combat';
 
 export const ASSAULT = {
   /** Days past the slowest brigade's arrival at the staging district that the rest will wait. */
@@ -74,8 +73,10 @@ export function lossWords(p: Pick<AssaultPlan, 'verdict' | 'best' | 'worst' | 'r
 export interface AssaultPlan {
   ok: boolean; reason?: string;
   staging?: number; target: number; brigades: number;
-  /** Days for the slowest brigade to reach the staging district. */
+  /** Days before the last of them is there, once this turn's way is made (0: all of them go in now). */
   etaDays?: number;
+  /** How many of them go in this turn. */
+  now?: number;
   ours: number; theirs: number; ratio: number;
   /** About how many days the district takes once the assault goes in (hold model, with this many brigades). */
   daysToTake: number;
@@ -137,46 +138,49 @@ export function assaultPlan(ids: string[], target: number, /** They come over th
   const facing = (hidden: number) => (defenders.reduce((a, u) => a + worth(u, 'defence'), 0) + ASSAULT.reserveShare * (reserves.reduce((a, u) => a + worth(u, 'defence'), 0) + hidden * one)) * terrain + 0.35 * Math.min(1, days / 20);
   const theirs = facing(known.hidden), odds = (t: number) => ours / Math.max(0.2, t), ratio = odds(theirs);
   // staging: the last district of ours before the enemy's, along the slowest brigade's route
-  let staging = -1; let eta = 0;
+  let staging = -1, eta = 0, atOnce = 0;
   for (const u of over ? [] : mine) {
-    if (neighbours(u.location).includes(target)) { eta = Math.max(eta, 0); if (staging < 0) staging = u.location; continue; }
+    if (u.location === target) { atOnce++; if (staging < 0) staging = target; continue; }
     const r = st.routeTo(u.id, target).route;
     if (!r) return bad(`${unitName(u)} has no way there`);
     const path = r.path as number[];
     let s = path[0];
     for (const q of path) { if (q === target) break; if (controllerOf(q) === me) s = q; else break; }
     if (staging < 0) staging = s;
-    eta = Math.max(eta, (r.hours ?? 0) / 24);
+    const late = Math.max(0, hoursTo(u, path) - marchLeft(u)) / 24;
+    if (late <= 0) atOnce++;
+    eta = Math.max(eta, late);
   }
   const verdict = verdictOf(ratio), best = verdictOf(odds(facing(0))), worst = verdictOf(odds(facing(known.hidden * 2)));
-  const march = eta >= 7 ? ` First they march ${turnWord(eta)}, and more of theirs may come in that time.` : known.hidden > 0 ? ' We do not see all they have near it.' : '';
+  const march = eta > 0 ? ` ${atOnce ? `${atOnce} of them go in now, the rest` : mine.length > 1 ? 'They' : 'It'} ${atOnce || mine.length > 1 ? 'arrive' : 'arrives'} ${whenWord(eta)}, and more of theirs may come in that time.` : known.hidden > 0 ? ' We do not see all they have near it.' : '';
   const says = verdict === 'strong' ? `${mine.length === 1 ? 'One brigade' : `${mine.length} brigades`} should take it in about ${turnWord(days)} of fighting and holding.${march}`
     : verdict === 'fair' ? `An even fight: expect losses. More brigades, or artillery, would help.${march}`
       : verdict === 'thin' ? 'Too few: they will be thrown back. Bring more or soften it up with strikes first.' : 'These would be destroyed.';
-  return { ok: true, staging, target, brigades: mine.length, etaDays: eta, ours, theirs, ratio, daysToTake: days, verdict, best, worst, facing: strengthSays(target, me) + (reserves.length ? `, ${reserves.length} more next door who will come` : ''), says };
+  return { ok: true, staging, target, brigades: mine.length, etaDays: eta, now: over ? mine.length : atOnce, ours, theirs, ratio, daysToTake: days, verdict, best, worst, facing: strengthSays(target, me) + (reserves.length ? `, ${reserves.length} more next door who will come` : ''), says };
 }
 
-/** Every brigade marches so that they ALL ARRIVE ON THE SAME DAY: the near ones leave later, the far ones now (waiting at the border only gives the enemy time to bring up reserves). */
-export function launchAssault(ids: string[], target: number): { ok: boolean; reason?: string; plan?: AssaultPlan } {
+/** Every brigade sets out now, on our turn: what is near stands before the enemy at once and fights when the turn ends. */
+export function launchAssault(ids: string[], target: number): { ok: boolean; reason?: string; plan?: AssaultPlan; /** Those who could not go, in words. */ stayed?: string } {
   const plan = assaultPlan(ids, target);
   if (!plan.ok) return { ok: false, reason: plan.reason, plan };
   const mine = choose(ids);
-  const st = useUnitStore.getState();
-  const now = useSimStore.getState().gameHours;
-  const legs = mine.map((u) => ({ id: u.id, hours: neighbours(u.location).includes(target) ? CONTACT_HOURS : (st.routeTo(u.id, target).route?.hours ?? 0) })).filter((l) => l.hours > 0);
-  if (!legs.length) return { ok: false, reason: 'No brigade could be ordered', plan };
-  const slowest = Math.max(...legs.map((l) => l.hours));
+  const now = useSimStore.getState().gameHours, go = mine.filter((u) => u.location !== target);
+  if (!go.length) return { ok: false, reason: 'They stand there already. They fight when the turn ends', plan };
   const s = useAssaults.getState();
   const list = s.list.filter((g) => g.target !== target);
-  useAssaults.setState({ list: [...list, { id: `as${s.seq}`, units: legs.map((l) => ({ id: l.id, departAt: now + (slowest - l.hours) })), staging: plan.staging ?? -1, target, from: now, arriveAt: now + slowest, sent: [] }], seq: s.seq + 1 });
-  tickAssaults(now);
-  return { ok: true, plan };
+  useAssaults.setState({ list: [...list, { id: `as${s.seq}`, units: go.map((u) => ({ id: u.id, departAt: now })), staging: plan.staging ?? -1, target, from: now, arriveAt: now + (plan.etaDays ?? 0) * 24, sent: [] }], seq: s.seq + 1 });
+  const why = tickAssaults(now);
+  const out = useUnitStore.getState().units.filter((u) => go.some((g) => g.id === u.id) && (u.location === target || (u.order?.kind === 'MOVE' && u.order.path[u.order.path.length - 1] === target)));
+  // nobody could set out, and nobody waits for a place: say why instead of calling it an attack
+  if (!out.length && !useAssaults.getState().list.some((g) => g.target === target)) { useAssaults.setState(s, true); return { ok: false, reason: why ?? 'No brigade could be ordered', plan }; } // as if it had never been asked
+  const left = go.length - out.length;
+  return { ok: true, plan, stayed: left > 0 ? `${left === 1 ? 'One stays' : `${left} stay`} behind: ${(why ?? 'there is no room for them yet').replace(/^./, (c) => c.toLowerCase())}.` : undefined };
 }
 
-/** Daily: send each brigade at its own departure time. */
-export function tickAssaults(now: number): void {
-  const s = useAssaults.getState();
-  if (!s.list.length) return;
+/** Daily: send each brigade that waits for a place. Returns why one could not go. */
+export function tickAssaults(now: number): string | undefined {
+  const s = useAssaults.getState(); let why: string | undefined;
+  if (!s.list.length) return why;
   const me = playerActor() ?? '';
   const st = useUnitStore.getState();
   const keep: AssaultGroup[] = [];
@@ -188,10 +192,12 @@ export function tickAssaults(now: number): void {
       const live = st.units.find((x) => x.id === u.id);
       // a full province makes the brigade wait its turn: reinforcements go in as room opens up
       const r = live && live.strength > 0 && !live.order ? st.move(u.id, g.target) : null;
-      if (r && !r.ok && /^Full/.test(r.reason ?? '')) continue;
+      if (r && !r.ok && /^(Full|No room)/.test(r.reason ?? '')) continue;
+      if (r && !r.ok) why ??= r.reason;
       sent.push(u.id);
     }
     if (sent.length < g.units.length) keep.push({ ...g, sent });
   }
   useAssaults.setState({ list: keep });
+  return why;
 }

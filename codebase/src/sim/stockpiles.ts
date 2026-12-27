@@ -26,7 +26,7 @@ import { nationStatsMap } from '@/features/menu/nationStats';
 import { forcesOf } from '@/sim/military';
 import { growthFactor, populationFactor } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
-import { WORKS_BONUS } from '@/config/buildings';
+import { SAVES_FUEL, WORKS_BONUS } from '@/config/buildings';
 import { REAL_KEYS, REAL_ROWS, RICH_GROUND, TO_TURN, WORLD } from '@/config/realGoods';
 import { isSovereign, sovereignOf } from '@/sim/sovereignty';
 
@@ -297,6 +297,10 @@ export interface Inputs {
   works?: readonly { pid: number; /** Whoever it works for; default whoever holds the province. */ holder?: string; needs: readonly string[]; /** the share of each deposit's points this works draws (one of the zones it lies on): default all */ share?: number }[];
   /** Deposits an enemy brigade stands on inside a province it has not taken: this share of the deposit is his. */
   taken?: readonly { pid: number; res: string; share: number; holder: string }[];
+  /** Raw ground struck flat (store/groundHurt): this share of the deposit gives nobody anything. */
+  down?: readonly { pid: number; res: string; share: number }[];
+  /** What power stations and refineries save their holder (config/buildings SAVES_FUEL): never more than a share of what the country uses. */
+  saved?: readonly { holder: string; k: number; amount: number }[];
   /** Working ammunition factories: the province of each, and whoever it works for. */
   arsenals?: readonly { pid: number; holder: string }[];
   /** Working steelworks, smelters, electronics plants and chemical works: the province, what it makes, and how much of a full turn's worth. */
@@ -385,11 +389,22 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     rowOf(x.holder)[k] += all * part(x.holder);
   }
 
+  // ...and a deposit that was struck flat gives nobody anything until it is put right
+  for (const x of inp.down ?? []) {
+    const owner = g.ownerOf.get(x.pid), k = FEEDS.get(x.res);
+    if (!owner || k === undefined) continue;
+    const from = inp.control[x.pid] ?? owner, part = from === owner ? 1 : OCCUPIED.yield * angryYield(x.pid);
+    rowOf(from)[k] -= groundYield(x.pid, x.res) * x.share * (1 - STOCK_RULES.blockadeCut * (inp.blockaded.get(x.pid) ?? 0)) * (knocked.has(x.pid) ? 1 - STOCK_RULES.damageCut : 1) * part;
+  }
+
   // ...and new mines open as fast as the world's use grows
+  const spared = new Map<string, Float64Array>();
+  for (const x of inp.saved ?? []) { let r = spared.get(x.holder); if (!r) spared.set(x.holder, (r = new Float64Array(N))); r[x.k] += x.amount; }
   const flows = new Map<string, Flow>();
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
+    const less = spared.get(n);
     const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day
     // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces
     const extra = new Float64Array(N);
@@ -399,6 +414,8 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const boom = inp.boom?.get(n) ?? 0;
     const built = inp.built?.get(n);
     for (let k = 0; k < N; k++) extra[k] = (built ? built[k] : 0) + (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0) + (boom > 0 && STOCK_USE[STOCK_IDS[k]] ? base[k] * boom * BOOM_USE : 0);
+    // what the power stations and refineries save counts as made: it is that much less to dig or buy
+    if (less) for (let k = 0; k < N; k++) if (less[k] > 0) m[k] += Math.min(less[k], (base[k] + extra[k]) * (SAVES_FUEL.most[STOCK_IDS[k] as 'OIL'] ?? 0));
     const home = new Float64Array(N);
     const owned = g.owned.get(n);
     if (owned) for (let k = 0; k < N; k++) home[k] = owned[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
@@ -416,6 +433,6 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
 }
 
 /** The most a depot holds of a stock, given what its nation makes and burns. */
-export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : isMade(STOCK_IDS[k]) ? MADE_DEPOT.least : 0, STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]));
+export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : isMade(STOCK_IDS[k]) ? MADE_DEPOT.least : STOCK_RULES.least[STOCK_IDS[k]] ?? 0, STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]));
 /** What a nation's depot holds when the campaign opens. */
 export const openingOf = (f: Flow, k: number): number => Math.min(capOf(f, k), (isMade(STOCK_IDS[k]) ? MADE_DEPOT.opening : 0) + STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));

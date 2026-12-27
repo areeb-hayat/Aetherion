@@ -7,6 +7,8 @@ import { create } from 'zustand';
 import { stockFed } from '@/sim/stockpiles';
 import { isNatural } from '@/store/barFacts';
 import { depositsOf } from '@/store/deposits';
+import { forcePlaces } from '@/store/forceBook';
+import { foundPlaces } from '@/store/mapFind';
 import { playerActor } from '@/store/diplomacyStore';
 import { placesOf, sourcesOf } from '@/store/sources';
 import type { Subject } from '@/store/uiStore';
@@ -17,6 +19,8 @@ export const useAsked = create<{ asked: Asked | null; rev: number }>(() => ({ as
 export const showAsked = (asked: Asked | null): void => { if (asked || useAsked.getState().asked) useAsked.setState((s) => ({ asked, rev: s.rev + 1 })); };
 
 export function askedOf(s: Subject, me = playerActor() ?? ''): Asked {
+  if (s.kind === 'force') { const l = forcePlaces(s.id, me); return { made: new Set(l.filter((x) => x.kind !== 'launcher').map((x) => x.pid)), could: new Set(l.filter((x) => x.kind === 'launcher').map((x) => x.pid)) }; }
+  if (s.kind === 'find') { const l = foundPlaces(); return { made: new Set(l.filter((x) => x.items.some((i) => i.works)).map((x) => x.pid)), could: new Set(l.filter((x) => !x.items.some((i) => i.works)).map((x) => x.pid)) }; }
   if (s.kind === 'value') return { made: new Set(placesOf(s.id, me, 400).map((x) => x.pid)), could: new Set() };
   const sources = sourcesOf(s.id, me);
   if (!isNatural(s.id)) return { made: new Set(sources.map((x) => x.pid)), could: new Set() };

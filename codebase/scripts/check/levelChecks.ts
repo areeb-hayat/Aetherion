@@ -95,7 +95,7 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     ok(raid(deep).ratio < raid(none).ratio && raid(deep).raiderLoss > raid(none).raiderLoss, `a raid wins ${Math.round(raid(none).ratio * 100)}% of the fight in the open, ${Math.round(raid(deep).ratio * 100)}% against deep bunkers, and loses more men`);
     for (const z of zonesOf(at).slice(0, 4)) stand(at, 'MIL-11', z.id, 'IND'); ok(bunkerTier(at) === BUNKER.most, 'however many are dug, they count up to a limit');
     useBuildingStore.getState().reset(); fresh(); stand(at, SHIELD.guns.code, field.id, 'IND'); stand(at, 'MIL-10', field.id, 'IND'); stand(at, 'IND-01', field.id, 'IND');
-    const says = strikeSays(planStrike([plane.id], field.id)); ok(/Steelworks/.test(says) && /air defence site/.test(says) && /bunkers/.test(says) && /air defence/i.test(says), `the question names them all: "${says}"`);
+    const says = strikeSays(planStrike([plane.id], field.id)); ok(/steelworks/i.test(says) && /air defence site/.test(says) && /bunkers/.test(says) && /air defence/i.test(says), `the question names them all: "${says}"`);
     ok(workingShields('IND').length === 1, 'and the guns there are in the way of the strike');
   });
 

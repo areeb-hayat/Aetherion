@@ -27,6 +27,7 @@
  *
  *  Deterministic: the same world state on the same game-day yields the same move.
  */
+import { seenNuclear } from '@/sim/nuclearChannel';
 import { fearOf } from '@/sim/fearChannel';
 import { FEAR } from '@/config/fear';
 import { wwpiNow } from '@/sim/wwpiChannel';
@@ -209,9 +210,10 @@ function warPermitted(actor: string, them: string, s: Store): boolean {
   // This is the whole reason deterrence is held apart from combat power in the
   // Hardware Registry.
   const mine = forcesOf(actor);
-  let theirDeterrence = forcesOf(them).deterrence;
+  // a bomb that was never tested deters only those who found it out
+  let theirDeterrence = forcesOf(them).deterrence * seenNuclear.share(actor, them);
   for (const partner of defendersOf(them)) {
-    theirDeterrence = Math.max(theirDeterrence, forcesOf(partner).deterrence);
+    theirDeterrence = Math.max(theirDeterrence, forcesOf(partner).deterrence * seenNuclear.share(actor, partner));
   }
   if (theirDeterrence - mine.deterrence > WAR_RULES.ai.deterrenceVeto) return false;
   // Nor someone on the other side of the world.

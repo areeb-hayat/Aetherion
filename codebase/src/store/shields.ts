@@ -92,7 +92,7 @@ export function shields(nation?: string): Shield[] {
   const out: Shield[] = [];
   for (const x of sitesCalled(s.sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code)) {
     const tier = tierOfCode(x.code);
-    if (!tier || t < x.doneAt || (nation !== undefined && x.nation !== nation)) continue;
+    if (!tier || t < x.doneAt || s.hurt[x.id] || (nation !== undefined && x.nation !== nation)) continue;
     const rec = s.shieldHp[x.id];
     const health = rec?.hp ?? 1;
     if (health <= 0) continue;

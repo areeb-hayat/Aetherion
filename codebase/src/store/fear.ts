@@ -11,6 +11,7 @@
  *  rival, none when allied) lowers a's opinion of b with an explicit view.
  *  Pure of stored state, memoised per game day: a reload agrees with the game.
  */
+import { seenNuclear } from '@/sim/nuclearChannel';
 import { atHome } from '@/sim/homeChannel';
 import { FEAR } from '@/config/fear';
 import { NEUTRALS } from '@/config/neutrality';
@@ -125,7 +126,8 @@ export function fearView(a: string, b: string): FearView {
   const mil = FEAR.mil * Math.max(0, Math.min(1, (ratio - FEAR.ratioZero) / (FEAR.ratioFull - FEAR.ratioZero))) * prox;
   if (mil > 0.5) drivers.push({ label: `${ratio >= 1.5 ? 'A much stronger' : 'A stronger'} army and navy than we and our partners can field${border ? ', across a shared border' : km < FEAR.nearKm ? ', not far away' : ', far away'}`, points: mil });
   const fa = forcesOf(a), fb = forcesOf(b);
-  let nuc = fb.warheads > 0 ? FEAR.nuc * Math.min(1, fb.warheads / (fa.warheads * 2 + FEAR.nucScale)) * Math.max(0.8, prox) : 0;
+  const known = seenNuclear.share(a, b); // a bomb kept secret frightens only those who found it out
+  let nuc = fb.warheads > 0 ? known * FEAR.nuc * Math.min(1, fb.warheads / (fa.warheads * 2 + FEAR.nucScale)) * Math.max(0.8, prox) : 0;
   if (fa.warheads > 0) nuc *= FEAR.ownNucRelief;
   if (nuc > 0.5) drivers.push({ label: fa.warheads > 0 ? 'They hold nuclear weapons, though we have our own' : 'They hold nuclear weapons and we have none', points: nuc });
   const atWar = !!useDiplomacyStore.getState().wars[pairKey(a, b)];

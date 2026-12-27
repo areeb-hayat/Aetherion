@@ -7,6 +7,7 @@
  *  vassals, a country's infamy and the coalitions that form against it. The diplomacy store still owns wars, treaties and
  *  regard; the peace table is store/peaceTable. Everything here turns once a turn, off the campaign clock, and is saved.
  */
+import { seenNuclear } from '@/sim/nuclearChannel';
 import { whole, type Bits } from '@/sim/bits';
 import { SAFE_START } from '@/config/govern';
 import { earlyDays } from '@/store/aiTemper';
@@ -384,7 +385,7 @@ export function demandOdds(from: string, them: string, demands: readonly Demand[
   const each = demands.map((d) => compliance(from, them, d.id, view, land(d))).sort((a, b) => a.probability - b.probability), c = each[0];
   const fear = ULTIMATUM.fear * fearOf(them, from) / 100, word = ULTIMATUM.name * (trustOf(them, from) - 50) / 50, hard0 = -ULTIMATUM.ruthless * 2 * (holderOf(them, 'head').stats.ruthlessness - 0.5), hard = hard0 > 0 ? hard0 * prone(them, 'fright') : hard0;
   const more = -0.05 * (demands.length - 1), soft = quiet ? -ULTIMATUM.demand.less : 0;
-  const bomb = forcesOf(them).warheads > 0 ? c.terms.cost * ULTIMATUM.bomb : 0, rival = isRival(from, them) ? -ULTIMATUM.rival : 0;
+  const bomb = forcesOf(them).warheads > 0 ? seenNuclear.share(from, them) * c.terms.cost * ULTIMATUM.bomb : 0, rival = isRival(from, them) ? -ULTIMATUM.rival : 0;
   const p = c.terms.power + c.terms.dependency + c.terms.coalition + c.terms.cost + c.terms.pride + fear + word + hard + more + soft + bomb + rival;
   const U = DIALOGUE.ultimatum, chance = Math.max(0, Math.min(1, (p - U.negotiate) / (U.comply - U.negotiate)));
   const reasons = [

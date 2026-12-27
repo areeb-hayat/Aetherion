@@ -8,17 +8,19 @@ import { useState } from 'react';
 import { BLOCKADE } from '@/config/combatDictionary';
 import { straitAt, STRAITS } from '@/config/straits';
 import { POSTURES, type Posture } from '@/config/hardWar';
-import { turnsOf, turnWord } from '@/lib/turnText';
+import { turnsOf, turnWord, whenWord } from '@/lib/turnText';
 import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { distanceKm } from '@/sim/movement';
 import { capitalProvinceOf } from '@/sim/territory';
 import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
 import { portCell } from '@/sim/naval';
 import { neighbours } from '@/sim/graph';
-import { askSend, openTopic, openTrade, showBattle, showPlace, showUnit } from '@/store/askOrder';
+import { isSea } from '@/sim/naval';
+import { askSeaStrike, askSend, openTopic, openTrade, showBattle, showPlace, showUnit } from '@/store/askOrder';
 import { assaultPlan, oddsWords } from '@/store/assault';
 import { rallyAt, useStanding } from '@/store/standing';
-import { battleView, fallBackTo, helpFor } from '@/store/battles';
+import { battleView, fallBackTo, helpFor, portFor, shipsFor as shipsToSend } from '@/store/battles';
+import { seaStrikers } from '@/store/seaStrike';
 import { blockadeOrder, blockadesNow, endBlockade, EVERYONE, portsOf, previewBlockade, straitsNow, tradeCut, useBlockades } from '@/store/blockades';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { ourBattles } from '@/store/hudFacts';
@@ -38,6 +40,10 @@ import { OurFlag } from '@/features/flags/OurFlag';
 import { RelationSection } from '@/features/district/RelationSection';
 import { DiplomacyCard } from '@/features/diplomacy/DiplomacyCard';
 import { IntelCard } from '@/features/intel/IntelCard';
+import { eventMessage } from '@/features/theatre/gameMessages';
+import { usePaperStore } from '@/features/theatre/paperStore';
+import { useNotificationStore } from '@/store/notificationStore';
+import { kindOf } from '@/store/noticeRules';
 import { CardFrame, Stat, Verbs, type Verb } from './CardFrame';
 
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? 'Nobody';
@@ -53,10 +59,20 @@ export function BattleCard({ pid }: { pid: number }) {
   useDay();
   const [said, setSaid] = useState('');
   const me = playerActor() ?? '', v = battleView(pid);
-  if (!v) return <CardFrame title={`Battle of ${place(pid)}`} onClose={close}><p className="text-th-row">It is over. The report is in the notices.</p><Button className="mt-2 w-full" onClick={() => showPlace(pid)}>See the place</Button></CardFrame>;
+  if (!v) {
+    const e = useNotificationStore.getState().log.find((x) => x.pid === pid && kindOf(x) === 'battle' && !!x.detail), rows = (e?.detail ?? '').split('\n').filter((x) => /^(What happened|Losses and gains)/.test(x)).map((x) => x.replace(/^[^:]+: /, ''));
+    return (
+      <CardFrame title={`Battle of ${place(pid)}`} onClose={close}>
+        <p className="font-semibold">{e ? `It is over. ${e.headline}` : 'It is over.'}</p>
+        {rows.map((x) => <p key={x} className="mt-1 text-th-row">{x}</p>)}
+        {e && <Button className="mt-2 w-full" onClick={() => usePaperStore.getState().open(eventMessage(e))}>Read the whole report</Button>}
+        <Button className="mt-2 w-full" onClick={() => showPlace(pid)}>See the place</Button>
+      </CardFrame>
+    );
+  }
   const attacking = v.attackers.some((s) => s?.nation === me) || v.attacker === me, ours = (attacking ? v.attackers : v.defenders).filter((s) => !!s), theirs = (attacking ? v.defenders : v.attackers).filter((s) => !!s);
   const share = attacking ? v.progress : 1 - v.progress, mean = (l: typeof ours) => (l.length ? l.reduce((n, s) => n + s!.strength, 0) / l.length : 0);
-  const mine = ours.filter((s) => s!.nation === me).map((s) => s!.id), st = useUnitStore.getState(), help = helpFor(pid, me);
+  const mine = ours.filter((s) => s!.nation === me).map((s) => s!.id), st = useUnitStore.getState(), sea = isSea(pid), help = sea ? [] : helpFor(pid, me), kind = (n: number) => (sea ? (n === 1 ? 'ship' : 'ships') : n === 1 ? 'brigade' : 'brigades');
   const stance = (p: Posture) => { let why = ''; for (const id of mine) { const r = st.setPosture(id, p); if (!r.ok) why = r.reason ?? ''; } setSaid(why || `Our troops: ${POSTURES[p].label.toLowerCase()}`); };
   const list = (l: typeof ours, own: boolean) => l.map((s) => (
     <button key={s!.id} disabled={!own || s!.nation !== me} onClick={() => showUnit(s!.id)} title={`${UNIT_TYPES[s!.type as keyof typeof UNIT_TYPES].label}, ${pct(s!.strength)} strong${s!.shaken ? ', shaken' : ''}`} className="grid h-10 w-10 place-items-center border border-th-hair bg-th-panel disabled:cursor-default">
@@ -64,25 +80,30 @@ export function BattleCard({ pid }: { pid: number }) {
     </button>
   ));
   const verbs: Verb[] = [
-    ...help.map((h, i) => ({ icon: unitPicture(h.u.type), label: `Send ${unitName(h.u)}`, sub: `${pct(h.u.strength)} strong, there in ${turnWord(h.days)}`, main: i === 0, run: () => { const r = st.move(h.u.id, pid); setSaid(r.ok ? 'On the way' : r.reason ?? 'It cannot'); } })),
-    { icon: 'expel', label: 'Pull out', sub: 'To the next province of ours', why: !mine.length ? 'None of ours is here' : fallBackTo(mine[0]) === null ? 'Nowhere to fall back to' : null, run: () => { let why = ''; for (const id of mine) { const to = fallBackTo(id); if (to !== null) { const r = st.move(id, to); if (!r.ok) why = r.reason ?? ''; } } setSaid(why || 'Falling back'); } },
+    ...help.map((h, i) => ({ icon: unitPicture(h.u.type), label: `Send ${unitName(h.u)}`, sub: `${pct(h.u.strength)} strong, there ${whenWord(h.days)}`, main: i === 0, run: () => { const r = st.move(h.u.id, pid); setSaid(r.ok ? (r.days ? `On the way, there ${whenWord(r.days)}` : 'It has joined them') : r.reason ?? 'It cannot'); } })),
+    ...(sea ? [
+      ...seaStrikers(pid, me).map((x, i): Verb => ({ icon: unitPicture(x.u.type), label: `Strike with ${unitName(x.u)}`, sub: `At once: ${pct(x.plan.chance)} chance to hit`, main: i === 0, run: () => askSeaStrike([x.u.id], pid) })),
+      ...shipsToSend(pid, me).map((h): Verb => ({ icon: unitPicture(h.u.type), label: `Send ${unitName(h.u)}`, sub: `${pct(h.u.strength)} strong, there ${whenWord(h.days)}`, run: () => { const r = st.sail(h.u.id, pid); setSaid(r.ok ? (r.days ? `On the way, there ${whenWord(r.days)}` : 'It has joined them') : r.reason ?? 'It cannot'); } })),
+      { icon: 'expel', label: 'Break off', sub: 'Our ships make for port', why: mine.length ? null : 'None of ours is here', run: () => { let why = ''; for (const id of mine) { const u = st.units.find((x) => x.id === id), to = u && portFor(u); if (to === null || to === undefined) why = 'No port of ours can be reached'; else { const r = st.sail(id, to); if (!r.ok) why = r.reason ?? ''; } } setSaid(why || 'They make for port'); } } satisfies Verb,
+    ] : []),
+    ...(sea ? [] : [{ icon: 'expel', label: 'Pull out', sub: 'To the next province of ours', why: !mine.length ? 'None of ours is here' : fallBackTo(mine[0]) === null ? 'Nowhere to fall back to' : null, run: () => { let why = ''; for (const id of mine) { const to = fallBackTo(id); if (to !== null) { const r = st.move(id, to); if (!r.ok) why = r.reason ?? ''; } } setSaid(why || 'Falling back'); } } satisfies Verb]),
     { icon: 'talk', label: 'Talk of a ceasefire', sub: 'Terms and the state of the war', run: () => openTopic('army.war') },
   ];
   return (
     <CardFrame title={`Battle of ${place(pid)}`} onClose={close}>
       <div data-testid="battle-card">
-        <p className="text-th-row text-th-muted">Turn {turnsOf(v.days)}. {attacking ? `We attack ${nameOf(v.defender)}.` : `${nameOf(v.attacker)} attacks us.`}</p>
+        <p className="text-th-row text-th-muted">{v.coming ? 'They have met. End the turn to fight it out.' : `Turn ${turnsOf(v.days)}.`} {attacking ? `We attack ${nameOf(v.defender)}.` : `${nameOf(v.attacker)} attacks us.`}</p>
         <div className="my-3"><OddsBar share={share} colors={colorsOf(me, attacking ? v.defender : v.attacker)} says={`We have ${pct(share)} of the strength on the field`} left={<Flag iso2={flagOf(me)} className="h-5" />} right={<Flag iso2={flagOf(attacking ? v.defender : v.attacker)} className="h-5" />} /></div>
-        <p className="mb-1 text-th-row font-semibold">{!ours.length && !theirs.length ? 'The field is empty: it is settled when the turn ends' : share > 0.6 ? 'We are winning' : share < 0.4 ? 'We are losing' : 'It hangs in the balance'}</p>
-        <Stat label="Ours" value={ours.length ? `${ours.length} ${ours.length === 1 ? 'brigade' : 'brigades'}, ${pct(mean(ours))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(ours, true)}</div>
-        <Stat label="Theirs" value={theirs.length ? `${theirs.length} ${theirs.length === 1 ? 'brigade' : 'brigades'}, ${pct(mean(theirs))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(theirs, false)}</div>
+        <p className="mb-1 text-th-row font-semibold">{!ours.length && !theirs.length ? 'The field is empty: it is settled when the turn ends' : v.coming ? (share > 0.6 ? 'We are the stronger side' : share < 0.4 ? 'They are the stronger side' : 'The sides are even') : share > 0.6 ? 'We are winning' : share < 0.4 ? 'We are losing' : 'It hangs in the balance'}</p>
+        <Stat label="Ours" value={ours.length ? `${ours.length} ${kind(ours.length)}, ${pct(mean(ours))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(ours, true)}</div>
+        <Stat label="Theirs" value={theirs.length ? `${theirs.length} ${kind(theirs.length)}, ${pct(mean(theirs))} strong` : 'Nobody left on the field'} /><div className="flex gap-1 py-1">{list(theirs, false)}</div>
         {(v.support.attacker > 0 || v.support.defender > 0) && <Stat label="Guns firing in support" value={`${attacking ? v.support.attacker : v.support.defender} of ours, ${attacking ? v.support.defender : v.support.attacker} of theirs`} />}
         {v.arriving.map((a) => <Stat key={a.nation} label={`Coming, ${nameOf(a.nation)}`} value={`${a.count} in ${turnWord(a.inDays)}`} bad={mapEnemies(a.nation, me)} />)}
-        <p className="pb-1 pt-2 text-th-label font-semibold">How our troops fight</p>
-        <div className="mb-2 grid grid-cols-3 gap-2">{(['HOLD', 'ENTRENCH', 'ASSAULT'] as Posture[]).map((p) => <Button key={p} icon={p === 'HOLD' ? 'forces' : p === 'ENTRENCH' ? 'dig' : 'attack'} title={POSTURES[p].reason} disabled={!mine.length} onClick={() => stance(p)} className="!h-auto min-h-10 whitespace-normal leading-tight">{POSTURES[p].label}</Button>)}</div>
+        {!sea && <><p className="pb-1 pt-2 text-th-label font-semibold">How our troops fight</p>
+        <div className="mb-2 grid grid-cols-3 gap-2">{(['HOLD', 'ENTRENCH', 'ASSAULT'] as Posture[]).map((p) => <Button key={p} icon={p === 'HOLD' ? 'forces' : p === 'ENTRENCH' ? 'dig' : 'attack'} title={POSTURES[p].reason} disabled={!mine.length} onClick={() => stance(p)} className="!h-auto min-h-10 whitespace-normal leading-tight">{POSTURES[p].label}</Button>)}</div></>}
         <Verbs list={verbs} />
         {said && <p role="status" className="pt-1 text-th-label">{said}.</p>}
-        <SiegeBlock pid={pid} />
+        {!sea && <SiegeBlock pid={pid} />}
       </div>
     </CardFrame>
   );
@@ -133,7 +154,7 @@ export function SiegeBlock({ pid }: { pid: number }) {
     ] : s.holder === me ? [
       { icon: 'attack', label: 'Break out', sub: 'Costs a quarter of the garrison, the city is lost', main: true, why: s.breakout ? 'It is ordered' : null, run: () => did(breakOut(pid), 'They break out this turn') },
       { icon: 'unrecognise', label: sure ? 'Yes, give it up' : 'Surrender the city', sub: 'The garrison is taken, nobody else dies', why: s.yields ? 'It is ordered' : null, run: () => { if (!sure) return setSure(true); setSure(false); did(surrenderCity(pid), 'It opens its gates this turn'); } },
-      ...helpFor(pid, me, 2).map((h) => ({ icon: unitPicture(h.u.type), label: `Relieve it: ${unitName(h.u)}`, sub: `There in ${turnWord(h.days)}`, run: () => did(useUnitStore.getState().move(h.u.id, pid), 'On the way') })),
+      ...helpFor(pid, me, 2).map((h) => ({ icon: unitPicture(h.u.type), label: `Relieve it: ${unitName(h.u)}`, sub: `There ${whenWord(h.days)}`, run: () => did(useUnitStore.getState().move(h.u.id, pid), 'On the way') })),
     ] : [];
   return (
     <div data-testid="siege-block" className="my-2 border-b border-th-hair py-3">
@@ -183,6 +204,8 @@ export function SeaBlock({ pid }: { pid: number }) {
     <div data-testid="sea-block">
       <WhoEarns pid={pid} />
       <Stat label="Ships here" value={here.length ? [...new Set(here.map((u) => u.nation))].map((n) => `${here.filter((u) => u.nation === n).length} of ${n === me ? 'ours' : nameOf(n)}`).join(', ') : 'None seen'} />
+      {seaStrikers(pid, me, 3).map((x) => <Button key={x.u.id} kind="primary" className="my-1 w-full" onClick={() => askSeaStrike([x.u.id], pid)}>Strike with {unitName(x.u)}: {pct(x.plan.chance)} chance to hit</Button>)}
+      {battleView(pid) && <Button className="my-1 w-full" onClick={() => showBattle(pid)}>See the battle</Button>}
       <Stat label="Blockade" value={holds.length ? holds.map((b) => `${pct(b.held.get(pid) ?? 0)} shut to ${nameOf(b.target)}`).join(', ') : 'None'} bad={holds.some((b) => b.target === me)} />
       {strait && <p className="py-1 text-th-label">{strait.behind ? `Every country on ${strait.behind} has its way out through here.` : 'A narrow passage: a few ships can close it.'}</p>}
       {ours.map((u) => <button key={u.id} onClick={() => showUnit(u.id)} className="flex min-h-9 w-full items-center justify-between border-b border-th-hair text-left text-th-row hover:bg-th-header"><span>{unitName(u)}</span><span className="text-th-label text-th-muted">{pct(u.strength)} strong</span></button>)}
@@ -276,8 +299,8 @@ export function TroopsBlock({ pid }: { pid: number }) {
   const rally = useStanding((s) => s.rally), me = playerActor() ?? '', holder = controllerOf(pid), ours = holder === me;
   if (!ours && !mapEnemies(me, holder)) return null;
   const near = helpFor(pid, me, 3);
-  const attack = (ids: string[]) => { const p = assaultPlan(ids, pid); return { sub: p.ok ? [oddsWords(p), p.etaDays ? `there in ${turnWord(p.etaDays)}` : 'at once'].filter(Boolean).join(', ') : undefined, why: p.ok ? null : p.reason ?? 'Not now' }; };
-  const list: Verb[] = near.map(({ u, days }) => ({ icon: unitPicture(u.type), label: `${ours ? 'Send' : 'Attack with'} ${unitName(u)}`, ...(ours ? { sub: `${pct(u.strength)} strong, there in ${turnWord(days)}` } : attack([u.id])), run: () => askSend([u.id], pid) }));
+  const attack = (ids: string[]) => { const p = assaultPlan(ids, pid); return { sub: p.ok ? [oddsWords(p), `there ${whenWord(p.etaDays ?? 0)}`].filter(Boolean).join(', ') : undefined, why: p.ok ? null : p.reason ?? 'Not now' }; };
+  const list: Verb[] = near.map(({ u, days }) => ({ icon: unitPicture(u.type), label: `${ours ? 'Send' : 'Attack with'} ${unitName(u)}`, ...(ours ? { sub: `${pct(u.strength)} strong, there ${whenWord(days)}` } : attack([u.id])), run: () => askSend([u.id], pid) }));
   if (!ours && near.length > 1) list.unshift({ icon: 'war', label: `Attack with all ${near.length}`, main: true, ...attack(near.map((x) => x.u.id)), run: () => askSend(near.map((x) => x.u.id), pid) });
   if (ours) list.push({ icon: rally === pid ? 'base' : 'goal', label: rally === pid ? 'New units stay at base' : 'New units gather here', sub: rally === pid ? 'Now they march here' : 'They march here once ready', run: () => rallyAt(rally === pid ? null : pid) });
   return (

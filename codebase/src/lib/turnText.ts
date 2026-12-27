@@ -6,6 +6,8 @@ import { YEAR_HOURS } from '@/config/economy';
 export const turnsOf = (days: number) => Math.max(1, Math.ceil(days / TURN_DAYS - 1e-9));
 /** "1 turn", "3 turns": the turns a span of days takes. */
 export const turnWord = (days: number) => { const n = turnsOf(days); return `${n} turn${n === 1 ? '' : 's'}`; };
+/** When something of ours is there, by the days left once this turn's way is made: "this turn", "in 2 turns". */
+export const whenWord = (days: number) => (days <= 0.01 ? 'this turn' : `in ${turnWord(days)}`);
 /** The same for a span of years. */
 export const yearsWord = (years: number) => turnWord((years * YEAR_HOURS) / 24);
 /** The same for a count of turns, in a sentence. */

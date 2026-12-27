@@ -22,9 +22,11 @@ import { resetNavalWar } from '@/store/navalWar';
 import { resetMarketWatch } from '@/store/marketWatch';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useUIStore } from '@/store/uiStore';
+import { useNotificationStore } from '@/store/notificationStore';
 import { useFirstSteps } from '@/store/firstSteps';
 
 export function startCampaign(nation: string): void {
+  useNotificationStore.setState({ toasts: [], log: [] });
   for (const s of [useEconomyStore, usePoliticsStore, useDiplomacyStore, useBriefingStore, useDialogueStore, useRegimeStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useWwpiStore]) s.getState().reset();
   resetPrestige(); forgetLandmarks(); useMoods.getState().reset();
   useOrgStore.getState().reset();

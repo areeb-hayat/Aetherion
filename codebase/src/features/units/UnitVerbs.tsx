@@ -38,7 +38,7 @@ export function unitDoing(u: Unit): string {
 export function UnitVerbs({ unit: u, row }: { unit: Unit; row?: boolean }) {
   const [fan, setFan] = useState<{ of: string; items: FanItem[] } | null>(null);
   useEffect(() => setFan(null), [u.id]);
-  const land = domainOfType(u.type) === 'land', back = land ? fallBackTo(u.id) : null, fight = land && battleView(u.location) ? u.location : null;
+  const land = domainOfType(u.type) === 'land', back = land ? fallBackTo(u.id) : null, fight = (land || domainOfType(u.type) === 'naval') && battleView(u.location) ? u.location : null;
   const list: Verb[] = ringOrders(u).map((o) => ({ icon: ORDER_ICON[o.id], label: o.label, sub: SAYS[o.id], why: o.enabled ? null : o.why ?? 'Not now', run: () => { if (o.fan) setFan(fan?.of === o.id ? null : { of: o.id, items: o.fan() }); else { setFan(null); o.run?.(); } } }));
   if (fight !== null) list.unshift({ icon: 'war', label: 'See the battle', sub: 'Who is winning, who can help', main: true, run: () => showBattle(fight) });
   if (land && (fight !== null || u.strength < 0.6)) list.push({ icon: 'expel', label: 'Withdraw', sub: 'To the next province of ours', why: back === null ? 'Nowhere to fall back to' : null, run: () => { const r = useUnitStore.getState().move(u.id, back!); tell(r.ok ? `Falling back to ${useWorldStore.getState().provinces.get(back!)?.name}` : r.reason ?? 'Not possible', '', r.ok ? 'INFO' : 'HIGH'); } });

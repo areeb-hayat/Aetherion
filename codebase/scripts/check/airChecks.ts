@@ -146,7 +146,7 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
   });
 
   run('air: what a strike meets (weather, damaged runways, sites on the way in, surprise)', () => {
-    stage((u) => u.type === 'STRIKE' || u.type === 'FIGHTER');
+    stage((u) => (u.type === 'STRIKE' && u.nation === 'IND') || u.type === 'FIGHTER');
     const sq = U().units.find((u) => u.nation === 'IND' && u.type === 'STRIKE')!;
     // a target with a Pakistani district between it and the base
     const base = sq.location;
@@ -178,7 +178,7 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     until(far, true); useSimStore.setState({ gameHours: hours() + 24 });
     const storm = f().targetLoss;
     ok(Math.abs(storm / whole - WEATHER.airSorties) < 0.05, `and in bad weather only ${pct(storm / whole)} of the blow arrives`);
-    // surprise: the same strike day after day; sometimes nobody goes up in time
+    // surprise: the same strike day after day (their bombers are grounded: they would close our runway in answer); sometimes nobody goes up in time
     const reports: string[] = [];
     put(sq.id, { order: { kind: 'MISSION', mission: 'STRIKE', target: far, strike: 'POWER' } });
     for (let i = 0; i < 60; i++) { put(sq.id, { strength: 1, readiness: 1 }); useUnitStore.setState({ infra: {} }); useNotificationStore.setState({ log: [] }); day(); for (const n of useNotificationStore.getState().log) { if (/strike on/i.test(n.headline)) reports.push(`${n.headline} ${n.detail}`); } }

@@ -3,6 +3,8 @@
 import { NUCLEAR, type NuclearStage } from '@/config/nuclear';
 import { PLANTS } from '@/config/armsDictionary';
 import type { Programme } from '@/sim/nuclear';
+import { unmetOf } from '@/sim/stockChannel';
+import { holdsGround } from '@/store/zoneHold';
 import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import { asRun, lineOf, plantsOf, setBomb, stopped } from '@/store/plants';
@@ -15,11 +17,18 @@ export const stationsOf = (nation: string): Site[] => { const t = useSimStore.ge
 const missileFactories = (nation: string): Site[] => plantsOf(nation).filter((s) => s.code === PLANTS.MISSILE.code);
 export const bombFactories = (nation: string): Site[] => missileFactories(nation).filter((s) => lineOf(s.id).bomb && !stopped(s));
 
-/** How many places work on this stage, at most three: 0 = the work stands still. */
-export const atomPace = (nation: string, stage: NuclearStage): number => Math.min(NUCLEAR.mostPlaces, (stage <= 2 ? stationsOf(nation) : bombFactories(nation)).length);
+/** How many places work on this stage, at most three. */
+export const atomPlaces = (nation: string, stage: NuclearStage): number => Math.min(NUCLEAR.mostPlaces, (stage <= 2 ? stationsOf(nation) : bombFactories(nation)).length);
+/** Whether the fuel is made of uranium bought abroad: our own ground gives none. */
+export const buysFuel = (nation: string): boolean => !holdsGround(nation, NUCLEAR.needsUranium);
+/** Tonnes of bought uranium the stations take a turn while the fuel is made. */
+export const fuelNeed = (nation: string): number => (buysFuel(nation) ? NUCLEAR.fuel.perTurn * atomPlaces(nation, 1) : 0);
+/** How fast this stage goes, in places at work: 0 = it stands still. Short of the uranium it buys, the fuel goes that much slower. */
+export const atomPace = (nation: string, stage: NuclearStage): number => atomPlaces(nation, stage) * (stage === 1 && buysFuel(nation) ? 1 - unmetOf(nation, 'URANIUM') : 1);
 /** What the work waits for, in plain words, or null. */
 export function atomWaits(nation: string, stage: NuclearStage): string | null {
   if (atomPace(nation, stage) > 0) return null;
+  if (stage === 1 && atomPlaces(nation, 1) > 0) return 'It waits for uranium: our ground gives none and the depot is empty.';
   if (stage <= 2) return 'It waits for a working nuclear power station.';
   return missileFactories(nation).length ? 'Set a missile factory to work on it.' : 'Build a missile factory first.';
 }

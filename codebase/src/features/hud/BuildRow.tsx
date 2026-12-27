@@ -76,7 +76,7 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
           {[...free, ...shut].map(({ zone: z, reason }) => { const raw = depositOn(pid, z.id); return (
             <button key={z.id} data-plain data-order={`Build ${name.toLowerCase()}`} aria-disabled={!!reason} onClick={() => place(z.id)} className={`paper sheet-press zone ${reason ? 'tile-off' : ''}`}>
               <b>Zone {all.findIndex((x) => x.id === z.id) + 1}</b><span>{(z.n ?? z.t.toLowerCase().replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase())}{z.g.length ? `, ${z.g.join(', ')}` : ''}</span>
-              {raw && <span className="flex items-center gap-1"><RawIcon res={raw.res} size={16} />{reason === 'Already built on' ? '' : worksFor(raw.res) ?? ''}</span>}<span className={reason ? 'tile-why' : 'tile-gain'}>{reason ?? 'Free'}</span>
+              {raw && <span className="flex items-center gap-1"><RawIcon res={raw.res} size={16} />{reason === 'Already built on' ? '' : worksFor(raw.res) ?? ''}</span>}<span className={reason ? 'tile-why' : 'tile-gain'}>{reason ?? ((g) => (g ? `+${amountGoods(g.id, g.perTurn)} a turn` : 'Free'))(code ? earningsOf(code, pid, z.id).stock.find((x) => x.from !== 'factory' && x.from !== 'saved') : undefined)}</span>
             </button>); })}
         </div>
       </div>
@@ -85,7 +85,7 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
   const sea = !!province?.isSea, every = buildOptions(pid).filter((o) => !!BUILDING_BY_CODE.get(o.code)!.atSea === sea), fits = (c: string) => zoneChoices(c, pid).some((z) => z.zone.id === at && !z.reason);
   // a picked zone that is already used (or the city) is no restriction: the zone is chosen after
   const here = at !== undefined && every.some((o) => fits(o.code)) ? at : undefined, options = here === undefined ? every : every.filter((o) => fits(o.code));
-  const has = province?.data.resources ?? {}, found = Object.keys(has).filter((r) => (has as Record<string, number>)[r] > 0), kind = group || 'Earners', earns = (c: string) => revenueOf(c, pid, me).revenue;
+  const has = province?.data.resources ?? {}, found = Object.keys(has).filter((r) => (has as Record<string, number>)[r] > 0), kind = group || 'Earners', earns = (c: string) => { const e = earningsOf(c, pid, here); return revenueOf(c, pid, me).revenue + Math.max(0, e.worth) * 52; };
   // a works on the ground's riches shows only where they are
   const shown = options.filter((o) => { const d = BUILDING_BY_CODE.get(o.code)!; return d.group !== 'Resources' || d.needs!.some((r) => found.includes(r)); });
   const list = kind === 'Earners'

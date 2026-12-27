@@ -6,6 +6,7 @@ import { nextNeed } from '@/features/map/Pulses';
 import { HowToPlay } from '@/features/menu/Welcome';
 import { Dock } from '@/features/hud/Dock';
 import { OrderNotes, doAdvice } from '@/features/hud/Shell';
+import { Reply } from '@/features/hud/Reply';
 import { Table } from '@/features/hud/Table';
 import { TurnCorner } from '@/features/hud/TurnCorner';
 import { SubjectMap } from '@/features/hud/SubjectMap';
@@ -51,7 +52,7 @@ import { startEngine, stopEngine, setSimSpeed } from '@/engine/engineSingleton';
 import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
-import { wakeCampaign } from '@/store/wake';
+import { openCampaign } from '@/store/wake';
 import { useSessionStore } from '@/store/sessionStore';
 import { KEYS } from '@/config/keybindings';
 import { endTurn, onTurnOver } from '@/store/turns';
@@ -139,7 +140,7 @@ export default function App() {
   // treasury drift rate (net balance/hour) and every economic HUD readout.
   useEffect(() => {
     if (screen === 'playing' && playerNation && worldLoaded) {
-      wakeCampaign();
+      openCampaign();
     }
   }, [screen, playerNation, worldLoaded]);
 
@@ -294,6 +295,7 @@ export default function App() {
             <div className="dock-room pointer-events-none absolute z-10 flex items-start justify-end"><Dock /></div>
             <Table />
             <OrderNotes />
+            <Reply />
           </motion.div>
         )}
       </AnimatePresence>

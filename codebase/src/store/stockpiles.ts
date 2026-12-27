@@ -24,13 +24,14 @@ import { work } from '@/sim/buildingChannel';
 import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
-import { publishUnmet } from '@/sim/stockChannel';
+import { depot, publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
 import { blockadeCuts, knockedOutNow } from '@/sim/damageChannel';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { arsenalsAtWork, ensureWorks, workingMakers } from '@/store/arsenals';
 import { earnerOf, heldZones } from '@/store/zoneHold';
+import { downNow, groundHurt, savedNow } from '@/store/groundHurt';
 import { zoneProvince } from '@/config/zones';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { useWorldStore } from '@/store/worldStore';
@@ -195,6 +196,8 @@ function inputs(): Inputs {
     atWar,
     works: finishedWorks(hours),
     taken: takenDeposits(),
+    down: downNow(),
+    saved: savedNow(hours),
     arsenals: arsenalsAtWork(hours),
     makers: workingMakers(hours),
     built: withPlants(developmentBurn()),
@@ -226,7 +229,7 @@ function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<strin
 /** The deposits an enemy brigade stands on inside a province it has not taken, and the part of the deposit under each. */
 export function takenDeposits(): { pid: number; res: string; share: number; holder: string }[] {
   const out: { pid: number; res: string; share: number; holder: string }[] = [];
-  for (const [zone, holder] of heldZones()) { const pid = zoneProvince(zone), d = depositOn(pid, zone); if (d) out.push({ pid, res: d.res, holder, share: 1 / depositsOf(pid).filter((x) => x.res === d.res).length }); }
+  for (const [zone, holder] of heldZones()) { if (groundHurt(zone)) continue; const pid = zoneProvince(zone), d = depositOn(pid, zone); if (d) out.push({ pid, res: d.res, holder, share: 1 / depositsOf(pid).filter((x) => x.res === d.res).length }); }
   return out;
 }
 
@@ -248,13 +251,14 @@ function finishedWorks(hours: number): { pid: number; holder: string; needs: rea
   return out;
 }
 
-let cache: { key: string; flows: Map<string, Flow> } | null = null;
+let cache: { key: string; hurt: unknown; ground: unknown; flows: Map<string, Flow> } | null = null;
 /** Every nation's flows for today, kept for the game-day and until a depot or an order changes them (touchStockpiles). */
 export function flowsNow(): Map<string, Flow> {
   // (and never what was reckoned before the world was read in: that is a world without mines)
   const key = `${useWorldStore.getState().provinces.size}|${Math.floor(useSimStore.getState().gameHours / 24)}|${useStockpiles.getState().rev}`;
-  if (cache?.key === key) return cache.flows;
-  cache = { key, flows: computeFlows(inputs()) };
+  const { hurt, ground } = useBuildingStore.getState(); // (what was struck this turn gives nothing from this turn)
+  if (cache?.key === key && cache.hurt === hurt && cache.ground === ground) return cache.flows;
+  cache = { key, hurt, ground, flows: computeFlows(inputs()) };
   return cache.flows;
 }
 
@@ -301,6 +305,8 @@ export function* stockpilesDay(gameHours: number): Bits {
   yield;
   notices();
 }
+
+depot.of = stockOf;
 
 /* ---- what a shortage does (config/stockpiles STOCK_RULES.bite; sim/stockChannel is what the other systems read) -------- */
 
@@ -459,12 +465,12 @@ export function orderCost(unitId: string, target: number): Bag {
 export const strikeBag = (u: Unit): Bag => orderBag(u, 1, true, MISSILE_RANGE_KM[u.type] === undefined ? 1 : 0);
 
 /** Give an order: refused, in plain words, if the depot cannot pay for it; a march or sailing is paid now, a standing order is checked now and paid each turn it stands (by the flows). */
-export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turns?: number; standing?: boolean } = {}): Result {
+export function payOrder(u: Unit, target: number, o: { munitions?: boolean; turns?: number; standing?: boolean; /** Only ask: nothing is paid. */ ask?: boolean } = {}): Result {
   const plan = orderTurns(u, target);
   const bag = orderBag(u, o.turns ?? plan.turns, o.munitions ?? false, o.munitions || isAttack(u, target) ? 1 : 0);
   const lack = bagShort(u.nation, bag);
   if (lack) return { ok: false, reason: `Cannot supply it. ${lack}` };
-  if (!(o.standing ?? plan.standing)) spendBag(u.nation, bag, o.munitions ? 'Strikes and attacks' : 'Moving our units');
+  if (!o.ask && !(o.standing ?? plan.standing)) spendBag(u.nation, bag, o.munitions ? 'Strikes and attacks' : 'Moving our units');
   return { ok: true };
 }
 

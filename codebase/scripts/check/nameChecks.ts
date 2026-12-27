@@ -28,6 +28,7 @@ export function nameChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('real: names 2: a city of ours takes a new name on the map, in its province, on its river and in the news; it keeps it when it is lost', () => {
+    const before = W().cities; // (left standing, every later check of the same worker had other capitals)
     freshCampaign('EGY'); useWorldStore.setState({ cities: JSON.parse(readFileSync('public/data/map/cities.json', 'utf8')) });
     const cities = W().cities, city = cities.find((c) => c.name === 'Cairo')!, all = cities.filter((c) => W().provinces.get(c.province)?.nationId === 'EGY'), place = all.find((c) => c.name === W().provinces.get(c.province)!.name && waterZoneOf(c.province) !== undefined) ?? all.find((c) => c.name === W().provinces.get(c.province)!.name)!;
     ok(!!city && !!place, `Egypt has ${all.length} towns on the map; ${place?.name} gave its province its name`);
@@ -47,7 +48,7 @@ export function nameChecks({ run, ok, freshCampaign }: Kit) {
     const theirs = cities.find((c) => W().provinces.get(c.province)?.nationId === 'SDN' && citiesIn(c.province)[0] === c)!, old = theirs.name; W().transfer([theirs.province], 'EGY'); useUnitStore.setState((s) => ({ control: { ...s.control, [theirs.province]: 'EGY' } }));
     ok(renameCity(theirs, 'Port Victory').ok, `${old}, taken from Sudan, becomes Port Victory`); namesTurn(); ok(theirs.name === 'Port Victory', 'as long as we hold it');
     W().transfer([theirs.province], 'SDN'); useUnitStore.setState((s) => { const control = { ...s.control }; delete control[theirs.province]; return { control }; }); namesTurn(); ok(theirs.name === old && told().some((h) => h === `Port Victory is ${old} again`), 'and Sudan gives it its old name back when it has it again');
-    W().restoreBorders(); useMarks.setState({ cities: {} }); applyNames();
+    W().restoreBorders(); useMarks.setState({ cities: {} }); applyNames(); useWorldStore.setState({ cities: before });
   });
 
   run('real: flags 1: a unit flies its own flag beside the country\'s, and our country and our vassals fly another only by the rules', () => {

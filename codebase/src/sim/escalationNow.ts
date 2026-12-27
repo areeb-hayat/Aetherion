@@ -10,6 +10,7 @@
  *  reserves grown with its economy), and supply-chain integrity beyond the
  *  sanctions on it.
  */
+import { seenNuclear } from '@/sim/nuclearChannel';
 import { LOCKS } from '@/config/escalation';
 import { WAR_RULES } from '@/config/war';
 import { COALITION } from '@/config/coalition';
@@ -53,7 +54,7 @@ export function factsFor(id: string, war: War, side: Side, causeKnown?: boolean)
   const sanctioners = Object.keys(d.sanctions).filter((k) => k.endsWith('>' + id) && d.sanctions[k].length > 0).length;
   const me = useSessionStore.getState().playerNation;
   const grown = growthMultiplier(id);
-  const det = (s: Side) => belligerents(war, s).reduce((m, n) => Math.max(m, forcesOf(n, years).deterrence), 0);
+  const det = (s: Side) => belligerents(war, s).reduce((m, n) => Math.max(m, forcesOf(n, years).deterrence * seenNuclear.share(id, n)), 0);
   return {
     rung: levelOf(war, viewNow(day)),
     legitimacy: cachedLegitimacy(id),

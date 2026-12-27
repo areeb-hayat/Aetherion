@@ -97,8 +97,15 @@ export const STAGES: Record<NuclearStage, StageDef> = {
 };
 
 export const NUCLEAR = {
-  /** Stage 1 needs uranium in the ground. GDD 17: "Uranium RGO". */
+  /** Stage 1 needs uranium: out of our own ground, or bought. GDD 17: "Uranium RGO". */
   needsUranium: 'uranium',
+  /** Without ground of its own a country buys it (owner, 2026-12-27): tonnes each station takes a turn while the fuel is made, and what must lie in the depot to begin. Our picks: some 25 kg of weapon fuel out of 5 t each, with what is lost on the way. */
+  fuel: { perTurn: 3, start: 15 },
+  /** Closeness a country asks before it sells uranium (config/dealsDictionary TIER): a close friend. */
+  uraniumTier: 3,
+  /** A weapon that is ready and was never tested (owner, 2026-12-27: the test is optional). days: how long the best spies need to find it out, divided by what they really see. awe: how much of its weight it carries with those who found it out.
+   *  opinion: how much of the anger of a test they feel. The full answer of the world waits for the test. Our picks. */
+  secret: { days: 360, awe: 0.6, opinion: 0.5 },
 
   /** What a programme costs while it runs, as a share of GDP a year. "Vast
    *  resource dedication" — a modelling choice at the order of the estimates

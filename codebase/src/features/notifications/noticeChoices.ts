@@ -8,7 +8,8 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
 import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
-import { openTrade, showNation } from '@/store/askOrder';
+import { openTrade, showNation, showPath } from '@/store/askOrder';
+import { PATH_NOTICE } from '@/store/pathFollow';
 import { useTrade } from '@/features/trade/common';
 import { deals, posts } from '@/store/stockpiles';
 import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
@@ -52,6 +53,9 @@ export function noticeChoices(e: GameEvent): Choice[] {
     for (const [i, o] of (d?.options ?? []).entries()) out.push({ id: o.id, label: o.label, kind: i ? 'secondary' : undefined, hint: [o.says, optionChips(d!, o.id).map((c) => c.text).join(', ')].filter(Boolean).join(' '), says: o.says, chips: optionChips(d!, o.id), run: () => { const r = choose(id, o.id); return r.ok ? r.result : r.reason; } });
     return out;
   }
+
+  // a weapon we follow: its way, open at the step that waits (store/pathFollow)
+  if (e.id.startsWith(PATH_NOTICE)) return [{ id: 'path', label: 'Show the way', run: () => { showPath(e.id.slice(PATH_NOTICE.length)); return undefined; } }];
 
   // made in our plants: one button recruits it, or says where a base for it could stand (A3)
   if (e.id.startsWith(MADE_NOTICE)) {

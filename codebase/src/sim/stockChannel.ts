@@ -10,6 +10,10 @@ let unmet: Readonly<Record<string, Partial<Record<StockId, number>>>> = {};
 export function publishUnmet(m: Readonly<Record<string, Partial<Record<StockId, number>>>>) {
   unmet = m;
 }
+/** What lies in a country's depots (store/stockpiles sets it), for the stores that load before the depots do. */
+export const depot = { of: (_nation: string, _id: StockId): number => 0 };
+/** Whether a country is close enough to sell us uranium (store/dealCase knows how close we are). */
+export const uraniumFriend = { is: (_seller: string): boolean => true };
 /** The share (0..1) of `nation`'s need for `id` that went unmet last turn. */
 export const unmetOf = (nation: string, id: StockId): number => unmet[nation]?.[id] ?? 0;
 export const isShort = (nation: string, id: StockId): boolean => 1 - unmetOf(nation, id) < STOCK_RULES.shortBelow;

@@ -71,7 +71,8 @@ export function Table() {
   useEffect(() => watchFirstSteps(), []);
   useEffect(() => { const on = () => setW(window.innerWidth); window.addEventListener('resize', on); return () => window.removeEventListener('resize', on); }, []);
   // the week is read once: whatever is opened next takes its place
-  useEffect(() => { if (running || asked) closeWeek(); }, [running, asked]);
+  useEffect(() => { if (running) closeWeek(); }, [running]);
+  useEffect(() => { if (asked) closeWeek(); }, [asked]); // (a card that was open already does not put away the paper that comes)
   // a card at the right keeps its ground; an order that waits for our word may lie over it, or its buttons would not fit
   const waits = useUIStore((s) => s.confirm !== null || s.pick !== null), most = w - (waits ? 0 : card), laid = useLaid(most);
   useLayoutEffect(() => {

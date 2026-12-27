@@ -34,8 +34,9 @@
 import { whole, type Bits } from '@/sim/bits';
 import { holdsGround } from '@/store/zoneHold';
 import { recordStrike } from '@/store/strikeStore';
-import { aiAtom, atomPace, stationsOf } from '@/store/atom';
-import { hotTurns, programmeStage } from '@/sim/nuclearChannel';
+import { aiAtom, atomPace, buysFuel, fuelNeed, stationsOf } from '@/store/atom';
+import { depot } from '@/sim/stockChannel';
+import { atomFuel, hotTurns, programmeStage, seenNuclear } from '@/sim/nuclearChannel';
 import { aimsOf, applyBlast, blastZones, nukeReaches } from '@/store/nukeBlast';
 import { zoneWords } from '@/store/zoneStrike';
 import { zoneById, type Zone } from '@/sim/zones';
@@ -125,6 +126,8 @@ interface NuclearState {
   canStart: () => { ok: boolean; reason?: string };
   start: () => { ok: boolean; reason?: string };
   setHalted: (halted: boolean) => void;
+  /** Test the weapon we kept secret: the whole world hears it, and fears us in full. */
+  testNow: () => { ok: boolean; reason?: string };
   /** Can the player demand `target` dismantle its programme, and why not. */
   canDemand: (target: string) => { ok: boolean; reason?: string };
   /** The player's ultimatum to halt `target`'s programme. */
@@ -197,7 +200,7 @@ export const useNuclearStore = create<NuclearState>()(
         if (!isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (get().programmes[me]) return { ok: false, reason: 'A programme is already under way' };
         if (forcesOf(me).warheads > 0) return { ok: false, reason: 'We are already a nuclear power' };
-        if (!holdsGround(me, NUCLEAR.needsUranium)) return { ok: false, reason: 'We hold no ground with uranium to enrich' };
+        if (buysFuel(me) && depot.of(me, 'URANIUM') < NUCLEAR.fuel.start) return { ok: false, reason: `Our ground has no uranium: buy at least ${NUCLEAR.fuel.start} t first. Only close friends sell it` };
         if (!stationsOf(me).length) return { ok: false, reason: 'It is worked out in a nuclear power station: build one first' };
         return { ok: true };
       },
@@ -217,9 +220,17 @@ export const useNuclearStore = create<NuclearState>()(
         set((s) => ({ programmes: { ...s.programmes, [me]: { ...p, halted } }, rev: s.rev + 1 }));
       },
 
+      testNow: () => {
+        const me = playerActor(), p = me ? get().programmes[me] : undefined;
+        if (!me || !p?.secret) return { ok: false, reason: 'We have no weapon waiting for a test' };
+        reveal(me);
+        notify('CRITICAL', 'Our first nuclear test succeeds', `${STAGES[4].about} Expect the world to cut its trade with us, and to think twice before it attacks us.`);
+        return { ok: true };
+      },
+
       dismantle: (nation) => {
         const p = get().programmes[nation];
-        if (!p || p.stage >= 4) return;
+        if (!p || (p.stage >= 4 && !p.secret)) return;
         const programmes = { ...get().programmes };
         delete programmes[nation];
         set((s) => ({ programmes, rev: s.rev + 1 }));
@@ -293,7 +304,7 @@ export const useNuclearStore = create<NuclearState>()(
         let changed = false;
         for (const id of ids) {
           if (id !== me && !programmes[id].halted) aiAtom(id, programmes[id]);
-          const { next, entered } = advanceProgramme(programmes[id], days, gameHours, (stage) => atomPace(id, stage));
+          const { next, entered } = advanceProgramme(programmes[id], days, gameHours, (stage) => atomPace(id, stage), id === me);
           if (next !== programmes[id]) {
             programmes[id] = next;
             changed = true;
@@ -332,7 +343,7 @@ export const useNuclearStore = create<NuclearState>()(
         };
         const observers = new Set<string>(ACTING_POWERS);
         if (me) observers.add(me);
-        const responded = { ...s.responded };
+        const responded = { ...s.responded }, finders: string[] = [];
         let issuer: string | null = null;
         let issuerDeterrence = 0;
         const aiIssuers = new Map<string, string[]>();
@@ -351,7 +362,8 @@ export const useNuclearStore = create<NuclearState>()(
             changed = true;
             yield;
             for (let st = had + 1; st <= knows; st++) {
-              respond(obs, id, st as NuclearStage, allies.has(obs), me);
+              respond(obs, id, st as NuclearStage, allies.has(obs), me, !!p.secret);
+              if (st === 4 && p.secret) finders.push(obs);
               // GDD 17 stage 3: "superpower ultimata". To an AI state too (THE
               // WAY BACK): every nuclear power that has seen the missiles and is
               // not its ally is a candidate to issue one.
@@ -369,6 +381,7 @@ export const useNuclearStore = create<NuclearState>()(
           }
         }
 
+        if (finders.length) notify('HIGH', `${finders.length > 3 ? `${finders.length} countries have` : `${finders.map(nationName).join(' and ')} ${finders.length === 1 ? 'has' : 'have'}`} found out that we have the bomb`, 'We never tested it, so the rest of the world does not know. Those who do think worse of us, and think twice before they attack us.');
         if (issuer && me && programmes[me]) {
           programmes[me] = { ...programmes[me], ultimatum: true };
           const at = gameHours;
@@ -429,7 +442,7 @@ export const useNuclearStore = create<NuclearState>()(
         const isolated = new Set<string>();
         for (const p of Object.values(get().programmes)) {
           if (p.warheads > 0) arsenal.set(p.nation, p.warheads);
-          if (p.stage >= 4) {
+          if (p.stage >= 4 && !p.secret) {
             const embargoed = Object.entries(d.sanctions).some(
               ([k, list]) => k.endsWith(`>${p.nation}`) && list.includes('EMBARGO'),
             );
@@ -485,13 +498,26 @@ export const useNuclearStore = create<NuclearState>()(
 
 programmeStage.of = (nation) => { const p = useNuclearStore.getState().programmes[nation]; return p && !p.halted ? p.stage : 0; };
 
+/** A weapon nobody outside was sure of is out in the open, by a test or by its use: the world answers it as one it has just heard. */
+function reveal(nation: string): void {
+  const s = useNuclearStore.getState(), p = s.programmes[nation];
+  if (!p?.secret) return;
+  const { secret: _, ...open } = p, responded = { ...s.responded };
+  for (const k of Object.keys(responded)) if (k.endsWith(`>${nation}`)) responded[k] = Math.min(3, responded[k]);
+  useNuclearStore.setState({ programmes: { ...s.programmes, [nation]: { ...open, began: { ...p.began, 4: now(), ...(p.stage === 5 ? { 5: now() } : {}) } } }, responded, rev: s.rev + 1 });
+  useNuclearStore.getState().publish();
+}
+seenNuclear.open = (n) => !useNuclearStore.getState().programmes[n]?.secret;
+seenNuclear.share = (obs, n) => (obs === n || seenNuclear.open(n) ? 1 : (useNuclearStore.getState().responded[`${obs}>${n}`] ?? 0) >= 4 ? NUCLEAR.secret.awe : 0);
+atomFuel.list = () => Object.values(useNuclearStore.getState().programmes).flatMap((p): [string, number][] => { const t = p.stage === 1 && !p.halted ? fuelNeed(p.nation) : 0; return t > 0 ? [[p.nation, t]] : []; });
+
 /** A stage reached. The player hears of its own; the world hears of a test. */
 function announce(id: string, stage: NuclearStage, me: string | null) {
   if (id === me) {
     notify(
       stage >= 4 ? 'CRITICAL' : 'HIGH',
-      stage === 4 ? 'Our first nuclear test succeeds' : stage === 5 ? 'We have a nuclear deterrent' : `Our weapons programme reaches ${STAGES[stage].label.toLowerCase()}`,
-      STAGES[stage].about,
+      stage === 4 ? 'Our first nuclear weapon is ready' : stage === 5 ? 'We have a nuclear deterrent' : `Our weapons programme reaches ${STAGES[stage].label.toLowerCase()}`,
+      stage === 4 ? 'Nobody outside knows: we have not tested it. Keep it secret, or test it so that everyone fears it.' : STAGES[stage].about,
     );
   } else if (stage === 4) {
     notify('CRITICAL', `${nationName(id)} tests a nuclear weapon`, 'Every seismograph on earth recorded it. The world will not trade with them the same way again.');
@@ -499,10 +525,10 @@ function announce(id: string, stage: NuclearStage, me: string | null) {
 }
 
 /** `obs` has just learned `nation` reached `stage`. GDD 17's response column. */
-function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean, me: string | null) {
+function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean, me: string | null, secret = false) {
   const d = useDiplomacyStore.getState();
-  const R = NUCLEAR.response[stage];
-  if (R.opinion) d.applyDelta(obs, nation, ally ? R.opinion / 2 : R.opinion);
+  const R = NUCLEAR.response[stage], found = secret && stage === 4;
+  if (R.opinion) d.applyDelta(obs, nation, (ally ? R.opinion / 2 : R.opinion) * (found ? NUCLEAR.secret.opinion : 1));
 
   const ai = obs !== me;
   if (obs === me && stage <= 3) {
@@ -510,7 +536,7 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
   }
   if (ally) return; // allies grumble; they do not punish
 
-  if (stage === NUCLEAR.sanctionAtStage && ai) {
+  if ((stage === NUCLEAR.sanctionAtStage || found) && ai) {
     const band = stance(d.opinionOf(obs, nation)).id;
     if (band === 'COOL' || band === 'TENSE' || band === 'HOSTILE') {
       d.aiAct(obs, nation, 'sanctions', 'answering a nuclear weapons programme');
@@ -520,7 +546,7 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
     d.addCasusBelli(obs, nation, 'A nuclear weapons programme within reach of us', 'nuclear');
   }
   if (stage === 4 && ai) {
-    d.aiAct(obs, nation, 'embargo', 'isolating a state that has tested a nuclear weapon');
+    if (!found) d.aiAct(obs, nation, 'embargo', 'isolating a state that has tested a nuclear weapon');
     // MOTIVE: a RIVAL of the state that has just tested wants its own
     // (India's 1974 test, and Pakistan) — one on the record's list of
     // rivalries, or one at war with it. Hostility alone is not enough: the
@@ -546,6 +572,7 @@ function release(by: string, victim: string, kind: StrikeKind, retaliation: bool
   if (!side) return;
   const at = now();
   const me = playerActor();
+  reveal(by);
   const { provinces } = useWorldStore.getState();
 
   // Tactical warheads land on the front: the victim's ground nearest whoever
@@ -682,7 +709,7 @@ function doctrinePass(now: number): void {
       // GDD 4.1's nuclear shadow: anyone who could answer in kind, and it
       // does not fire. Asked before the war is run forward, which is the
       // dear question.
-      if (answererFor(id, foe, kind, ties)) continue;
+      if (answererFor(id, foe, kind, ties, true)) continue;
       if (!facingDefeat(war, id, now, years)) continue;
 
       // The player is told first. Silence or refusal is the answer.
@@ -726,7 +753,7 @@ function considerProgramme(id: string, motive: Motive): boolean {
   if (id === playerActor() || !isSovereign(id)) return false;
   const s = useNuclearStore.getState();
   if (s.programmes[id] || forcesOf(id).warheads > 0) return false;
-  if (!holdsGround(id, NUCLEAR.needsUranium)) return false;
+  if (!holdsGround(id, NUCLEAR.needsUranium, false)) return false;
   if (underUmbrella(id, tiesFrom(useDiplomacyStore.getState()))) return false;
   useNuclearStore.setState((st) => ({
     programmes: { ...st.programmes, [id]: newProgramme(id, now()) },
@@ -739,7 +766,7 @@ function considerProgramme(id: string, motive: Motive): boolean {
 }
 
 /** Has it the ground for a bomb, and nobody who would use his for it? */
-export const couldSeekBomb = (id: string): boolean => !useNuclearStore.getState().programmes[id] && holdsGround(id, NUCLEAR.needsUranium) && !underUmbrella(id, tiesFrom(useDiplomacyStore.getState()));
+export const couldSeekBomb = (id: string): boolean => !useNuclearStore.getState().programmes[id] && holdsGround(id, NUCLEAR.needsUranium, false) && !underUmbrella(id, tiesFrom(useDiplomacyStore.getState()));
 /** Its plan is a bomb of its own (store/aiPlans). */
 export const seekBomb = (id: string, other: string): boolean => considerProgramme(id, { kind: 'RIVAL', other });
 Object.assign(told, { couldSeekBomb, seekBomb });

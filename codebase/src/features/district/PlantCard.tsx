@@ -7,12 +7,13 @@ import { MissilePicker } from '@/features/units/MissilePicker';
 import { purposeOf } from '@/config/purpose';
 import { STAGES as NUKE_STAGES } from '@/config/nuclear';
 import { useNuclearStore } from '@/store/nuclearStore';
-import { atomPace } from '@/store/atom';
+import { atomPace, atomPlaces, atomWaits } from '@/store/atom';
+import { showPath } from '@/store/askOrder';
 import { forcesOf } from '@/sim/military';
 import { yearsWord } from '@/lib/turnText';
 import { TURNS_A_YEAR } from '@/store/dealCase';
 import { playerActor } from '@/store/diplomacyStore';
-import { addLine, madeButton, plantView, setBomb, setDesign, setKeep, setStudy, usePlants } from '@/store/plants';
+import { addLine, madeButton, orderMissiles, plantView, setBomb, setDesign, setKeep, setStudy, usePlants } from '@/store/plants';
 import { callOff, launcherById, reloadTurns } from '@/store/silos';
 import { useDeals } from '@/store/dealState';
 import { useStockpiles } from '@/store/stockpiles';
@@ -23,9 +24,9 @@ import { useWorldStore } from '@/store/worldStore';
 const n1 = (v: number) => (Math.round(v * 10) / 10).toLocaleString('en-US');
 const Row = ({ a, b }: { a: string; b: string }) => <li className="flex justify-between gap-2"><span>{a}</span><b>{b}</b></li>;
 
-export function PlantCard({ id }: { id: string }) {
+export function PlantCard({ id, choose = false }: { id: string; /** It opens on what else it could make. */ choose?: boolean }) {
   usePlants((s) => s.lines); usePlants((s) => s.studies); usePlants((s) => s.made); useDeals((s) => s.arms); useStockpiles((s) => s.rev); useWarfare((s) => s.stocks);
-  const [msg, setMsg] = useState(''), [pick, setPick] = useState(false), [study, setStudyOpen] = useState(false), [home, setHome] = useState(false);
+  const [msg, setMsg] = useState(''), [pick, setPick] = useState(choose), [study, setStudyOpen] = useState(false), [home, setHome] = useState(false);
   const v = plantView(id);
   if (!v) return null;
   const ready = madeButton(v.design);
@@ -59,19 +60,30 @@ export function PlantCard({ id }: { id: string }) {
       )}
       {!v.study && !v.bomb?.on && <ul className="mt-1">
         <Row a="Made a turn" b={v.perTurn > 0 && v.perTurn < 0.4 ? `one in ${Math.round(1 / v.perTurn)} turns` : n1(v.perTurn)} />
-        <Row a="We hold" b={`${v.held.toLocaleString('en-US')} of ${v.keep.toLocaleString('en-US')} wanted`} />
+        <Row a="We hold" b={v.order ? v.held.toLocaleString('en-US') : `${v.held.toLocaleString('en-US')} of ${v.keep.toLocaleString('en-US')} wanted`} />
         {v.owed > 0 && <Row a="Owed on orders" b={v.owed.toLocaleString('en-US')} />}
         <Row a="Lines" b={v.growing ? `${v.level}, one more in ${v.growing}` : `${v.level} of ${v.most}`} />
         <Row a="Cost a turn at full work" b={money(v.cost)} />
         {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${amountOf(x.id, x.perTurn)} a turn`} />)}
       </ul>}
+      {v.order && !v.study && !v.bomb?.on && (
+        <div className="mt-2 border-th border-th-line bg-th-header p-2" data-testid="missile-order">
+          <p className="flex items-baseline justify-between gap-2 text-th-row"><b>{v.order.n === null ? 'Makes them without end' : v.order.n === 0 ? 'Nothing ordered' : `${v.order.done} of ${v.order.n} made`}</b><span className="shrink-0">{v.order.turns !== null && v.order.n ? `done in ${v.order.turns} turn${v.order.turns === 1 ? '' : 's'}` : v.perTurn > 0 ? `+${n1(v.perTurn)} a turn` : ''}</span></p>
+          {v.order.n !== null && v.order.n > 0 && <Meter value={v.order.done / v.order.n} />}
+          <div className="mt-2 flex flex-wrap gap-1">
+            {[5, 20, 100].map((n) => <Button key={n} title={`${money(n * v.each)}`} onClick={() => orderMissiles(id, n)}>{v.order!.n ? `${n} more` : `Make ${n}`}</Button>)}
+            {v.order.n !== null && <Button onClick={() => orderMissiles(id, null)}>Without end</Button>}
+            {v.order.n !== 0 && <Button onClick={() => orderMissiles(id, 0)}>Stop</Button>}
+          </div>
+        </div>
+      )}
       <div className="mt-1 flex flex-wrap gap-1">
         {v.waiting > 0 && v.homes.length > 1 && <Button onClick={() => setHome(!home)}>{home ? 'Close' : 'Choose their home'}</Button>}
         {!v.study && v.studies.length > 0 && <Button onClick={() => { setStudyOpen(!study); setPick(false); }} title="It makes nothing meanwhile. What it finds out, all our factories know">{study ? 'Close' : 'Work on something new'}</Button>}
         {ready && <Button kind="primary" title={ready.hint} onClick={() => setMsg(ready.run())}>{ready.label}</Button>}
         <Button onClick={() => setPick(!pick)}>{pick ? 'Keep making this' : 'Make something else'}</Button>
-        <Button onClick={() => setKeep(id, Math.max(0, v.keep - step))} title="Hold fewer before it rests">Want {some} fewer</Button>
-        <Button onClick={() => setKeep(id, v.keep + step)} title="Hold more before it rests">Want {some} more</Button>
+        {!v.order && <Button onClick={() => setKeep(id, Math.max(0, v.keep - step))} title="Hold fewer before it rests">Want {some} fewer</Button>}
+        {!v.order && <Button onClick={() => setKeep(id, v.keep + step)} title="Hold more before it rests">Want {some} more</Button>}
         {!v.growing && v.level < v.most && <Button onClick={() => did(addLine(id))}>Add a line {money(v.growCost)}</Button>}
       </div>
       {home && (
@@ -95,7 +107,7 @@ export function PlantCard({ id }: { id: string }) {
           <p>Setting up a new design takes {v.tool.turns} turns and {money(v.tool.cost)}.</p>
           {v.designs.filter((d) => d.id !== v.design).map((d) => (
             <button key={d.id} disabled={!!d.why} onClick={() => did(setDesign(id, d.id))} className="flex min-h-8 w-full flex-col justify-center border-b border-th-hair text-left text-th-row disabled:text-th-muted enabled:hover:bg-th-header">
-              {d.name}<span className="text-th-label">{d.why ?? purposeOf(d.id)}</span>
+              <span className="flex justify-between gap-2"><span>{d.name}</span>{!d.why && <span className="shrink-0 text-th-label">{d.perTurn >= 1 ? `${n1(d.perTurn)} a turn` : `one in ${Math.round(1 / d.perTurn)} turns`}, {money(d.cost)} each</span>}</span><span className="text-th-label">{d.why ?? purposeOf(d.id)}{v.order && !d.why ? ` We hold ${d.held}.` : ''}</span>
             </button>
           ))}
         </div>
@@ -111,20 +123,21 @@ export function StationCard() {
   const me = playerActor(), p = useNuclearStore((s) => (me ? s.programmes[me] : undefined)), [msg, setMsg] = useState('');
   useNuclearStore((s) => s.rev);
   if (!me || (!p && forcesOf(me).warheads > 0)) return null;
-  const nuc = useNuclearStore.getState(), can = nuc.canStart(), n = p ? atomPace(me, p.stage) : 0;
+  const nuc = useNuclearStore.getState(), can = nuc.canStart(), n = p ? atomPace(me, p.stage) : 0, at = p ? atomPlaces(me, p.stage) : 0, waits = p && !p.halted ? atomWaits(me, p.stage) : null;
   return (
     <div className="mt-1 border-b border-th-hair py-3 text-th-label" data-testid="station-card">
       {!p ? <>
-        <p>Its scientists can work out a nuclear weapon. The world will find out: expect sanctions and threats.</p>
+        <p>Its scientists can work out a nuclear weapon. Spies will find it out in time: expect sanctions and threats.</p>
         <Button className="mt-1" disabled={!can.ok} title={can.reason} onClick={() => { const r = nuc.start(); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Work on a nuclear weapon {money(nuc.costPerYear(me) / TURNS_A_YEAR)} a turn</Button>
         {!can.ok && <p className="text-th-muted">{can.reason}</p>}
       </> : p.stage <= 2 ? <>
         <p className="flex justify-between gap-2 text-th-row"><b>{NUKE_STAGES[p.stage].label}</b><span>{p.halted ? 'halted' : n ? `${yearsWord(((1 - p.progress) * NUKE_STAGES[p.stage].years) / n)} left` : 'stands still'}</span></p>
         <Meter value={p.progress} />
-        <p>{NUKE_STAGES[p.stage].about} {n > 1 ? `${n} of our stations work on it.` : 'A second station would make it twice as fast.'}</p>
+        <p>{NUKE_STAGES[p.stage].about} {waits ?? (at > 1 ? `${at} of our stations work on it.` : 'A second station would make it twice as fast.')}</p>
         <Button className="mt-1" onClick={() => nuc.setHalted(!p.halted)}>{p.halted ? 'Go on' : 'Halt the work'}</Button>
       </> : <p>The scientists are done. The work goes on in a missile factory.</p>}
       {msg && <p role="alert" className="text-th-war">{msg}</p>}
+      <Button className="mt-1" onClick={() => showPath('NUKE')}>Every step to the bomb</Button>
     </div>
   );
 }

@@ -13,7 +13,8 @@ import { buildOptions, sitesCoded, useBuildingStore } from '@/store/buildings';
 import { earnerOf, takenShare } from '@/store/zoneHold';
 import { depositsOf, worksFor } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
-import { earningsOf, RIG, rigGives } from '@/store/earnings';
+import { earningsOf, rigGives, SEA_WORKS } from '@/store/earnings';
+import { groundHurt, savedNow } from '@/store/groundHurt';
 import { crewSize } from '@/store/manpower';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
@@ -44,7 +45,8 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
   const w = useWorldStore.getState().provinces, h = useSimStore.getState().gameHours, sites = useBuildingStore.getState().sites, by = new Map<number, Source>();
   const add = (pid: number, amount: number, works: boolean) => { if (amount <= 0) return; const s = by.get(pid); if (s) { s.amount += amount; s.works ||= works; } else by.set(pid, { pid, amount, works }); };
   for (const pid of land(me)) {
-    add(pid, groundOf(pid, STOCK_IDS.indexOf(id)), false);
+    const flat = depositsOf(pid).filter((d) => stockFed(d.res) === id && groundHurt(d.zone)).reduce((n, d) => n + groundYield(pid, d.res) / depositsOf(pid).filter((x) => x.res === d.res).length, 0);
+    add(pid, groundOf(pid, STOCK_IDS.indexOf(id)) - flat, false);
     const p = w.get(pid); if (!p?.data.resources) continue;
     for (const [res, pts] of Object.entries(p.data.resources)) {
       if (!(pts > 0) || stockFed(res) !== id) continue;
@@ -54,7 +56,8 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
   }
   // what our brigades stand on inside a province that is not ours yet, and the rigs we have at sea
   for (const x of takenDeposits()) if (x.holder === me && stockFed(x.res) === id) add(x.pid, groundYield(x.pid, x.res) * x.share * takenShare(x.pid, me), false);
-  for (const x of sitesCoded(RIG)) if (x.doneAt <= h && earnerOf(x.pid) === me) add(x.pid, rigGives(x.pid, id) * takenShare(x.pid, me), true);
+  for (const code of SEA_WORKS) for (const x of sitesCoded(code)) if (x.doneAt <= h && earnerOf(x.pid) === me) add(x.pid, rigGives(x.pid, id, code) * takenShare(x.pid, me), true);
+  for (const x of savedNow(h)) if (x.holder === me && STOCK_IDS[x.k] === id) add(x.pid, x.amount, true);
   if (id === 'AMMO') for (const x of arsenalsAtWork(h)) if (x.holder === me) add(x.pid, AMMO_RULES.perFactory, true);
   if (id in WORKS) for (const m of workingMakers(h)) if (m.id === id && m.holder === me) add(m.pid, WORKS[m.id].makes * m.share, true);
   const list = [...by.values()], sum = list.reduce((n, s) => n + s.amount, 0), made = flowsNow().get(me)?.made[STOCK_IDS.indexOf(id)] ?? 0;

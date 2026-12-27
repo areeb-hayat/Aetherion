@@ -15,6 +15,7 @@ import { PROJECTS } from '@/config/projects';
 import { headOf, runsOf } from '@/store/projects';
 import { STORIES } from '@/config/stories';
 import { stepOf } from '@/store/stories';
+import { strikesOf, strikeSum } from '@/store/strikeBook';
 import { stockView } from '@/store/stockpiles';
 import { signedMoney } from '@/lib/format';
 
@@ -50,8 +51,11 @@ export function weekLines(me: string, turn: number, fresh: readonly GameEvent[],
   const wars = kind('war').filter((e) => e.severity === 'CRITICAL');
   for (const e of wars.slice(0, 2)) out.push({ icon: 'war', says: e.headline, tone: BAD_HEADLINE.test(e.headline) ? -1 : 0, weight: 96, open: e.pid !== undefined ? { pid: e.pid } : { event: e.id } });
   const fights = kind('battle');
-  if (fights.length === 1) out.push({ icon: 'attack', says: fights[0].headline, tone: LOST.test(fights[0].headline) ? -1 : WON.test(fights[0].headline) ? 1 : 0, weight: 88, open: { event: fights[0].id } });
-  else if (fights.length > 1) { const lost = fights.filter((e) => LOST.test(e.headline)).length, won = fights.filter((e) => !LOST.test(e.headline) && WON.test(e.headline)).length; out.push({ icon: 'attack', says: `${fights.length} battles ended`, value: `${won} won, ${lost} lost`, tone: won * 2 > fights.length ? 1 : won * 2 < fights.length ? -1 : 0, weight: 88, open: { topic: 'army.battles' } }); }
+  if (fights.length === 1) out.push({ icon: 'attack', says: fights[0].headline, tone: LOST.test(fights[0].headline) ? -1 : WON.test(fights[0].headline) ? 1 : 0, weight: 95, open: { event: fights[0].id } });
+  else if (fights.length > 1) { const lost = fights.filter((e) => LOST.test(e.headline)).length, won = fights.filter((e) => !LOST.test(e.headline) && WON.test(e.headline)).length; out.push({ icon: 'attack', says: `${fights.length} battles ended`, value: `${won} won, ${lost} lost`, tone: won * 2 > fights.length ? 1 : won * 2 < fights.length ? -1 : 0, weight: 95, open: { topic: 'army.battles' } }); }
+  const flown = strikesOf((turn - 1) * 168, true), borne = strikesOf((turn - 1) * 168, false);
+  if (flown.length) out.push({ icon: 'strike', says: flown.length === 1 ? 'Our strike' : `Our ${flown.length} strikes`, value: strikeSum(flown), tone: flown.some((n) => n.outcome === 'hit') ? 1 : -1, weight: 97, open: { topic: 'army.strikes' } });
+  if (borne.length) out.push({ icon: 'siren', says: borne.length === 1 ? 'They struck us' : `They struck us ${borne.length} times`, value: strikeSum(borne), tone: borne.some((n) => n.outcome === 'hit') ? -1 : 1, weight: 93, open: { topic: 'army.strikes' } });
   const rows = new Map(stockView(me).map((r) => [r.id, r]));
   for (const id of STOCK_IDS) {
     const r = rows.get(id)!;

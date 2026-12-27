@@ -9,9 +9,12 @@ import { isActive, type Unit } from '@/sim/units';
 export const ARTILLERY_KM = 60;
 
 /** The friendly tanker squadron that can top this one up, if there is one. */
+let fleet: { of: unknown; tankers: Unit[] } = { of: null, tankers: [] };
+/** The tankers in the list, kept until it changes: every aircraft in the air asks for one. */
+const tankersOf = (units: readonly Unit[]): Unit[] => (fleet.of === units ? fleet : (fleet = { of: units, tankers: units.filter((t) => t.type === 'TANKER') })).tankers;
 export function tankerFor(units: readonly Unit[], u: Unit): Unit | undefined {
   if (!TANKER.served.includes(u.type)) return;
-  return units.find((t) => t.type === 'TANKER' && t.nation === u.nation && isActive(t) && t.strength >= AIR.groundAt && distanceKm(t.location, u.location) <= TANKER.reachKm);
+  return tankersOf(units).find((t) => t.nation === u.nation && isActive(t) && t.strength >= AIR.groundAt && distanceKm(t.location, u.location) <= TANKER.reachKm);
 }
 
 /** What a launcher carries: the type loaded, or the plain one of its kind. A ship's tubes take cruise missiles. */

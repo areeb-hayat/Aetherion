@@ -47,6 +47,8 @@ export interface Source {
   units: number;
   /** Whoever earns from it, where that is not whoever holds the province: an enemy brigade stands on its zone, or enemy warships lie at it. */
   to?: string;
+  /** Knocked out: it gives nothing, and those it served are angry. */
+  down?: boolean;
   /** Share of full output from its state: 1 working, `DAMAGE.pillagedOutput` pillaged, climbing while repaired. */
   out: number;
   /** 0..1: how far hiring and trade have come since it opened (config/buildings BUILD_RULES_OF.rampDays); 1 when ramped. */
@@ -97,7 +99,7 @@ export function outputScale(pc: number): number {
 export function evaluate(sources: readonly Source[], pop: number, dev: number, people: number, scale = 1): DevProvince {
   const R = DEV_RULES;
   const out: DevProvince = { ...NO_PROVINCE };
-  const open = sources.filter((s) => s.crew === undefined && s.out > 0 && DEV_BY_CODE.has(s.code));
+  const open = sources.filter((s) => s.crew === undefined && (s.out > 0 || s.down) && DEV_BY_CODE.has(s.code));
   // what each kind covers together is capped at everyone in the province (limit by demand)
   const together = new Map<string, number>();
   const capacity = new Map<string, number>();

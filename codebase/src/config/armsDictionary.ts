@@ -80,6 +80,9 @@ export const MISSILES: Record<MissileId, Missile> = {
   IRBM:        M({ name: 'Intermediate-range ballistic missile', short: 'Long ballistic',         reach: 15, as: 'BALLISTIC', land: 1.4, ships: 0,   dodge: 0.2,  tech: 'longMissiles',   cost: 20e6, needs: { STEEL: 1, ALLOY: 1.2, CHIPS: 0.6, BLAST: 2 }, perTurn: 2 }),
   GLIDER:      M({ name: 'Hypersonic glider',                    short: 'Hypersonic glider',      reach: 10, as: 'BALLISTIC', land: 1.4, ships: 1.3, dodge: 0.6,  tech: 'gliders',        cost: 15e6, needs: { STEEL: 0.5, ALLOY: 1.5, CHIPS: 1, BLAST: 1, RARE: 0.5 }, perTurn: 2 }),
 };
+/** What stops them: made in the same factories, kept with the missiles (store/warfare), spent by every air defence that shoots. */
+export const INTERCEPTOR = 'INTERCEPTOR';
+const INTERCEPT: Design = { name: 'Interceptor missile', kind: 'MISSILE', cost: 1.5e6, needs: { STEEL: 0.1, ALLOY: 0.2, CHIPS: 0.25, BLAST: 0.1 }, perTurn: 12 };
 export const MISSILE_IDS = Object.keys(MISSILES) as MissileId[];
 export const isMissileId = (id: string): id is MissileId => id in MISSILES;
 
@@ -164,7 +167,7 @@ export const kitOf = (kit: readonly string[] | undefined): { fire: number; armou
 };
 
 /** Everything a plant can make, by its id. */
-export const DESIGNS: Readonly<Record<string, Design>> = { ...MISSILES, ...AIRCRAFT, ...SHIPS, ...VEHICLES, ...KITS, ...GEAR };
+export const DESIGNS: Readonly<Record<string, Design>> = { ...MISSILES, [INTERCEPTOR]: INTERCEPT, ...AIRCRAFT, ...SHIPS, ...VEHICLES, ...KITS, ...GEAR };
 /** Whole units are recruited out of what was made: how many go into one (a squadron of eighteen), and the turns its people need before it stands. A resting plant has one unit's worth in store. */
 export interface Batch { size: number; turns: number; word: string; ask: string }
 export const UNIT_OF: Record<Exclude<PlantKind, 'MISSILE'>, Batch> = {

@@ -40,7 +40,7 @@ import { countsOf } from '@/sim/orbat';
 import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
 import { knows, perkOf } from '@/store/research';
-import { controllerOf, defenceRate, useUnitStore } from '@/store/unitStore';
+import { controllerOf, defenceRate, stackFull, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -309,5 +309,6 @@ export const roomLeft = (nation: string, type: Unit['type']): boolean => { if (d
 export function baseFor(nation: string, type: Unit['type']): number | undefined {
   const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
   if (!roomLeft(nation, type)) return undefined;
-  return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n))?.province;
+  // a base whose every zone is taken has no room either, whatever it says of itself (a squadron needs ground to stand on)
+  return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n) && (kind === 'NAVAL_YARD' || !stackFull(s.units, nation, n.province, '')))?.province;
 }

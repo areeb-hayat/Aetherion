@@ -14,6 +14,7 @@
  *              unsafe — a reloaded save priced the world 0.003% off the live
  *              one — but the talks were innocent: see WAR_MODEL "The brakes bind".
  */
+import { seenNuclear } from '@/sim/nuclearChannel';
 import { useOrgStore } from '@/store/orgStore';
 import { pairKey } from '@/sim/diplomacy';
 import { create } from 'zustand';
@@ -43,7 +44,7 @@ function powers(day: number) {
   sp = {
     day,
     set: new Set(rank.slice(0, SUPERPOWERS).map((r) => r.id)),
-    nuc: new Set(rank.filter((r) => forcesOf(r.id).warheads > 0).map((r) => r.id)),
+    nuc: new Set(rank.filter((r) => forcesOf(r.id).warheads > 0 && seenNuclear.open(r.id)).map((r) => r.id)),
   };
   return sp;
 }

@@ -17,7 +17,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import type { War, Side } from '@/sim/war';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { getNationStat } from '@/features/menu/nationStats';
-import { falloutUnrest, tradeDropAt, deepenTradeDrop } from '@/sim/nuclearChannel';
+import { falloutUnrest, seenNuclear, tradeDropAt, deepenTradeDrop } from '@/sim/nuclearChannel';
 
 export interface Programme {
   nation: string;
@@ -31,6 +31,8 @@ export interface Programme {
   warheads: number;
   /** Paused by its own government. Its signature stays where it was. */
   halted?: boolean;
+  /** Ready, and never tested: only spies find it out (owner, 2026-12-27). The player's alone; the others test at once. */
+  secret?: boolean;
   /** A superpower has already put an ultimatum over it (sim/dialogue). */
   ultimatum?: boolean;
 }
@@ -45,7 +47,7 @@ export function newProgramme(nation: string, now: number): Programme {
  *  stages it entered on the way (so the store can announce them). A stage
  *  boundary is stamped at the hour it was actually crossed, not the end of
  *  the step, so detection is as exact as the evidence clock. */
-export function advanceProgramme(p: Programme, days: number, now: number, pace: (stage: NuclearStage) => number = () => 1): { next: Programme; entered: NuclearStage[] } {
+export function advanceProgramme(p: Programme, days: number, now: number, pace: (stage: NuclearStage) => number = () => 1, quiet = false): { next: Programme; entered: NuclearStage[] } {
   if (p.halted || days <= 0) return { next: p, entered: [] };
   const next: Programme = { ...p, began: { ...p.began } };
   const entered: NuclearStage[] = [];
@@ -69,7 +71,7 @@ export function advanceProgramme(p: Programme, days: number, now: number, pace: 
         next.began[next.stage] = at;
         entered.push(next.stage);
         // The test IS the first warhead on a delivery vehicle.
-        if (next.stage === 4) next.warheads = 1;
+        if (next.stage === 4) { next.warheads = 1; if (quiet) next.secret = true; }
       }
     } else if (next.stage === 4) {
       const need = ((NUCLEAR.minimumDeterrent - next.warheads) / (NUCLEAR.warheadsPerYear * by)) * 360;
@@ -103,7 +105,11 @@ export function knownStage(
   cov: (observer: string, nation: string, d: Discipline) => number = (a, b, d) => coverage(a, b, d, years, ties),
 ): number {
   if (observer === p.nation) return p.stage;
-  for (let s = p.stage; s >= 1; s--) {
+  if (p.secret) {
+    const c = cov(observer, p.nation, 'GEOINT');
+    if (c > 0 && now >= (p.began[4] ?? now) + (NUCLEAR.secret.days / c) * DAY) return 4;
+  }
+  for (let s = p.secret ? 3 : p.stage; s >= 1; s--) {
     const began = p.began[s as NuclearStage];
     if (began === undefined) continue;
     const def = STAGES[s as NuclearStage];
@@ -163,16 +169,18 @@ export function strikeTargets(kind: StrikeKind, target: string, facing: string):
  *  them. Null if nobody can. The MAD brake reads the same answer before a
  *  state fires, so an umbrella deters whether or not its holder has joined the
  *  war yet: that is what an umbrella is. */
-export function answererFor(by: string, victim: string, kind: StrikeKind, ties: Ties): string | null {
+export function answererFor(by: string, victim: string, kind: StrikeKind, ties: Ties, asSeen = false): string | null {
   const need = FIRST_USE.warheads[kind];
-  if (forcesOf(victim).warheads >= need) return victim;
+  // before it fires, a government counts only what it knows of
+  const counts = (id: string) => !asSeen || seenNuclear.share(by, id) > 0;
+  if (forcesOf(victim).warheads >= need && counts(victim)) return victim;
   const friends = new Set(sharersOf(by, ties));
   let best: string | null = null;
   let bestDeterrence = 0;
   for (const id of sharersOf(victim, ties)) {
     if (id === by || friends.has(id)) continue;
     const f = forcesOf(id);
-    if (f.warheads >= need && f.deterrence > bestDeterrence) {
+    if (f.warheads >= need && counts(id) && f.deterrence > bestDeterrence) {
       bestDeterrence = f.deterrence;
       best = id;
     }
@@ -288,6 +296,11 @@ export function nuclearSelfCheck(): boolean {
   // A deterrent is the minimum, then it keeps growing.
   const deterrent = advanceProgramme(r.next, 360 * 2, working * DAY + 2 * H).next;
   ok(deterrent.stage === 5 && deterrent.warheads >= NUCLEAR.minimumDeterrent, 'a test becomes a deterrent');
+
+  // One kept quiet is ready and untested: nobody hears of it the day it happens, spies do in time.
+  const hid = advanceProgramme(newProgramme('X', 0), working, working * DAY, () => 1, true).next;
+  ok(hid.stage === 4 && !!hid.secret && hid.warheads === 1, 'a weapon can be made without a test');
+  ok(knownStage('Y', hid, working * DAY, 0, {} as Ties, () => 1) === 3 && knownStage('Y', hid, (working + NUCLEAR.secret.days + 1) * DAY, 0, {} as Ties, () => 1) === 4, 'and is found out by spies alone');
 
   // A halted programme stands still.
   const paused = { ...p, halted: true };

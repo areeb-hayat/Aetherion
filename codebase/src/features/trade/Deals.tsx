@@ -27,7 +27,7 @@ export function dealTerms(d: Deal): { send: string; get: string; sendAll: string
 }
 
 export function Deals({ me, res }: { me: string; res: StockId }) {
-  const asked = useTrade((s) => s.partner);
+  const asked = useTrade((s) => s.partner), draft = useTrade((s) => s.draft);
   const [adding, setAdding] = useState(false);
   const [start, setStart] = useState<Bundle | undefined>();
   const [said, setSaid] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function Deals({ me, res }: { me: string; res: StockId }) {
       {said && <Note bad>{said}</Note>}
       <Owed />
       {open
-        ? <NewDeal key={asked ?? 'new'} me={me} res={res} partner={asked} start={start} done={() => { setAdding(false); setStart(undefined); useTrade.setState({ partner: undefined }); }} />
+        ? <NewDeal key={`${asked ?? 'new'}${draft ? JSON.stringify(draft.get) : ''}`} me={me} res={res} partner={asked} start={draft ?? start} done={() => { setAdding(false); setStart(undefined); useTrade.setState({ partner: undefined, draft: undefined }); }} />
         : (
           <div className="flex gap-2">
             <Button kind="primary" icon="trade" onClick={() => setAdding(true)}>New deal</Button>

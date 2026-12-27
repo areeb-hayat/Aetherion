@@ -78,17 +78,17 @@ export function IconButton({ icon, label, tip, side, active, badge, showLabel, c
 }
 
 /** One thing you can pick from a grid: picture, name, cost and time; locked ones say why. */
-export function Tile({ art, name, meta, locked, selected, onClick }: {
-  art?: ReactNode; name: string; meta?: ReactNode; locked?: string; selected?: boolean; onClick?: () => void;
+export function Tile({ art, name, meta, locked, selected, onClick, onLocked }: {
+  art?: ReactNode; name: string; meta?: ReactNode; locked?: string; selected?: boolean; onClick?: () => void; /** What a click does while it is locked: show what is missing. */ onLocked?: () => void;
 }) {
   const [hover, setHover] = useState(false);
   return (
     <span className="relative flex" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <button
-        onClick={locked ? undefined : onClick}
-        aria-disabled={!!locked}
+        onClick={locked ? onLocked : onClick}
+        aria-disabled={!!locked && !onLocked}
         aria-pressed={selected}
-        className={`flex w-full min-w-0 flex-col items-center gap-1 p-2 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink hover:brightness-95'} ${locked ? 'cursor-default opacity-45' : ''}`}
+        className={`flex w-full min-w-0 flex-col items-center gap-1 p-2 text-center ${selected ? 'bg-th-action text-th-onAction' : 'bg-th-header text-th-ink hover:brightness-95'} ${locked ? (onLocked ? 'opacity-60' : 'cursor-default opacity-45') : ''}`}
       >
         {art && <span className="grid h-12 w-full place-items-center overflow-hidden">{art}</span>}
         <span className="line-clamp-2 w-full text-th-label font-semibold leading-tight">{name}</span>

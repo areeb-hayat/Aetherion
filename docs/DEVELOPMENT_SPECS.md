@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-80 developments, one row each: 68 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+81 developments, one row each: 69 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -19,7 +19,7 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 3. **No free lunch.** Over its life (60 years) the money a row returns must match its class at the reference economy: years 1.5–15, decades 12–60, service 40+ (never in money). None pays back faster than 0.75 years in a rich nation ($50,000 a head). What a building returns follows what it cost, not how rich the people around it are (scale ×3.42 at $2,500 a head, ×1 at $12,000, ×0.3 at $50,000), so a market pays back in about the same years anywhere.
 4. **No row runs away when stacked.** Everything one province can have is capped: jobs at 35% of its workforce, calm or grievance at ±14 points, growth at +3 / −2 points a year (its nation's trend with it stays inside -6..+12%), output and growth lift together at 30% of the province, people drawn in at 20%. Output counts the people a building serves up to 5M.
 5. **Unrest and employment are mechanics.** Jobs fill the people out of work first (14% of the workforce in a poor nation, 5% in a rich one); each point of the workforce put into work takes 0.6 points off unrest (at most 6); jobs beyond that draw households in (2.4 people a job, 50% of them come), who join the nation's population. A development's calm fades as the row says and turns to anger when it is bombed, looted or put out of service; a grievance goes when the thing is gone.
-6. **Time.** The table's days are realistic (a school about a year, a solar farm about a year, a dam 4–6 years, a nuclear unit 5–7). Buildings are built at `BUILD_PACE` 0.4 of them (at least two turns), and the first three years run at 0.5 rising to full (`EARLY`). `BUILD_PACE` is the one pace for everything built: the six slots and the bases take it too (150 table days for a first tier of infrastructure, scaled by the province's size and the ground, then times 0.4, whole turns, two at least); an overseas posting is a request and takes no building time. A slot's money return follows its price like a building's (`outputScale`), and the special economic zone's tax lift is treasury tax on the province's output. Research perks (config/research) take 10–20% off cost or time; repair costs 35% and takes 40% of building new, and a pillaged building gives 10% of its output.
+6. **Time.** The table's days are realistic (a school about a year, a solar farm about a year, a dam 4–6 years, a nuclear unit 5–7). Buildings are built at `BUILD_PACE` 0.4 of them (at least two turns), and the first three years run at 0.5 rising to full (`EARLY`). `BUILD_PACE` is the one pace for everything built: the six slots and the bases take it too (150 table days for a first tier of infrastructure, scaled by the province's size and the ground, then times 0.4, whole turns, two at least); an overseas posting is a request and takes no building time. A slot's money return follows its price like a building's (`outputScale`), and the special economic zone's tax lift is treasury tax on the province's output. Research perks (config/research) take 10–20% off cost or time; repair costs 35% and takes 40% of building new, and a pillaged building gives 0% of its output.
 7. **Military developments are the exception.** They give jobs and local trade (soldiers spend, contractors work) but drain growth or add unrest, and their main product is capacity and strength: a base is a worse neighbour for every level past the first (+25% of its unrest for each level after the first, on every level).
 
 ## Buildings
@@ -43,7 +43,8 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | RES-12 | Uranium mine | Resources | $1.5bn | 3% | 35 | 1,800 | 400 | +0.03 | +0.3 | none | – | 1% | – | 60 materials | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: uranium | – |
 | SEA-01 | Offshore rig (sea) | Power | $3bn | 4% | 52 | 2,400 | 450 | – | +0.3 | none | – | 100% | 50% | 120 materials | – | years | 4.7 | 1,000,000 | 1 | at sea; deposit: oil/gas | pollution +4 |
 | SEA-02 | Offshore wind farm (sea) | Power | $1.6bn | 3% | 29 | 2,304 | 120 | +0.02 | – | none | – | – | – | 64 materials | – | service | never | 1,000,000 | 1 | at sea | power +0.4 GW |
-| PWR-01 | Coal power station | Power | $2bn | 3.5% | 52 | 1,600 | 650 | +0.05 | +0.5 | none | – | 0.5% | – | 80 materials | 40 gas+coal | service | 44.7 | 3,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living -0.6, pollution +14, power +1 GW |
+| SEA-03 | Sea fishery (sea) | Power | $350M | 3% | 14 | 1,050 | 900 | – | -0.1 | none | 50% | 12% | 5% | 14 materials | – | years | 4.4 | 1,000,000 | 1 | at sea; deposit: fish | – |
+| PWR-01 | Coal power station | Power | $2bn | 3.5% | 52 | 1,600 | 650 | +0.05 | +0.5 | none | – | 0.5% | – | 80 materials | 25 gas+coal | service | 44.7 | 3,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living -0.6, pollution +14, power +1 GW |
 | PWR-02 | Nuclear power station | Power | $9bn | 3% | 115 | 3,240 | 1,400 | +0.12 | +0.3 | none | – | 1% | – | 360 materials, 30 uranium, 6 rare, 20 STEEL | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast or river | security -0.3, pollution +1, power +1.2 GW |
 | PWR-03 | Solar farm | Power | $600M | 2% | 19 | 1,309 | 140 | +0.08 | -0.1 | none | 50% | – | – | 24 materials, 1 rare | – | service | 43.7 | 1,000,000 | 1 | not polar ice, rainforest, mangrove, swamp, taiga | power +0.35 GW |
 | PWR-04 | Wind farm | Power | $800M | 2.5% | 23 | 1,440 | 110 | +0.06 | +0.1 | none | – | – | – | 32 materials | – | service | never | 1,000,000 | 1 | not rainforest, mangrove, swamp | power +0.3 GW |
@@ -105,7 +106,8 @@ Notes on the rows:
 - **Rice paddies** (RES-05): Rice is the labour-hungriest crop in the table.
 - **Plantation** (RES-08): Plantation labour is cheap and resented.
 - **Offshore rig** (SEA-01): A rig employs a few hundred and is out of sight of the people it enriches.
-- **Coal power station** (PWR-01): Burns about 40,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt.
+- **Sea fishery** (SEA-03): Crews, boats and cages: honest work on the water.
+- **Coal power station** (PWR-01): Burns about 25,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt; the old stations it stands in for burn 40,000.
 - **Nuclear power station** (PWR-02): The first fuel load is bought with the plant; refuelling is not counted.
 - **Dam** (PWR-05): A valley is flooded and its people moved: the anger is real and wears off in about six years.
 - **Air defence site** (MIL-04): Air defence, level 1: gun crews. Materials only to build, so a destroyed one can always be rebuilt.
@@ -199,7 +201,8 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Uranium mine**: Gives work to about 400 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years.
 - **Offshore rig**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points.
 - **Offshore wind farm**: Gives work to about 120 people (0% of the workforce of 1,000,000 people). Quickens the province's growth by 0 points a year, for 8 years.
-- **Coal power station**: Gives work to about 650 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 40.0K t of gas and coal a turn.
+- **Sea fishery**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. If it is bombed or closed the district turns angry.
+- **Coal power station**: Gives work to about 650 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 25.0K t of gas and coal a turn.
 - **Nuclear power station**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years.
 - **Solar farm**: Gives work to about 140 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Wind farm**: Gives work to about 110 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years.

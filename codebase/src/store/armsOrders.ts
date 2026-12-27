@@ -3,7 +3,7 @@
  * What a country owes comes before its own stock (store/plants), so its plants work until the order is filled. Late, or called off, it costs the seller its good name.
  * Orders are saved with the deals (store/dealState). The talking is done at the deal desk (store/dealItems `made`, store/dealDesk).
  */
-import { ARMS_TRADE, batchOf, DESIGNS, isKit, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
+import { ARMS_TRADE, batchOf, DESIGNS, isKit, INTERCEPTOR, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
 import { DRILL_FRIENDS, UNIT_STATE } from '@/config/combatDictionary';
 import { ORDER, type Tier } from '@/config/dealsDictionary';
 import { modelByCode } from '@/config/models';
@@ -111,6 +111,7 @@ const sizeOfForce = (n: string, f: Force): number => { const c = countsOf(n); re
 const renewEvery = (n: string, f: Force): number => Math.min(ARMS_TRADE.renew[f].most, Math.max(13, YEAR_HOURS / TURN_H / Math.max(1e-6, sizeOfForce(n, f) * ARMS_TRADE.renew[f].year)));
 /** Would another lot of this be of use to them: they are short of its kind, or it is time to replace some and they cannot make one as good themselves. */
 export function hasUseFor(buyer: string, design: string, count: number, units: readonly Unit[]): boolean {
+  if (design === INTERCEPTOR) return heldOf(buyer, design) + count <= Math.max(ARMS_TRADE.lot, openingRounds(buyer).interceptor);
   if (isMissileId(design)) return heldOf(buyer, design) + count <= Math.max(ARMS_TRADE.lot, openingRounds(buyer)[design]);
   if (isKit(design)) return heldOf(buyer, design) < lotOf(design); // one brigade's worth at a time
   const x = modelByCode.get(design)!, f = forceOf(design);

@@ -81,6 +81,10 @@ export function groundInOtherHands(): Map<string, Points> {
   return out;
 }
 
+/** The market as it stands, made again for a campaign that was just opened: nobody is told what they knew before. */
+export function wakeMarket(gameHours: number): void { quiet = true; try { resetMarketWatch(); marketWatchDay(gameHours); } finally { quiet = false; } }
+let quiet = false;
+
 export function marketWatchDay(gameHours: number) {
   const day = Math.floor(gameHours / DAY);
   if (day === lastDay) return;
@@ -293,9 +297,9 @@ function industryDay(shock: Shock): void {
       const a = was.output.get(`${me}|${g}`) ?? 1;
       const b = now.output.get(`${me}|${g}`) ?? 1;
       if (a >= INDUSTRY.alertBelow && b < INDUSTRY.alertBelow) {
-        news('HIGH', `${GOODS[g].label} at ${Math.round(b * 100)}% of capacity`, shortOf(me, g, now), true);
+        news('HIGH', `Our ${GOODS[g].label.toLowerCase()} output is down to ${Math.round(b * 100)}%`, `${shortOf(me, g, now)} This costs the economy; the stocks along the top are not touched.`, true);
       } else if (a < INDUSTRY.alertBelow && b >= INDUSTRY.alertBelow) {
-        news('LOW', `${GOODS[g].label} back to ${Math.round(b * 100)}% of capacity`, 'Its inputs are reaching it again.', true);
+        news('LOW', `Our ${GOODS[g].label.toLowerCase()} output is back to ${Math.round(b * 100)}%`, 'Its inputs are reaching it again.', true);
       }
     }
   }
@@ -308,11 +312,12 @@ function shortOf(me: string, g: Good, now: ReturnType<typeof industryNow>): stri
     const own = i in GOODS ? 1 - (now.output.get(`${me}|${i}`) ?? 1) : currentShock().nationLost.get(`${me}|${i}`) ?? 0;
     return { name: i in GOODS ? GOODS[i as Good].label.toLowerCase() : resourceById.get(i)?.name.toLowerCase() ?? i, hit: Math.max(lost, own) };
   }).filter((x) => x.hit > 0.005).sort((a, b) => b.hit - a.hit);
-  return parts.length ? `Short of ${parts.slice(0, 3).map((x) => x.name).join(', ')}.` : 'Factories idle behind the lines, a grid down, or imports cut off.';
+  return parts.length ? `What it needs comes short on the world market: ${parts.slice(0, 3).map((x) => x.name).join(', ')}.` : 'Works stand idle behind the lines, power is down, or trade is cut off.';
 }
 
 /** `ours`: our own factories. The rest is the world's business: it goes to the log. */
 function news(severity: 'HIGH' | 'LOW', headline: string, detail: string, ours = false) {
+  if (quiet) return;
   useNotificationStore.getState().push({
     id: crypto.randomUUID(),
     gameDate: gameDate(useSimStore.getState().gameHours),

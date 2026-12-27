@@ -2,6 +2,7 @@
  *  or by clicking the unit on the map. The next click on the map answers. */
 import { UNIT_TYPES } from '@/config/units';
 import { turnWord } from '@/store/turns';
+import { whenWord } from '@/lib/turnText';
 import { RAISED_AT, INSTALLATION_LABEL } from '@/config/installations';
 import { domainOfType, unitName } from '@/sim/units';
 import { useUnitStore } from '@/store/unitStore';
@@ -22,12 +23,12 @@ export function tell(headline: string, detail: string, severity: 'INFO' | 'HIGH'
 }
 
 /** Ask the map for a place, then run the order there. */
-export function askPlace(label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string, valid?: ReadonlySet<number>, says?: (pid: number) => { title: string; detail?: string } | null) {
+export function askPlace(label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number; met?: boolean }, done: (pid: number) => string, valid?: ReadonlySet<number>, says?: (pid: number) => { title: string; detail?: string } | null) {
   useUIStore.getState().setPick({ label, valid, says, go: (pid) => {
     const r = run(pid);
     if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH'); // still asking: click somewhere else
     useUIStore.getState().setPick(null);
-    tell(done(pid), r.days ? `Arrives in ${span(r.days)}, about ${gameDate(useSimStore.getState().gameHours + r.days * 24)}.` : 'Done.');
+    tell(done(pid), r.met ? 'It has met the enemy. They fight when you end the turn.' : r.days ? `There ${whenWord(r.days)}, about ${gameDate(useSimStore.getState().gameHours + r.days * 24)}.` : 'Done.');
   } });
 }
 

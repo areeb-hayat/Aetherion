@@ -23,6 +23,7 @@ You lead one real country. A turn is one week, and nothing happens until you end
 | Right | The card of whatever you clicked |
 
 - **Four views:** Map (how the country is run), Build (works, stocks, research, money), War (forces and wars), World (countries, trade, the council).
+- **Find on the map** (top): tick what you look for (oil, farms, factories, bases, defences), ours, our enemies' or everyone's.
 - **Come closer** with the wheel and the paper map becomes land: towns, works, bases, ships, landmarks.
 - **An order:** click a thing, choose on its card, click a gold place, confirm. Prices, times and odds come first. What cannot be done says why.
 - **Any order can be taken back** until you end the turn.
@@ -56,6 +57,18 @@ You lead one real country. A turn is one week, and nothing happens until you end
 - **Sell and buy used** ships and aircraft (Trade): age, state and price are shown. Nobody sells to an enemy.
 - **A flag for a unit** can be drawn or given on its card.
 
+### How to get a weapon
+- **Recruit, How to get it** lists every aircraft, ship, missile, vehicle and the nuclear weapon. A click shows its steps: what is done, what is on its way, and a button for the next one.
+- **No factory of our own?** Under the steps stands who would sell it, the price and the turns. Order, or negotiate. Who refuses says how much closer we must be.
+- **Follow it** (up to three): a notice comes when the next step waits for us.
+- **Missiles** are ordered by number: so many of this kind. The count stands at the top.
+- **Army, Air force, Navy and Missiles** at the top are counts. A click lights their bases and factories.
+
+### Nuclear weapons
+- It takes uranium, a nuclear power station, a missile factory and years: about 180 turns with a station, 280 to 300 without.
+- **No uranium in our ground?** Only close friends sell it. If the supply stops, the work stops.
+- **A test is our choice.** Untested, only spies find it out. Tested, everyone fears us and cuts trade.
+
 ### Ships
 - **Rivers:** a great river takes frigates up to its last port, everything but the largest into its mouth, and the rest of the rivers only barges. Another country's river needs its leave.
 - **Canals and straits** (Suez, Panama, Kiel, the Turkish Straits) open and shut by whoever holds the ground. The largest carriers do not fit Panama.
@@ -77,9 +90,12 @@ You lead one real country. A turn is one week, and nothing happens until you end
 
 ## War
 - Going to war costs trust, less with a good reason. The price is shown first.
-- Battles last some turns. A city is surrounded, starved or stormed. Look at the odds, supplies and what guards the ground.
+- **An attack walks in at once** and a battle sign stands there. It is fought when the turn ends, on land and at sea. The card says who is stronger.
+- Faster units cross more zones a turn. A city is surrounded, starved or stormed.
 - **Whoever stands on a mine, field or factory earns from it**, until the brigade leaves.
-- **Strikes** hit at once, once a turn from each base.
+- **Strikes hit at once**, once a turn from each base: aircraft, missiles and the guns of ships. The question says the chance and what we may lose. The next turn brings a report.
+- **What is hit stands still:** oil, food, power, factories, defences. It is put right in time, or sooner for money. An enemy can be starved this way, and so can we.
+- **Air defence** has so many shots a turn. Send more than it can stop, or take fighters along.
 - Killing civilians is remembered: first words, then sanctions.
 - A war ends in talks (War, Wars). Land taken stays the enemy's until the peace gives it.
 

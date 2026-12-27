@@ -14,6 +14,9 @@ import { useHints } from '@/store/hints';
 import { useSessionStore } from '@/store/sessionStore';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { useTurns } from '@/store/turns';
+import { FORCES, forceCounts, type ForceCount } from '@/store/forceBook';
+import { usePlants } from '@/store/plants';
+import { useUnitStore } from '@/store/unitStore';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNow } from './useNow';
@@ -63,10 +66,11 @@ function Stock({ s, on, hint, lit, made }: { s: BarStock; on: boolean; hint?: st
 export function TopBar() {
   useNow();
   const first = useFirstSteps((s) => s.at), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
-  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][] } | null>(null);
+  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][]; forces: ForceCount[] } | null>(null);
+  useUnitStore((s) => s.rev); usePlants((s) => s.lines);
   if (!me || !nation) return null;
   // while the week goes by the figures stand still, and roll to their new places when it is over
-  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me) };
+  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me), forces: forceCounts() };
   return (
     <header data-hud data-hud-name="top bar" className="tape paper pointer-events-auto z-20">
       <div className="tape-row">
@@ -75,6 +79,16 @@ export function TopBar() {
       </div>
       <div data-hud-name="stock bar" className="tape-row">
         {shown.current.stocks.flatMap((g, i) => g.map((s, k) => <Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />))}
+      </div>
+      <div data-hud-name="forces bar" className="tape-row tape-forces">
+        {shown.current.forces.map((f) => (
+          <Tooltip key={f.id} tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">{FORCES[f.id].label}</b>{f.says}</span>}>
+            <button data-noorder data-plain data-testid={`strip-force-${f.id}`} aria-label={FORCES[f.id].label} aria-pressed={subject?.kind === 'force' && subject.id === f.id} onClick={() => useUIStore.getState().openSubject({ kind: 'force', id: f.id })} className={f.id === 'MISSILES' && !f.n ? 'low' : ''}>
+              <Painted name={FORCES[f.id].icon} size={20} /><i>{FORCES[f.id].label}</i><Roll text={String(f.n)} className="text-th-row font-semibold" />{f.coming > 0 && <Roll text={`+${f.coming}`} className="text-th-micro text-th-good" />}
+            </button>
+          </Tooltip>
+        ))}
+        <span><button data-noorder data-plain data-testid="strip-find" title="Tick what you want to see on the map: oil, farms, factories, bases" aria-pressed={subject?.kind === 'find'} onClick={() => useUIStore.getState().openSubject({ kind: 'find', id: 'find' })}><Painted name="map" size={20} /><b className="text-th-row">Find on the map</b></button></span>
       </div>
     </header>
   );

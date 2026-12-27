@@ -65,6 +65,8 @@ export const MONEY = {
 export type MoneyCause = keyof typeof MONEY;
 
 /** Turn accounts kept, and the longest list in one. */
+/** So many turns of strikes are kept for the reports. */
+export const ACCOUNT_TURNS = 4;
 export const ACCOUNT = { keep: 26, lines: 12, /** Points of stability that make a line. */ stability: 2, /** Points of unrest short of revolt at which a province is named. */ nearRevolt: 6 };
 
 /** Battle reports: how many are kept whole, how much of a story, how many causes, and what a cause must weigh to be named (a fire ratio of 1.05 is not worth a word). */

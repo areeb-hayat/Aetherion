@@ -38,7 +38,7 @@ export type UnitOrder =
   /** Moving to another base by air (S7b): out of action, still standing where it left until it lands. `must`: it has nowhere to turn back to. */
   | { kind: 'TRANSFER'; dest: number; until: number; must?: true; /** Flying to this carrier, wherever it is by then. */ deck?: string }
   /** A ship under way (slice 7c): sea cells, and a port at either end. */
-  | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number }
+  | { kind: 'SAIL'; path: number[]; legEnd: number; arrive: number; /** Running for port, hurt or outmatched: it does not wait for our turn, and stops for nobody. */ flee?: true }
   /** A brigade at sea for an enemy beach (slice 7d): it lands at `until`
    *  if our ships still hold the sea off it. */
   /** At sea for an enemy coast or a partner's port; `air`: dropped by parachute instead. */
@@ -101,6 +101,8 @@ export interface Unit {
   insigniaId?: string;
   /** The zone of its province it stands on (P-042); it hides that zone's development while there. Only counts while it is in that province. */
   zone?: number;
+  /** Of ours only: how many hours of marching or sailing it has left in this turn (store/unitStore marchLeft); absent = the whole week. */
+  moved?: { w: number; left: number };
   /** Its stance (slice 12a); absent = hold the line. */
   posture?: Posture;
   /** gameHours it last moved or attacked (slice 12a): dig-in grows with the

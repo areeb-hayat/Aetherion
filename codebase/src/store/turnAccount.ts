@@ -24,6 +24,7 @@ import { valuesNow } from '@/store/barFacts';
 import { causesNow, whyMoved, type Causes } from '@/store/whyMoved';
 import { useWeekCard, weekLines } from '@/store/weekCard';
 import { useStanding } from '@/store/standing';
+import { nationSays, strikeLine, strikesOf } from '@/store/strikeBook';
 import { reportLine } from '@/store/tradeLine';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyOf } from '@/sim/regime';
@@ -125,6 +126,8 @@ export function closeTurn(before: Snap, turn: number): void {
     { title: 'Trade', lines: traded ? [`${traded}.`] : [] },
     { title: 'Look out', lines: lookOut(me, before) },
     { title: 'Done for us', lines: more([...useStanding.getState().done]) },
+    { title: 'Our strikes', lines: more(strikesOf(before.hours, true).map(strikeLine)) },
+    { title: 'Strikes on us', lines: more(strikesOf(before.hours, false).map((n) => `${nationSays(n.side)}. ${strikeLine(n)}`)) },
     { title: 'The war', lines: more(heads(is('war', 'battle'))) },
     { title: 'Finished', lines: more([...together(heads(is('works', 'forces'))), ...(moved ? [`${moved === 1 ? 'One unit' : `${moved} units`} moved.`] : [])]) },
     { title: 'Also', lines: more(heads(is('home', 'money', 'abroad', 'secret', 'trade'))) },

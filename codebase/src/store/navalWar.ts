@@ -35,15 +35,15 @@ import { stuckFor } from '@/store/aiCampaign';
 import { useSieges } from '@/store/siegeWar';
 import { breaksOff, convoyLoss, eyesOf, firstSight, isFound, sonarOdds } from '@/sim/seaFight';
 import { fireFactor, learn, skillOf, skillsFor } from '@/sim/competence';
-import { swing, upset } from '@/sim/luck';
+import { roll, swing, upset } from '@/sim/luck';
 import { badWeather } from '@/sim/weather';
 import { generationOf } from '@/sim/airFight';
 import { paceOf } from '@/config/models';
-import { BLOCKADE, COMPETENCE, SEA_WAR, WAR_SCORE, type Skill, WEATHER } from '@/config/combatDictionary';
+import { BLOCKADE, COMPETENCE, PACE, SEA_WAR, WAR_SCORE, type Skill, WEATHER } from '@/config/combatDictionary';
 import { freshlyDrilled, unsureOf } from '@/store/training';
 import { COVER } from '@/config/combat';
 import { landmass } from '@/sim/graph';
-import { useUnitStore, mapEnemies, gunsQuiet, coBelligerents, controllerOf, landBorder, seaOpen, beachLift } from '@/store/unitStore';
+import { unitsOf, useUnitStore, foesIn, mapEnemies, gunsQuiet, coBelligerents, controllerOf, landBorder, seaOpen, beachLift } from '@/store/unitStore';
 import { AT_SEA } from '@/config/seaways';
 import { courseFor, frozen, seaLaw } from '@/sim/seaways';
 import { crossingsDay, seaDay } from '@/store/ways';
@@ -91,6 +91,12 @@ function homePort(nation: string, from: number, u?: Unit): number | null {
   return (u && near.slice(0, 6).find((p) => berthOf(p, u) !== null && plotCourse(u, p) !== null)) ?? near[0]; // the nearest one it can really reach
 }
 
+/** A damaged ship breaks off for the nearest port that can take it; null: no way there. */
+export function limpHome(v: Unit, at: number): Unit | null {
+  const port = homePort(v.nation, v.location, v), course = port !== null ? plotCourse(v, port) : null;
+  return course && course.path.length > 1 ? { ...v, order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(v, course.path[0], course.path[1], at), arrive: at + course.hours, flee: true } } : null;
+}
+
 /** A day of the war at sea. The countries think one after another, each in a bite of its own: nothing is held in hand between two of them. */
 export function navalWarDay(gameHours: number): void { whole(navalWarSteps(gameHours)); }
 export function* navalWarSteps(gameHours: number): Bits {
@@ -106,7 +112,11 @@ export function* navalWarSteps(gameHours: number): Bits {
   const arrived: Unit[] = [];
   if (units.some((u) => u.order?.kind === 'SAIL')) {
     units = units.map((u) => {
-      if (u.order?.kind !== 'SAIL' || gameHours < u.order.legEnd) return u;
+      if (u.order?.kind !== 'SAIL') return u;
+      // ours sail on our own turn, and go on when the next begins (store/unitStore setOut)
+      const flee = !!u.order.flee, mine = u.nation === me && !flee; if (mine && day % 7) return u;
+      const spent = { w: Math.floor(gameHours / 168 + 1e-6), left: 0 };
+      if (gameHours < u.order.legEnd) return mine ? { ...u, moved: spent } : u;
       let { path, legEnd, arrive } = u.order;
       const law = seaLaw(u.nation);
       while (path.length > 1 && gameHours >= legEnd) {
@@ -114,14 +124,15 @@ export function* navalWarSteps(gameHours: number): Bits {
         const wall = law.shut.get(path[1]);
         if (wall) { if (u.nation === me) notify('HIGH', `${unitName(u)} is stopped at ${placeName(path[1])}`, `${wall}.`); return { ...u, location: path[0], order: undefined }; }
         path = path.slice(1);
+        if (mine && foesIn(me!, path[0])) { legEnd = gameHours + (path.length > 1 ? legHoursAtSea(u, path[0], path[1]) : 0); break; } // it has run into their ships
         if (path.length > 1) { const calm = legHoursAtSea(u, path[0], path[1]), leg = legHoursAtSea(u, path[0], path[1], legEnd); legEnd += leg; arrive += leg - calm; }
       }
       if (path.length === 1) {
-        const v: Unit = { ...u, location: path[0], order: undefined };
+        const v: Unit = { ...u, location: path[0], order: undefined, ...(mine ? { moved: { ...spent, left: foesIn(me!, path[0]) ? 0 : Math.max(0, Math.min(168, gameHours - legEnd)) } } : {}) };
         arrived.push(v);
         return v;
       }
-      return { ...u, location: path[0], order: { ...u.order, path, legEnd, arrive } };
+      return { ...u, location: path[0], order: { ...u.order, path, legEnd, arrive }, ...(mine ? { moved: spent } : {}) };
     });
   }
   for (const u of arrived) if (u.nation === me) notify('INFO', `${unitName(u)} arrives ${isSea(u.location) ? 'on station at' : 'in'} ${placeName(u.location)}`);
@@ -176,7 +187,6 @@ export function* navalWarSteps(gameHours: number): Bits {
         going[key] = battles[key] ?? gameHours;
         const storm = badWeather(cell, gameHours);
         const seen = first ? firstSight(seed, eyesOf(a, skyA > 0 && skyB <= 0), eyesOf(b, skyB > 0 && skyA <= 0), storm ? WEATHER.sight : 1) : 'both';
-        const forceOf = (g: readonly Unit[]) => g.reduce((n, u) => n + worth(u), 0);
         const skillIn = (g: readonly Unit[]) => g.reduce((n, u) => n + u.strength * skillOf(u, 'antiShip', gameHours), 0) / Math.max(1e-9, g.reduce((n, u) => n + u.strength, 0));
         const hunters = (g: readonly Unit[]) => g.reduce((n, u) => n + (ASW.has(u.type) ? u.strength * fireFactor(skillOf(u, 'antiSub', gameHours)) : 0), 0);
         const found = new Set<string>();
@@ -186,7 +196,7 @@ export function* navalWarSteps(gameHours: number): Bits {
         const unc = (storm ? 1 : 0) + (first ? 1 : 0) + unsureOf(nations[i], nations[j]);
         const swingA = swing(`${seed}|a`, unc), swingB = swing(`${seed}|b`, unc);
         let luckA = swingA * (seen === 'b' ? SEA_WAR.late : 1), luckB = swingB * (seen === 'a' ? SEA_WAR.late : 1);
-        const pa = forceOf(a), pb = forceOf(b), weakA = pa < pb, [weak, strong] = weakA ? [a, b] : [b, a];
+        const pa = seaOdds(a, b, 1 + airBonus(skyA, skyB, false), 1 + airBonus(skyB, skyA, false)), pb = 1, weakA = pa < pb, [weak, strong] = weakA ? [a, b] : [b, a];
         const factors = [skillIn(weak) - skillIn(strong) > 15 ? 'skill' : '', seen === (weakA ? 'a' : 'b') ? 'surprise' : '', (weakA ? skyA > skyB : skyB > skyA) ? 'the sky' : '', storm ? 'weather' : '', freshlyDrilled(weak, gameHours) && !freshlyDrilled(strong, gameHours) ? 'exercises' : ''].filter(Boolean);
         const gens = (g: readonly Unit[]) => g.reduce((n, u) => n + generationOf(u), 0) / g.length;
         const turned = upset(seed, Math.abs(gens(a) - gens(b)), factors).happens;
@@ -194,7 +204,7 @@ export function* navalWarSteps(gameHours: number): Bits {
         const aim = (u: Unit) => (skillsFor(u.type).includes('antiShip') ? fireFactor(skillOf(u, 'antiShip', gameHours)) : 1);
         const inA = new Set(a.map((u) => u.id));
         const airA = 1 + airBonus(skyA, skyB, false), airB = 1 + airBonus(skyB, skyA, false);
-        const day = seaBattle(a, b, airA, airB, { fire: (u) => aim(u) * (inA.has(u.id) ? luckA : luckB), found: (u) => found.has(u.id) });
+        const day = seaBattle(a, b, airA, airB, { fire: (u) => PACE.sea * aim(u) * (inA.has(u.id) ? luckA : luckB), found: (u) => found.has(u.id) });
         for (const [us, them] of [[a, b], [b, a]] as const) for (const u of us) {
           const s = lessons.get(u.id) ?? new Set<Skill>();
           if (them.some((x) => x.type !== 'SUBMARINE')) s.add('antiShip');
@@ -206,6 +216,7 @@ export function* navalWarSteps(gameHours: number): Bits {
         for (const [us, mineP, theirsP, r] of [[a, pa, pb, pace(a) / pace(b)], [b, pb, pa, pace(b) / pace(a)]] as const) {
           if (breaksOff(`${seed}|${us[0].nation}`, mineP, theirsP, r)) for (const u of us) away.set(u.id, us[0].nation);
         }
+        for (const [us, less] of [[a, pa < pb], [b, pb < pa]] as const) if (less) for (const u of us) if (u.strength >= NAVAL.damagedAt && u.strength * (1 - (day.get(u.id) ?? 0)) < NAVAL.damagedAt && roll(`${seed}|caught|${u.id}`) < SEA_WAR.caught) day.set(u.id, 1);
         for (const [id, l] of day) losses.set(id, 1 - (1 - (losses.get(id) ?? 0)) * (1 - l));
         const lossOf = (g: Unit[]) => g.reduce((n, u) => n + (day.get(u.id) ?? 0), 0);
         const la = lossOf(a), lb = lossOf(b);
@@ -219,8 +230,7 @@ export function* navalWarSteps(gameHours: number): Bits {
           const sky: Side | null = airA > airB ? 'a' : airB > airA ? 'd' : null, at = gameHours;
           const t = (tales[key] ??= { before: { odds: pa / Math.max(1e-9, pb), ground: 'open water', fort: 0, supply: { a: 1, d: 1 }, sky, shield: { a: false, d: false }, rain: storm }, days: 0, spent: 0, why: {}, story: [], units: {}, prisoners: { a: 0, d: 0 } });
           for (const [side, g] of [['a', a], ['d', b]] as const) for (const u of g) (t.units[u.id] ??= { name: unitName(u), type: u.type, nation: u.nation, side, lost: 0, worth: worth(u) }).lost += (day.get(u.id) ?? 0) * u.strength;
-          const strong = (g: readonly Unit[]) => g.reduce((n, u) => n + t.units[u.id].worth, 0);
-          weigh(t, [...a, ...b].reduce((n, u) => n + (day.get(u.id) ?? 0) * u.strength, 0), { numbers: strong(a) / Math.max(1e-9, strong(b)), skill: fireFactor(skillIn(a)) / fireFactor(skillIn(b)), air: airA / airB, surprise: seen === 'a' ? 1 / SEA_WAR.late : seen === 'b' ? SEA_WAR.late : 1, luck: swingA / swingB, upset: turned ? (weakA ? SEA_WAR.upsetFire : 1 / SEA_WAR.upsetFire) : 1 });
+          weigh(t, [...a, ...b].reduce((n, u) => n + (day.get(u.id) ?? 0) * u.strength, 0), { numbers: pa / (airA / airB), skill: fireFactor(skillIn(a)) / fireFactor(skillIn(b)), air: airA / airB, surprise: seen === 'a' ? 1 / SEA_WAR.late : seen === 'b' ? SEA_WAR.late : 1, luck: swingA / swingB, upset: turned ? (weakA ? SEA_WAR.upsetFire : 1 / SEA_WAR.upsetFire) : 1 });
           if (first && seen !== 'both') note(t, { at, k: 'sighted', side: seen === 'a' ? 'a' : 'd' });
           if (storm) noteTurn(t, { at, k: 'rain' });
           if (sky) noteTurn(t, { at, k: 'sky', side: sky });
@@ -264,11 +274,10 @@ export function* navalWarSteps(gameHours: number): Bits {
       return v;
     }
     if ((v.strength < NAVAL.damagedAt || away.has(v.id)) && v.order?.kind !== 'SAIL') {
-      const port = homePort(v.nation, v.location, v);
-      const course = port !== null ? plotCourse(v, port) : null;
-      if (course && course.path.length > 1) {
-        const at = gameHours;
-        v = { ...v, order: { kind: 'SAIL', path: course.path, legEnd: at + legHoursAtSea(v, course.path[0], course.path[1], at), arrive: at + course.hours } };
+      const home = limpHome(v, gameHours);
+      if (home?.order?.kind === 'SAIL') {
+        const port = home.order.path.at(-1);
+        v = home;
         tell(v, 'port');
         if (v.nation === me) notify('HIGH', v.strength < NAVAL.damagedAt ? `${unitName(v)} is badly damaged` : `${unitName(v)} breaks off`, `${v.strength < NAVAL.damagedAt ? '' : 'The enemy there is far too strong. '}Making for ${placeName(port!)}.`);
       }
@@ -282,8 +291,11 @@ export function* navalWarSteps(gameHours: number): Bits {
   const sunkIds = new Set(sunk.map((u) => u.id));
   units = units.filter((u) => !sunkIds.has(u.id)).map((u) => (kills.has(u.id) ? { ...u, record: { ...u.record, kills: u.record.kills + kills.get(u.id)! } } : u));
   useUnitStore.setState((s) => ({ units, rev: s.rev + 1 }));
-  useBlockades.setState({ tales });
-  closeSeaBattles(Object.keys(tales).filter((k) => going[k] === undefined), me, battles, gameHours);
+  // one side has nothing left there: it is over today, and told today, not next turn
+  const there = new Set(units.map((u) => `${u.location}|${u.nation}`)), begun = { ...going };
+  for (const k of Object.keys(going)) { const [cell, a, d] = k.split('|'); if (!there.has(`${cell}|${a}`) || !there.has(`${cell}|${d}`)) delete going[k]; }
+  useBlockades.setState({ battles: going, tales });
+  closeSeaBattles(Object.keys(tales).filter((k) => going[k] === undefined), me, { ...battles, ...begun }, gameHours);
   if (fights.length) notify('MEDIUM', 'Fighting at sea', [...new Set(fights)].join('; '));
   for (const u of sunk) {
     if (drowned.includes(u)) {
@@ -378,6 +390,14 @@ export function seaBattle(a: readonly Unit[], b: readonly Unit[], skyA = 1, skyB
   const out = new Map<string, number>();
   for (const [id, l] of [...side(a, b, skyA), ...side(b, a, skyB)]) out.set(id, l);
   return out;
+}
+
+/** How much stronger one side of a fight at sea is than the other, by what their guns and missiles really do to each other in a day: 2 is twice as strong. The map, the cards,
+ *  the breaking off and the report all go by this. */
+export function seaOdds(a: readonly Unit[], b: readonly Unit[], skyA = 1, skyB = 1): number {
+  if (!a.length) return 0.02; if (!b.length) return 50;
+  const day = seaBattle(a, b, skyA, skyB), lost = (g: readonly Unit[]) => (g.reduce((n, u) => n + (day.get(u.id) ?? 0) * u.strength, 0) + 0.002) / Math.max(1e-6, g.reduce((n, u) => n + u.strength, 0));
+  return Math.min(50, Math.max(0.02, Math.sqrt(lost(b) / lost(a))));
 }
 
 const SURFACE = new Set(['DESTROYER', 'FRIGATE']);
@@ -585,14 +605,13 @@ const noCourse = new Set<string>();
 
 /** The enemy's idle warships in port sail against ours in its waters. */
 function enemySorties(enemy: string, foes: ReadonlySet<string>, gameHours: number) {
-  const store = useUnitStore.getState();
   const provinces = useWorldStore.getState().provinces;
   // in its own waters, or in a strait they have shut to it
   const shutting = new Set(straitsHeld().filter((s) => s.against === enemy).map((s) => s.cell));
-  const intruders = [...new Set(store.units.filter((u) => foes.has(u.nation) && domainOfType(u.type) === 'naval' && isSea(u.location)
+  const intruders = [...new Set([...foes].flatMap(unitsOf).filter((u) => domainOfType(u.type) === 'naval' && isSea(u.location)
     && (provinces.get(u.location)?.nationId === enemy || shutting.has(u.location))).map((u) => u.location))].sort((a, b) => a - b);
   if (!intruders.length) return;
-  const idle = store.units.filter((u) => u.nation === enemy && domainOfType(u.type) === 'naval' && !u.order && isActive(u) && u.strength >= NAVAL.damagedAt)
+  const idle = unitsOf(enemy).filter((u) => domainOfType(u.type) === 'naval' && !u.order && isActive(u) && u.strength >= NAVAL.damagedAt)
     .sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, NAVAL.enemyOrdersPerDay);
   const orders = new Map<string, Unit['order']>();
   for (const u of idle) {

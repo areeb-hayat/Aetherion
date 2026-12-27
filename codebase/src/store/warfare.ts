@@ -119,7 +119,7 @@ export function spendStock(nation: string, kind: keyof Stock | MissileId, n: num
   return n - left;
 }
 /** Missiles off a line, or bought: into the stock. */
-export function addMissiles(nation: string, id: MissileId, n: number): void {
+export function addMissiles(nation: string, id: MissileId | 'interceptor', n: number): void {
   const cur = roundsOf(nation);
   useWarfare.setState((s) => ({ stocks: { ...s.stocks, [nation]: { ...cur, [id]: cur[id] + n } } }));
 }

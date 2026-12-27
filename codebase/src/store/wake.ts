@@ -4,6 +4,8 @@
  * made once more here, when all of it is in, so an opened game says the same as the one that was saved.
  */
 import { settleUnits } from '@/store/unitStore';
+import { publishFronts } from '@/store/landWar';
+import { wakeMarket } from '@/store/marketWatch';
 import { publishTradeView } from '@/sim/trade';
 import { tradeView } from '@/sim/tradeView';
 import { resetPops } from '@/sim/popsView';
@@ -19,6 +21,16 @@ import { useRegimeStore } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
 import { publishEvents } from '@/store/worldEvents';
 import { tradeBooks } from '@/store/tradeTurn';
+
+/** A campaign was just opened: what the days make as they pass (what occupation costs, what our factories get, the market) is made first. Without it the bars told a rosier
+ *  week than the one that came. */
+export function openCampaign(): void {
+  const h = useSimStore.getState().gameHours;
+  publishFronts();
+  wakeCampaign(); // the market below reads who trades with whom, which is made here
+  wakeMarket(h);
+  wakeCampaign();
+}
 
 export function wakeCampaign(): void {
   useRegimeStore.getState().syncOverrides();

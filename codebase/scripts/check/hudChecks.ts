@@ -17,7 +17,7 @@ import { domainOfType, unitName } from '@/sim/units';
 import { advice } from '@/store/advisor';
 import { askOrder, askSend, confirmNow, follow, openTopic, orderSays, showNation, showPlace, showUnit } from '@/store/askOrder';
 import { useBuildAsk } from '@/store/buildAsk';
-import { build, buildOptions, useBuildingStore } from '@/store/buildings';
+import { build, buildOptions, useBuildingStore, previewAt } from '@/store/buildings';
 import { CAMPAIGN } from '@/store/campaignStores';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { turnWill } from '@/store/hudFacts';
@@ -127,9 +127,9 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     const c = ui().confirm;
     ok(!!c && /marches to/.test(c.title) && /turn/.test(c.detail) && !U().units.find((x) => x.id === u.id)!.order, `it asks first: "${c?.title}. ${c?.detail}"`);
     readable(html(OrderBar) + html(OrderNotes), 'the bar');
-    confirmNow(); ok(!!U().units.find((x) => x.id === u.id)!.order && ui().confirm === null, 'the word gives the order');
+    confirmNow(); ok(((x) => x.location === to || !!x.order)(U().units.find((x) => x.id === u.id)!) && ui().confirm === null, 'the word gives the order, and it sets out at once');
     const ship = ours('IND').find((x) => domainOfType(x.type) === 'naval' && !x.order)!, yard = usableBases('IND', 'NAVAL_YARD').find((i) => i.province !== ship.location && plotCourse(ship, i.province))!;
-    useUnitMarkerStore.getState().selectUnit(ship.id); const sail = orderSays(yard.province); ok(!!sail && /sails to/.test(sail.title) && /Arrives in/.test(sail.detail), `a ship to a port of ours: "${sail?.title}. ${sail?.detail}"`);
+    useUnitMarkerStore.getState().selectUnit(ship.id); const sail = orderSays(yard.province); ok(!!sail && /sails to/.test(sail.title) && /(Arrives in|There this turn|There next turn|There in)/.test(sail.detail), `a ship to a port of ours: "${sail?.title}. ${sail?.detail}"`);
     D().aiAct('IND', 'PAK', 'declare_war', 'test');
     const foe = border('IND', 'PAK').find((p) => controllerOf(p) === 'PAK')!, near = ours('IND').find((x) => domainOfType(x.type) === 'land' && !x.order)!;
     useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === near.id ? { ...x, location: [...neighbours(foe)].find((n) => controllerOf(n) === 'IND')! } : x)) }));
@@ -162,7 +162,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
         const list = advice(), a = list.find((x) => (x.build && !built) || (x.unit && !moved)) ?? list[0];
         ok(!BAD.test(`${a.text} ${a.why}`) && a.why.length > 10, `${me}: "${a.text}": ${a.why}`); follow(a);
         if (a.build) { const cap = capitalProvinceOf(me)!; ui().pick!.go(cap); const o = buildOptions(cap).find((x) => x.ok)!; built = build(o.code, cap).ok ? steps + 1 : 0; ok(heads(card()).length > 0 && ui().selectedProvinceId === cap, `${me}: the place opens with its list`); }
-        else if (a.unit) { askOrder(a.pid!); ok(!!ui().confirm, `${me}: the bar asks`); confirmNow(); moved = U().units.find((x) => x.id === a.unit)?.order ? steps + 1 : 0; }
+        else if (a.unit) { askOrder(a.pid!); ok(!!ui().confirm, `${me}: the bar asks`); const from = U().units.find((x) => x.id === a.unit)?.location; confirmNow(); moved = ((x) => !!x && (!!x.order || x.location !== from))(U().units.find((x) => x.id === a.unit)) ? steps + 1 : 0; }
         else if (a.id === 'research') ok(techTree(me).some((x) => startResearch(x.id).ok), `${me}: research starts`);
         else break;
       }
@@ -278,7 +278,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   run('hud: 9b. an opened game says the same as the one that was saved', () => {
     start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test');
     // a works that is open: what buildings bring is worked out once a week, and an opened game may not wait for that
-    const cap = capitalProvinceOf('IND')!, b = build(buildOptions(cap).find((x) => x.ok)!.code, cap); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [cap]: s.sites[cap].map((x) => (x.id === b.id ? { ...x, doneAt: WEEK } : x)) } }));
+    const cap = capitalProvinceOf('IND')!, b = build(buildOptions(cap).find((x) => x.ok && previewAt(x.code, cap, 1).gdp > 0)!.code, cap); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [cap]: s.sites[cap].map((x) => (x.id === b.id ? { ...x, doneAt: WEEK } : x)) } }));
     play(WEEK * 9); ok(effectsOf('IND').gdp > 0, 'our buildings earn');
     // the picture of the whole trade is made once a month: make it now, as an opened game does, and compare from there
     wakeCampaign(); const said = JSON.stringify([barValues(), barStocks('IND')]);
@@ -326,7 +326,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     const v = stockView('IND'); ok(stocks.every((x) => { const r = v.find((y) => y.id === x.id)!; return x.bad === (r.short || (r.turnsLeft !== null && r.turnsLeft < 4)); }), 'a stock is red exactly when it is short or has under four turns left');
     const hints = hintsNow(); ok(hints.topics.size + hints.stocks.size + hints.views.size <= RINGS * 3, 'few rings at once');
     const end = useSimStore.getState().gameHours + 168, due = ours('IND').filter((u) => { const o = u.order as { arrive?: number; until?: number } | null; return !!o && (o.arrive ?? o.until ?? Infinity) <= end; }).length + Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === 'IND' && s.doneAt > end - 168 && s.doneAt <= end).length;
-    ok(due === 0 ? /^Nothing/.test(turnWill('IND')) : turnWill('IND').startsWith(`${due} order`), `End turn: "${turnWill('IND')}"`);
+    ok(due === 0 ? /^(Nothing|\d+ battles? on)/.test(turnWill('IND')) : turnWill('IND').startsWith(`${due} done`), `End turn: "${turnWill('IND')}"`);
     const idle = ours('IND').find((u) => !u.order)!; useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === idle.id ? { ...x, born: end - 170 } : x)) }));
     const n = needs(); ok(n.length > 0 && n.every((x) => x.why.length > 5 && !BAD.test(x.why) && W().provinces.has(x.pid)), `${n.length} places need us: ${n.slice(0, 3).map((x) => x.why).join('; ')}`);
     readable(bars(), 'the bars');

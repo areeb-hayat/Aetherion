@@ -206,7 +206,7 @@ export function navalChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     const ids = [1, 2].map(() => ship('IND', 'DESTROYER', yard));
     const would = previewBlockade(ids, [cell], 'PAK');
     const said = blockadeOrder(ids, [cell], 'PAK');
-    ok(said.ok && would.ports > 0 && said.says.includes(pct(would.share)) && ids.every((id) => get(id)!.order?.kind === 'SAIL'), `"${said.ok ? said.says : said.reason}"`);
+    ok(said.ok && would.ports > 0 && said.says.includes(pct(would.share)) && ids.every((id) => get(id)!.order?.kind === 'SAIL' || get(id)!.location === cell), `"${said.ok ? said.says : said.reason}"`);
     const no = (r: ReturnType<typeof blockadeOrder>, re: RegExp, what: string) => ok(!r.ok && re.test(r.reason) && !WORDS.test(r.reason), `${what}: "${r.ok ? 'accepted' : r.reason}"`);
     no(blockadeOrder(ids, [cell], 'IND'), /our side/, 'our own country');
     no(blockadeOrder(ids, [cell], 'NPL'), /no coast/, 'a country with no coast');

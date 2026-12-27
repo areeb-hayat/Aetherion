@@ -2226,7 +2226,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           if (keys.length === 0) return s;
           // One fresh table, filled key by key. Written in place, two hundred whole numbers turning into fractions on the same day (a country
           // that annoyed everybody at once) made the engine lay the whole table out again for each: over 100 ms (S11).
-          const by = new Set(keys), deltas: Record<string, number> = {};
+          // (Two hundred of 444 turned at once in a world war, and even the fresh table took 60 ms: without a prototype it is a plain dictionary from the first key.)
+          const by = new Set(keys), deltas = Object.create(null) as Record<string, number>;
           for (const k of Object.keys(s.deltas)) {
             const v = s.deltas[k];
             if (!by.has(k)) deltas[k] = v;

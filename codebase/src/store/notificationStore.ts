@@ -2,6 +2,8 @@
  *  thing in a turn; questions stand alone on top until they are answered. Rules: config/notices, store/noticeRules. */
 import { placeOf } from '@/store/pings';
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
 import { NOTICES, type NoticeKind } from '@/config/notices';
 import { isOurs, kindOf } from '@/store/noticeRules';
 import type { GameEvent, Severity } from '@/types';
@@ -23,6 +25,8 @@ export type Notice = GameEvent & { kind: NoticeKind; items: GameEvent[]; left: n
 const WAITING_CAP = 40;
 
 const LOG_CAP = 200;
+/** Of the log, what goes into a save: the last few turns, so an opened game still has its reports. */
+const LOG_KEPT = 80;
 
 /** Reports from the world desk (other nations' moves): one line a day with a count in the log. */
 export const WORLD_DESK = 'Reported from the world desk. No answer is needed.';
@@ -60,7 +64,7 @@ function shown(toasts: Notice[], e: GameEvent): Notice[] {
   return [...toasts.filter((t) => t.kind !== kind), card(kind, [e, ...(same ? old.items.filter((x) => x.id !== e.id) : [])])].slice(-WAITING_CAP);
 }
 
-export const useNotificationStore = create<NotificationState>((set) => ({
+export const useNotificationStore = create<NotificationState>()(persist((set): NotificationState => ({
   toasts: [],
   log: [],
   push: (e0) => {
@@ -82,7 +86,8 @@ export const useNotificationStore = create<NotificationState>((set) => ({
         const times = (had.times ?? 1) + 1, again: GameEvent = { ...e, id: had.id, times, detail: `${(e.detail ?? '').trim()} ${times} times so far.`.trim() };
         return { toasts: shown(s.toasts, again), log: [again, ...s.log.filter((x) => x.id !== had.id)] };
       }
-      return { toasts: shown(s.toasts, e), log: [e, ...s.log].slice(0, LOG_CAP) };
+      // a question asked again when a save is opened is the same question: it keeps its line
+      return { toasts: shown(s.toasts, e), log: s.log.some((x) => x.id === e.id && x.headline === e.headline) ? s.log.map((x) => (x.id === e.id ? e : x)) : [e, ...s.log].slice(0, LOG_CAP) };
     });
   },
   dismiss: (id) => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.id === id ? [] : without(t, (x) => x === id))) })),
@@ -91,4 +96,4 @@ export const useNotificationStore = create<NotificationState>((set) => ({
     const next = s.toasts.flatMap((t) => (t.kind === 'answer' || t.kind === 'offers' || t.kind === 'made' ? without(t, (id) => ASKS.test(id) && !open.has(id)) : [t]));
     return next.length === s.toasts.length && next.every((t, i) => t === s.toasts[i]) ? s : { toasts: next };
   }),
-}));
+}), { name: 'aetherion-notices', version: 1, storage: deferredStorage<{ log: GameEvent[] }>(), partialize: (s) => ({ log: s.log.slice(0, LOG_KEPT) }) }));

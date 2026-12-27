@@ -13,6 +13,7 @@ import { Button, Section } from '@/ui/kit';
 import { Procurement } from '@/features/drawers/army';
 import { money } from '@/lib/format';
 import { Used } from './Used';
+import { showPath } from '@/store/askOrder';
 import { changed, field, nameOf, Line, Note } from './common';
 
 const KINDS: [PlantKind, string][] = [['AIRCRAFT', 'Aircraft'], ['SHIP', 'Ships'], ['VEHICLE', 'Tanks and guns'], ['ARMS', 'For the infantry'], ['MISSILE', 'Missiles']];
@@ -52,6 +53,7 @@ export function Arms({ me }: { me: string }) {
         <select aria-label="How many" value={lots} onChange={(e) => setLots(Number(e.target.value))} className={field}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n * lotOf(design)}</option>)}</select>
       </Line>
       {said && <Note bad={said.bad}>{said.text}</Note>}
+      <Button className="self-start" onClick={() => showPath(design)}>All the steps to it, and who sells it</Button>
       {rows.length === 0 && <p className="text-th-row text-th-muted">Nobody else has a factory that can make these.</p>}
       {rows.map((r, k) => r.deal && (
         <div key={r.seller} data-seller={r.seller} className="flex items-center gap-2 border-b border-th-hair pb-1 text-th-row">

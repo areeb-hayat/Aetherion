@@ -6,13 +6,13 @@
 import { stood } from '@/features/living/shown';
 import { homeZone, zoneRoute } from '@/features/units3d/zoneRoute';
 import { riverWay } from '@/features/units3d/water';
-import { legHours, seasonLeg } from '@/sim/movement';
 import { legHoursAtSea } from '@/sim/naval';
 import { riverLift } from '@/sim/reaches';
 import type { Unit } from '@/sim/units';
 import { zoneById, type Zone } from '@/sim/zones';
 import { useSimStore } from '@/store/simStore';
-import { builtRoads, marchPace } from '@/store/unitStore';
+import { builtRoads, stageHours } from '@/store/unitStore';
+import { playerActor } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 
 export type Spot = readonly [number, number];
@@ -41,12 +41,17 @@ export function stage(sail: boolean, a: number, b: number, from?: Zone, to?: Zon
   return run && run.length > 1 ? run : [za?.c ?? ca, zb?.c ?? cb];
 }
 
+/** The hour a unit's place is read at. Ours march on our own turn and stand while the week is played; everybody else moves with the clock. */
+export function standsAt(u: Unit): number {
+  const h = useSimStore.getState().gameHours;
+  return u.nation === playerActor() ? Math.floor(h / 168 + 1e-6) * 168 : h;
+}
 const known = new WeakMap<object, { h: number; way: Way | null }>();
 /** The way still ahead of a unit, or null when it is going nowhere. */
 export function wayOf(u: Unit): Way | null {
   const o = u.order;
   if ((o?.kind !== 'MOVE' && o?.kind !== 'SAIL') || o.path.length < 2) return null;
-  const h = useSimStore.getState().gameHours, had = known.get(o);
+  const h = standsAt(u), had = known.get(o);
   if (had && had.h === h) return had.way;
   const way = reckon(u, o, h);
   if (homes.size || o.kind === 'SAIL') known.set(o, { h, way });
@@ -54,8 +59,8 @@ export function wayOf(u: Unit): Way | null {
 }
 
 function reckon(u: Unit, o: { kind: 'MOVE' | 'SAIL'; path: number[]; legEnd: number; arrive: number; zone?: number }, h: number): Way | null {
-  const sail = o.kind === 'SAIL', roads = sail ? undefined : builtRoads(u.nation), pace = sail ? 1 : marchPace(u);
-  const takes = (a: number, b: number) => (sail ? legHoursAtSea(u, a, b) : (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, h)) / pace);
+  const sail = o.kind === 'SAIL', roads = sail ? undefined : builtRoads(u.nation);
+  const takes = (a: number, b: number) => (sail ? legHoursAtSea(u, a, b) : stageHours(u, a, b, h, roads));
   const last = u.zone ?? stood.get(u.id), own = last === undefined ? undefined : zoneById(last), end = o.zone === undefined ? undefined : zoneById(o.zone), n = o.path.length;
   const first = stage(sail, o.path[0], o.path[1], own?.p === o.path[0] ? own : undefined, n === 2 && end?.p === o.path[1] ? end : undefined);
   if (!first) return null;

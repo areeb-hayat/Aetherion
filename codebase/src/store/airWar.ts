@@ -23,6 +23,8 @@ import { turnWord } from '@/lib/turnText';
 import { oilRefusal, unmetOf } from '@/sim/stockChannel';
 import { STOCK_RULES } from '@/config/stockpiles';
 import { SORTIES, STOCKS } from '@/config/warfare';
+import { RAID } from '@/config/strikes';
+import type { Fighters, Raid, Site, Wing } from '@/sim/airRaid';
 import { airDefenceFactor, civilianHarm, nearSupport, shotsUsed, roundsOf, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, withWings } from '@/store/carriers';
@@ -35,12 +37,13 @@ import { badWeather } from '@/sim/weather';
 import { onPatrol, skyReader } from '@/store/sky';
 import { KM_PER_UNIT } from '@/config/units';
 import { MAP } from '@/config/gameConfig';
-import { AIR, AIR_ROLE, TANKER, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
+import { AIR, AIR_ROLE, TANKER, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, SHIELD, TARGET_LABEL, INFRA_TARGETS, INFRA_FAILS_AT, repairDays, type StrikeTarget, type InfraTarget } from '@/config/air';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { leasesAt } from '@/sim/leaseChannel';
 import { useOverseasStore } from '@/store/overseas';
 import { doneFiring, launcherById, loadSilo, missileFor, readySilos, siloUnits } from '@/store/silos';
 import { bestZone, strikerWhyNot, strikeZone } from '@/store/zoneStrike';
+import { seaHunt } from '@/store/seaStrike';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
 import { samKm, resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
@@ -52,11 +55,12 @@ import { fightPower, domainOfType, domainWeight, isActive, unitName, powerDomain
 import { fireOn, shareLost, strikeLoss, structureHp, splashLoss, ZONE } from '@/sim/specFire';
 import { hitZone, mendZones, resetZoneWear } from '@/store/zoneDamage';
 import { mendBases } from '@/store/baseHealth';
+import { mendGround } from '@/store/groundHurt';
 import { isSea } from '@/sim/naval';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
-import { useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
+import { unitsOf, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, coBelligerents, publishInfra, controllerOf } from '@/store/unitStore';
 import { neighbours } from '@/sim/graph';
 import { mapWars, mapFoesOf, score, seenBy } from '@/store/landWar';
 import { wishOf } from '@/store/allyState';
@@ -99,7 +103,14 @@ function notify(severity: Severity, headline: string, detail?: string, folds?: b
 
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
 /** A carrier hurt below half has its flight deck out: the wing aboard cannot launch (config/naval NAVAL.damagedAt). */
-export const deckOut = (u: Unit) => !!u.carrier && (useUnitStore.getState().units.find((c) => c.id === u.carrier)?.strength ?? 0) < NAVAL.damagedAt;
+let decks: { of: unknown; by: Map<string, number> } = { of: null, by: new Map() };
+/** How whole each carrier is, kept until a unit changes: every squadron on a deck asks. */
+const deckOf = (id: string): number => {
+  const { units } = useUnitStore.getState();
+  if (decks.of !== units) decks = { of: units, by: new Map(units.flatMap((c) => (c.type === 'CARRIER' ? [[c.id, c.strength] as const] : []))) };
+  return decks.by.get(id) ?? 0;
+};
+export const deckOut = (u: Unit) => !!u.carrier && deckOf(u.carrier) < NAVAL.damagedAt;
 export const canFly = (u: Unit) => isActive(u) && u.type !== 'CARRIER' && !deckOut(u) && u.strength >= AIR.groundAt && RADIUS_KM[u.type] !== undefined && !(needsRunway(u) && !u.carrier && isKnockedOut(u.location, 'RUNWAY')) && !oilRefusal(u.nation);
 export const inReach = (u: Unit, pid: number) => {
   const km = distanceKm(u.location, pid), own = RADIUS_KM[u.type];
@@ -231,6 +242,30 @@ function onTheWay(units: readonly Unit[], pkg: Package, atTarget: readonly Unit[
     if (pass > 0 && flying > 0) out.push({ u, share: pass / flying });
   }
   return out;
+}
+
+/** What meets a raid on a place, for the raid engine (sim/airRaid): the fighters that can be there, nearest first, and every site on the way and over the target with the shots it has left this turn.
+ *  `seed`: with it the raid may come as a surprise; without it (the question before the word) it is the fair expectation. */
+export function raidOver(units: readonly Unit[], pkg: { side: string; target: number; strikers: Unit[]; escorts: Unit[]; aim: (u: Unit) => number }, defender: string, gameHours: number, seed?: string) {
+  const worth = worthOf(units), turn = Math.floor(gameHours / (7 * DAY)), full: Package = { ...pkg, strike: 'AUTO' }, d = defenceOver(units, defender, pkg.target, 'AUTO', pkg.side), route = onTheWay(units, full, d.sams), notes: string[] = [];
+  const watched = d.aew || d.sams.some((u) => u.type === 'SAM_LONG') || nearSupport(units, defender, pkg.target, 'radar'), stealth = pkg.strikers.some(isStealthy);
+  const surprised = seed !== undefined && !watched && d.scramble.length > 0 && roll(`${seed}|surprise`) < (stealth ? AIR_WAR.surprise.stealth : AIR_WAR.surprise.chance);
+  if (surprised) notes.push(pkg.side === playerActor() ? 'They did not see us coming.' : 'It was not seen coming.');
+  if (badWeather(pkg.target, gameHours)) notes.push('Bad weather kept some of the aircraft on the ground.');
+  const aew = units.some((u) => u.nation === pkg.side && u.type === 'AEW' && canFly(u) && inReach(u, pkg.target));
+  const craftOf = (u: Unit) => u.strength * ORBAT.squadron * sortieShare(u, pkg.target, gameHours);
+  const punchOf = (u: Unit, seen: boolean) => worth(u) * sortieShare(u, pkg.target, gameHours) * (AIR_ROLE[u.type]?.airToAir ?? 0) * trained(u, 'airToAir', gameHours) * supplyFire(unmetOf(u.nation, 'AMMO')) * (seen ? 1 + AIR.aewBonus : 1);
+  const wing = (u: Unit): Wing => ({ id: u.id, craft: craftOf(u), punch: punchOf(u, aew), worth: worth(u) * sortieShare(u, pkg.target, gameHours), seen: exposureOf(u), aim: pkg.aim(u) });
+  // each squadron can only be in so many places in a week: every raid it has met this turn has worn it
+  const ready = (u: Unit, first: number) => first * RAID.tired ** shotsUsed(u.id, turn);
+  const up = (surprised ? [] : d.scramble).map((u) => ({ u, k: ready(u, RAID.scramble), km: distanceKm(u.location, pkg.target) })).sort((a, b) => b.k - a.k || a.km - b.km || (a.u.id < b.u.id ? -1 : 1)).slice(0, RAID.alert);
+  const met = [...d.patrol.slice(0, RAID.alert).map((u) => ({ u, k: ready(u, 1) })), ...up];
+  const fighters: Fighters[] = met.map(({ u, k }) => ({ id: u.id, punch: punchOf(u, d.aew), craft: craftOf(u), ready: k }));
+  const cued = airDefenceFactor(units, pkg.side, defender, pkg.target) * (stockOf(defender).interceptor > 0 ? 1 : RAID.dry), standOff = pkg.strikers.every((u) => munitionOf(u) === 'MUN-02') && stockOf(pkg.side).cruise > 0 ? STOCKS.standOffSam : 1;
+  const site = (u: Unit, share: number): Site => { const ship = domainOfType(u.type) === 'naval', what = ship ? 'ship' : u.type, guns = isShieldUnit(u) && samKm(u)! <= SHIELD.guns.km;
+    return { id: u.id, shots: Math.max(0, shotsOf(what) * (ship ? NAVAL_ROLE[u.type]?.antiAir ?? 0 : 1) - shotsUsed(u.id, turn)), chance: (guns ? RAID.shot.guns / SHIELD.guns.power : RAID.shot[what] ?? 0) * Math.min(1, u.strength * (isShieldUnit(u) ? 1 : effectiveness(u))) * trained(u, 'airDefence', gameHours) * (guns ? 1 : cued) * standOff, share }; };
+  const sites = [...route.map((x) => site(x.u, x.share * AIR_WAR.transit)), ...d.sams.map((u) => site(u, 1))].filter((x) => x.chance > 0);
+  return { raid: { strikers: pkg.strikers.map(wing), escorts: pkg.escorts.map(wing), fighters, sites } satisfies Raid, met: met.map((x) => x.u), sams: d.sams, route, notes };
 }
 
 /** One strike worked out. `seed` is the engagement's (the day and the target): with it the day has its luck and its surprises, without it (a forecast) it is
@@ -382,6 +417,7 @@ export function* airWarSteps(gameHours: number): Bits {
   lastDay = day;
   syncCarriers(); // squadrons on a carrier stand where it stands
   mendBases(gameHours); // bases under repair
+  mendGround(gameHours);
   mendZones(gameHours); // the works hit by earlier strikes are patched a little
   const wars = mapWars();
   const me = playerActor();
@@ -775,9 +811,9 @@ function aimAt(u: Unit, targets: readonly number[], load: (id: MissileId) => voi
 
 /** What has to go before the bombers can help the army: batteries and shield sites over the target, and the field of an enemy who has more fighters. */
 function openers(side: string, foes: ReadonlySet<string>, target: number): { pid: number; aim: StrikeTarget; most: number }[] {
-  const units = useUnitStore.getState().units, out: { pid: number; aim: StrikeTarget; most: number }[] = [];
+  const out: { pid: number; aim: StrikeTarget; most: number }[] = [], theirUnits = [...foes].flatMap(unitsOf);
   const cover = new Map<number, number>();
-  for (const u of [...units, ...shieldUnits()]) {
+  for (const u of [...theirUnits, ...shieldUnits()]) {
     const km = samKm(u);
     // (batteries are no secret: our own forecast of a strike counts them too, whether or not anybody stands near)
     if (km === undefined || !foes.has(u.nation) || u.strength <= 0 || !isActive(u) || isKnockedOut(u.location, 'POWER')) continue;
@@ -785,10 +821,10 @@ function openers(side: string, foes: ReadonlySet<string>, target: number): { pid
   }
   const guns = [...cover].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   if (guns.reduce((n, [, s]) => n + s, 0) >= AI_AIR.shieldsFirst) out.push({ pid: guns[0][0], aim: 'AIR_DEFENCE', most: 2 });
-  const fighters = (of: (n: string) => boolean) => units.filter((u) => u.type === 'FIGHTER' && of(u.nation) && isActive(u)).reduce((n, u) => n + u.strength, 0);
+  const fighters = (list: readonly Unit[]) => list.filter((u) => u.type === 'FIGHTER' && isActive(u)).reduce((n, u) => n + u.strength, 0);
   const theirs = new Map<number, number>();
-  for (const u of units) if (u.type === 'FIGHTER' && foes.has(u.nation) && isActive(u) && !isSea(u.location)) theirs.set(u.location, (theirs.get(u.location) ?? 0) + u.strength);
-  if (fighters((n) => foes.has(n)) > AI_AIR.fieldsFirst * fighters((n) => n === side)) {
+  for (const u of theirUnits) if (u.type === 'FIGHTER' && isActive(u) && !isSea(u.location)) theirs.set(u.location, (theirs.get(u.location) ?? 0) + u.strength);
+  if (fighters(theirUnits) > AI_AIR.fieldsFirst * fighters(unitsOf(side))) {
     const field = [...theirs].sort((a, b) => distanceKm(a[0], target) - distanceKm(b[0], target) || b[1] - a[1] || a[0] - b[0])[0];
     if (field) out.push({ pid: field[0], aim: 'AIRBASE', most: 2 });
   }
@@ -802,9 +838,21 @@ function hitThere(id: string, pid: number, aim?: 'UNITS' | 'AIRBASE' | 'AIR_DEFE
   const u = launcherById(id), z = u && bestZone(u, pid, aim);
   return z ? strikeZone(guard ? [id, guard] : [id], z.id) : { ok: false, reason: 'Nothing there' };
 }
+/** Its missile ships, coastal missiles and some of its bombers go for enemy ships in reach, each on its own day of the week, a few a day. */
+function* huntShips(side: string, foes: ReadonlySet<string>, own: readonly Unit[], landToo: boolean): Bits {
+  if (!useUnitStore.getState().units.some((u) => foes.has(u.nation) && u.strength > 0 && u.type !== 'SUBMARINE' && isSea(u.location) && domainOfType(u.type) === 'naval')) return;
+  const today = Math.floor(useSimStore.getState().gameHours / DAY) % 7; let sent = 0; void side;
+  for (const u of own) {
+    if (sent >= AI_AIR.shipStrikes) return;
+    const ship = domainOfType(u.type) === 'naval', missile = MISSILE_RANGE_KM[u.type] !== undefined;
+    if (u.order || (!ship && !missile && !AIR_ROLE[u.type]?.airToGround) || u.type === 'FIGHTER' || u.type === 'BALLISTIC' || dayOf(u.id) !== today || (landToo && !ship && dayOf(`${u.id}s`) > 2) || strikerWhyNot(u, true)) continue;
+    yield;
+    if (seaHunt(u.id, foes)) sent++;
+  }
+}
 /** `enemy`'s idle strike aircraft clear the way, then hit the brigades its army is up against, the biggest gathering in reach first (any AI side, against its foe). */
 function* enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly Unit[]): Bits {
-  const store = useUnitStore.getState(), own = store.units.filter((u) => u.nation === enemy);
+  const store = useUnitStore.getState(), own = unitsOf(enemy);
   const provinces = useWorldStore.getState().provinces;
   // Our brigades it can see on its ground, or massed on the frontier next to
   // ground it holds (slice 8a).
@@ -832,6 +880,7 @@ function* enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly 
     if (u.order?.kind === 'MISSION' && (u.order.mission === 'ESCORT' || u.order.mission === 'STRIKE' || u.order.mission === 'PATROL') && !count.has(u.order.target) && !first.some((x) => x.pid === (u.order as { target: number }).target) && !(asked?.what === 'cover' && asked.pid === u.order.target)
       && foesOrNone(defenderAt(enemy, u.order.target), foes)) store.ground(u.id);
   }
+  yield* huntShips(enemy, foes, own, count.size > 0);
   if (!count.size) return;
   // each strikes once a turn, on a day of its own, so that the strikes of a week come one after another
   const h = useSimStore.getState().gameHours, today = Math.floor(h / DAY) % 7, sent = new Map<number, number>();
@@ -841,7 +890,7 @@ function* enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly 
     // (the AI keeps its ships for the sea war: only the player's missile ships are used as silos)
     if (u.order || domainOfType(u.type) === 'naval') continue;
     const missile = MISSILE_RANGE_KM[u.type] !== undefined;
-    if (dayOf(u.id) !== today || (!missile && (!AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER')) || strikerWhyNot(u)) continue;
+    if ((!missile && (!AIR_ROLE[u.type]?.airToGround || u.type === 'FIGHTER')) || dayOf(u.id) !== today || strikerWhyNot(u)) continue;
     yield;
     if (missile) { aimAt(u, targets, (id) => store.load(u.id, id), (t) => hitThere(u.id, t, 'UNITS')); continue; }
     const far = reachKm(store.units, u);
@@ -856,7 +905,7 @@ function* enemyStrikes(enemy: string, foes: ReadonlySet<string>, prey: readonly 
   }
   for (const s of readySilos(enemy)) if (dayOf(s.id) === today) aimAt(s, targets, (id) => loadSilo(s.id, id), (t) => hitThere(s.id, t, 'UNITS'));
   // some of its fighters hold the sky over the same fronts; the rest stay down to answer strikes
-  const fighters = useUnitStore.getState().units.filter((u) => u.nation === enemy && u.type === 'FIGHTER' && canFly(u));
+  const fighters = unitsOf(enemy).filter((u) => u.type === 'FIGHTER' && canFly(u));
   const flying = new Set(fighters.flatMap((u) => (u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' ? [u.order.target] : [])));
   let spare = Math.min(AIR_WAR.ai.patrols, Math.floor(fighters.length * (1 - AIR_WAR.ai.atHome))) - fighters.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'PATROL').length;
   const idle = fighters.filter((u) => !u.order).sort((a, b) => (a.id < b.id ? -1 : 1));

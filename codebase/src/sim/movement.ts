@@ -20,6 +20,7 @@ import { perDay } from '@/sim/bits';
 import { hopCost, seasonOf } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
 import { groundOf } from '@/sim/terrain';
+import { PACE } from '@/config/combatDictionary';
 
 const TURN_HOURS = 7 * 24;
 const ZONE_KM_BOUND = 60;
@@ -63,14 +64,23 @@ const centroid = (pid: number) => useWorldStore.getState().provinces.get(pid)?.c
 /** Degrees of latitude of a province (the map is Equal Earth: its y runs to 1.3173 at the pole; ponytail: linear, a few degrees off in the mid latitudes, enough to tell a season). */
 export const latitudeOf = (pid: number): number => ((centroid(pid)?.[1] ?? 0) / 1.3173) * 90;
 
+/** The centres in two plain rows: a war asks for millions of distances. They never move; another map has another count. */
+let centres: { map: number; x: Float64Array; y: Float64Array } = { map: -1, x: new Float64Array(0), y: new Float64Array(0) };
+function centresOf(map: number): typeof centres {
+  const { provinces } = useWorldStore.getState();
+  let most = -1; for (const pid of provinces.keys()) if (pid > most) most = pid;
+  const x = new Float64Array(most + 1).fill(NaN), y = new Float64Array(most + 1).fill(NaN);
+  for (const [pid, p] of provinces) if (p.centroid) { x[pid] = p.centroid[0]; y[pid] = p.centroid[1]; }
+  return (centres = { map, x, y });
+}
 export function distanceKm(a: number, b: number): number {
-  const ca = centroid(a);
-  const cb = centroid(b);
-  if (!ca || !cb) return Infinity;
+  const map = useWorldStore.getState().provinceCount, { x, y } = centres.map === map ? centres : centresOf(map);
+  const ax = x[a], bx = x[b], ay = y[a], by = y[b];
+  if (!(ax === ax && bx === bx) || ax === undefined || bx === undefined) return Infinity;
   // The map wraps east–west: Korea is nearer Seattle across the Pacific than
   // Maine the long way round.
-  const dx = Math.abs(ca[0] - cb[0]);
-  return Math.hypot(Math.min(dx, Math.abs(roundAt((ca[1] + cb[1]) / 2) - dx)), ca[1] - cb[1]) * KM_PER_UNIT;
+  const dx = Math.abs(ax - bx), w = Math.min(dx, Math.abs(roundAt((ay + by) / 2) - dx)), h = ay - by;
+  return Math.sqrt(w * w + h * h) * KM_PER_UNIT;
 }
 
 /** km/day for `type` entering `to` from `from`. */
@@ -124,8 +134,8 @@ export function legHours(type: UnitType, from: number, to: number, built?: Built
   const speed = specOf({ type, model })?.speed ?? 0;
   if (speed <= 0) return Infinity;
   const leg = built ? legOf(from, to, built) : legToday(from, to);
-  if (leg.lift > (MARCH_KM_PER_DAY[type] ?? 0)) return leg.barge;
-  return leg.work / speed;
+  if (leg.lift > (MARCH_KM_PER_DAY[type] ?? 0)) return Math.min(leg.barge, leg.work / speed / PACE.stages);
+  return leg.work / speed / PACE.stages;
 }
 /** What a leg is, whoever makes it: how fast a barge carries it, and the hours it takes at one zone a turn. */
 function legOf(from: number, to: number, built?: BuiltRoads): { lift: number; barge: number; work: number } {
@@ -224,7 +234,7 @@ export function findRoute(
   // Admissible: nothing moves faster than the fastest march on open ground
   // with the best roads.
   // km an hour at best: its zones a turn, over the cheapest ground, with the best roads, across the widest zones (ponytail: a mean-wide zone bound, not the widest, so the search stays narrow)
-  const vmax = ((specOf({ type, model })?.speed ?? 0) * ZONE_KM_BOUND * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (exact ? 1 + Math.max(...Object.values(LINKS).map((l) => l.speed)) : 1) * 24) / TURN_HOURS;
+  const vmax = ((specOf({ type, model })?.speed ?? 0) * PACE.stages * ZONE_KM_BOUND * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * DEV_SLOT_MAX) * (exact ? 1 + Math.max(...Object.values(LINKS).map((l) => l.speed)) : 1) * 24) / TURN_HOURS;
   // ponytail: links (slice 12b) can beat this bound, so on a map with roads the
   // search is no longer provably optimal — it can miss a route that is a few
   // percent faster. Admissibility cost 20 s a game-day once the AI had laid

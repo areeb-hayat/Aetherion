@@ -11,10 +11,13 @@ import { LOD, DRAWINGS } from '@/config/mapArt';
 import { spread, type Rect, type Thing } from '@/lib/spread';
 import { neighbours } from '@/sim/graph';
 import { cutAt, stage, wayOf, type Way } from '@/store/marchWays';
+import { walkAt } from '@/store/walks';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
+import { isSea } from '@/sim/naval';
 import { useAssaults, assaultPlan, oddsWords, worth, type Verdict } from '@/store/assault';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { battlePids, battleAt } from '@/store/landWar';
+import { comingFights, fightAt, seaFights } from '@/store/battles';
 import { needs, type Need } from '@/store/needs';
 import { baseZones } from '@/store/baseZones';
 import { zoneById, zonesOf } from '@/sim/zones';
@@ -38,7 +41,7 @@ export type Place = readonly [number, number];
 interface Base { key: string; at: Place; pid: number; w: number; h: number; rank: number; dx: number; dy: number }
 export interface UnitMark extends Base { kind: 'units'; side: 'own' | 'enemy' | 'ally'; nation: string; ids: string[]; icon: string; strength: number; short: boolean; label: string; picked: boolean }
 export interface StretchMark extends Base { kind: 'stretch'; us: string; them: string; ours: number; theirs: number; share: number; sure: boolean; ids: string[] }
-export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number }
+export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number; /** They have only just met: it is fought when the turn ends. */ coming: boolean }
 export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base'; says: string; bad: boolean; need?: Need; bases?: InstallationKind[]; count: number }
 /** A national project where it stands: growing stage by stage, then there for good. */
 export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; says: string }
@@ -67,7 +70,7 @@ export function quayOf(pid: number): Place | undefined {
   }
   return quays.get(pid);
 }
-export const whereIs = (u: Unit): Place | undefined => wayOf(u)?.pts[0] ?? (domainOfType(u.type) === 'naval' && !useWorldStore.getState().provinces.get(u.location)?.isSea ? quayOf(u.location) : centre(u.location));
+export const whereIs = (u: Unit): Place | undefined => (walkAt(u.id) as Place | null) ?? wayOf(u)?.pts[0] ?? (domainOfType(u.type) === 'naval' && !useWorldStore.getState().provinces.get(u.location)?.isSea ? quayOf(u.location) : centre(u.location));
 
 /* -- the front, in stretches ------------------------------------------------------------------ */
 interface Contact { at: Place; ours: number; theirs: number; us: string; them: string }
@@ -117,9 +120,9 @@ export function stacks(me: string, home?: (u: Unit) => number | undefined): Stac
       let v = foe.get(u.nation); if (v === undefined) foe.set(u.nation, (v = mapEnemies(u.nation, me) ? 'enemy' : coBelligerents(u.nation, me) ? 'ally' : null));
       if (!v || (v === 'enemy' && !weSee(u, me))) continue;
     }
-    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'), zone = moving ? undefined : home?.(u), on = zone === undefined ? undefined : zoneById(zone), at = (on?.c as Place | undefined) ?? whereIs(u);
+    const own = u.nation === me, moving = own && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || walkAt(u.id) !== null), zone = moving ? undefined : home?.(u), on = zone === undefined ? undefined : zoneById(zone), at = (on?.c as Place | undefined) ?? whereIs(u);
     if (!at) continue;
-    const key = `${u.location}|${own ? 0 : u.nation}${on ? `|z${on.id}` : ''}${moving ? `|${(u.order as { path: number[] }).path[1]}|${at[0].toFixed(4)}` : ''}`, had = out.get(key);
+    const key = `${u.location}|${own ? 0 : u.nation}${on ? `|z${on.id}` : ''}${moving ? `|${(u.order as { path?: number[] } | undefined)?.path?.[1] ?? 'there'}|${at[0].toFixed(4)}` : ''}`, had = out.get(key);
     if (had) had.units.push(u); else out.set(key, { key, side: own ? 'own' : foe.get(u.nation)!, nation: u.nation, pid: u.location, zone: on?.id, at, units: [u], moving });
   }
   return [...out.values()];
@@ -166,11 +169,12 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     markers.push(m); spot.set(s.key, m);
   }
 
-  for (const pid of battlePids()) {
-    const b = battleAt(pid), at = centre(pid);
+  for (const pid of [...battlePids(), ...comingFights(), ...seaFights().map((x) => x.cell)]) {
+    const b = fightAt(pid), at = centre(pid);
     if (!b || !at || (b.attacker !== me && b.defender !== me && !coBelligerents(b.attacker, me) && !coBelligerents(b.defender, me) && !mapEnemies(b.attacker, me) && !mapEnemies(b.defender, me))) continue;
-    let a = 0, d = 0; for (const u of useUnitStore.getState().units) if (u.location === pid && u.strength > 0 && domainOfType(u.type) === 'land') { if (u.nation === b.attacker || coBelligerents(u.nation, b.attacker)) a += worth(u, 'attack'); else if (mapEnemies(u.nation, b.attacker)) d += worth(u, 'defence'); }
-    add({ kind: 'battle', key: `battle${pid}`, at, pid, ...size('battle'), rank: b.attacker === me || b.defender === me ? 1 : 4, attacker: b.attacker, defender: b.defender, share: a + d > 0 ? a / (a + d) : 0.5 });
+    const kind = isSea(pid) ? 'naval' : 'land';
+    let a = 0, d = 0; for (const u of useUnitStore.getState().units) if (u.location === pid && u.strength > 0 && domainOfType(u.type) === kind) { if (u.nation === b.attacker || coBelligerents(u.nation, b.attacker)) a += worth(u, 'attack'); else if (mapEnemies(u.nation, b.attacker)) d += worth(u, 'defence'); }
+    add({ kind: 'battle', key: `battle${pid}`, at, pid, ...size('battle'), rank: b.attacker === me || b.defender === me ? 1 : 4, attacker: b.attacker, defender: b.defender, share: a + d > 0 ? a / (a + d) : 0.5, coming: !!b.coming });
   }
 
   if (far) {

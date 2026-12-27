@@ -5,7 +5,7 @@ import { Button } from '@/ui/kit';
 import { useEffect, useState } from 'react';
 import { showUnit } from '@/store/askOrder';
 import { dropGroup, useStanding } from '@/store/standing';
-import { turnWord, turnsOf, yearsWord } from '@/lib/turnText';
+import { turnWord, turnsOf } from '@/lib/turnText';
 import { CallFriends, PeaceTable } from './PeaceTable';
 import { AlliesAtWar, WarsWeHelp } from '@/features/war/Allies';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
@@ -21,8 +21,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
-import { atomPace, atomWaits } from '@/store/atom';
-import { STAGES, FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT } from '@/config/nuclear';
+import { FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT } from '@/config/nuclear';
 import { forcesOf, importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore} from '@/store/unitStore';
@@ -354,79 +353,6 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
       <p className="mt-1 text-th-micro leading-relaxed text-th-muted">
         Land changes hands only when terms are signed. A country that can fight no longer has to talk.
       </p>
-    </>
-  );
-}
-
-/** GDD Ch.17: our own weapons programme. Every stage is louder than the one
- *  before, and the panel says so BEFORE the player commits — the whole point
- *  of the stage table is that a programme is a sequence of choices made in
- *  front of a watching world. */
-export function NuclearProgramme({ playerNation, hasDeterrent }: { playerNation: string; hasDeterrent: boolean }) {
-  // The store's revision turns daily while a programme runs, which is the
-  // grain progress moves at.
-  useNuclearStore((s) => s.rev);
-  const nuc = useNuclearStore.getState();
-  const p = nuc.programmes[playerNation];
-  const [msg, setMsg] = useState<string | null>(null);
-  if (hasDeterrent && !p) return null;
-
-  if (!p) {
-    const can = nuc.canStart();
-    return (
-      <>
-        <SectionTitle>Nuclear weapons programme</SectionTitle>
-        <p className=" text-th-micro leading-snug text-th-muted">
-          Our nuclear power stations work out the fuel and the warhead, then a missile factory builds it: about three and a half years with one of each, faster with more, {money(nuc.costPerYear(playerNation))} a year. Each stage is harder to hide. A test is heard by the whole world, which answers with sanctions and threats.
-        </p>
-        <div className="mt-2">
-          <FinanceButton
-            label="Begin a weapons programme"
-            tone="crimson"
-            disabled={!can.ok}
-            title={can.ok ? 'There is no way to do this quietly for long.' : can.reason}
-            onClick={() => {
-              const r = nuc.start();
-              setMsg(r.ok ? null : (r.reason ?? 'Not possible now'));
-            }}
-          />
-        </div>
-        {!can.ok && <p className="mt-1 text-th-micro text-th-muted">{can.reason}</p>}
-        {msg && <p className="mt-1 text-th-row text-th-war">{msg}</p>}
-      </>
-    );
-  }
-
-  const stage = STAGES[p.stage];
-  const working = p.stage <= 3;
-  const pace = atomPace(playerNation, p.stage), yearsLeft = working ? ((1 - p.progress) * stage.years) / Math.max(1, pace) : 0, waits = p.halted ? null : atomWaits(playerNation, p.stage);
-  return (
-    <>
-      <SectionTitle right={<span className="text-th-row text-th-war">stage {p.stage} of 5</span>}>
-        Nuclear weapons programme
-      </SectionTitle>
-      <div title={stage.about}>
-        <div className="flex items-baseline justify-between">
-          <span className=" text-th-row text-th-ink">{stage.label}</span>
-          <span className="text-th-micro text-th-muted">
-            {p.halted ? 'halted' : working && !pace ? 'stands still' : working ? `${yearsWord(yearsLeft)} to go` : `${Math.floor(p.warheads)} warheads`}
-          </span>
-        </div>
-        {working && <Bar value={p.progress} color={tc.war} className="mt-1" />}
-        <p className="mt-1 text-th-micro leading-snug text-th-muted">{stage.about}</p>
-        {waits && <p role="status" className="mt-1 text-th-label text-th-war">{waits}</p>}
-        {!waits && p.stage >= 4 && <p className="mt-1 text-th-label">{pace === 1 ? 'One missile factory builds' : `${pace} missile factories build`} warheads.</p>}
-      </div>
-      {working && (
-        <div className="mt-2 flex items-center gap-2">
-          <FinanceButton
-            label={p.halted ? 'Resume' : 'Halt'}
-            onClick={() => nuc.setHalted(!p.halted)}
-            title={p.halted ? 'Pick it up where it stopped.' : 'Stop the work and the spending. What the world has already seen, it keeps.'}
-          />
-          <span className="text-th-micro text-th-muted">{money(nuc.costPerYear(playerNation))} a year</span>
-        </div>
-      )}
     </>
   );
 }

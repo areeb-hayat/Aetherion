@@ -27,7 +27,7 @@ import { PLANTS } from '@/config/armsDictionary';
 import { turnWord } from '@/lib/turnText';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { BUILDINGS, BUILDING_BY_CODE, BUILD_RULES_OF, DAMAGE, SLOT_KIND, type BuildingDef } from '@/config/buildings';
+import { BUILDINGS, BUILDING_BY_CODE, BUILDING_BY_NAME, BUILD_RULES_OF, DAMAGE, SLOT_KIND, type BuildingDef } from '@/config/buildings';
 import { landmarkCalm, landmarkEffects, watchLandmarks } from '@/store/landmarks';
 import { earnerOf, heldWaters, heldZones, holdKey, takenShare } from '@/store/zoneHold';
 import { wonderIn, wonderOn } from '@/config/landmarks';
@@ -144,6 +144,8 @@ interface State {
   shieldHp: Record<string, { hp: number; hitAt: number }>;
   /** Wear on a zone from strikes and shelling (store/zoneDamage): saved with the game. */
   wear: Record<number, { w: number; at: number }>;
+  /** Raw ground struck flat, by zone (store/groundHurt). A save from before it has none. */
+  ground: Record<number, { since: number; until: number; cause: PillageCause; mending?: true }>;
   seq: number;
   reset: () => void;
 }
@@ -158,21 +160,21 @@ const nationOf = (pid: number) => getProvince(pid)?.nationId ?? '';
 
 export const useBuildingStore = create<State>()(
   persist(
-    () => ({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, seq: 0, reset: () => reset() }),
+    () => ({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, ground: {}, seq: 0, reset: () => reset() }),
     {
       name: 'aetherion-buildings',
       version: 2,
       // v1 -> v2: sites gain a zone; the old ones are placed by ensureZones() once zones are loaded.
       migrate: (s) => s as Partial<State>,
       storage: deferredStorage<Partial<State>>(),
-      partialize: (s) => ({ sites: s.sites, hurt: s.hurt, wear: s.wear, shieldHp: s.shieldHp, seq: s.seq }),
+      partialize: (s) => ({ sites: s.sites, hurt: s.hurt, wear: s.wear, shieldHp: s.shieldHp, ground: s.ground, seq: s.seq }),
       onRehydrateStorage: () => () => publish(now()),
     },
   ),
 );
 const st = () => useBuildingStore.getState();
 function reset() {
-  useBuildingStore.setState({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, seq: 0 });
+  useBuildingStore.setState({ sites: {}, hurt: {}, wear: {}, shieldHp: {}, ground: {}, seq: 0 });
   lastDay = -1; lastMonth = -1; // a new campaign starts its own days and months
   publish(now());
 }
@@ -273,9 +275,15 @@ const usedZones = (pid: number): Use => {
   for (const [kind, z] of Object.entries(slotLayout(pid))) if (WHOLE_ZONE.includes(kind)) out.set(z, WHOLE); else put(out, z);
   return out;
 };
+/** What a mine, a well or a farm finds taken: the works a country starts with are laid out round what was built on purpose, so they move aside for whoever digs up the ground under them (a fort or an airfield does not). */
+const makingRoom = (pid: number): Use => {
+  const out = siteZones(pid);
+  for (const [kind, z] of Object.entries(slotLayout(pid))) if (WHOLE_ZONE.includes(kind)) out.set(z, WHOLE);
+  return out;
+};
 /** The same, and the zones of the bases with it: what the player and the others may still build on. */
-const openZones = (pid: number): Use => {
-  const out = usedZones(pid);
+const openZones = (pid: number, kind?: string): Use => {
+  const out = kind && BUILDING_BY_NAME.get(kind)?.group === 'Resources' ? makingRoom(pid) : usedZones(pid);
   for (const b of baseZones(pid)) out.set(b.zone, WHOLE);
   return out;
 };
@@ -296,10 +304,11 @@ function bestZone(kind: string, pid: number, use: Use, whyNot = placeWhyNot): Zo
   let best: Zone | null = null;
   // left to choose, nothing is raised on top of a raw resource while other ground will do
   const held = new Set(depositsOf(pid).map((d) => d.zone));
-  const ok = zonesOf(pid).filter((z) => hasRoom(z, use, kind) && !whyNot(kind, pid, z));
+  let ok = zonesOf(pid).filter((z) => hasRoom(z, use, kind) && !whyNot(kind, pid, z));
   // what belongs in a town goes to a town, the emptiest first
   const towns = ok.filter(isTown);
-  if (towns.length) return towns.reduce((a, b) => ((use.get(b.id) ?? 0) < (use.get(a.id) ?? 0) ? b : a));
+  if (towns.length && !(TOWN.shore.includes(kind) && towns.length < ok.length)) return towns.reduce((a, b) => ((use.get(b.id) ?? 0) < (use.get(a.id) ?? 0) ? b : a));
+  if (TOWN.shore.includes(kind)) ok = ok.filter((z) => !isTown(z));
   for (const z of ok.some((z) => !held.has(z.id)) ? ok.filter((z) => !held.has(z.id)) : ok) if (!best || z.r > best.r + 1e-9 || (Math.abs(z.r - best.r) <= 1e-9 && z.id < best.id)) best = z;
   return best;
 }
@@ -322,7 +331,7 @@ export function slotLayout(pid: number): Record<string, number> {
 /** Zones of a province that are free for a new building of this kind, with the reason when there are none. */
 export function freeZone(kind: string, pid: number, open = false): { zone: Zone | null; reason?: string } {
   if (!hasZones()) return { zone: null };
-  const z = bestZone(kind, pid, open ? openZones(pid) : usedZones(pid));
+  const z = bestZone(kind, pid, open ? openZones(pid, kind) : usedZones(pid));
   if (z) return { zone: z };
   const block = provinceZoneBlock(kind, zonesOf(pid));
   return { zone: null, reason: block ?? 'Every zone in this province is already built on' };
@@ -356,7 +365,7 @@ function ensureZones(): boolean {
 export function zoneChoices(code: string, pid: number): { zone: Zone; reason: string | null }[] {
   const def = BUILDING_BY_CODE.get(code);
   if (!def || !hasZones()) return [];
-  const use = openZones(pid), lent = leasedZones(pid), line = lineOfKind(def.name), bases = new Set(baseZones(pid).map((b) => b.zone));
+  const use = openZones(pid, def.name), lent = leasedZones(pid), line = lineOfKind(def.name), bases = new Set(baseZones(pid).map((b) => b.zone));
   return zonesOf(pid).map((zone) => {
     const ground = placeWhyNot(def.name, pid, zone);
     return { zone, reason: wonderOn(zone.id) ? ground : lent.includes(zone.id) ? 'A foreign base stands on it' : bases.has(zone.id) ? 'A base takes the whole zone' : line ? ground ?? (hasRoom(zone, use, def.name) ? null : isLake(zone) ? 'Open water' : sharing(zone).length ? `${line.name} here already` : 'A fort takes the whole zone') : isTown(zone) ? ground ?? (hasRoom(zone, use) ? null : 'The town is full') : hasRoom(zone, use) ? ground : 'Already built on' };
@@ -395,7 +404,7 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (levelOf(def.code) > 1) return `Raise ${BUILDING_BY_CODE.get(line!.codes[levelOf(def.code) - 2])!.name.toLowerCase()} to it`;
   // our own ground while we hold it, and ground we have captured
   if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
-  const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' ? null : groundWhyNot(def.name, p);
+  const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' || TOWN.shore.includes(def.name) ? null : groundWhyNot(def.name, p);
   if (g) return g;
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   // a naval shipyard grows out of a naval base (A5)
@@ -586,7 +595,7 @@ export function pillageAt(pid: number, cause: PillageCause, t: number, only?: st
   for (const c of picked) add[c.id] = { state: 'pillaged', since: t, cause, cost: c.cost, days: c.days };
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, ...add } }));
   const owner = nationOf(pid);
-  if (owner === playerActor()) note('HIGH', `${picked.length === 1 ? 'A development' : `${picked.length} developments`} pillaged in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : cause === 'sabotage' ? 'Somebody set charges in the night' : 'A strike hit the works'}; repair when we hold it again.`);
+  if (owner === playerActor() && !(only && cause === 'strike')) note('HIGH', `${picked.length === 1 ? 'A development' : `${picked.length} developments`} pillaged in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : cause === 'sabotage' ? 'Somebody set charges in the night' : 'A strike hit the works'}; repair when we hold it again.`);
   publish(t);
   return picked.length;
 }
@@ -638,7 +647,7 @@ function gather(t: number): Map<number, Source[]> {
       const who = earnerOf(pid, x.zone), to = who === ctl ? undefined : who;
       const v = stateOf(x, t);
       if (v.state === 'building') { add(pid, { code: x.code, units: 1, out: 0, age: 0, crew: crewOf(x.code) }); continue; }
-      add(pid, { code: x.code, units: 1, to, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * (who === x.nation ? 1 : takenShare(pid, who)), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
+      add(pid, { code: x.code, units: 1, to, down: !!v.h, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * (who === x.nation ? 1 : takenShare(pid, who)), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
     }
   }
   // the six slots: the tiers built since the start, each with its own age; the ones being built have a crew

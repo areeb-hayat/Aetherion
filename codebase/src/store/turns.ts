@@ -9,8 +9,11 @@ import { useNotificationStore, setPlaying } from '@/store/notificationStore';
 import { setSimSpeed, allowClock, playWeek, skipWeek } from '@/engine/engineSingleton';
 import { snapshot, closeTurn } from '@/store/turnAccount';
 import { wakeCampaign } from '@/store/wake';
+import { tellPaths } from '@/store/pathFollow';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { turnsOf, turnWord } from '@/lib/turnText';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useUIStore } from '@/store/uiStore';
 
 /** One turn is one week (config/stockpiles). There is no real-time mode. */
 export { TURN_DAYS };
@@ -46,6 +49,9 @@ export function endTurn(): void {
   useNotificationStore.getState().age(); // before the turn runs, so what this turn brings keeps its full life
   const before = snapshot(), turn = turnAt(useSimStore.getState().gameHours);
   setPlaying(true);
+  // the hand is taken off whatever was picked, so the week's report lies open when the turn is over
+  useUnitMarkerStore.getState().selectUnit(null);
+  useUIStore.setState({ selectedProvinceId: null, pick: null, confirm: null });
   useTurns.setState({ running: true, turn });
   watchWeek();
   allowClock(true);
@@ -54,6 +60,7 @@ export function endTurn(): void {
     allowClock(false); setSimSpeed(0); setPlaying(false);
     // what was worked out early on the last day is worked out again, so the screen says what the opened save would
     wakeCampaign();
+    tellPaths();
     closeTurn(before, turn);
     endedAt = performance.now();
     useTurns.setState({ running: false, turn: turnAt(useSimStore.getState().gameHours) });

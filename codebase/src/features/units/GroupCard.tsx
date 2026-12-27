@@ -1,6 +1,6 @@
 /** Several units picked by a box: a click on a lit place sends them together (the bar at the bottom says the odds and asks). Here: what they are, a raid, the guns, and a name to keep them under. */
 import { useState } from 'react';
-import { turnWord } from '@/lib/turnText';
+import { whenWord } from '@/lib/turnText';
 import { Button, Meter, Section } from '@/ui/kit';
 import { CardFrame, Stat, Verbs } from '@/features/hud/CardFrame';
 import { useUnitStore } from '@/store/unitStore';
@@ -32,7 +32,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
       const r = run(pid);
       if (!r.ok) return tell(r.reason ?? 'Not possible', '', 'HIGH');
       useUIStore.getState().setPick(null);
-      tell(said(pid, r), r.failed ? `${r.failed} could not.` : r.days ? `The last arrives in ${turnWord(r.days)}.` : 'Done.');
+      tell(said(pid, r), r.failed ? `${r.failed} could not.` : r.days ? `The last is there ${whenWord(r.days)}.` : 'Done.');
     }) });
   const keep = () => { const as = name.trim() || `Group ${groups.length + 1}`; keepGroup(as, ids); setName(''); };
   return (
@@ -40,7 +40,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
       <div className="space-y-2" data-testid="group-card">
         <p className="text-th-label">{strikers ? 'Click a gold zone: all that reach it strike together. A red outline means something of theirs stands there.' : spent ? 'They have struck this turn. They can again next turn.' : "Click a lit place to send them: ours to march, the enemy's to attack."}</p>
         <Meter label="Strength" value={units.reduce((s, u) => s + u.strength, 0) / Math.max(1, n)} tone="good" />
-        {!strikers && !spent && slowest && <Stat label="Goes at the pace of" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="They arrive together, so the slowest sets the pace" />}
+        {!strikers && !spent && slowest && <Stat label="The slowest of them" value={UNIT_TYPES[slowest.type].label.toLowerCase()} why="Each goes at its own pace: the fast ones are there first" />}
         {!strikers && !spent && <Verbs list={[
           { icon: 'attack', label: 'Raid', sub: 'Hit depots and guns, then come home', run: () => ask('Click the province to raid', (pid) => raidGroup(ids, pid), (pid, r) => `${r.done} brigades raid ${place(pid)}`) },
           { icon: 'gun', label: 'Shell', sub: 'Then click a gold zone', why: units.some((u) => u.type === 'ARTILLERY') ? null : 'No guns in this group', run: () => { const guns = units.filter((u) => u.type === 'ARTILLERY').map((u) => u.id), m = useUnitMarkerStore.getState(); if (guns.length > 1) m.setGroup(guns); else m.selectUnit(guns[0]); } },

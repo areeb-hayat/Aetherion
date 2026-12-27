@@ -21,6 +21,8 @@ import { DistrictDetailPanel } from '@/features/district/DistrictDetailPanel';
 import { GroupCard } from '@/features/units/GroupCard';
 import { UnitCard } from '@/features/units/UnitCard';
 import { BattleCard, NationCard } from './Cards';
+import { PathCard } from './PathCard';
+import { WorksCard } from './WorksCard';
 import { SubjectCard } from './SubjectCard';
 import { TopicBody } from './Topics';
 
@@ -64,7 +66,7 @@ function useWhat(): What {
   useUnitStore((s) => s.rev);
   if (topic) return { key: 'panel', wide: PANELS[panelOf(topic)].wide ?? 'panel', card: <PanelCard topic={topic} /> };
   if (subject) return { key: 'subject', wide: 'card', card: <SubjectCard key={subject.id} subject={subject} /> };
-  if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : <NationCard key={thing.id} id={thing.id} /> };
+  if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'works' ? <WorksCard key={thing.id} pid={thing.pid} id={thing.id} choose={thing.choose} /> : thing.kind === 'path' ? <PathCard key={thing.id} id={thing.id} /> : <NationCard key={thing.id} id={thing.id} /> };
   // what is picked on the map lies on the table (Table); its full sheet stands here when it is asked for
   if (!full) return null;
   if (base !== null) return { key: 'base', wide: 'panel', card: <BaseCard /> };
@@ -80,7 +82,7 @@ const WIDTH = { card: 'w-80', panel: 'w-[400px]', table: 'w-[720px] max-xl:w-[56
 function useClear(what: What): void {
   const pid = useUIStore((s) => (s.thing?.kind === 'battle' ? s.thing.pid : s.selectedProvinceId)), unit = useUnitMarkerStore((s) => s.selectedUnit), key = what?.key;
   useEffect(() => {
-    if (key !== 'unit' && key !== 'group' && key !== 'place' && key !== 'thing-battle') return;
+    if (key !== 'unit' && key !== 'group' && key !== 'place' && key !== 'thing-battle' && key !== 'thing-works') return;
     const u = key === 'unit' || key === 'group' ? useUnitStore.getState().units.find((x) => x.id === (unit ?? useUnitMarkerStore.getState().group[0])) : undefined, at = useWorldStore.getState().provinces.get(u?.location ?? pid ?? -1)?.centroid, p = { x: 0, y: 0 };
     if (!at || !mapControl.project(at[0], at[1], p)) return;
     const card = document.querySelector('[data-testid=dock]')?.getBoundingClientRect().left ?? window.innerWidth - 440, far = Math.max(card - 240, window.innerWidth / 2) - p.x;

@@ -288,7 +288,7 @@ export function WorksLayer() {
             wide = Math.min(wide, room * 2.2);
             const chip = nth > 0 || wide < DRAW.least || (zoneR < DRAWINGS.iconPx && !stage && !KEEP_FULL.has(name));
             if ((chip && room < DRAW.chip / 2) || sprites.length >= MAX || covered(px, py, chip ? DRAW.chip / 2 : wide / 2)) continue;
-            sprites.push({ key: at, kind: drawn, x: px, y: py, s: nth ? Math.max(DRAW.least, wide) / WIDTH : chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
+            sprites.push({ key: nth ? `${at}-${nth}` : at, kind: drawn, x: px, y: py, s: nth ? Math.max(DRAW.least, wide) / WIDTH : chip ? DRAW.least / WIDTH : wide / WIDTH, chip, zid: zone?.id });
             placed.push({ x: px, y: py, r: (chip ? DRAW.chip : wide * 0.85) / 2 });
           }
         }

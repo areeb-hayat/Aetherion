@@ -307,3 +307,34 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 18.6 | The film of the map and a picture to send | `real: film 1` |
 | 18.7 | Our own wonder | `real: wonder 1`, `real: wonder 2` |
 | 18.8 | Why did that happen? | `real: why 1` |
+
+## The owner's long playtest (2026-12-27)
+| Spec | Checks |
+|---|---|
+| A missile factory takes an order for any number of one type, tells how long it takes, and the count goes up as they are made | `play: 1` |
+| Army, air force, navy and missiles are counted, and each lights its bases and the factories that make for it | `play: 2` |
+| The finder: every raw good, works, base and defence can be ticked, for us, our enemies or everyone | `play: 3` |
+| Works on raw ground bring in what their card says, the turn they stand; a fishery at sea brings food | `play: 4` |
+| A power station shows what it is for: fuel saved every turn, as much as its card says | `play: 5` |
+| Raw ground that is hit gives nothing, for its holder and for nobody else, and comes back | `play: 6` |
+| An attack walks into the zone at once and shows as a battle to come; a refused one says why and leaves nothing behind | `play: 7` |
+| When a province falls, what cannot hold ground gets out or is lost; nothing stays whole behind their lines | `play: 8` |
+| Ships strike ships at once, in the same turn; who is stronger is one number, the same from both sides | `play: 9` |
+| A saved game opens with the same forecast, and a question asked again keeps one line in the log | `play: 10` |
+| A ring round the capital does not starve the army of the whole country; a small pocket still starves | `play: 11` |
+| A sea battle is over on the day the last of them sinks, and told that day | `play: 12` |
+| A brigade that has used up its supplies is told so at once when it is sent further, and is let home | `play: 13` |
+
+## SPEC_WORKFLOWS.md: the way to every weapon (2026-12-27)
+| Spec | Checks |
+|---|---|
+| Every weapon has its way, in plain words, and the list holds just what can be recruited or made | `path: 1` |
+| A player who only presses the buttons gets there, in the turns the card said | `path: 2` |
+| From nothing to a first squadron of fighters takes about 72 turns, the know-how with it (the owner's choice) | `path: 3` |
+| Nearly every navy can build its own ships | `path: 4` |
+| Who sells it: what a seller says yes to he signs, and who refuses tells how far off he is | `path: 5` |
+| Up to three are followed, and a notice comes when the next step waits for us | `path: 6` |
+| Uranium: our own ground, or a close friend; a depot has room for it; a mine moves the works aside | `path: 7` |
+| A bomb kept secret frightens only those who find it out, and a test tells everyone | `path: 8` |
+| A secret bomb can still be given up, and its first use tells everyone | `path: 9` |
+| The way to the bomb, from the first stone to the weapon, by its buttons | `path: 10` |

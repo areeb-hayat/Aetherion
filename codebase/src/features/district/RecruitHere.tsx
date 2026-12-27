@@ -2,6 +2,7 @@
  *  missiles, drones and satellites at an air base, ships at a naval base. */
 import { purposeOf } from '@/config/purpose';
 import { landPlaces } from '@/store/recruit';
+import { showPath } from '@/store/askOrder';
 import { Bar } from '@/ui/Bar';
 import { useState } from 'react';
 import { Button, Section, Tile } from '@/ui/kit';
@@ -45,6 +46,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
             <p className="text-th-row"><b>{INSTALLATION_LABEL[b.kind]}</b> <span className="text-th-muted">{b.kind === 'ACADEMY' ? `training ${store.occupancy(b)} of ${store.capacity(b)} at once. All our army bases: ${landPlaces(me).used} of ${landPlaces(me).all} places used` : `${store.occupancy(b)} of ${store.capacity(b)} places used`}</span></p>
             {b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) && <p className="text-th-label text-th-war">Full. {b.kind === 'AIR_BASE' ? 'Move a squadron to another air base' : 'Send a ship to sea'}, or build another base.</p>}
             {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Economy, Being built.</p>}
+            <p className="text-th-label text-th-muted">Click a locked one to see how to get it.</p>
             <div className="grid grid-cols-2 gap-1">
               {options.map((o) => {
                 const q = recruitPrice(me, o.type, o.code);
@@ -52,7 +54,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
                 return (
                   <Tile key={o.code} name={o.name} art={<UnitArt glyph={UNIT_TYPES[o.type].icon} model={o.code} width="100%" height={44} />}
                     meta={<span className="flex flex-col items-center"><span className="mb-1 text-th-label leading-tight text-th-ink">{purposeOf(o.code)}</span><span>{o.made ? o.made.held < o.made.size ? `${o.made.held} of ${o.made.size} made` : `${o.made.held} ready${o.cost > 0 ? `, ${money(o.cost)}` : ''}` : money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) ? 'The base is full' : o.ok ? undefined : o.reason}
-                    onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />
+                    onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} onLocked={() => showPath(o.code)} />
                 );
               })}
             </div>

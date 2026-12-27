@@ -48,6 +48,7 @@ import { satelliteSeen } from '@/store/warfare';
 import { rangeFactor, AIRLIFT_KM, LIFTED, COMMAND_POST, PLAIN } from '@/config/models';
 import { DESIGNS, pieces, unitOf } from '@/config/armsDictionary';
 import { addMade } from '@/store/plants';
+import { leaveFallen } from '@/store/leaveFallen';
 import { supportAt } from '@/store/recruit';
 import { recordStrike } from '@/store/strikeStore';
 import { pillage, work } from '@/sim/buildingChannel';
@@ -105,7 +106,7 @@ import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { ALLIES } from '@/config/allies';
 import { wishOf } from '@/store/allyState';
-import { warOwnerOf, resetRouteMemo, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
+import { warOwnerOf, resetRouteMemo, tooFarOut, unitsOf, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -372,14 +373,25 @@ function settle() {
  *  are not cut off from Washington and Tokyo for want of a road; a pocket
  *  encircled on the capital's own landmass still is. `ok`: a hub must pass
  *  it (a severed rail line). */
+/** Large pieces of the home ground that no longer join the capital's: each feeds itself, from its largest town. */
+function cutOffCentres(capital: number, held: readonly number[]): number[] {
+  const left = new Set(held), out: number[] = [], W = useWorldStore.getState().provinces;
+  for (const start of [capital, ...held]) {
+    if (!left.delete(start)) continue;
+    const piece = [start];
+    for (let i = 0; i < piece.length; i++) for (const nb of neighbours(piece[i])) if (left.delete(nb)) piece.push(nb);
+    if (start !== capital && piece.length >= held.length * SUPPLY.feedsItself) out.push(piece.reduce((a, b) => ((W.get(b)?.data.population ?? 0) > (W.get(a)?.data.population ?? 0) ? b : a)));
+  }
+  return out;
+}
 function hubs(n: string, ok: (pid: number) => boolean): number[] {
   const capital = capitalProvinceOf(n);
   const held = provincesOf(n).filter((pid) => controllerOf(pid) === n && ok(pid));
   // ...and every base it leases abroad (S7b)
   const abroad = leasesOf(n).filter((l) => controllerOf(l.province) === l.host && ok(l.province)).map((l) => l.province);
   if (capital === null || controllerOf(capital) !== n || !ok(capital)) return [...held, ...abroad];
-  const mass = landmass(capital);
-  return [capital, ...held.filter((pid) => landmass(pid) !== mass), ...abroad];
+  const mass = landmass(capital), near = held.filter((pid) => landmass(pid) === mass);
+  return [capital, ...cutOffCentres(capital, near), ...held.filter((pid) => landmass(pid) !== mass), ...abroad];
 }
 /** A garrison and logistics hub feeds further than an ordinary depot. */
 const hubHead = (n: string) => (pid: number): number => (leaseAt(pid, n, 'ACADEMY') ? OUT.reach.leased - OUT.reach.depot : 0);
@@ -690,7 +702,7 @@ export function* landWarSteps(gameHours: number): Bits {
   for (const n of [...sides].sort()) {
     yield;
     const l = linesOf(n); lines.set(n, l);
-    for (const pid of new Set(useUnitStore.getState().units.flatMap((u) => (u.nation === n && domainOfType(u.type) === 'land' && isActive(u) ? [u.location] : [])))) {
+    for (const pid of new Set(unitsOf(n).flatMap((u) => (domainOfType(u.type) === 'land' && isActive(u) ? [u.location] : [])))) {
       if (supplyLevel(l.lineTo(l.field, pid)) > 0) { if (l.clear) l.lineTo(l.clear, pid); }
       else for (const c of hostsFirst(n, pid)) { yield; if (supplyLevel(fieldCache.get(c)?.field.get(pid)) >= 1) break; }
     }
@@ -779,7 +791,7 @@ export function* landWarSteps(gameHours: number): Bits {
     const st = supplyState(1, 0, mob as SupplyMob, (gameHours - since) / 168);
     const cold = seasonOf(latitudeOf(u.location), gameHours) === 'winter' ? WEATHER.coldBleedPerTurn : 0;
     v = { ...v, outSince: since, strength: Math.max(0.01, v.strength * (1 - (st.bleed + cold) / 7)), morale: Math.max(0, moraleOf(v, gameHours, 0) - st.moraleLoss / 7), moraleAt: gameHours };
-    if (st.mustTurnBack && v.order?.kind === 'MOVE') { turnedBack.push(v); v = { ...v, order: undefined }; }
+    if (v.order?.kind === 'MOVE' && tooFarOut(v, v.order.path[v.order.path.length - 1], gameHours)) { turnedBack.push(v); v = { ...v, order: undefined }; }
     return v;
   });
   for (const u of turnedBack) if (u.nation === me) notify('HIGH', `${unitName(u)} cannot go further`, refusal('outOfSupply'));
@@ -1160,6 +1172,9 @@ export function* landWarSteps(gameHours: number): Bits {
   if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${turnWord(SUPPLY.surrenderDays)} without supply.`);
   const starvedTheirs = starved.filter((u) => !!me && mapEnemies(u.nation, me));
   if (starvedTheirs.length) notify('HIGH', `${starvedTheirs.length} encircled enemy brigade${starvedTheirs.length === 1 ? '' : 's'} surrender${starvedTheirs.length === 1 ? 's' : ''}`);
+  // beaten to nothing: what is left is no brigade, and does not stand on the map as one
+  const wrecked = new Set<string>();
+  for (const u of next) if (domainOfType(u.type) === 'land' && isActive(u) && u.strength < COMBAT.wreckAt && !surrendered.has(u.id) && ((losses.get(u.id) ?? 0) > 0 || u.strength < 0.01)) { wrecked.add(u.id); surrendered.add(u.id); }
   for (const u of broken.sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (surrendered.has(u.id)) continue;
     const shut = isShutIn(u.id);
@@ -1231,7 +1246,7 @@ export function* landWarSteps(gameHours: number): Bits {
   };
   for (const id of surrendered) {
     const u = units.find((x) => x.id === id)!;
-    chronicle(u, 'surrenders', undefined, u.strength * (1 - (losses.get(id) ?? 0)), true);
+    chronicle(u, wrecked.has(id) ? 'destroyed' : 'surrenders', undefined, u.strength * (1 - (losses.get(id) ?? 0)), true);
     if (starved.some((x) => x.id === id) || siege.surrender.includes(id)) { // a surrender to hunger, not to a unit: whoever is around it takes the prisoners
       const holder = controllerOf(u.location);
       const captor = siege.fell.get(u.location)?.by ?? (mapEnemies(holder, u.nation) ? holder : [u.location, ...neighbours(u.location)].flatMap((p) => at.get(p) ?? []).find((v) => mapEnemies(v.nation, u.nation))?.nation);
@@ -1243,6 +1258,11 @@ export function* landWarSteps(gameHours: number): Bits {
     const best = foes.filter((f) => !surrendered.has(f)).sort()[0];
     if (best) bump(best, 'kills');
     // the winner takes prisoners (22.8): the men of the unit that gave up
+    if (wrecked.has(id)) {
+      if (u.nation === me) notify('CRITICAL', `${unitName(u)} is destroyed in ${provinceName(u.location)}`, 'Nothing is left of it to fight with.');
+      else if (b && (b.attacker === me || b.defender === me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) is destroyed in ${provinceName(u.location)}`);
+      continue;
+    }
     if (b) { spoils(b.attackers.has(id) ? b.defender : b.attacker, u); taken(b.attackers.has(id) ? b.defender : b.attacker, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); alive(u, Math.round(u.strength * TIMELINE.menPerBrigade)); }
     if (u.nation === me) notify('CRITICAL', `${unitName(u)} surrenders in ${provinceName(u.location)}`, 'Broken, with no friendly ground to fall back to.');
     else if (b && (b.attacker === me || b.defender === me)) notify('MEDIUM', `${unitName(u)} (${nationName(u.nation)}) surrenders in ${provinceName(u.location)}`);
@@ -1434,6 +1454,7 @@ export function* landWarSteps(gameHours: number): Bits {
   useStatsStore.getState().addMany(tally, lostByType);
   useUnitStore.setState((s) => ({ units: next, control, contest, mines, rev: s.rev + 1 }));
   saveBattles(battles);
+  leaveFallen(gameHours);
   yield;
 
   // Raids resolve and batteries shell (slice 12c), then the day's orders.
@@ -1454,8 +1475,8 @@ export function* landWarSteps(gameHours: number): Bits {
     coverFrontier(side, foe, side !== me && !!w && gameHours - w.since < COVER.musterDays * 24);
     yield;
   }
-  for (const [side, foe] of commanded) { reinforce(side, foe); yield; }
-  if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) { enemyAttacks(side, foe); yield; }
+  for (const [side, foe] of commanded) { yield* reinforce(side, foe); yield; }
+  if (day % OFFENSIVE.everyDays === 0) for (const [side, foe] of commanded) { yield* attackSteps(side, foe); yield; }
   if (day % OFFENSIVE.everyDays === 1) for (const [side, foe] of commanded) { garrisonCities(side, foe); yield; }
   if (day % OFFENSIVE.everyDays === 2) siegeWeek(me);
   yield;
@@ -1578,7 +1599,7 @@ export function sideOf(n: string): string[] {
  *  beside them and attacks (planOffensive counts the partners' front). A
  *  brigade already in a partner's country short of the front — shipped in
  *  to its port (navalWar.sealift) — marches on too. */
-export function reinforce(side: string, foe: string) {
+export function* reinforce(side: string, foe: string): Bits {
   if (frontierWith(side, foe).length) return;
   const targets = [...new Set(sideOf(side).flatMap((c) => frontierWith(c, foe)))].sort((a, b) => a - b);
   if (!targets.length) return;
@@ -1605,18 +1626,19 @@ export function reinforce(side: string, foe: string) {
   }
   // a province with no room today has none for the next brigade either: it is asked about once
   const full = new Set<number>();
-  const toFront = (list: Unit[], room: number) => {
+  const toFront = function* (list: Unit[], room: number): Bits {
     for (const u of list.sort((a, b) => (a.id < b.id ? -1 : 1))) {
       if (room <= 0) break;
       const best = nearestTarget(u);
       if (best < 0 || full.has(best)) continue;
       if ((!u.posture || POSTURES[u.posture].mobile) && routeImpossible(side, u.location, best)) continue;
       if (stackFull(useUnitStore.getState().units, side, best, u.id)) { full.add(best); continue; }
+      yield; // a way across a continent takes a while to find
       if (store.order(u.id, best)) room--;
     }
   };
-  toFront(onward, COVER.ordersPerDay);
-  toFront(idle, Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - forward));
+  yield* toFront(onward, COVER.ordersPerDay);
+  yield* toFront(idle, Math.min(COVER.ordersPerDay, Math.floor(brigades * COVER.maxShare) - forward));
   function nearestTarget(u: Unit): number {
     const mass = landmass(u.location);
     let best = -1;
@@ -1686,13 +1708,15 @@ export function frontierWith(side: string, foe: string): number[] {
  *  reach can bring three times what it sees holding the line there — the
  *  doctrinal 3:1 (config/combat OFFENSIVE). Undefended ground first goes to
  *  the most valuable. It never strips its capital's garrison. */
-export function enemyAttacks(side: string, foe: string) {
+export const enemyAttacks = (side: string, foe: string): void => whole(attackSteps(side, foe));
+function* attackSteps(side: string, foe: string): Bits {
   const store = useUnitStore.getState();
   const wants: Want[] = [];
-  for (const plan of planOffensive(side, foe, wants)) for (const id of plan.units) store.order(id, plan.target);
+  for (const plan of planOffensive(side, foe, wants)) { yield; for (const id of plan.units) store.order(id, plan.target); }
   // where it could not bring enough, it gathers on its own side of the line for another week: at the place worth most for what is still missing there, so that one week's gathering is built on by the next
   const w = wants.sort((a, b) => b.worth - a.worth || a.target - b.target)[0];
   if (!w) return;
+  yield;
   const posts = [...neighbours(w.target)].filter((p) => controllerOf(p) === side || coBelligerents(controllerOf(p), side)).sort((a, b) => a - b);
   let sent = 0;
   for (const u of w.short) {

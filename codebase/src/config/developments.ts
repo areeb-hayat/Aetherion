@@ -174,7 +174,8 @@ export const DEVS: DevSpec[] = [
   /* -- power and fuel ----------------------------------------------------------------------------------------------------- */
   B('SEA-01', 'years',     450,  0.00,   0.3, { note: 'A rig employs a few hundred and is out of sight of the people it enriches.' }),
   B('SEA-02', 'service',   120,  0.02,   0.0),
-  B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: 40 }, note: 'Burns about 40,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt.' }),
+  B('SEA-03', 'years',     900,  0.00,  -0.1, { note: 'Crews, boats and cages: honest work on the water.' }),
+  B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: 25 }, note: 'Burns about 25,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt; the old stations it stands in for burn 40,000.' }),
   B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, note: 'The first fuel load is bought with the plant; refuelling is not counted.' }),
   B('PWR-03', 'service',   140,  0.08,  -0.1, { stock: { RARE: 1 } }),
   B('PWR-04', 'service',   110,  0.06,   0.1),

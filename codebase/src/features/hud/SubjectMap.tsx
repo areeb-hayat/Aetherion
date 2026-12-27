@@ -19,12 +19,15 @@ import { useHints } from '@/store/hints';
 import { useSimStore } from '@/store/simStore';
 import { chancesFor, placesOf, sourcesOf, suppliesOf, type Chance } from '@/store/sources';
 import { useBuildingStore } from '@/store/buildings';
+import { FORCES, forcePlaces } from '@/store/forceBook';
+import { FIND_ITEMS, foundPlaces, useFind, type FindItem } from '@/store/mapFind';
+import { Sign } from './FindCard';
 import { useUIStore, type Subject } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Icon } from '@/ui/icons';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 
-interface Ring { pid: number; at: readonly number[]; text: string; kind: 'source' | 'chance' | 'place'; chance?: Chance }
+interface Ring { pid: number; at: readonly number[]; text: string; kind: 'source' | 'chance' | 'place'; chance?: Chance; /** Its own signs, where one place has several things that were looked for. */ signs?: readonly FindItem[]; icon?: PaintedName; says?: string }
 interface Line { from: string; a: readonly number[]; b: readonly number[]; text: string; bad: boolean }
 const RINGS = 40;
 const at = (pid: number | null | undefined) => (pid === null || pid === undefined ? undefined : useWorldStore.getState().provinces.get(pid)?.centroid);
@@ -36,6 +39,10 @@ function ringsOf(s: Subject): { rings: Ring[]; lines: Line[] } {
     for (const c of chancesFor(s.id)) { const c0 = at(c.pid); if (c0) rings.push({ pid: c.pid, at: c0, text: `+${amountNumber(s.id, c.gain)}`, kind: 'chance', chance: c }); }
     for (const x of list) { const c = at(x.pid); if (c && !rings.some((r) => r.pid === x.pid)) rings.push({ pid: x.pid, at: c, text: `+${amountNumber(s.id, x.amount)}`, kind: 'source' }); }
     for (const x of suppliesOf(s.id).slice(0, 8)) { const a = at(capitalProvinceOf(x.from)); if (a && home) lines.push({ from: x.from, a, b: home, text: `${useWorldStore.getState().nations.get(x.from)?.name ?? ''} +${amountNumber(s.id, x.amount)}`, bad: !!x.trouble }); }
+  } else if (s.kind === 'force') {
+    for (const x of forcePlaces(s.id)) { const c = at(x.pid); if (c && !rings.some((r) => r.pid === x.pid)) rings.push({ pid: x.pid, at: c, text: x.text === '0' ? 'empty' : x.text, kind: 'place', icon: x.kind === 'factory' ? 'build' : FORCES[s.id].icon, says: x.says }); }
+  } else if (s.kind === 'find') {
+    for (const x of foundPlaces().slice(0, 600)) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: x.items.length > 4 ? `+${x.items.length - 4}` : '', kind: 'place', signs: x.items.slice(0, 4).map((i) => FIND_ITEMS.get(i.id)!), says: x.items.map((i) => FIND_ITEMS.get(i.id)!.label.toLowerCase()).join(', ') }); }
   } else {
     const list = placesOf(s.id);
     for (const x of list) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: s.id === 'money' ? money(x.amount) : s.id === 'unrest' || s.id === 'support' ? String(Math.round(x.amount)) : s.id === 'prestige' ? '' : compact(x.amount), kind: 'place' }); }
@@ -54,7 +61,8 @@ function useTags(rings: readonly Ring[], lit?: number): Map<number, number> {
       if (useLayers.getState().names) for (const l of useLabelStore.getState().labels) if (l.alpha >= 0.4 && mapControl.project(l.at[0], l.at[1], p)) used.push(nameBox(l, p));
       for (const r of rings) {
         if (!mapControl.project(r.at[0], r.at[1], p)) continue;
-        spots.push({ pid: r.pid, x: p.x, y: p.y, w: 20 + r.text.length * 5 });
+        if (r.signs && (p.x < 0 || p.y < 0 || p.x > window.innerWidth || p.y > window.innerHeight || spots.length > 160)) continue; // (a whole world of them: only what is on the screen is laid out)
+        spots.push({ pid: r.pid, x: p.x, y: p.y, w: (r.signs ? 6 + r.signs.length * 9 : 20) + r.text.length * 5 });
       }
       const out = placeTags(spots, used, lit);
       const key = [...out].join(';'); if (key !== last) { last = key; setOn(out); }
@@ -97,26 +105,28 @@ function Lines({ lines }: { lines: readonly Line[] }) {
 
 function Shown({ subject }: { subject: Subject }) {
   const day = useSimStore((s) => Math.floor(s.gameHours / 24)), sites = useBuildingStore((s) => s.sites);
-  const { rings, lines } = useMemo(() => ringsOf(subject), [subject, day, sites]); // eslint-disable-line react-hooks/exhaustive-deps
+  const find = useFind();
+  const { rings, lines } = useMemo(() => ringsOf(subject), [subject, day, sites, find]); // eslint-disable-line react-hooks/exhaustive-deps
   const lit = useHints().chance, tags = useTags(rings, lit?.pid);
-  useEffect(() => { showAsked(askedOf(subject)); }, [subject, day, sites]);
+  useEffect(() => { showAsked(askedOf(subject)); }, [subject, day, sites, find]);
   useEffect(() => () => showAsked(null), []);
   // bring the places under the eye when most of them are off the screen
   useEffect(() => {
+    if (subject.kind === 'find') return; // the player is looking somewhere already
     const p = { x: 0, y: 0 }, own = rings.some((r) => r.kind !== 'chance') ? rings.filter((r) => r.kind !== 'chance') : rings;
     const there = own.filter((r) => mapControl.project(r.at[0], r.at[1], p) && p.x > 320 && p.x < window.innerWidth - 380 && p.y > 110 && p.y < window.innerHeight - 40).length;
     if (own.length && there * 2 < own.length) mapControl.focus(own.reduce((n, r) => n + r.at[0], 0) / own.length, own.reduce((n, r) => n + r.at[1], 0) / own.length, 'keep');
   }, [subject]); // eslint-disable-line react-hooks/exhaustive-deps
-  const icon = (subject.kind === 'stock' ? subject.id : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
+  const icon = (subject.kind === 'stock' ? subject.id : subject.kind === 'find' ? 'map' : subject.kind === 'force' ? FORCES[subject.id].icon : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
   return (
     <>
       {lines.length > 0 && <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels + 2 }}><Lines lines={lines} /></div>}
       <MapSheet className="" style={{ zIndex: z.mapLabels + 3 }} data-testid="subject-map">
         {rings.filter((r) => tags.has(r.pid)).map((r) => (
           <Pinned key={`${r.kind}${r.pid}`} at={r.at} style={{ width: 0, height: 0 }}>
-            <button style={{ marginTop: tags.get(r.pid) }} data-noorder data-plain data-ring={r.kind} aria-label={`${useWorldStore.getState().provinces.get(r.pid)?.name}: ${r.text}`} title={`${useWorldStore.getState().provinces.get(r.pid)?.name}${r.chance ? `: open it for ${r.text} a turn` : ''}`} onClick={() => (r.chance ? askBuild(r.chance) : showPlace(r.pid))}
+            <button style={{ marginTop: tags.get(r.pid) }} data-noorder data-plain data-ring={r.kind} aria-label={`${useWorldStore.getState().provinces.get(r.pid)?.name}: ${r.says ?? r.text}`} title={`${useWorldStore.getState().provinces.get(r.pid)?.name}${r.says ? `: ${r.says}` : ''}${r.chance ? `: open it for ${r.text} a turn` : ''}`} onClick={() => (r.chance ? askBuild(r.chance) : showPlace(r.pid))}
               className={`${r.chance && lit?.pid === r.pid ? 'hud-lit ' : ''}pointer-events-auto absolute flex h-6 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap border-th px-1 text-th-micro font-semibold ${r.kind === 'chance' ? 'border-dashed border-th-line bg-th-header text-th-ink hover:bg-th-action hover:text-th-onAction' : 'border-th-line bg-th-panel text-th-ink hover:bg-th-header'}`}>
-              {r.kind === 'chance' ? <Icon name="plus" size={12} /> : <Painted name={icon} size={16} />}{r.text.replace(/^\+/, '')}
+              {r.kind === 'chance' ? <Icon name="plus" size={12} /> : r.signs ? r.signs.map((i) => <Sign key={i.id} it={i} />) : <Painted name={r.icon ?? icon} size={16} />}{r.text.replace(/^\+/, '')}
             </button>
           </Pinned>
         ))}

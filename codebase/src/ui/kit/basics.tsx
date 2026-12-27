@@ -85,7 +85,7 @@ export function Button({
 }
 
 /** Supply, morale, stability, tiredness: 0 to 1, a plain bar. */
-export function Meter({ value, tone = 'good', label }: { value: number; tone?: Tone; label?: ReactNode }) {
+export function Meter({ value, tone = 'good', label, bare }: { value: number; tone?: Tone; label?: ReactNode; /** The words beside it carry the figure already. */ bare?: boolean }) {
   const v = Math.max(0, Math.min(1, value));
   return (
     <div className="flex items-center gap-2 text-th-label">
@@ -93,7 +93,7 @@ export function Meter({ value, tone = 'good', label }: { value: number; tone?: T
       <div className="h-[var(--th-meter-h)] flex-1 overflow-hidden border border-th-line bg-th-panel" role="meter" aria-valuemin={0} aria-valuemax={1} aria-valuenow={v}>
         <div className={`h-full ${toneFill[tone]}`} style={{ width: `${v * 100}%` }} />
       </div>
-      <span className="w-8 text-right font-semibold">{Math.round(v * 100)}</span>
+      {!bare && <span className="w-8 text-right font-semibold">{Math.round(v * 100)}</span>}
     </div>
   );
 }

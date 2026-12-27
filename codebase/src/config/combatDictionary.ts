@@ -26,6 +26,10 @@ export const SPEED: Record<string, number> = {
   'NAV-02': 8, 'NAV-01': 7, 'NAV-03': 5, 'NAV-09': 5, 'NAV-10': 5, 'NAV-11': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
 };
 
+/** What the speeds mean on the map. A zone of the map is about two of the stages a province is measured in (they were made larger in December 2026), so a unit makes its zones a turn on them;
+ *  `home`: over ground of its own side it goes by road and rail, twice as far in a turn. */
+export const PACE = { stages: 2, home: 2, /** Fleets that meet settle it within a turn: their fire a day against the plain figure of the unit dictionary (sim/specFire). */ sea: 6 };
+
 /* -- ground: what a zone hop costs by the land's kind (spec 16) ---------------------------------------------------------------------------- */
 /** Multiplier on a hop's movement cost by terrain: open ground 1, hills and forest 1.5, desert 1.25, snow 1.4, mountain, jungle and swamp 2. */
 export const HOP_COST: Record<TerrainId, number> = {
@@ -434,6 +438,8 @@ export const SEA_WAR = {
   breakOff: { outmatched: 3, chance: 0.5, speed: 0.3 },
   /** Fire of the side an upset favours. */
   upsetFire: 1.5,
+  /** A ship crippled in a battle its side is losing is run down and sunk this often; otherwise it gets away to port. */
+  caught: 0.4,
   /** Troops at sea: brigades carried by whatever shipping can be pressed into service, and by each amphibious ship. Found by enemy warships with none of ours beside them, a
    *  brigade loses this much of itself a day for each destroyer's worth that finds it (shared among those sailing together), and below `lost` nobody comes ashore. */
   convoy: { pressed: 3, perShip: 2, dailyLoss: 0.25, lost: 0.3 },

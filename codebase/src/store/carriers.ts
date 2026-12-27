@@ -3,7 +3,7 @@
  * a squadron aboard stands where the ship stands, at sea and in port, so its reach moves with the ship. It comes and goes by flying: from within its own range, in
  * a day, and only to a deck or a base with a free place. If the ship is lost, what is aboard goes down with it.
  */
-import { useUnitStore, movesFor } from '@/store/unitStore';
+import { useUnitStore, movesFor, soonestBase } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -95,10 +95,10 @@ export function syncCarriers(): void {
     const n = (aboard.get(cv.id) ?? 0) + 1; aboard.set(cv.id, n);
     if (n > wingCapacity(cv)) {
       changed = true;
-      const ways = movesFor(u.id).filter((m) => !m.reason).concat(movesFor(u.id).filter((m) => m.days !== undefined && m.reason)), to = u.order?.kind === 'TRANSFER' ? undefined : ways.sort((a, b) => (a.days ?? 9) - (b.days ?? 9))[0];
+      const to = soonestBase(u);
       if (!to) { lost.push([u, false]); return []; }
       fled.push([u, to.province]);
-      return [{ ...u, carrier: undefined, location: cv.location, order: { kind: 'TRANSFER', dest: to.province, until: now() + (to.days ?? 2) * 24, must: true } }];
+      return [{ ...u, carrier: undefined, location: cv.location, order: { kind: 'TRANSFER', dest: to.province, until: now() + to.days * 24, must: true } }];
     }
     if (cv.location !== u.location) { changed = true; return [{ ...u, location: cv.location }]; }
     return [u];

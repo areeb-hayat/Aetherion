@@ -17,7 +17,7 @@ function each(ids: string[], run: (id: string) => { ok: boolean; reason?: string
 export const moveGroup = (ids: string[], pid: number): GroupResult => each(ids, (id) => {
   const st = useUnitStore.getState();
   let r = st.move(id, pid);
-  if (!r.ok && /^Full/.test(r.reason ?? '')) {
+  if (!r.ok && /^(Full|No room)/.test(r.reason ?? '')) {
     for (const nb of [...neighbours(pid)].sort((a, b) => distanceKm(pid, a) - distanceKm(pid, b))) {
       if (useWorldStore.getState().provinces.get(nb)?.isSea || controllerOf(nb) !== controllerOf(pid)) continue;
       const q = st.move(id, nb);

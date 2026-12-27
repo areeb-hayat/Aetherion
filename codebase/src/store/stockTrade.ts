@@ -3,6 +3,7 @@
  * Screens reach all of it through `store/stockpiles`, which re-exports the views below. The arithmetic is sim/stockMarket.
  * Stock itself stays in `useStockpiles`; what arrived by trade is remembered here as `imported` and can never be sold on.
  */
+import { uraniumFriend } from '@/sim/stockChannel';
 import { whole, type Bits } from '@/sim/bits';
 import { amountOf } from '@/lib/amount';
 import { create } from 'zustand';
@@ -57,6 +58,8 @@ export interface TradeReport {
   ended: { partner: string; why: string }[];
   /** What our standing orders asked for this turn, whether or not anything reached us. */
   asked?: StockId[];
+  /** ...and how many units of each. */
+  askedFor?: Partial<Record<StockId, number>>;
 }
 
 interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number;
@@ -207,7 +210,10 @@ function links(res?: StockId): (a: string, b: string) => Link {
   const today = ways(), sector = res && sectorOfStock(res);
   // a buyer is held against every seller in turn, so what belongs to the buyer alone is looked up once
   let last = '', row: Map<string, Kept> = new Map(), calm = true;
-  const fit = (l: Kept, a: string, b: string): Link => {
+  // uranium is sold to close friends alone (owner, 2026-12-27); between the others it is not asked
+  const buyer = res === 'URANIUM' ? playerActor() : null;
+  const fit = (l0: Kept, a: string, b: string): Link => {
+    const l = a === buyer && !l0.blocked && !uraniumFriend.is(b) ? { ...l0, blocked: `${nameOf(b)} sells uranium to close friends alone` } : l0;
     if (!calm || !today.calm(b)) {
       const w = today.way(a, b), got = w.legal + (1 - w.legal) * w.leak;
       l.plain = false; l.arrives = got; l.distance = l.base * w.longer; l.smuggled = got > 0 ? (SMUGGLE.price * (got - w.legal)) / got : 0;
@@ -299,13 +305,16 @@ const fighting = (): Set<string> => {
   return warsKept.in;
 };
 
-/** The market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
+/** Ours covers ALL we use (owner, 2026-12-27: "I made so many mines and was always in a negative"): what our works do not make, the war, new units and buildings
+ *  included, and it rebuilds a low depot. So a new mine cuts the bill, and past the need the depot grows.
+ *  For the others at war the market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
  *  only rebuilt once nothing extra is being burnt. Ground lost does not add to the order, ground taken does not shrink it. */
 const wantOf = (me: string | null, s: Side, k: number): number => {
   // the others build works all the time: at peace what those burn is bought like the rest, or a country would starve by building
   const calm = s.id !== me && !fighting().has(s.id);
   // what is made has no home use: the standing order keeps the small stock every depot opens with
   if (isMade(STOCK_IDS[k])) return Math.max(0, MADE_DEPOT.opening - s.own[k] - s.imp[k] - s.made[k] - contractFlow(me, s.id, k, 'in'));
+  if (s.id === me) return Math.max(0, s.use[k] - s.made[k] - contractFlow(me, s.id, k, 'in') + Math.max(0, R.ourReserve * s.use[k] - s.own[k] - s.imp[k]) / R.rebuildTurns);
   const extra = calm ? 0 : s.flow.extra[k];
   // what new wells and works give is not bought any more; what a war takes comes out of the depot, not off the market
   return wantedOf(s.use[k] - extra, Math.max(s.flow.home[k], s.made[k]), contractFlow(me, s.id, k, 'in'), extra > 1e-9 ? Infinity : s.own[k] + s.imp[k]);
@@ -536,7 +545,8 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
       const cover = s.use[k] > 0 ? (s.own[k] + s.imp[k]) / s.use[k] : Infinity;
       if (s.id === me) {
         const order = orderOf(id);
-        if (order.on) (report.asked ??= []).push(id), buyers.push({ id: s.id, want: Math.min(want, Math.max(0, s.cap[k] - s.own[k] - s.imp[k] + s.use[k])), ceiling: order.maxMarkup, money: Math.max(0, treasury()), cover });
+        const ask = Math.min(want, Math.max(0, s.cap[k] - s.own[k] - s.imp[k] + s.use[k]));
+        if (order.on) (report.asked ??= []).push(id), (report.askedFor ??= {})[id] = ask, buyers.push({ id: s.id, want: ask, ceiling: order.maxMarkup, money: Math.max(0, treasury()), cover });
       } else buyers.push({ id: s.id, want, ceiling: aiCeiling(cover), money: Infinity, cover });
     }
     const way = links(id), fills: Fill[] = match(buyers, sellers, price, (a, b) => (b !== ELSEWHERE ? way(a, b) : { blocked: a === me ? 'Ours' : null, distance: 1, bloc: false, sanctioned: false, arrives: 1 }));
@@ -801,6 +811,8 @@ export function nextBuys(): number[] {
     // what the market really had for us last turn, where it had less than we asked
     const got = st.report.bought.filter((b) => b.res === id && !b.byHand).reduce((n, b) => n + b.units, 0);
     const want = Math.min(wantOf(me, mine, k), Math.max(0, mine.cap[k] - mine.own[k] - mine.imp[k] + mine.use[k]));
+    const had = st.report.askedFor?.[id];
+    if (had !== undefined ? got >= had * 0.98 : got > 0) return want; // it brought all we asked for: it is not the market that was short
     return got > 0 || st.report.asked?.includes(id) ? Math.min(want, got) : want; // nothing at all reached us: the ports are shut, or nobody sells
   });
 }

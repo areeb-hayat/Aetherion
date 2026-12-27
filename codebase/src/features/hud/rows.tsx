@@ -25,7 +25,7 @@ import { outputOfProvince } from '@/store/townLife';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
 import { zonesOf } from '@/sim/zones';
-import { openTopic, showNation, showPlace } from '@/store/askOrder';
+import { openTopic, showNation, showPlace, showWorks } from '@/store/askOrder';
 import { baseState, basesTitle } from '@/store/baseHealth';
 import { useBasePanel } from '@/store/basePanel';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
@@ -211,7 +211,7 @@ export function PlaceRow({ pid }: { pid: number }) {
           <div className="felt-run hud-run felt-tall">
             {famous.map((x, i) => <Dealt key={x.id} i={i + 2}><button data-noorder data-plain data-testid="famous" title={x.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={shot(x.id)} className="unit-shot" /><b>{x.name}</b><span className={x.ours ? 'text-th-good font-semibold' : ''}>{x.gain}</span></button></Dealt>)}
             {units.map((u, i) => <Dealt key={u.id} i={i + 2}>{u.nation === me ? <UnitSheet u={u} onClick={() => { const m = useUnitMarkerStore.getState(); m.setStack(units.filter((x) => x.nation === me).map((x) => x.id)); m.selectUnit(u.id); }} /> : <span className="paper unit"><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span className={mapEnemies(u.nation, me ?? '') ? 'text-th-war' : 'text-th-muted'}>{useWorldStore.getState().nations.get(u.nation)?.name}</span></span>}</Dealt>)}
-            {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + 2}><button data-noorder data-plain title={d.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b><span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
+            {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + 2}><button data-noorder data-plain title={d.says} onClick={() => showWorks(pid, d.id)} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b><span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
           </div>)}
     </>
   );

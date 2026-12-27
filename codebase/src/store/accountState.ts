@@ -6,6 +6,7 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { useSimStore } from '@/store/simStore';
 import { ACCOUNT, type MoneyCause } from '@/config/notices';
 import type { StockId } from '@/config/stockpiles';
+import type { StrikeNote } from '@/store/strikeBook';
 import type { ReportSection } from '@/types';
 
 export interface TurnRecord {
@@ -25,6 +26,8 @@ interface State {
   /** What the last turn changed of the six values in the top bar, and why where it was a lot (store/whyMoved; stocks too). */
   week?: Partial<Record<string, number>>;
   why?: Partial<Record<string, string>>;
+  /** The strikes of the last turns, ours and theirs (store/strikeBook). */
+  strikes?: StrikeNote[];
 }
 const fresh = (): State => ({ opened: null, lumps: {}, records: [], goods: {} });
 export const useAccount = create<State>()(persist(fresh, { name: 'aetherion-account', version: 1, storage: deferredStorage<State>() }));

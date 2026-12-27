@@ -24,7 +24,7 @@ export function stepBack(): boolean {
   else if (ui.pick) ui.setPick(null);
   else if (ui.topic) ui.openTopic(null);
   else if (ui.subject) ui.openSubject(null);
-  else if (ui.thing) ui.openThing(null);
+  else if (ui.thing) { if (ui.thing.kind === 'works') useUIStore.setState({ thing: null }); else ui.openThing(null); }
   else if (useBasePanel.getState().pid !== null) shut();
   else if (m.group.length > 1) m.setGroup([]);
   else if (m.selectedUnit) m.selectUnit(null);

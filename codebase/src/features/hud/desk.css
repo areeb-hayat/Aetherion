@@ -14,6 +14,9 @@
 .tape button[aria-pressed='true']::after, .tape button.ringed::after { content: ''; position: absolute; inset: auto 6px 0; height: 3px; background: var(--th-action); }
 .tape-row:first-child button { height: 42px; }
 .tape-row:last-child button { height: 44px; }
+.tape-row.tape-forces button { height: 36px; }
+.tape-forces i { font-size: 14px; color: var(--th-muted); }
+.tape-row:nth-child(2) button { height: 44px; }
 .tape .made { border-left: 3px double var(--th-line); }
 .tape .low { background: rgb(from var(--th-war) r g b / 0.14); }
 .tape-stock { display: grid; grid-template-columns: auto auto; column-gap: 6px; line-height: 1.15; }
@@ -199,3 +202,10 @@
 /* what a part of a sheet says is laid down when it is opened */
 .laid { animation: laid 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes laid { from { opacity: 0; transform: translateY(10px); } }
+/* what came of an order, over the table */
+.reply { position: absolute; left: 18px; bottom: 224px; z-index: 30; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100vw - 36px)); padding: 10px 16px; font-size: 14px; line-height: 1.35; cursor: pointer; border-left: 5px solid var(--th-good); pointer-events: auto; animation: reply-in 180ms ease-out; }
+.reply-bad { border-left-color: var(--th-war); }
+.reply b { display: block; font-size: 15px; font-weight: 600; } .reply span { color: var(--th-muted); }
+@keyframes reply-in { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .reply { animation: none; } }
+.gold:disabled { filter: grayscale(0.7) opacity(0.6); cursor: not-allowed; }

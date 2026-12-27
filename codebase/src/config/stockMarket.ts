@@ -14,6 +14,8 @@ export const MARKET_RULES = {
   netTurns: 8,
   /** A buyer rebuilds its reserve over this many turns. */
   rebuildTurns: 8,
+  /** Ours is kept at this many turns of use by the standing orders: enough to ride out a bad week, and not a bill that empties the treasury. */
+  ourReserve: 4,
   /** Standard price: factor = basket index x (wanted/offered)^demand x (sellers at start/sellers now)^sellers, held in the band. */
   demandExp: 0.5,
   sellerExp: 0.5,

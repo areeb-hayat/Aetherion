@@ -5,19 +5,20 @@ import { useUnitMarkerStore } from './unitMarkerStore';
 import { LENSES, PANELS, TOPICS, viewPanels, type LensId, type TopicId } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';
 import type { ValueId } from '@/store/barFacts';
+import type { ForceId } from '@/store/forceBook';
 import type { OverlayId } from '@/types';
 
 /** The map is being asked for a place: clicks go to `go` until it is cleared. */
 export interface MapPick { label: string; go: (pid: number) => void; /** What clicking there would do, shown in the bar before it is done. Without it the click is only an answer, not an order. */ says?: (pid: number) => { title: string; detail?: string; zones?: number[]; final?: boolean } | null; /** The provinces that can answer; the rest of the map goes grey. */ valid?: ReadonlySet<number>; /** The zones of a province that can answer, lit on the map. */ zones?: (pid: number) => { zone: Zone; something: boolean }[] }
 /** An order about to be given: what it is, what it takes, and the one click that gives it. */
 /** An order waiting for its word. With odds: whose strength it is, ours from the left. */
-export interface Confirm { title: string; detail?: string; /** What would be built: its picture. */ code?: string; /** The zone it is about, marked on the map; or all of them. */ zone?: number; zones?: number[]; /** It cannot be taken back. */ final?: boolean; /** Another way to do it, on a button of its own. */ also?: { label: string; go: () => void }; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
+export interface Confirm { title: string; detail?: string; /** Why it cannot be done now: it is said before the word, and Confirm is shut. */ why?: string; /** What would be built: its picture. */ code?: string; /** The zone it is about, marked on the map; or all of them. */ zone?: number; zones?: number[]; /** It cannot be taken back. */ final?: boolean; /** Another way to do it, on a button of its own. */ also?: { label: string; go: () => void }; go: () => void; odds?: { us: string; them: string; share: number; says: string } }
 
 /** Something with a card that is neither a province nor a unit. */
-export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string };
+export type Thing = { kind: 'battle'; pid: number } | { kind: 'nation'; id: string } | { kind: 'works'; pid: number; /** The building. */ id: string; /** A factory opens on what else it could make. */ choose?: true } | { kind: 'path'; /** A weapon: its way, step by step. */ id: string };
 
 /** What was asked for in the top bar: the map shows where it comes from. */
-export type Subject = { kind: 'stock'; id: StockId } | { kind: 'value'; id: ValueId };
+export type Subject = { kind: 'stock'; id: StockId } | { kind: 'value'; id: ValueId } | { kind: 'force'; id: ForceId } | { kind: 'find'; id: 'find' };
 
 interface UIState {
   pick: MapPick | null;

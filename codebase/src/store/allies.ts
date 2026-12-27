@@ -33,7 +33,7 @@ import { trustOf, useReputation } from '@/store/reputation';
 import { useSimStore } from '@/store/simStore';
 import { callAlly, callOdds } from '@/store/statecraft';
 import { useStatsStore } from '@/store/statsStore';
-import { berthsFree, coBelligerents, controllerOf, leaveBase, mapEnemies, mapSides, usableBases, useUnitStore, warOwnerOf } from '@/store/unitStore';
+import { berthsFree, coBelligerents, controllerOf, hopsFrom, leaveBase, mapEnemies, mapSides, usableBases, useUnitStore, warOwnerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { Severity } from '@/types';
 
@@ -125,7 +125,8 @@ function bringAir(n: string, foe: string): void {
   for (const u of planes.filter((x) => !x.order && distanceKm(x.location, front) > A.comes.frontKm).sort((a, b) => distanceKm(a.location, front) - distanceKm(b.location, front) || (a.id < b.id ? -1 : 1)).slice(0, need + 4)) {
     if (need <= 0) return;
     const like = `${u.type}@${u.location}`; if (stuck.has(like)) continue; // another like it, at the same base, found no way
-    if (to.some((i) => berthsFree(i, n) > 0 && U().rebase(u.id, i.province, true).ok)) { need--; moved = true; } else stuck.add(like);
+    const ways = hopsFrom(u); // asked once, not once for every base
+    if (to.some((i) => ways.has(i.province) && berthsFree(i, n) > 0 && U().rebase(u.id, i.province, true).ok)) { need--; moved = true; } else stuck.add(like);
   }
   if (!moved) rest(`air:${n}>${foe}`, A.comes.again); // no way there now: it looks again in some weeks
 }

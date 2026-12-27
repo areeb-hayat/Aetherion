@@ -104,6 +104,10 @@ export const COMBAT = {
   /** Below this strength a unit is combat-ineffective and falls back — the
    *  doctrinal 50% at which a formation can no longer fight as one. */
   breakAt: 0.5,
+  /** Beaten below this share of its strength a brigade is no brigade any more: it is destroyed. */
+  wreckAt: 0.05,
+  /** Lost on the way out when the enemy takes the province they stand in (assumed: aircraft that cannot fly are left, and half the trucks of a battery). */
+  leaves: { aircraft: 0.1, batteries: 0.25 },
   /** Strength a unit out of contact in its own territory recovers a day as
    *  replacements arrive — and every point of it is a stranger to the unit
    *  (it dilutes experience: ServiceRecord.replaced). */
@@ -134,6 +138,9 @@ export const SUPPLY = {
   /** — "collapse after 21 ticks without supply"; 18.2: "mass surrender
    *  events fire within 21 Daily Ticks regardless of defensive position". */
   surrenderDays: 21,
+  /** A piece of its own country this large feeds the army in it when the road to the capital is cut (assumed: its share of the home ground still held). Before, a ring round the
+   *  capital starved every brigade of the country at once, and three weeks later all of them laid down their arms; losing the capital did not. */
+  feedsItself: 0.25,
 };
 
 /* -- detection and ambush (slice 7b) ---------------------------------------------- */

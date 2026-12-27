@@ -42,6 +42,7 @@ export const PURPOSE: Readonly<Record<string, string>> = {
   'SUB-02': 'Hides at sea with our longest missiles.',
   'FUT-05': 'Fights ships with nobody on board.',
   'FUT-06': 'Sinks ships from hiding, with nobody on board.',
+  INTERCEPTOR: 'What our air defences shoot with. With none left they stop far less.',
   SRBM: 'Hits close targets on land. Hard to stop.',
   CRUISE: 'Hits land and ships far away. Shields can stop it.',
   ANTI_SHIP: 'Finds and sinks ships near the coast.',
