@@ -1,5 +1,6 @@
 /** Small faults and "why did that happen?" (docs/SPEC_REALISM.md 10 and 18.8). */
 import { readFileSync, readdirSync } from 'node:fs';
+import { placeTags, type Box } from '@/features/hud/tagPlace';
 import { DIALOGUE } from '@/config/dialogue';
 import { STORIES } from '@/config/stories';
 import { asPersonality } from '@/features/theatre/people';
@@ -46,6 +47,14 @@ export function faultChecks({ run, ok, freshCampaign }: Kit) {
     useDiplomacyStore.setState((s) => { const wars = { ...s.wars }; delete wars[pk]; return { wars }; });
     const n = N().log.length; dialogueTick(h + 48, []);
     ok(useDialogueStore.getState().pending.length === 0 && !N().log.slice(0, N().log.length - n).some((e) => /rejected/.test(e.headline)), 'the war is over: it is gone, and nobody was refused');
+  });
+
+  run('real: letters 4: figures on the map keep off the names, and in a small crowded country the lit place and the best few still show', () => {
+    const far = placeTags([{ pid: 1, x: 100, y: 100, w: 40 }, { pid: 2, x: 110, y: 100, w: 40 }, { pid: 3, x: 600, y: 100, w: 40 }], [[560, 90, 700, 110]]);
+    ok(far.size === 3 && far.get(1) === 0 && far.get(2) !== 0 && far.get(3) !== 0, `with room every figure stands, off the others and off the name: ${[...far].join(' ')}`);
+    const wall: Box[] = [[0, 0, 2000, 2000]], spots = [1, 2, 3, 4, 5].map((pid) => ({ pid, x: 900 + pid * 30, y: 450, w: 40 }));
+    const tight = placeTags(spots, wall, 5); ok(tight.has(5) && tight.size >= 3, `names everywhere: ${tight.size} of 5 still show, the lit one among them`);
+    const heap = placeTags(Array.from({ length: 30 }, (_, i) => ({ pid: i, x: 900, y: 450, w: 40 })), wall, 29); ok(heap.has(29) && heap.size <= 5, `thirty on one point: ${heap.size}, the lit one among them`);
   });
 
   run('real: letters 3: a letter comes from its own ministry, says a thing once, and a sheet of bases is called what stands there', () => {

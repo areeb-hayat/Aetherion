@@ -764,11 +764,12 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 | Playable after Start | 0.65 s | 10 s |
 | A turn in peace | 0.95 s, longest 1.05 | 1 s in the middle |
 | A turn at war | 0.96 s, longest 0.99 | 2 s |
-| Longest stop in a turn | 71 ms (once, the first turn), none in the war | 100 ms |
-| Moving the map | 141 to 144 pictures a second | |
+| Longest stop in a turn | **71 ms, once**, the first time End turn was clicked; none over 50 ms in the other 31 turns | 50 ms (first guess) |
+| Moving the map | 141 to 144 pictures a second | 60 |
 
 - "Save a picture" writes its file in the built game.
 - A game of a world war (four new wars at once) was only measured in the slower test build: 1.0 to 1.6 s, the first week 2.2.
 - **Seen on screen and right:** the group's card, the flag maker, a released country after loading, the Øresund bridge with "Blow it up", the supercarrier, Suez, the taken-land sheet.
 - **Found and fixed while looking:** who only helped in a war was told "At peace" on the Fronts sheet (`real: allies 9`); the chronicle wrote "0k civilians dead"; two letters sent the player to a "drawer" that is gone (`real: letters 3`).
+- **Rwanda's first steps said "Click the lit place", and nothing was lit:** the rule that keeps figures off city names left no room for any of them in a small crowded country. The lit place and the best few now always show (`real: letters 4`).
 - **Check moved:** "marches" reads the marching rule in the code; the rule is the same, it is written in other words since the speed work.

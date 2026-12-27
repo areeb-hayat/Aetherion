@@ -1,5 +1,6 @@
 /** On the map, what the card beside it is about. The places themselves are coloured (store/asked); here are the figures written on them, one for each place that makes it
  *  and one for the best ground to open next, and lines for what comes from abroad. Also the ochre frame on a place that advice points at. */
+import { placeTags, type Box, type Spot } from './tagPlace';
 import { useEffect, useMemo, useState } from 'react';
 import { z } from '@/config/tokens';
 import { amountNumber } from '@/lib/amount';
@@ -42,31 +43,26 @@ function ringsOf(s: Subject): { rings: Ring[]; lines: Line[] } {
   return { rings, lines };
 }
 
-/** Which places show their figure, and how far above or below their middle: the first come first, none on another and none on a city's name. Zooming in brings out the rest. */
-const STEPS = [0, 26, -26, 50, -50];
-function useTags(rings: readonly Ring[]): Map<number, number> {
+/** Which places show their figure, and how far above or below their middle (`tagPlace.ts`). Zooming in brings out the rest. */
+function useTags(rings: readonly Ring[], lit?: number): Map<number, number> {
   const [on, setOn] = useState<Map<number, number>>(new Map());
   useEffect(() => {
     let last = '', timer = 0;
     const look = () => {
       timer = 0;
-      const p = { x: 0, y: 0 }, used: [number, number, number, number][] = [], out = new Map<number, number>();
+      const p = { x: 0, y: 0 }, used: Box[] = [], spots: Spot[] = [];
       if (useLayers.getState().names) for (const l of useLabelStore.getState().labels) if (l.alpha >= 0.4 && mapControl.project(l.at[0], l.at[1], p)) used.push(nameBox(l, p));
       for (const r of rings) {
         if (!mapControl.project(r.at[0], r.at[1], p)) continue;
-        const w = 20 + r.text.length * 5;
-        for (const dy of STEPS) {
-          const box: [number, number, number, number] = [p.x - w, p.y + dy - 14, p.x + w, p.y + dy + 14];
-          if (used.some((u) => box[0] < u[2] && box[2] > u[0] && box[1] < u[3] && box[3] > u[1])) continue;
-          used.push(box); out.set(r.pid, dy); break;
-        }
+        spots.push({ pid: r.pid, x: p.x, y: p.y, w: 20 + r.text.length * 5 });
       }
+      const out = placeTags(spots, used, lit);
       const key = [...out].join(';'); if (key !== last) { last = key; setOn(out); }
     };
     look();
     const off = onMapFrame(() => { timer ||= window.setTimeout(look, 250); });
     return () => { off(); window.clearTimeout(timer); };
-  }, [rings]);
+  }, [rings, lit]);
   return on;
 }
 
@@ -102,7 +98,7 @@ function Lines({ lines }: { lines: readonly Line[] }) {
 function Shown({ subject }: { subject: Subject }) {
   const day = useSimStore((s) => Math.floor(s.gameHours / 24)), sites = useBuildingStore((s) => s.sites);
   const { rings, lines } = useMemo(() => ringsOf(subject), [subject, day, sites]); // eslint-disable-line react-hooks/exhaustive-deps
-  const tags = useTags(rings);
+  const lit = useHints().chance, tags = useTags(rings, lit?.pid);
   useEffect(() => { showAsked(askedOf(subject)); }, [subject, day, sites]);
   useEffect(() => () => showAsked(null), []);
   // bring the places under the eye when most of them are off the screen
@@ -111,7 +107,6 @@ function Shown({ subject }: { subject: Subject }) {
     const there = own.filter((r) => mapControl.project(r.at[0], r.at[1], p) && p.x > 320 && p.x < window.innerWidth - 380 && p.y > 110 && p.y < window.innerHeight - 40).length;
     if (own.length && there * 2 < own.length) mapControl.focus(own.reduce((n, r) => n + r.at[0], 0) / own.length, own.reduce((n, r) => n + r.at[1], 0) / own.length, 'keep');
   }, [subject]); // eslint-disable-line react-hooks/exhaustive-deps
-  const lit = useHints().chance;
   const icon = (subject.kind === 'stock' ? subject.id : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
   return (
     <>

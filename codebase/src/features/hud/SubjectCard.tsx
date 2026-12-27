@@ -76,7 +76,7 @@ function Stock({ id }: { id: StockId }) {
       {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${amountOf(id, c.gain)}`} onClick={() => askBuild(c)} />)}
       <p className="px-2 text-th-micro text-th-muted">{chances.length ? 'Click one here or on the map to build there.' : noChanceWhy(id)}</p>
       <Button className="mt-2 w-full" onClick={() => openTrade(id)}>Buy or sell {STOCKS[id].label.toLowerCase()}</Button>
-      {supplies.length > 0 && <><Head>From abroad</Head>{supplies.slice(0, 4).map((s) => <p key={s.from} className="flex min-h-8 items-center justify-between gap-2 px-2 text-th-row" title={s.trouble ?? undefined}><span className="min-w-0 truncate">{nameOf(s.from)}<span className="text-th-micro text-th-muted"> {s.deal ? 'deal' : 'market'}, {s.trouble ? 'way in trouble' : s.by === 'sea' ? 'by sea' : 'by land'}</span></span><b>+{amountOf(id, s.amount)}</b></p>)}</>}
+      {supplies.length > 0 && <><Head>From abroad</Head>{supplies.slice(0, 4).map((s) => <p key={s.from} className="flex min-h-8 items-center justify-between gap-2 px-2 text-th-row" title={s.trouble ?? undefined}><span className="min-w-0 truncate">{nameOf(s.from)}<span className="text-th-micro text-th-muted"> {s.deal ? 'deal' : 'market'}, {s.trouble ? 'way in trouble' : s.by === 'sea' ? 'by sea' : 'by land'}</span></span><b className="shrink-0 whitespace-nowrap">+{amountOf(id, s.amount)}</b></p>)}</>}
       {sources.length > 0 && <><Head>Our best places</Head>{sources.slice(0, 4).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={`+${amountOf(id, s.amount)}`} />)}</>}
     </CardFrame>
   );

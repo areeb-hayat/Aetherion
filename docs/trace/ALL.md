@@ -294,7 +294,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 7 | Soldiers calm a province; three ways to win it over; releasing a country | `real: land 1` to `real: land 6` |
 | 8 | Real names, renamed cities, our flag, flags of units and vassals | `real: names 1`, `real: names 2`, `real: flags 1`, `real: flags 2` |
 | 9 | The home screen | `real: flags 2` |
-| 10 | Letters, offers of peace, sheet titles, reeds in the marsh | `real: letters 1`, `real: letters 2`, `real: letters 3` |
+| 10 | Letters, offers of peace, sheet titles, reeds in the marsh | `real: letters 1`, `real: letters 2`, `real: letters 3`, `real: letters 4` |
 | 14 | Provinces that grow by themselves and show their books | `real: provinces 1`, `real: provinces 2`, `real: provinces 3` |
 | 15.1 to 15.4 | Every country has a plan, errs for a reason, and now and then makes a great move | `real: others 1`, `real: others 2`, `real: others 3`, `real: great moves 1` |
 | 15.5 | Allies fight as one | `real: allies 1` to `real: allies 9` |
