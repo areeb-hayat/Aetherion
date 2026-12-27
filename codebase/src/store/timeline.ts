@@ -25,6 +25,9 @@ import { REPORT } from '@/config/notices';
 import type { ReportSection } from '@/types';
 import { gameDate } from '@/lib/format';
 
+/** How many died, as a newspaper writes it. */
+export const lives = (n: number): string => (n < 1 ? 'no' : n < 100 ? 'fewer than 100' : `about ${(n < 10_000 ? Math.round(n / 100) * 100 : Math.round(n / 1000) * 1000).toLocaleString('en-US')}`);
+
 export type TimelineCategory = 'war' | 'diplomacy' | 'politics' | 'economy' | 'people' | 'disaster' | 'tech';
 export interface BattleRecord { kind: 'battle'; pid: number; attacker: string; defender: string; attackers: number; defenders: number; commanders: { attacker?: string; defender?: string }; days: number; casualties: { attackerMilitary: number; defenderMilitary: number; civilian: number }; resolution: string; districtChanged: boolean; war?: string; /** Fought between ships: nobody counts the crews. */ sea?: true; /** The full report, for our own latest battles (S10). */ report?: ReportSection[] }
 export interface WarRecord { kind: 'war'; attacker: string; defender: string; attackerAllies: string[]; defenderAllies: string[]; since: number; until?: number; days?: number; battles: string[]; casualties: { military: number; civilian: number }; districtsChanged: number; resolution?: string; front: number }
@@ -108,7 +111,7 @@ export const useTimeline = create<State>()(
           const resolution = a >= T.decisiveFront ? `decisive victory for ${nm(win)}` : a >= T.marginalFront ? `marginal victory for ${nm(win)}` : 'stalemate ended by armistice';
           get().patch(rec.id, (e) => {
             const r = e.record as WarRecord;
-            return { ...e, summary: `${e.name}: ${resolution}.`, detail: `${e.detail} It ended after ${turnWord(Math.round((gameHours - r.since) / 24))} in ${resolution}${a >= T.marginalFront ? `; ${nm(lose)} lost` : ''}. ${r.battles.length} battles, about ${Math.round(r.casualties.military / 1000)}k soldiers and ${Math.round(r.casualties.civilian / 1000)}k civilians dead.`, record: { ...r, until: gameHours, days: Math.round((gameHours - r.since) / 24), resolution, front: f } };
+            return { ...e, summary: `${e.name}: ${resolution}.`, detail: `${e.detail} It ended after ${turnWord(Math.round((gameHours - r.since) / 24))} in ${resolution}${a >= T.marginalFront ? `; ${nm(lose)} lost` : ''}. ${r.battles.length} battles, ${lives(r.casualties.military)} soldiers and ${lives(r.casualties.civilian)} civilians dead.`, record: { ...r, until: gameHours, days: Math.round((gameHours - r.since) / 24), resolution, front: f } };
           });
           delete wars[pk]; changed = true;
         }
@@ -169,9 +172,9 @@ export function recordBattle(b: Omit<BattleRecord, 'kind'> & { at: number }): Ti
   useTimeline.setState({ names });
   const { at, ...rec } = b;
   const warEntry = Object.values(st.wars).find((w) => (w.attacker === b.attacker && w.defender === b.defender) || (w.attacker === b.defender && w.defender === b.attacker));
-  const dead = Math.round((rec.casualties.attackerMilitary + rec.casualties.defenderMilitary) / 100) / 10;
+  const dead = lives(rec.casualties.attackerMilitary + rec.casualties.defenderMilitary);
   const e = st.record({ at, name, category: 'war', nations: [b.attacker, b.defender], pid: b.pid, importance: rec.districtChanged ? 2 : 1,
-    summary: `${name}: ${rec.resolution}.`, detail: `${nm(b.attacker)} attacked ${nm(b.defender)} at ${pName(b.pid)} with ${b.attackers} formations against ${b.defenders}. ${turnWord(rec.days)} of fighting${rec.sea ? ' at sea' : `; about ${dead}k soldiers and ${Math.round(rec.casualties.civilian / 1000)}k civilians dead`}. ${rec.resolution}.`, links: warEntry ? [warEntry.id] : [],
+    summary: `${name}: ${rec.resolution}.`, detail: `${nm(b.attacker)} attacked ${nm(b.defender)} at ${pName(b.pid)} with ${b.attackers} formations against ${b.defenders}. ${turnWord(rec.days)} of fighting${rec.sea ? ' at sea' : `; ${dead} soldiers and ${lives(rec.casualties.civilian)} civilians dead`}. ${rec.resolution}.`, links: warEntry ? [warEntry.id] : [],
     record: { kind: 'battle', ...rec, war: warEntry?.id } });
   if (rec.report) {
     const told = useTimeline.getState().entries.filter((x) => x.record?.kind === 'battle' && x.record.report), old = new Set(told.slice(0, Math.max(0, told.length - REPORT.keep)).map((x) => x.id));

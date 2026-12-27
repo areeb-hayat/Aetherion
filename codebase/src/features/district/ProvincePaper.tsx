@@ -58,7 +58,7 @@ function Seen({ pid, ours }: { pid: number; ours: boolean }) {
         <Line says="Made for each person" value={`$${Math.round(ours && people > 0 ? made / people : incomeOf(pid)).toLocaleString('en-US')}`} />
         <Line says={`Grows a year (the country ${pts(g.country)}%)`} value={`${pts(g.rate)}%`} tone={g.rate < 0 ? 'war' : 'good'} />
         {g.built > 0.05 && <Line says="Of that, what was built here" value={pts(g.built)} go={() => toPart('card.development')} />}
-        {g.pushes.slice(0, 3).map((x) => <Line key={x.says} says={x.says} value={pts(x.points)} tone={x.points < 0 ? 'war' : 'good'} go={PART[x.engine]} />)}
+        {g.pushes.filter((x) => Math.abs(x.points) >= 0.05).slice(0, 3).map((x) => <Line key={x.says} says={x.says} value={pts(x.points)} tone={x.points < 0 ? 'war' : 'good'} go={PART[x.engine]} />)}
         <p className="border-t border-th-hair py-1 text-th-label text-th-muted" title={g.pushes.map((x) => `${ENGINES[x.engine].label}: ${x.says} ${pts(x.points)}`).join('\n')}>What pushes it most, in points a year. {g.own >= 0.05 ? 'It pulls ahead of the rest of the country.' : g.own <= -0.05 ? 'It falls behind the rest of the country.' : 'It keeps up with the country.'}</p>
       </Block>
     </>

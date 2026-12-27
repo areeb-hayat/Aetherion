@@ -15,7 +15,6 @@ import { ROLES } from '@/config/combat';
 import type { SlotId } from '@/config/people';
 import { landmass } from '@/sim/graph';
 import { distanceKm } from '@/sim/movement';
-import { pairKey } from '@/sim/diplomacy';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { useAiCampaign } from '@/store/aiCampaign';
 import { assaultPlan } from '@/store/assault';
@@ -56,7 +55,16 @@ type Result = { ok: boolean; reason?: string };
 
 /* ---- fronts ------------------------------------------------------------------------------------------------------------------------------- */
 
-const fighting = (foe: string) => !!useDiplomacyStore.getState().wars[pairKey(me()!, foe)];
+/** Whose wars we fight against, our own first and those where we only help: who leads the other side, and whom we help there (null: it is our war). */
+export function foesWeFace(us: string): { foe: string; beside: string | null }[] {
+  const out: { foe: string; beside: string | null }[] = [];
+  for (const w of Object.values(useDiplomacyStore.getState().wars)) {
+    if (w.attacker === us || w.attackerAllies.includes(us)) out.push({ foe: w.defender, beside: w.attacker === us ? null : w.attacker });
+    else if (w.defender === us || w.defenderAllies.includes(us)) out.push({ foe: w.attacker, beside: w.defender === us ? null : w.defender });
+  }
+  return out.sort((a, b) => Number(!!a.beside) - Number(!!b.beside)).filter((x, i, l) => l.findIndex((y) => y.foe === x.foe) === i);
+}
+const fighting = (foe: string) => foesWeFace(me()!).some((x) => x.foe === foe);
 /** The generals who can take a front. */
 export const generals = (): { slot: SlotId; name: string; label: string }[] => COMMAND_SLOTS.map((slot) => { const p = holderOf(me()!, slot); return { slot, name: p.name, label: p.role.label }; });
 
@@ -100,7 +108,7 @@ function runFront(us: string, f: Front): string[] {
   if (!edge.length) return [];
   const bases = usableBases(us, 'ACADEMY').map((b) => b.province), closest = (from: number, list: readonly number[]) => [...list].filter((p) => landmass(p) === landmass(from)).sort((a, b) => distanceKm(from, a) - distanceKm(from, b) || a - b)[0];
   // the troops of this front: no garrison from the other end of the country, and none that stands on another border we fight on (playtest 2026-12-24)
-  const others = new Set(Object.values(useDiplomacyStore.getState().wars).filter((w) => w.attacker === us || w.defender === us).map((w) => (w.attacker === us ? w.defender : w.attacker)).filter((n) => n !== f.foe).flatMap((n) => frontierWith(us, n)));
+  const others = new Set(foesWeFace(us).map((x) => x.foe).filter((n) => n !== f.foe).flatMap((n) => frontierWith(us, n)));
   const near = (u: Unit) => !others.has(u.location) && edge.some((p) => landmass(p) === landmass(u.location) && distanceKm(p, u.location) <= STANDING.reachKm);
   let moves = 0;
   const go = (u: Unit, to: number) => { if (moves >= STANDING.moves || !store.order(u.id, to)) return false; moves++; took.add(u.id); return true; };

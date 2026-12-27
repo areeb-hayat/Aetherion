@@ -20,7 +20,7 @@ import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, r
 import { setStandingWay, settlingBill, settlingLand, useAssimilation } from '@/store/assimilation';
 import { WAYS } from '@/config/assimilate';
 import { useSimStore } from '@/store/simStore';
-import { addStockRule, addUnitRule, dropRule, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
+import { addStockRule, addUnitRule, dropRule, foesWeFace, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
 import { useUIStore } from '@/store/uiStore';
 import { frontierWith } from '@/store/landWar';
 import { useUnitStore } from '@/store/unitStore';
@@ -115,7 +115,7 @@ export function OurGlory() {
 /* ---- fronts and standing orders ------------------------------------------------------------------------------------------------------------- */
 
 const AIM_ICON: Record<FrontAim, PaintedName> = { hold: 'dig', push: 'move', take: 'goal' };
-function Front({ foe }: { foe: string }) {
+function Front({ foe, beside }: { foe: string; beside: string | null }) {
   const f = useStanding((s) => s.fronts.find((x) => x.foe === foe)), [slot, setSlot] = useState<SlotId>(f?.slot ?? 'general1'), [msg, setMsg] = useState<string | null>(null);
   const give = (aim: FrontAim, target?: number, who: SlotId = slot) => { const r = giveFront(foe, who, aim, target); setMsg(r.ok ? null : r.reason ?? null); };
   const pick = () => useUIStore.getState().setPick({ label: 'Which place should they take?', go: (pid) => { useUIStore.getState().setPick(null); give('take', pid); } });
@@ -123,7 +123,7 @@ function Front({ foe }: { foe: string }) {
   if (none) return (
     <div className="space-y-2 border-b border-th-hair py-2 last:border-b-0" data-testid={`front-${foe}`}>
       <p className="text-th-row font-semibold"><Country id={foe}>Against {nm(foe)}</Country></p>
-      <Says>No front yet: our land does not touch theirs. Put brigades ashore from landing ships, and a general can run the front from there.</Says>
+      <Says>{beside ? `Our land does not touch theirs. Troops we send to ${nm(beside)} take their orders on the map.` : 'Our land does not touch theirs. Land brigades from the sea, and a general can run the front.'}</Says>
       {f && <Button className="w-full" onClick={() => takeBackFront(foe)}>Take command back</Button>}
     </div>
   );
@@ -142,9 +142,9 @@ function Front({ foe }: { foe: string }) {
 }
 export function Fronts({ me }: { me: string }) {
   useDiplomacyStore((s) => s.rev); day();
-  const foes = Object.values(useDiplomacyStore.getState().wars).flatMap((w) => (w.attacker === me ? [w.defender] : w.defender === me ? [w.attacker] : []));
+  const foes = foesWeFace(me);
   if (!foes.length) return <Says>At peace. In a war a general can run a front for us: hold it, push, or take one place.</Says>;
-  return <>{foes.map((f) => <Front key={f} foe={f} />)}</>;
+  return <>{foes.map((f) => <Front key={f.foe} foe={f.foe} beside={f.beside} />)}</>;
 }
 /** On a unit's card: keep it under our own hand while a general runs the front. */
 export function KeepApart({ id }: { id: string }) {

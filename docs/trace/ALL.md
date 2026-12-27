@@ -297,7 +297,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 10 | Letters, offers of peace, sheet titles, reeds in the marsh | `real: letters 1`, `real: letters 2`, `real: letters 3` |
 | 14 | Provinces that grow by themselves and show their books | `real: provinces 1`, `real: provinces 2`, `real: provinces 3` |
 | 15.1 to 15.4 | Every country has a plan, errs for a reason, and now and then makes a great move | `real: others 1`, `real: others 2`, `real: others 3`, `real: great moves 1` |
-| 15.5 | Allies fight as one | `real: allies 1` to `real: allies 8` |
+| 15.5 | Allies fight as one | `real: allies 1` to `real: allies 9` |
 | 16 | The country is the difficulty; one length | `real: start 1`, `real: start 2` |
 | 17 | Speed: a turn in about a second, the ground ready before we come | `real: speed 1`, `real: speed 2`, `performance: a game-day`, `performance: the frame` |
 | 18.1 | Advice, never automatic | `real: advice 1`, `real: advice 2` |

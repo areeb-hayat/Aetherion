@@ -8100,7 +8100,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const A = useUnitStore.getState().units.find((u) => u.id === a.id)!, B = useUnitStore.getState().units.find((u) => u.id === b.id)!;
     ok(A.location === B.location, 'two enemy columns that swapped ground on one road end up in the same province, so they fight (' + A.location + ' / ' + B.location + ')');
     // the fastest way: for a player's order the search bound admits the best road
-    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /=== playerActor\(\), u\.model[,)]/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
+    ok(/exact \? 1 \+ Math\.max/.test(readFileSync('src/sim/movement.ts', 'utf8')) && /ours = u\.nation === playerActor\(\);/.test(readFileSync('src/store/unitStore.ts', 'utf8')) && /findRoute\([^;]*, work, ours, u\.model[,)]/.test(readFileSync('src/store/unitStore.ts', 'utf8')), 'the player\'s marches are routed with an admissible bound (a road or highway is never missed)');
     const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
     ok(!/repeatCount/.test(tv) && /altitude\(\) > DRAWINGS\.far\) return null/.test(tv), 'a column on the move zoomed out is a plate with an arrow (war map), no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
