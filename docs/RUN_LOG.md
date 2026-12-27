@@ -773,3 +773,4 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - **Found and fixed while looking:** who only helped in a war was told "At peace" on the Fronts sheet (`real: allies 9`); the chronicle wrote "0k civilians dead"; two letters sent the player to a "drawer" that is gone (`real: letters 3`).
 - **Rwanda's first steps said "Click the lit place", and nothing was lit:** the rule that keeps figures off city names left no room for any of them in a small crowded country. The lit place and the best few now always show (`real: letters 4`).
 - **Check moved:** "marches" reads the marching rule in the code; the rule is the same, it is written in other words since the speed work.
+- **The whole suite on the final code (`6837ef80`): 8,039 of 8,039**, speed included: a late game day 57 ms at 95%, limit 61.
