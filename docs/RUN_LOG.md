@@ -779,3 +779,4 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - The whole suite run a second time: all green but `real: ways 8`, which failed only because its worker had played another war before it. **A real fault behind it:** a new game never cleared blown-up bridges and tunnels or shut canals, so they stood over from the last game. Now they are cleared (`resetWays`).
 - New check `start: 5`: a war is played, a new game is started, and every book of a campaign (76) must be as on a first day. Only that one was not.
 - A late game day in this run: 55 ms at 95%, limit 61.
+- After the fix the game was built again (same version, 0.10.0), opened with an empty profile and played by clicks as Turkey: 25 turns, a turn 0.95 s in the middle, longest 1.05; saved, opened again and played on. The whole suite on the final code: **8,041 of 8,041**, a late game day 54 ms at 95%, limit 60.
