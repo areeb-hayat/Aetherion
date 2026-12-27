@@ -755,3 +755,20 @@ The owner asked for four things before friends get it: no freeze on the first cl
   - The figures bar and the warnings counted everything again every day of the week. They now stand still while the week goes by and change when it is over.
   - A week that is late does up to 10 ms of work for each picture instead of 7, as long as the pictures come on time.
   - The check `performance: a turn takes a second in peace and two in a world war` now counts the pictures as they come (16.7 ms at least, 6.7 ms of it drawing) instead of using a fixed sum; the limits are the same. New: `scripts/play/war.mjs` measures the same in the window.
+### The built game, measured (version 0.10.0, 2026-12-27)
+Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`), Pakistan, 33 turns, 12 of them at war with Afghanistan:
+
+| | Measured | Limit |
+|---|---|---|
+| Home screen ready | 1.0 s | |
+| Playable after Start | 0.65 s | 10 s |
+| A turn in peace | 0.95 s, longest 1.05 | 1 s in the middle |
+| A turn at war | 0.96 s, longest 0.99 | 2 s |
+| Longest stop in a turn | 71 ms (once, the first turn), none in the war | 100 ms |
+| Moving the map | 141 to 144 pictures a second | |
+
+- "Save a picture" writes its file in the built game.
+- A game of a world war (four new wars at once) was only measured in the slower test build: 1.0 to 1.6 s, the first week 2.2.
+- **Seen on screen and right:** the group's card, the flag maker, a released country after loading, the Øresund bridge with "Blow it up", the supercarrier, Suez, the taken-land sheet.
+- **Found and fixed while looking:** who only helped in a war was told "At peace" on the Fronts sheet (`real: allies 9`); the chronicle wrote "0k civilians dead"; two letters sent the player to a "drawer" that is gone (`real: letters 3`).
+- **Check moved:** "marches" reads the marching rule in the code; the rule is the same, it is written in other words since the speed work.

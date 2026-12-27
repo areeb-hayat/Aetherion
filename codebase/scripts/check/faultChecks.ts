@@ -1,4 +1,5 @@
 /** Small faults and "why did that happen?" (docs/SPEC_REALISM.md 10 and 18.8). */
+import { readFileSync, readdirSync } from 'node:fs';
 import { DIALOGUE } from '@/config/dialogue';
 import { STORIES } from '@/config/stories';
 import { asPersonality } from '@/features/theatre/people';
@@ -48,6 +49,7 @@ export function faultChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('real: letters 3: a letter comes from its own ministry, says a thing once, and a sheet of bases is called what stands there', () => {
+    const stale = ['src/store', 'src/sim', 'src/config', 'src/features'].flatMap((d) => (readdirSync(d, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).filter((f) => /['`][^'`\n]*\b(?:in|says|see) the \w+ drawer\b|The \w+ drawer says/.test(readFileSync(`${d}/${f}`, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')))); ok(!stale.length, `no letter sends the player to a drawer that is gone: ${stale.join(', ') || 'none'}`);
     freshCampaign('EGY');
     const def = asPersonality(officeHolder('EGY', 'defence')), home = asPersonality(officeHolder('EGY', 'interior'));
     ok((def.office ?? departmentOf(def.department).name) === 'Ministry of Defence', `the minister of defence writes from the ${def.office}`);

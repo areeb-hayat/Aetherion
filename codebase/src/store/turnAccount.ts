@@ -82,7 +82,7 @@ function stockLines(me: string, fresh: readonly GameEvent[]): string[] {
 
 function lookOut(me: string, before: Snap): string[] {
   const lines: string[] = [], now = stability();
-  if (before.stability !== null && now !== null && Math.abs(now - before.stability) >= ACCOUNT.stability) lines.push(`Stability ${now > before.stability ? 'rose' : 'fell'} from ${Math.round(before.stability)} to ${Math.round(now)}.${now < before.stability ? ' The Nation drawer says what weighs on it.' : ''}`);
+  if (before.stability !== null && now !== null && Math.abs(now - before.stability) >= ACCOUNT.stability) lines.push(`Stability ${now > before.stability ? 'rose' : 'fell'} from ${Math.round(before.stability)} to ${Math.round(now)}.${now < before.stability ? ' A click on the country\'s name shows what weighs on it.' : ''}`);
   const pol = usePoliticsStore.getState(), near: { name: string; u: number }[] = [];
   let lost = 0;
   for (const p of useWorldStore.getState().provinces.values()) {

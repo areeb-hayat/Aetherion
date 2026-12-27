@@ -609,7 +609,7 @@ function aimsTurn(): void {
     if (!w) { useStatecraft.setState((s) => { const aims = { ...s.aims }; delete aims[pk]; return { aims }; }); continue; }
     if (a.told || aimsHeld(pk, a.who === w.attacker ? 'attacker' : 'defender') < 1) continue;
     useStatecraft.setState((s) => ({ aims: { ...s.aims, [pk]: { ...a, told: true } } }));
-    if (a.who === me()) news('HIGH', 'We hold everything we demanded', `The war with ${nm(w.attacker === me() ? w.defender : w.attacker)} does not end by itself. We can offer to stop here, in the Army drawer: they must agree, and either side could start again.`);
+    if (a.who === me()) news('HIGH', 'We hold everything we demanded', `The war with ${nm(w.attacker === me() ? w.defender : w.attacker)} does not end by itself. We can offer to stop here, at the peace table (War, Wars): they must agree, and either side could start again.`);
   }
 }
 
