@@ -1,5 +1,6 @@
 /** One building, by itself: its picture, how it stands, what it brings each turn, and what can be done with it. A factory's whole work is here: what it makes, how many are ordered, how long each takes.
  *  (Owner, 2026-12-27: "when i make a missile factory, i can make however many missiles in it".) */
+import { shownKind } from '@/config/buildings';
 import { useState } from 'react';
 import { Meter } from '@/ui/kit';
 import { turnWord } from '@/lib/turnText';
@@ -28,7 +29,7 @@ export function WorksCard({ pid, id }: { pid: number; id: string }) {
   const slow = d?.code && d.state === 'intact' && earnerOf(pid, d.zone ?? undefined) === playerActor() ? powerSays(playerActor()!, d.code) : null;
   if (!d) return <CardFrame title={place} onClose={close}><p className="text-th-row">It no longer stands there.</p></CardFrame>;
   return (
-    <CardFrame title={d.level ? `${d.kind}, level ${d.level}` : d.kind} icon={<Painted name={signOfKind(d.kind, d.code) ?? 'build'} size={32} />} onClose={close}>
+    <CardFrame title={d.level ? `${shownKind(d.kind)}, level ${d.level}` : shownKind(d.kind)} icon={<Painted name={signOfKind(d.kind, d.code) ?? 'build'} size={32} />} onClose={close}>
       <div className="flex gap-3" data-testid="works-card">
         <Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="h-24 w-32 shrink-0" />
         <div className="min-w-0 text-th-row">

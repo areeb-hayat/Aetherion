@@ -1,4 +1,5 @@
 /** The zone picked on the map: what stands there and what can be done with it. */
+import { shownKind } from '@/config/buildings';
 import { ZONE_CAP } from '@/config/combatDictionary';
 import { depositOn, worksFor } from '@/store/deposits';
 import { RawIcon } from '@/features/paper/RawIcon';
@@ -75,7 +76,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
       {here.map((d) => (
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-2 text-th-row">
-            <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}{d.level ? `, level ${d.level}` : ''}</span>
+            <span className="min-w-0 flex-1 truncate" title={d.says}>{shownKind(d.kind)}{d.level ? `, level ${d.level}` : ''}</span>
             {d.state !== 'intact' && <span className="text-th-label text-th-muted">{stateWord(d)}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</span>}
           </div>
           {d.state === 'building' && <><Meter value={d.progress} /><Paused id={d.id} /></>}

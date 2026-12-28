@@ -478,6 +478,8 @@ import { UNIT_TYPES as UNIT_TYPES_SP } from '@/config/units';
 import { formingUnit as formingUnitSP } from '@/store/recruit';
 import { warCount } from './warCount';
 import { quarrelChecks } from './quarrelChecks';
+import { restChecks } from './restChecks';
+import { cureChecks } from './cureChecks';
 import { quarrelTrace } from './quarrelTrace';
 import { agentChecks } from './agentChecks';
 import { badWeather as badWeatherCk } from '@/sim/weather';
@@ -8570,7 +8572,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/^Growth [+-]\d+\.\d%: .*high debt service.*Budget in deficit by \d\.\d% of output\.$/.test(a), 'India at the start: ' + a);
     addBoost('IND', 'Export boom', 0.025, 2, useSimStore.getState().gameHours - 24 * 90);
     const b = growthWhy('IND');
-    ok(/export boom \+2\.5/.test(b) && growthNow('IND') > 0.02, 'a running boom is named and counted in the growth figure: ' + b);
+    ok(/export boom \+2\.5/i.test(b) && growthNow('IND') > 0.02, 'a running boom is named and counted in the growth figure: ' + b);
   });
 
   run('economy you can win: an industrial belt earns a boost', () => {
@@ -8841,6 +8843,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   gridChecks({ run, ok, freshCampaign, play: playCampaign });
   meetingChecks({ run, ok, freshCampaign });
   influenceChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
+  restChecks({ run, ok, freshCampaign });
+  cureChecks({ run, ok, freshCampaign });
   agentChecks({ run, ok, freshCampaign });
   quarrelChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   quarrelTrace({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });

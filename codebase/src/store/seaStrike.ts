@@ -147,7 +147,7 @@ export function strikeSea(ids: readonly string[], cell: number, h = now()): Stri
   const how = kind === 'missile' ? 'missile' : 'air';
   recordStrike({ kind: how, side, against: foe, fromPid: w.who[0].location, targetPid: cell, unitType: w.who[0].type, model: w.who[0].model, at: h, outcome, losses: { side: ourLoss, against: theirLoss }, note: says });
   if (side === me) tell(sunk.length ? 'HIGH' : 'MEDIUM', `We struck ${where}`, `${says}${air}${tail}`);
-  else if (w.ships.some((u) => u.nation === me)) tell(sunk.length ? 'CRITICAL' : 'HIGH', `${useWorldStore.getState().nations.get(side)?.name ?? 'The enemy'} struck ${where}`, `${says}${air && Math.round(ourLoss) > 0 ? ` We shot down ${Math.round(ourLoss)} of theirs.` : ''}${tail}`, true);
+  else if (w.ships.some((u) => u.nation === me)) tell(sunk.length ? 'CRITICAL' : 'HIGH', `${useWorldStore.getState().nations.get(side)?.name ?? 'The enemy'} struck ${where}`, `${says}${air && Math.round(ourLoss) > 0 ? ` We shot down ${Math.round(ourLoss)} of theirs.` : ''}${tail}`, true, { by: side, bases: 0, works: 0, units: hit ? 1 : 0 });
   noteStrike({ side, foe, pid: cell, zone: -1, where, kind: how, with: w.who.map(unitName), at: h, outcome, says, lost: Math.round(ourLoss), downed: Math.round(theirLoss), notes });
   return { ok: true, hit, says: `${says}${air}${tail}`, hurt: hurt[0]?.loss };
 }

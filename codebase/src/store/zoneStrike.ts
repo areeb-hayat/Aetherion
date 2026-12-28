@@ -5,6 +5,7 @@
  *   planStrike    what it would do, cost and meet on the way: nothing changes
  *   strikeZone    the strike
  */
+import type { GameEvent } from '@/types';
 import { wellAimed } from '@/store/agentState';
 import { AIR, AIR_ROLE, MISSILE, MISSILE_RANGE_KM } from '@/config/air';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, type Skill } from '@/config/combatDictionary';
@@ -36,7 +37,7 @@ import { oilRefusal } from '@/sim/stockChannel';
 import { baseZones } from '@/store/baseZones';
 import { baseState, hitBase } from '@/store/baseHealth';
 import { developmentsAt, HIT_WORDS, hitBuilding, nextHit, slotLayout, type HitResult } from '@/store/buildings';
-import { BUILDING_BY_CODE, SLOT_KIND } from '@/config/buildings';
+import { BUILDING_BY_CODE, SLOT_KIND, shownKind } from '@/config/buildings';
 import { canFly, defenceOver, missileShield, onNeutralGround, raidOver, trained } from '@/store/airWar';
 import { flyRaid, missileChance, raidOdds } from '@/sim/airRaid';
 import { depositOn } from '@/store/deposits';
@@ -163,7 +164,7 @@ function roadIn(z: Zone): boolean {
 /** What a building cost, to choose between several on one zone (a town holds more than one). */
 const worthOf = (code: string | null) => (code ? BUILDING_BY_CODE.get(code)?.cost ?? 0 : 1e9);
 function whatIsOn(z: Zone, side: string): OnZone {
-  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id).map((x) => ({ id: x.id, name: x.kind, code: x.code, intact: x.state === 'intact', next: nextHit(x) })) : [];
+  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id).map((x) => ({ id: x.id, name: shownKind(x.kind), code: x.code, intact: x.state === 'intact', next: nextHit(x) })) : [];
   // the first level of a district's own works is a site like any other while it is being built
   if (mapEnemies(controllerOf(z.p), side)) for (const x of useEconomyStore.getState().projects) if (x.provinceId === z.p && slotLayout(z.p)[SLOT_KIND[x.slotId]] === z.id && !all.some((y) => y.id === `${z.p}:${SLOT_KIND[x.slotId]}`)) all.push({ id: `${z.p}:${SLOT_KIND[x.slotId]}`, name: SLOT_KIND[x.slotId], code: null, intact: false, next: 'lost' });
   const shares = all.filter((x) => x.code && lineOf(x.code)), d = all.filter((x) => !shares.includes(x)).sort((a, b) => Number(b.intact) - Number(a.intact) || Number(b.next !== null) - Number(a.next !== null) || worthOf(b.code) - worthOf(a.code))[0];
@@ -175,7 +176,7 @@ export function zoneWords(z: Zone, side?: string): string {
   const name = useWorldStore.getState().provinces.get(z.p)?.name ?? 'there', b = baseZones(z.p).find((x) => x.zone === z.id);
   const here = b || z.n ? [] : developmentsAt(z.p).filter((x) => x.zone === z.id), d = here.find((x) => !x.level) ?? here[0];
   void side;
-  return b ? `the ${INSTALLATION_LABEL[b.kind].toLowerCase()} in ${name}` : d ? `the ${d.kind.toLowerCase()} in ${name}` : z.n ? (z.n === name ? name : `${z.n}, ${name}`) : `zone ${zonesOf(z.p).findIndex((x) => x.id === z.id) + 1} of ${name}`;
+  return b ? `the ${INSTALLATION_LABEL[b.kind].toLowerCase()} in ${name}` : d ? `the ${shownKind(d.kind).toLowerCase()} in ${name}` : z.n ? (z.n === name ? name : `${z.n}, ${name}`) : `zone ${zonesOf(z.p).findIndex((x) => x.id === z.id) + 1} of ${name}`;
 }
 
 /* -- the sums -------------------------------------------------------------------------------------------------------------------- */
@@ -321,8 +322,8 @@ function answering(units: readonly Unit[], gun: Unit, z: Zone): Unit[] {
 
 /* -- the strike ------------------------------------------------------------------------------------------------------------------ */
 
-export const tell = (severity: 'INFO' | 'MEDIUM' | 'HIGH' | 'CRITICAL', headline: string, detail: string, folds?: boolean) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', severity, headline, detail, folds });
+export const tell = (severity: 'INFO' | 'MEDIUM' | 'HIGH' | 'CRITICAL', headline: string, detail: string, folds?: boolean, struck?: GameEvent['struck']) =>
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', severity, headline, detail, folds, ...(struck ? { struck, kind: 'strikes', topic: 'army.strikes', about: [playerActor() ?? ''] } : {}) });
 
 /** Ground a broken brigade falls back to: a zone beside it, or friendly ground next door. */
 function fallBack(u: Unit, z: Zone): { location: number; zone?: number } | null {
@@ -456,8 +457,9 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   recordStrike({ kind: how, side, against: foe, fromPid: w.who[0].location, targetPid: pid, targetZone: zone, unitType: w.who[0].type, model: w.who[0].model, at: h, outcome,
     losses: { side: ourLoss, against: theirLoss }, note: `${says}` });
   const tail = notes.length ? ` ${notes.join(' ')}` : '';
-  if (side === me) tell('MEDIUM', `We struck ${where}`, `${says}${air}${tail}`);
-  else if (foe === me || hurt.some((x) => x.t.nation === me)) tell(points || words.length ? 'HIGH' : 'MEDIUM', `${useWorldStore.getState().nations.get(side)?.name ?? 'The enemy'} struck ${where}`, `${says}${air && Math.round(ourLoss) > 0 ? ` We shot down ${Math.round(ourLoss)} of theirs.` : ''}${tail}`, true);
+  const got = { by: side, bases: Number(hit && !!w.on.base), works: hit ? [site, ...w.on.shares].filter((x) => x && done.some((d) => d.startsWith(`${x.name} `))).length : 0, units: words.length };
+  if (side === me) tell('MEDIUM', `We struck ${where}`, `${says}${air}${tail}`, false, got);
+  else if (foe === me || hurt.some((x) => x.t.nation === me)) tell(points || words.length ? 'HIGH' : 'MEDIUM', `${useWorldStore.getState().nations.get(side)?.name ?? 'The enemy'} struck ${where}`, `${says}${air && Math.round(ourLoss) > 0 ? ` We shot down ${Math.round(ourLoss)} of theirs.` : ''}${tail}`, true, got);
   void COMBAT; void name;
   noteStrike({ side, foe, pid, zone, where, kind: how, with: w.who.map(unitName), at: h, outcome, says, lost: Math.round(ourLoss), downed: Math.round(theirLoss), notes });
   return { ok: true, hit, says: `${says}${air}${tail}`, hurt: hurt[0]?.loss };

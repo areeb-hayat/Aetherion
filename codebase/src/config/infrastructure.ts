@@ -124,7 +124,7 @@ export const DEV_SLOTS: Record<DevSlotId, DevSlotDef> = {
   },
   port: {
     id: 'port',
-    name: 'Port',
+    name: 'Trading port',
     short: 'PORT',
     category: 'economic',
     coastalOnly: true,
@@ -139,7 +139,7 @@ export const DEV_SLOTS: Record<DevSlotId, DevSlotDef> = {
   },
   airfield: {
     id: 'airfield',
-    name: 'Airfield',
+    name: 'Civil airfield',
     short: 'AIR',
     category: 'military',
     description: 'Air staging complex. Cuts scramble time for regional coverage. Squadrons live at an air base (Build, Military).',

@@ -1,6 +1,6 @@
 # Daisy Doctrine: the manual
 
-For version 0.10. One page that is enough to start: `docs/guide.html` (it comes with the game). This one tells more, by subject.
+For version 0.12. One page that is enough to start: `docs/guide.html` (it comes with the game). This one tells more, by subject.
 
 You lead one real country. A turn is one week, and nothing happens until you end it. The world plays by the same rules as you.
 
@@ -43,8 +43,12 @@ You lead one real country. A turn is one week, and nothing happens until you end
 - **Our own** (Build, Projects): a tower, a great hall, a monument or a house of prayer, in a city we choose, under our name. Four stages of 30 weeks. The next may be begun ten years later.
 
 ## Money, goods and trade
+- **Everything is paid turn by turn**, in money and in goods: works, factories, research, units. The price says what one turn takes, and for how many turns.
+- **When money or a good runs out, the work stops and says so.** It costs nothing while it stands and loses nothing. Get more, then press **Go on**. No loan is ever taken for you.
 - Goods are used up every week. A warning says in how many turns something runs out.
-- Sell by posting goods on the market at your price; next turn you choose among the buyers. Deals run over many weeks.
+- **Nothing is bought by itself.** Trade shows who sells, at what price; order once, or so much every turn. Buying from someone makes them like us better, and the other way round.
+- **Every raw thing in the ground** has its works, each with a gain of its own. Building something else on top is asked about first, with what would be lost.
+- **Energy and Power.** Energy is fuel, and is stored. Power is electricity: made and used in the same turn. Short of it, you choose what is cut first: towns, civil works or arms works. A neighbour can sell us some.
 - What still sails, and by which way, depends on wars, blockades, straits and ice.
 - **An unanswered letter never spends our money.** Silence has its own answer.
 
@@ -52,7 +56,9 @@ You lead one real country. A turn is one week, and nothing happens until you end
 
 ## The army
 - **Any country can start** a navy (with a coast) or an air force. A thing costs what it costs in life.
-- Recruit at a base. Each base has places; each kind of unit needs its own.
+- **Factories** have two tabs. **Research** opens the next step of the tree; **Build** makes a whole unit: a squadron, a ship, a brigade's tanks. Click a factory, pick, read the price a turn, confirm.
+- **What is finished** is recruited or sold. **Recruit** lights the places it can stand on; click one. It gets a name in our own style, which you can change or roll again. **Sell** puts it on the arms market.
+- **Orders from abroad** come as letters. Accept, pick the factory; what it made waits and goes on afterwards by itself.
 - **Disband** any unit. The card says what the scrap brings and how many go home.
 - **Sell and buy used** ships and aircraft (Trade): age, state and price are shown. Nobody sells to an enemy.
 - **A flag for a unit** can be drawn or given on its card.
@@ -90,11 +96,15 @@ You lead one real country. A turn is one week, and nothing happens until you end
 
 ## War
 - Going to war costs trust, less with a good reason. The price is shown first.
-- **An attack walks in at once** and a battle sign stands there. It is fought when the turn ends, on land and at sea. The card says who is stronger.
-- Faster units cross more zones a turn. A city is surrounded, starved or stormed.
+- **An attack is on one zone:** click it, **Attack**, choose **Land**, **Air** or **Naval**, pick who goes, read the odds, confirm. Only who stands in that zone defends it. An empty one is walked into.
+- **The main zone wears a star.** Who takes it has the province. Defenders left in its other zones are cut off.
+- **A zone holds three units** of a side. A brigade is worth its equipment, training, strength, supply and ground.
+- Land is fought when the turn ends. Odds count what we see: a zone not looked at lately says so, and offers a scout flight.
+- **The enemy can be hit wherever he stands**, on our ground too. A province he took is enemy ground until we take it back.
 - **Whoever stands on a mine, field or factory earns from it**, until the brigade leaves.
 - **Strikes hit at once**, once a turn from each base: aircraft, missiles and the guns of ships. The question says the chance and what we may lose. The next turn brings a report.
-- **What is hit stands still:** oil, food, power, factories, defences. It is put right in time, or sooner for money. An enemy can be starved this way, and so can we.
+- **What is hit stands still:** oil, food, power, factories, defences. It wears a mark; a click opens it with **Repair**, the price and the turns. Hit while it is being built, it is lost; hit while under repair, it is damaged again.
+- **Enemy bases** are marked on the map. What stands on them is told only once it was seen, with its age.
 - **Air defence** has so many shots a turn. Send more than it can stop, or take fighters along.
 - Killing civilians is remembered: first words, then sanctions.
 - A war ends in talks (War, Wars). Land taken stays the enemy's until the peace gives it.
@@ -112,9 +122,15 @@ You lead one real country. A turn is one week, and nothing happens until you end
 ---
 
 ## The world
+- **Interact** on a country's card opens the meeting: friendship, trade, treaties, threats, war and peace, agents. Every tile says what it costs, what it brings and what they would answer. They answer at once.
+- **Influence** pays for it. It comes every turn from friends, allies, treaties, wonders and a good name. A war without a good reason and sanctions against us take from it. The figure at the top says what brings it.
+- **The trade table:** put anything on either side: money, goods by the turn, units, land, licences. *What would you want?* asks them to finish the paper.
+- **A quarrel climbs by steps** before it is a war, and each step can be calmed. An embargo ends every deal with that country.
+- **Agents** are sent to one country at a time, for money each turn. Levels one to five show more: their stocks, their orders, their aims. If one is caught it costs trust, and you may trade him back. Our own watchers catch theirs.
 - **Every country has a plan** and changes it. They err too: too proud, badly informed, one war too many.
 - Now and then one makes a great move: a coup, a strike at dawn, a change of sides. Signs come before it.
 - Friends, promises and grudges last. A country's card says what it wants, what it thinks of us and why.
+- **A no always has a button** beside it that helps: get money, repair it, find a place, see how to get it.
 - **Our flag** can be changed under Cabinet. The more it differs, the more people mind.
 
 ## How it ends

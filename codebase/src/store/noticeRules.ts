@@ -43,3 +43,14 @@ export function isOurs(e: GameEvent): boolean {
   if (owner) return owner === me;
   return !other;
 }
+
+const some = (n: number, one: string, many = `${one}s`): string => (n ? `${n} ${n === 1 ? one : many}` : '');
+/** All the strikes on a card as one line: "India struck 7 times: 2 bases and 1 unit damaged". */
+export function struckLine(items: readonly GameEvent[]): string {
+  const by = new Map<string, { n: number; bases: number; works: number; units: number }>();
+  for (const { struck: x } of items) if (x) { const s = by.get(x.by) ?? { n: 0, bases: 0, works: 0, units: 0 }; by.set(x.by, { n: s.n + (x.n ?? 1), bases: s.bases + x.bases, works: s.works + x.works, units: s.units + x.units }); }
+  return [...by].sort((a, b) => b[1].n - a[1].n).map(([who, s]) => {
+    const got = [some(s.bases, 'base'), some(s.works, 'building'), some(s.units, 'unit')].filter(Boolean), list = got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got[got.length - 1]}` : got[0];
+    return `${who === playerActor() ? 'We' : countries().find((c) => c.id === who)?.name ?? 'The enemy'} struck ${s.n === 1 ? 'once' : s.n === 2 ? 'twice' : `${s.n} times`}: ${list ? `${list} damaged` : 'nothing was hit'}`;
+  }).join('. ');
+}

@@ -70,7 +70,7 @@ export function SettingsBody() {
               <div className="text-th-label text-th-muted">Map graphics (from the next start of the game)</div>
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
             </div>
-            <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v })} label="Show the first three steps in a new campaign" />
+            <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v, taught: [] })} label="Show the first steps in a new campaign" />
             <SpeedTest />
           </>
         )}

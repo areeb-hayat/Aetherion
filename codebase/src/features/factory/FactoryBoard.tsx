@@ -1,5 +1,6 @@
 /** THE FACTORY'S BOARD (docs/SPEC_CLEAR_PLAY.md 8; the owner's pick of three, 2026-12-28): a wide sheet over the map. What it does now stands on top; under it every design of its kind is a photograph, and lines show what leads to what.
  *  Build and Research are the same board. At the right the picked one, large, with one button. The list of all factories is the same sheet. */
+import { Cure } from '@/ui/Cure';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
@@ -106,7 +107,7 @@ function Picked({ id, pick, tab, say, msg }: { id: string; pick: string; tab: Fa
       <div className="fac-mid hud-scroll"><p>{p.says}</p>
       {p.facts.length > 0 && <dl>{p.facts.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl>}
       {p.note && <p className="fac-note">{p.note}</p>}</div>
-      {msg && <p role="alert" className="fac-bad">{msg}</p>}
+      {msg && <p role="alert" className="fac-bad">{msg} <Cure plain="fac-two" why={msg} onGo={closeFactory} /></p>}
       {p.state && <p className="fac-state">{p.state}</p>}
       {p.act && <Go act={p.act} say={say} kind={p.state ? 'fac-two' : 'fac-go'} />}
       <div className="fac-more">

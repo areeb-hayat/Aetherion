@@ -1,10 +1,10 @@
 /** What is damaged, and the one button that puts it right (SPEC_CLEAR_PLAY 7). The same row stands on the card of the zone, of the province, of the base and of the building, on the map's mark and in the list beside the works. */
+import { Cure } from '@/ui/Cure';
 import { useState } from 'react';
 import { CardFrame } from '@/features/hud/CardFrame';
-import { Find, Paused } from '@/features/money/Money';
-import { STOCKS, type StockId } from '@/config/stockpiles';
+import { Paused } from '@/features/money/Money';
 import { money } from '@/lib/format';
-import { openTopic, showPlace } from '@/store/askOrder';
+import { showPlace } from '@/store/askOrder';
 import { useBuildingStore } from '@/store/buildings';
 import { brokenAll, brokenAt, brokenIn, mendMany, mendOne, mendSum, type Broken } from '@/store/damage';
 import { useSimStore } from '@/store/simStore';
@@ -25,8 +25,7 @@ const verb = (b: Broken) => (b.anew ? 'Build it again' : 'Repair');
 /** What is short, if that is why it cannot begin: with the button that solves it. */
 function Solve({ b }: { b: Broken }) {
   if (!b.reason) return null;
-  const good = (Object.keys(b.price.bag) as StockId[]).find((id) => b.reason!.toLowerCase().includes(STOCKS[id].label.toLowerCase()));
-  return <div className="mt-1 flex flex-wrap items-center gap-1"><span className="text-th-label text-th-war">{b.reason}</span>{good ? <Find id={good} /> : /treasury|more than we have|costs/i.test(b.reason) ? <Button data-noorder onClick={() => openTopic('nation.debt')}>Get money</Button> : null}</div>;
+  return <div className="mt-1 flex flex-wrap items-center gap-2"><span className="text-th-label text-th-war">{b.reason}</span><Cure why={b.reason} at={{ pid: b.pid }} /></div>;
 }
 
 /** One damaged thing. `named`: its name is written too (left out on its own card); `tick`: it can be picked with others. */

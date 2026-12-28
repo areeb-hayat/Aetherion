@@ -142,10 +142,11 @@ function Shown({ subject }: { subject: Subject }) {
 
 /** The ochre frame round a place that advice points at. */
 function Pointed() {
-  const { places, chance } = useHints(), c = chance && at(chance.pid), list = [...places].flatMap(([pid, why]) => { const c = at(pid); return c ? [{ pid, why, c }] : []; });
+  const { places, chance, mark } = useHints(), c = chance && at(chance.pid), m = mark && at(mark.pid), list = [...places].flatMap(([pid, why]) => { const c = at(pid); return c ? [{ pid, why, c }] : []; });
   return (
     <MapSheet style={{ zIndex: z.mapLabels + 2 }}>
       {chance && c && <Pinned at={c} style={{ width: 0, height: 0 }}><button data-noorder data-testid="first-place" title={`Build: ${chance.name}`} aria-label={`Build: ${chance.name}`} onClick={() => askBuild(chance)} className="hud-lit pointer-events-auto absolute grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center border-[3px] border-th-line bg-th-action"><Painted name="build" size={32} /></button></Pinned>}
+      {mark && m && <Pinned at={m} style={{ width: 0, height: 0 }}><button data-noorder data-testid="first-mark" title={mark.label} aria-label={mark.label} onClick={mark.run} className="hud-lit pointer-events-auto absolute grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center border-[3px] border-th-line bg-th-action">{mark.icon === 'factory' ? <Icon name="factory" size={32} /> : <Painted name="talk" size={32} />}</button></Pinned>}
       {list.map((x) => <Pinned key={x.pid} at={x.c} style={{ width: 0, height: 0 }}><button data-noorder title={x.why} aria-label={x.why} onClick={() => showPlace(x.pid)} className="pointer-events-auto absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 border-[3px] border-dashed border-th-action bg-transparent" /></Pinned>)}
     </MapSheet>
   );

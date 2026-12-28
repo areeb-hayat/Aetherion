@@ -1,5 +1,6 @@
 /** Recruiting happens at a base: brigades at an army base (academy), squadrons,
  *  missiles, drones and satellites at an air base, ships at a naval base. */
+import { Cure } from '@/ui/Cure';
 import { purposeOf } from '@/config/purpose';
 import { landPlaces } from '@/store/recruit';
 import { showPath } from '@/store/askOrder';
@@ -61,7 +62,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
           </div>
         );
       })}
-      {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+      {msg && <div className="flex flex-wrap items-center gap-2"><p role="alert" className="text-th-label text-th-war">{msg}</p><Cure why={msg} at={{ pid }} onSaid={setMsg} /></div>}
       {!only && mine.length < 3 && (
         <>
           <p className="text-th-label">{bases.length ? 'Other units need their own base.' : 'No base here. Land units need an army base, aircraft an air base, ships a naval base.'} Build one:</p>

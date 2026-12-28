@@ -277,11 +277,11 @@ export function WeekSheet() {
 
 /** The picture and the name of each kind. */
 export const NOTICE_FACE: Record<NoticeKind, { icon: PaintedName; label: string }> = {
-  answer: { icon: 'waiting', label: 'Waiting for our answer' }, offers: { icon: 'trade', label: 'Offers' }, battle: { icon: 'attack', label: 'Battles' }, war: { icon: 'war', label: 'The war' }, made: { icon: 'recruit', label: 'Units ready' },
+  answer: { icon: 'waiting', label: 'Waiting for our answer' }, offers: { icon: 'trade', label: 'Offers' }, battle: { icon: 'attack', label: 'Battles' }, strikes: { icon: 'strike', label: 'Strikes' }, war: { icon: 'war', label: 'The war' }, made: { icon: 'recruit', label: 'Units ready' },
   home: { icon: 'country', label: 'At home' }, supplies: { icon: 'stocks', label: 'Our stocks' }, power: { icon: 'blackout', label: 'Our Power' }, money: { icon: 'money', label: 'Our money' }, abroad: { icon: 'world', label: 'The world' }, secret: { icon: 'spy', label: 'Secret service' },
   race: { icon: 'goal', label: 'Rivals and races' }, works: { icon: 'build', label: 'Works finished' }, forces: { icon: 'forces', label: 'Our units' }, trade: { icon: 'trade', label: 'Trade' }, said: { icon: 'talk', label: 'What was said' }, account: { icon: 'chronicle', label: 'The week' },
 };
-const read = (n: Notice) => { const e = n.items[0]; if (n.items.length === 1 && e.topic) { useNotificationStore.getState().dismiss(n.id); openTopic(e.topic); } else usePaperStore.getState().open(noticeMessage(n)); };
+const read = (n: Notice) => { const e = n.items[0]; if (e.topic && n.items.every((x) => x.topic === e.topic)) { useNotificationStore.getState().dismiss(n.id); openTopic(e.topic); } else usePaperStore.getState().open(noticeMessage(n)); };
 
 /** A question, closed: who asks and what, nothing more. All of it is pressed; it opens over the whole screen, and the answers are there. */
 export const Note = forwardRef<HTMLButtonElement, { n: Notice; i?: number }>(function Note({ n, i = 0 }, ref) {

@@ -6,9 +6,10 @@ import { LENSES, LENS_ORDER } from '@/config/hud';
 import { motion as M } from '@/config/tokens';
 import { watchWarnings } from '@/features/notifications/alerts';
 import { Minimap } from '@/features/map/Minimap';
-import { Welcome } from '@/features/menu/Welcome';
+import { Lesson, Welcome } from '@/features/menu/Welcome';
 import { useBasePanel } from '@/store/basePanel';
-import { useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
+import { useSettingsStore } from '@/store/settingsStore';
+import { lessonNow, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useTurns } from '@/store/turns';
@@ -51,7 +52,7 @@ export function Views() {
 /** What lies beside the views; its key tells one thing from the next, so that the new sheets are dealt and the old ones cleared. */
 function useLaid(width: number): { key: string; row: ReactNode } | null {
   const ask = useUIStore((s) => s.confirm !== null), attack = useUIStore((s) => !!s.confirm?.attack), pick = useUIStore((s) => s.pick), sel = useUIStore((s) => s.selectedProvinceId), base = useBasePanel(), unit = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
-  const sheet = useWeekCard((s) => s.sheet), running = useTurns((s) => s.running), toasts = useNotificationStore((s) => s.toasts), guide = useFirstSteps((s) => s.at);
+  const sheet = useWeekCard((s) => s.sheet), running = useTurns((s) => s.running), toasts = useNotificationStore((s) => s.toasts), guide = useFirstSteps((s) => s.at); useSettingsStore((s) => s.taught);
   const paused = useWorks((s) => Object.keys(s.waits).length > 0);
   useUnitStore((s) => s.rev);
   const ready = useFactory((s) => s.ready);
@@ -66,6 +67,7 @@ function useLaid(width: number): { key: string; row: ReactNode } | null {
   if (!tight && sel !== null && useWorldStore.getState().provinces.has(sel)) return { key: `place${sel}`, row: <PlaceRow pid={sel} /> };
   if (running) return null;
   if (!tight && guide !== null) return { key: 'steps', row: <Welcome /> };
+  const lesson = tight ? null : lessonNow(); if (lesson) return { key: `lesson-${lesson}`, row: <Lesson id={lesson} /> };
   if (!tight && sheet) return { key: `week${sheet.turn}`, row: <WeekSheet /> };
   // the questions that wait lie open to see, as many as there is room for; the rest in one pile
   const all = waitingNotices(toasts), room = width - 470 - (paused ? 220 : 0), asks = all.filter((n) => n.kind === 'answer'), up = room < 590 ? [] : asks.slice(0, Math.max(1, Math.min(3, Math.floor((room - 290) / 306)))), rest = all.filter((n) => !up.includes(n));

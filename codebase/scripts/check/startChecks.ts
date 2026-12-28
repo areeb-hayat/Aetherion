@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { NAME, VERSION } from '@/config/meta';
 import { HARDNESS, RECOMMENDED } from '@/config/start';
 import { STOCKS } from '@/config/stockpiles';
-import { steps, Welcome } from '@/features/menu/Welcome';
+import { Lesson, steps, Welcome } from '@/features/menu/Welcome';
 import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { MainMenu } from '@/features/menu/MainMenu';
 import { PROMISE, report } from '@/features/menu/SpeedTest';
@@ -17,7 +17,10 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { startCampaign } from '@/features/menu/startCampaign';
 import { blowUp } from '@/store/ways';
 import { dealIdea, sendDeal } from '@/store/dealDesk';
-import { litNow, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
+import { lessonNow, litNow, showLesson, useFirstSteps, watchFirstSteps } from '@/store/firstSteps';
+import { closeFactory, openReady, useFactory } from '@/store/factoryOpen';
+import { closeMeeting, openMeeting } from '@/store/meeting';
+import { useSettingsStore } from '@/store/settingsStore';
 import { hintsNow } from '@/store/hints';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -26,6 +29,7 @@ import { useStories } from '@/store/stories';
 import { useTurns } from '@/store/turns';
 import { useUIStore } from '@/store/uiStore';
 import { useVictories } from '@/store/victories';
+import { usePlants } from '@/store/plants';
 import { useWorldStore } from '@/store/worldStore';
 
 interface Kit { run: (name: string, fn: () => void) => void; ok: (cond: boolean, what: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
@@ -43,15 +47,23 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
     for (const [i, r] of RECOMMENDED.entries()) ok(true, `(${r.id}: ${six[i].hard.label}, ${six[i].points.toFixed(1)}; + ${six[i].strengths.join('; ')}; - ${six[i].dangers.join('; ')})`);
     ok(startCard('PAK')!.dangers.some((d) => /India/.test(d)) && startCard('EST')!.dangers.some((d) => /Russia/.test(d)), 'Pakistan fears India, and Estonia Russia');
   });
-  run('start: 2. three things light up in turn, and each goes out when it is done', () => {
+  run('start: 2. five things light up in turn, and each goes out when it is done', () => {
     for (const me of [...FIVE, 'IND', 'DEU']) {
       freshCampaign(me); useFirstSteps.setState({ at: null }); useUIStore.setState({ subject: null, confirm: null }); const stop = watchFirstSteps(); useFirstSteps.setState({ at: 0 });
       const a = litNow(), rings = hintsNow(); ok(!!a?.stock && rings.stocks.size === 1 && !rings.places.size && !rings.end && !BAD.test(html(Welcome)), `${me}: "${a?.text}"`);
       if (a?.stock) useUIStore.getState().openSubject({ kind: 'stock', id: a.stock }); const b = litNow();
-      if (b?.chance) { ok(hintsNow().chance === b.chance && b.chance.gain > 0, `${me}: a place to build ${b.chance.name} for ${STOCKS[a!.stock!].label.toLowerCase()}`); askBuild(b.chance); confirmNow(); const o = buildOptions(b.chance.pid).find((x) => x.code === b.chance!.code); ok(litNow()?.step === 2, `${me}: ${o?.reason ?? 'built'}`); }
+      if (b?.chance) { ok(hintsNow().chance === b.chance && b.chance.gain > 0, `${me}: a place to build ${b.chance.name} for ${STOCKS[a!.stock!].label.toLowerCase()}`); askBuild(b.chance); confirmNow(); const o = buildOptions(b.chance.pid).find((x) => x.code === b.chance!.code); ok((litNow()?.step ?? 0) >= 2, `${me}: ${o?.reason ?? 'built'}`); }
+      const f = litNow(); if (f?.step === 2) { ok(!!f.mark && hintsNow().mark === f.mark, `${me}: ${f.mark!.label}`); f.mark!.run(); ok(useFactory.getState().at !== null && litNow()?.step === 2, `${me}: the factory is open`); closeFactory(); }
+      const m = litNow(); ok(m?.step === 3 && !!m.mark, `${me}: ${m?.mark?.label}`); m!.mark!.run(); const them = useUIStore.getState().thing; ok(them?.kind === 'nation', `${me}: its card is open`); openMeeting(String(them!.id)); closeMeeting();
       const c = litNow(); ok(!!c?.end && hintsNow().end === true, `${me}: then End turn`);
       useTurns.setState({ running: true }); useTurns.setState({ running: false }); ok(litNow() === null && !hintsNow().end, `${me}: and then no more`); stop();
     }
+  });
+  run('start: 2b. a finished unit and a first war are explained once, and never again', () => {
+    freshCampaign('PAK'); useFirstSteps.setState({ at: null }); useSettingsStore.getState().set({ taught: [], showTutorial: true }); const stop = watchFirstSteps(); ok(lessonNow() === null, 'nothing in peace');
+    usePlants.setState((s) => ({ made: { ...s.made, PAK: { ...(s.made.PAK ?? {}), 'AIR-02': 18 } } })); ok(lessonNow() === 'ready' && !BAD.test(html(() => Lesson({ id: 'ready' }))), 'a squadron is ready'); showLesson('ready'); ok(useFactory.getState().ready && lessonNow() === null, 'the ready row is open, and it is not said again'); openReady(false);
+    useDiplomacyStore.getState().aiAct('IND', 'PAK', 'declare_war', 'test'); ok(lessonNow() === 'war', 'war is explained'); showLesson('war'); const p = useUIStore.getState().selectedProvinceId; ok(p !== null && useWorldStore.getState().provinces.get(p)?.nationId === 'IND' && lessonNow() === null, 'an Indian province near us is open'); stop();
+    useSettingsStore.getState().set({ taught: [], showTutorial: false }); ok(lessonNow() === null, 'whoever turned the steps off is told nothing'); useSettingsStore.getState().set({ showTutorial: true });
   });
   run('start: 3. by turn 5 there is a building, a deal, a rival and a story', () => {
     for (const me of FIVE) {

@@ -150,6 +150,8 @@ export interface FinanceState {
   lastAccrual: number;
   /** Last rating shown to the player — drives upgrade/downgrade notifications. */
   lastRating?: CreditRating;
+  /** What we were last told, and the one that has stood since then. */
+  toldRating?: CreditRating; newRating?: { is: CreditRating; since: number };
   /** Repudiation stigma: rating capped at CCC until this gameHour. */
   defaultUntil?: number;
   /** One-shot flag so the reserves-burning alarm fires once per crisis. */
@@ -315,7 +317,22 @@ function tariffReceiptsFor(actor: string): number {
   return total;
 }
 
+/** Turns a new rating must stand before it is reported. */
+const RATING_HOLDS = 4;
 const ratingIdx = (r: CreditRating) => RATING_ORDER.indexOf(r);
+
+/** What weighs on the economy: its wars, the sanctions against it, the provinces in revolt, together and one by one. */
+export interface Strain { wars: number; sanctions: number; insurgencies: number; each: { says: string; weighs: Partial<Record<'wars' | 'sanctions' | 'insurgencies', number>> }[] }
+export function strainOf(nation: string): Strain {
+  const actor = nation === useSessionStore.getState().playerNation ? playerActor() ?? nation : nation, d = useDiplomacyStore.getState(), world = useWorldStore.getState(), each: Strain['each'] = [];
+  // A war the guns have stopped in (a ceasefire holds, talks are open) no longer drags the economy.
+  // A war weighs by the enemy's size against ours, a sanction by the output behind it (play test B2: a war on Cuba cost the USA what a war on China would).
+  for (const k of Object.keys(d.wars)) if (k.split('|').includes(actor) && (d.peace[k]?.stage ?? 'CONTACT') === 'CONTACT') { const [a, b] = k.split('|'), them = a === actor ? b : a; each.push({ says: `The war with ${world.nations.get(them)?.name ?? them}`, weighs: { wars: warSize(actor, them) } }); }
+  const sanctions = sanctionWeight(actor), insurgencies = Object.keys(usePoliticsStore.getState().breakaways).filter((id) => world.provinces.get(Number(id))?.nationId === nation).length;
+  if (sanctions) each.push({ says: 'Sanctions against us', weighs: { sanctions } });
+  if (insurgencies) each.push({ says: `${insurgencies} province${insurgencies > 1 ? 's' : ''} in revolt`, weighs: { insurgencies } });
+  return { wars: each.reduce((n, x) => n + (x.weighs.wars ?? 0), 0), sanctions, insurgencies, each };
+}
 
 /** How heavily the world's sanctions sit on `actor`: one unit for each GROWTH.sanctionUnit of its output behind them. */
 let worldOutput = { rev: -1, v: 1 };
@@ -558,11 +575,15 @@ export const useEconomyStore = create<EconomyState>()(
 
         // Rating-change + crisis alarms (one-shot, driven by state deltas).
         let nextFin = fin;
-        if (fin.lastRating && fin.lastRating !== ledger.creditRating) {
-          const up = ratingIdx(ledger.creditRating) < ratingIdx(fin.lastRating);
+        const told = fin.toldRating ?? fin.lastRating ?? ledger.creditRating, held = told === ledger.creditRating ? undefined : fin.newRating?.is === ledger.creditRating ? fin.newRating : { is: ledger.creditRating, since: now };
+        if (fin.toldRating !== told || fin.newRating !== held) nextFin = { ...nextFin, toldRating: told, newRating: held };
+        // only a rating that has held for some turns is news: it can swing for a week and be back
+        if (held && now - held.since >= RATING_HOLDS * 168) {
+          const up = ratingIdx(ledger.creditRating) < ratingIdx(told);
+          nextFin = { ...nextFin, toldRating: ledger.creditRating, newRating: undefined };
           notifyEcon(
             up ? 'INFO' : 'HIGH',
-            `Lenders trust us ${up ? 'more' : 'less'}: ${fin.lastRating} becomes ${ledger.creditRating}`,
+            `Lenders trust us ${up ? 'more' : 'less'}: ${told} becomes ${ledger.creditRating}`,
             up
               ? 'Our books look better. Borrowing gets cheaper.'
               : 'Our books look worse. Every new loan costs more.',
@@ -716,17 +737,8 @@ export const useEconomyStore = create<EconomyState>()(
 
         const actor = playerActor() ?? pid;
         const d = useDiplomacyStore.getState();
-        // A war the guns have stopped in (a ceasefire holds, talks are open) no longer drags the economy.
-        // A war weighs by the enemy's size against ours, a sanction by the output behind it (play test B2: a war on Cuba cost the USA what a war on China would).
-        const wars = Object.keys(d.wars).filter((k) => k.split('|').includes(actor) && (d.peace[k]?.stage ?? 'CONTACT') === 'CONTACT')
-          .reduce((n, k) => { const [a, b] = k.split('|'); return n + warSize(actor, a === actor ? b : a); }, 0);
-        const sanctions = sanctionWeight(actor);
-        const world = useWorldStore.getState();
-        const insurgencies = Object.keys(usePoliticsStore.getState().breakaways).filter(
-          (id) => world.provinces.get(Number(id))?.nationId === pid,
-        ).length;
-
-        const drag = strainDrag({ wars, sanctions, insurgencies });
+        const strain = strainOf(pid);
+        const drag = strainDrag(strain);
         const years = yearsElapsed(gameHours);
         // A war that ENDED badly leaves a mark the ongoing drag does not
         // capture — the diplomacy layer queues it, the scar is ours to apply.

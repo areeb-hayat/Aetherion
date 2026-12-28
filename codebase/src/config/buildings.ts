@@ -117,8 +117,14 @@ export const SLOT_KIND = {
   airfield: 'Airfield',
   special: 'City district',
 } as const;
+/** What the player reads for a kind: an airfield and a port earn money, an air base and a naval base carry units (docs/SPEC_CLEAR_PLAY.md 10). */
+const SHOWN: Record<string, string> = { Airfield: 'Civil airfield', Port: 'Trading port' };
+export const shownKind = (kind: string): string => SHOWN[kind] ?? kind;
 /** The kind an installation is raised as. */
 export const INSTALLATION_KIND = { ACADEMY: 'Barracks', AIR_BASE: 'Airfield', NAVAL_YARD: 'Port' } as const;
+
+/** The tab a building stands under in the build list: the fishery feeds us, so it is a resource; what makes or refines Power and fuel is Energy. */
+export const tabOf = (d: { code: string; group: BuildingGroup }): string => (d.code === 'SEA-03' ? 'Resources' : d.group);
 
 const D = (code: string, name: string, group: BuildingGroup, cost: number, days: number, upkeep: number, ban: readonly TerrainId[], eff: Effects, says: string, o: Partial<BuildingDef> = {}): BuildingDef =>
   ({ code, name, group, cost, days, upkeep, ban, eff, says, max: 1, ...o });

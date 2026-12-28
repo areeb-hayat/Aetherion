@@ -49,6 +49,8 @@ export function boostFactor(nation: string, hours: number): number {
   return Math.exp(x);
 }
 
+/** What one running boost adds right now: it eases in. */
+export const boostNow = (b: Boost, hours: number): number => b.perYear * Math.min(1, (hours - b.from) / RAMP);
 /** The growth the boosts add right now (a rate a year): what voters and the Nation drawer see of a boom or a slump. */
 export function boostRate(nation: string, hours: number): number {
   let r = 0;

@@ -13,6 +13,7 @@ interface SettingsState {
   sfxVolume: number;
   graphics: Graphics;
   showTutorial: boolean;
+  taught: string[];
   /** Paper by day or by night. */
   light: LightName;
   /** The second set of country colours, for red-green colour blindness. */

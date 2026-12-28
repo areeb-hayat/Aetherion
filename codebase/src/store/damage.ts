@@ -2,7 +2,7 @@
  * EVERYTHING OF OURS THAT IS DAMAGED (SPEC_CLEAR_PLAY 7): buildings, bases and raw ground in one list, each with the one button that puts it right. The zone's card, the province's, the
  * base's own, the map's mark and the list beside the works all read this, so that a price or a reason is the same wherever it is seen.
  */
-import { DAMAGE } from '@/config/buildings';
+import { DAMAGE, shownKind } from '@/config/buildings';
 import { INSTALLATION_LABEL, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { resourceById } from '@/config/resources';
 import type { StockId } from '@/config/stockpiles';
@@ -45,7 +45,7 @@ export function brokenIn(pid: number): Broken[] {
   for (const d of developmentsAt(pid)) {
     if (d.state !== 'pillaged' && d.state !== 'repairing') continue;
     const price = priceEach(d.repairCost ?? 0, d.repairBag ?? {}, d.repairDays ?? 7);
-    out.push({ key: d.id, pid, zone: d.zone, name: d.level ? `${d.kind}, level ${d.level}` : d.kind, place, state: stateWord(d), job: `fix:${d.id}`, price, anew: !!d.gone,
+    out.push({ key: d.id, pid, zone: d.zone, name: d.level ? `${shownKind(d.kind)}, level ${d.level}` : shownKind(d.kind), place, state: stateWord(d), job: `fix:${d.id}`, price, anew: !!d.gone,
       mending: d.state === 'repairing' ? { part: d.progress, turns: Math.max(1, Math.ceil((d.daysLeft ?? 7) / 7)) } : null, reason: d.state === 'repairing' ? null : held(pid) ?? repairWhyNot(d.id), rank: (d.gone ? 2 : d.hits ?? 1) * 1e12 + (d.repairCost ?? 0) });
   }
   const infra = useUnitStore.getState().infra, bases = useUnitStore.getState().installations.filter((i) => i.province === pid && i.nation === me && !i.lease);

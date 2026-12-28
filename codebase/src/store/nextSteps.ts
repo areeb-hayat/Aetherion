@@ -3,7 +3,7 @@
  * without the player's yes, and every yes is one of the same orders the player could have given by hand.
  */
 import { create } from 'zustand';
-import { BUILDINGS, BUILDING_BY_CODE } from '@/config/buildings';
+import { BUILDINGS, BUILDING_BY_CODE, shownKind } from '@/config/buildings';
 import { devIndex, TRADE } from '@/config/economy';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { levelOf } from '@/config/levels';
@@ -69,7 +69,7 @@ export function stepsFor(pid: number, most = 3): Step[] {
 
   // what is broken, and people about to rise, come before anything new
   for (const x of developmentsAt(pid)) if (x.state === 'pillaged' && x.repairDays !== undefined && !x.gone) {
-    out.push({ id: `fix:${x.id}`, pid, text: `Repair the ${lower(x.kind)}`, why: 'It stands broken and gives next to nothing', cost: x.repairCost ?? 0, days: x.repairDays, gain: 0, also: 'all it gave before', worth: 3, shot: x.code ?? '', go: () => order(`Repair ${lower(x.kind)} (${p.name})`, () => repair(x.id)) });
+    out.push({ id: `fix:${x.id}`, pid, text: `Repair the ${lower(shownKind(x.kind))}`, why: 'It stands broken and gives next to nothing', cost: x.repairCost ?? 0, days: x.repairDays, gain: 0, also: 'all it gave before', worth: 3, shot: x.code ?? '', go: () => order(`Repair ${lower(shownKind(x.kind))} (${p.name})`, () => repair(x.id)) });
     break;
   }
   if (land && land.by === me && land.guard < 2 && land.anger > 45) {

@@ -32,6 +32,8 @@ export const SETTINGS_DEFAULTS = {
   sfxVolume: 0.8,
   graphics: 'auto' as Graphics,
   showTutorial: true,
+  /** The later lessons that were said already (config/start LESSONS). */
+  taught: [] as string[],
   /** Paper by day or by night (config/tokens theme). */
   light: 'day' as LightName,
 };

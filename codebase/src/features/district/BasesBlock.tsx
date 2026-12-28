@@ -1,4 +1,5 @@
 /** The three military bases, first under Build > Military: an army base raises brigades, an air base squadrons, a naval base ships. */
+import { Cure } from '@/ui/Cure';
 import { useState } from 'react';
 import { Tile } from '@/ui/kit';
 import { DevGlyph } from '@/features/paper/paper';
@@ -65,7 +66,7 @@ export function BasesBlock({ pid, at }: { pid: number; at?: number }) {
           );
         })}
       </div>
-      {msg && <p role="status" className="text-th-label text-th-muted">{msg}</p>}
+      {msg && <div className="flex flex-wrap items-center gap-2"><p role="status" className="text-th-label text-th-muted">{msg}</p><Cure why={msg} at={{ pid }} onSaid={setMsg} /></div>}
     </div>
   );
 }

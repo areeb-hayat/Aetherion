@@ -1,5 +1,6 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
+import { Cure } from '@/ui/Cure';
 import { earnerOf } from '@/store/zoneHold';
 import { amountOf } from '@/lib/amount';
 import { earningsOf, type Earning } from '@/store/earnings';
@@ -63,7 +64,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
     <div>
       {<People pid={pid} />}
       {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
-      {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
+      {msg && <div className="flex flex-wrap items-center gap-2"><p role="status" className="text-th-label text-th-war">{msg}</p><Cure why={msg} at={{ pid }} onSaid={setMsg} /></div>}
       <MendHere pid={pid} />
       {standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">

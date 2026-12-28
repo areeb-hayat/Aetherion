@@ -15,7 +15,7 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { buildBlock, buildCost, buildTimeDays } from '@/sim/infrastructure';
 import { DEV_SLOTS, DEV_SLOT_ORDER } from '@/config/infrastructure';
-import { SLOT_KIND } from '@/config/buildings';
+import { SLOT_KIND, shownKind } from '@/config/buildings';
 import { money } from '@/lib/format';
 import { z } from '@/config/tokens';
 import { Button } from '@/ui/kit';
@@ -74,12 +74,12 @@ export function WorkMenu() {
         const blocked = slot ? buildBlock(p, slot, level) : null;
         return (
           <div key={d.id} className="space-y-1">
-            <p className="text-th-row font-semibold">{d.kind}{slot || d.level ? `, level ${d.level ?? level}` : ''}</p>
+            <p className="text-th-row font-semibold">{shownKind(d.kind)}{slot || d.level ? `, level ${d.level ?? level}` : ''}</p>
             <p className="text-th-label text-th-muted">{p.name}: {stateWord(d)}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
             {ours && d.state === 'building' && (
               <div className="flex gap-1">
-                <Button kind="primary" className="flex-1" onClick={() => report(order(`Speed up ${d.kind.toLowerCase()} in ${p.name}`, () => speedUp(d.id)))}>Speed up</Button>
-                <Button className="flex-1" onClick={() => { report(order(`Stop ${d.kind.toLowerCase()} in ${p.name}`, () => cancelSite(d.id))); }}>Cancel, half back</Button>
+                <Button kind="primary" className="flex-1" onClick={() => report(order(`Speed up ${shownKind(d.kind).toLowerCase()} in ${p.name}`, () => speedUp(d.id)))}>Speed up</Button>
+                <Button className="flex-1" onClick={() => { report(order(`Stop ${shownKind(d.kind).toLowerCase()} in ${p.name}`, () => cancelSite(d.id))); }}>Cancel, half back</Button>
               </div>
             )}
             {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}

@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { NOTICES, type NoticeKind } from '@/config/notices';
-import { isOurs, kindOf } from '@/store/noticeRules';
+import { isOurs, kindOf, struckLine } from '@/store/noticeRules';
 import type { GameEvent, Severity } from '@/types';
 
 interface NotificationState {
@@ -45,7 +45,7 @@ export const setPlaying = (v: boolean) => { playing = v; };
 function card(kind: NoticeKind, items: GameEvent[]): Notice {
   const front = items.reduce((a, b) => (GRAVE[b.severity] > GRAVE[a.severity] ? b : a));
   const def = NOTICES[kind];
-  return { ...front, id: def.alone ? front.id : `card:${kind}`, headline: items.length > 1 ? `${items.length} ${def.many}` : front.headline, kind, items, left: def.turns };
+  return { ...front, id: def.alone ? front.id : `card:${kind}`, headline: items.length > 1 ? (kind === 'strikes' ? struckLine(items) : `${items.length} ${def.many}`) : front.headline, kind, items, left: def.turns };
 }
 /** The card without one of its reports; nothing if that was the last. */
 const without = (t: Notice, gone: (id: string) => boolean): Notice[] => {
@@ -83,7 +83,7 @@ export const useNotificationStore = create<NotificationState>()(persist((set): N
       // the same thing at the same place again: one line that counts, on the card and in the log
       const had = e.folds ? s.log.find((x) => x.folds && x.headline === e.headline) : undefined;
       if (had) {
-        const times = (had.times ?? 1) + 1, again: GameEvent = { ...e, id: had.id, times, detail: `${(e.detail ?? '').trim()} ${times} times so far.`.trim() };
+        const times = (had.times ?? 1) + 1, here = e.struck && begun.get('strikes') === round ? s.toasts.find((t) => t.kind === 'strikes')?.items.find((x) => x.id === had.id)?.struck : undefined, again: GameEvent = { ...e, id: had.id, times, ...(e.struck && here ? { struck: { by: e.struck.by, n: (here.n ?? 1) + 1, bases: here.bases + e.struck.bases, works: here.works + e.struck.works, units: here.units + e.struck.units } } : {}), detail: `${(e.detail ?? '').trim()} ${times} times so far.`.trim() };
         return { toasts: shown(s.toasts, again), log: [again, ...s.log.filter((x) => x.id !== had.id)] };
       }
       // a question asked again when a save is opened is the same question: it keeps its line

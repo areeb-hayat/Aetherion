@@ -1,4 +1,5 @@
 /** The strikes we flew and those that hit us, kept for the report of the next turn (owner, 2026-12-27: "give me reports in the next turn about the air strikes we conducted"). Kept with the turn account. */
+import { shownKind } from '@/config/buildings';
 import { ACCOUNT_TURNS } from '@/config/notices';
 import { useAccount } from '@/store/accountState';
 import { playerActor } from '@/store/diplomacyStore';
@@ -30,7 +31,7 @@ export const strikesOf = (hours: number, ours: boolean): StrikeNote[] => { const
 export function targetNow(n: StrikeNote): string {
   const works = developmentsAt(n.pid).filter((d) => d.zone === n.zone), base = baseZones(n.pid).find((b) => b.zone === n.zone), raw = groundHurt(n.zone);
   const out = [
-    ...works.map((d) => (d.state === 'building' ? '' : `${d.kind}: ${d.state === 'intact' ? 'working' : d.state === 'repairing' ? 'under repair' : 'still out of work'}`)),
+    ...works.map((d) => (d.state === 'building' ? '' : `${shownKind(d.kind)}: ${d.state === 'intact' ? 'working' : d.state === 'repairing' ? 'under repair' : 'still out of work'}`)),
     base ? (() => { const s = baseState(n.pid, base.kind); return `the base: ${s.out ? (s.turns === null ? 'still out of work' : `under repair, about ${turnWord(s.turns * 7)} left`) : 'working'}`; })() : '',
     raw ? `the ground gives nothing for ${turnWord(groundBack(raw) * 7)} more` : '',
   ].filter(Boolean);

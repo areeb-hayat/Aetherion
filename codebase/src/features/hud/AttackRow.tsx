@@ -1,4 +1,5 @@
 /** An attack being put together (docs/SPEC_CLEAR_PLAY.md 6): who attacks, which of ours go, how it is likely to end, and the word. The odds move with every unit put in or left out. */
+import { Cure } from '@/ui/Cure';
 import { useState } from 'react';
 import { whenWord } from '@/lib/turnText';
 import { confirmNow } from '@/store/askOrder';
@@ -48,6 +49,7 @@ export function AttackRow({ f, refuse }: { f: Attack; refuse: () => void }) {
           {lines.length > 0 && <ul data-testid="attack-says" className={f.arm === 'land' ? 'one' : chance ? 'even' : ''}>{lines.map((x, i) => <li key={i} title={cap(x)}>{cap(x)}</li>)}</ul>}</div>
         <div className="order-do">
           <button data-noorder data-plain data-testid="confirm-go" className="gold" title={c.why ?? 'Enter'} disabled={!!c.why} onClick={confirmNow}>{c.why ? 'Not yet' : c.yes}</button>
+          {c.why && f.arm && <Cure plain="plain" why={c.why} at={{ pid: f.pid, unit: f.picked[0] ?? null }} />}
           {c.final && !c.why && <p data-testid="attack-final">Lands at once, cannot be undone</p>}
           {c.also && <button data-noorder data-plain data-testid="confirm-also" className="plain" onClick={c.also.go}>{c.also.label}</button>}
           <button data-noorder data-plain className="plain" title="Esc" onClick={refuse}>Cancel</button>

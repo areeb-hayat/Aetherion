@@ -31,9 +31,18 @@ export const HARDNESS = [
 /** A neighbour this many times as strong is a danger; a stock this far short of our own use is one too; calm below this is one. */
 export const START = { /** Who likes us this well is no danger. */ friendly: 25, /** From how many points a reason is named on the card; money only when it is what makes the start hard. */ weighty: 0.45, poorAt: 0.9, giant: 3, short: 0.5, rich: 1.6, restless: 40, firm: 65, top: 10, most: 3 } as const;
 
-/** The three first steps: each lights one thing on the screen, and is done by doing it. */
+/** The first steps: each lights one thing on the screen, and is done by doing it. */
 export const FIRST_STEPS = [
   { id: 'stock', says: 'Click the lit figure: the map shows where more could come from.' },
   { id: 'build', says: 'Click the lit place on the map and build there.' },
+  { id: 'factory', says: 'Click the lit factory and pick what it makes.' },
+  { id: 'meet', says: 'Click the lit neighbour, then Interact: everything between us happens there.' },
   { id: 'turn', says: 'That is all for this week. End the turn.' },
 ] as const;
+
+/** Two things nobody can learn in the first week: each is said once, the first time it matters, and never again. */
+export type LessonId = 'ready' | 'war';
+export const LESSONS: Record<LessonId, { says: string; button: string }> = {
+  ready: { says: 'Our factory finished something. Recruit it: places light up on the map, click one. Or sell it.', button: 'Show it' },
+  war: { says: 'We are at war. Click a zone the enemy holds, choose land, air or naval, read the odds, confirm.', button: 'Show the nearest' },
+};

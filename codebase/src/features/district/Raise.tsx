@@ -1,4 +1,5 @@
 /** Raising air defence or bunkers to the next level: the button, and what is under way. */
+import { Cure } from '@/ui/Cure';
 import { Button, Meter } from '@/ui/kit';
 import { raiseOf, upgrade, type DevelopmentView } from '@/store/buildings';
 import { order } from '@/store/undo';
@@ -19,7 +20,7 @@ export function Raise({ d, place, onSay }: { d: DevelopmentView; place: string; 
       <Button className="w-full" disabled={!!r.reason} title={r.reason ?? `${r.says} ${priceSays(p)} ${afterSays(p)}`} onClick={() => { const x = order(`Raise ${d.kind.toLowerCase()} in ${place}`, () => upgrade(d.id)); onSay(x.ok ? '' : x.reason ?? 'Not possible'); }}>
         Raise to {r.name.toLowerCase()}: {money(p.money)} a turn, {turnWord(r.days)}
       </Button>
-      {r.reason && <p className="text-th-label text-th-muted">{r.reason}</p>}
+      {r.reason && <div className="mt-1 flex flex-wrap items-center gap-2"><span className="text-th-label text-th-muted">{r.reason}</span><Cure why={r.reason} at={{ pid: d.pid }} /></div>}
     </div>
   );
 }

@@ -144,6 +144,8 @@
 .tile > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile-gain { color: var(--th-good); font-weight: 600; }
 .tile .tile-why, .zone .tile-why { color: var(--th-muted); }
+.felt-cure { flex: none; height: 26px; padding: 0 10px; background: var(--th-action); color: var(--th-ink); font-weight: 600; font-size: 14px; }
+.felt-cure:hover { filter: brightness(1.06); }
 .tile-off { cursor: default; background-color: var(--th-header); }
 .tile-off .shot { filter: grayscale(0.85) opacity(0.6); }
 .tile-off:hover { translate: none; box-shadow: var(--th-shadow-card); }

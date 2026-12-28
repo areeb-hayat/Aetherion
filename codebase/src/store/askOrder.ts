@@ -14,7 +14,7 @@ import { shiftHeld } from '@/store/queue';
 import { launcherById } from '@/store/silos';
 import { plotCourse } from '@/sim/naval';
 import { useBuildAsk } from '@/store/buildAsk';
-import { build, developmentsAt, freeZone, priceOfBuild, buildOptions } from '@/store/buildings';
+import { build, developmentsAt, freeZone, priceOfBuild, buildOptions, startBlock } from '@/store/buildings';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 import { lineOfKind } from '@/config/levels';
 import { onlyOf } from '@/config/ores';
@@ -177,7 +177,7 @@ export function openTrade(want: StockId, tab: 'market' | 'deals' | 'arms' | 'off
 export const openTopic = (id: TopicId): void => { if (id === 'trade' && !useTrade.getState().want) useTrade.setState({ want: 'OIL' }); useUIStore.getState().openTopic(id); };
 /** Where to put one: ask the map for a province of ours, then its own list of zones. */
 export function askWhere(code = '', name = 'a new building'): void {
-  const me = playerActor() ?? '', ours = new Set(provincesOf(me));
+  const me = playerActor() ?? '', all = provincesOf(me), fit = code ? all.filter((p) => startBlock(code, p, me) === null) : [], ours = new Set(fit.length ? fit : all); // lit: where it can stand
   useUIStore.getState().setLens('economy');
   useUIStore.getState().setPick({ label: `Pick one of our provinces for: ${name}`, valid: ours, go: (pid) => {
     if (!ours.has(pid)) return;

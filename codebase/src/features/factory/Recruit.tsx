@@ -1,4 +1,5 @@
 /** RECRUITING (docs/SPEC_CLEAR_PLAY.md 8): what our factories finished, what needs no factory, and the room in our army. Whatever is picked is then placed on the map (store/placing). */
+import { Cure } from '@/ui/Cure';
 import { useState } from 'react';
 import { INSTALLATIONS } from '@/config/installations';
 import { purposeOf } from '@/config/purpose';
@@ -75,7 +76,7 @@ export function RecruitPlain() {
   const list = recruitOptions(me).filter((o) => !unitOf(o.code)).sort((a, b) => Number(b.ok) - Number(a.ok));
   return (
     <div data-testid="recruit-plain">
-      {msg && <p role="alert" className="text-th-row text-th-war">{msg}</p>}
+      {msg && <p role="alert" className="text-th-row text-th-war">{msg} <Cure plain="fac-two" why={msg} /></p>}
       {list.map((o) => { const q = recruitPrice(me, o.type, o.code), cost = q.money || o.cost; return (
         <button key={o.code} data-noorder data-plain data-recruit={o.code} title={purposeOf(o.code)} onClick={() => { if (!o.ok) { showPath(o.code); return; } const r = askPlace(o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} className={`flex min-h-16 w-full items-center gap-3 border-b border-th-hair bg-transparent py-2 text-left last:border-b-0 hover:bg-th-header ${o.ok ? '' : 'fac-dark'}`}>
           <Shot src={pathShot(o.code)} className="h-12 w-20 shrink-0" />

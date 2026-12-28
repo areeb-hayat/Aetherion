@@ -140,6 +140,8 @@ export interface GameEvent {
   topic?: TopicId;
   /** The countries it concerns, when its words do not say. */
   about?: string[];
+  /** A strike: whose it was and what it broke. The strikes of one turn are one line (store/noticeRules `struckLine`). */
+  struck?: { by: string; /** Strikes on the same place in the same turn. */ n?: number; bases: number; works: number; units: number };
   /** A long report, in parts. */
   report?: ReportSection[];
 }

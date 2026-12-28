@@ -47,7 +47,7 @@ import { isSovereign, isDependency, autonomyTier, sovereignOf } from '@/sim/sove
 import { canCallReferendum } from '@/sim/independence';
 import { money, compact, signedMoney, pct } from '@/lib/format';
 import type { NationLedger, Loan } from '@/types';
-import { growthNow, growthWhy } from '@/store/growthWhy';
+import { growthNow, growthParts, type GrowthPart } from '@/store/growthWhy';
 import { populationNow } from '@/sim/nationLedger';
 import { treatyCountOf } from '@/store/diplomacyViews';
 import { objectives, useObjectives } from '@/store/objectives';
@@ -92,6 +92,17 @@ function Goals({ nation }: { nation: string }) {
   );
 }
 
+/** Everything that moves the growth figure, adding up to it. */
+function GrowthList({ parts, rate }: { parts: GrowthPart[]; rate: number }) {
+  const row = (says: string, by: number, sum?: boolean) => <li key={says} className={`flex justify-between gap-3 py-1 text-th-label ${sum ? 'border-t border-th-ink font-semibold' : 'border-b border-th-hair'}`}><span>{says}</span><b className={`tabular-nums ${by >= 0 ? 'text-th-good' : 'text-th-war'}`}>{by >= 0 ? '+' : '-'}{pct(Math.abs(by), 1)}</b></li>;
+  return (
+    <div data-testid="growth-why" className="mt-2">
+      <h4 className="text-th-label font-semibold text-th-muted">What moves our growth</h4>
+      <ul>{parts.map((p) => row(p.says, p.by))}{row('A year', rate, true)}</ul>
+    </div>
+  );
+}
+
 export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number }) {
   const perTurn = nextTurnMoney().total;
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -100,7 +111,7 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
   // Before the first daily advance (a fresh, still-paused campaign) the stored
   // rate is not yet meaningful — read the path directly.
   const rate = playerNation ? growthNow(playerNation, gameHours) : growth.rate;
-  const why = playerNation ? growthWhy(playerNation) : '';
+  const why = playerNation ? growthParts(playerNation, gameHours).filter((p) => Math.abs(p.by) >= 0.0005) : [];
   useBoosts((s) => s.list);
   const rev = useDiplomacyStore((s) => s.rev);
   const politicsRev = usePoliticsStore((s) => s.rev);
@@ -147,7 +158,7 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
         />
       </div>
 
-      {why && <p className="mt-1 text-th-label text-th-muted" data-testid="growth-why">{why}</p>}
+      {why.length > 0 && <GrowthList parts={why} rate={rate} />}
       {playerNation && <HoldingBack nation={playerNation} />}
 
       {playerNation && <Goals nation={playerNation} />}
