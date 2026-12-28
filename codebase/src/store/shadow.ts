@@ -15,6 +15,7 @@
  *  lost, a scandal is in the feed. The same acts are open to AI powers against
  *  each other and against the player (monthly, rare, by a hash, not a die).
  */
+import { agentNet } from '@/sim/agentChannel';
 import { work } from '@/sim/buildingChannel';
 import { SHADOW, type ShadowOp, type AssassinationType } from '@/config/shadow';
 import { ROLE_BY_SLOT } from '@/config/people';
@@ -76,8 +77,8 @@ export function shadowOptions(personId: string, actor: string | null = playerAct
   const out: ShadowOption[] = [];
   const treasury = useSimStore.getState().treasury;
   const add = (o: Omit<ShadowOption, 'ok' | 'reason'>) => {
-    const fund = actor === playerActor() && treasury < o.cost;
-    out.push({ ...o, ok: !fund, reason: fund ? `It costs ${money(o.cost)}, more than we have` : undefined });
+    const fund = actor === playerActor() && treasury < o.cost, need = o.op === 'supportCoup' ? 5 : o.op === 'bribe' || o.op === 'fundOpposition' ? 3 : 4, level = agentNet.level(actor, p.nation), shallow = level !== null && level < need;
+    out.push({ ...o, ok: !fund && !shallow, reason: shallow ? `Needs agents at level ${need}, and ours are at ${level}` : fund ? `It costs ${money(o.cost)}, more than we have` : undefined });
   };
   const exposeBase = Math.min(0.95, SHADOW.exposeBase + SHADOW.exposeCounter * ci);
   if (p.role.cls === 'opposition') {

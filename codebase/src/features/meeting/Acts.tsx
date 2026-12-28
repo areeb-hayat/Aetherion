@@ -1,5 +1,5 @@
 /** The paper of the talks: where we stand, what can be done in four groups, and the act that lies on it with its price and what it changes on both sides (docs/SPEC_CLEAR_PLAY.md 9). */
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TREATY_LABEL } from '@/config/diplomacy';
 import { money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
@@ -29,6 +29,7 @@ import { Button } from '@/ui/kit';
 import { FlagRow } from '@/ui/Country';
 import { Painted } from '@/ui/icons/Painted';
 import { DemandPaper } from './Demand';
+import { CalmPaper, EmbargoList, PathPaper, QuarrelTrack } from './Quarrel';
 import { Num } from './Num';
 
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
@@ -58,6 +59,7 @@ function Changes({ rows }: { rows: [string, number, number][] }) {
 function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; run: (says: string, go: () => Went) => void; drop: () => void }) {
   const name = nameOf(them);
   let title = t.label, body: ReactNode = null, go: ReactNode = null;
+  const box = useRef<HTMLElement>(null); useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, []);
   if (t.paper === 'act' && t.act) {
     const a = t.act, d = a.def, f = foresee(d.id, them), refuse = !!a.signs && !a.signs.yes, joins = d.effect.war ? defendersOf(them, me) : [];
     const cost = priceWords(a.influence, a.cost, a.prestige);
@@ -65,6 +67,7 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
       <p>{d.blurb}{a.note ? ` ${a.note}` : ''}</p>
       {a.signs && <p className={refuse ? 'text-th-war' : 'text-th-good'}><b>{refuse ? 'They would refuse' : 'They would sign'}:</b> {a.signs.why}.{refuse ? ' Asking all the same costs some of their regard.' : ''}</p>}
       {d.effect.war && <p className="flex flex-wrap items-center gap-2">{joins.length ? <>May join against us: <FlagRow ids={joins} most={8} /></> : 'No country is bound to help it.'} A war ends only by talks.</p>}
+      {d.id === 'embargo' && <EmbargoList them={them} />}
       <p>It costs <b>{cost}</b>{f && Math.abs(f.prestige) >= 0.5 && !d.effect.war ? <> and brings <b>{sign(f.prestige)} standing</b></> : null}{d.cooldownDays > 0 && !d.effect.war ? <>. Again in {turnWord(d.cooldownDays)}</> : null}.</p>
       {f && !refuse && <Changes rows={[[`${name} sees us`, ...f.theirs], [`We see ${name}`, ...f.ours]]} />}
     </>);
@@ -81,6 +84,8 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
     go = <Button data-do="prisoners" kind="primary" onClick={() => run('Prisoners sent home', () => releasePrisoners(them))}>Do it</Button>;
   } else if (t.paper === 'aims') {
     title = 'Sanctions'; body = <SanctionAims key={them} target={them} run={(go2) => run('Changed our sanctions', go2)} />;
+  } else if (t.paper === 'calm') { body = <CalmPaper them={them} run={run} />;
+  } else if (t.paper === 'path') { body = <PathPaper them={them} run={run} />;
   } else if (t.paper === 'demand') { title = `We demand that ${name}`; body = <DemandPaper us={me} them={them} run={run} />;
   } else if (t.paper === 'programme') {
     body = <p>They may take their weapons programme apart, freeze it, or refuse. If they refuse, we have a reason for war. It costs <b>{t.price} Influence</b>.</p>;
@@ -100,7 +105,7 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
     go = <Button data-do="host" kind="primary" onClick={() => run('Offered to host talks', () => mediateWar(t.war!))}>Invite them</Button>;
   }
   return (
-    <section data-testid="laid" data-laid={t.id} className="meet-laid">
+    <section ref={box} data-testid="laid" data-laid={t.id} className="meet-laid">
       <header className="flex items-center gap-3"><Painted name={t.icon} size={32} /><b className="flex-1 text-th-title">{title}</b><button type="button" className="meet-x" aria-label="Put it away" onClick={drop}>×</button></header>
       <div className="flex flex-col gap-2 pt-2 text-th-row">{body}</div>
       {go && <div className="flex justify-end gap-2 pt-3">{go}</div>}
@@ -146,6 +151,7 @@ export function Acts({ them, says, onSay }: { them: string; says: string; onSay:
               {shut.map((x) => <p key={x.id} data-shut={x.id} className="flex items-baseline gap-3 border-b border-th-hair py-2 text-th-row last:border-b-0"><b className="shrink-0">{x.label}</b><span className="min-w-0 flex-1 text-right text-th-muted">{x.why}</span></p>)}
             </div>
           ) : (<>
+            {group === 'war' && !war && <div className="pt-3"><QuarrelTrack them={them} always /></div>}
             {group === 'war' && !war && view && <p className="pt-3 text-th-row text-th-muted">{view.casusBelli.forUs ? <>Our reason for war: <b className="text-th-ink">{view.casusBelli.forUs}</b></> : 'We have no reason for war that the world would accept.'}</p>}
             {group === 'war' && war && <div data-testid="meet-war" className="pt-2"><ActiveWars playerNation={me} only={them} /></div>}
             {tiles.length > 0 && <div className="meet-tiles">{tiles.map((t) => <button key={t.id} type="button" data-act={t.id} aria-pressed={act === t.id} onClick={() => lay(t)} className="meet-tile"><Painted name={t.icon} size={32} /><b>{t.label}</b>{t.price ? <span className="meet-price" title={`${t.price} Influence`}><Painted name="influence" size={16} />{t.price}</span> : null}<small className={t.tone === 'good' ? 'text-th-good' : t.tone === 'war' ? 'text-th-war' : 'text-th-muted'}>{t.says}</small></button>)}</div>}

@@ -34,6 +34,10 @@ import { forcesOf } from '@/sim/military';
 import { fearOf } from '@/sim/fearChannel';
 import { unmetOf } from '@/sim/stockChannel';
 import { inDefencePact, isRival, pairKey, dirKey } from '@/sim/diplomacy';
+import { QUARREL, PATH } from '@/config/quarrel';
+import { quarrelOf, setQuarrel } from '@/store/quarrelState';
+import { deedDone, stir } from '@/store/quarrel';
+import { agree, given, pathDeed, thrownBack } from '@/store/peacePath';
 import { setStatecraft } from '@/sim/statecraftChannel';
 import type { TermItem } from '@/sim/peaceTerms';
 import { ACTING_POWERS, warOdds } from '@/sim/aiForeignPolicy';
@@ -179,6 +183,7 @@ function verbBlock(actor: string, them: string, verb: string): string | null {
   }
 }
 function verbDone(actor: string, them: string, verb: string): void {
+  deedDone(actor, them, verb); pathDeed(actor, them, verb);
   if (verb === 'show_of_force') paradeOf(actor); // whoever watches takes it for stronger than it is
   const paper = ACTION_BY_ID.get(verb)?.effect.addTreaty;
   if (paper && actor === me()) setPact(pactKey(actor, them, paper), { ...freshPact(paper, now()), ours: true });
@@ -231,6 +236,8 @@ export function giveNotice(by: string, them: string, t: TreatyType, why = ''): {
   else if (them === me()) news('HIGH', `${nm(by)} gives notice on the ${TREATY_LABEL[t].toLowerCase()}`, `${why}It ends in ${turns(PACTS[t].notice)}.`);
   return { ok: true };
 }
+/** It ends in so many turns whatever its own notice says (an embargo). */
+export function endTreatyIn(by: string, them: string, t: TreatyType, n: number): void { const k = pactKey(by, them, t), r = S().pacts[k] ?? freshPact(t, now()); setPact(k, { ...r, notice: { by, ends: Math.min(r.notice?.ends ?? Infinity, now() + n * TURN_H) } }); }
 /** Torn up at once: trust and our name pay for it for years, and they have a reason to fight. */
 export function breakPact(by: string, them: string, t: TreatyType, why = ''): { ok: boolean; reason?: string } {
   if (!(D().treaties[pairKey(by, them)] ?? []).includes(t)) return { ok: false, reason: 'No such treaty' };
@@ -240,7 +247,7 @@ export function breakPact(by: string, them: string, t: TreatyType, why = ''): { 
   adjust(by, them, -row.name, `Tore up the ${word} with ${nm(them)}`, now(), -row.trust);
   D().applyDelta(them, by, -row.regard);
   if (sworn && them !== me()) { errs({ who: them, kind: 'friend', foe: by, saw: 0, were: 0 }); for (const m of useAiPlans.getState().errors) if (m.who === them && m.kind === 'friend' && !m.told) hurts(m); }
-  if (sworn) { D().addCasusBelli(them, by, `Tearing up the ${word}`, 'brokenPact'); addInfamy(by, WORLD.infamy.brokenPact); }
+  if (sworn) { D().addCasusBelli(them, by, `Tearing up the ${word}`, 'brokenPact'); addInfamy(by, WORLD.infamy.brokenPact); thrownBack(by, them, false); stir(by, them, 1, `${by === me() ? 'we' : nm(by)} tore up the ${word}`); }
   if (by === me()) { losePrestige(row.prestige, `tore up the ${word} with ${nm(them)}`); news('HIGH', `We tear up the ${word} with ${nm(them)}`, 'It ends today. Every country has seen what our signature is worth.'); }
   else if (them === me()) news('CRITICAL', `${nm(by)} tears up the ${word}`, `${why}${sworn ? 'It ends today, and it gives us a reason to act.' : 'It ends today.'}`);
   return { ok: true };
@@ -436,7 +443,7 @@ export function sendUltimatum(them: string, demands: Demand[], deadlineTurns: nu
   const id = `U${S().seq + 1}`, toUs = them === me(), what = demands.map(toUs ? demandOfUs : demandWords).join('; ');
   useStatecraft.setState((s) => ({ seq: s.seq + 1, ultimatums: [...s.ultimatums, { id, from: us, to: them, demands, sentAt: h, answerAt: h + (toUs ? t + 1 : ULTIMATUM.answers) * TURN_H, deadline: h + t * TURN_H, state: 'sent' }] }));
   setRest(k, ULTIMATUM.rest); spend(us, 'demand', `Ultimatum to ${nm(them)}`);
-  if (toUs) useDialogueStore.getState().open(makeProposal({ kind: 'ULTIMATUM', from: us, to: them, demands, ultimatum: id, at: h, expires: h + t * TURN_H, headline: `Ultimatum from ${nm(us)}`, detail: `It demands that we ${what}.`, consequence: `Refuse and it has a good reason for war. It will have ${turns(ULTIMATUM.act)} to act or be seen to have bluffed.` }));
+  if (toUs) useDialogueStore.getState().open(makeProposal({ kind: 'ULTIMATUM', from: us, to: them, demands, ultimatum: id, at: h, expires: h + t * TURN_H, headline: `Ultimatum from ${nm(us)}`, detail: `It demands that we ${what}.`, consequence: `Refuse and a quarrel begins, which may go on to sanctions, a crisis and a war, a step every ${turns(QUARREL.up)} at the fastest. It has ${turns(ULTIMATUM.act)} to go further, or be seen to have bluffed.` }));
   else if (us !== me()) news('LOW', `${nm(us)} gives ${nm(them)} an ultimatum`, `It demands that it ${what}.`);
   if (us === me())   news('HIGH', `Ultimatum to ${nm(them)}`, `We demand that it ${demands.map(demandWords).join('; ')}. It has ${turns(t)}. If it refuses we have a good reason to fight; if we then do nothing, everyone will know we were bluffing.`);
   return { ok: true };
@@ -484,12 +491,19 @@ function gaveIn(u: Ultimatum, demands: readonly Demand[]): void {
   D().worldReaction(u.to, Y.worldOfThem);
   if (u.from === me()) { gainPrestige(Y.prestige, `${nm(u.to)} gave in to us`); news('CRITICAL', `${nm(u.to)} gives in`, `It will ${demands.map(demandWords).join('; ')}. The world saw it yield.`); }
 }
+/** What they asked of us and were refused, still open. */
+export const stillAsked = (from: string, to: string): readonly Demand[] => S().ultimatums.find((u) => u.from === from && u.to === to && u.state === 'refused')?.demands ?? [];
+/** We do it after all: the quarrel is over. */
+export function giveAfterAll(from: string): { ok: boolean; says: string } { const u = S().ultimatums.find((x) => x.from === from && x.to === me() && x.state === 'refused'); if (!u) return { ok: false, says: 'Nothing is asked of us' }; gaveIn(u, u.demands); setQuarrel(from, u.to, null); return { ok: true, says: 'Good. The matter is closed' }; }
 export function refused(u: Ultimatum): void {
   const actBy = now() + ULTIMATUM.act * TURN_H;
   useStatecraft.setState((s) => ({ ultimatums: s.ultimatums.map((x) => (x.id === u.id ? { ...x, state: 'refused', actBy } : x)) }));
+  const why = `${u.to === me() ? 'we' : nm(u.to)} refused to ${u.demands.map(u.to === me() ? demandOfUs : demandWords).join('; ')}`;
+  stir(u.from, u.to, 1, why, false, u.demands); // (first: it keeps the reason it had before this one)
   D().addCasusBelli(u.from, u.to, GROUNDS.refusedUltimatum.words, 'refusedUltimatum');
-  if (u.to === me()) news('CRITICAL', `We refuse ${nm(u.from)}`, `It has ${turns(ULTIMATUM.act)} to act. After that every country will know its threats are empty.`);
-  if (u.from === me()) news('CRITICAL', `${nm(u.to)} refuses our ultimatum`, `We may go to war for what we demanded, and no more than that; the world will find it a fair reason. We have ${turns(ULTIMATUM.act)}. After that everyone will know it was a bluff.`);
+
+  if (u.to === me()) news('CRITICAL', `We refuse ${nm(u.from)}`, `A quarrel begins. It has ${turns(ULTIMATUM.act)} to go further; after that every country will know its threats are empty.`);
+  if (u.from === me()) news('CRITICAL', `${nm(u.to)} refuses our ultimatum`, `We may go to war for what we demanded, and no more than that; the world will find it a fair reason. We have ${turns(ULTIMATUM.act)} to act, with sanctions at the least. After that everyone will know it was a bluff.`);
 }
 function bluffed(u: Ultimatum): void {
   const B = ULTIMATUM.bluff;
@@ -503,7 +517,8 @@ function bluffed(u: Ultimatum): void {
 }
 function ultimatumTurn(h: number): void {
   for (const u of S().ultimatums) {
-    if (u.state === 'refused') { if (h >= u.actBy!) bluffed(u); continue; }
+    // it went further, with sanctions or a crisis: nobody calls that a bluff
+    if (u.state === 'refused') { if (h >= u.actBy!) { const q = quarrelOf(u.from, u.to); if (q && q.step >= 2 && q.by === u.from) dropUltimatum(u.id); else bluffed(u); } continue; }
     if (u.state === 'countered') { if (h >= u.deadline) refused(u); continue; }
     if (h >= u.answerAt) theyAnswer(u, h);
   }
@@ -556,6 +571,7 @@ function liveGround(a: string, b: string): GroundId | null {
   return out.length ? out.reduce((x, y) => (GROUNDS[y].good > GROUNDS[x].good ? y : x)) : null;
 }
 function warBegan(pk: string, attacker: string, defender: string, ground: GroundId): void {
+  setQuarrel(attacker, defender, null); thrownBack(attacker, defender, true);
   const h = now(), good = GROUNDS[ground].good;
   useWarLedger.getState().open(pk, { attacker, defender, since: h }, GROUNDS[ground].words);
   addInfamy(attacker, WORLD.infamy.war * Math.min(1, warSize(attacker, defender)) + WORLD.infamy.groundless * (1 - good));
@@ -842,7 +858,11 @@ export function* statecraftSteps(h: number, tradersToo = true): Bits {
   if (Object.values(s.demil).some((r) => r.until <= h) || Object.values(s.arms).some((r) => r.until <= h)) useStatecraft.setState({ demil: Object.fromEntries(Object.entries(s.demil).filter(([, r]) => r.until > h)) as State['demil'], arms: Object.fromEntries(Object.entries(s.arms).filter(([, r]) => r.until > h)) });
 }
 
+given.land = (from, to, pids) => { transferByTreaty(from, to, pids, false); };
+given.news = (a, b, step) => { const us = me(), them = a === us ? b : b === us ? a : ''; if (them) news('HIGH', `${PATH[step - 1].label}: we and ${nm(them)} take a step`, `${PATH[step - 1].does} It takes ${PATH[step - 1].lifts} parts in 100 off the old hatred, for good.`); else if (step >= 4) news('LOW', `${nm(a)} and ${nm(b)} make their peace`, PATH[step - 1].does); };
+given.ask = (from, to, step) => useDialogueStore.getState().open(makeProposal({ kind: 'PATH', from, to, at: now(), headline: `${nm(from)} proposes: ${PATH[step - 1].label.toLowerCase()}`, detail: PATH[step - 1].does, consequence: 'Nothing is lost by waiting. They will ask again.' }));
 onProposal('TREATY', (p, yes) => { if (p.renew && yes) { renewPact(p.from, p.to, p.treaty!); news('INFO', `Our ${TREATY_LABEL[p.treaty!].toLowerCase()} with ${nm(p.from)} is renewed`, PACTS[p.treaty!].oblige); } });
+onProposal('PATH', (p, yes) => { if (yes) agree(p.from); });
 onProposal('CALL', (p, yes) => answerCall(p, yes ? 'join' : 'stay out'));
 onProposal('MEDIATION', (p, yes, h) => {
   if (!yes || !p.war || !D().agreeCeasefire(p.war, p.to, h)) return;

@@ -56,7 +56,7 @@ export function eventMessage(e: GameEvent, back?: () => void): PaperMessage {
   const clear = () => useNotificationStore.getState().dismiss(e.id);
   const them = namedNation(e), all = noticeChoices(e).filter((c) => !BY_ITSELF.has(c.id) && c.label !== 'Show on map');
   // a question keeps every answer; anything else has one thing to do at most
-  const choices: MessageAction[] = (/^(offer|act|decide|trade|worn):/.test(e.id) || all.some((c) => c.id === 'refit') ? all : [...all.filter((c) => c.id !== 'talk'), ...all.filter((c) => c.id === 'talk')].slice(0, 1)).map((c) => ({
+  const choices: MessageAction[] = (/^(offer|act|decide|trade|worn|agent):/.test(e.id) || all.some((c) => c.id === 'refit') ? all : [...all.filter((c) => c.id !== 'talk'), ...all.filter((c) => c.id === 'talk')].slice(0, 1)).map((c) => ({
     id: c.id, label: c.label, kind: c.kind, hint: c.says ?? c.hint, chips: c.chips,
     run: () => { clear(); return c.run(); }, // first off the table: an answer that leaves something over asks again under the same name
   }));
@@ -111,6 +111,7 @@ const ASK: Record<Proposal['kind'], { expression: ExpressionId; label: string }>
   DEMAND: { expression: 'worried', label: 'A quiet request' },
   LEASE: { expression: 'confident', label: 'Request for a base' },
   BASING: { expression: 'worried', label: 'Places at our bases' },
+  PATH: { expression: 'confident', label: 'A step towards peace' },
 };
 
 /** A foreign envoy puts an offer. */

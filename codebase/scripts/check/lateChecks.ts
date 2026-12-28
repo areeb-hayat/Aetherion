@@ -1,4 +1,5 @@
 /** The last requirements of the war spec (docs/trace/ALL.md): saboteurs (24.3), what a government tells its people (22.3), asylum and extradition (20.5), crimes against civilians (22.9). */
+import { setNet } from '@/store/agentState';
 import { SABOTAGE, type SabotageAim } from '@/config/covert';
 import { readdirSync, readFileSync } from 'node:fs';
 import { VERBS } from '@/config/diplomacyDictionary';
@@ -43,8 +44,9 @@ const TURN = 168;
 /** How often some services would choose sabotage over a year of asking, in peace and in war. */
 function effectOfHome(): { peace: number; war: number } {
   const D = () => useDiplomacyStore.getState(), count = () => { let n = 0; for (let day = 0; day < 360; day += 30) for (const a of ACTING_POWERS) if (chooseOperation(a, day, null)?.kind === 'SABOTAGE') n++; return n; };
+  for (const n of ACTING_POWERS) for (const m of ['RUS', 'IRN', 'PRK', 'AZE', 'ERI', 'AFG']) if (n !== m) setNet(n, m, { at: 4, pay: 4 }); // deep enough to, and in peace they still do not
   const peace = count();
-  for (const [a, b] of [['USA', 'RUS'], ['SAU', 'IRN'], ['KOR', 'PRK'], ['ARM', 'AZE'], ['ETH', 'ERI'], ['PAK', 'AFG']]) { D().aiAct(a, b, 'declare_war', 'test'); }
+  for (const [a, b] of [['USA', 'RUS'], ['SAU', 'IRN'], ['KOR', 'PRK'], ['ARM', 'AZE'], ['ETH', 'ERI'], ['PAK', 'AFG']]) { D().aiAct(a, b, 'declare_war', 'test'); setNet(a, b, { at: 4, pay: 4 }); setNet(b, a, { at: 4, pay: 4 }); }
   return { peace, war: count() };
 }
 
@@ -66,6 +68,7 @@ export function lateChecks({ run, ok, freshCampaign }: Tools) {
     freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 });
     const them = ['PAK', 'CHN', 'USA', 'RUS'].find((n) => aimsIn(n).length === 4) ?? 'CHN', all = aimsIn(them);
     ok(all.length >= 3, `${them} has ${all.map((a) => a.aim).join(', ')} to lose`); plain(all.map((a) => a.what), 'what there is to break');
+    setNet('IND', them, { at: 5, pay: 5 });
     const p = useCovertStore.getState().preview('SABOTAGE', them, 'depot'); ok(p.ok && p.cost > 0, `our service can try (${p.reason ?? 'yes'})`);
     ok(useCovertStore.getState().launch('SABOTAGE', them, 'depot').ok && useCovertStore.getState().ops[0].aim === 'depot', 'and is sent for what we chose');
     for (const a of all) {

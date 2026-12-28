@@ -51,7 +51,11 @@ for (const [bid, bloc] of Object.entries(BLOCS)) {
 const rivals = new Set(RIVALRIES.map((r) => pairKey(r.a, r.b)));
 /** Are `a` and `b` rivals on the record — India and Pakistan, Iran and Saudi
  *  Arabia? Not an opinion: a history. */
-export const isRival = (a: string, b: string) => rivals.has(pairKey(a, b));
+export const isRival = (a: string, b: string) => rivals.has(pairKey(a, b)) && !(madeUp.size > 0 && madeUp.has(pairKey(a, b)));
+/** Pairs that have put their old hatred behind them (store/quarrelState keeps it). */
+export const madeUp = new Set<string>();
+/** Every pair of rivals on the record. */
+export const rivalPairs = (): [string, string][] => [...rivals].map((k) => k.split('|') as [string, string]);
 
 /** The record's partnerships (blocs.json), undirected: the US and Japan. */
 const partners = new Set(PARTNERSHIPS.map((p) => pairKey(p.a, p.b)));
@@ -270,6 +274,12 @@ export function baselineOpinion(a: string, b: string): number {
   return clampOpinion(Math.max(-85, Math.min(85, v))); // leave headroom for actions
 }
 
+/** What history alone holds against these two, 0 or below: an old rivalry, and alliances that stand against each other. */
+export function oldHatred(a: string, b: string): number {
+  let against = 0;
+  for (const x of blocsOf.get(a) ?? []) for (const opp of BLOCS[x].opposes) if ((blocsOf.get(b) ?? []).includes(opp)) against -= 28;
+  return Math.min(0, pairSeed.get(pairKey(a, b)) ?? 0) + Math.max(-40, against);
+}
 /** The same, taken apart: what each thing gives or takes, in words. Adds up to `baselineOpinion` before its limits. */
 export function baselineParts(a: string, b: string): { says: string; v: number }[] {
   const shared = sharedBlocs(a, b), seed = pairSeed.get(pairKey(a, b)) ?? 0; let clubs = 0, against = 0;

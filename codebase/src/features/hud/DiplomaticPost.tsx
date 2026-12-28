@@ -44,6 +44,7 @@ const KIND_TINT: Record<Proposal['kind'], string> = {
   DEMAND: tc.actionText,
   LEASE: tc.actionText,
   BASING: tc.actionText,
+  PATH: tc.good,
 };
 const KIND_WORD: Record<Proposal['kind'], string> = {
   TREATY: 'Proposal',
@@ -57,6 +58,7 @@ const KIND_WORD: Record<Proposal['kind'], string> = {
   DEMAND: 'A quiet request',
   LEASE: 'Request for a base',
   BASING: 'Places at our bases',
+  PATH: 'A step towards peace',
 };
 
 export function DiplomaticPost() {

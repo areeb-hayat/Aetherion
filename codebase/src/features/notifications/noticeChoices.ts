@@ -29,6 +29,12 @@ import { ORDER_NOTICE } from '@/store/armsOrders';
 import { madeButton } from '@/store/placing';
 import { WORN_NOTICE, wornChoices } from '@/store/aging';
 import type { UnitType } from '@/config/units';
+import { QUARREL_NOTICE } from '@/store/quarrel';
+import { quarrelOf } from '@/store/quarrelState';
+import { EMBARGO_NOTICE } from '@/store/embargo';
+import { AGENT_NOTICE, sendOff } from '@/store/agents';
+import { useAgents } from '@/store/agentState';
+import { demandOfUs, giveAfterAll, stillAsked } from '@/store/statecraft';
 import { actionFor } from './alerts';
 import type { GameEvent } from '@/types';
 
@@ -114,6 +120,33 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // a lease running out, or a host that wants us gone (S7b)
   if (e.id.startsWith('lease-end:')) { const id = e.id.slice(10), r = renewal(id); if (r) out.push({ id: 'lease-renew', label: 'Renew', hint: r.ok ? `${r.turns} more turns at ${money(r.rent)} a year` : r.reason, run: () => { const x = renewLease(id); return x.ok ? `Renewed for ${x.turns} turns` : x.reason ?? 'They will not renew'; } }); }
   if (e.id.startsWith('lease-leave:')) { const id = e.id.slice(12); if (useOverseasStore.getState().bases.some((b) => b.id === id)) out.push({ id: 'lease-leave', label: 'Leave', hint: 'Close the base and bring everybody home', run: () => { const x = closeBase(id); return x.ok ? 'We are leaving' : x.reason ?? 'Not possible'; } }); }
+
+  // a quarrel has climbed a step: what would calm it (store/quarrel)
+  if (e.id.startsWith(QUARREL_NOTICE)) {
+    const them = e.id.split(':')[1], asks = stillAsked(them, playerActor() ?? '');
+    if (quarrelOf(playerActor() ?? '', them)) out.push({ id: 'calm', label: 'Calm it', hint: 'What would bring it down a step', run: () => { openMeeting(them, 'friendship', 'calm'); } });
+    if (asks.length) out.push({ id: 'give', label: 'Do what they asked', kind: 'secondary', hint: `We ${asks.map(demandOfUs).join('; ')}`, run: () => { const r = giveAfterAll(them); return r.says; } });
+    out.push({ id: 'pass', label: 'Let it stand', kind: 'secondary', hint: 'It may go further, or cool by itself', run: () => 'Noted' });
+    return out;
+  }
+  // all trade cut off: sellers for what came from them, or a word with them (store/embargo)
+  if (e.id.startsWith(EMBARGO_NOTICE) && !e.id.startsWith(`${EMBARGO_NOTICE}we:`)) {
+    const them = e.id.split(':')[1], good = STOCK_IDS.find((id) => (e.detail ?? '').includes(`of ${STOCKS[id].label.toLowerCase()} from them`));
+    out.push({ id: 'sellers', label: 'Find sellers', run: () => (good ? openGood(good, 'buy') : openTopic('trade')) });
+    out.push({ id: 'talk', label: 'Talk to them', kind: 'secondary', run: () => { openMeeting(them, 'friendship', quarrelOf(playerActor() ?? '', them) ? 'calm' : null); } });
+    return out;
+  }
+
+  // one of theirs, caught here (store/agents)
+  if (e.id.startsWith(AGENT_NOTICE)) {
+    const id = e.id.slice(AGENT_NOTICE.length), from = id.split(':')[0], here = useAgents.getState().held.some((h) => h.id === id);
+    if (!here) return [{ id: 'agent-gone', label: 'He is no longer here', kind: 'secondary', run: () => undefined }];
+    out.push({ id: 'agent-public', label: 'Make it public', hint: 'They lose standing, and like us less', run: () => sendOff(id, 'public').says });
+    out.push({ id: 'agent-hold', label: 'Hold him for a trade', kind: 'secondary', hint: 'He is something to give at the table (also if we say nothing)', run: () => 'He stays in our prison' });
+    out.push({ id: 'agent-table', label: 'Trade him now', kind: 'secondary', run: () => { openTable(from, { partner: from, turns: 1, give: [{ kind: 'agent' }], get: [] }); } });
+    out.push({ id: 'agent-expel', label: 'Expel him', kind: 'secondary', hint: 'Quietly, on the next plane', run: () => sendOff(id, 'expel').says });
+    return out;
+  }
 
   // an offer, treaty or ultimatum from a country
   const nation = namedNation(e);

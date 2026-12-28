@@ -1,3 +1,4 @@
+import { QUARREL } from '@/config/quarrel';
 /** Slice S7 (D2): relations, treaties with terms, reasons for war, ultimatums, the peace table, hosts, friends and coalitions. Registered from run.ts. */
 import { readFileSync } from 'node:fs';
 import { diplomacyDictionaryMarkdown } from './diplomacyDoc';
@@ -138,7 +139,8 @@ export function diplomacyChecks({ run, ok, freshCampaign, play }: Kit) {
     freshCampaign('USA');
     const p = (a: string, b: string, why?: GroundId) => { useDiplomacyStore.setState({ casusBelli: {}, grounds: {} }); if (why) D().addCasusBelli(a, b, 'x', why); return warPrice(a, b); };
     const cuba = p('USA', 'CUB'), china = p('USA', 'CHN');
-    ok(china.prestige > cuba.prestige * 1.4 && china.stability > cuba.stability * 3, `a war with no reason costs ${cuba.prestige} prestige and ${cuba.stability} stability against Cuba, ${china.prestige} and ${china.stability} against China`);
+    const skip = 3 * QUARREL.skip.standing; // (both out of a calm sky: three steps skipped)
+    ok(china.prestige - skip > (cuba.prestige - skip) * 1.4 && china.stability > cuba.stability * 3, `a war with no reason costs ${cuba.prestige} prestige and ${cuba.stability} stability against Cuba, ${china.prestige} and ${china.stability} against China`);
     const good = p('USA', 'CHN', 'authorised');
     ok(good.prestige <= china.prestige * C.goodReason && good.stability === 0, `with the best reason ${good.prestige} and nothing at home`);
     ok(cuba.anger < china.anger && warSize('USA', 'CUB') === WAR_COST.size[0], 'and the world is less angry over a small one');

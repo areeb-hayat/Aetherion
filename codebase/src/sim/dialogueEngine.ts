@@ -15,10 +15,8 @@ import { DIALOGUE } from '@/config/dialogue';
 import type { TreatyType } from '@/config/diplomacy';
 import {
   ceasefireAccepted,
-  compliance,
   treatyVerdict,
   DEMAND_LABEL,
-  type DemandId,
   type DiplomacyView,
 } from '@/sim/dialogue';
 import { sideOf } from '@/sim/war';
@@ -39,6 +37,7 @@ import { dependencyOn } from '@/sim/trade';
 import { fearOf } from '@/sim/fearChannel';
 import { statecraft } from '@/sim/statecraftChannel';
 import { moveDread, moveTrust } from '@/store/bonds';
+import { stir } from '@/store/quarrel';
 import { ULTIMATUM } from '@/config/diplomacyDictionary';
 
 /** A live view of the diplomatic state, for the pure scorers in `sim/dialogue`.
@@ -191,9 +190,8 @@ function defy(
 
   if (d.hasCasusBelli(p.from, p.to)) {
     d.addCasusBelli(p.from, p.to, 'refusing our ultimatum', 'refusedUltimatum');
-    useDiplomacyStore.getState().aiAct(p.from, p.to, 'declare_war', 'making good on an ultimatum it was defied over');
-    statecraft().limited(p.from, p.to, p.demand!);
-    say('CRITICAL', `${name(p.from)} declares war after being defied`, 'The demand was refused and the threat behind it was real.');
+    stir(p.from, p.to, 1, `we refused to ${DEMAND_LABEL[p.demand!].replace(/^its /, 'our ')}`, false, [{ id: p.demand! }]);
+    say('HIGH', `We refuse ${name(p.from)}`, 'It has a reason against us now, and a quarrel begins.');
     return;
   }
   // The bluff is called.
@@ -281,44 +279,9 @@ export function dialogueTick(now: number, candidates: readonly string[]): void {
     return; // one offer a day
   }
 
-  /* -- or a demand, from a power with leverage and a grievance ------------ */
-  // Rotated off the campaign date like everything else here, so a replayed
-  // campaign asks the same questions on the same days.
-  if (candidates.length > 0) {
-    const issuer = candidates[(day * 7) % candidates.length];
-    if (issuer !== player && !useDialogueStore.getState().pending.some((x) => x.kind === 'ULTIMATUM')) {
-      const demand = demandAgainst(issuer, player, d);
-      const key = `${issuer}>${player}:ULTIMATUM`;
-      if (demand && !useDialogueStore.getState().onCooldown(key, now)) {
-        // A power issues a demand when it believes it will be met. The same
-        // formula the target would use to decide (GDD 6.2) — which is what
-        // makes an ultimatum a calculation rather than a tantrum, and what
-        // makes it possible for one to be a MISTAKE.
-        const c = compliance(issuer, player, demand, diplomacyView());
-        if (c.probability > DIALOGUE.ultimatum.negotiate) {
-          const backed = d.hasCasusBelli(issuer, player);
-          useDialogueStore.getState().open(
-            makeProposal({
-              kind: 'ULTIMATUM',
-              from: issuer,
-              to: player,
-              demand,
-              at: now,
-              headline: `${nameOf(issuer)} demands we ${DEMAND_LABEL[demand]}`,
-              detail: `${nameOf(issuer)} has put a deadline on it and expects to be obeyed.`,
-              consequence: backed
-                ? 'Defy them and they have the standing grievance to go to war over it.'
-                : 'Defy them and they must act or be seen not to. They may have nothing to act with.',
-            }),
-          );
-          useDialogueStore.getState().setCooldown(key, now + DIALOGUE.expiryDays.ULTIMATUM * 24 * 4);
-          return;
-        }
-      }
-    }
-  }
+  // (Demands are made by store/aiStatecraft, to us and to others by one set of rules.)
 
-  /* -- or a treaty, from a power that would sign one ---------------------- */
+  /* -- or a treaty, from a power that would sign one ---------------------- */  /* -- or a treaty, from a power that would sign one ---------------------- */
   // Rotated off the CAMPAIGN DATE, like every other window in this simulation:
   // a reloaded save resumes the rotation it was on, and a replayed campaign
   // asks the same questions on the same days.
@@ -360,24 +323,6 @@ export function dialogueTick(now: number, candidates: readonly string[]): void {
     useDialogueStore.getState().setCooldown(WORLD, now + DIALOGUE.offerCooldownDays * 24);
     return;
   }
-}
-
-/** What `issuer` would actually demand of `target`, or null if it has no
- *  grievance worth a deadline. Ordered by what a state cares about most: land
- *  it has lost, then economic punishment, then money. */
-function demandAgainst(
-  issuer: string,
-  target: string,
-  d: ReturnType<typeof useDiplomacyStore.getState>,
-): DemandId | null {
-  if (Object.values(d.annexations).some((a) => a.from === issuer && a.to === target)) {
-    return 'RETURN_LAND';
-  }
-  if ((d.sanctions[`${target}>${issuer}`] ?? []).length > 0) return 'LIFT_SANCTIONS';
-  // Money is only demanded where there is already a quarrel. Otherwise every
-  // great power would be shaking down every small one every month.
-  if (d.hasCasusBelli(issuer, target)) return 'TRIBUTE';
-  return null;
 }
 
 const TREATY_ARTICLE: Record<TreatyType, string> = {

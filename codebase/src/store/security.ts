@@ -37,11 +37,11 @@ export type Law = keyof typeof S.laws;
 export interface Posture { police: number; intel: number; counterTerror: number; surveillance: number; detention: number; emergency: number }
 export interface Group { id: string; nation: string; name: string; cause: Cause; strength: number; foreign: Record<string, number>; cells: Record<number, number>; formed: number; lastAttack: number; crushed?: number }
 export interface Incident { id: string; at: number; nation: string; group: string; pid: number; kind: string; dead: number; foiled: boolean; text: string; effects: string[] }
-export interface Agent { id: string; actor: string; target: string; kind: (typeof S.kinds)[number]; since: number; caught: boolean; text: string }
+
 
 interface State {
   posture: Record<string, Partial<Posture>>;
-  groups: Group[]; incidents: Incident[]; agents: Agent[];
+  groups: Group[]; incidents: Incident[];
   seq: number; lastMonth: number;
   tick: (h: number) => void; reset: () => void;
 }
@@ -56,6 +56,8 @@ const effectiveness = (n: string) => { const p = postureOf(n); return Math.min(0
 const freedomLost = (n: string) => { const p = postureOf(n); return S.laws.surveillance.freedom[p.surveillance] + S.laws.detention.freedom[p.detention] + S.laws.emergency.freedom[p.emergency]; };
 const lawUnrest = (n: string) => { const p = postureOf(n); return familyOf(governmentFor(n)) === 'ELECTORAL' ? S.laws.surveillance.unrest[p.surveillance] + S.laws.detention.unrest[p.detention] + S.laws.emergency.unrest[p.emergency] : 0; };
 const gdpOf = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
+/** Dollars a turn for our Guard, the service that catches foreign agents. */
+export const guardMoney = (n: string): number => (gdpOf(n) * S.cost.intel[postureOf(n).intel]) / 52;
 export const securityCostPerYear = (n: string): number => annualCost(n);
 const annualCost = (n: string) => { const p = postureOf(n); return gdpOf(n) * (S.cost.police[p.police] + S.cost.intel[p.intel] + S.cost.counterTerror[p.counterTerror]); };
 
@@ -72,8 +74,8 @@ const note = (sev: 'INFO' | 'MEDIUM' | 'HIGH', headline: string, detail: string,
 export const useSecurity = create<State>()(
   persist(
     (set, get) => ({
-      posture: {}, groups: [], incidents: [], agents: [], seq: 0, lastMonth: 0,
-      reset: () => set({ posture: {}, groups: [], incidents: [], agents: [], seq: 0, lastMonth: 0 }),
+      posture: {}, groups: [], incidents: [], seq: 0, lastMonth: 0,
+      reset: () => set({ posture: {}, groups: [], incidents: [], seq: 0, lastMonth: 0 }),
       tick: (h) => {
         const now = Math.floor(h / MONTH_H);
         if (now <= get().lastMonth) return;
@@ -139,29 +141,10 @@ export const useSecurity = create<State>()(
             else if (threat < 5 && cur.counterTerror > 1 && unit(n, now, 'ease') < 0.2) posture[n] = { ...posture[n], counterTerror: cur.counterTerror - 1 };
           }
         }
-        // foreign agents
-        const agents = [...get().agents];
-        for (let i = 0; i < S.agentTries; i++) {
-          const a = nations[Math.floor(unit('ag', now, i, 'a') * nations.length)], t = nations[Math.floor(unit('ag', now, i, 't') * nations.length)];
-          if (a === t) continue;
-          const hostility = Math.max(0, -d.opinionOf(a, t)) / 100;
-          if (unit('ag', now, i, 'go') > S.agentBase * (0.2 + hostility)) continue;
-          const kind = S.kinds[Math.floor(unit('ag', now, i, 'k') * S.kinds.length)];
-          const caught = unit('ag', now, i, 'c') < counterIntel(t) * 0.8 + effectiveness(t) * 0.3;
-          seq++;
-          const verb = { theft: 'steal technology and plans', bribery: 'bribe officials', sabotage: 'sabotage facilities', influence: 'sway opinion' }[kind];
-          const text = caught ? `${nm(t)}'s counter-intelligence arrests ${nm(a)} agents trying to ${verb}.` : `Agents of ${nm(a)} ${verb} in ${nm(t)} unseen.`;
-          if (caught) d.applyDelta(t, a, -8);
-          else if (kind === 'sabotage' && t === me) spendTreasury(gdpOf(t) * 0.00005, 'attacks');
-          else if (kind === 'influence') d.applyDelta(t, a, 2);
-          else if (kind === 'bribery') pushUnrest(t, 0.4);
-          agents.push({ id: `A${seq}`, actor: a, target: t, kind, since: h, caught, text });
-          if (t === me && (caught || kind !== 'theft')) note(caught ? 'MEDIUM' : 'INFO', caught ? `Foreign agents caught: ${nm(a)}` : `Something is wrong: ${kind}`, caught ? text : 'We did not see who.', h);
-        }
-        set({ groups, incidents: [...get().incidents, ...incidents].slice(-S.keep), agents: agents.slice(-S.keep), seq, posture });
+        set({ groups, incidents: [...get().incidents, ...incidents].slice(-S.keep), seq, posture });
       },
     }),
-    { name: 'aetherion-security', version: 1, storage: deferredStorage(), partialize: (s) => ({ posture: s.posture, groups: s.groups, incidents: s.incidents, agents: s.agents, seq: s.seq, lastMonth: s.lastMonth }) as never },
+    { name: 'aetherion-security', version: 1, storage: deferredStorage(), partialize: (s) => ({ posture: s.posture, groups: s.groups, incidents: s.incidents, seq: s.seq, lastMonth: s.lastMonth }) as never },
   ),
 );
 
@@ -214,4 +197,3 @@ export const terrorView = (nation: string) => {
   return { groups: s.groups.filter((g) => g.nation === nation).map((g) => ({ ...g, nationName: nm(g.nation), backers: Object.keys(g.foreign).map(nm), cellProvinces: Object.keys(g.cells).map(Number) })), incidents: s.incidents.filter((i) => i.nation === nation).reverse(),
     threat: securityView(nation).threat };
 };
-export const espionageView = (nation: string) => { const s = useSecurity.getState(); return { against: s.agents.filter((a) => a.target === nation && (a.caught || nation !== playerActor())).reverse(), by: s.agents.filter((a) => a.actor === nation && a.caught).reverse() }; };

@@ -45,6 +45,7 @@ Sharing a bloc counts as 8 regard, a pact to fight for each other 12; their fear
 | A debt forgiven | Friendly |
 | A duty dropped (S8) | Neutral |
 | Sanctions, a sales ban or a closed border lifted (S8) | Neutral |
+|  | Neutral |
 | A technology | Close |
 | The right to build a design | Close |
 | Working on a technology together | Ally |

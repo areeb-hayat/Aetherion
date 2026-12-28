@@ -51,11 +51,12 @@ import { useWwpiStore } from '@/store/wwpiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { usePoliticsStore } from '@/store/politicsStore';
-import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { groundOf, useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWarLedger } from '@/store/warLedger';
 import { tickPrestige } from '@/store/prestige';
 import { influenceDue, influenceSteps } from '@/store/influenceIncome';
 import { courtingSteps } from '@/store/courting';
+import { pressOn, warOpen } from '@/store/quarrel';
 import { useSimStore } from '@/store/simStore';
 import { gameDate } from '@/lib/format';
 
@@ -254,6 +255,7 @@ function* dailyPass(day: number): Bits {
     if (op) useCovertStore.getState().launchFor(op.actor, op.kind, op.target, op.reach);
     const move = chooseMove(actor, day, player);
     if (!move) continue;
+    if (move.action.effect.war && !warOpen(move.actor, move.target)) { pressOn(move.actor, move.target, groundOf(move.actor, move.target).words, true); continue; } // not yet: the quarrel goes a step further
     // goodwill toward us is put to us, not done to us (S11)
     if (move.target === player && move.action.id === 'improve') offerUs(move.actor, 'improve', move.motive);
     else useDiplomacyStore.getState().aiAct(move.actor, move.target, move.action.id, move.motive);

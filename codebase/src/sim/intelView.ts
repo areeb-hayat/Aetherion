@@ -8,6 +8,7 @@
  */
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
+import { agentNet } from '@/sim/agentChannel';
 import { yearsElapsed } from '@/sim/growth';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import {
@@ -48,8 +49,8 @@ export function intelReport(nationId: string): IntelReport | null {
     key = k;
     cache.clear();
   }
-  if (cache.has(nationId)) return cache.get(nationId)!;
-  const them = effectiveForeignPolicyNation(nationId);
+  const them = effectiveForeignPolicyNation(nationId), at = `${nationId}:${me ? agentNet.level(me, them) : ''}:${me ? agentNet.level(them, me) : ''}`;
+  if (cache.has(at)) return cache.get(at)!;
   let r: IntelReport | null = null;
   if (me && them && them !== me) {
     const y = Math.floor(years());
@@ -63,6 +64,6 @@ export function intelReport(nationId: string): IntelReport | null {
       backchannel: depth > INTEL.backchannelDepth,
     };
   }
-  cache.set(nationId, r);
+  cache.set(at, r);
   return r;
 }

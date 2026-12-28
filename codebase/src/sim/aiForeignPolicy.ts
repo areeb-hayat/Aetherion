@@ -29,6 +29,9 @@
  */
 import { priceOf } from '@/config/influence';
 import { canPay } from '@/store/influence';
+import { QUARREL } from '@/config/quarrel';
+import { resting, tradeAtStake, turnsToNext } from '@/store/quarrel';
+import { quarrelOf } from '@/store/quarrelState';
 import { seenNuclear } from '@/sim/nuclearChannel';
 import { fearOf } from '@/sim/fearChannel';
 import { FEAR } from '@/config/fear';
@@ -232,6 +235,7 @@ export function warOdds(actor: string, them: string): number {
   return coalitionStrength(prospect, 'attacker', 0) / coalitionStrength(prospect, 'defender', 0);
 }
 told.odds = warOdds;
+told.reach = (a, b) => reachBetween(a, b) <= WAR_RULES.ai.reachLimit;
 /** The odds as it sees them itself: its leader's pride or fear, what its spies missed, and how much it wants this war (store/aiPlans). */
 export const seenOdds = (actor: string, them: string): number => warOdds(actor, them) * judges(actor, them).by;
 /** Could it act on a threat to `them`: allowed, in no world crisis, and not hopeless? (store/aiStatecraft) */
@@ -239,6 +243,21 @@ export function wouldFight(actor: string, them: string, least: number): boolean 
   const band = wwpiNow().band;
   return band !== 'CRISIS' && band !== 'EMERGENCY' && !safeFrom(actor, them) && warPermitted(actor, them, useDiplomacyStore.getState()) && seenOdds(actor, them) >= least && !declareBlock(actor, them, false);
 }
+
+/** How much it wants a war, over what holds it back: at 0 or below it does not. Appetite is the margin over the reluctance threshold, measured on the strength that will ACTUALLY BE AT THE FRONT:
+ *  after the defender's edge, the ground to cross, and everyone treaty-bound to turn up on the other side. That last clause is what makes an alliance a deterrent. */
+function warMargin(actor: string, them: string): number {
+  // GDD 4.2: in a crisis every AI freezes non-critical escalation.
+  if (wwpiNow().band === 'CRISIS' || wwpiNow().band === 'EMERGENCY') return -1;
+  // the trade it would lose is weighed against what it would win
+  const odds = seenOdds(actor, them) - QUARREL.tradeInWar * tradeAtStake(actor, them);
+  if (!Number.isFinite(odds)) return -1;
+  // A terrified power near parity may strike first (pre-emption).
+  const margin = odds + planWar(actor, them) - busy(actor) - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
+  // GDD 4.1: the same four locks the player faces. Tested last: it is the dear check.
+  return margin > 0 && declareBlock(actor, them, false) ? -1 : margin;
+}
+told.wantsWar = (a, b) => !safeFrom(a, b) && warPermitted(a, b, useDiplomacyStore.getState()) && warMargin(a, b) > 0;
 
 /** One war at a time, unless the leader is sure of himself and has not learnt better: how much a war it is already in weighs against another. */
 const busy = (actor: string): number => (Object.values(useDiplomacyStore.getState().wars).some((w) => sideOf(w, actor)) ? 0.9 - 0.7 * Math.max(0, judges(actor, actor).by - 1) * prone(actor, 'second') : 0);
@@ -301,26 +320,12 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
       };
     }
     case 'declare_war': {
-      // GDD 4.2: in a crisis every AI freezes non-critical escalation.
-      if (wwpiNow().band === 'CRISIS' || wwpiNow().band === 'EMERGENCY') return { score: -1, motive: '' };
-      // Appetite is the margin over the reluctance threshold, measured on the
-      // strength that will ACTUALLY BE AT THE FRONT — after the defender's
-      // edge, the ground the attacker has to cross, and, since GDD Ch.05,
-      // everyone treaty-bound to turn up on the defender's side.
-      //
-      // That last clause is what makes an alliance a deterrent rather than a
-      // consolation. Without it the AI weighed Estonia and invaded Estonia;
-      // with it, it weighs NATO and stays home — which is the entire point of
-      // the institution being in the game.
-      const odds = seenOdds(actor, them);
-      if (!Number.isFinite(odds)) return { score: -1, motive: '' };
-      // A terrified power near parity may strike first (pre-emption).
-      const margin = odds + planWar(actor, them) - busy(actor) - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
+      // a quarrel goes one step at a time, and once begun for a war it goes on by itself (store/quarrel)
+      const q = quarrelOf(actor, them);
+      if (q && ((q.aim && q.by === actor) || turnsToNext(actor, them) > 0)) return { score: -1, motive: '' };
+      if (resting(actor, them)) return { score: -1, motive: '' };
+      const margin = warMargin(actor, them);
       if (margin <= 0) return { score: -1, motive: '' };
-      // GDD 4.1: the same four locks the player faces (backing, odds, runway,
-      // nuclear shadow). Tested last — it is the dear check and most states
-      // have already ruled themselves out above.
-      if (declareBlock(actor, them, false)) return { score: -1, motive: '' };
       return {
         score: margin * WAR_RULES.ai.appetiteScale,
         motive: 'pressing a claim it believes it can win by force',

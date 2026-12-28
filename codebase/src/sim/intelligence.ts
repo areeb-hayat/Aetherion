@@ -15,6 +15,8 @@
  *  is declared, and importing it back would be a cycle. `sim/intelView` builds
  *  the live one for everyone else.
  */
+import { AGENTS } from '@/config/agents';
+import { agentNet } from '@/sim/agentChannel';
 import { work } from '@/sim/buildingChannel';
 import { bindsToFight, type TreatyType } from '@/config/diplomacy';
 import { INTEL, RECON_SATELLITES, DISCIPLINES, type Discipline } from '@/config/intelligence';
@@ -108,8 +110,10 @@ function ownCoverage(a: string, b: string, d: Discipline, years: number, ties: T
     }
     case 'HUMINT': {
       const station = ties.closed(a, b) ? INTEL.noEmbassy : 1;
-      const access = station / (1 + INTEL.humintReachSlope * reachBetween(a, b));
-      return contest(intelBudget(a, years), intelBudget(b, years)) * permeabilityOf(b) * access;
+      const access = station / (1 + INTEL.humintReachSlope * reachBetween(a, b)), level = agentNet.level(a, b);
+      // ours is what our agents there have come to (store/agents); a country that keeps some hears at least as much as its service would without
+      if (level !== null && agentNet.isPlayer(a)) return AGENTS.hears[level];
+      return Math.max(level === null ? 0 : AGENTS.hears[level], contest(intelBudget(a, years), intelBudget(b, years)) * permeabilityOf(b) * access);
     }
   }
 }

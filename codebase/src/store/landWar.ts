@@ -81,6 +81,7 @@ import { portCell } from '@/sim/naval';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { WAR_RULES } from '@/config/war';
 import { seenSet } from '@/sim/detection';
+import { agentsSee } from '@/store/agentState';
 import { tiesFrom, coverage } from '@/sim/intelligence';
 import { yearsElapsed } from '@/sim/growth';
 import { supplyField, supplyLevel, supplyFactor, reachFrom, type SupplyLines } from '@/sim/supply';
@@ -231,7 +232,7 @@ function lookAround(units: readonly Unit[], wars: ReturnType<typeof mapWars>, ga
       const foes = theirs.flatMap((f) => landOf.get(f) ?? []);
       for (const obs of mine) {
         if (only && obs !== only) continue;
-        const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)), radarsOf.get(obs) ?? [], geoint(obs, principal, 'HUMINT') * DETECTION.spyShare);
+        const set = seenSet(foes, landOf.get(obs) ?? [], (pid) => controllerOf(pid) === obs, orbitsOf.get(obs) ?? [], Math.min(SPACE.seenCap, geoint(obs, principal) + satelliteSeen(units, obs)), radarsOf.get(obs) ?? [], agentsSee(obs, principal) ?? geoint(obs, principal, 'HUMINT') * DETECTION.spyShare);
         const prev = out.get(obs);
         out.set(obs, prev ? new Set([...prev, ...set]) : set);
       }

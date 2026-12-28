@@ -14,6 +14,7 @@ import { isMade, MADE_DEPOT } from '@/config/armsDictionary';
 import { MARKET_RULES as R, type Markup } from '@/config/stockMarket';
 import { REAL } from '@/config/realGoods';
 import { standardPrice, wantedOf, spareOf, aiCeiling, aiMarkup, burn, match, deliveredPrice, type Link, type Fill, type Seller, type Buyer } from '@/sim/stockMarket';
+import { noteTrade } from '@/store/tradeBond';
 import { addOpinionTerm } from '@/sim/fearChannel';
 import { oreOf } from '@/sim/oreChannel';
 import { keeps, worldMaking, capOf, openingOf, type Flow } from '@/sim/stockpiles';
@@ -538,6 +539,7 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
         out.get(from.id)![k] += sent * l.arrives;
         to.imp[k] += sent * l.arrives;
         came0.get(to.id)![k] += sent * l.arrives;
+        noteTrade(from.id, to.id, sent * l.arrives * p0[k], id, to.use[k] > to.made[k]);
         if (from === them) arrivedShare = (sent / amount) * l.arrives;
       }
     });
@@ -580,7 +582,7 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
     }
     const way = links(id), fills: Fill[] = match(buyers, sellers, price, (a, b) => (b !== ELSEWHERE ? way(a, b) : { blocked: a === me ? 'Ours' : null, distance: 1, bloc: false, sanctioned: false, arrives: 1 }));
     for (const f of fills) {
-      if (f.seller !== ELSEWHERE) out.get(f.seller)![k] += f.units;
+      if (f.seller !== ELSEWHERE) { out.get(f.seller)![k] += f.units; noteTrade(f.seller, f.buyer, f.units * price, id, true); }
       world.get(f.buyer)!.imp[k] += f.units;
       came0.get(f.buyer)![k] += f.units;
       if (f.seller !== ELSEWHERE) tally(earned, f.seller, f.units * price * (1 + aiStep[k]) * R.stateShare);

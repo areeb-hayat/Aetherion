@@ -113,6 +113,8 @@ import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 import { GAME } from '@/config/victories';
 import { turnsText } from '@/lib/turnText';
 import { priceOf } from '@/config/influence';
+import { QUARREL } from '@/config/quarrel';
+import { embargoHook, quarrelOf } from '@/store/quarrelState';
 import { lacksInfluence, payInfluence } from '@/store/influence';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
 import { peaceFelt } from '@/store/warMood';
@@ -141,7 +143,7 @@ export interface Availability {
 /** Why we would fight, how good the world finds it (0 to 1), in words. */
 export interface Ground { id: GroundId; good: number; words: string }
 /** What starting this war costs before the first shot (D2 WAR_COST). */
-export interface WarPrice { ground: Ground; size: number; prestige: number; stability: number; turns: number; anger: number; says: string }
+export interface WarPrice { ground: Ground; size: number; prestige: number; stability: number; turns: number; anger: number; /** Steps of the quarrel skipped. */ skip: number; says: string }
 
 interface DiplomacyState {
   /** Directed opinion deviations from baseline: "A>B" → −200..200. */
@@ -419,13 +421,16 @@ export function warSize(actor: string, them: string): number {
   const ours = getNationStat(actor)?.gdp ?? 0, theirs = getNationStat(them)?.gdp ?? 0, [lo, hi] = WAR_COST.size;
   return ours > 0 ? Math.max(lo, Math.min(hi, Math.sqrt(theirs / ours))) : hi;
 }
+/** To answer an attack or a friend's call skips nothing. */
+export const QUARREL_ANSWERS: ReadonlySet<GroundId> = new Set<GroundId>(['attacked', 'defendAlly', 'coalition', 'authorised', 'theirTroops', 'struckBase', 'shipSunk', 'blockade']);
 export function warPrice(actor: string, them: string, undeclared = false): WarPrice {
   const ground = groundOf(actor, them), size = warSize(actor, them), bad = undeclared ? Math.max(0.5, 1 - ground.good) : 1 - ground.good;
   const resuming = statecraft().resuming(actor, them);
-  const prestige = Math.round((WAR_COST.prestige + WAR_COST.noReason * bad) * Math.max(WAR_COST.prestigeFloor, Math.min(1, size))) + (resuming ? WAR_COST.resume.prestige : 0);
+  const skip = QUARREL_ANSWERS.has(ground.id) ? 0 : 3 - (quarrelOf(actor, them)?.step ?? 0);
+  const prestige = Math.round((WAR_COST.prestige + WAR_COST.noReason * bad) * Math.max(WAR_COST.prestigeFloor, Math.min(1, size))) + (resuming ? WAR_COST.resume.prestige : 0) + skip * QUARREL.skip.standing;
   const stability = Math.round(WAR_COST.stability * bad * size);
-  const says = `Our reason: ${ground.words}. It costs ${prestige} standing${stability > 0 ? ` and ${stability} stability at home for ${WAR_COST.stabilityTurns} turns` : ''}.${ground.id === 'none' ? ' Every country thinks less of us, and the war counts as unprovoked: build a reason first (a border dispute, a claim, an ultimatum) to avoid it.' : ''}${resuming ? ' It also tears up the settlement we signed with them.' : ''}`;
-  return { ground, size, prestige, stability, turns: WAR_COST.stabilityTurns, anger: Math.min(1, size + WAR_COST.angerNoReason * bad), says };
+  const says = `Our reason: ${ground.words}. It costs ${prestige} standing${stability > 0 ? ` and ${stability} stability at home for ${WAR_COST.stabilityTurns} turns` : ''}.${skip > 0 ? ` We skip ${skip === 1 ? 'one step' : `${skip} steps`} of a quarrel, and the world sees it: ${skip * QUARREL.skip.standing} of that.` : ''}${ground.id === 'none' ? ' Every country thinks less of us, and the war counts as unprovoked: build a reason first (a border dispute, a claim, an ultimatum) to avoid it.' : ''}${resuming ? ' It also tears up the settlement we signed with them.' : ''}`;
+  return { ground, size, prestige, stability, skip, turns: WAR_COST.stabilityTurns, anger: Math.min(1, size + WAR_COST.angerNoReason * bad), says };
 }
 let restsOwn: unknown = null, restsRun = 0;
 /** What countries think of each other, to be added to: one copy for each run of the world's work (sim/bits). */
@@ -511,7 +516,7 @@ function applyEffects(
     }
     // GDD 19's Strategic Warning Index, read off the world as it stood the
     // moment BEFORE the declaration — embassies still open, treaties intact.
-    const warning = warningOf(them, actor, yearsElapsed(now), tiesFrom(s));
+    const warning = quarrelOf(actor, them)?.step === 3 ? 1 : warningOf(them, actor, yearsElapsed(now), tiesFrom(s)); // (in a Crisis both have called up their reserves)
     const cause = groundOf(actor, them);
     wars[pk] = { ...newWar(actor, them, now, warning), cause: cause.good };
     // GDD Ch.27: an attack with no declaration AND no grounds is unprovoked,
@@ -1302,8 +1307,10 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (worth > 0) gainPrestige(worth, def.label.toLowerCase()); else if (worth < 0) losePrestige(-worth, def.label.toLowerCase());
         if (def.effect.addTreaty) gainPrestige(def.effect.addTreaty === 'ALLIANCE' ? PRESTIGE.gain.alliance : PRESTIGE.gain.treaty, def.effect.addTreaty === 'ALLIANCE' ? 'sealed an alliance' : 'signed a treaty');
 
-        const bend = feelIt(def, actor, them, share);
+        const bend = feelIt(def, actor, them, share), ends = def.id === 'embargo' ? embargoHook.before(actor, them) : null;
         set((s) => applyEffects(s, def, actor, them, now, bend));
+        if (ends) embargoHook.falls(actor, them, ends);
+        if (price && price.skip > 0) get().worldReaction(actor, price.skip * QUARREL.skip.world);
         if (price) {
           // the country asks why: a bad reason is felt at home for a while, in proportion to the war
           if (price.stability > 0) set((s) => ({ regimeEffects: { ...s.regimeEffects, [actor]: { amount: price.stability, until: now + price.turns * 7 * 24, span: price.turns * 7 * 24, war: true } } }));
@@ -1336,8 +1343,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const ground = def.effect.war ? groundOf(a, b).id : 'none';
         // whoever acts of its own accord has made sure it can pay; an answer to what somebody did takes what there is. (What we agree to at the table is paid there.)
         if (!def.effect.war && a !== playerActor()) payInfluence(a, priceOf(actionId));
-        const bend = feelIt(def, a, b);
+        const bend = feelIt(def, a, b), ends = def.id === 'embargo' ? embargoHook.before(a, b) : null;
         set((s) => applyEffects(s, def, a, b, now, bend));
+        if (ends) embargoHook.falls(a, b, ends);
         if (def.effect.war) statecraft().warBegan(pairKey(a, b), a, b, ground); else statecraft().verbDone(a, b, def.id);
 
         // The world is busy everywhere. What is aimed AT the player is news;

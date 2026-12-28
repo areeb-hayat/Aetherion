@@ -32,6 +32,7 @@ import { afterWarPerYear } from '@/store/manpower';
 import { guardBill } from '@/store/occupation';
 import { settlingBill } from '@/store/assimilation';
 import { securityCostPerYear } from '@/store/security';
+import { agentBill } from '@/store/agentCost';
 import { turnWord } from '@/lib/turnText';
 import { PRESTIGE, losePrestige, gainPrestige } from '@/store/prestige';
 import { isKnockedOut, anyKnockedOut, blockadeCut, anyBlockade } from '@/sim/damageChannel';
@@ -413,7 +414,7 @@ export const useEconomyStore = create<EconomyState>()(
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
           // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
-          militarySpend: (forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid)) * (1 - UNPAID.pay.saves * unpaid('pay')) + securityCostPerYear(pid) + guardBill(pid) + settlingBill(pid) + afterWarPerYear(pid),
+          militarySpend: (forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid)) * (1 - UNPAID.pay.saves * unpaid('pay')) + securityCostPerYear(pid) + agentBill(pid) * 52 + guardBill(pid) + settlingBill(pid) + afterWarPerYear(pid),
           debt: fin.debt ?? undefined,
           // ...and a treasury below zero costs interest at today's rate
           extraInterest: fin.loans.length || hole ? loanInterestPerYear(fin.loans) + hole * RATING_INTEREST[fin.lastRating ?? 'B'] : undefined,

@@ -25,10 +25,10 @@ import type { TermItem } from '@/sim/peaceTerms';
 export const ANSWERS: Record<ProposalKind, readonly [yes: string, no: string]> = {
   TREATY: ['Sign', 'Decline'], CEASEFIRE: ['Agree', 'Fight on'], ULTIMATUM: ['Comply', 'Defy'],
   GESTURE: ['Accept', 'Turn it down'], DEMAND: ['Agree', 'Refuse'], LEASE: ['Lease it to them', 'Refuse'], BASING: ['Let them in', 'Refuse'],
-  MEDIATION: ['Go to the talks', 'Fight on'], CALL: ['Join the war', 'Stay out'], PEACE: ['Sign', 'Fight on'], COUNTER: ['Accept their offer', 'Refuse it'],
+  MEDIATION: ['Go to the talks', 'Fight on'], CALL: ['Join the war', 'Stay out'], PEACE: ['Sign', 'Fight on'], COUNTER: ['Accept their offer', 'Refuse it'], PATH: ['Take the step', 'Not now'],
 };
 
-export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER' | 'GESTURE' | 'DEMAND' | 'LEASE' | 'BASING';
+export type ProposalKind = 'TREATY' | 'ULTIMATUM' | 'CEASEFIRE' | 'MEDIATION' | 'CALL' | 'PEACE' | 'COUNTER' | 'GESTURE' | 'DEMAND' | 'LEASE' | 'BASING' | 'PATH';
 
 export interface Proposal {
   id: string;

@@ -44,6 +44,8 @@ export const DIALOGUE = {
     CEASEFIRE: 14,
     /** Two turns to say whether a third country may host; three to answer a friend's call or terms of peace (S7). */
     MEDIATION: 14,
+    /** The next step out of an old hatred (store/peacePath). */
+    PATH: 28,
     CALL: 14,
     PEACE: 21,
     COUNTER: 21,

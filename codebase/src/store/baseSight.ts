@@ -1,5 +1,6 @@
 /** What we know of the bases of others (docs/SPEC_CLEAR_PLAY.md 6): that a base is there is known; what stands on it only once somebody of ours has seen it, and as it was then. */
 import { noteSightings } from '@/store/sight';
+import { agentsSee } from '@/store/agentState';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { SCOUT } from '@/config/scout';
@@ -49,7 +50,7 @@ function eyes(me: string) {
   for (const s of workingShields(me)) if (s.effectiveness > 0.3) radar.push({ at: s.pid, km: DETECTION.radarRadiusKm });
   for (const o of useBaseSight.getState().over) if (turnOf(o.at) === turnOf(h)) drones.push(o.pid);
   const one = [...new Map(radar.map((r) => [`${r.at}|${r.km}`, r])).values()]; // (ships that lie together see the same)
-  const of = (n: string) => { let v = per.get(n); if (!v) per.set(n, (v = { orbit: Math.min(SPACE.seenCap, coverage(me, n, 'GEOINT', years, ties) + sat), agents: coverage(me, n, 'HUMINT', years, ties) * DETECTION.spyShare })); return v; };
+  const of = (n: string) => { let v = per.get(n); if (!v) per.set(n, (v = { orbit: Math.min(SPACE.seenCap, coverage(me, n, 'GEOINT', years, ties) + sat), agents: agentsSee(me, n) ?? coverage(me, n, 'HUMINT', years, ties) * DETECTION.spyShare })); return v; };
   return { radar: one.map((r) => ({ ...r, lat: latOf(r.at) })), drones: drones.map((at) => ({ at, km: DETECTION.isrRadiusKm, lat: latOf(at) })), of };
 }
 /** Is any of these within its reach of a place? The difference in latitude alone rules most of them out. */

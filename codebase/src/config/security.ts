@@ -23,8 +23,6 @@ export const SECURITY = {
   casualties: { low: 0.15, span: 0.6 },
   /** Cost to the state of a successful attack, share of monthly GDP per 10 dead; unrest per 10 dead. */
   gdpHit: 0.00004, unrestPerTen: 0.8,
-  /** Foreign agents. Tries per month world-wide; chance scales with hostility; kinds. */
-  agentTries: 5, agentBase: 0.35, kinds: ['theft', 'bribery', 'sabotage', 'influence'] as const,
   /** A crackdown on a group: cost share of GDP, strength removed, freedom lost, unrest. */
   crackdown: { cost: 0.0004, strength: 30, unrest: 1.5 },
   /** Monthly freedom cost of mass arrests is in the laws; incident feed size. */

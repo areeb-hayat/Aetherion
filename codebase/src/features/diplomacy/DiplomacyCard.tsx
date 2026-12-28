@@ -18,6 +18,10 @@ import { TREATY_LABEL, SANCTION_LABEL } from '@/config/diplomacy';
 import { rankOf } from '@/store/aiTemper';
 import { characterOf, whyRegard } from '@/store/regard';
 import { openMeeting } from '@/store/meeting';
+import { PathStrip, QuarrelTrack } from '@/features/meeting/Quarrel';
+import { KnownStrip } from '@/features/meeting/Agents';
+import { knownAt } from '@/store/agents';
+import '@/features/meeting/meeting.css';
 import { speakerFor } from '@/features/theatre/people';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { FlagRow } from '@/ui/Country';
@@ -44,6 +48,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
 
   if (!actor || !playerNation || !themNation) return null;
   const theirs = store.opinionOf(them, actor), band = stance(theirs), mods = store.pairMods(actor, them), atWar = !!store.wars[pairKey(actor, them)], leader = speakerFor('headOfState', them), size = nationLedger(them);
+  const seen = them === actor ? 5 : knownAt(them);
   const closed = controls(playerNation).diplomacy === 'none';
   const dep = isDependency(targetNationId) && targetNationId !== them ? sovereigntyDescriptor(targetNationId, (id) => nations.get(id)?.name) : null;
   const facts = [
@@ -60,14 +65,17 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
         <div className="relative my-1 h-1.5 bg-th-header ring-1 ring-th-hair"><span className="absolute top-0 h-full" style={{ backgroundColor: band.color, left: `${Math.min(50, (theirs + 100) / 2)}%`, width: `${Math.abs(theirs) / 2}%` }} /><span className="absolute left-1/2 top-0 h-full w-px bg-th-ink" /></div>
         {whyRegard(them, actor).slice(0, 3).map((w) => <p key={w.says} data-why className="flex items-baseline justify-between gap-2 text-th-label"><span>{w.says}</span><b className={w.v > 0 ? 'text-th-good' : 'text-th-war'}>{signed(w.v)}</b></p>)}
       </div>
+      {them !== actor && <QuarrelTrack them={them} />}
+      {them !== actor && !atWar && <PathStrip them={them} />}
       {facts.length > 0 && <p className="flex flex-wrap gap-1">{facts.map((f) => <span key={f.says} className="inline-flex items-center gap-1 bg-th-header px-2 py-1 text-th-label font-semibold text-th-ink"><Painted name={f.icon} size={20} />{f.says}</span>)}</p>}
       <div>
         <Fact label={leader.role} value={leader.name} />
         <Fact label="Character" value={characterOf(them)} />
-        {size && <Fact label="What it makes in a year" value={money(size.gdp)} />}
+        {size && <Fact label="What it makes in a year" value={seen >= 1 ? money(size.gdp) : 'Agents would tell us'} />}
         <Fact label="People" value={compact(populationNow(them))} />
         <Fact label="Its forces" value={`${nth(rankOf(them))} in the world`} />
       </div>
+      {them !== actor && <KnownStrip them={them} />}
       <div className="grid grid-cols-2 gap-2">
         <div><p className="pb-1 text-th-label text-th-muted">Close to</p>{world.friends.length ? <FlagRow ids={world.friends} /> : <p className="text-th-label">Nobody much</p>}</div>
         <div><p className="pb-1 text-th-label text-th-muted">At odds with</p>{world.rivals.length ? <FlagRow ids={world.rivals} /> : <p className="text-th-label">Nobody much</p>}</div>

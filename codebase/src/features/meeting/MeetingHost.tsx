@@ -1,4 +1,5 @@
 /** The meeting on the screen: two people at one table and a paper between them, the map dimmed behind. Time stands still, the keys are kept from the map; Esc puts the act away, then leaves (docs/SPEC_CLEAR_PLAY.md 5c, 9). */
+import { levelOf } from '@/store/agentState';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
@@ -83,7 +84,7 @@ function Meeting({ target }: { target: string }) {
           <p className="meet-fact text-th-row"><span>Trust in us</span><b>{Math.round(trustOf(them, me))} of 100</b></p>
           <Named of={them} says="The world finds them" />
           {against && <p className="flex flex-wrap items-center gap-2 pt-2 text-th-row">Allied against them: <FlagRow ids={against.members} /></p>}
-          <button type="button" data-group="spies" className="meet-chip mt-4" aria-pressed={group === 'spies'} onClick={() => useMeeting.setState({ group: group === 'spies' ? 'friendship' : 'spies', act: null })}><Painted name="spy" size={20} />Our agents there</button>
+          <button type="button" data-group="spies" className="meet-chip mt-4" aria-pressed={group === 'spies'} onClick={() => useMeeting.setState({ group: group === 'spies' ? 'friendship' : 'spies', act: null })}><Painted name="spy" size={20} />Our agents there: level {levelOf(me, them)}</button>
         </>)}
       </Side>
     </div>

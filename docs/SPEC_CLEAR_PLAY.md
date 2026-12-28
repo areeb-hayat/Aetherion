@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 13 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 15 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -787,3 +787,20 @@ The owner was not asked about these.
 90. A treaty is paid by whoever proposes it, and only when it is signed. Agreeing to what others ask costs nothing.
 91. The other countries keep about 40 back and spend the rest on courting those they want on their side, by our acts, prices and rests. Without it nearly all sat at 100 all year; with it 1% of the time.
 92. A country counts as a friend at over +30; the others recount theirs every fourth turn, ours is counted at once.
+93. A government that means war carries its quarrel through by itself, a step every four turns at the fastest, waits while the odds, the trade or a pact speak against it, and gives the war up when the quarrel cools. One that only dislikes us goes on by how much, how bold it is, what it would lose, and how far we have come on the way to friendship.
+94. A Crisis is only between neighbours or old rivals. Sanctions by a crowd, or by a country no army could come from, are no quarrel of their own.
+95. What calms a quarrel also makes the other side leave it alone for 13 turns; one that cooled by itself rests for 26. Between two others a kind word is lost on one that is set on war.
+96. A refused demand alone is no reason for war, but it does not wipe out a better reason that was there before it.
+97. Skipping costs us 4 Standing for each step, and the world thinks 2 less of us for each.
+98. The way to friendship is open between countries with an old rivalry on record or whose alliances stand against each other. The steps cost 6, 5, 5, 6 and 6 Influence. A very bold and cold leader never agrees, and the card says so.
+99. The old dispute is settled by drawing the border as it is, by money, or by one province of ours beside them. The card names the sum that would be enough.
+100. Trade warms by its share of what a country makes in a turn, up to 15 on top of everything else; a third is left a year after it stops.
+101. On an embargo, close friends of the sender join if they like it well (45), do not like us, and would lose almost nothing. They never bring in their own friends.
+102. A base of ours on their land: we are told to leave in 4 turns, and staying gives them a reason for war, as before.
+103. One danger for everything our agents do: from about 1 in 300 a turn at level 1 to about 1 in 30 at level 5 against an ordinary service; hurrying them makes it greater. Both are on the page before you pay.
+104. The first four levels take 3, 5, 8 and 12 turns and the fifth 18, longer in a closed country and against a strong service. Money buys the level, and one level further hurries it.
+105. Secret operations need a level: lies 1, an election 2, stolen knowledge, bribes and rebels 3, sabotage and killings 4, a coup 5.
+106. What we once saw stays on the page with its age; nothing is made up for what we do not see.
+107. A prisoner can be sold back to anybody, also to a country that will not deal with us in anything else: against money, or one of ours for one of theirs.
+108. The older engine that drew caught spies by chance is gone. It also sent agents of ours nobody had ordered. There is one engine and one list now.
+109. A unit nobody has seen cannot be aimed at: level 4, a radar, a satellite or troops beside it show it. Strikes on a country where we are at level 4 or deeper land 15% harder, theirs on us too.

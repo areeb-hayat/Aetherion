@@ -32,6 +32,7 @@ import { putOnFrontPage } from '@/store/frontPage';
 import { coupHook, useGreatMoves, type Move } from '@/store/moveState';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { stepOf, warOpen } from '@/store/quarrel';
 import { useSimStore } from '@/store/simStore';
 import { breakPact } from '@/store/statecraft';
 import { useTimeline } from '@/store/timeline';
@@ -53,7 +54,7 @@ export function ideas(): Idea[] {
   for (const n of who) {
     const t = temperOf(n), p = plans(n), rank = rankOf(n);
     // at dawn, against the one its plan is about, if it believes it can win
-    if (p?.foe && (p.id === 'regain' || p.id === 'arm') && t.bold > 0.5 && !war(n, p.foe) && borderNations(n).has(p.foe) && !safeFrom(n, p.foe) && forcesOf(n).air > 0.5 && D().hasCasusBelli(n, p.foe) && !(D().treaties[pairKey(n, p.foe)] ?? []).length && wouldFight(n, p.foe, 1.1)) add('strike', n, p.foe, 5);
+    if (p?.foe && (p.id === 'regain' || p.id === 'arm') && t.bold > 0.5 && !war(n, p.foe) && stepOf(n, p.foe) >= 2 && borderNations(n).has(p.foe) && !safeFrom(n, p.foe) && forcesOf(n).air > 0.5 && D().hasCasusBelli(n, p.foe) && !(D().treaties[pairKey(n, p.foe)] ?? []).length && wouldFight(n, p.foe, 1.1)) add('strike', n, p.foe, 5);
     // a secret pact of two neighbours of somebody both dislike
     const foe = [...borderNations(n)].filter((x) => isSovereign(x) && D().opinionOf(n, x) < -20 && rankOf(x) < rank).sort()[0];
     if (foe && rank < 60) for (const m of who) if (m > n && rankOf(m) < 60 && !sharesAnyBloc(n, m) && borderNations(foe).has(m) && D().opinionOf(m, foe) < -10 && !sworn(n, m) && !war(n, m) && !isRival(n, m) && D().opinionOf(n, m) > GREAT.pact.regard && D().opinionOf(m, n) > GREAT.pact.regard) { add('pact', n, foe, 3, m); break; }
@@ -108,7 +109,7 @@ function sign(m: Move, i: 0 | 1): void {
 /** Is it still possible? What was true months ago may not be now. */
 function stands(m: Move): boolean {
   if (!isSovereign(m.by) || !isSovereign(m.on) || m.by === me() || (m.third && !isSovereign(m.third))) return false;
-  if (m.kind === 'strike') return !war(m.by, m.on) && !safeFrom(m.by, m.on) && wouldFight(m.by, m.on, 0.9);
+  if (m.kind === 'strike') return !war(m.by, m.on) && !safeFrom(m.by, m.on) && warOpen(m.by, m.on) && wouldFight(m.by, m.on, 0.9);
   if (m.kind === 'landing' || m.kind === 'peace') return war(m.by, m.on) && !D().peace[pairKey(m.by, m.on)];
   if (m.kind === 'pact') return !war(m.by, m.third!);
   if (m.kind === 'turncoat') return sworn(m.by, m.on) && !war(m.by, m.third!);

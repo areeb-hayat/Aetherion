@@ -917,3 +917,21 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - Also put right: the faces in the meeting were cut off at the eyes on a screen of our size.
 - Checks: `influence: 1` to `6`; six older ones held the old rule and were brought up to date.
 - Pictures: `docs/img/clear-play/13-*.jpg`.
+
+## Slice 14: quarrels and peace
+
+- **No war falls out of the sky.** A quarrel climbs through calm, strained, sanctions, crisis, war; each step is a letter, takes at least four turns, and can be calmed. The page shows what drives it and what would calm it.
+- **An old hatred has a way out** in five steps (talks, a promise, open border, dispute settled, friendship), and trade warms both sides, between the other countries too.
+- **An embargo ends every deal between the two,** and lists them before it is sent.
+- **Wars counted over ten whole campaigns of 15 years:** 12 to 32 before (16 on average, Iran attacked 20 times); 2 to 5 now. India still comes for Pakistan: at turns 378 and 680, not without end.
+- Found by the trace: a government lost its aim at the first turn of doubt, and hatred alone was never reason enough. Both put right.
+- Checks: `quarrel: 1` and on. Pictures: `docs/img/clear-play/14-*.jpg`.
+
+## Slice 15: agents
+
+- **Agents by country, five levels, paid by the turn.** Each level says what it tells, and shows it: size and army, shortages, deals and factories, bases and brigades, plans. Old news says how old it is.
+- **Caught abroad:** 12 of regard, 3 of standing, two levels gone, and an open quarrel climbs. **Caught here:** a letter with four choices (make it public, hold him, trade him, expel him).
+- **Guard** (the former Intelligence budget) says what it costs a turn; the Security page lists who watches us, how deep, and who is in our prison.
+- **The others do the same by the same rules,** and are caught by ours.
+- Found on the way: a second, older spy engine (gone), the letter showed one of its four choices, a country that hated us would not buy its own man back.
+- Checks: `agents: 1` to `9`; twelve older ones held the old rule and were brought up to date. Pictures: `docs/img/clear-play/15-*.jpg`.

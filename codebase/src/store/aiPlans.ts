@@ -3,6 +3,7 @@
  * and the diplomats ask here what it is after. A country judges the odds of a war through its leader's eyes and its spies' reports, so it can be wrong, always for a reason; what it cost teaches it.
  * One call a week for each country, a few countries a day. The chance in it is the campaign's own draw (store/worldEvents), so two campaigns go their own ways and a loaded one goes the same way.
  */
+import { agentNet } from '@/sim/agentChannel';
 import { seenNuclear } from '@/sim/nuclearChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -34,7 +35,7 @@ import { useWorldStore } from '@/store/worldStore';
 
 const TURN_H = 168;
 /** What this file asks of others that ask things of it: told by them (sim/aiForeignPolicy, store/nuclearStore). */
-export const told: { odds: (n: string, them: string) => number; couldSeekBomb: (n: string) => boolean; seekBomb: (n: string, other: string) => void } = { odds: () => 1, couldSeekBomb: () => false, seekBomb: () => undefined };
+export const told: { odds: (n: string, them: string) => number; /** Whether an army of the one can come to the other at all. */ reach: (a: string, b: string) => boolean; /** Whether it would go to war over this if it could today. */ wantsWar: (a: string, b: string) => boolean; couldSeekBomb: (n: string) => boolean; seekBomb: (n: string, other: string) => void } = { odds: () => 1, reach: () => true, wantsWar: () => false, couldSeekBomb: () => false, seekBomb: () => undefined };
 export interface Plan { id: PlanId; foe?: string; since: number; until: number; nth: number }
 export interface Mistake { who: string; kind: MistakeId; foe?: string; at: number; /** The odds it saw, and the odds there were. */ saw: number; were: number; /** Found out: it has hurt, and the world has read it. */ told?: number }
 interface State {
@@ -123,10 +124,10 @@ function over(n: string, p: Plan): boolean {
 export interface PlanSeen { sure: 'known' | 'guess' | 'none'; says: string; icon?: (typeof PLANS)[PlanId]['icon'] }
 /** What our service makes of a country: its plan, a guess from what it does, or nothing. */
 export function planSeen(n: string, us = playerActor() ?? ''): PlanSeen {
-  const p = S().plans[effectiveForeignPolicyNation(n)]; if (!p || !us || n === us) return { sure: 'none', says: '' };
+  const p = S().plans[effectiveForeignPolicyNation(n)], level = agentNet.level(us, effectiveForeignPolicyNation(n)); if (!p || !us || n === us) return { sure: 'none', says: '' };
   const c = coverageOf(us, n, Math.floor(now() / YEAR_HOURS), liveTies()), seen = Math.max(c.HUMINT ?? 0, 0.9 * (Object.values(c).reduce((a, b) => a + b, 0) / Math.max(1, Object.values(c).length)));
-  if (seen >= PLAN.known) return { sure: 'known', says: words(PLANS[p.id].says, { foe: p.foe }), icon: PLANS[p.id].icon };
-  if (seen < PLAN.guessed || now() - p.since < 26 * TURN_H) return { sure: 'none', says: 'We do not know what it is after. Spies would tell us.' };
+  if (level === null ? seen >= PLAN.known : level >= 5) return { sure: 'known', says: words(PLANS[p.id].says, { foe: p.foe }), icon: PLANS[p.id].icon };
+  if (seen < PLAN.guessed || now() - p.since < 26 * TURN_H) return { sure: 'none', says: 'We do not know what it is after. Agents at level 5 would tell us.' };
   // what can be read from its barracks alone: more soldiers, fewer, or neither
   const g = PLANS[p.id].army >= 1.3 ? 'It is raising soldiers. Against whom, we cannot say' : PLANS[p.id].army <= 0.95 ? 'It lets its soldiers go and builds. It seems to want peace' : 'It is busy, and says little about why';
   return { sure: 'guess', says: g };

@@ -86,6 +86,7 @@ const YES: Partial<Record<Proposal['kind'], (p: Proposal) => string>> = {
   PEACE: () => 'The war ends on these terms, once both parliaments have voted',
   MEDIATION: () => 'The guns stop while we talk',
   CEASEFIRE: () => 'The guns stop where the armies stand',
+  PATH: () => 'We take it together, at no price',
   COUNTER: () => 'We take what they offer, and the matter is closed',
 };
 const NO: Partial<Record<Proposal['kind'], (p: Proposal) => string>> = {

@@ -41,6 +41,8 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { worthStealing } from '@/store/research';
 import { aimsIn, assetOf } from '@/store/sabotage';
 import { gameDate } from '@/lib/format';
+import { AGENTS } from '@/config/agents';
+import { levelOf, netOf, setNet } from '@/store/agentState';
 import type { Severity } from '@/types';
 
 /** What the panel shows before the player commits. */
@@ -150,6 +152,8 @@ export const useCovertStore = create<CovertState>()(
         }
         if (kind === 'THEFT' && !worthStealing(me, t)) return { ...out, ok: false, reason: 'They know nothing we could use and do not have' };
         if (kind === 'SABOTAGE' && !(aim ? assetOf(t, aim) : aimsIn(t).length)) return { ...out, ok: false, reason: aim ? 'They have none of that to break' : 'They have nothing worth breaking' };
+        const level = levelOf(me, t), need = AGENTS.needs[kind];
+        if (level < need) return { ...out, ok: false, reason: `Needs agents at level ${need}, and ours are at ${level}` };
         if (get().ops.some((o) => o.actor === me && o.target === t && o.kind === kind && isLive(o, now()))) {
           return { ...out, ok: false, reason: 'Already running' };
         }
@@ -256,6 +260,7 @@ export const useCovertStore = create<CovertState>()(
         for (const op of blown) {
           const tier = COVERT[op.kind].risk;
           d.applyDelta(op.target, op.actor, R.exposure.opinion[tier]);
+          const net = netOf(op.actor, op.target); if (net) setNet(op.actor, op.target, { ...net, at: Math.max(0, net.at - AGENTS.caught.level) });
           for (const ally of sharersOf(op.target, ties)) {
             if (ally !== op.actor) d.applyDelta(ally, op.actor, R.exposure.allies[tier]);
           }

@@ -64,3 +64,18 @@
 @media (max-width: 1300px) { .meet { padding: 14px; } .meet-side { padding: 12px; } .meet-paper { padding: 22px 24px 18px; } .meet-tiles { grid-template-columns: repeat(2, 1fr); } }
 .meet-tile { position: relative; } .meet-tile b { padding-right: 34px; }
 .meet-price { position: absolute; top: 7px; right: 8px; display: flex; align-items: center; gap: 3px; font-size: 14px; line-height: 1; font-weight: 700; }
+/* The steps of a quarrel, and of the way out of one: five boxes in a row. */
+.step-track { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; list-style: none; margin: 0; padding: 0; border: 1px solid var(--th-line); }
+.step-track li { padding: 5px 2px; text-align: center; font-size: 12px; line-height: 1.1; color: var(--th-muted); display: grid; place-items: center; }
+.step-track li + li { border-left: 1px solid var(--th-line); }
+.step-track li[data-on] { background: rgb(from var(--th-action) r g b / 0.34); color: var(--th-ink); }
+.step-track li[data-on][data-war] { background: rgb(from var(--th-war) r g b / 0.16); }
+.step-track li[data-now] { font-weight: 700; box-shadow: inset 0 0 0 2px var(--th-ink); }
+/* What each level of agents tells: a ladder of five, filled as far as we see today. */
+.know { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--th-line); }
+.know li { display: flex; align-items: baseline; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--th-hair); font-size: 15px; line-height: 1.25; }
+.know li small { font-size: 13px; }
+.know-n { flex: none; width: 26px; text-align: center; border: 1px solid var(--th-line); color: var(--th-muted); }
+.know li[data-state='now'] .know-n { background: var(--th-ink); color: var(--th-panel); border-color: var(--th-ink); }
+.know li[data-state='old'] .know-n { background: rgb(from var(--th-action) r g b / 0.34); color: var(--th-ink); }
+.know li[data-state='old'] { color: var(--th-muted); }

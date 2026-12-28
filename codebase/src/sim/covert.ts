@@ -11,6 +11,8 @@
  *  covertStore publishes them here, and `sim/popsView`, `regimeStore` and
  *  `politicsStore` read them — none of them imports the store.
  */
+import { AGENTS } from '@/config/agents';
+import { agentNet } from '@/sim/agentChannel';
 import { COVERT, COVERT_RULES as R, type CovertOp, type SabotageAim } from '@/config/covert';
 import { coverage, counterIntel, type Ties } from '@/sim/intelligence';
 
@@ -54,9 +56,11 @@ export function sightFor(actor: string, target: string, kind: CovertOp, years: n
   // Agents on their soil are caught by their counter-intelligence at home;
   // a signals trail (a media fingerprint, a money transfer) by their signals
   // service against ours, with whatever their allies add.
-  return COVERT[kind].caughtBy === 'HUMINT'
+  // The deeper our own agents are beyond what it needs, the safer.
+  const spare = Math.max(0, (agentNet.level(actor, target) ?? 0) - AGENTS.needs[kind]);
+  return (1 - AGENTS.safer * spare) * (COVERT[kind].caughtBy === 'HUMINT'
     ? counterIntel(target, actor, years)
-    : coverage(target, actor, COVERT[kind].caughtBy, years, ties);
+    : coverage(target, actor, COVERT[kind].caughtBy, years, ties));
 }
 
 /** Days until they have enough to blow it, or Infinity if they never will. */

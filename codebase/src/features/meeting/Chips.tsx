@@ -5,6 +5,8 @@ import { modelByCode } from '@/config/models';
 import type { DealItem } from '@/sim/deals';
 import { amountNumber } from '@/lib/amount';
 import { itemWords, mostOf, namePrice, quoteDeal, theyLack, thingsWith, verbsWith } from '@/store/dealDesk';
+import { lacksKnown } from '@/store/agents';
+import { turnsText } from '@/lib/turnText';
 import { netOf } from '@/store/barFacts';
 import { playerActor } from '@/store/diplomacyStore';
 import { stockView } from '@/store/stockpiles';
@@ -17,10 +19,10 @@ import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { signOfBase, signOfDesign } from '@/config/signs';
 
 export type Who = 'us' | 'them';
-type Group = 'money' | 'goods' | 'power' | 'units' | 'made' | 'lot' | 'know' | 'base' | 'treaty' | 'loan' | 'vote' | 'word';
+type Group = 'money' | 'goods' | 'power' | 'units' | 'made' | 'lot' | 'know' | 'base' | 'treaty' | 'loan' | 'vote' | 'word' | 'agent';
 const KINDS: [Group, string, PaintedName, DealItem['kind'][]][] = [
   ['money', 'Money', 'money', ['money']], ['goods', 'Goods', 'OIL', ['goods']], ['power', 'Power', 'volt', ['power']], ['units', 'Units', 'jet', ['units']], ['made', 'Make to order', 'machines', ['made']], ['lot', 'On the market', 'ship', ['lot']], ['know', 'Knowledge', 'research', ['tech', 'design', 'joint']],
-  ['base', 'Land for a base', 'base', ['base']], ['treaty', 'Treaties and passage', 'passage', ['treaty']], ['loan', 'Loan', 'growth', ['loan', 'forgive']], ['vote', 'A vote', 'vote', ['vote']], ['word', 'A promise', 'pledge', ['stand', 'duty', 'lift']],
+  ['base', 'Land for a base', 'base', ['base']], ['treaty', 'Treaties and passage', 'passage', ['treaty']], ['loan', 'Loan', 'growth', ['loan', 'forgive']], ['vote', 'A vote', 'vote', ['vote']], ['word', 'A promise', 'pledge', ['stand', 'duty', 'lift']], ['agent', 'A caught agent', 'spy', ['agent']],
 ];
 /** Whose refusal stands for a whole kind (store/dealDesk verbsWith). */
 const VERB: Partial<Record<Group, string>> = { goods: 'goods1', units: 'arms2', made: 'arms2', know: 'tech', base: 'base', loan: 'loan', vote: 'vote' };
@@ -40,6 +42,7 @@ export function iconOf(i: DealItem): PaintedName {
     case 'stand': return 'sanction';
     case 'duty': return 'trade';
     case 'lift': return 'sanctionOff';
+    case 'agent': return 'spy';
     default: return 'money';
   }
 }
@@ -50,8 +53,9 @@ export function Chips({ who, them }: { who: Who; them: string }) {
   const mine = who === 'us' ? deal.give : deal.get, put = (i: DealItem) => { writeDeal(who === 'us' ? { give: [...mine, i] } : { get: [...mine, i] }); setOpen(null); setFind(''); };
   const of = (g: Group) => { const kinds = KINDS.find((k) => k[0] === g)![3]; return things.filter((t) => kinds.includes(t.item.kind)); };
   const spare = (r: StockId, each: boolean) => mostOf(them, each ? { kind: 'goods', res: r, units: 1, each: true } : { kind: 'goods', res: r, units: 1 }, who) ?? 0;
+  const lacks = useMemo(() => { void turn; return lacksKnown(them); }, [them, turn]);
   /** To begin with: what the one who gets it is short of, or a tenth of what it uses. */
-  const first = (r: StockId, most: number, each: boolean) => { const mine = stockView(playerActor() ?? '').find((x) => x.id === r), want = who === 'us' ? theyLack(them, r) : mine ? Math.max(-netOf(mine), mine.used * 0.1) : 0; return Math.max(1, Math.floor(Math.min(most, want >= 1 ? want * (each ? 1 : 4) : most * 0.25))); };
+  const first = (r: StockId, most: number, each: boolean) => { const mine = stockView(playerActor() ?? '').find((x) => x.id === r), want = who === 'us' ? (lacks?.lacks.includes(r) ? theyLack(them, r) : spare(r, true) * 0.1) : mine ? Math.max(-netOf(mine), mine.used * 0.1) : 0; return Math.max(1, Math.floor(Math.min(most, want >= 1 ? want * (each ? 1 : 4) : most * 0.25))); };
   const addGoods = (r: StockId) => { const flow = spare(r, true), once = spare(r, false), each = flow >= 1; put({ kind: 'goods', res: r, units: first(r, each ? flow : once, each), ...(each ? { each: true, turns: deal.turns } : {}) }); };
   /** What they will not hand over whatever we pay. */
   const never = useMemo(() => { const m = new Map<StockId, string>(); if (open === 'goods' && who === 'them') for (const r of STOCK_IDS) { const a = quoteDeal({ partner: them, turns: 1, give: [{ kind: 'money', amount: 1e6 }], get: [{ kind: 'goods', res: r, units: 1 }] }); if (!a.ok && !a.gap) m.set(r, a.says); } return m; }, [open, who, them, turn]);
@@ -70,7 +74,7 @@ export function Chips({ who, them }: { who: Who; them: string }) {
   if (open === null) return (
     <div data-testid={`chips-${who}`}>
       <p className="pb-2 text-th-row font-semibold">{who === 'us' ? 'Click to put on the paper' : 'Click to ask of them'}</p>
-      <div className="flex flex-wrap gap-2">{KINDS.filter(([g]) => !(g === 'treaty' && who === 'us')).map(([g, label, icon]) => { const no = none(g); return <button key={g} type="button" data-put={g} disabled={!!no} title={no ?? undefined} onClick={() => click(g)} className="meet-chip"><Painted name={icon} size={20} />{label}</button>; })}</div>
+      <div className="flex flex-wrap gap-2">{KINDS.filter(([g]) => !(g === 'treaty' && who === 'us') && !(g === 'agent' && !of(g).length)).map(([g, label, icon]) => { const no = none(g); return <button key={g} type="button" data-put={g} disabled={!!no} title={no ?? undefined} onClick={() => click(g)} className="meet-chip"><Painted name={icon} size={20} />{label}</button>; })}</div>
     </div>
   );
   const list = of(open).filter((t) => !find || t.text.toLowerCase().includes(find.toLowerCase()));
@@ -79,9 +83,10 @@ export function Chips({ who, them }: { who: Who; them: string }) {
       <button type="button" className="meet-back" onClick={() => { setOpen(null); setFind(''); }}>← {KINDS.find((k) => k[0] === open)![1]}</button>
       {open === 'goods' ? (
         <div className="grid grid-cols-1">
-          {STOCK_IDS.map((r) => { const flow = spare(r, true), once = spare(r, false), lack = who === 'us' ? theyLack(them, r) : 0, bare = once < 1 && flow < 1, no = bare ? undefined : never.get(r); return (
+          {who === 'us' && !lacks && <button type="button" data-testid="lacks-unknown" className="meet-line" onClick={() => useMeeting.setState({ page: 'acts', group: 'spies', act: null })}><Painted name="spy" size={24} /><span className="min-w-0 flex-1">What they are short of, agents at level 2 would tell us</span></button>}
+          {STOCK_IDS.map((r) => { const flow = spare(r, true), once = spare(r, false), short = who === 'us' && !!lacks?.lacks.includes(r), bare = once < 1 && flow < 1, no = bare ? undefined : never.get(r); return (
             <button key={r} type="button" data-good={r} disabled={bare || !!no} title={no} onClick={() => addGoods(r)} className="meet-line">
-              <Painted name={r} size={24} /><span className="min-w-0 flex-1"><b>{STOCKS[r].label}</b>{lack >= 1 && <small className="text-th-war">They are short of it</small>}</span>
+              <Painted name={r} size={24} /><span className="min-w-0 flex-1"><b>{STOCKS[r].label}</b>{short && <small className="text-th-war">{lacks!.old ? `They were short of it ${turnsText(lacks!.old)} ago` : 'They are short of it'}</small>}</span>
               <small className="text-right">{bare ? 'none to spare' : no ? 'not to us' : flow >= 1 ? <>{amountNumber(r, flow)} a turn</> : <>{amountNumber(r, once)} once</>}</small>
             </button>
           ); })}

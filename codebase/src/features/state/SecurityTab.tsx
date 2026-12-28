@@ -5,11 +5,18 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
-import { useSecurity, securityView, terrorView, espionageView, setDial, setLaw, crackdown, type Dial, type Law } from '@/store/security';
+import { useSecurity, guardMoney, securityView, terrorView, setDial, setLaw, crackdown, type Dial, type Law } from '@/store/security';
 import { money, gameDate } from '@/lib/format';
+import { turnsText } from '@/lib/turnText';
+import { LEVEL_OF_US } from '@/config/agents';
+import { sendOff, watchers } from '@/store/agents';
+import { useAgents } from '@/store/agentState';
+import { playerActor } from '@/store/diplomacyStore';
+import { openTable } from '@/store/meeting';
+import { FlagRow } from '@/ui/Country';
 import { Section, Empty, useDay } from './common';
 
-const DIALS: [Dial, string][] = [['police', 'Police'], ['intel', 'Intelligence'], ['counterTerror', 'Counter-terror']];
+const DIALS: [Dial, string][] = [['police', 'Police'], ['intel', 'Guard'], ['counterTerror', 'Counter-terror']];
 
 const DIAL_ICON: Record<Dial, PaintedName> = { police: 'police', intel: 'spy', counterTerror: 'guard' };
 const LAW_ICON: Record<Law, PaintedName> = { surveillance: 'camera', detention: 'cuffs', emergency: 'siren' };
@@ -27,6 +34,19 @@ function Levels({ icon, label, count, value, onPick, says }: { icon: PaintedName
   );
 }
 
+/** What our Guard believes others know of us, and whom it has caught. */
+function WhatTheyKnow() {
+  useAgents((s) => s.held); useAgents((s) => s.nets);
+  const list = watchers(), held = useAgents.getState().held.filter((h) => h.by === playerActor()), nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
+  return (
+    <Section title="What others know of us">
+      {!list.length && <Empty>Our Guard has marked nobody. A stronger Guard sees more.</Empty>}
+      {list.slice(0, 8).map((w) => <p key={w.who} data-watcher={w.who} className="flex items-center gap-2 border-b border-th-hair py-2 text-th-row"><FlagRow ids={[w.who]} /><span className="min-w-0 flex-1"><b>{nm(w.who)}</b> knows {LEVEL_OF_US[w.level]}</span><span className="text-th-label text-th-muted">{w.sure ? `caught ${w.turns ? `${turnsText(w.turns)} ago` : 'this turn'}` : 'we believe'}</span></p>)}
+      {held.map((h) => <div key={h.id} data-held={h.from} className="flex flex-wrap items-center gap-2 border-b border-th-hair py-2 text-th-row"><p className="flex w-full items-center gap-2"><Painted name="cuffs" size={24} /><span>An agent of <b>{nm(h.from)}</b> in our prison</span></p><Button onClick={() => sendOff(h.id, 'public')}>Make public</Button><Button onClick={() => openTable(h.from, { partner: h.from, turns: 1, give: [{ kind: 'agent' }], get: [] })}>Trade him</Button><Button onClick={() => sendOff(h.id, 'expel')}>Expel</Button></div>)}
+    </Section>
+  );
+}
+
 export function SecurityTab({ nation }: { nation: string }) {
   useDay();
   useSecurity((s) => s.posture);
@@ -34,7 +54,6 @@ export function SecurityTab({ nation }: { nation: string }) {
   const [error, setError] = useState('');
   const view = securityView(nation);
   const terror = terrorView(nation);
-  const spies = espionageView(nation);
   const report = (r: { ok: boolean; reason?: string }) => setError(r.ok ? '' : r.reason ?? '');
   const groups = terror.groups.filter((g) => !g.crushed);
 
@@ -43,7 +62,7 @@ export function SecurityTab({ nation }: { nation: string }) {
       {error && <p role="status" className="mb-2 text-th-row font-semibold">{error}</p>}
       <Section title={`Budgets and laws: ${money(view.costPerYear)} a year`}>
         {DIALS.map(([id, label]) => (
-          <Levels key={id} icon={DIAL_ICON[id]} label={label} count={4} value={view.levels[id].level} says={view.levels[id].label} onPick={(n) => report(setDial(id, n))} />
+          <Levels key={id} icon={DIAL_ICON[id]} label={label} count={4} value={view.levels[id].level} says={id === 'intel' ? `${view.levels[id].label}, ${money(guardMoney(nation))} a turn. Catches foreign agents` : view.levels[id].label} onPick={(n) => report(setDial(id, n))} />
         ))}
         {(Object.keys(view.laws) as Law[]).map((id) => (
           <Levels key={id} icon={LAW_ICON[id]} label={view.laws[id].label} count={3} value={view.laws[id].level} says={view.laws[id].says} onPick={(n) => report(setLaw(id, n))} />
@@ -53,6 +72,8 @@ export function SecurityTab({ nation }: { nation: string }) {
         <Meter label="Terror threat" value={view.threat / 100} tone="war" />
         {view.says.map((s) => <p key={s} className="text-th-label text-th-muted">{s}</p>)}
       </Section>
+
+      <WhatTheyKnow />
 
       <Section title="Armed groups">
         {groups.length === 0 && <Empty>No active groups.</Empty>}
@@ -80,11 +101,6 @@ export function SecurityTab({ nation }: { nation: string }) {
         </Section>
       )}
 
-      <Section title="Spies">
-        {spies.against.length + spies.by.length === 0 && <Empty>Nobody has been caught.</Empty>}
-        {spies.against.slice(0, 6).map((a) => <p key={a.id} className="text-th-label"><Chip tone="war">Against us</Chip> {a.text}</p>)}
-        {spies.by.slice(0, 6).map((a) => <p key={a.id} className="text-th-label"><Chip tone="info">Ours, caught</Chip> {a.text}</p>)}
-      </Section>
     </>
   );
 }

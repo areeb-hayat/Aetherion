@@ -17,6 +17,7 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { wellAimed } from '@/store/agentState';
 import { whole, type Bits } from '@/sim/bits';
 import { rangeFactor, munitionOf } from '@/config/models';
 import { turnWord } from '@/lib/turnText';
@@ -329,7 +330,7 @@ export function resolve(units: readonly Unit[], pkg: Package, defender: string, 
   // escorts, fighters and air defence let past (`through`), shared among the targets. A drone's armour damage, a bomber's structure
   // damage and a fighter's poor bombing are all in those rows.
   const aimed: Skill = pkg.strike === 'SHIPS' ? 'antiShip' : 'airToGround';
-  const eff = (u: Unit) => effectiveness(u) * up(u) * trained(u, aimed, gameHours) * ammoA * luckA * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1));
+  const eff = (u: Unit) => effectiveness(u) * up(u) * trained(u, aimed, gameHours) * wellAimed(pkg.side, defender) * ammoA * luckA * (SORTIES.floor + (1 - SORTIES.floor) * (u.readiness ?? 1));
   const shooters = pkg.strikers.map((u) => ({ u, effect: eff(u) }));
   const potential = pkg.strikers.reduce((n, u) => n + worth(u) * (AIR_ROLE[u.type]?.airToGround ?? 0), 0);
   const through = potential > 0 ? Math.min(1, out.delivered / potential) : 0;

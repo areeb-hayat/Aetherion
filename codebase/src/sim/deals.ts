@@ -31,7 +31,9 @@ export type DealItem =
   /** The giver drops its duty on the other's goods and promises none for a while (S8). */
   | { kind: 'duty' }
   /** The giver ends its sanctions, its ban on arms and technology sales, or opens the border it closed (S8). */
-  | { kind: 'lift'; what: 'sanctions' | 'controls' | 'border' };
+  | { kind: 'lift'; what: 'sanctions' | 'controls' | 'border' }
+  /** An agent of the other's whom the giver caught and holds (docs/SPEC_CLEAR_PLAY.md 9d). */
+  | { kind: 'agent' };
 export type ItemKind = DealItem['kind'];
 /** `give`: what we hand over. `get`: what they do. `turns`: how long the parts marked `each` run (1: once). */
 export interface Deal { partner: string; give: DealItem[]; get: DealItem[]; turns: number }

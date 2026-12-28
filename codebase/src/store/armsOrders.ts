@@ -173,7 +173,7 @@ function settle(from: string, to: string, amount: number): boolean {
   return true;
 }
 /** The order is over with some of it undelivered. Whoever let the other down is thought less of; what was paid ahead comes back. */
-function endOrder(o: ArmsOrder, fault: 'seller' | 'buyer' | null, says: string): void {
+function endOrder(o: ArmsOrder, fault: 'seller' | 'buyer' | null, says: string, quiet = false): void {
   setDeals({ arms: dealsNow().arms.filter((x) => x.id !== o.id) });
   // paid ahead: the money for what never came; a buyer who walks away leaves what was paid at signing
   const ahead = Math.max(0, (o.paid ?? 0) - o.price * (o.total - o.left)), back = fault === 'buyer' ? Math.max(0, ahead - (o.signed ?? 0)) : ahead + Math.max(0, o.fair - o.price) * o.left, us = me(), other = o.seller === us ? o.buyer : o.seller, ours = o.seller === us || o.buyer === us;
@@ -185,8 +185,10 @@ function endOrder(o: ArmsOrder, fault: 'seller' | 'buyer' | null, says: string):
     adjust(bad, hurt, -R.name * share, `Let ${nm(hurt)} down on an arms order`, hours(), -R.trust * share);
     D().applyDelta(hurt, bad, -R.regard * share);
   }
-  if (ours) news(fault && (fault === 'seller') === (o.seller === us) ? 'HIGH' : 'MEDIUM', `Our arms order with ${nm(other)} is over`, `${says}. ${cap(pieces(o.left, o.design))} will not be ${o.seller === us ? 'sold' : 'coming'}.${back > 0 && fault !== null ? ` ${o.seller === us ? 'We pay' : 'They pay'} back ${money(back)}.` : ''}`);
+  if (ours && !quiet) news(fault && (fault === 'seller') === (o.seller === us) ? 'HIGH' : 'MEDIUM', `Our arms order with ${nm(other)} is over`, `${says}. ${cap(pieces(o.left, o.design))} will not be ${o.seller === us ? 'sold' : 'coming'}.${back > 0 && fault !== null ? ` ${o.seller === us ? 'We pay' : 'They pay'} back ${money(back)}.` : ''}`);
 }
+/** An embargo ends it: the letter about that tells of it (store/embargo). */
+export const dropOrder = (id: string, by: 'seller' | 'buyer'): void => { const o = dealsNow().arms.find((x) => x.id === id); if (o) endOrder(o, by, '', true); };
 /** We end an order ourselves, as its seller or its buyer. */
 export function callOffOrder(id: string): { ok: boolean; reason?: string } {
   const o = dealsNow().arms.find((x) => x.id === id), us = me();

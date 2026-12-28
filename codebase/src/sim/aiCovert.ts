@@ -26,6 +26,8 @@
  *
  *  Deterministic: the same world on the same day yields the same operation.
  */
+import { AGENTS } from '@/config/agents';
+import { agentNet } from '@/sim/agentChannel';
 import { COVERT, COVERT_OPS, COVERT_RULES as R, type CovertOp } from '@/config/covert';
 import { REGIME } from '@/config/regime';
 import { blownWithinRun, isLive, reachFor, sightFor } from '@/sim/covert';
@@ -117,9 +119,11 @@ export function chooseOperation(actor: string, day: number, player: string | nul
     // of negotiation, and a settled peace ended colder than a frozen one.
     if (d.peace[pairKey(actor, them)]) continue;
     let facts: RegimeFacts | null = null;
+    const deep = agentNet.level(actor, them);
     const lazyFacts = () => (facts ??= useRegimeStore.getState().factsFor(them, now));
     for (const kind of COVERT_OPS) {
       if (kind === 'THEFT') continue; // what an AI service steals, and from whom, is S11's
+      if (deep !== null && deep < AGENTS.needs[kind]) continue; // it needs agents there, as ours do
       if (committed + COVERT[kind].costShare > R.covertBudgetShare) continue;
       if (mine.some((o) => o.target === them && o.kind === kind)) continue;
       const reach = reachFor(actor, them, kind, years, ties);

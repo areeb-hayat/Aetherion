@@ -1,4 +1,5 @@
 /** Slice S7c (D4): the deal desk: how close, what they ask, counters, loans, orders for units, knowledge, promises, offers. Registered from run.ts. */
+import { setNet } from '@/store/agentState';
 import { readFileSync } from 'node:fs';
 import { dealsDictionaryMarkdown } from './dealsDoc';
 import { ASK, DEAL_CALIBRATION as C, GOODS_TIER, HONOUR, ITEM_TIER, LOAN, OFFER, ORDER, SIZE, TECH, TIER, type Tier } from '@/config/dealsDictionary';
@@ -295,6 +296,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     if (!dealsNow().joint.length) ok(false, 'joint work goes on'); else { useResearchStore.setState((s) => ({ done: { ...s.done, [them]: [...s.done[them], j.id] } })); pass(1); ok(knows('IND', j.id) && !dealsNow().joint.length, 'and what one finds, both have'); }
     // theft
     useResearchStore.setState((s) => ({ done: { ...s.done, [other]: [...(s.done[them] ?? []), ...TECHS.filter((x) => x.year <= 2026 && x.needs.every((n) => knows('IND', n))).map((x) => x.id)] } }));
+    setNet('IND', other, { at: 5, pay: 5 });
     const p = useCovertStore.getState().preview('THEFT', other);
     ok(p.ok, `our service can go after ${nm(other)}'s secrets (${p.reason ?? `${Math.round(p.reach * 100)}% reach`})`);
     let won = 0; for (let k = 0; k < 60; k++) { const h = hours() + 168; useCovertStore.setState({ ops: [{ id: `T${k}`, kind: 'THEFT', actor: 'IND', target: other, since: 0, until: h, reach: 0.8, evidence: 0, sight: 0, sightAt: 0 }] }); setDeals({ learning: [] }); pass(1); if (dealsNow().learning.some((x) => x.stolen)) won++; }

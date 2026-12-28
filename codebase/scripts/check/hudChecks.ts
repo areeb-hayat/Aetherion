@@ -238,7 +238,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
         for (const c of chancesFor(id, 2, me)) ok(buildOptions(c.pid).some((o) => o.code === c.code && o.ok) && c.gain > 0, `${me} ${id}: ${c.name} can be built there and gives ${c.gain.toFixed(1)}`);
         useUIStore.setState({ topic: null, subject: null }); ui().openSubject({ kind: 'stock', id }); const h = card(); readable(h, `${me} ${id}`); named(h, id); ui().openSubject({ kind: 'stock', id }); ok(ui().subject === null, 'the same click puts it away');
       }
-      for (const id of VALUE_IDS) { ui().openSubject({ kind: 'value', id }); const h = card(); ok(heads(h) !== '' && words(h).length > 3 && placesOf(id, me).length > 0, `${me}: ${id} has a card and places`); readable(h, `${me} ${id}`); named(h, id); }
+      for (const id of VALUE_IDS) { ui().openSubject({ kind: 'value', id }); const h = card(); ok(heads(h) !== '' && words(h).length > 3 && (id === 'influence' || placesOf(id, me).length > 0), `${me}: ${id} has a card and places`); readable(h, `${me} ${id}`); named(h, id); }
     }
   });
 

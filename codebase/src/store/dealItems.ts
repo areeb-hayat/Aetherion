@@ -64,6 +64,9 @@ import { gridOf } from '@/sim/powerChannel';
 import { gwText } from '@/store/grid';
 import { spareGw, wireWhyNot } from '@/store/gridWays';
 import { openLine } from '@/store/powerLines';
+import { AGENTS } from '@/config/agents';
+import { heldWorth } from '@/store/agentCost';
+import { dropHeld, heldBy } from '@/store/agentState';
 
 import { ARMS_TRADE, batchOf, DESIGNS, pieces } from '@/config/armsDictionary';
 import { designTier, fairPrice, hasUseFor, payTerms, lotOf, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
@@ -99,7 +102,7 @@ const moneyItem: Handler<'money'> = {
   block: (i, g) => (!(i.amount > 0) ? 'Name a sum' : g === 'us' && i.amount > treasury() ? 'The treasury cannot pay that' : null),
   limit: (i, g, c) => {
     if (g === 'us') return null;
-    const most = i.each ? c.facts.weekly * MARKET_RULES.aiMoneyShare : c.reserves * SIZE.money[c.close.tier];
+    const most = i.each ? c.facts.weekly * MARKET_RULES.aiMoneyShare : c.reserves * SIZE.money[Math.max(1, c.close.tier)];
     return i.amount <= most + 1 ? null : { item: most >= 1e6 ? { ...i, amount: Math.floor(most / 1e6) * 1e6 } : null, why: `${nm(c.them)} cannot pay more than ${money(Math.max(0, most))}${i.each ? ' a turn' : ' at once'}` };
   },
   worth: (i, g, c, turns) => i.amount * (i.each ? turns : 1) * c.cash * (g === 'us' ? 1 : -1),
@@ -559,6 +562,17 @@ const liftItem: Handler<'lift'> = {
   words: (i, g) => `${g === 'us' ? 'our' : 'their'} ${LIFT[i.what].says}`,
 };
 
-export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, lot: lotItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, power: powerItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
+const agentItem: Handler<'agent'> = {
+  tier: () => ITEM_TIER.agent,
+  block: (_i, g, c) => (heldBy(g === 'us' ? c.me : c.them, g === 'us' ? c.them : c.me) ? null : g === 'us' ? 'We hold none of theirs' : 'They hold none of ours'),
+  worth: (_i, g, c) => (g === 'us' ? heldWorth(c.them) : -heldWorth(c.me)) * c.cash,
+  deliver: (_i, g, c) => {
+    const [by, from] = g === 'us' ? [c.me, c.them] : [c.them, c.me], h = heldBy(by, from); if (!h) return;
+    dropHeld(h.id); D().applyDelta(from, by, AGENTS.held.regard);
+  },
+  words: (_i, g) => (g === 'us' ? 'their agent, sent home' : 'our agent, sent home'),
+};
+
+export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, lot: lotItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, power: powerItem, vote: voteItem, duty: dutyItem, lift: liftItem, agent: agentItem, stand: standItem };
 export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
 export { sanctioning, spareUnits, friendOf };

@@ -12,6 +12,9 @@ import { portsOf } from '@/store/blockades';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { captivesOf, demandProblem, pactsWith } from '@/store/statecraft';
 import { priceOf } from '@/config/influence';
+import { PATH, STEP_LABEL } from '@/config/quarrel';
+import { quarrelOf } from '@/store/quarrelState';
+import { oldEnemies, stageOf } from '@/store/peacePath';
 import { lacksInfluence } from '@/store/influence';
 import { useSimStore } from '@/store/simStore';
 import { drillWhyNot, teachable } from '@/store/training';
@@ -21,7 +24,7 @@ import { TREATY_ICON } from '@/ui/treatyIcons';
 import type { PaintedName } from '@/ui/icons/Painted';
 
 /* What each act lays on the paper. */
-export type Paper = 'act' | 'aid' | 'table' | 'gift' | 'exercise' | 'prisoners' | 'aims' | 'demand' | 'programme' | 'leave' | 'reasons' | 'host' | 'blockade';
+export type Paper = 'act' | 'aid' | 'table' | 'gift' | 'exercise' | 'prisoners' | 'aims' | 'demand' | 'programme' | 'leave' | 'reasons' | 'host' | 'blockade' | 'calm' | 'path';
 export interface Tile {
   id: string; label: string; icon: PaintedName; paper: Paper; /** Under the name: what it costs, or whether they would sign. */ says: string; tone?: 'good' | 'war'; /** What it costs in Influence. */ price?: number;
   def?: ActionDef; act?: CountryAct; treaty?: TreatyType; war?: string; order: number;
@@ -69,6 +72,9 @@ export function meetingTiles(target: string, group: MeetGroup): { tiles: Tile[];
     const S = useUnitStore.getState(), mine = S.units.filter((u) => u.nation === me && u.strength > 0), can = mine.some((u) => S.exercisePartners(u.id).includes(them)), free = mine.some((u) => !drillWhyNot(u, teachable(u, useSimStore.getState().gameHours)[0], them));
     if (!m.severed) add({ id: 'exercise', label: 'Joint exercise', icon: 'soldiers', paper: 'exercise', says: 'You choose the unit', order: 5 }, !can ? 'They will not train with us yet' : !free ? 'No unit of ours is free for it' : null);
   }
+  const q = quarrelOf(me, them), next = oldEnemies(me, them) ? PATH[stageOf(me, them)] : undefined;
+  if (group === 'friendship' && q) add({ id: 'calm', label: 'Calm the quarrel', icon: 'calm', paper: 'calm', says: `It stands at ${STEP_LABEL[q.step]}`, tone: 'war', order: 9 });
+  if (group === 'friendship' && next && !war) add({ id: 'path', label: `Next step: ${next.label.toLowerCase()}`, icon: 'pledge', paper: 'path', says: `${stageOf(me, them)} of ${PATH.length} steps to friendship`, price: next.price, order: 7 });
   if (group === 'friendship' && captivesOf(me, them) > 0) add({ id: 'prisoners', label: 'Send prisoners home', icon: 'asylum', paper: 'prisoners', says: `${captivesOf(me, them).toLocaleString('en-US')} men`, order: 8 });
   if (group === 'trade' && !war) add({ id: 'table', label: 'Make a deal', icon: 'trade', paper: 'table', says: 'Anything for anything', order: 99 });
   if (group === 'pressure' && !war) {

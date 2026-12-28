@@ -24,6 +24,10 @@ import { willTalk } from '@/sim/peace';
 import { unit } from '@/sim/people';
 import { controls, effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
 import { statecraft } from '@/sim/statecraftChannel';
+import { quarrelTurn, warOpen } from '@/store/quarrel';
+import { pathTurn } from '@/store/peacePath';
+import { recallTurn } from '@/store/embargo';
+import { tradeBondTurn } from '@/store/tradeBond';
 import { reachBetween, sideOf } from '@/sim/war';
 import { capitalProvinceOf } from '@/sim/territory';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
@@ -143,7 +147,7 @@ export function wantFrom(n: string, them: string, t: Temper): Demand | null {
 function makeGood(n: string): boolean {
   for (const u of useStatecraft.getState().ultimatums) {
     if (u.from !== n || u.state !== 'refused' || D().wars[pairKey(n, u.to)]) continue;
-    if (wouldFight(n, u.to, A.ultimatum.act)) { D().aiAct(n, u.to, 'declare_war', 'making good on a threat that was refused'); return true; }
+    if (warOpen(n, u.to) && wouldFight(n, u.to, A.ultimatum.act)) { D().aiAct(n, u.to, 'declare_war', 'making good on a threat that was refused'); return true; }
   }
   return false;
 }
@@ -356,6 +360,8 @@ export function aiStatecraftTurn(h: number): void {
   foes.clear();
   // what has rested long enough is forgotten
   if (turn % 13 === 0) useStatecraft.setState((s) => ({ rest: Object.fromEntries(Object.entries(s.rest).filter(([, until]) => until > h)) }));
+  quarrelTurn(h); pathTurn(h); recallTurn(h);
+  tradeBondTurn(turn, Object.entries(D().treaties).filter(([, l]) => l.includes('TRADE')).map(([k]) => k));
   warsTurn(turn);
 }
 onStatecraftTurn(aiStatecraftTurn);

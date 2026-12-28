@@ -22,6 +22,9 @@ import { resetNavalWar } from '@/store/navalWar';
 import { resetMarketWatch } from '@/store/marketWatch';
 import { useSettingsStore } from '@/store/settingsStore';
 import { resetInfluence } from '@/store/influence';
+import { resetAgents } from '@/store/agentState';
+import { seedAgents } from '@/store/agents';
+import { resetQuarrels } from '@/store/quarrelState';
 import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useFirstSteps } from '@/store/firstSteps';
@@ -29,12 +32,13 @@ import { useFirstSteps } from '@/store/firstSteps';
 export function startCampaign(nation: string): void {
   useNotificationStore.setState({ toasts: [], log: [] });
   for (const s of [useEconomyStore, usePoliticsStore, useDiplomacyStore, useBriefingStore, useDialogueStore, useRegimeStore, useCovertStore, useNuclearStore, useArmsStore, useMemoryStore, useWwpiStore]) s.getState().reset();
-  resetPrestige(); resetInfluence(); forgetLandmarks(); useMoods.getState().reset();
+  resetPrestige(); resetInfluence(); resetQuarrels(); resetAgents(); forgetLandmarks(); useMoods.getState().reset();
   useOrgStore.getState().reset();
   useSessionStore.getState().beginCampaign(nation, useSessionStore.getState().options);
   // The order of battle needs the player's nation: raised after it is set.
   useUnitStore.getState().reset();
   resetLandWar(); resetAirWar(); resetNavalWar(); resetMarketWatch();
+  seedAgents();
   useFirstSteps.setState({ at: useSettingsStore.getState().showTutorial ? 0 : null });
   useUIStore.getState().setFrontOverlay({ welcomeOpen: false, gameMenuOpen: false });
   useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, topic: null, subject: null, thing: null, pick: null, confirm: null, lens: 'overview', activeOverlay: 'sovereignty' });

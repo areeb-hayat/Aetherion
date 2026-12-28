@@ -5,6 +5,7 @@
  *   planStrike    what it would do, cost and meet on the way: nothing changes
  *   strikeZone    the strike
  */
+import { wellAimed } from '@/store/agentState';
 import { AIR, AIR_ROLE, MISSILE, MISSILE_RANGE_KM } from '@/config/air';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, type Skill } from '@/config/combatDictionary';
 import { MISSILES } from '@/config/armsDictionary';
@@ -209,9 +210,10 @@ export const weightOf = (through: number) => 0.6 + 0.4 * Math.min(1, through);
 /** Off each unit when it hits; x: 0 the least, 1 the most, by unit. */
 function hits(s: Omit<Sums, 'units'>, h: number, x: (id: string) => number): Sums['units'] {
   const list = [...s.on.units].sort((a, b) => UNIT_TYPES[b.type].weight * b.strength - UNIT_TYPES[a.type].weight * a.strength || (a.id < b.id ? -1 : 1));
+  const known = s.who.length ? wellAimed(s.who[0].nation, s.foe) : 1; // our agents have told where everything stands
   return list.map((t, i) => {
     const cover = coverOf(t, s.z, h), shelter = domainOfType(t.type) === 'land' ? 1 - (shelterOf(t)?.saves ?? 0) : 1;
-    const left = s.who.reduce((keep, u) => { const row = STRIKES[s.row]; return keep * (1 - Math.min(0.9, shareOf(row, cover, x(t.id)) * (i ? row.others : 1) * qualityOf(u, h) * fitOf(u, t) * weightOf(s.through))); }, 1);
+    const left = s.who.reduce((keep, u) => { const row = STRIKES[s.row]; return keep * (1 - Math.min(0.9, shareOf(row, cover, x(t.id)) * (i ? row.others : 1) * qualityOf(u, h) * fitOf(u, t) * weightOf(s.through) * known)); }, 1);
     return { t, loss: (1 - left) * shelter, cover };
   });
 }

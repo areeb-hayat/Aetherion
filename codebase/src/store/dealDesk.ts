@@ -128,7 +128,9 @@ function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Dea
   const all = parts(d);
   if (!all.length) return { says: 'Put something in the deal', bad: [] };
   if (c.hostile) return { says: c.hostile, bad: all.map(([i]) => i) };
-  if (c.close.tier === 0) return { says: `${nm(c.them)} will not deal with us: it ${tierGap(1, c.close)}`, bad: all.map(([i]) => i) };
+  // a prisoner is bought back from anybody: against money, or one of ours for one of theirs
+  const swap = all.some(([i]) => i.kind === 'agent') && all.every(([i]) => i.kind === 'agent' || i.kind === 'money');
+  if (c.close.tier === 0 && !swap) return { says: `${nm(c.them)} will not deal with us: it ${tierGap(1, c.close)}`, bad: all.map(([i]) => i) };
   if (!all.some(([i]) => twoWay(i))) {
     if (!d.give.length) return { says: 'Offer something', bad: [] };
     if (!d.get.length) return { says: 'Ask for something in return. To give without asking, send a gift', bad: [] };
@@ -136,7 +138,7 @@ function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Dea
   const bad: DealItem[] = [], less: Deal = { ...d, give: [], get: [] };
   let says = '', cut = '';
   for (const [i, g] of all) {
-    const h = handlerOf(i), need = h.tier(i, c), gap = g === 'them' || h.mutual ? tierGap(need, closeFor(i, c)) : null;
+    const h = handlerOf(i), need = h.tier(i, c), gap = swap ? null : g === 'them' || h.mutual ? tierGap(need, closeFor(i, c)) : null;
     const why = gap ? `${nm(c.them)} will not agree to ${g === 'them' && !twoWay(i) ? 'give us ' : ''}${h.words(i, g, c)}: it ${gap}` : h.block?.(i, g, c) ?? null;
     if (why) { bad.push(i); says ||= why; continue; }
     const l = h.limit?.(i, g, c, runOf(i, d));
@@ -717,7 +719,7 @@ export function thingsWith(them: string, g: Giver): { item: DealItem; text: stri
   for (const t of TECHS) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }
   for (const r of useOrgStore.getState().open) out.push({ kind: 'vote', resolution: r.id, vote: 'YES' }, { kind: 'vote', resolution: r.id, vote: 'NO' });
   for (const f of new Set([...foesOf(them), ...foesOf(us)])) out.push({ kind: 'stand', against: f });
-  out.push({ kind: 'duty' }, { kind: 'lift', what: 'sanctions' }, { kind: 'lift', what: 'controls' }, { kind: 'lift', what: 'border' });
+  out.push({ kind: 'agent' }, { kind: 'duty' }, { kind: 'lift', what: 'sanctions' }, { kind: 'lift', what: 'controls' }, { kind: 'lift', what: 'border' });
   return out.filter((i) => !handlerOf(i).block?.(i, g, c) && !(i.kind === 'made' && g === 'us' && handlerOf(i).limit?.(i, g, c, 1)?.item === null)).map((item) => ({ item, text: cap(words(item, g, c)) }));
 }
 /** One good deal to be had now: what the advisor says. */
