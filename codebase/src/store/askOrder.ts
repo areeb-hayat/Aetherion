@@ -194,7 +194,9 @@ export function showBattle(pid: number): void {
 /** The way to a weapon, step by step. */
 export const showPath = (id: string): void => useUIStore.getState().openThing({ kind: 'path', id });
 export const showNation = (id: string): void => useUIStore.getState().openThing({ kind: 'nation', id });
-export function openTrade(want: StockId, tab: 'market' | 'deals' | 'arms' | 'offers' = 'market'): void { useTrade.setState({ want, tab }); useUIStore.getState().openTopic('trade'); }
+/** The page of one good, open at buying, selling or making it. */
+export function openGood(id: StockId, side: 'buy' | 'sell' | 'make' = 'buy'): void { useTrade.setState({ want: id, side }); useUIStore.getState().openSubject({ kind: 'stock', id }); }
+export function openTrade(want: StockId, tab: 'market' | 'deals' | 'arms' | 'offers' = 'market'): void { if (tab === 'market') return openGood(want); useTrade.setState({ want, tab }); useUIStore.getState().openTopic('trade'); }
 export const openTopic = (id: TopicId): void => { if (id === 'trade' && !useTrade.getState().want) useTrade.setState({ want: 'OIL' }); useUIStore.getState().openTopic(id); };
 /** Where to put one: ask the map for a province of ours, then its own list of zones. */
 export function askWhere(code = '', name = 'a new building'): void {

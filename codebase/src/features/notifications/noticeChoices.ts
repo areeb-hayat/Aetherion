@@ -8,9 +8,8 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
 import { STOCK_IDS, STOCKS } from '@/config/stockpiles';
-import { openTrade, showNation, showPath } from '@/store/askOrder';
+import { openGood, openTopic, showNation, showPath } from '@/store/askOrder';
 import { PATH_NOTICE } from '@/store/pathFollow';
-import { useTrade } from '@/features/trade/common';
 import { deals, posts } from '@/store/stockpiles';
 import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
 import { closeBase, renewal, renewLease } from '@/store/leases';
@@ -79,12 +78,18 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // buyers for what we put up: the best of them here, all of them in the market
   if (e.id.startsWith('post:') || e.id.startsWith('unsold:')) {
     const p = posts().find((x) => x.id === e.id.slice(e.id.indexOf(':') + 1));
-    if (p) out.push({ id: 'post-see', label: p.bids?.length ? 'See the buyers' : 'Change the price', run: () => { openTrade(p.res); useTrade.setState({ side: 'sell' }); } });
+    if (p) out.push({ id: 'post-see', label: p.bids?.length ? 'See the buyers' : 'Change the price', run: () => openGood(p.res, 'sell') });
   }
 
   // a deal about to end: run it on
   const ending = e.id.startsWith('deal-end:') ? deals().find((d) => d.id === e.id.slice(9)) : undefined;
   if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, same terms', run: () => { const r = renewStanding(ending.id); return r.ok ? `Renewed for ${r.turns} turns` : r.reason ?? 'They will not renew'; } });
+
+  if (ending) { const res = STOCK_IDS.find((id) => ending.get.bag?.[id]); if (res) out.push({ id: 'sellers', label: 'Find sellers', kind: 'secondary', run: () => openGood(res, 'buy') }); }
+  // a deal that is over: what it brought must come from somewhere else
+  if (e.id.startsWith('deal-over:')) { const res = STOCK_IDS.find((id) => id === e.id.split(':')[1]); if (res) out.push({ id: 'sellers', label: 'Find sellers', run: () => openGood(res, 'buy') }); }
+  if (e.id === 'deals-wait') out.push({ id: 'get-money', label: 'Get money', run: () => openTopic('nation.budget') });
+  if (e.id.startsWith('full:')) { const res = STOCK_IDS.find((id) => id === e.id.slice(5)); if (res) out.push({ id: 'sell-it', label: 'Sell some', run: () => openGood(res, 'sell') }); }
 
   // a lease running out, or a host that wants us gone (S7b)
   if (e.id.startsWith('lease-end:')) { const id = e.id.slice(10), r = renewal(id); if (r) out.push({ id: 'lease-renew', label: 'Renew', hint: r.ok ? `${r.turns} more turns at ${money(r.rent)} a year` : r.reason, run: () => { const x = renewLease(id); return x.ok ? `Renewed for ${x.turns} turns` : x.reason ?? 'They will not renew'; } }); }
@@ -117,7 +122,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
 
   // a depot running out
   const short = e.category === 'ECONOMIC' ? STOCK_IDS.find((id) => e.headline.startsWith(STOCKS[id].label) && /run/.test(e.headline)) : undefined;
-  if (short) out.push({ id: 'buy', label: `Buy ${STOCKS[short].label.toLowerCase()}`, run: () => { openTrade(short); } });
+  if (short) out.push({ id: 'buy', label: 'Find sellers', run: () => openGood(short, 'buy') });
 
   // the one thing the notice is about
   const other = actionFor(e);

@@ -6,7 +6,7 @@ import { bagGoods } from '@/lib/amount';
 import { money, pct } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { imfEligible } from '@/sim/finance';
-import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
+import { askBuild, openGood, openTopic, showPlace } from '@/store/askOrder';
 import { loanOffers, sendDeal } from '@/store/dealDesk';
 import { playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore, type Unpaid } from '@/store/economyStore';
@@ -101,7 +101,7 @@ export function GetMoney() {
   return (
     <div data-testid="get-money">
       <p className="text-th-row">{treasury < 0 ? `We are ${money(-treasury)} below zero.` : n === null ? 'We take in more than we spend.' : `At this rate our money lasts ${n > 104 ? 'more than two years' : n < 1 ? 'less than one turn' : turnsText(n)}.`}</p>
-      <Way test="goods" name="Sell goods" says={spare.length ? 'We make more of these than we use. Paid as they leave.' : 'We have nothing over just now.'}>{spare.length > 0 && <div className="flex flex-wrap gap-1">{spare.map((r) => <Button key={r.id} data-noorder icon={r.id} onClick={() => openTrade(r.id)}>{STOCKS[r.id].label}</Button>)}</div>}</Way>
+      <Way test="goods" name="Sell goods" says={spare.length ? 'We make more of these than we use. Paid as they leave.' : 'We have nothing over just now.'}>{spare.length > 0 && <div className="flex flex-wrap gap-1">{spare.map((r) => <Button key={r.id} data-noorder icon={r.id} onClick={() => openGood(r.id, 'sell')}>{STOCKS[r.id].label}</Button>)}</div>}</Way>
       <Bonds />
       <Way test="loan" name="Borrow from a country" says={offers.length ? 'All of it at once. Their rivals will not like it.' : 'Nobody would lend to us now. Friendly countries do.'}>
         {offers.slice(0, 4).map((o) => <div key={o.lender} className="flex min-h-11 items-center gap-2 border-t border-th-hair first:border-t-0"><Country id={o.lender} className="min-w-0 flex-1" /><span className="text-th-label text-th-muted">{pct(o.rate, 1)}, {turnsText(o.turns)}</span><Button data-noorder onClick={() => useUIStore.getState().setConfirm({ title: `Borrow ${money(o.amount)}`, detail: `${pct(o.rate, 1)} a year, paid back over ${turnsText(o.turns)}.`, go: () => run(sendDeal(o.deal)) })}>{money(o.amount)}</Button></div>)}
@@ -122,7 +122,7 @@ const each = (cash: number, bag: Parameters<typeof bagGoods>[0]) => [cash > 0 &&
 /** How to come by a good that is short: buy it, or make it. */
 export function Find({ id }: { id: StockId }) {
   const best = chancesFor(id, 1)[0], name = STOCKS[id].label.toLowerCase();
-  return <><Button data-noorder onClick={() => openTrade(id, 'deals')}>Find sellers</Button>{best && <Button data-noorder title={`${best.name} in ${useWorldStore.getState().provinces.get(best.pid)?.name}`} onClick={() => askBuild(best)}>Make {name}</Button>}</>;
+  return <><Button data-noorder onClick={() => openGood(id, 'buy')}>Find sellers</Button>{best && <Button data-noorder title={`${best.name} in ${useWorldStore.getState().provinces.get(best.pid)?.name}`} onClick={() => askBuild(best)}>Make {name}</Button>}</>;
 }
 /** Under anything of ours that stands still: why, and what gets it going. */
 export function Paused({ id }: { id: string }) {

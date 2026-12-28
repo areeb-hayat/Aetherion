@@ -14,8 +14,13 @@ export const MARKET_RULES = {
   netTurns: 8,
   /** A buyer rebuilds its reserve over this many turns. */
   rebuildTurns: 8,
-  /** Ours is kept at this many turns of use by the standing orders: enough to ride out a bad week, and not a bill that empties the treasury. */
-  ourReserve: 4,
+  /** Our buying is by deals alone (SPEC_CLEAR_PLAY 5). A new campaign opens with what the country lacks already bought: from this many sellers for a good at most, none for more than `share` of it
+   *  while there are others, for terms spread between these two, so that they do not all end at once. */
+  opening: { sellers: 3, share: 0.5, terms: [18, 52] },
+  /** A seller we cannot pay waits this many turns, then the deal is over. */
+  waitTurns: 3,
+  /** Our people hear that a deal ends this many turns before. */
+  endWarn: 3,
   /** Standard price: factor = basket index x (wanted/offered)^demand x (sellers at start/sellers now)^sellers, held in the band. */
   demandExp: 0.5,
   sellerExp: 0.5,
@@ -49,6 +54,4 @@ export const MARKET_RULES = {
    *  and offers a price half way between ours and that. A sale worth a turn of their need or more earns `regard`.
    *  `feeling`: a country that cannot stand us pays this much more (few others would sell to it), one that likes us that much less. */
   post: { bids: 4, turns: 2, most: 8, regard: 1, atMost: 6, feeling: 0.2 },
-  /** A player's buy order starts on, up to this step. */
-  buyCeiling: 0.15 as Markup,
 };

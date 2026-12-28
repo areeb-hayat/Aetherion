@@ -16,7 +16,7 @@ import { nextTurnHas } from '@/sim/worksChannel';
 import { nextBills } from '@/store/works';
 import { useSimStore } from '@/store/simStore';
 import { nextTribute } from '@/store/statecraft';
-import { nextGoodsMoney } from '@/store/stockTrade';
+import { nextGoodsMoney, useMarket } from '@/store/stockTrade';
 import { imfTrancheSize, imfTranchesDue } from '@/sim/finance';
 
 const TURN_H = TURN_DAYS * 24, TURNS = YEAR_HOURS / TURN_H;
@@ -39,6 +39,7 @@ function rescuePart(until: number): number {
   return imf?.active ? Math.max(0, imfTranchesDue(imf, until) - imf.released) * imfTrancheSize(imf) : 0;
 }
 /** The same without what is built and made: that is paid out of what this leaves. */
+const beside = (): number => { const all = running().lines; return useSimStore.getState().treasury + all.reduce((n, l) => n + (l.label === MONEY.goods ? 0 : l.amount), 0); };
 function running(): { bonds: number; lines: NextLine[] } {
   const { ledger, financing } = useEconomyStore.getState(), me = playerActor();
   if (!ledger || !me) return { bonds: 0, lines: [] };
@@ -49,16 +50,20 @@ function running(): { bonds: number; lines: NextLine[] } {
     { label: 'Taxes, trade and royalties', amount: income / TURNS, budget: true },
     { label: 'Running the country and its debts', amount: (steady - income - bonds) / TURNS, budget: true },
     { label: 'Bonds sold', amount: bonds / TURNS, budget: true },
-    by('goods', nextGoodsMoney()),
     by('arms', nextArmsMoney()),
     by('bases', nextRents(me)),
     by('invest', nextStakes(me, now, until)),
     by('peace', instalments(me, until) + nextTribute(me)),
     by('loans', nextLent() + rescuePart(until)),
   ];
+  // the deals are settled with what the rest of the week leaves
+  all.splice(3, 0, by('goods', nextGoodsMoney(useSimStore.getState().treasury + all.reduce((n, l) => n + l.amount, 0)).sum));
   return { bonds: bonds / TURNS, lines: all.filter((l) => Math.abs(l.amount) >= 1) };
 }
 nextTurnHas.money = () => useSimStore.getState().treasury + running().lines.reduce((n, l) => n + l.amount, 0);
+
+nextTurnHas.waiting = () => { const c = useMarket.getState().contracts; return c.some((x) => (x.give.money ?? 0) > 0) ? nextGoodsMoney(beside()).waiting : NONE; };
+const NONE: ReadonlySet<string> = new Set();
 
 export function nextTurnMoney(): NextMoney {
   const { bonds, lines } = running(), bills = nextBills();

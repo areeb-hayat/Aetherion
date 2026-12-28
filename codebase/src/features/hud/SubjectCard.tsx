@@ -9,16 +9,18 @@ import { askedOf } from '@/store/asked';
 import { useSettingsStore } from '@/store/settingsStore';
 import { whyOf } from '@/store/whyMoved';
 import { isFull, isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
-import { askBuild, openTopic, openTrade, showPlace } from '@/store/askOrder';
+import { askBuild, openTopic, showPlace } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { popFactsFor, popsFor } from '@/sim/popsView';
 import { angerCauses } from '@/sim/pops';
 import { POP_LABEL } from '@/config/pops';
-import { stockView, flowsNow } from '@/store/stockpiles';
+import { deals, flowsNow, posts, stockView, type StockRow } from '@/store/stockpiles';
+import { Choice, useTrade } from '@/features/trade/common';
+import { BuyGood, Running, SellGood } from '@/features/trade/Good';
 import { STOCK_IDS } from '@/config/stockpiles';
-import { chancesFor, noChanceWhy, placesOf, sourcesOf, suppliesOf } from '@/store/sources';
+import { chancesFor, noChanceWhy, placesOf, sourcesOf } from '@/store/sources';
 import { useRegimeStore } from '@/store/regimeStore';
 import { usePrestige } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
@@ -32,7 +34,6 @@ import { ForceCard } from './ForceCard';
 import { useNow } from './useNow';
 
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
-const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const close = () => useUIStore.getState().openSubject(null);
 type Tone = 'good' | 'war' | 'info' | 'muted';
 const FILL: Record<Tone, string> = { good: 'bg-th-good', war: 'bg-th-war', info: 'bg-th-info', muted: 'bg-th-muted' };
@@ -60,29 +61,35 @@ function PlaceRow({ pid, text, onClick }: { pid: number; text: string; onClick?:
   return <button data-noorder onClick={onClick ?? (() => showPlace(pid))} className="flex min-h-8 w-full items-center justify-between gap-2 bg-transparent px-2 text-left text-th-row hover:bg-th-header"><span className="min-w-0 truncate">{place(pid)}</span><b className="shrink-0">{text}</b></button>;
 }
 
+/** One page for one good: what comes and goes, and the three ways to change it. */
 function Stock({ id }: { id: StockId }) {
-  const me = playerActor() ?? '', r = stockView(me).find((x) => x.id === id)!, f = flowsNow().get(me), k = STOCK_IDS.indexOf(id), home = f?.base[k] ?? 0, forces = f?.extra[k] ?? 0, net = netOf(r);
-  const abroad = r.bought + Math.max(0, r.dealt), top = Math.max(r.mined, abroad, home, forces, r.sold, 0.1), chances = chancesFor(id), sources = sourcesOf(id), supplies = suppliesOf(id);
+  const me = playerActor() ?? '', r = stockView(me).find((x) => x.id === id)!, f = flowsNow().get(me), k = STOCK_IDS.indexOf(id), home = f?.base[k] ?? 0, forces = Math.max(0, r.used - home), net = netOf(r), side = useTrade((s) => s.side);
+  const top = Math.max(r.mined, r.bought, home, forces, r.sold, 0.1), still = Math.abs(net) < 0.005 * Math.max(r.used, 1), name = STOCKS[id].label.toLowerCase(), bill = deals().filter((d) => d.get.bag?.[id] && d.give.money && !d.waited).reduce((n, d) => n + d.give.money! * d.arrives, 0), asked = posts().filter((p) => p.res === id && p.bids?.length).length;
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
       <LastTurn id={id} />
-      <p className="mb-3 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null ? <span className={r.turnsLeft < 4 ? 'font-semibold text-th-war' : ''}>, lasts {forTurns(r.turnsLeft)}</span> : net > 0.005 * Math.max(r.used, 1) && isFull(r) ? ', and the store is full: what we make on top is lost' : net > 0.005 * Math.max(r.used, 1) ? ', and growing' : ', and steady'}</p>
-      <Key id={id} />
+      <p className="mb-2 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null && !still ? <span className={r.turnsLeft < 6 ? 'font-semibold text-th-war' : ''}>, lasts {forTurns(r.turnsLeft)}</span> : isFull(r) && (net > 0 || r.rested > 0) ? r.rested > 0 ? ', and the store is full: the works rest' : ', and the store is full: what we make on top is lost' : still ? ', and steady' : ', and growing'}</p>
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${amountNumber(id, r.mined)}`} tone="good" />
-      <BarRow icon="trade" label="From abroad" value={abroad} of={top} text={`+${amountNumber(id, abroad)}`} tone="info" />
+      <BarRow icon="trade" label="From abroad" value={r.bought} of={top} text={`+${amountNumber(id, r.bought)}`} tone="info" />
       <BarRow icon="people" label="The country uses" value={home} of={top} text={less(id, home)} tone="muted" />
       <BarRow icon="soldiers" label="Forces, works and growth" value={forces} of={top} text={less(id, forces)} tone="war" />
-      {r.sold > 0 && <BarRow icon="money" label="Sold" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
-      {r.used > 0 && <p data-testid="own-share" className="mt-2 text-th-row">{r.mined >= r.used ? <><b>All we use is our own</b>, and {amountOf(id, r.mined - r.used)} a turn is left over.</> : <><b>{Math.round((r.mined / r.used) * 100)}%</b> of what we use is our own.{r.bought > 0 ? ` The rest is bought. Every new works here cuts that by what its zone gives.` : ' Nothing is bought: switch buying on under Buy or sell.'}</>}</p>}
-      <p className="mt-2 text-th-micro text-th-muted">A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}. {r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</p>
-      <Head>More of it</Head>
-      {chances.slice(0, 3).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${amountOf(id, c.gain)}`} onClick={() => askBuild(c)} />)}
-      <p className="px-2 text-th-micro text-th-muted">{chances.length ? 'Click one here or on the map to build there.' : noChanceWhy(id)}</p>
-      <Button className="mt-2 w-full" onClick={() => openTrade(id)}>Buy or sell {STOCKS[id].label.toLowerCase()}</Button>
-      {supplies.length > 0 && <><Head>From abroad</Head>{supplies.slice(0, 4).map((s) => <p key={s.from} className="flex min-h-8 items-center justify-between gap-2 px-2 text-th-row" title={s.trouble ?? undefined}><span className="min-w-0 truncate">{nameOf(s.from)}<span className="text-th-micro text-th-muted"> {s.deal ? 'deal' : 'market'}, {s.trouble ? 'way in trouble' : s.by === 'sea' ? 'by sea' : 'by land'}</span></span><b className="shrink-0 whitespace-nowrap">+{amountOf(id, s.amount)}</b></p>)}</>}
-      {sources.length > 0 && <><Head>Our best places</Head>{sources.slice(0, 4).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={`+${amountOf(id, s.amount)}`} />)}</>}
+      {r.sold > 0 && <BarRow icon="money" label="Sold abroad" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
+      <p data-testid="good-net" className="mt-2 flex items-baseline justify-between gap-2 border-t border-th-ink pt-2 text-th-row"><span>A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}{bill > 0 && <span className="text-th-muted">, for {money(bill)}</span>}</span><b className={`text-th-title ${still ? '' : net < 0 ? 'text-th-war' : 'text-th-good'}`}>{still ? '0' : `${net < 0 ? '−' : '+'}${amountNumber(id, Math.abs(net))}`}</b></p>
+      <div className="mb-3 mt-3"><Choice label={`What to do about ${name}`} value={side} onChange={(v) => useTrade.setState({ side: v })} options={[{ v: 'buy' as const, text: 'Buy' }, { v: 'sell' as const, text: asked ? 'Sell: answered' : 'Sell' }, { v: 'make' as const, text: 'Make more' }]} /></div>
+      {side !== 'make' && <Running id={id} way={side} />}
+      {side === 'buy' ? <BuyGood key={id} me={me} id={id} row={r} /> : side === 'sell' ? <SellGood key={id} id={id} row={r} /> : <MakeMore id={id} r={r} />}
     </CardFrame>
   );
+}
+function MakeMore({ id, r }: { id: StockId; r: StockRow }) {
+  const chances = chancesFor(id), sources = sourcesOf(id);
+  return (<>
+    {r.used > 0 && <p data-testid="own-share" className="mb-2 text-th-row">{r.mined >= r.used ? <><b>All we use is our own</b>, and {amountOf(id, r.mined - r.used)} a turn is left over.</> : <><b>{Math.round((r.mined / r.used) * 100)}%</b> of what we use is our own.</>} <span className="text-th-muted">{r.short && SHORT_BITES[id] ? SHORT_BITES[id] : STOCKS[id].use}</span></p>}
+    <Key id={id} />
+    {chances.slice(0, 5).map((c) => <PlaceRow key={c.pid} pid={c.pid} text={`+${amountOf(id, c.gain)}`} onClick={() => askBuild(c)} />)}
+    <p className="px-2 text-th-micro text-th-muted">{chances.length ? 'Click one here or on the map to build there.' : noChanceWhy(id)}</p>
+    {sources.length > 0 && <><Head>Our best places</Head>{sources.slice(0, 4).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={`+${amountOf(id, s.amount)}`} />)}</>}
+  </>);
 }
 
 const MOOD = ['The strongest anger', 'Where it is worst'];

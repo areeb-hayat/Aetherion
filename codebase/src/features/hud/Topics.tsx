@@ -119,7 +119,7 @@ function Stocks({ me }: { me: string }) {
       {stockView(me).filter((r) => r.cap > 0).map((r) => {
         const raw = r.made - r.used - r.sold, net = Math.abs(raw) < 0.005 * Math.max(r.used, 1) ? 0 : raw;
         return (
-          <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${amountOf(r.id, r.mined)}, bought ${amountOf(r.id, r.bought)}, from deals ${amountOf(r.id, r.dealt)}, used ${amountOf(r.id, r.used)}, sold ${amountOf(r.id, r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
+          <button key={r.id} title={`${STOCKS[r.id].use} Our own output ${amountOf(r.id, r.mined)}, from abroad ${amountOf(r.id, r.bought)}, used ${amountOf(r.id, r.used)}, sold ${amountOf(r.id, r.sold)} a turn. Click to trade.`} onClick={() => openTrade(r.id)}
             className="flex min-h-11 w-full items-center gap-2 border-b border-th-hair text-left last:border-b-0 hover:bg-th-header">
             <Painted name={r.id} size={24} />
             <span className="min-w-0 flex-1 leading-tight"><b className="block text-th-row">{STOCKS[r.id].label}</b><span className={`text-th-label ${r.short ? 'text-th-war' : 'text-th-muted'}`}>{r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met` : r.turnsLeft === null ? (net > 0 && isFull(r) ? 'The store is full' : 'Not running out') : `Runs out in ${turnsText(r.turnsLeft)}`}</span></span>

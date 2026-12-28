@@ -27,7 +27,7 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { lineOf, plantsOf, usePlants } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
-import { householdsPay, marketView, nextGoodsMoney, setBuyOrder, useMarket } from '@/store/stockTrade';
+import { householdsPay, marketView, nextGoodsMoney, useMarket } from '@/store/stockTrade';
 import { REAL } from '@/config/realGoods';
 import { SPEC_BY_CODE } from '@/config/unitSpecs';
 import { amountOf, typedToUnits } from '@/lib/amount';
@@ -66,13 +66,13 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
     if (p) { usePlants.setState((s) => ({ lines: { ...s.lines, [p.id]: { ...lineOf(p.id), keep: 999, toolUntil: undefined } } })); ok(nextTurnMoney().total < deal - 1e6, `a plant put to work shows at once (${m(nextTurnMoney().total - deal)})`); }
   });
 
-  run('qa: the goods on the header look ahead too: a deal and a standing order show at once', () => {
-    freshCampaign('PAK'); play(28 / 360);
+  run('qa: the goods on the header look ahead too: a deal shows at once', () => {
+    freshCampaign('PAK'); play(28 / 360); const signed = useMarket.getState().contracts;
     const change = (id: StockId) => { const r = stockView('PAK').find((x) => x.id === id)!; return r.made - r.used - r.sold; }, oil = change('OIL');
-    setBuyOrder('OIL', false, 0.15 as never); const none = change('OIL'); ok(none < oil - 1000, `no oil bought any more: ${oil.toFixed(0)} a turn becomes ${none.toFixed(0)}`);
+    useMarket.setState({ contracts: [] }); const none = change('OIL'); ok(none < oil - 1000, `no deal for oil any more: ${oil.toFixed(0)} a turn becomes ${none.toFixed(0)}`);
     useMarket.setState((s) => ({ contracts: [...s.contracts, { id: 'qa2', partner: 'SAU', give: { money: 1e6 }, get: { bag: { OIL: 40 } }, turnsLeft: 9, since: s.turn, arrives: 1 } as never] }));
     ok(Math.abs(change('OIL') - none - 40) < 1, `40 thousand barrels a turn by a deal: ${none.toFixed(0)} becomes ${change('OIL').toFixed(0)}`);
-    useMarket.setState({ contracts: [] }); setBuyOrder('OIL', true, 0.15 as never); ok(Math.abs(change('OIL') - oil) < 1, 'and back');
+    useMarket.setState({ contracts: signed }); ok(Math.abs(change('OIL') - oil) < 1, 'and back');
   });
 
   run('qa: forty liars are not forty times one', () => {

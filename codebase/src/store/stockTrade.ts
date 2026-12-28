@@ -5,7 +5,7 @@
  */
 import { uraniumFriend } from '@/sim/stockChannel';
 import { whole, type Bits } from '@/sim/bits';
-import { amountOf } from '@/lib/amount';
+import { amountGoods, amountOf } from '@/lib/amount';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -24,6 +24,7 @@ import { reachBetween } from '@/sim/war';
 import { SECTOR_ORDER, SMUGGLE, type Sector } from '@/config/tradeRules';
 import { sanctionedSectors, sectorOfStock, useTradeState } from '@/store/tradeState';
 import { work } from '@/sim/buildingChannel';
+import { nextTurnHas } from '@/sim/worksChannel';
 import { ways } from '@/store/tradeLanes';
 import { dirKey, pairKey } from '@/sim/diplomacy';
 import { HONOUR } from '@/config/dealsDictionary';
@@ -40,7 +41,7 @@ import { useOrgStore, allOrgs } from '@/store/orgStore';
 import { mapSides } from '@/store/unitStore';
 import { borderNations } from '@/store/borders';
 import { useNotificationStore } from '@/store/notificationStore';
-import { gameDate } from '@/lib/format';
+import { gameDate, money } from '@/lib/format';
 
 const K = STOCK_IDS.length;
 
@@ -49,8 +50,7 @@ const K = STOCK_IDS.length;
 /** A country that wants what we posted: so many units, at this price each. `regard`: they will think better of us for it. */
 export interface Bid { nation: string; units: number; each: number; arrives: number; regard: boolean }
 /** Goods of ours up for sale. `bids` is null until the first turn has passed; empty: nobody wants it at this price. */
-export interface Post { id: string; res: StockId; units: number; markup: Markup; since: number; bids: Bid[] | null }
-export interface BuyOrder { res: StockId; on: boolean; maxMarkup: Markup }
+export interface Post { id: string; res: StockId; units: number; markup: Markup; since: number; bids: Bid[] | null; /** So much a turn, for so many turns; left out: all at once. */ turns?: number }
 export interface MarketRow { id: StockId; price: number | null; change: number; sellers: number; offered: number; wanted: number; says: string }
 export interface Listing { id: string; seller: string; res: StockId; units: number; markup: Markup; price: number; delivered: number; arrives: number; ok: boolean; reason?: string }
 export interface TradeReport {
@@ -58,22 +58,17 @@ export interface TradeReport {
   bought: { from: string; res: StockId; units: number; money: number; byHand?: boolean }[];
   allowance: number;
   ended: { partner: string; why: string }[];
-  /** What our standing orders asked for this turn, whether or not anything reached us. */
-  asked?: StockId[];
-  /** ...and how many units of each. */
-  askedFor?: Partial<Record<StockId, number>>;
 }
 
-interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number;
+interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number; /** Turns the seller has waited for our money. */ waited?: number;
   /** Dollars handed over at the signing against what this deal still brings (above 0: they paid us ahead), and the turns it is earned over. */ ahead?: { money: number; turns: number } }
 const termOf = (c: Contract): number => Math.max(1, c.term ?? useMarket.getState().turn - c.since + c.turnsLeft);
 /** What ending `c` now costs in regard: the whole of it at the start, a quarter of it in the last stretch. */
 const cancelCostOf = (c: Contract): number => Math.round(R.cancelOpinion * Math.max(R.cancelFloor, Math.min(1, c.turnsLeft / termOf(c)))) || R.cancelOpinion;
 
 interface State {
-  /** What the player has up for sale, and its standing buy orders (absent = the default, on). */
+  /** What the player has up for sale. */
   posts: Post[];
-  orders: Partial<Record<StockId, Omit<BuyOrder, 'res'>>>;
   contracts: Contract[];
   seq: number;
   turn: number;
@@ -91,6 +86,8 @@ interface State {
   /** The player's gap (burns more than it makes) on day one: what its budget already pays for. */
   opening: number[] | null;
   openingFor: string | null;
+  /** What the deals it opens with cost it a turn, by good: its people and firms go on paying that. */
+  openBill: number[] | null;
   /** What the last turn brought each nation by trade, and what left it. */
   arrived: Record<string, Partial<Record<StockId, number>>>;
   left: Record<string, Partial<Record<StockId, number>>>;
@@ -107,8 +104,8 @@ interface State {
 
 const noReport = (): TradeReport => ({ sold: [], bought: [], allowance: 0, ended: [] });
 const fresh = (): State => ({
-  posts: [], orders: {}, contracts: [], seq: 0, turn: 0, price: null, last: null,
-  sellers: [], offered: [], wanted: [], aiStep: [], n0: null, even: null, opening: null, openingFor: null, arrived: {}, left: {}, imported: {}, taken: {}, bills: {}, tradeNet: {}, report: noReport(),
+  posts: [], contracts: [], seq: 0, turn: 0, price: null, last: null,
+  sellers: [], offered: [], wanted: [], aiStep: [], n0: null, even: null, opening: null, openingFor: null, openBill: null, arrived: {}, left: {}, imported: {}, taken: {}, bills: {}, tradeNet: {}, report: noReport(),
 });
 export const useMarket = create<State>()(persist(() => fresh(), { name: 'aetherion-market', version: 1, storage: deferredStorage<State>() }));
 export const resetMarket = () => { useMarket.setState(fresh(), true); flowCache = null; geo = new Map(); geoTurn = -1; kept = null; };
@@ -294,10 +291,9 @@ const contractFlow = (me: string | null, n: string, k: number, side: 'out' | 'in
 };
 
 /** Units of ours up for sale. */
-const posted = (res: StockId): number => useMarket.getState().posts.reduce((n, p) => n + (p.res === res ? p.units : 0), 0);
+const posted = (res: StockId): number => useMarket.getState().posts.reduce((n, p) => n + (p.res === res && !p.turns ? p.units : 0), 0);
 /** Whoever sells the world what we could have and did not: others dig deeper, so one country that keeps its goods starves nobody. */
 const ELSEWHERE = '';
-const orderOf = (res: StockId): Omit<BuyOrder, 'res'> => useMarket.getState().orders[res] ?? { on: true, maxMarkup: R.buyCeiling };
 
 let warsKept: { wars: unknown; in: Set<string> } | null = null;
 /** Every country in a war, its own or a friend's. */
@@ -307,16 +303,15 @@ const fighting = (): Set<string> => {
   return warsKept.in;
 };
 
-/** Ours covers ALL we use (owner, 2026-12-27: "I made so many mines and was always in a negative"): what our works do not make, the war, new units and buildings
- *  included, and it rebuilds a low depot. So a new mine cuts the bill, and past the need the depot grows.
+/** What a country goes to the market for. We never do: what we lack is a figure for our screens, and we buy it by deals (SPEC_CLEAR_PLAY 5).
  *  For the others at war the market covers the PEACETIME gap (brief 3): what war and units raised since burn on top comes out of the depot, and the depot is
  *  only rebuilt once nothing extra is being burnt. Ground lost does not add to the order, ground taken does not shrink it. */
 const wantOf = (me: string | null, s: Side, k: number): number => {
   // the others build works all the time: at peace what those burn is bought like the rest, or a country would starve by building
   const calm = s.id !== me && !fighting().has(s.id);
-  // what is made has no home use: the standing order keeps the small stock every depot opens with
+  if (s.id === me) return Math.max(0, s.use[k] - s.made[k] - contractFlow(me, s.id, k, 'in'));
+  // what is made has no home use: they keep the small stock every depot opens with
   if (isMade(STOCK_IDS[k])) return Math.max(0, MADE_DEPOT.opening - s.own[k] - s.imp[k] - s.made[k] - contractFlow(me, s.id, k, 'in'));
-  if (s.id === me) return Math.max(0, s.use[k] - s.made[k] - contractFlow(me, s.id, k, 'in') + Math.max(0, R.ourReserve * s.use[k] - s.own[k] - s.imp[k]) / R.rebuildTurns);
   const extra = calm ? 0 : s.flow.extra[k];
   // what new wells and works give is not bought any more; what a war takes comes out of the depot, not off the market
   return wantedOf(s.use[k] - extra, Math.max(s.flow.home[k], s.made[k]), contractFlow(me, s.id, k, 'in'), extra > 1e-9 ? Infinity : s.own[k] + s.imp[k]);
@@ -341,7 +336,7 @@ export function listedNow(nation: string, res: StockId): number {
 /** What trade brought `nation` last turn and took from it. Before the first turn, a gap is expected to be bought. */
 export function lastTrade(nation: string, res: StockId, gap: number): { in: number; out: number } {
   const st = useMarket.getState();
-  if (!st.turn) return { in: nation === playerActor() && !orderOf(res).on ? 0 : Math.max(0, gap), out: 0 };
+  if (!st.turn) return { in: nation === playerActor() ? 0 : Math.max(0, gap), out: 0 };
   return { in: st.arrived[nation]?.[res] ?? 0, out: st.left[nation]?.[res] ?? 0 };
 }
 
@@ -359,7 +354,7 @@ function setPrices(world = sides()): void {
       const u = listed(me, s, k);
       off += u;
       if (u >= R.countedSeller * making[k] && u > 0) n++;
-      want += wantOf(me, s, k);
+      if (s.id !== me) want += wantOf(me, s, k);
     }
     if (id === 'URANIUM') { want = off; n = st.n0?.[k] ?? n; }
     sellers[k] = n; offered[k] = off; wanted[k] = want;
@@ -381,8 +376,8 @@ function ready(): void {
   const key = `${me}:${useWorldStore.getState().provinceCount}`;
   if (st.price && flowCache === key && st.openingFor === me) return;
   flowCache = key;
-  const world = sides();
-  if (me && st.openingFor !== me) {
+  const world = sides(), fresh = !!me && st.openingFor !== me;
+  if (me && fresh) {
     const s = world.get(me);
     const opening = STOCK_IDS.map((_, k) => (s ? Math.max(0, s.use[k] - s.made[k]) : 0));
     const p0 = openingPrices(), bills: Record<string, number> = {};
@@ -390,7 +385,29 @@ function ready(): void {
     useMarket.setState({ opening, openingFor: me, bills });
   }
   if (!useMarket.getState().price) setPrices(world);
+  if (me && fresh) openingDeals(me, world);
 }
+
+/** A new campaign: what the country lives on from abroad is bought already, from whoever would most likely sell it: near, on good terms, with enough over. */
+function openingDeals(me: string, world: Map<string, Side>): void {
+  const mine = world.get(me); if (!mine || useMarket.getState().turn > 0 || !openWithDeals.on) return;
+  const [least, most] = R.opening.terms, signed: Omit<Contract, 'turnsLeft' | 'term'>[] = [], { price, seq, turn } = useMarket.getState();
+  STOCK_IDS.forEach((id, k) => {
+    const gap = mine.use[k] - mine.made[k]; if (isMade(id) || gap <= 1e-6 || price?.[k] == null) return;
+    const from = offersFor(id, world).filter((x) => x.ok && x.turn > 1e-6).sort((a, b) => a.each * (1 - a.regard / 400) - b.each * (1 - b.regard / 400) || (a.seller < b.seller ? -1 : 1));
+    // the cheapest of those who can send a good part of it; where they are not enough, the largest of the others
+    const big = from.filter((x) => x.turn >= gap / 4).slice(0, R.opening.sellers), pick = [...big]; let can = big.reduce((n, x) => n + x.turn, 0);
+    for (const x of [...from].sort((a, b) => b.turn - a.turn)) { if (can >= gap) break; if (!pick.includes(x)) { pick.push(x); can += x.turn; } }
+    const take = new Map<string, number>(); let left = gap;
+    for (const cap of [R.opening.share * gap, Infinity]) for (const x of pick) { const had = take.get(x.seller) ?? 0, n = Math.min(left, cap - had, x.turn - had); if (n > 1e-6) { take.set(x.seller, had + n); left -= n; } }
+    for (const x of from) { const n = take.get(x.seller); if (n) signed.push({ id: '', partner: x.seller, give: { money: (n / x.arrives) * x.each }, get: { bag: { [id]: n / x.arrives } }, since: turn, arrives: x.arrives }); }
+  });
+  const n = signed.length;
+  useMarket.setState((s) => ({ seq: seq + n, contracts: [...s.contracts, ...signed.map((c, i) => { const term = Math.round(least + (most - least) * ((i * 0.618034) % 1)); return { ...c, id: `C${seq + 1 + i}`, turnsLeft: term, term }; })], openBill: STOCK_IDS.map((id) => signed.reduce((m, c) => m + (c.get.bag![id] ? c.give.money! * c.arrives : 0), 0)), price: null, last: null, n0: null, even: null }));
+  setPrices(world);
+}
+/** (the checks of the bare market open without them) */
+export const openWithDeals = { on: true };
 
 /* ---- money and goods ------------------------------------------------------------------------------------------------ */
 
@@ -401,7 +418,8 @@ const treasury = () => useSimStore.getState().treasury;
 const grownSince = (nation: string): number => { const was = openingLedger(nation)?.gdp ?? 0; return was > 0 ? (nationLedger(nation)?.gdp ?? was) / was : 1; };
 export function householdsPay(nation: string): number {
   ready();
-  const opening = useMarket.getState().opening, unmet = useStockpiles.getState().unmet[nation] ?? {}, p0 = openingPrices();
+  const { opening, openBill } = useMarket.getState(), unmet = useStockpiles.getState().unmet[nation] ?? {}, p0 = openingPrices();
+  if (openBill) return grownSince(nation) * STOCK_IDS.reduce((n, id, k) => n + openBill[k] * (1 - (unmet[id] ?? 0)), 0);
   return opening ? R.freightUsual * grownSince(nation) * STOCK_IDS.reduce((n, id, k) => n + (opening[k] ?? 0) * p0[k] * (1 - (unmet[id] ?? 0)), 0) : 0;
 }
 
@@ -429,7 +447,8 @@ addOpinionTerm((a, b) => { const k = b === playerActor() ? oreOf(b, 'cocoa') : 0
 function dropContract(c: Contract, why: string): void {
   const st = useMarket.getState();
   useMarket.setState({ contracts: st.contracts.filter((x) => x.id !== c.id), report: { ...st.report, ended: [...st.report.ended, { partner: c.partner, why }] } });
-  note('HIGH', `Deal with ${nameOf(c.partner)} ended`, why);
+  const res = bagList(c.get.bag)[0];
+  note('HIGH', `Deal with ${nameOf(c.partner)} ended`, `${why}.${res ? ` It brought us ${amountGoods(res, c.get.bag![res]!)} a turn.` : ''}`, `deal-over:${res ?? ''}:${c.id}`);
 }
 
 /** A deal broken costs whoever broke it trust and name, by how much of it was still to run. */
@@ -491,6 +510,7 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
   /** Own goods (depot, then this turn's making) still there to leave. */
   const free = (s: Side, k: number) => s.own[k] + made.get(s.id)![k] - out.get(s.id)![k];
 
+  const held = new Map<string, number>();
   /* contracts, in the order signed: a promise comes before the supplier's own use */
   for (const c of [...useMarket.getState().contracts]) {
     const them = world.get(c.partner);
@@ -498,7 +518,10 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
     const l = link(mine.id, them.id);
     const short = (s: Side, o: Offer) => STOCK_IDS.some((id, k) => (o.bag?.[id] ?? 0) > free(s, k) + 1e-6);
     const pay = c.give.money ?? 0;
-    if (pay > treasury() || short(mine, c.give)) { dropContract(c, pay > treasury() ? 'We could not pay' : 'We did not have the goods'); shiftOpinion(c.partner, R.cancelOpinion); wordBroken(me!, c); continue; }
+    if (l.arrives <= 0.005) { dropContract(c, 'Nothing gets through any more: the way is shut'); continue; }
+    // no money: the seller sends nothing and waits a little
+    if (pay > 0 && pay > treasury() && (c.waited ?? 0) < R.waitTurns) { held.set(c.id, (c.waited ?? 0) + 1); continue; }
+    if ((pay > 0 && pay > treasury()) || short(mine, c.give)) { dropContract(c, pay > treasury() ? 'We could not pay' : 'We did not have the goods'); shiftOpinion(c.partner, R.cancelOpinion); wordBroken(me!, c); continue; }
     // what they pay for goods they are short of is in their budget already, like ours; the rest comes out of their reserves
     const due0 = c.get.money ?? 0, budget = STOCK_IDS.reduce((n, id, k) => n + Math.min(c.give.bag?.[id] ?? 0, Math.max(0, them.use[k] - them.made[k])) * p0[k], 0);
     if (due0 > budget && !aiPay(c.partner, due0 - budget)) { dropContract(c, `${nameOf(c.partner)} could not pay`); wordBroken(c.partner, c); continue; }
@@ -547,12 +570,9 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
       if (units > 0) sellers.push({ id: s.id === me ? ELSEWHERE : s.id, units, markup: aiStep[k] });
       const want = wantOf(me, s, k);
       if (want <= 1e-9) continue;
+      if (s.id === me) continue; // we buy by deals alone
       const cover = s.use[k] > 0 ? (s.own[k] + s.imp[k]) / s.use[k] : Infinity;
-      if (s.id === me) {
-        const order = orderOf(id);
-        const ask = Math.min(want, Math.max(0, s.cap[k] - s.own[k] - s.imp[k] + s.use[k]));
-        if (order.on) (report.asked ??= []).push(id), (report.askedFor ??= {})[id] = ask, buyers.push({ id: s.id, want: ask, ceiling: order.maxMarkup, money: Math.max(0, treasury()), cover });
-      } else buyers.push({ id: s.id, want, ceiling: aiCeiling(cover), money: Infinity, cover });
+      buyers.push({ id: s.id, want, ceiling: aiCeiling(cover), money: Infinity, cover });
     }
     const way = links(id), fills: Fill[] = match(buyers, sellers, price, (a, b) => (b !== ELSEWHERE ? way(a, b) : { blocked: a === me ? 'Ours' : null, distance: 1, bloc: false, sanctioned: false, arrives: 1 }));
     for (const f of fills) {
@@ -561,11 +581,6 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
       came0.get(f.buyer)![k] += f.units;
       if (f.seller !== ELSEWHERE) tally(earned, f.seller, f.units * price * (1 + aiStep[k]) * R.stateShare);
       tally(spent, f.buyer, f.units * f.paid);
-      if (f.buyer === me) {
-        const money = f.units * f.paid;
-        spendTreasury(money, 'goods');
-        report.bought.push({ from: f.seller, res: id, units: f.units, money });
-      }
     }
   }
   yield;
@@ -611,21 +626,38 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
 
   /* set up the next turn */
   const st = useMarket.getState();
-  const contracts = st.contracts.map((c) => ({ ...c, turnsLeft: c.turnsLeft - 1, ...(c.ahead ? { ahead: c.ahead.turns > 1 ? { money: c.ahead.money * (1 - 1 / c.ahead.turns), turns: c.ahead.turns - 1 } : undefined } : {}) }));
+  const contracts = st.contracts.map((c): Contract => held.has(c.id) ? { ...c, waited: held.get(c.id) } : ({ ...c, waited: undefined, turnsLeft: c.turnsLeft - 1, ...(c.ahead ? { ahead: c.ahead.turns > 1 ? { money: c.ahead.money * (1 - 1 / c.ahead.turns), turns: c.ahead.turns - 1 } : undefined } : {}) }));
   for (const c of contracts) {
     // a deal run to the end earns trust, a little as it goes and more when it is done; there is a ceiling on what deals alone can buy
+    if (c.waited) continue;
     const run = termOf(c) - c.turnsLeft;
     const gain = c.turnsLeft <= 0 ? R.finishOpinion : run % R.keepEvery === 0 ? R.keepOpinion : 0;
     if (gain > 0) keepRegard(c.partner, gain);
-    if (c.turnsLeft === 2) note('MEDIUM', `Deal with ${nameOf(c.partner)} ends in 2 turns`, undefined, `deal-end:${c.id}`);
+    if (c.turnsLeft === R.endWarn && termOf(c) > R.endWarn) note('MEDIUM', `Deal with ${nameOf(c.partner)} ends in ${R.endWarn} turns`, `${bringsWords(c)} Renew it, or find another.`, `deal-end:${c.id}`);
     if (c.turnsLeft <= 0) st.report.ended.push({ partner: c.partner, why: 'The term is over' });
   }
+  tellWaiting(contracts.filter((c) => c.waited));
   useMarket.setState({ imported, arrived, left, contracts: contracts.filter((c) => c.turnsLeft > 0) });
   yield;
   const after = sides(flows, { ...stock, ...next });
   setPrices(after);
   callBids(after);
   return { stock: next, unmet };
+}
+
+/** What the deals of ours bring next turn and take, by good: those the seller waits on bring nothing. */
+export function dealFlows(): { in: number[]; out: number[] } {
+  ready();
+  const { contracts } = useMarket.getState(), wait = nextTurnHas.waiting(), on = contracts.filter((c) => !wait.has(c.id));
+  return { in: STOCK_IDS.map((id) => on.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) * (c.arrives ?? 1), 0)), out: STOCK_IDS.map((id) => on.reduce((n, c) => n + (c.give.bag?.[id] ?? 0) * (c.arrives ?? 1), 0)) };
+}
+/** "It brings us 85K barrels of oil a turn." */
+const bringsWords = (c: Contract): string => { const say = (o: Offer) => [o.money ? money(o.money) : '', ...bagList(o.bag).map((id) => amountGoods(id, o.bag![id]!))].filter(Boolean).join(' and '); return `It brings us ${say(c.get) || 'nothing'} a turn${c.give.money || bagList(c.give.bag).length ? ` for ${say(c.give)}` : ''}.`; };
+function tellWaiting(list: readonly Contract[]): void {
+  const id = 'deals-wait'; if (!list.length) { useNotificationStore.getState().dismiss(id); return; }
+  const last = Math.max(...list.map((c) => c.waited!)), left = R.waitTurns - last;
+  useNotificationStore.getState().dismiss(id);
+  note('HIGH', list.length === 1 ? `${nameOf(list[0].partner)} waits for our money` : `${list.length} sellers wait for our money`, `Nothing comes until we can pay ${money(list.reduce((n, c) => n + (c.give.money ?? 0), 0))} a turn. ${left > 0 ? `They wait ${left} more turn${left === 1 ? '' : 's'}, then the deal is over and they think less of us.` : 'If we cannot pay next turn, the deal is over and they think less of us.'}`, id);
 }
 
 /** Regard earned by keeping deals: only while what trade has bought with them is under the ceiling. */
@@ -671,12 +703,40 @@ export function listingsFor(buyer: string, res: StockId): Listing[] {
     // buying now takes from what is already in their depot: this turn's making is not there yet
     const units = Math.max(0, Math.min(listed(me, s, k) - (st.taken[`${s.id}|${res}`] ?? 0), s.own[k]));
     if (units < 1) continue;
-    const l = link(buyer, s.id);
+    const l = link(buyer, s.id), add = buyer === me ? askExtra(s.id, me) : 0;
     const markup = st.aiStep[k] ?? 0;
     const ask = price * (1 + markup);
-    rows.push({ id: `${s.id}|${res}`, seller: s.id, res, units, markup, price: ask, delivered: deliveredPrice(ask, l), arrives: l.arrives, ok: !l.blocked && l.arrives > 0, reason: l.blocked ?? (l.arrives > 0 ? undefined : 'A blockade lets nothing through') });
+    rows.push({ id: `${s.id}|${res}`, seller: s.id, res, units, markup, price: ask, delivered: deliveredPrice(ask, l) * (1 + (add ?? 0)), arrives: l.arrives, ok: !l.blocked && l.arrives > 0 && add !== null, reason: l.blocked ?? (l.arrives > 0 ? add === null ? 'Will not sell to us: they dislike us' : undefined : 'A blockade lets nothing through') });
   }
   return rows.sort((a, b) => Number(b.ok) - Number(a.ok) || a.delivered - b.delivered || a.seller.localeCompare(b.seller));
+}
+
+/** What a seller asks of us: at once out of its stores, and a turn out of what it makes more than it uses. A country that is cool to us asks more; one that dislikes us does not sell. */
+export interface Seller1 { seller: string; /** Units to be had now, and a turn. */ once: number; turn: number; /** Dollars a unit, here. */ each: number; /** What they ask on top of (or under) the going price, for how they see us. */ add: number; arrives: number; regard: number; ok: boolean; reason?: string }
+/** How they see us, as a share on the price; null: they will not sell. */
+export const askExtra = (seller: string, me: string): number | null => R.premium.find((p) => useDiplomacyStore.getState().opinionOf(seller, me) >= p.from)?.add ?? null;
+export function offersFor(res: StockId, world = sides()): Seller1[] {
+  const me = playerActor(), k = STOCK_IDS.indexOf(res), st = useMarket.getState(), price = st.price?.[k];
+  if (!me || price == null) return [];
+  const link = links(res), out: Seller1[] = [], ask = price * (1 + (st.aiStep[k] ?? 0));
+  for (const s of world.values()) {
+    if (s.id === me) continue;
+    const once = Math.max(0, Math.min(listed(me, s, k) - (st.taken[`${s.id}|${res}`] ?? 0), s.own[k])), turn = Math.max(0, s.made[k] - s.use[k] - contractFlow(me, s.id, k, 'out'));
+    if (once < 1 && turn < 1) continue;
+    const l = link(me, s.id), add = askExtra(s.id, me);
+    out.push({ seller: s.id, once: once * l.arrives, turn: turn * l.arrives, each: deliveredPrice(ask, l) * (1 + (add ?? 0)), add: add ?? 0, arrives: l.arrives, regard: useDiplomacyStore.getState().opinionOf(s.id, me), ok: !l.blocked && l.arrives > 0 && add !== null, reason: l.blocked ?? (l.arrives > 0 ? add === null ? 'Will not sell to us: they dislike us' : undefined : 'A blockade lets nothing through') });
+  }
+  return out.sort((a, b) => Number(b.ok) - Number(a.ok) || a.each - b.each || (a.seller < b.seller ? -1 : 1));
+}
+export const sellersOf = (res: StockId): Seller1[] => { ready(); return offersFor(res); };
+/** So much a turn from one seller, for so many turns, starting with the turn that comes. `units`: what reaches us. */
+export function buyATurn(res: StockId, seller: string, units: number, turns: number): Result & { id?: string } {
+  const x = sellersOf(res).find((s) => s.seller === seller);
+  if (!x) return { ok: false, reason: 'That offer is gone' };
+  if (!x.ok) return { ok: false, reason: x.reason };
+  if (units < 1) return { ok: false, reason: 'Pick an amount' };
+  if (units > x.turn * (1 + 1e-6)) return { ok: false, reason: x.turn < 1 ? `${nameOf(seller)} uses all it makes: it can only sell once, out of its stores` : `${nameOf(seller)} can spare ${amountOf(res, Math.floor(x.turn))} a turn` };
+  return { ok: true, id: signContract(seller, { money: (units / x.arrives) * x.each }, { bag: { [res]: units / x.arrives } }, turns) };
 }
 
 /* ---- what we put up for sale ------------------------------------------------------------------------------------------- */
@@ -685,18 +745,19 @@ export function listingsFor(buyer: string, res: StockId): Listing[] {
 export const askOf = (res: StockId, markup: Markup): number => { ready(); const k = STOCK_IDS.indexOf(res); return (useMarket.getState().price?.[k] ?? openingPrices()[k]) * (1 + markup); };
 export const posts = (): readonly Post[] => useMarket.getState().posts;
 /** Units of our own we could still post (what was bought abroad is never sold on). */
-export function canPost(res: StockId): number {
+export function canPost(res: StockId, aTurn = false): number {
   const me = playerActor(), s = me ? sideOf(me) : undefined;
+  if (aTurn) return s ? Math.max(0, Math.floor(s.made[STOCK_IDS.indexOf(res)] - s.use[STOCK_IDS.indexOf(res)] - contractFlow(me, me!, STOCK_IDS.indexOf(res), 'out') - useMarket.getState().posts.reduce((n, p) => n + (p.res === res && p.turns ? p.units : 0), 0) + 1e-6)) : 0;
   return s ? Math.max(0, Math.floor(s.own[STOCK_IDS.indexOf(res)] - posted(res) + 1e-6)) : 0;
 }
 /** Put goods up for sale. Buyers come forward at the end of the turn. */
-export function post(res: StockId, units: number, markup: Markup): Result {
+export function post(res: StockId, units: number, markup: Markup, turns?: number): Result {
   ready();
   const st = useMarket.getState(), n = Math.floor(units);
   if (n < 1) return { ok: false, reason: 'Pick an amount' };
-  if (n > canPost(res)) return { ok: false, reason: 'We do not have that much of our own' };
+  if (n > canPost(res, !!turns)) return { ok: false, reason: turns ? 'We do not make that much more than we use' : 'We do not have that much of our own' };
   if (st.posts.length >= R.post.atMost) return { ok: false, reason: `${R.post.atMost} offers are up already: take one down first` };
-  useMarket.setState({ seq: st.seq + 1, posts: [...st.posts, { id: `P${st.seq + 1}`, res, units: n, markup, since: st.turn, bids: null }] });
+  useMarket.setState({ seq: st.seq + 1, posts: [...st.posts, { id: `P${st.seq + 1}`, res, units: n, markup, since: st.turn, bids: null, ...(turns ? { turns } : {}) }] });
   touchStockpiles();
   return { ok: true };
 }
@@ -723,12 +784,13 @@ function callBids(world: Map<string, Side>): void {
   const p0 = openingPrices(), mine = world.get(me), opinion = useDiplomacyStore.getState().opinionOf;
   const next = st.posts.flatMap((p): Post[] => {
     const k = STOCK_IDS.indexOf(p.res), price = st.price?.[k] ?? p0[k], link = links(p.res), bids: Bid[] = [];
-    const units = Math.min(p.units, Math.floor((mine?.own[k] ?? 0) + 1e-6)); // the country may have used some of it since
-    if (units < 1) { note('LOW', `Our ${STOCKS[p.res].label.toLowerCase()} is no longer for sale`, 'We have used what we had put up.', `unsold:${p.id}`); return []; }
+    // the country may have used some of it since
+    const units = Math.min(p.units, Math.floor((p.turns ? Math.max(0, (mine?.made[k] ?? 0) - (mine?.use[k] ?? 0) - contractFlow(me, me, k, 'out')) : mine?.own[k] ?? 0) + 1e-6));
+    if (units < 1) { note('LOW', `Our ${STOCKS[p.res].label.toLowerCase()} is no longer for sale`, p.turns ? 'We need what we make of it ourselves now.' : 'We have used what we had put up.', `unsold:${p.id}`); return []; }
     for (const s of world.values()) {
       if (s.id === me) continue;
       const need = lacks(me, s, k);
-      if (need < 0.5) continue;
+      if (need < 0.5 || (p.turns && opinion(s.id, me) < R.offerMinOpinion)) continue;
       const l = link(s.id, me);
       if (l.blocked || l.arrives <= 0) continue;
       const cover = s.use[k] > 0 ? (s.own[k] + s.imp[k]) / s.use[k] : Infinity, top = aiCeiling(cover) - (l.sanctioned ? R.sanction : 0) - (l.duty ?? 0);
@@ -736,7 +798,7 @@ function callBids(world: Map<string, Side>): void {
       const each = Math.max(price * (1 + p.markup), price * (1 + (p.markup + top) / 2) * (1 - (R.post.feeling * opinion(s.id, me)) / 100)), turns = Math.min(R.post.most, R.post.turns * (1 + Math.floor((top - p.markup) / 0.15 + 1e-6)));
       // what it lacks is in its budget already; past that it can put in a small part of a week's income
       const purse = s.use.reduce((n, u, i) => n + Math.max(0, u - s.made[i]) * p0[i], 0) + R.aiMoneyShare * weeklyRevenue(s.id);
-      const n = Math.floor(Math.min(units, need * turns, Math.max(0, s.cap[k] - s.own[k] - s.imp[k]) || need, purse / each));
+      const n = Math.floor(p.turns ? Math.min(units, need, purse / each) : Math.min(units, need * turns, Math.max(0, s.cap[k] - s.own[k] - s.imp[k]) || need, purse / each));
       if (n >= 1) bids.push({ nation: s.id, units: n, each, arrives: l.arrives, regard: cover < 4 && n >= Math.min(units, need) });
     }
     bids.sort((a, b) => b.units * b.each - a.units * a.each || (a.nation < b.nation ? -1 : 1));
@@ -753,6 +815,7 @@ export function sellTo(id: string, nation: string): Result {
   if (!me || !p || !b) return { ok: false, reason: 'That offer is gone' };
   const l = links(p.res)(nation, me), k = STOCK_IDS.indexOf(p.res);
   if (l.blocked) return { ok: false, reason: l.blocked };
+  if (p.turns) return sellATurn(p, b, me);
   const units = Math.min(b.units, p.units, Math.floor((sides().get(me)?.own[k] ?? 0) + 1e-6));
   if (units < 1) return { ok: false, reason: 'We do not have it any more' };
   const money = units * b.each, left = p.units - units;
@@ -769,6 +832,17 @@ export function sellTo(id: string, nation: string): Result {
   const open = new Set(useMarket.getState().posts.filter((x) => x.bids?.length).map((x) => x.id));
   for (const x of st.posts) if (!open.has(x.id)) useNotificationStore.getState().dismiss(`post:${x.id}`);
   touchStockpiles();
+  return { ok: true };
+}
+
+/** The same, so much a turn: it becomes a deal, and what is left stays up. */
+function sellATurn(p: Post, b: Bid, me: string): Result {
+  const units = Math.min(b.units, p.units), left = p.units - units;
+  signContract(b.nation, { bag: { [p.res]: units } }, { money: units * b.each }, p.turns!);
+  if (b.regard) keepRegard(b.nation, R.post.regard);
+  useMarket.setState((s) => ({ posts: s.posts.filter((x) => x.id !== p.id || left >= 1).map((x) => (x.id === p.id ? { ...x, units: left, bids: p.bids!.filter((y) => y.nation !== b.nation).map((y) => ({ ...y, units: Math.min(y.units, left) })) } : x)) }));
+  if (!useMarket.getState().posts.find((x) => x.id === p.id)?.bids?.length) useNotificationStore.getState().dismiss(`post:${p.id}`);
+  void me; touchStockpiles();
   return { ok: true };
 }
 
@@ -794,39 +868,21 @@ export function buy(listingId: string, units: number): Result {
   return { ok: true };
 }
 
-/** What trade should do to the treasury next turn: every contract at its price, and what the standing orders will buy at today's prices, and what people and firms pay for theirs. */
-export function nextGoodsMoney(): number {
-  ready(); // before the first look at the market there is no price, and what we buy would be left out
-  const me = playerActor(), mine = me ? sideOf(me) : undefined, st = useMarket.getState();
-  if (!me || !mine) return 0;
+/** What trade should do to the treasury next turn with this much in it, and the deals that will have to wait: every contract at its price, and what people and firms pay for theirs. */
+export function nextGoodsMoney(have = Infinity): { sum: number; waiting: ReadonlySet<string> } {
+  ready(); // before the first look at the market nothing is signed
+  const me = playerActor(), waiting = new Set<string>();
+  if (!me || !sideOf(me)) return { sum: 0, waiting };
   let sum = householdsPay(me);
-  for (const c of st.contracts) {
-    const goods = STOCK_IDS.reduce((n, id) => n + (c.get.bag?.[id] ?? 0), 0), arrives = c.arrives ?? 1, due = (c.give.money ?? 0) * (goods > 0 ? arrives : 1);
-    sum += (c.get.money ?? 0) - due;
+  for (const c of useMarket.getState().contracts) {
+    const goods = STOCK_IDS.reduce((n, id) => n + (c.get.bag?.[id] ?? 0), 0), arrives = c.arrives ?? 1, pay = c.give.money ?? 0;
+    if (pay > 0 && pay > have + sum) { waiting.add(c.id); continue; }
+    sum += (c.get.money ?? 0) - pay * (goods > 0 ? arrives : 1);
   }
-  // a seller asks more than the world price, and the way here costs too: what we paid for each last turn is the best guess at the next
-  const paid = (id: StockId): number | null => { let n = 0, sumPaid = 0; for (const b of st.report.bought) if (b.res === id && !b.byHand) { n += b.units; sumPaid += b.money; } return n > 1e-9 ? sumPaid / n : null; };
-  nextBuys().forEach((units, k) => { const price = st.price?.[k]; if (units > 1e-9 && price != null) sum -= units * (paid(STOCK_IDS[k]) ?? price); });
-  return sum;
+  return { sum, waiting };
 }
-/** What the standing orders should bring in next turn, per stock. */
-export function nextBuys(): number[] {
-  const me = playerActor(), mine = me ? sideOf(me) : undefined, st = useMarket.getState();
-  return STOCK_IDS.map((id, k) => {
-    if (!mine || !orderOf(id).on || st.price?.[k] == null) return 0;
-    // what the market really had for us last turn, where it had less than we asked
-    const got = st.report.bought.filter((b) => b.res === id && !b.byHand).reduce((n, b) => n + b.units, 0);
-    const want = Math.min(wantOf(me, mine, k), Math.max(0, mine.cap[k] - mine.own[k] - mine.imp[k] + mine.use[k]));
-    const had = st.report.askedFor?.[id];
-    if (had !== undefined ? got >= had * 0.98 : got > 0) return want; // it brought all we asked for: it is not the market that was short
-    return got > 0 || st.report.asked?.includes(id) ? Math.min(want, got) : want; // nothing at all reached us: the ports are shut, or nobody sells
-  });
-}
-export const buyOrder = (res: StockId): BuyOrder => ({ res, ...orderOf(res) });
-export function setBuyOrder(res: StockId, on: boolean, maxMarkup: Markup): Result {
-  useMarket.setState((s) => ({ orders: { ...s.orders, [res]: { on, maxMarkup } } }));
-  return { ok: true };
-}
+/** (a deal is there from the first look, not from the first turn) */
+export const openMarket = (): void => ready();
 export const tradeReport = (): TradeReport => useMarket.getState().report;
 
 /* ---- contracts ------------------------------------------------------------------------------------------------------ */
@@ -886,7 +942,7 @@ export function signContract(partner: string, give: Offer, get: Offer, turns: nu
   return id;
 }
 
-export const deals = (): Deal[] => { watch(); return useMarket.getState().contracts.map((c) => ({ id: c.id, partner: c.partner, give: c.give, get: c.get, turnsLeft: c.turnsLeft, since: c.since, term: termOf(c), served: Math.max(0, termOf(c) - c.turnsLeft), cancelCost: cancelCostOf(c), payBack: Math.max(0, c.ahead?.money ?? 0), arrives: c.arrives })); };
+export const deals = (): Deal[] => { ready(); return useMarket.getState().contracts.map((c) => ({ id: c.id, partner: c.partner, give: c.give, get: c.get, turnsLeft: c.turnsLeft, since: c.since, term: termOf(c), served: Math.max(0, termOf(c) - c.turnsLeft), cancelCost: cancelCostOf(c), payBack: Math.max(0, c.ahead?.money ?? 0), arrives: c.arrives, waited: c.waited ?? 0 })); };
 
 /** Run a deal on for another term, on the same terms. Returns the turns added (0: no such deal, or the partner can no longer trade with us). */
 export function renewDeal(id: string): number {

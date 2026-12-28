@@ -23,10 +23,11 @@ import type { UnitType } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { shieldBurn } from '@/store/shields';
 import { work } from '@/sim/buildingChannel';
+import { isMade, MADE_DEPOT, WORKS, type MadeStock } from '@/config/armsDictionary';
 import { ORES } from '@/config/ores';
 import { neighbours } from '@/sim/graph';
 import { oreOf } from '@/sim/oreChannel';
-import { computeFlows, keeps, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
+import { worksBurns, worksMakes, computeFlows, keeps, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
 import { depot, publishUnmet } from '@/sim/stockChannel';
@@ -45,7 +46,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf, marchFuel, marchOilDue } from '@/store/unitStore';
 import { needsFuel, type Way } from '@/sim/marchFuel';
 import { blockadeShareOf } from '@/store/marketWatch';
-import { marketSteps, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
+import { marketSteps, resetMarket, useMarket, listedNow, lastTrade, dealFlows } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useBuildingStore, developmentBurn, siteOutput, sitesCoded } from '@/store/buildings';
@@ -66,10 +67,11 @@ export interface StockRow {
   /** Turns until it runs out at today's rate, or null if it is not running out. */
   turnsLeft: number | null;
   short: boolean;
-  /** Of `made`: its own deposits, what the open market brings, and what its deals bring (net, can be negative). */
+  /** Of `made`: its own output, and what comes in by trade (ours: by the deals we signed). */
   mined: number;
   bought: number;
-  dealt: number;
+  /** What its works could make besides, but the store is full and they rest. */
+  rested: number;
   /** The share of last turn's need that was met, 0..1 (1 = all of it). */
   fill: number;
   /** The most the depot holds. */
@@ -85,7 +87,7 @@ export interface Price { money: number; bag: Bag; turns: number }
 /** What one side hands over: money, resources (barter) or both. */
 export interface Offer { money?: number; bag?: Bag }
 
-export interface Deal { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
+export interface Deal { /** Turns the seller has waited for our money (0: none). */ waited: number; id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
 
 export type Result = { ok: boolean; reason?: string };
 
@@ -99,16 +101,18 @@ interface State {
   unmet: Record<string, Depot>;
   /** The player's notice level for each stock: 0 fine, 1 running out, 2 out. */
   notice: Partial<Record<StockId, number>>;
+  /** The stores that were full at the last look. */
+  full?: StockId[];
   /** Counts changes that flows depend on, for the cache. Not saved. */
   rev: number;
   reset: () => void;
 }
 
-const FRESH = { stock: {}, turn: 0, unmet: {}, notice: {} };
+const FRESH = { stock: {}, turn: 0, unmet: {}, notice: {}, full: [] as StockId[] };
 export const useStockpiles = create<State>()(
   persist(
     (set) => ({ ...FRESH, rev: 0, reset: () => set({ ...FRESH, rev: 0 }) }),
-    { name: 'aetherion-stockpiles', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stock: s.stock, turn: s.turn, unmet: s.unmet, notice: s.notice }),
+    { name: 'aetherion-stockpiles', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stock: s.stock, turn: s.turn, unmet: s.unmet, notice: s.notice, full: s.full }),
       onRehydrateStorage: () => (state) => publishUnmet(state?.unmet ?? {}) },
   ),
 );
@@ -205,11 +209,28 @@ function inputs(): Inputs {
     down: downNow(),
     saved: savedNow(hours),
     arsenals: arsenalsAtWork(hours),
-    makers: workingMakers(hours),
-    built: withPlants(developmentBurn()),
-    making: goodsAsked(),
+    ...withRest(hours),
     boom: boomNow(),
   };
+}
+
+/** The works, and what they and all other buildings burn. Where the store of a good is full its works rest: they make what is used and no more, and burn no more than that takes. */
+function withRest(hours: number): Pick<Inputs, 'makers' | 'built' | 'making'> {
+  const makers = workingMakers(hours), built = new Map(withPlants(developmentBurn())), making = goodsAsked(), full = new Map<string, number>(), stock = useStockpiles.getState().stock, rest = new Map<string, number>();
+  for (const m of makers) { const key = `${m.holder}|${m.id}`; full.set(key, (full.get(key) ?? 0) + worksMakes(m.id, m.holder) * m.share); }
+  for (const [key, all] of full) {
+    const [n, id] = key.split('|') as [string, MadeStock], k = STOCK_AT[id], have = stock[n]?.[id]; if (have === undefined || all <= 0) continue;
+    const cap = Math.max(MADE_DEPOT.least, STOCK_RULES.capTurns * all) + work.room(n, id), over = have + all - (making.get(n)?.[k] ?? 0) - (built.get(n)?.[k] ?? 0) - cap;
+    if (over > 0) rest.set(key, Math.min(1, over / all));
+  }
+  if (!rest.size) return { makers, built, making };
+  return { making, built, makers: makers.map((m) => {
+    const off = rest.get(`${m.holder}|${m.id}`); if (!off) return m;
+    const row = Float64Array.from(built.get(m.holder) ?? new Float64Array(N));
+    for (const k of Object.keys(WORKS[m.id].burns) as StockId[]) row[STOCK_AT[k]] = Math.max(0, row[STOCK_AT[k]] - worksBurns(m.id, k, m.holder) * m.share * off);
+    built.set(m.holder, row);
+    return { ...m, rest: off };
+  }) };
 }
 
 /** The share of its output each nation's buildings add: more output burns more oil, food and metal. */
@@ -356,10 +377,16 @@ function notices() {
     if (level === was) continue;
     next[r.id] = level;
     if (level === 2) note('HIGH', `${name} has run out`, `${Math.round(r.fill * 100)}% of what we need is coming in. ${bites}`);
-    else if (level === 1 && was === 0) note(r.turnsLeft! <= 1 ? 'HIGH' : 'MEDIUM', `${name} runs out in ${r.turnsLeft} turn${r.turnsLeft === 1 ? '' : 's'}`, `${bites} Make more, burn less, or buy it.`, `runs:${r.id}`);
+    else if (level === 1 && was === 0) note(r.turnsLeft! <= 1 ? 'HIGH' : 'MEDIUM', `${name} runs out in ${r.turnsLeft} turn${r.turnsLeft === 1 ? '' : 's'}`, `${bites} Buy it, make more, or use less.`, `runs:${r.id}`);
     else if (level === 0) note('LOW', `${name} is back`, 'The depot is no longer running down.');
   }
-  useStockpiles.setState({ notice: next });
+  // full stores: told once, when another one fills
+  const full = stockView(me).filter((r) => r.cap > 0 && r.stock >= r.cap * 0.999 && r.made + r.rested > r.used + r.sold).map((r) => r.id), was = useStockpiles.getState().full ?? [], more = full.filter((id) => !was.includes(id));
+  if (more.length) {
+    const names = more.map((id) => STOCKS[id].label.toLowerCase()), made = more.filter(isMade), all = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+    note('LOW', `${more.length === 1 ? 'Our store is full' : 'Our stores are full'}: ${all}`, `${made.length === more.length ? 'The works rest until some is used.' : made.length ? 'The works rest; what comes out of the ground on top is lost.' : 'What we make on top is lost.'} Sell some, or build a depot.`, `full:${more[0]}`);
+  }
+  useStockpiles.setState({ notice: next, full });
 }
 
 /* ---- views for the screens ----------------------------------------------------------------------------------------- */
@@ -367,8 +394,8 @@ function notices() {
 /** What lies in our depot when the bills of the coming turn are paid: what is there, what comes in, less what the country itself burns. */
 nextTurnHas.goods = (nation) => {
   const f = flowsNow().get(nation), bag: Bag = {}; if (!f) return bag;
-  const next = nation === playerActor() && useMarket.getState().turn > 0 ? nextBuys() : null, contracts = nation === playerActor() ? useMarket.getState().contracts : [];
-  STOCK_IDS.forEach((id, k) => { const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) * (c.arrives ?? 1) - (c.give.bag?.[id] ?? 0), 0); bag[id] = Math.max(0, stockOf(nation, id) + f.made[k] + (next ? next[k] : 0) + dealt - (f.base[k] + f.extra[k] - f.make[k])); });
+  const d = nation === playerActor() ? dealFlows() : null;
+  STOCK_IDS.forEach((id, k) => { bag[id] = Math.max(0, stockOf(nation, id) + f.made[k] + (d ? d.in[k] - d.out[k] : 0) - (f.base[k] + f.extra[k] - f.make[k])); });
   return bag;
 };
 
@@ -376,23 +403,20 @@ export function stockView(nation: string): StockRow[] {
   const f = flowsNow().get(nation);
   const unmet = useStockpiles.getState().unmet[nation];
   // ours looks ahead: the orders and deals as they stand now, so a change shows at once. Of the others we know what the last turn brought.
-  const ours = nation === playerActor() && useMarket.getState().turn > 0, next = ours ? nextBuys() : null, paid = nation === playerActor() ? nextBills().bag : null; // (of what is built and made, only what can be paid whole is drawn)
+  const ours = nation === playerActor(), d = ours ? dealFlows() : null, paid = nation === playerActor() ? nextBills().bag : null; // (of what is built and made, only what can be paid whole is drawn)
   return STOCK_IDS.map((id, k) => {
     const stock = stockOf(nation, id);
     const mined = f?.made[k] ?? 0;
-    const used = (f ? f.base[k] + f.extra[k] - (paid ? f.make[k] - (paid[id] ?? 0) : 0) : 0) + (ours && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0); // and the columns on the road
+    const used = (f ? f.base[k] + f.extra[k] - (paid ? f.make[k] - (paid[id] ?? 0) : 0) : 0) + (ours && useMarket.getState().turn > 0 && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0); // and the columns on the road
     // by trade: what the last turn's market and contracts brought, and took
     // before the first market turn: what it expects to buy is the peacetime gap (war's extra burn comes out of the depot)
     const moved = lastTrade(nation, id, f ? f.base[k] - f.home[k] : 0);
-    const contracts = nation === playerActor() ? useMarket.getState().contracts : [];
-    const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) * (c.arrives ?? 1) - (c.give.bag?.[id] ?? 0), 0);
-    const bought = next ? next[k] : Math.max(0, moved.in - Math.max(0, dealt));
-    const sold = next ? 0 : Math.max(0, moved.out + Math.min(0, dealt)); // nothing of ours is sold by itself
-    const made = mined + bought + dealt;
+    const bought = d ? d.in[k] : moved.in, sold = d ? d.out[k] : moved.out; // (nothing of ours is bought or sold by itself)
+    const made = mined + bought;
     const net = made - used - sold;
     const fill = 1 - (unmet?.[id] ?? 0);
     return {
-      id, stock, made, used, mined, bought, dealt, fill, sold,
+      id, stock, made, used, mined, bought, fill, sold, rested: f?.rested?.[k] ?? 0,
       imported: useMarket.getState().imported[nation]?.[id] ?? 0,
       listed: listedNow(nation, id),
       turnsLeft: net < -1e-3 * Math.max(1, used) && stock > 0 ? Math.ceil(stock / -net) : null,
@@ -502,5 +526,5 @@ function depotLess(nation: string, bag: Bag, why: string): Depot {
 export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type, model) });
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
-export { deals, cancelDeal, renewDeal, marketView, listingsFor, posts, post, reprice, withdraw, sellTo, askOf, canPost, buy, buyOrder, setBuyOrder, tradeReport } from '@/store/stockTrade';
-export type { Post, Bid, BuyOrder, MarketRow, Listing, TradeReport } from '@/store/stockTrade';
+export { deals, cancelDeal, renewDeal, marketView, listingsFor, posts, post, reprice, withdraw, sellTo, askOf, canPost, buy, sellersOf, buyATurn, tradeReport } from '@/store/stockTrade';
+export type { Post, Bid, Seller1, MarketRow, Listing, TradeReport } from '@/store/stockTrade';

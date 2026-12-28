@@ -307,7 +307,7 @@ export interface Inputs {
   /** Working ammunition factories: the province of each, and whoever it works for. */
   arsenals?: readonly { pid: number; holder: string }[];
   /** Working steelworks, smelters, electronics plants and chemical works: the province, what it makes, and how much of a full turn's worth. */
-  makers?: readonly { pid: number; holder: string; id: MadeStock; share: number }[];
+  makers?: readonly { pid: number; holder: string; id: MadeStock; share: number; /** The part of it that rests, for the store is full. */ rest?: number }[];
   /** nation -> what the developments it built this campaign burn a turn (config/developments `run`). */
   built?: ReadonlyMap<string, Float64Array>;
   /** nation -> what its works and factories ask a turn (store/works): wanted like the rest, but drawn from the depot only when the bill is paid whole. */
@@ -321,6 +321,8 @@ export interface Flow {
   extra: Float64Array;
   /** The part of the extras that building and making asks for. */
   make: Float64Array;
+  /** What its works could make besides and do not, for the store is full: they rest, and burn nothing for it. */
+  rested?: Float64Array;
   /** What the open market brings in. */
   bought: Float64Array;
   /** What its OWN ground makes at full yield: the market covers the peacetime gap to this, so ground lost falls on the depot and
@@ -367,11 +369,14 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     if (!owner) continue;
     rowOf(holder)[STOCK_AT.AMMO] += AMMO_RULES.perFactory * atHome(holder).shells * (holder === owner ? 1 : OCCUPIED.yield * angryYield(pid));
   }
+  const rested = new Map<string, Float64Array>();
   for (const m of inp.makers ?? []) {
     const owner = useWorldStore.getState().provinces.get(m.pid)?.nationId;
     if (!owner) continue;
     const { holder } = m;
-    rowOf(holder)[STOCK_AT[m.id]] += worksMakes(m.id, holder) * m.share * (holder === owner ? 1 : OCCUPIED.yield * angryYield(m.pid));
+    const all = worksMakes(m.id, holder) * m.share * (holder === owner ? 1 : OCCUPIED.yield * angryYield(m.pid)), off = m.rest ?? 0;
+    rowOf(holder)[STOCK_AT[m.id]] += all * (1 - off);
+    if (off > 0) (rested.get(holder) ?? rested.set(holder, new Float64Array(N)).get(holder)!)[STOCK_AT[m.id]] += all * off;
   }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
   for (const p of inp.blockaded.keys()) deviant.add(p);
@@ -432,7 +437,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const home = new Float64Array(N);
     const owned = g.owned.get(n);
     if (owned) for (let k = 0; k < N; k++) home[k] = owned[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    flows.set(n, { made: m, base, extra, make, bought: new Float64Array(N), home });
+    flows.set(n, { made: m, base, extra, make, bought: new Float64Array(N), home, ...(rested.has(n) ? { rested: rested.get(n)! } : {}) });
   }
   // a dependency's ground and people are its sovereign's: one depot, one market seat
   for (const [n, f] of flows) {
@@ -446,7 +451,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
 }
 
 /** The most a depot holds of a stock, given what its nation makes and burns. */
-export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : isMade(STOCK_IDS[k]) ? MADE_DEPOT.least : STOCK_RULES.least[STOCK_IDS[k]] ?? 0, STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]));
+export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : isMade(STOCK_IDS[k]) ? MADE_DEPOT.least : STOCK_RULES.least[STOCK_IDS[k]] ?? 0, STOCK_RULES.capTurns * Math.max(f.made[k] + (f.rested?.[k] ?? 0), f.base[k]));
 /** Wheat keeps: how much more its food stores hold (config/ores). */
 export const keeps = (nation: string, id: StockId): number => (id === 'FOOD' ? 1 + oreOf(nation, 'wheat') : 1);
 /** What a nation's depot holds when the campaign opens. */

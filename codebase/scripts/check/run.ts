@@ -187,6 +187,8 @@ import { playChecks } from './playChecks';
 import { worksChecks } from './worksChecks';
 import { mendChecks } from './mendChecks';
 import { oreChecks } from './oreChecks';
+import { buyChecks } from './buyChecks';
+import { mindTheShop } from './steward';
 import { jobOf, turnsFor } from '@/store/works';
 import { pathChecks } from './pathChecks';
 import { pathFair, sweepProbe } from './pathFair';
@@ -448,7 +450,7 @@ import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as 
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP, groundYield as groundYieldSP, worksYield as worksYieldSP } from '@/sim/stockpiles';
-import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, marketView, listingsFor, deals as dealsMK, buy as buyMK, post as postMK, posts as postsMK, sellTo as sellToMK, reprice as repriceMK, withdraw as withdrawMK, canPost as canPostMK, askOf as askOfMK, setBuyOrder, tradeReport, listedNow } from '@/store/stockTrade';
+import { cancelDeal as cancelDealMK, renewDeal as renewDealMK, useMarket, marketView, listingsFor, deals as dealsMK, buy as buyMK, post as postMK, posts as postsMK, sellTo as sellToMK, reprice as repriceMK, withdraw as withdrawMK, canPost as canPostMK, askOf as askOfMK, tradeReport, sellersOf, buyATurn, listedNow } from '@/store/stockTrade';
 import { quoteDeal, sendDeal, itemsOf } from '@/store/dealDesk';
 import { moveTrust as moveTrustMK } from '@/store/bonds';
 import { standardPrice as priceMK, burn as burnMK } from '@/sim/stockMarket';
@@ -597,6 +599,7 @@ function playCampaign(years: number, onDay?: (day: number) => void, sliceMs?: nu
   for (let day = 1; day <= days; day++) {
     const hours = day * 24;
     useSimStore.setState({ gameHours: hours });
+    mindTheShop();
     const t0 = performance.now();
     aiTick(hours, sliceMs);
     // A sliced day is finished off in pieces, as the frames between snapshots
@@ -8636,7 +8639,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(rows.length === 11 && rows.every((r) => finite(r.stock) && finite(r.made) && finite(r.used) && r.stock >= 0), 'stockView gives eleven finite rows for a nation');
     { const oil = rows.find((r) => r.id === 'OIL')!; ok(oil.mined < 0.01 * oil.used, 'Japan has next to no oil of its own'); }
     useSimStore.setState({ gameHours: 169 }); tickStockpilesSP(169);
-    ok(stockViewSP('JPN').find((r) => r.id === 'OIL')!.bought > 0, 'and after one turn it has bought oil from real sellers');
+    ok(tradeReport().bought.some((b) => b.res === 'OIL'), 'and its first turn brings oil by deals with real sellers');
     ok(rows.every((r) => !r.short && r.turnsLeft === null), 'and at the start nobody is short and nothing is running out');
     ok(stockViewSP('USA').find((r) => r.id === 'OIL')!.stock > 0 && stockViewSP('CHE').find((r) => r.id === 'METAL')!.stock > 0, 'every nation opens with a depot, the Swiss too');
     const russia = stockViewSP('RUS').find((r) => r.id === 'OIL')!;
@@ -8811,6 +8814,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   worksChecks({ run, ok, freshCampaign, play: playCampaign });
   mendChecks({ run, ok, freshCampaign });
   oreChecks({ run, ok, freshCampaign });
+  buyChecks({ run, ok, freshCampaign });
   pathChecks({ run, ok, freshCampaign });
   pathFair({ run, ok, freshCampaign });
   sweepProbe({ run, ok, freshCampaign });
@@ -8877,12 +8881,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.setState({ sanctions: sanctions as never });
     weeks(2, 2);
     ok(tradeReport().bought.every((b) => !sellers.includes(b.from)), `an embargo by ${sellers.join(', ')} stops Japan buying from them`);
+    for (const s of sellersOf('OIL').filter((x) => x.ok).slice(0, 6)) buyATurn('OIL', s.seller, Math.min(s.turn, gap / 3), 26); // from others, then
     useDiplomacyStore.setState({ sanctions: {} });
     const ports = provincesOfFn('JPN').filter((pid) => useWorldStore.getState().provinces.get(pid) && portCellFn(pid) !== null);
     publishBlockade(new Set(ports), new Map([['JPN', { share: 1, by: 'PRK' }]]));
     const oil0 = stockOfSP('JPN', 'OIL');
     weeks(3, 8);
-    ok(oilBought() < 0.15 * open, `a blockade of every Japanese port leaves it only what small boats smuggle in (${Math.round(open)} to ${Math.round(oilBought())})`);
+    ok(oilBought() < 0.15 * open, `a blockade of every Japanese port leaves it only what small boats smuggle in, if anything (${Math.round(open)} to ${Math.round(oilBought())})`);
     const oil6 = stockOfSP('JPN', 'OIL');
     ok(oil6 < oil0 * 0.5, `six turns under blockade take Japan's oil from ${Math.round(oil0)} to ${Math.round(oil6)}`);
     weeks(9, 14);
@@ -8955,11 +8960,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   // S7c: a deal is asked for at the desk; oil from the Gulf now needs a friend, so Japan buys food from one it has
   const deskMK = (give: { money?: number }, get: object) => ({ partner: 'USA', turns: 13, give: itemsOf(give, true), get: itemsOf(get as never, true) });
   const quoteMK = (give: { money?: number }, get: object) => { const q = quoteDeal(deskMK(give, get)), c = q.counters.find((x) => x.deal.give.some((i) => i.kind === 'money')); return { ok: q.ok, reason: q.reason, counter: c && { give: { money: c.deal.give.reduce((n, i) => n + (i.kind === 'money' ? i.amount : 0), 0) } } }; };
+  const clearMK = () => { dealsMK(); useMarket.setState({ contracts: [] }); };
   const tradeMK = (give: { money?: number }, get: object) => { moveTrustMK('USA', 'JPN', 10); return sendDeal(deskMK(give, get)); };
 
   run('market: a contract delivers each turn and an embargo ends it at once', () => {
     freshCampaign('JPN');
-    const give = { money: 0 }, get = { bag: { FOOD: 20 } };
+    clearMK(); const give = { money: 0 }, get = { bag: { FOOD: 20 } };
     const first = quoteMK({ money: 1e6 }, get);
     ok(!first.ok && !!first.counter?.give.money, `a low offer is refused with a counter (${first.reason})`);
     give.money = first.counter!.give.money!;
@@ -8975,7 +8981,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('market: a deal kept builds regard, one ended early or not delivered costs it, and there is a ceiling', () => {
     freshCampaign('JPN');
     const regard = () => useDiplomacyStore.getState().deltas['USA>JPN'] ?? 0;
-    const get = { bag: { FOOD: 20 } };
+    clearMK(); const get = { bag: { FOOD: 20 } };
     const q = quoteMK({ money: 1e6 }, get);
     ok(tradeMK({ money: q.counter!.give.money! }, get).ok, 'a deal is signed');
     const d0 = dealsMK()[0];
@@ -9085,8 +9091,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useUnitStore.setState({ units: useUnitStore.getState().units.map((u) => (u.id.startsWith('JPN:ARMOURED:t') ? { ...u, strength: 0.5 } : u)), rev: useUnitStore.getState().rev + 1 });
     ok(Math.abs(spFlows().get('JPN')!.extra[0] - 20 * sp.oil) < 1e-9, 'a unit at half strength burns half');
     useUnitStore.setState({ units: useUnitStore.getState().units.map((u) => (u.id.startsWith('JPN:ARMOURED:t') ? { ...u, strength: 1 } : u)), rev: useUnitStore.getState().rev + 1 });
-    // with buying switched off the depot pays for it
-    setBuyOrder('OIL', false, 0.15);
+    // with nothing bought the depot pays for it
+    dealsMK(); useMarket.setState({ contracts: [] });
     const row = stockViewSP('JPN').find((r) => r.id === 'OIL')!;
     ok(row.used > row.made && row.turnsLeft !== null, `so Japan's oil now runs down: ${Math.round(row.stock)} in the depot, out in ${row.turnsLeft} turns`);
     // war: the tempo
@@ -9105,6 +9111,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     freshCampaign('EGY');
     const me = 'EGY';
     const unrestOf = () => useEmblemStore.getState().impulses.filter((i) => i.nation === me).reduce((n, i) => n + i.points, 0);
+    dealsMK(); useMarket.setState({ contracts: [] });
     // hunger: a blockade takes the imports, the depot empties, and the turn's tick pushes unrest
     const ports = provincesOfFn(me).filter((pid) => portCellFn(pid) !== null);
     publishBlockade(new Set(ports), new Map([[me, { share: 1, by: 'CHN' }]]));
@@ -9160,7 +9167,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('stockpiles: the player is told before a stock runs out, when it has, and when it is back', () => {
     freshCampaign('IND');
     const me = 'IND';
-    setBuyOrder('OIL', false, 0.15); // or the market would refill the depot
+    dealsMK(); useMarket.setState({ contracts: [] }); // or its deals would refill the depot
     const log = () => useNotificationStore.getState().log.map((n) => n.headline);
     // a big raised army burns oil the depot cannot pay for; leave a little in it
     const home = provincesOfFn(me)[0];

@@ -33,6 +33,8 @@ export const factoryBills = {
 export const ATOM = 'atom';
 export const atomBill = { next: (_nation: string): Due | null => null };
 /** What the player's treasury should hold when the next turn's makers are paid (store/nextTurn), and the goods left in the depot by then (store/stockpiles). */
-export const nextTurnHas = { money: (): number => 0, goods: (_nation: string): Bag => ({}) };
+export const nextTurnHas = { money: (): number => 0, goods: (_nation: string): Bag => ({}),
+  /** The deals we shall not be able to pay next turn: their sellers wait and send nothing. */
+  waiting: (): ReadonlySet<string> => new Set() };
 /** How much longer building takes a country, as a share: its offices go unpaid (store/economyStore). */
 export const officesSlow = { of: (_nation: string): number => 0 };

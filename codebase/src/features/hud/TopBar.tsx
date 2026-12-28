@@ -17,6 +17,7 @@ import { useTurns } from '@/store/turns';
 import { FORCES, forceCounts, type ForceCount } from '@/store/forceBook';
 import { usePlants } from '@/store/plants';
 import { useUnitStore } from '@/store/unitStore';
+import { openGood } from '@/store/askOrder';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNow } from './useNow';
@@ -55,10 +56,10 @@ function Value({ v, on }: { v: BarValue; on: boolean }) {
 
 function Stock({ s, on, hint, lit, made }: { s: BarStock; on: boolean; hint?: string; /** The first step: it breathes. */ lit?: boolean; made?: string }) {
   return (
-    <Tooltip className={made ? 'made' : ''} tip={<span className="block w-56 whitespace-normal">{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
-      <button data-noorder data-plain data-testid={`strip-stock-${s.id}`} aria-label={STOCKS[s.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'stock', id: s.id })} className={`${s.bad ? 'low' : ''} ${hint ? 'ringed' : ''} ${hint && lit ? 'hud-lit' : ''}`}>
+    <Tooltip className={made ? 'made' : ''} tip={<span className="block w-60 whitespace-normal"><b className="mb-1 block text-th-row">{STOCKS[s.id].label}, a turn</b>{s.lines.map((l) => <span key={l.label} className="flex min-h-5 items-center justify-between gap-2"><span>{l.label}</span><b className={TONE[l.tone]}>{l.text}</b></span>)}<span className="mb-1 flex min-h-5 items-center justify-between gap-2 border-t border-th-hair"><span>Together</span><b className={TONE[s.tone]}>{s.change}</b></span>{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
+      <button data-noorder data-plain data-testid={`strip-stock-${s.id}`} aria-label={STOCKS[s.id].label} aria-pressed={on} onClick={() => openGood(s.id)} className={`${s.bad ? 'low' : ''} ${hint ? 'ringed' : ''} ${hint && lit ? 'hud-lit' : ''}`}>
         <Painted name={s.id as PaintedName} size={24} />
-        <span className="tape-stock"><i>{STOCKS[s.id].label}</i><Roll text={s.text} className={`text-th-row font-semibold ${s.bad ? 'text-th-war' : ''}`} /><Roll text={s.change} className={`text-th-micro ${TONE[s.tone]}`} /></span>
+        <span className="tape-stock"><i>{STOCKS[s.id].label}</i><Roll text={s.text} className={`text-th-row font-semibold ${s.bad ? 'text-th-war' : ''}`} /><span className="flex items-center gap-1"><Roll text={s.change} className={`text-th-micro ${TONE[s.tone]}`} />{s.abroad && <span data-testid="from-abroad" aria-label="Some of it comes from abroad" className="abroad" />}</span></span>
       </button>
     </Tooltip>
   );

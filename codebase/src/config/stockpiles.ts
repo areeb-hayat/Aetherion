@@ -79,7 +79,7 @@ export const STOCK_RULES = {
   blockadeCut: 0.3,
   damageCut: 0.5,
   /** Turns of cover under which the player is told a stock is running out ("Oil runs out in 3 turns"). Our pick. */
-  warnTurns: 4,
+  warnTurns: 5,
   /** A stock is "short" once less than this share of last turn's need was met: under 2% is noise. */
   shortBelow: 0.98,
   /** What a shortage costs, softly: each scales with the share of the need that went unmet (0..1). Our picks. */

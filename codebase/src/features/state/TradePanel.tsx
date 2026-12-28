@@ -25,7 +25,7 @@ export function TradePanel() {
           onChange={(id) => useTrade.setState({ tab: id })}
           tabs={[{ id: 'market', label: 'Market' }, { id: 'deals', label: 'Deals' }, { id: 'arms', label: 'Arms' }, { id: 'offers', label: waiting ? `Offers (${waiting})` : 'Offers' }]}
         />
-        {tab === 'market' && <Market me={me} res={want} />}
+        {tab === 'market' && <Market me={me} />}
         {tab === 'deals' && <Deals me={me} res={want} />}
         {tab === 'arms' && <Arms me={me} />}
         {tab === 'offers' && <Offers />}

@@ -73,7 +73,7 @@ export const isNatural = (id: StockId): boolean => STOCK_GROUPS[0].list.includes
 export const netOf = (r: StockRow): number => r.made - r.used - r.sold;
 /** No room left for what a turn brings. */
 export const isFull = (r: StockRow): boolean => r.cap > 0 && r.stock >= r.cap * 0.999;
-export interface BarStock { id: StockId; text: string; change: string; tone: 1 | 0 | -1; /** Under four turns left, or already short. */ bad: boolean; /** How much of the last four turns is left, for the ring. */ left: number; says: string }
+export interface BarStock { id: StockId; text: string; change: string; tone: 1 | 0 | -1; /** Under four turns left, or already short. */ bad: boolean; /** How much of the last four turns is left, for the ring. */ left: number; /** We live on what others send. */ abroad: boolean; lines: { label: string; text: string; tone: 1 | 0 | -1 }[]; says: string }
 export function barStocks(me: string): BarStock[][] {
   const rows = new Map(stockView(me).map((r) => [r.id, r]));
   return STOCK_GROUPS.map((g) => g.list.map((id) => {
@@ -81,8 +81,9 @@ export function barStocks(me: string): BarStock[][] {
     // a store that is full takes no more: what is made on top of it is lost, and the bar must not promise it
     const full = net > 0 && !still && isFull(r);
     return {
-      id, text: amountNumber(id, r.stock), change: still ? '0' : full ? 'full' : signed(net, (v) => amountNumber(id, v)), tone: still || full ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
-      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${forTurns(r.turnsLeft)}.` : full ? 'The store is full: what we make on top of it is lost. Sell some, or build more room.' : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
+      id, abroad: r.bought > 0 && r.mined < 0.98 * r.used, lines: [['We make', r.mined, 1], ['From abroad', r.bought, 1], ['Used', -r.used, -1], ['Sold abroad', -r.sold, -1]].filter(([, n], i) => i !== 3 || n).map(([label, n, tone]) => ({ label: label as string, text: Math.abs(n as number) < 1e-9 ? '0' : signed(n as number, (v) => amountNumber(id, v)), tone: (n ? tone : 0) as 1 | 0 | -1 })),
+      text: amountNumber(id, r.stock), change: still ? '0' : full ? 'full' : signed(net, (v) => amountNumber(id, v)), tone: still || full ? 0 : net > 0 ? 1 : -1, bad, left: r.short ? 0 : Math.min(1, (r.turnsLeft ?? 4) / 4),
+      says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${forTurns(r.turnsLeft)}.` : full ? 'The store is full: what we make on top of it is lost. Sell some, or build a depot.' : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
     };
   }));
 }

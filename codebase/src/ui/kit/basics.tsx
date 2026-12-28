@@ -126,13 +126,15 @@ const tipAt = {
   right: 'left-full top-1/2 ml-2 -translate-y-1/2',
   left: 'right-full top-1/2 mr-2 -translate-y-1/2',
 };
+/** A hint near the edge of the screen moves in until all of it can be read. */
+const keepInside = (e: HTMLElement | null) => { if (!e) return; const r = e.getBoundingClientRect(), by = r.left < 8 ? 8 - r.left : Math.min(0, window.innerWidth - 8 - r.right); if (by) e.style.marginLeft = `${by}px`; };
 export function Tooltip({ tip, children, side = 'bottom', className = '' }: { tip: ReactNode; children: ReactNode; side?: keyof typeof tipAt; className?: string }) {
   const [on, setOn] = useState(false);
   return (
     <span className={`relative inline-flex ${className}`} onMouseEnter={() => setOn(true)} onMouseLeave={() => setOn(false)} onClick={() => setOn(false)} onFocus={(e) => setOn(e.target.matches(':focus-visible'))} onBlur={() => setOn(false)}>
       {children}
       {on && (
-        <span role="tooltip" className={`pointer-events-none absolute z-50 w-max max-w-[19rem] ${tipAt[side]} whitespace-normal border-th border-th-line bg-th-panel px-3 py-2 text-left text-th-label text-th-ink shadow-th-card`}>
+        <span role="tooltip" ref={keepInside} className={`pointer-events-none absolute z-50 w-max max-w-[19rem] ${tipAt[side]} whitespace-normal border-th border-th-line bg-th-panel px-3 py-2 text-left text-th-label text-th-ink shadow-th-card`}>
           {tip}
         </span>
       )}

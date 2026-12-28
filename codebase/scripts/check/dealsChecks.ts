@@ -31,7 +31,7 @@ import { knows, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { useStockpiles, tickStockpiles } from '@/store/stockpiles';
 import { useSessionStore } from '@/store/sessionStore';
-import { deals, cancelDeal, tradeFacts } from '@/store/stockTrade';
+import { deals, cancelDeal, tradeFacts, useMarket } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -349,12 +349,12 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
       ok(cash() > c0 && !dealsNow().pending.length && said(/says yes/), 'then they say yes and it is done');
     }
     const seller = powers().find((n) => n !== them && !tradeFacts(n)!.link.blocked && tradeFacts(n)!.spare('them', 'FOOD', true) >= 10)!;
-    near(seller, 'IND', 45, 70);
+    near(seller, 'IND', 45, 70); deals(); useMarket.setState({ contracts: [] }); // (without the deals a campaign opens with)
     ok(K.sendDeal(K.goodsTerms(seller, 'FOOD', 5, true, 13)!).ok && deals().length === 1, `food from ${nm(seller)} for 13 turns`);
     const t0 = trustOf(seller, 'IND'); cancelDeal(deals()[0].id);
     ok(trustOf(seller, 'IND') < t0 - 5, `ended at once: trust ${t0.toFixed(0)} to ${trustOf(seller, 'IND').toFixed(0)}`);
     // no way round: the same thing twice, money now for goods some day, and keeping what was paid ahead
-    freshCampaign('BRA'); useSimStore.setState({ gameHours: 169 }); tickStockpiles(169); rich(5e11);
+    freshCampaign('BRA'); useSimStore.setState({ gameHours: 169 }); tickStockpiles(169); rich(5e11); deals(); useMarket.setState({ contracts: [] });
     near(seller2(), 'BRA', 45, 70);
     const s2 = seller2(), cut = tradeFacts(s2)!.spare('them', 'FOOD', true), one: DealItem = { kind: 'goods', res: 'FOOD', units: Math.floor(cut * 0.5), each: true };
     ok(!K.quoteDeal(deal(s2, [{ kind: 'money', amount: 9e10, each: true }], [one, one], 13)).ok, 'the same goods on two lines are one amount');
