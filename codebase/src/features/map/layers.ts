@@ -13,6 +13,7 @@ export const LAYERS = [
   ['civic', 'Civic buildings', 'civic'],
   ['units', 'Units (drawings on the ground)', 'army'],
   ['counters', 'Units and fronts', 'army'],
+  ['works', 'What is being built and made', 'factory'],
   ['links', 'Roads, rail, canals', 'road'],
   ['zones', 'Zone borders', 'frame'],
   ['names', 'Place names', 'info'],
@@ -20,7 +21,7 @@ export const LAYERS = [
 export type LayerId = (typeof LAYERS)[number][0];
 
 export const useLayers = create<Record<LayerId, boolean>>()(
-  persist((): Record<LayerId, boolean> => ({ resources: true, towns: true, economy: true, military: true, civic: true, units: true, counters: true, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 4, migrate: (o) => { const { worldUnits: _, ...rest } = o as Record<string, boolean>; return { resources: true, ...rest } as Record<LayerId, boolean>; } }),
+  persist((): Record<LayerId, boolean> => ({ resources: true, towns: true, economy: true, military: true, civic: true, units: true, counters: true, works: true, links: true, zones: true, names: true }), { name: 'aetherion-layers', version: 4, migrate: (o) => { const { worldUnits: _, ...rest } = o as Record<string, boolean>; return { resources: true, ...rest } as Record<LayerId, boolean>; } }),
 );
 
 /** Which switch a drawing answers to, by the name the map draws it under. */

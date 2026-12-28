@@ -7,8 +7,8 @@
  *   close     single units stand on the ground itself (features/units3d/WorksLayer)
  */
 import { UNIT_TYPES } from '@/config/units';
-import { LOD, DRAWINGS } from '@/config/mapArt';
-import { spread, type Rect, type Thing } from '@/lib/spread';
+import { LOD, DRAWINGS, TAGS_NEAR } from '@/config/mapArt';
+import { spread, type Rect, type Spot, type Thing } from '@/lib/spread';
 import { neighbours } from '@/sim/graph';
 import { cutAt, stage, wayOf, type Way } from '@/store/marchWays';
 import { walkAt } from '@/store/walks';
@@ -44,6 +44,7 @@ import type { UnitMarker } from '@/store/unitMarkerStore';
 import { useWorldStore } from '@/store/worldStore';
 import { INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { turnWord } from '@/lib/turnText';
+import { haltOf, leftSays, tagPlace, workTags, type WorkTag } from '@/store/workTags';
 
 export type Place = readonly [number, number];
 interface Base { key: string; at: Place; pid: number; w: number; h: number; rank: number; dx: number; dy: number }
@@ -54,12 +55,17 @@ export interface SignMark extends Base { kind: 'need' | 'rebels' | 'broken'; say
 /** The bases of a province, in the colours of whoever has them: which kinds, and how many units stood on each when we last saw it (store/baseSight). */
 export interface PostMark extends Base { kind: 'post'; nation: string; own: boolean; kinds: { kind: InstallationKind; n: number | null; /** A memory: seen some turns ago. */ old: boolean }[]; says: string; count: number }
 /** A national project where it stands: growing stage by stage, then there for good. */
-export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; says: string }
+export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; /** It stands still: "No steel", or it waits for our word. */ stop?: string; says: string }
 /** A flood, a strike, a find, a fair: at its own place on the map. */
 export interface HappeningMark extends Base { kind: 'happening'; says: string; icon: PaintedName; bad: boolean }
-export type Mark = PostMark | HappeningMark | UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
+/** What is being built, made or studied: one tag for each close in, one for a province from farther off. */
+export interface WorkMark extends Base { kind: 'work'; /** With its name. */ near: boolean; /** The one it shows: what is done next. */ first: WorkTag; count: number; /** So many of them stand still. */ stopped: number; says: string }
+export type Mark = WorkMark | PostMark | HappeningMark | UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
 
 const KINDS: InstallationKind[] = ['AIR_BASE', 'NAVAL_YARD', 'ACADEMY'];
+/** The tags of works, px: close in with a name (as wide as its words), from farther off a count and a bar. `lift`: they hang above their place. */
+export const TAG = { h: 36, icon: 24, letter: 6.7, most: 132, least: 58, small: [76, 26], lift: 30, /** Farther than this from its place none is laid: it joins the nearest. */ reach: 62 } as const;
+const tagWide = (x: WorkTag) => Math.round(8 + TAG.icon + 6 + Math.max(TAG.least, Math.min(TAG.most, x.name.length * TAG.letter)) + 8 + leftSays(x).length * TAG.letter + 8);
 /** The tag of a base, px. */
 export const POST = { h: 24, pad: 12, icon: 20, digit: 8 } as const;
 /** Size on the screen, px. */
@@ -144,7 +150,7 @@ const glyph = (list: readonly Unit[]) => { let best = list[0]; for (const u of l
 const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* -- the whole picture ------------------------------------------------------------------------- */
-export interface View { alt: number; w: number; h: number; project(x: number, y: number, out: { x: number; y: number }): boolean; panels: readonly Rect[]; /** The dots of the capitals: they stay in sight. */ capitals?: readonly Rect[]; /** Drawn on the ground already. */ standing: ReadonlySet<string>; units: boolean; picked: readonly string[]; /** The living map is on: bases show themselves, and markers stay until the machines stand there. */ living?: boolean; /** Height from which down brigades have no marker. */ close?: number }
+export interface View { alt: number; w: number; h: number; project(x: number, y: number, out: { x: number; y: number }): boolean; panels: readonly Rect[]; /** The dots of the capitals: they stay in sight. */ capitals?: readonly Rect[]; /** Drawn on the ground already. */ standing: ReadonlySet<string>; units: boolean; /** The tags of what is being built and made. */ works?: boolean; /** A zone is being picked in this province: its own tags stand back. */ quiet?: number | null; picked: readonly string[]; /** The living map is on: bases show themselves, and markers stay until the machines stand there. */ living?: boolean; /** Height from which down brigades have no marker. */ close?: number }
 let had = new Map<string, [number, number]>();
 export const resetWarMap = () => { had = new Map(); touching = null; };
 // another campaign, or an earlier save of this one: the clock stands elsewhere than a turn could have put it
@@ -153,7 +159,7 @@ useSimStore.subscribe((s, p) => { if (s.gameHours < p.gameHours || s.gameHours >
 /** The boxes the markers cover on the screen, for whoever else writes on the map (the cities' names). */
 export const markBoxes: Rect[] = [];
 /** ...and those of the drawings on the ground, close in (features/units3d/WorksLayer). */
-export const workBoxes: Rect[] = [];
+export const workBoxes: (Rect & { /** A unit's drawing: the tags of works keep off it. */ unit?: boolean })[] = [];
 
 /** The zone a unit stands on: a brigade on its own, aircraft at the air base, ships in the yard. Bases are looked up only for what is in sight. */
 function homes(seen: (at: Place, m?: number) => boolean): (u: Unit) => number | undefined {
@@ -220,13 +226,14 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const own = x.nation === me, d = PROJECTS[x.what], at = centre(x.pid); if (!at || (!own && far) || (x.name && !x.run && v.living)) continue; // close by, our wonder itself is seen
     const art = x.run ? (x.run.stage + 1 > d.stages.length / 2 ? 32 : 24) : d.great ? 48 : 32, w = { 24: 44, 32: x.run ? 52 : 56, 48: 72 }[art];
     add({ kind: 'project', key: `project${x.nation}${x.what}${x.name ?? ''}`, at, pid: x.pid, dx: 0, dy: 0, w, h: w, rank: own ? 4.5 : 9, nation: x.nation, icon: d.icon, art, stages: d.stages.length, stage: x.run?.stage ?? d.stages.length, part: x.run ? Math.round(partOf(x.run) * 20) / 20 : 0,
-      says: x.run ? `${own ? '' : `${provinces.get(x.pid)?.nationId ? useWorldStore.getState().nations.get(x.nation)?.name : ''}: `}${x.name ?? d.label}, ${x.run.waits !== undefined && own ? 'waits for our word' : d.stages[x.run.stage].toLowerCase()}` : `${own ? '' : `${useWorldStore.getState().nations.get(x.nation)?.name}: `}${x.name ?? d.label}` });
+      ...(x.run && own ? ((w) => (w ? { stop: w } : {}))(x.run.waits !== undefined ? 'Waits for our word' : haltOf(x.run.id)) : {}),
+      says: x.run ? `${own ? '' : `${provinces.get(x.pid)?.nationId ? useWorldStore.getState().nations.get(x.nation)?.name : ''}: `}${x.name ?? d.label}, ${x.run.waits !== undefined && own ? 'waits for our word' : `${d.stages[x.run.stage].toLowerCase()}, ${haltOf(x.run.id) && own ? `it waits: ${haltOf(x.run.id)!.toLowerCase()}` : `${turnWord(Math.max(1, (x.run.until - hours) / 24))} left`}`}` : `${own ? '' : `${useWorldStore.getState().nations.get(x.nation)?.name}: `}${x.name ?? d.label}` });
   }
   // what needs us
   if (v.alt < 0.7) for (const [pid, list] of group(needs().filter((n) => !n.battle), (n) => n.pid)) { const at = centre(pid); if (at) add({ kind: 'need', key: `need${pid}`, at, pid, ...size('need'), rank: list.some((n) => n.bad) ? 3 : 8, says: list.map((n) => n.why).join('. '), bad: list.some((n) => n.bad), need: list[0], count: list.length }); }
   // what is damaged, where it stands: one mark for a province, and a bar on it while it is put right
   if (!far) for (const pid of brokenPlaces()) {
-    const list = brokenIn(pid), at = (list[0]?.zone != null && zoneById(list[0].zone)?.c) || centre(pid); if (!list.length || !at) continue;
+    const list = v.works ? brokenIn(pid).filter((b) => !b.mending) : brokenIn(pid), at = (list[0]?.zone != null && zoneById(list[0].zone)?.c) || centre(pid); if (!list.length || !at) continue;
     const mending = list.every((b) => b.mending);
     add({ kind: 'broken', key: `broken${pid}`, at: at as Place, pid, ...size('broken'), rank: mending ? 8.5 : 4.2, says: `${list.slice(0, 3).map((b) => `${b.name}: ${b.mending ? `under repair, ${b.mending.turns} turn${b.mending.turns === 1 ? '' : 's'} left` : b.state}`).join('. ')}${list.length > 3 ? `. And ${list.length - 3} more` : ''}. Click to repair`, bad: !mending, count: list.length, part: mending ? Math.min(...list.map((b) => b.mending!.part)) : undefined });
   }
@@ -254,19 +261,54 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   }
 
 
-  const { spots, joined } = spread(things, [...v.panels, ...(v.capitals ?? [])], had);
+  const blocked = [...v.panels, ...(v.capitals ?? [])], { spots, joined } = spread(things, blocked, had);
+  if (v.works) layWorks(v, far, seen, p, by, spots, joined, blocked, things);
   const final = (k: string): string => (joined.has(k) ? final(joined.get(k)!) : k);
   for (const [k, m] of by) {
     const s = spots.get(k);
     if (s) { m.dx = Math.round(s.dx); m.dy = Math.round(s.dy); marks.push(m); continue; }
     const into = by.get(final(k));
+    if (m.kind === 'work' && into?.kind === 'work' && into !== m) { into.count += m.count; into.stopped += m.stopped; into.says = `${into.says}. ${m.says}`; }
     if (m.kind === 'post' && into?.kind === 'post' && into !== m) { into.count += m.count; into.says = `${useWorldStore.getState().nations.get(m.nation)?.name}: ${into.count} bases close together. Come closer to see each`; }
     if (m.kind === 'units' && into?.kind === 'units' && into !== m) { into.ids = [...into.ids, ...m.ids]; into.strength += m.strength; into.short ||= m.short; into.label = `${into.ids.length} units`; }
   }
-  had = new Map(marks.map((m) => [m.key, [m.dx, m.dy] as [number, number]]));
+  had = new Map(marks.map((m) => [m.key, [m.dx, m.dy + (m.kind === 'work' ? TAG.lift : 0)] as [number, number]]));
   // a stack is where its marker is
   for (const m of marks) if (m.kind === 'units' && v.project(m.at[0], m.at[1], p)) { const ids = new Set(m.ids); for (const k of spot.values()) if (k.unitIds.some((id) => ids.has(id))) { k.x = p.x + m.dx; k.y = p.y + m.dy; } }
   return { marks, markers };
+}
+/** What is done next, first; what stands still after it. */
+const sooner = (a: WorkTag, b: WorkTag) => Number(!!a.stop) - Number(!!b.stop) || a.turns - b.turns || (a.key < b.key ? -1 : 1);
+const saysOf = (x: WorkTag) => `${x.own ? '' : `${useWorldStore.getState().nations.get(x.nation)?.name}: `}${x.kind === 'study' ? 'Research: ' : ''}${x.name}, ${x.stop ? `it waits: ${x.stop.toLowerCase()}` : `${leftSays(x)} left`}`;
+/** The tags of works, laid after everything else: they give way to units, bases and signs, then to each other. */
+function layWorks(v: View, far: boolean, seen: (at: Place, m?: number) => boolean, p: { x: number; y: number }, by: Map<string, Mark>, spots: Map<string, Spot>, joined: Map<string, string>, blocked: Rect[], things: Thing[]): void {
+  const near = v.alt < TAGS_NEAR, mine: Thing[] = [];
+  const add = (list: WorkTag[], at: Place | undefined, key: string) => {
+    if (!at || !seen(at)) return;
+    const first = [...list].sort(sooner)[0], w = near ? tagWide(first) : TAG.small[0], h = near ? TAG.h : TAG.small[1], stopped = list.filter((x) => x.stop).length;
+    const m: WorkMark = { kind: 'work', key, at, pid: first.pid, w, h, dx: 0, dy: 0, rank: stopped ? 1 : 1 + first.turns / 1000 + (first.own ? 0 : 5), near, first, count: list.length, stopped, says: list.length > 5 ? `${list.slice(0, 4).map(saysOf).join('. ')}. And ${list.length - 4} more` : list.map(saysOf).join('. ') };
+    by.set(key, m); mine.push({ key, x: p.x, y: p.y - TAG.lift, w, h, rank: m.rank, kin: `work${first.own ? '' : first.nation}` });
+  };
+  // from far off only what stands still or is done next turn; what is another country's only closer in
+  const all = workTags().filter((x) => x.pid !== v.quiet && (far ? x.own && (x.stop || x.turns <= 1) : true));
+  if (near) for (const x of all) add([x], tagPlace(x), x.key);
+  else for (const [k, list] of group(all, (x) => `${x.pid}|${x.nation}`)) add(list, useWorldStore.getState().provinces.get(list[0].pid)?.centroid as Place | undefined, `works${k}`);
+  if (!mine.length) return;
+  const held: Rect[] = [...blocked]; for (const q of things) { const s = spots.get(q.key); if (s) held.push({ l: q.x + s.dx - q.w / 2, r: q.x + s.dx + q.w / 2, t: q.y + s.dy - q.h / 2, b: q.y + s.dy + q.h / 2 }); }
+  if (v.living) for (const b of workBoxes) if (b.unit) held.push(b);
+  // a march is not covered: small boxes along every way in sight, and round its end
+  if (near) for (const o of orderWays()) for (const run of [...o.now, ...o.later]) {
+    let last: { x: number; y: number } | null = null;
+    for (const q of run) {
+      if (!v.project(q[0], q[1], p)) { last = null; continue; }
+      const n = last ? Math.min(60, Math.max(1, Math.round(Math.hypot(p.x - last.x, p.y - last.y) / 18))) : 1;
+      for (let i = 1; i <= n; i++) { const x = last ? last.x + ((p.x - last.x) * i) / n : p.x, y = last ? last.y + ((p.y - last.y) * i) / n : p.y; if (x > -20 && y > -20 && x < v.w + 20 && y < v.h + 20) held.push({ l: x - 6, r: x + 6, t: y - 6, b: y + 6 }); }
+      last = { x: p.x, y: p.y };
+    }
+  }
+  const got = spread(mine, held, had, near ? TAG.reach : undefined);
+  for (const [k, s] of got.spots) spots.set(k, { ...s, dy: s.dy - TAG.lift });
+  for (const [k, into] of got.joined) joined.set(k, into);
 }
 function group<T, K>(list: readonly T[], of: (t: T) => K): Map<K, T[]> { const m = new Map<K, T[]>(); for (const t of list) { const k = of(t), g = m.get(k); if (g) g.push(t); else m.set(k, [t]); } return m; }
 

@@ -129,6 +129,8 @@ export interface GameEvent {
   pid?: number;
   /** The answer to something the player just did: kept in the log, not put up as a toast. */
   quiet?: boolean;
+  /** The sign of the thing it speaks of (config/signs), the same as on the map. */
+  sign?: string;
   /** Which card it belongs on, when its category does not say (config/notices). */
   kind?: NoticeKind;
   /** It may happen every day at one place: a repeat takes the old line's place and counts (`times`). */

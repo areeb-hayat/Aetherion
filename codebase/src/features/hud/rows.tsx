@@ -3,6 +3,7 @@ import { heldWords } from '@/store/heldWords';
 import { knownFor } from '@/features/district/Landmarks';
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
+import { signOfNotice } from '@/config/signs';
 import { motion as M } from '@/config/tokens';
 import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/installations';
 import { NOTICES, type NoticeKind } from '@/config/notices';
@@ -299,7 +300,7 @@ export function Pile({ list: all, most }: { list: readonly Notice[]; most: numbe
   return (
     <motion.section layout className="pile" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <h3><span>{all.some((n) => n.kind === 'answer') ? 'Also waiting' : 'To read'}</span>{all.length > most && <button data-noorder data-plain data-testid="notice-all" onClick={() => setOpen(!open)}>{open ? 'Fewer' : `All ${all.length}`}</button>}</h3>
-      <div className={open ? 'hud-scroll pile-all' : ''}>{shown.map((n) => <button key={n.id} data-noorder data-plain data-testid="notice" data-kind={n.kind} title={n.headline} onClick={() => read(n)}><Painted name={NOTICE_FACE[n.kind].icon} size={20} /><span className={n.severity === 'CRITICAL' || n.severity === 'HIGH' ? 'font-semibold' : ''}>{saidBy(n.headline, speakerOfEvent(n).role)}</span></button>)}</div>
+      <div className={open ? 'hud-scroll pile-all' : ''}>{shown.map((n) => <button key={n.id} data-noorder data-plain data-testid="notice" data-kind={n.kind} title={n.headline} onClick={() => read(n)}><Painted name={signOfNotice(n, NOTICE_FACE[n.kind].icon)} size={20} /><span className={n.severity === 'CRITICAL' || n.severity === 'HIGH' ? 'font-semibold' : ''}>{saidBy(n.headline, speakerOfEvent(n).role)}</span></button>)}</div>
     </motion.section>
   );
 }

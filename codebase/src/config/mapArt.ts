@@ -13,4 +13,6 @@ export const DRAWINGS = { far: 0.085, full: 0.055, zones: 0.065, iconPx: 70 };
  * unless asked for. Mid = a region: borders, city names, one counter per province, thin links. Near = a province: zones, buildings,
  * individual units, junctions. Counters and labels fade across `fade` of altitude between tiers, they never pop.
  */
+/** Height from which down every work has a tag of its own, with its name; above it a province has one for all of its works. */
+export const TAGS_NEAR = 0.1;
 export const LOD = { /** Height from which down every base has its tag. */ posts: 0.42, mid: 0.32, near: 0.085, fade: 0.05, mergePx: { far: 70, mid: 44, near: 30 } };

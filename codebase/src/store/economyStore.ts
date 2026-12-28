@@ -39,6 +39,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import type { InfraLevels, NationLedger, Loan, ImfProgram, FinancingSummary, Severity } from '@/types';
+import { signOfSlot } from '@/config/signs';
 import { DEV_SLOTS, DEV_TIME, type DevSlotId } from '@/config/infrastructure';
 import { getProvince, useWorldStore } from '@/store/worldStore';
 import { useSessionStore } from '@/store/sessionStore';
@@ -674,7 +675,7 @@ export const useEconomyStore = create<EconomyState>()(
               category: 'ECONOMIC', kind: 'works',
               severity: 'INFO',
               headline: `Works finished in ${p?.name ?? 'a province'}: ${DEV_SLOTS[c.slotId].name.toLowerCase()}`,
-              detail: 'It starts small and pays more each turn.',
+              detail: 'It starts small and pays more each turn.', sign: signOfSlot(c.slotId),
             });
           }
           set({

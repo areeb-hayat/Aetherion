@@ -25,11 +25,16 @@ import { openMarket } from '@/store/marketOpen';
 import { Flag } from '@/ui/Flag';
 import { STATION } from '@/store/atom';
 import './factory.css';
+import { signOfBuilding, signOfDesign, signOfStudy } from '@/config/signs';
+import { Painted } from '@/ui/icons/Painted';
+import { TECHS } from '@/config/research';
 
 onLeave(closeFactory);
 const Track = ({ bar, label, thin }: { bar: Bar; label?: string; thin?: boolean }) => (
   <span className={`fac-bar ${thin ? 'fac-thin' : ''}`} role="meter" aria-label={label ?? 'How far it is'} aria-valuemin={0} aria-valuemax={bar.all} aria-valuenow={bar.done}><i style={{ width: `${Math.round(bar.share * 100)}%` }} className={bar.share >= 1 ? 'fac-full' : ''} /></span>
 );
+/** What it makes by its own sign; a step that is only studied by that of the study. */
+const signFor = (id: string) => signOfDesign(id) ?? signOfStudy(id, TECHS.find((t) => t.id === id)?.unlocks ?? []);
 const shotFor = (id: string): string => (id in DESIGNS ? pathShot(id) : shotOfBuilding(STATION));
 
 function Go({ act, say, kind = 'fac-go' }: { act: Act; say: (s: string) => void; kind?: string }) {
@@ -58,7 +63,7 @@ function Top({ id, tab, say }: { id: string; tab: FactoryTab; say: (s: string) =
   const v = plantView(id)!, now = doing(id), rest = restOf(id), all = allFactories().length;
   return (
     <header className="fac-top">
-      <div className="fac-name"><h2>{factoryName(id)}</h2><p>{v.job && <Flag iso2={useWorldStore.getState().nations.get(v.job.buyer)?.flag ?? null} className="mr-1 h-4" />}{now.word}{now.what ? `: ${now.what}` : ''}{v.job ? ` for ${useWorldStore.getState().nations.get(v.job.buyer)?.name ?? v.job.buyer}` : ''}</p></div>
+      <div className="fac-name fac-name-sign"><Painted name={signOfBuilding(PLANTS[v.kind].code)!} size={32} /><h2>{factoryName(id)}</h2><p>{v.job && <Flag iso2={useWorldStore.getState().nations.get(v.job.buyer)?.flag ?? null} className="mr-1 h-4" />}{now.word}{now.what ? `: ${now.what}` : ''}{v.job ? ` for ${useWorldStore.getState().nations.get(v.job.buyer)?.name ?? v.job.buyer}` : ''}</p></div>
       <div className="fac-now">
         {v.bar && v.level > 0 ? <><p><span>{turnsText(v.bar.left)} left</span><b>{v.bar.done} of {v.bar.all}</b></p><Track bar={v.bar} /></> : <p className="fac-none">{rest?.says ?? v.says}</p>}
         <div className="fac-costs"><span>{v.study ? `${money(v.study.cost)} a turn` : v.perTurn > 0 ? `${money(v.cost)} a turn` : v.rest === 'setting' ? `Setting up, ${money(v.tool.cost / v.tool.turns)} a turn` : 'Costs nothing now'}, {gwText(drawsGw(PLANTS[v.kind].code))} GW of Power</span><Then id={id} /></div>
@@ -85,7 +90,7 @@ function Tree({ id, tab, pick }: { id: string; tab: FactoryTab; pick: string }) 
         <svg aria-hidden width="100%" height="100%">{[...nodes].sort((a, b) => Number(a.open) - Number(b.open)).flatMap((n) => n.from.map((f) => { const p = by.get(f)!, x1 = x(p.col) + w, y1 = y(p.row) + h / 2, x2 = x(n.col), y2 = y(n.row) + h / 2, m = x2 - gx / 2; return <polyline key={`${f}${n.id}`} points={`${x1},${y1} ${m},${y1} ${m},${y2} ${x2},${y2}`} className={n.open ? 'fac-line fac-line-open' : 'fac-line'} />; }))}</svg>
         {nodes.map((n) => { const s = n[tab]; return (
           <button key={n.id} data-noorder data-plain data-node={n.id} aria-pressed={pick === n.id} className={`fac-node ${s.lit ? '' : 'fac-dark'}`} style={{ left: x(n.col), top: y(n.row), width: w, height: h }} onClick={() => useFactory.setState({ pick: n.id })}>
-            <Shot src={shotFor(n.id)} className="fac-shot" /><b>{n.name}</b>{s.bar ? <Track bar={s.bar} thin label={s.says} /> : <span>{s.says}</span>}
+            <Shot src={shotFor(n.id)} className="fac-shot" /><i className="fac-sign"><Painted name={signFor(n.id)} size={20} /></i><b>{n.name}</b>{s.bar ? <Track bar={s.bar} thin label={s.says} /> : <span>{s.says}</span>}
           </button>); })}
       </div>
     </div>

@@ -899,3 +899,11 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - Checks: `market: 1` to `9`; the older arms checks brought to the new rules.
 - **Found by playing:** a buyer's letter came but lay last in a closed pile, so nobody would have seen it; the market was empty on the first day; calling off a cheap order paid back more than we had been given.
 - Pictures: `docs/img/clear-play/11-*.jpg`.
+
+## Slice 12: the map shows the work, and the marches
+
+- **Every job has a paper tag on the map:** icon, name, bar, turns left. Paused is grey with the reason in red. Farther out one tag a province with the count; from far only what waits or is done next turn. A click opens it. One switch hides them.
+- **One icon for each thing,** 164 of them, the same on the map, in lists, on cards, in the search and in notices. The sheet for the owner: `docs/img/clear-play/12-icons.jpg`.
+- **Marches** are strong lines with a dark edge, an arrowhead and the turns: amber to march, red to attack, dark for an enemy. Tags keep off them.
+- Checks: `map work: 1` to `8` and `2b`; `hud: 15` and `16` brought up to date (sixteen of the new icons had twins among the old ones: nine mean the same thing and stay, the others were redrawn; the way to set a factory to something new is now the board's own button).
+- Pictures: `docs/img/clear-play/12-*.jpg`.

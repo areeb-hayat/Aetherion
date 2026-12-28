@@ -268,9 +268,11 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   run('hud: 15. the signs: one family, one ink, each its own', () => {
     const names = Object.keys(ART), seen = new Map<string, string>();
     ok(names.length >= 85, `${names.length} icons`);
-    for (const [n, a] of Object.entries(ART)) { ok(!seen.has(a), `${n} is not the same picture as ${seen.get(a) ?? 'any other'}`); seen.set(a, n); }
+    // a word and the thing it stands for are one sign: "jet" in a sentence is the fighter squadron of the map
+    const SAME = new Set(['airdef b_MIL04', 'apc u_MECHANISED', 'armour u_ARMOURED', 'gun u_ARTILLERY', 'supply u_SUPPORT', 'jet u_FIGHTER', 'carrier u_CARRIER', 'ship u_DESTROYER', 'drop k_INF03']);
+    for (const [n, a] of Object.entries(ART)) { if (SAME.has(`${seen.get(a)} ${n}`)) continue; ok(!seen.has(a), `${n} is not the same picture as ${seen.get(a) ?? 'any other'}`); seen.set(a, n); }
     const pale = files('src/features').filter((p) => /<Pinned|<MapSheet/.test(readFileSync(p, 'utf8'))).flatMap((p) => readFileSync(p, 'utf8').split('\n').filter((l) => /bg-th-(panel|header)/.test(l) && !/text-th-|color:/.test(l)).map(() => p)); ok(!pale.length, `a plate on the map says its ink, or its sign is light on light${pale.length ? `: not ${pale.join(', ')}` : ''}`);
-    const loud = Object.entries(ART).filter(([, a]) => /#[0-9a-f]{3,8}|rgb|url\(/i.test(a)).map(([n]) => n); ok(!loud.length, `each is one ink, in the colour of the words beside it${loud.length ? `: not ${loud.join(', ')}` : ''}`);
+    const loud = Object.entries(ART).filter(([, a]) => /#[0-9a-f]{3,8}|rgb|url\(/i.test(a.replace(/<mask.*?<\/mask>/g, '').replace(/ mask="url\(#cut-[^"]*\)"/g, ''))).map(([n]) => n); ok(!loud.length, `each is one ink, in the colour of the words beside it${loud.length ? `: not ${loud.join(', ')}` : ''}`);
     for (const id of STOCK_IDS) ok(id in ART, `${id} has its icon`); for (const p of PANEL_IDS) ok(PANELS[p].icon in ART, `${p} has its icon`);
   });
 

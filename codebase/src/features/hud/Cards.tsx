@@ -32,7 +32,6 @@ import { useUIStore } from '@/store/uiStore';
 import { UNIT_TYPES } from '@/config/units';
 import { Button, Meter, Section } from '@/ui/kit';
 import { Flag } from '@/ui/Flag';
-import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { OddsBar } from '@/ui/kit/pictures';
 import { colorsOf } from './sides';
 import { lordOf } from '@/store/statecraft';
@@ -74,7 +73,7 @@ export function BattleCard({ pid }: { pid: number }) {
   const stance = (p: Posture) => { let why = ''; for (const id of mine) { const r = st.setPosture(id, p); if (!r.ok) why = r.reason ?? ''; } setSaid(why || `Our troops: ${POSTURES[p].label.toLowerCase()}`); };
   const list = (l: typeof ours, own: boolean) => l.map((s) => (
     <button key={s!.id} disabled={!own || s!.nation !== me} onClick={() => showUnit(s!.id)} title={`${UNIT_TYPES[s!.type as keyof typeof UNIT_TYPES].label}, ${pct(s!.strength)} strong${s!.shaken ? ', shaken' : ''}`} className="grid h-10 w-10 place-items-center border border-th-hair bg-th-panel disabled:cursor-default">
-      <UnitIcon glyph={UNIT_TYPES[s!.type as keyof typeof UNIT_TYPES].icon} size={18} />
+      <Painted name={unitPicture(s!.type)} size={24} />
     </button>
   ));
   const verbs: Verb[] = [

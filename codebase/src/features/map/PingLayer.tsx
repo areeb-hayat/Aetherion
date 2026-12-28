@@ -7,6 +7,7 @@ import { locate } from '@/store/nav';
 import { Painted } from '@/ui/icons/Painted';
 import { NOTICE_FACE } from '@/features/hud/rows';
 import { kindOf } from '@/store/noticeRules';
+import { signOfNotice } from '@/config/signs';
 import { z } from '@/config/tokens';
 
 export function PingLayer() {
@@ -19,7 +20,7 @@ export function PingLayer() {
       {toasts.filter((t) => provinces.get(t.pid!)?.centroid).map((t) => (
         <Pinned key={t.id} at={provinces.get(t.pid!)!.centroid}><button data-testid="ping" title={t.headline} onClick={() => (kindOf(t) === 'battle' ? showBattle(t.pid!) : locate(t.pid!))}
           className={`pointer-events-auto absolute grid h-8 w-8 -translate-x-1/2 -translate-y-10 place-items-center bg-th-panel text-th-ink shadow-th-card ring-2 ${t.severity === 'CRITICAL' || t.severity === 'HIGH' ? 'ring-th-war' : 'ring-th-action'}`}>
-          <Painted name={NOTICE_FACE[kindOf(t)].icon} size={20} />
+          <Painted name={signOfNotice(t, NOTICE_FACE[kindOf(t)].icon)} size={20} />
         </button></Pinned>
       ))}
     </MapSheet>

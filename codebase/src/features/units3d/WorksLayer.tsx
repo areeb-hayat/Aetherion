@@ -358,7 +358,7 @@ export function WorksLayer() {
         standing.push(...sprites.flatMap((o) => o.unit?.ids ?? []));
         sprites.sort((a, b) => a.y - b.y);
         workBoxes.length = 0;
-        for (const o of sprites) { const half = o.kind.startsWith('RAW|') ? 15 : o.chip ? 16 : (WIDTH * o.s) / 2, up = o.unit ? half * 0.9 : half; workBoxes.push({ l: o.x - half, r: o.x + half, t: o.y - up, b: o.y + (o.unit ? half * 0.5 : half * 0.5) + (o.kind.startsWith('RAW|') && o.s > 1 ? 18 : 0) }); }
+        for (const o of sprites) { const half = o.kind.startsWith('RAW|') ? 15 : o.chip ? 16 : (WIDTH * o.s) / 2, up = o.unit ? half * 0.9 : half; workBoxes.push({ unit: !!o.unit, l: o.x - half, r: o.x + half, t: o.y - up, b: o.y + (o.unit ? half * 0.5 : half * 0.5) + (o.kind.startsWith('RAW|') && o.s > 1 ? 18 : 0) }); }
       }
       if (standing.join() !== useStanding.getState().ids.join() || scale !== useStanding.getState().scale) useStanding.setState({ ids: standing, scale });
       // zoomed in, the ground shows its zones: thin borders, and a click picks one
@@ -518,7 +518,7 @@ export function WorksLayer() {
               return d && (
                 <g transform="translate(0 -23)">
                   <rect x={-13} y={-13} width={26} height={26} fill={theme.day.action} stroke={PAPER_INK} strokeWidth={1.5} />
-                  <g transform="translate(-10 -10) scale(0.84)"><RawArt res={d.res} /></g>
+                  <g transform="translate(-10 -10) scale(0.84)" color={PAPER_INK}><RawArt res={d.res} /></g>
                   <text y={-17} textAnchor="middle" fontSize={10} fontWeight={700} fill={PAPER_INK} stroke={theme.day.panel} strokeWidth={3} paintOrder="stroke">{resourceById.get(d.res)?.name}</text>
                 </g>
               );

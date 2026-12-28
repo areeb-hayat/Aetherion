@@ -44,7 +44,7 @@ export const Spans = ({ list }: { list: readonly DrawnSpan[] }) => (
     {list.map((s) => (
       <g key={s.id}>
         <path d={s.d} stroke={WAR.ink} strokeWidth={6} /><path d={s.cap} stroke={WAR.ink} strokeWidth={3} />
-        <path d={s.d} stroke={s.up ? WAR.light : WAR.way.foe} strokeWidth={2.4} />
+        <path d={s.d} stroke={s.up ? WAR.light : WAR.trouble} strokeWidth={2.4} />
         <path d={s.d} stroke="transparent" strokeWidth={12} style={{ pointerEvents: 'stroke' }}><title>{s.name}</title></path>
       </g>
     ))}

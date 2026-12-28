@@ -3,7 +3,7 @@ import { yearsWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter } from '@/ui/kit';
 import { Tree } from '@/ui/kit/pictures';
-import type { PaintedName } from '@/ui/icons/Painted';
+import { signOfStudy } from '@/config/signs';
 import { useResearchStore, techTree, startResearch, researchRate, type TechView } from '@/store/research';
 import { BUILDINGS } from '@/config/buildings';
 import { purposeOf } from '@/config/purpose';
@@ -14,12 +14,6 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { studyInFactory, usePlants } from '@/store/plants';
 import { useDay } from './common';
 
-const ICON: Record<string, PaintedName> = {
-  procurement: 'pay', prefab: 'build', framework: 'council', modular: 'p_homes', datacentres: 'hacking', verticalFarm: 'p_land', arcology: 'p_capital', hydrogen: 'POWER', carbonCapture: 'leak', fusion: 'spark', maglev: 'p_rail', satellites: 'world', spaceflight: 'p_space',
-  reserves: 'recruit', massProduction: 'stocks', warEconomy: 'war', cyber: 'hacking', drones: 'drone', directedEnergy: 'spark', antiShip: 'aim', multirole: 'jet', bombers: 'jet', stealthFighter: 'jet', stealthBomber: 'jet', wingmen: 'drone', sixthGen: 'jet',
-  superCarriers: 'carrier', mediumMissiles: 'strike', fastCruise: 'strike', longMissiles: 'strike', gliders: 'strike', frigates: 'ship', destroyers: 'ship', amphibious: 'land', navalReactors: 'URANIUM', submarines: 'sub', carriers: 'carrier', missileSubs: 'sub', battleTanks: 'armour', newTanks: 'armour', mobileGuns: 'gun', rocketGuns: 'shell', launchers: 'airdef',
-  modernRifles: 'infantry', bodyArmour: 'forces', squadDrones: 'drone', smartRifles: 'aim',
-};
 type Side = 'home' | 'war' | 'arms';
 const SIDES: Record<Side, { label: string; branches: readonly TechView['branch'][] }> = { home: { label: 'At home', branches: ['Cities', 'Power', 'Transport', 'Space'] }, war: { label: 'Security', branches: ['Security'] }, arms: { label: 'Arms', branches: ['Arms'] } };
 /** building codes become names; unit codes have no name until those units exist */
@@ -54,7 +48,7 @@ export function ResearchTab({ nation }: { nation: string }) {
           {error && <p role="status" className="mt-1 text-th-label text-th-war">{error}</p>}
         </div>
       )}
-      <Tree nodes={mine.map((t) => ({ id: t.id, name: t.name, icon: ICON[t.id] ?? 'research', needs: t.needs, state: t.state, progress: t.progress, sub: wait(t) }))} picked={pick?.id ?? null} onPick={setAt} />
+      <Tree nodes={mine.map((t) => ({ id: t.id, name: t.name, icon: signOfStudy(t.id, t.unlocks), needs: t.needs, state: t.state, progress: t.progress, sub: wait(t) }))} picked={pick?.id ?? null} onPick={setAt} />
       <p className="mt-2 text-th-label text-th-muted">{known} of {mine.length} known.</p>
     </>
   );

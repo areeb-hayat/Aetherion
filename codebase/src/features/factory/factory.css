@@ -58,3 +58,5 @@
 .ready { display: flex; width: 312px; height: 163px; gap: 12px; padding: 10px; }
 .ready .ready-shot { flex: none; width: 128px; height: 143px; }
 .ready > div { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.25; } .ready b { font-size: 16px; line-height: 1.15; } .ready .ready-do { display: flex; flex-direction: column; gap: 5px; margin-top: auto; } .ready .gold { min-height: 38px; font-size: 16px; } .ready .plain { min-height: 30px; }
+.fac-sign { position: absolute; left: 5px; top: 5px; display: grid; width: 28px; height: 28px; place-items: center; background: var(--th-photo); }
+.fac-name-sign { position: relative; padding-left: 58px; } .fac-name-sign > svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; }

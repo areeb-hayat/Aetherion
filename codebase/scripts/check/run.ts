@@ -421,6 +421,7 @@ import { SIM } from '@/config/gameConfig';
 import { load, bestOf } from './timing';
 import { speedChecks } from './speedChecks';
 import { marketChecks } from './marketChecks';
+import { workTagChecks } from './workTagChecks';
 import { usedChecks } from './usedChecks';
 import { landChecks } from './landChecks';
 import { carrierChecks } from './carrierChecks';
@@ -7158,6 +7159,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   speedChecks({ run, ok, freshCampaign });
   usedChecks({ run, ok, freshCampaign });
   marketChecks({ run, ok, freshCampaign });
+  workTagChecks({ run, ok, freshCampaign });
   landChecks({ run, ok, freshCampaign, play: playCampaign });
   carrierChecks({ run, ok, freshCampaign });
   nameChecks({ run, ok, freshCampaign });
@@ -8113,7 +8115,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(/`\$\{won \? 'Victory' : 'Defeat'\} at /.test(lw) && /tellBattle\(/.test(lw), 'a finished battle sends a report (its parts: reports 7 to 11)');
     ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > h[^?]*\? 0\.6/.test(readFileSync('src/store/zoneFight.ts', 'utf8')) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
-    ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
+    ok(/game-icons\.net/.test(ic) && /scripts\/art\/build-icons/.test(readFileSync('src/config/signs.ts', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
     const pa = readFileSync('src/features/paper/paper.tsx', 'utf8');
     ok(/SHADOW/.test(pa) && !/IsoParts|linearGradient|filter=/.test(pa) && /mapArt/.test(pa) && /from '\.\/mapIcons'/.test(pa), 'map art is flat 2D in the mapArt palette: one hard shadow, no iso extrusion, no gradients, icons from mapIcons');
     const mi = readFileSync('src/features/paper/mapIcons.ts', 'utf8');

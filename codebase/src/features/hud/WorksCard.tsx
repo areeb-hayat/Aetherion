@@ -15,6 +15,8 @@ import { playerActor } from '@/store/diplomacyStore';
 import { earnerOf } from '@/store/zoneHold';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
+import { signOfKind } from '@/config/signs';
+import { Painted } from '@/ui/icons/Painted';
 import { CardFrame } from './CardFrame';
 
 const close = () => useUIStore.setState({ thing: null });
@@ -26,7 +28,7 @@ export function WorksCard({ pid, id }: { pid: number; id: string }) {
   const slow = d?.code && d.state === 'intact' && earnerOf(pid, d.zone ?? undefined) === playerActor() ? powerSays(playerActor()!, d.code) : null;
   if (!d) return <CardFrame title={place} onClose={close}><p className="text-th-row">It no longer stands there.</p></CardFrame>;
   return (
-    <CardFrame title={d.level ? `${d.kind}, level ${d.level}` : d.kind} onClose={close}>
+    <CardFrame title={d.level ? `${d.kind}, level ${d.level}` : d.kind} icon={<Painted name={signOfKind(d.kind, d.code) ?? 'build'} size={32} />} onClose={close}>
       <div className="flex gap-3" data-testid="works-card">
         <Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="h-24 w-32 shrink-0" />
         <div className="min-w-0 text-th-row">

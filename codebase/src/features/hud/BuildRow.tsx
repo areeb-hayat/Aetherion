@@ -26,16 +26,18 @@ import { useSimStore } from '@/store/simStore';
 import { order } from '@/store/undo';
 import { basePrice, useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
+import { signOfBase, signOfBuilding } from '@/config/signs';
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 
 /** The build list in a few tabs rather than one per group. */
 const TABS: Record<string, string[]> = { Resources: ['Resources', 'Power'], Industry: ['Industry'], Military: ['Military'], People: ['Society', 'Settlement', 'Public life'], State: ['State', 'Transport', 'Future'] };
 const BASES: [InstallationKind, string][] = [['ACADEMY', 'Trains brigades'], ['AIR_BASE', 'Aircraft and missiles'], ['NAVAL_YARD', 'Builds ships']];
 
 /** One tile: a photograph, a name, what it costs and gives; greyed with the reason when it cannot be had. */
-export function Tile({ src, name, sub, gain, only, why, onClick, order, wide, tip }: { /** The one thing only it does: a wider tile, with room to say it. */ only?: string; src: string; name: string; sub: React.ReactNode; tip?: string; gain?: React.ReactNode; why?: string; onClick: () => void; order?: string; wide?: boolean }) {
+export function Tile({ src, sign, name, sub, gain, only, why, onClick, order, wide, tip }: { /** The one thing only it does: a wider tile, with room to say it. */ only?: string; src: string; /** The sign it has on the map (config/signs). */ sign?: PaintedName; name: string; sub: React.ReactNode; tip?: string; gain?: React.ReactNode; why?: string; onClick: () => void; order?: string; wide?: boolean }) {
   return (
     <button data-plain data-order={order} aria-disabled={!!why} title={why ?? tip} onClick={why ? undefined : onClick} className={`paper sheet-press tile ${why ? 'tile-off' : ''} ${wide ? 'tile-wide' : ''} ${only ? 'tile-ore' : ''}`}>
-      <Shot src={src} className="tile-shot" />
+      <Shot src={src} className="tile-shot" />{sign && <i className="tile-sign"><Painted name={sign} size={16} /></i>}
       <b>{name}</b>{why ? <span className="tile-why">{why}</span> : <span>{sub}</span>}{!why && gain ? <span className="tile-gain">{gain}</span> : null}{only && !why ? <span className="tile-only">{only}</span> : null}
     </button>
   );
@@ -105,9 +107,9 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
       <div className="felt-run hud-run" key={kind}>
         {kind === 'Military' && !sea && BASES.map(([k, says]) => {
           const level = store.installations.find((i) => i.province === pid && i.kind === k)?.level ?? 0, why = k === 'NAVAL_YARD' && !(province && isCoastal(province)) ? 'Needs a coast' : coming === k ? 'Being built' : level && k !== 'ACADEMY' ? `Here, holds ${INSTALLATIONS.berths}` : undefined;
-          return <Tile key={k} src={shotOfBase(k)} name={INSTALLATION_LABEL[k]} sub={sub(basePrice(k, pid))} tip={`${priceSays(basePrice(k, pid))} ${afterSays(basePrice(k, pid), view)}`} gain={level ? `To level ${level + 1}` : says} why={why} onClick={() => raise(k, level)} />;
+          return <Tile key={k} src={shotOfBase(k)} sign={signOfBase(k)} name={INSTALLATION_LABEL[k]} sub={sub(basePrice(k, pid))} tip={`${priceSays(basePrice(k, pid))} ${afterSays(basePrice(k, pid), view)}`} gain={level ? `To level ${level + 1}` : says} why={why} onClick={() => raise(k, level)} />;
         })}
-        {list.map((o) => <Tile key={o.code} src={shotOfBuilding(o.code)} name={o.name} sub={sub(price(o.code, o.cost, o.days))} tip={`${priceSays(price(o.code, o.cost, o.days))} ${afterSays(price(o.code, o.cost, o.days), view)}`} gain={gain(o.code)} only={ORE_OF_CODE.has(o.code) ? onlyOf(ORE_OF_CODE.get(o.code)!) : undefined} why={o.ok ? undefined : o.reason} order={`Build ${o.name.toLowerCase()}`}
+        {list.map((o) => <Tile key={o.code} src={shotOfBuilding(o.code)} sign={signOfBuilding(o.code)} name={o.name} sub={sub(price(o.code, o.cost, o.days))} tip={`${priceSays(price(o.code, o.cost, o.days))} ${afterSays(price(o.code, o.cost, o.days), view)}`} gain={gain(o.code)} only={ORE_OF_CODE.has(o.code) ? onlyOf(ORE_OF_CODE.get(o.code)!) : undefined} why={o.ok ? undefined : o.reason} order={`Build ${o.name.toLowerCase()}`}
           onClick={() => { setMsg(''); if (here !== undefined) sureOver(o.name, pid, here, () => say(build(o.code, pid, undefined, here)), () => useBuildAsk.setState({ pid, code: o.code, why: '' })); else if (zoneChoices(o.code, pid).length) setCode(o.code); else say(build(o.code, pid)); }} />)}
         {!list.length && kind !== 'Military' && <p className="felt-none">{kind === 'Resources' && !found.length ? 'Nothing raw lies under this province.' : 'Nothing of this kind can stand here.'}</p>}
       </div>

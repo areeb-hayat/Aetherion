@@ -14,6 +14,7 @@ import { useSimStore } from '@/store/simStore';
 import { TREATY_ICON } from '@/ui/treatyIcons';
 import { unitPicture } from '@/ui/unitPicture';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { signOfBase, signOfDesign } from '@/config/signs';
 
 export type Who = 'us' | 'them';
 type Group = 'money' | 'goods' | 'power' | 'units' | 'made' | 'lot' | 'know' | 'base' | 'treaty' | 'loan' | 'vote' | 'word';
@@ -28,9 +29,9 @@ export function iconOf(i: DealItem): PaintedName {
     case 'goods': return i.res;
     case 'units': return unitPicture(modelByCode.get(i.code)?.type ?? '');
     case 'lot': return 'ship';
-    case 'made': { const x = modelByCode.get(i.design); return x ? unitPicture(x.type) : 'machines'; }
+    case 'made': return signOfDesign(i.design) ?? 'machines';
     case 'treaty': return TREATY_ICON[i.treaty];
-    case 'base': return i.base === 'NAVAL' ? 'port' : i.base === 'AIR' ? 'jet' : 'base';
+    case 'base': return signOfBase(i.base === 'NAVAL' ? 'NAVAL_YARD' : i.base === 'AIR' ? 'AIR_BASE' : 'ACADEMY');
     case 'tech': case 'design': case 'joint': return 'research';
     case 'loan': return 'growth';
     case 'forgive': return 'debt';

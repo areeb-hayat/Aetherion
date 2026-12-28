@@ -222,3 +222,5 @@
 @keyframes reply-in { from { opacity: 0; translate: 0 8px; } }
 @media (prefers-reduced-motion: reduce) { .reply { animation: none; } }
 .gold:disabled { filter: grayscale(0.7) opacity(0.6); cursor: not-allowed; }
+/* the sign a thing has on the map, on the corner of its picture */
+.tile { position: relative; } .tile-sign { position: absolute; left: 5px; top: 5px; display: grid; width: 22px; height: 22px; place-items: center; background: var(--th-panel); color: var(--th-ink); } .tile-off .tile-sign { opacity: 0.7; }

@@ -21,6 +21,7 @@
 import type { Unit } from '@/sim/units';
 import { running, whole, type Bits } from '@/sim/bits';
 import { hotTurns } from '@/sim/nuclearChannel';
+import { signOfBuilding } from '@/config/signs';
 import { UNIT_TYPES } from '@/config/units';
 import { depositsOf, soilWhyNot, placeWhyNot } from '@/store/deposits';
 import { TECHS } from '@/config/research';
@@ -162,10 +163,10 @@ interface State {
 
 const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
-const note = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', kind: severity === 'HIGH' ? 'war' : 'works', severity, headline, detail: detail ?? '' });
-const noteQuiet = (headline: string, detail?: string) =>
-  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', severity: 'INFO', headline, detail: detail ?? '', quiet: true });
+const note = (severity: 'INFO' | 'HIGH', headline: string, detail?: string, sign?: string) =>
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', kind: severity === 'HIGH' ? 'war' : 'works', severity, headline, detail: detail ?? '', sign });
+const noteQuiet = (headline: string, detail?: string, sign?: string) =>
+  useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'ECONOMIC', severity: 'INFO', headline, detail: detail ?? '', quiet: true, sign });
 const nationOf = (pid: number) => getProvince(pid)?.nationId ?? '';
 
 export const useBuildingStore = create<State>()(
@@ -500,7 +501,7 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   const went = startWork({ id, kind: 'site', nation: who, cost, bag: stockToBuild(code), days });
   if (!went.ok) return { ok: false, reason: went.reason, cost };
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
-  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, priceSays(priceEach(cost, stockToBuild(code), days)));
+  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, priceSays(priceEach(cost, stockToBuild(code), days)), signOfBuilding(code));
   return { ok: true, cost, days, id, zone };
 }
 
@@ -515,7 +516,7 @@ export function sitesCoded(code: string): readonly Site[] {
   return byCode.by.get(code) ?? [];
 }
 /** (a site's id starts with its province) */
-const siteById = (id: string) => st().sites[Number(id.split(':')[0])]?.find((x) => x.id === id) ?? Object.values(st().sites).flat().find((x) => x.id === id);
+export const siteById = (id: string) => st().sites[Number(id.split(':')[0])]?.find((x) => x.id === id) ?? Object.values(st().sites).flat().find((x) => x.id === id);
 
 /** Half the price again to finish in half the remaining turns (at least one turn off): what is left to pay falls due in the turns that are left. */
 export function speedUp(id: string): { ok: boolean; reason?: string } {
@@ -899,13 +900,13 @@ export function* buildingsDay(t: number): Bits<boolean> {
     set(Number(pidS), list.map((x) => {
       if (!x.up || t < x.up.doneAt) return x;
       const def = BUILDING_BY_CODE.get(x.up.code)!, pid = Number(pidS);
-      if (x.nation === player) note('INFO', `${def.name} ready in ${getProvince(pid)?.name}`, def.says);
+      if (x.nation === player) note('INFO', `${def.name} ready in ${getProvince(pid)?.name}`, def.says, signOfBuilding(def.code));
       const { up, ...rest } = x;
       return { ...rest, code: up.code, cost: buildingCost(def, getProvince(pid)!), days: buildingDays(def, getProvince(pid)!) };
     }));
   }
   // A finished site's first day: tell the player.
-  if (player) for (const list of Object.values(s.sites)) for (const x of list) if (!x.seed && x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '));
+  if (player) for (const list of Object.values(s.sites)) for (const x of list) if (!x.seed && x.nation === player && t >= x.doneAt && t - x.doneAt < DAY) note('INFO', `${BUILDING_BY_CODE.get(x.code)?.name} ready in ${getProvince(x.pid)?.name}`, [BUILDING_BY_CODE.get(x.code)?.says, yearlyGain(x.code, x.pid, player)].filter(Boolean).join(' '), signOfBuilding(x.code));
   if (changed) useBuildingStore.setState({ hurt, sites });
   for (const [id, owner] of toMend) repair(id, owner);
   const month = Math.floor(day / 30);

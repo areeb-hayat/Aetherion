@@ -9,7 +9,7 @@ import { turnWord, turnsOf } from '@/lib/turnText';
 import { CallFriends, PeaceTable } from './PeaceTable';
 import { AlliesAtWar, WarsWeHelp } from '@/features/war/Allies';
 import { openMeeting } from '@/store/meeting';
-import { UnitIcon } from '@/ui/kit/UnitIcon';
+import { unitPicture } from '@/ui/unitPicture';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
@@ -518,7 +518,7 @@ export function OrderOfBattle() {
       {[...new Set(shown.map((u) => u.type))].map((type) => { const of = shown.filter((u) => u.type === type); return (
         <div key={type}>
           <button aria-expanded={open === type} onClick={() => setOpen(open === type ? null : type)} className={row}>
-            <span className="w-10 shrink-0"><UnitIcon glyph={UNIT_TYPES[type].icon} size={22} /></span><span className="min-w-0 flex-1 truncate font-semibold">{UNIT_TYPES[type].label}</span><span className="tabular-nums">{of.length}</span>
+            <span className="w-10 shrink-0"><Painted name={unitPicture(type)} size={24} /></span><span className="min-w-0 flex-1 truncate font-semibold">{UNIT_TYPES[type].label}</span><span className="tabular-nums">{of.length}</span>
           </button>
           {open === type && of.map((u) => (
             <button key={u.id} title="Show it on the map and give orders" onClick={() => showUnit(u.id)} className="flex min-h-10 w-full flex-col justify-center border-b border-th-hair pl-6 text-left leading-tight hover:bg-th-header">

@@ -1,0 +1,10 @@
+/* the paper tags of works on the map (features/war/WorkTag) */
+.work-tag { position: absolute; inset: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px; background: var(--th-panel); color: var(--th-ink); box-shadow: 0 0 0 1.5px var(--th-ink), 2px 3px 0 1px rgb(29 25 21 / 0.45); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: left; white-space: nowrap; }
+.map-mark:hover > .work-tag { background: var(--th-header); }
+.work-mid { min-width: 0; flex: 1; } .work-mid b { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 15px; font-weight: 600; }
+.work-tag em { font-style: normal; } .work-tag b { font-weight: 700; }
+.work-bar { display: block; flex: 1; height: 7px; margin-top: 2px; background: var(--th-header); box-shadow: inset 0 0 0 1px var(--th-ink); } .work-small .work-bar { margin-top: 0; height: 9px; }
+.work-bar i { display: block; height: 100%; background: var(--th-action); box-shadow: inset 0 0 0 1px var(--th-ink); } .work-bar .work-off { background: #9b948a; }
+.work-stop b, .work-stop em { color: var(--th-war); } .work-small.work-stop b { color: inherit; }
+.work-more { position: absolute; right: -8px; top: -9px; display: grid; min-width: 18px; height: 16px; padding: 0 3px; place-items: center; background: var(--th-ink); color: var(--th-panel); font-style: normal; font-weight: 700; }
+.work-halt { background: #b5402f; color: #fbf6ea; }

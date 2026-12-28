@@ -1,6 +1,7 @@
 /** Missile stocks, cyber attack and sea mines on the Army drawer: every button shows its price, odds or stock, and asks before it spends
  *  (store/warfare, config/warfare). */
-import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { signOfDesign } from '@/config/signs';
+import { Painted } from '@/ui/icons/Painted';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
@@ -17,7 +18,6 @@ import { CYBER, SEA_MINES } from '@/config/warfare';
 import { tell } from '@/features/units/orderMove';
 
 
-const ROUND_ICON: Record<MissileId | 'interceptor', PaintedName> = { SRBM: 'missile', MRBM: 'missile', IRBM: 'missile', CRUISE: 'cruise', ANTI_SHIP: 'ship', FAST_CRUISE: 'cruise', GLIDER: 'glider', interceptor: 'airdef' };
 export function Weapons({ me }: { me: string }) {
   useWarfare((s) => s.stocks);
   useWarfare((s) => s.cyberAt);
@@ -46,7 +46,7 @@ export function Weapons({ me }: { me: string }) {
     <div className="space-y-2 text-th-row" data-testid="weapons">
       {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => (
         <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile factory`}>
-          <div className="flex items-center gap-2"><Painted name={ROUND_ICON[k]} size={24} /><span className="flex-1">{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
+          <div className="flex items-center gap-2"><Painted name={signOfDesign(k === 'interceptor' ? 'INTERCEPTOR' : k)!} size={24} /><span className="flex-1">{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
           <Bar value={Math.min(1, cur[k] / Math.max(1, max[k], cur[k]))} color="var(--th-action)" height={3} />
         </div>
       ))}

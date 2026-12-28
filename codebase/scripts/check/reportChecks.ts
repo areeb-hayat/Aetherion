@@ -88,7 +88,7 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
     N().settle(new Set(['offer:2', 'trade:2']));
     ok(!N().toasts.some((t) => t.id === 'offer:1' || t.id === 'decide:D1') && N().toasts.some((t) => t.id === 'offer:2') && card('offers')!.items.length === 1, 'an answer given anywhere takes its question off the screen');
     // the desk's own words name only the other country: still a card, because it is put to us
-    freshCampaign('IND'); clear(); setPlaying(true); tellOffer({ id: 'O9', partner: 'BRA', says: '', turns: 1, expiresIn: 3 } as never); setPlaying(false);
+    freshCampaign('IND'); clear(); setPlaying(true); tellOffer({ id: 'O9', partner: 'BRA', says: '', turns: 1, expiresIn: 3, deal: { give: [], get: [] } } as never); setPlaying(false);
     ok(card('offers')?.items[0].headline === 'Brazil offers a deal', `an offer that names only its maker has its card: ${card('offers')?.items[0].headline}`);
     clear();
   });

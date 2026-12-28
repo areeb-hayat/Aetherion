@@ -45,6 +45,7 @@ import { ensureArsenals, ensureWorks } from '@/store/arsenals';
 import { isLake, landZones } from '@/sim/zones';
 import { arrive, changedGround, foesOn, mainZone, settleOnZones, standsOn } from '@/store/zonePlace';
 import { create } from 'zustand';
+import { signOfBase, signOfUnit } from '@/config/signs';
 import { AIRLIFT_KM, modelByCode, rangeFactor, paceOf, PLAIN } from '@/config/models';
 import { isRetired, specOf } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
@@ -283,7 +284,7 @@ const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
 const nationName = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 
-function notify(severity: Severity, headline: string, detail?: string, quiet?: boolean) {
+function notify(severity: Severity, headline: string, detail?: string, quiet?: boolean, sign?: string) {
   useNotificationStore.getState().push({
     quiet,
     id: crypto.randomUUID(),
@@ -292,6 +293,7 @@ function notify(severity: Severity, headline: string, detail?: string, quiet?: b
     severity,
     headline,
     detail,
+    ...(sign ? { sign } : {}),
   });
 }
 
@@ -1512,6 +1514,7 @@ export const useUnitStore = create<UnitState>()(
         /* -- academies finished ------------------------------------------------ */
         const builtNow = Object.entries(get().building).filter(([, until]) => gameHours >= until).map(([pid]) => Number(pid));
         if (builtNow.length) {
+          const madeNow = new Map(builtNow.map((pid) => [pid, get().makes[pid]]));
           set((s) => {
             const building = { ...s.building };
             let installations = s.installations;
@@ -1532,7 +1535,7 @@ export const useUnitStore = create<UnitState>()(
             }
             return { building, makes, baseAt, installations, rev: s.rev + 1 };
           });
-          for (const pid of builtNow) notify('INFO', `New base ready in ${useWorldStore.getState().provinces.get(pid)?.name}`, 'You can recruit there now.');
+          for (const pid of builtNow) notify('INFO', `New base ready in ${useWorldStore.getState().provinces.get(pid)?.name}`, 'You can recruit there now.', undefined, signOfBase(madeNow.get(pid) ?? 'ACADEMY'));
         }
 
         /* -- obstacles finished (slice 12a) ------------------------------------------ */
@@ -1579,7 +1582,7 @@ export const useUnitStore = create<UnitState>()(
             rev: s.rev + 1,
           }));
           publishRaisedOf(get().units);
-          for (const u of formed) if (u.nation === me && !(u.order?.kind === 'FORMING' && u.order.back)) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? 'Back from the workshops and in service.' : 'Formed, equipped and in service.');
+          for (const u of formed) if (u.nation === me && !(u.order?.kind === 'FORMING' && u.order.back)) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? 'Back from the workshops and in service.' : 'Formed, equipped and in service.', undefined, signOfUnit(u.type));
         }
 
         /* -- marches ----------------------------------------------------------- */

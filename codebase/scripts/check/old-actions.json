@@ -191,7 +191,7 @@
 "plants:mayMake",
 "plants:plantView",
 "plants:readyMade",
-"plants:setDesign",
+"factoryBoard:pickedOf",
 "plants:setMore",
 "plants:tellMade",
 "pledges:payAid",

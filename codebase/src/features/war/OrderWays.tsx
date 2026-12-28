@@ -1,6 +1,6 @@
 /**
- * The ways of everything on the move, like thread laid over the map from zone to zone: whole for the ground covered this turn, stitched
- * for the turns after it, a peg in every zone passed, and at the end a paper block with the turns it takes. A click on a way picks who takes it.
+ * The ways of everything on the move, laid over the map from zone to zone: a strong line with a dark edge and an arrowhead, whole for the ground covered this turn, stitched for the turns
+ * after it, and at its end a small paper tag with the turns it takes and how many go. Red is an attack, amber a march, by land, sea or air. A click on a way picks who takes it.
  */
 import { mapControl } from '@/map/mapControl';
 import { overMap } from '@/map/Pinned';
@@ -12,10 +12,11 @@ import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 
 type Pt = { x: number; y: number };
-export interface DrawnWay { w: OrderWay; now: string; later: string; pegs: Pt[]; end: Pt | null; /** Where its block lies: beside the place when a marker stands on it. */ block: Pt | null; /** Which way the last stretch looks, in degrees. */ turn: number; wide: number }
+export interface DrawnWay { w: OrderWay; now: string; later: string; pegs: Pt[]; end: Pt | null; /** The size of its tag. */ size: [number, number]; /** Where its tag lies: beside the place when a marker stands on it. */ block: Pt | null; /** Which way the last stretch looks, in degrees. */ turn: number; wide: number }
 
 /** What is in sight of them, in dots of the screen; and some of their places, to hold the drawing to the ground. */
-const STEPS: readonly (readonly [number, number])[] = [[0, 0], [0, -22], [22, 0], [-22, 0], [0, 24], [44, 0], [-44, 0], [44, -20], [-44, -20], [44, 22], [-44, 22], [0, -44], [0, 46], [62, 0], [-62, 0], [62, 30], [-62, 30], [0, 64], [0, -62]];
+/** Where its tag may stand, by half its own size beside the arrowhead: `[across, down, px across, px down]`. */
+const STEPS: readonly (readonly [number, number, number, number])[] = [[0, 0, 0, 25], [0, 0, 0, -25], [1, 0, 16, 0], [-1, 0, -16, 0], [1, 0, 10, 22], [-1, 0, -10, 22], [1, 0, 10, -22], [-1, 0, -10, -22], [0, 0, 0, 46], [0, 0, 0, -46], [1, 0, 34, 0], [-1, 0, -34, 0], [1, 0, 24, 44], [-1, 0, -24, 44], [0, 0, 0, 66], [0, 0, 0, -66]];
 export function drawWays(w: number, h: number): { list: DrawnWay[]; places: Place[] } {
   const list: DrawnWay[] = [], laid: Pt[] = [], places: Place[] = [], far = mapControl.altitude() > LOD.mid, seen = (p: Pt) => p.x > -200 && p.x < w + 200 && p.y > -200 && p.y < h + 200;
   for (const o of orderWays()) {
@@ -40,26 +41,29 @@ export function drawWays(w: number, h: number): { list: DrawnWay[]; places: Plac
     const now = line(o.now), later = line(o.later); if (!now && !later) continue;
     const e = { x: 0, y: 0 }, end = mapControl.project(o.end[0], o.end[1], e) && seen(e) ? e : null, l = last as [Pt, Pt] | null;
     // beside the markers, never under one of them
-    const free = end && o.own && o.how !== 'fire' && !far ? STEPS.find(([x, y]) => { const l = end.x + x, t = end.y + y; return !markBoxes.some((b) => l + 12 > b.l && l - 12 < b.r && t + 11 > b.t && t - 11 < b.b) && !laid.some((q) => Math.abs(q.x - l) < 24 && Math.abs(q.y - t) < 22); }) : undefined;
-    const block = end && free ? { x: end.x + free[0], y: end.y + free[1] } : end; if (block) laid.push(block);
-    if (free && block) markBoxes.push({ l: block.x - 12, r: block.x + 12, t: block.y - 11, b: block.y + 11 }); // the names of towns keep off it too
-    list.push({ w: o, now, later, pegs: far ? [] : pegs, end, block, turn: l ? (Math.atan2(l[1].y - l[0].y, l[1].x - l[0].x) * 180) / Math.PI : 0, wide: (far ? 1.6 : 2.4) + Math.min(1.8, Math.log2(o.ids.length) * 0.5) });
+    const size: [number, number] = [Math.round(tagText(o).length * 7 + 14), 20], hw = size[0] / 2 + 2, hh = size[1] / 2 + 2;
+    const free = end && o.own && o.how !== 'fire' ? STEPS.map(([a, d, x, y]) => [a * hw + x, d * hh + y] as const).find(([x, y]) => { const l = end.x + x, t = end.y + y; return !markBoxes.some((b) => l + hw > b.l && l - hw < b.r && t + hh > b.t && t - hh < b.b) && !laid.some((q) => Math.abs(q.x - l) < hw * 2 && Math.abs(q.y - t) < hh * 2); }) : undefined;
+    const block = end && free ? { x: end.x + free[0], y: end.y + free[1] } : null; if (block) laid.push(block);
+    if (free && block) markBoxes.push({ l: block.x - hw, r: block.x + hw, t: block.y - hh, b: block.y + hh }); // the names of towns keep off it too
+    list.push({ w: o, now, later, pegs: far ? [] : pegs, end, block, size, turn: l ? (Math.atan2(l[1].y - l[0].y, l[1].x - l[0].x) * 180) / Math.PI : 0, wide: (far ? 2.6 : 3.6) + Math.min(1.6, Math.log2(o.ids.length) * 0.4) });
   }
   return { list, places };
 }
 
-const hue = (o: OrderWay) => (o.ally ? WAR.way.ally : !o.own ? WAR.way.foe : o.odds ? WAR.odds[o.odds] : WAR.way[o.how]);
+const hue = (o: OrderWay) => (o.ally ? WAR.way.ally : !o.own ? WAR.way.foe : WAR.way[o.how]), edge = (o: OrderWay) => (o.own || o.ally ? WAR.ink : WAR.foeEdge);
+/** "2 turns", and how many go when it is more than one. */
+export const tagText = (o: Pick<OrderWay, 'ids' | 'turns'>): string => `${o.ids.length > 1 ? `${o.ids.length} units, ` : ''}${o.turns} turn${o.turns === 1 ? '' : 's'}`;
 function pick(o: OrderWay) {
   const m = useUnitMarkerStore.getState(); useUIStore.setState({ pick: null, selectedProvinceId: null });
   if (o.ids.length > 1) m.setGroup(o.ids); else m.selectUnit(o.ids[0]);
 }
 
 export function OrderWays({ list }: { list: readonly DrawnWay[] }) {
-  const far = mapControl.altitude() > LOD.mid, stitch = far ? '5 4' : '8 6';
+  const far = mapControl.altitude() > LOD.mid, stitch = far ? '7 5' : '11 7';
   return (
     <g fill="none" strokeLinecap="butt" strokeLinejoin="round" onWheel={overMap}>
       {/* the dark edge of all of them lies under every thread, so that ways meet cleanly */}
-      {list.map((d) => <g key={`u${d.w.key}`} stroke={WAR.ink} strokeWidth={d.wide + 2.6}>{d.later && <path d={d.later} strokeOpacity={0.55} />}{d.now && <path d={d.now} strokeOpacity={0.9} />}</g>)}
+      {list.map((d) => <g key={`u${d.w.key}`} stroke={edge(d.w)} strokeWidth={d.wide + 3}>{d.later && <path d={d.later} strokeOpacity={0.55} />}{d.now && <path d={d.now} strokeOpacity={0.9} />}</g>)}
       {list.map((d) => (
         <g key={d.w.key} data-testid="order-way" stroke={hue(d.w)} strokeWidth={d.wide}>
           {d.later && <path d={d.later} strokeDasharray={stitch} />}
@@ -73,22 +77,25 @@ export function OrderWays({ list }: { list: readonly DrawnWay[] }) {
   );
 }
 
-/** Where it goes: a block with the turns it takes; for an enemy only the point of an arrow, for a strike the ring it is aimed at. */
+const Head = ({ d, place, far }: { d: DrawnWay; place: string; far: boolean }) => <path transform={`${place} rotate(${d.turn.toFixed(0)}) scale(${far ? 0.8 : 1})`} d="M5 0L-13-9L-13 9Z" fill={hue(d.w)} stroke={edge(d.w)} strokeWidth={1.8} strokeLinejoin="miter" />;
+/** Where it goes: an arrowhead, and for ours the tag with the turns it takes; for a strike the cross it is aimed at. */
 function End({ d, at, far }: { d: DrawnWay; at: Pt; far: boolean }) {
   const place = `translate(${at.x.toFixed(1)} ${at.y.toFixed(1)})`, o = d.w;
-  if (!o.own) return <path transform={`${place} rotate(${d.turn.toFixed(0)}) scale(${far ? 0.7 : 1})`} d="M2 0L-9-6.5L-6 0L-9 6.5Z" fill={hue(o)} stroke={WAR.ink} strokeWidth={1.4} strokeLinejoin="miter" />;
+  if (!o.own) return <Head d={d} place={place} far={far} />;
   if (o.how === 'fire') return <g transform={place} stroke={WAR.ink}><path d="M-9 0h5M4 0h5M0-9v5M0 4v5" strokeWidth={3.4} /><path d="M-9 0h5M4 0h5M0-9v5M0 4v5" stroke={hue(o)} strokeWidth={1.8} /></g>;
-  if (far) return <rect transform={`${place} rotate(45)`} x={-3.6} y={-3.6} width={7.2} height={7.2} fill={hue(o)} stroke={WAR.ink} strokeWidth={1.3} />;
-  const w = o.turns > 9 ? 24 : 18, b = d.block ?? at, off = Math.hypot(b.x - at.x, b.y - at.y) > 14;
+  const b = d.block, [w, h] = d.size, off = !!b && Math.hypot(b.x - at.x, b.y - at.y) > 30;
   return (
     <>
-    {off && <path d={`M${at.x.toFixed(1)} ${at.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`} stroke={WAR.ink} strokeWidth={1.6} />}
-    <g transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`} style={{ pointerEvents: 'fill', cursor: 'pointer' }} onClick={() => pick(o)}>
+    {b && off && <path d={`M${at.x.toFixed(1)} ${at.y.toFixed(1)}L${b.x.toFixed(1)} ${b.y.toFixed(1)}`} stroke={WAR.ink} strokeWidth={1.6} />}
+    <Head d={d} place={place} far={far} />
+    {b && <g transform={`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`} style={{ pointerEvents: 'fill', cursor: 'pointer' }} onClick={() => pick(o)} data-testid="way-tag">
       <title>{o.says}</title>
-      <rect x={-w / 2 + 2} y={-7} width={w} height={18} fill={WAR.ink} opacity={0.6} />
-      <rect x={-w / 2} y={-9} width={w} height={18} fill={o.how === 'attack' ? hue(o) : WAR.light} stroke={WAR.ink} strokeWidth={1.5} />
-      <text y={4.6} textAnchor="middle" fontFamily={font.sans} fontSize={13} fontWeight={700} fill={WAR.ink}>{o.turns}</text>
-    </g>
+      <rect x={-w / 2 + 2} y={-h / 2 + 2} width={w} height={h} fill={WAR.ink} opacity={0.5} />
+      <rect x={-w / 2} y={-h / 2} width={w} height={h} fill={WAR.light} stroke={WAR.ink} strokeWidth={1.5} />
+      {/* an attack also shows its odds, as a strip of their colour */}
+      {o.odds && <rect x={-w / 2 + 0.75} y={h / 2 - 4} width={w - 1.5} height={3.2} fill={WAR.odds[o.odds]} />}
+      <text y={o.odds ? 3 : 4.3} textAnchor="middle" fontFamily={font.sans} fontSize={12.5} fontWeight={700} fill={WAR.ink}>{tagText(o)}</text>
+    </g>}
     </>
   );
 }

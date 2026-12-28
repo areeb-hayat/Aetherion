@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 11 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 12 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -776,3 +776,9 @@ The owner was not asked about these.
 79. The market is not empty on the first day. At most four things of one kind are on it at once.
 80. A buyer's letter, and an order for our factories, lie open on the table like any question. Other offers lie together in the pile.
 81. A country whose list of names runs out goes on with its towns, then with "Barak II". Militia and satellites have no name of their own.
+82. The new icons are in on the branch only, so that they can be judged in the game. The sheet is `docs/img/clear-play/12-icons.jpg`: strike any and it is drawn anew before `main`.
+83. A great project keeps the mark it had; its ring turns grey with a "!" when it waits.
+84. A factory that is being set up for something new shows that on its own tag. What the universities study hangs at the capital.
+85. An enemy's march is a dark line with a red edge, so it is never taken for ours. The odds of our attack are a strip of colour on its tag.
+86. While a zone is being picked in a province, that province's tags stand back.
+87. A notice about one thing carries that thing's icon. A card that holds several keeps the icon of its kind.

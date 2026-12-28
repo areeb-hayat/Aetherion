@@ -10,6 +10,7 @@ import { oreOf } from '@/sim/oreChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
+import { signOfDesign } from '@/config/signs';
 import { batchOf, CARRIES_KIT, loadOf, DESIGNS, designWord, isKit, isMissileId, KITS, MISSILE_IDS, MISSILES, pieces, PLANT_BY_CODE, PLANTS, START_MISSILES, INTERCEPTOR, STUDIED_AT, STUDY, unitOf, type MissileId, type PlantKind } from '@/config/armsDictionary';
 import { TECH } from '@/config/dealsDictionary';
 import { STOCKS, TURN_DAYS, type Bag, type StockId } from '@/config/stockpiles';
@@ -413,6 +414,7 @@ export function tellMade(design: string, from?: string): void {
   if (n > 0) useNotificationStore.getState().push({
     id: `${MADE_NOTICE}${design}`, gameDate: gameDate(now()), category: 'MILITARY', kind: 'made', severity: 'MEDIUM',
     headline: `${what[0].toUpperCase()}${what.slice(1)} ${from ? `from ${from}` : 'built'}: ${kit ? `enough for ${n === 1 ? 'a brigade' : `${n} brigades`}` : `${n === 1 ? `a ${unit.word}` : `${n} ${unit.word}s`} can be recruited`}`,
+    sign: signOfDesign(design),
     detail: kit ? `${held} stand ready.` : `${held} stand${unit.size === 1 && n === 1 ? 's' : ''} ready. Choose where ${n === 1 ? 'it shall' : 'they shall'} stand: next turn ${n === 1 ? 'it is' : 'they are'} there. Until then ${n === 1 ? 'it costs' : 'they cost'} only the storage.`,
   });
 }

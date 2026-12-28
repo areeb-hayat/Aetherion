@@ -50,7 +50,7 @@ const pay = (nation: string, cost: number): boolean => {
   return true;
 };
 /** Into the workshops: it comes back whole, as what it was changed to. */
-const send = (id: string, turns: number, next: Partial<Unit>) => useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === id ? { ...u, wear: undefined, askAfter: undefined, ...next, strength: 0, order: { kind: 'FORMING', until: now() + turns * TURN_H, refit: true } } : u)), rev: s.rev + 1 }));
+const send = (id: string, turns: number, next: Partial<Unit>) => useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === id ? { ...u, wear: undefined, askAfter: undefined, ...next, strength: 0, order: { kind: 'FORMING', until: now() + turns * TURN_H, since: now(), refit: true } } : u)), rev: s.rev + 1 }));
 
 /* ---- what can be done ------------------------------------------------------------------------------------------------- */
 

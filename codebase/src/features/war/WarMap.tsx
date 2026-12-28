@@ -7,7 +7,7 @@ import { useHurt } from '@/store/hurt';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
-import { markBoxes, warMap, POST, SIZE, type PostMark, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
+import { markBoxes, warMap, POST, SIZE, type PostMark, type WorkMark, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { drawWays, OrderWays, type DrawnWay } from './OrderWays';
 import { drawSpans, Spans, type DrawnSpan } from './Spans';
@@ -38,6 +38,11 @@ import { useLabelStore } from '@/store/labelStore';
 import { Icon } from '@/ui/icons';
 import { Painted } from '@/ui/icons/Painted';
 import { Flag } from '@/ui/Flag';
+import { signOfBase } from '@/config/signs';
+import { usePlants } from '@/store/plants';
+import { useWorks } from '@/store/works';
+import { useZoneOutline } from '@/features/units3d/WorksLayer';
+import { WorkTag } from './WorkTag';
 
 const PASSING = 400; // ...and while the week goes by, when every day moves something
 const WALKING = 45; // ...and while somebody is seen walking to where they were sent
@@ -59,7 +64,7 @@ export function WarMap({ signs }: { signs: boolean }) {
       later = 0; last = performance.now();
       const w = window.innerWidth, h = window.innerHeight, alt = mapControl.altitude(), st = useUnitMarkerStore.getState(), on = useLayers.getState();
       const panels = Array.from(document.querySelectorAll('[data-hud]')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.width < w).map((r) => ({ l: r.left, r: r.right, t: r.top, b: r.bottom }));
-      const got = warMap({ capitals: useLabelStore.getState().labels.filter((l) => l.cls === 1).map((l) => ({ l: l.x - 7, r: l.x + 7, t: l.y - 7, b: l.y + 7 })), alt, w, h, project: mapControl.project, panels, standing: new Set(useStanding.getState().ids), units: on.counters, living: useShown.getState().on, close: useShown.getState().on ? (useLayers.getState().units ? NEAR : 0) : undefined, picked: st.group.length ? st.group : st.selectedUnit ? [st.selectedUnit] : [] });
+      const got = warMap({ capitals: useLabelStore.getState().labels.filter((l) => l.cls === 1).map((l) => ({ l: l.x - 7, r: l.x + 7, t: l.y - 7, b: l.y + 7 })), alt, w, h, project: mapControl.project, panels, standing: new Set(useStanding.getState().ids), units: on.counters, works: on.works, quiet: useZoneOutline.getState().pid, living: useShown.getState().on, close: useShown.getState().on ? (useLayers.getState().units ? NEAR : 0) : undefined, picked: st.group.length ? st.group : st.selectedUnit ? [st.selectedUnit] : [] });
       const list = signs ? got.marks : got.marks.filter((m) => m.kind === 'units' || m.kind === 'stretch' || m.kind === 'battle');
       const p = { x: 0, y: 0 }; markBoxes.length = 0;
       for (const m of list) if (mapControl.project(m.at[0], m.at[1], p)) markBoxes.push({ l: p.x + m.dx - m.w / 2, r: p.x + m.dx + m.w / 2, t: p.y + m.dy - m.h / 2, b: p.y + m.dy + m.h / 2 });
@@ -73,7 +78,7 @@ export function WarMap({ signs }: { signs: boolean }) {
     };
     const ask = () => { if (later) return; const wait = (useTurns.getState().running ? PASSING : useWalks.getState().going ? WALKING : EVERY) - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
-    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
+    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useWorks.subscribe(ask), useZoneOutline.subscribe(ask), usePlants.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();
     return () => { off.forEach((f) => f()); window.clearTimeout(later); useUnitMarkerStore.getState().setMarkers([]); markBoxes.length = 0; };
   }, [signs]);
@@ -103,7 +108,7 @@ function Marker({ m }: { m: Mark }) {
   return (
     <Pinned at={m.at} style={{ width: 0, height: 0, zIndex: m.kind === 'units' && m.picked ? 2 : 1 }}>
       <div className="absolute" style={{ left: m.dx - m.w / 2, top: m.dy - m.h / 2, width: m.w, height: m.h }}>
-        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : m.kind === 'post' ? <Post m={m} /> : m.kind === 'happening' ? <Happens m={m} /> : <Sign m={m} />}
+        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : m.kind === 'post' ? <Post m={m} /> : m.kind === 'work' ? <Work m={m} /> : m.kind === 'happening' ? <Happens m={m} /> : <Sign m={m} />}
       </div>
     </Pinned>
   );
@@ -159,10 +164,13 @@ function Project({ m }: { m: ProjectMark }) {
     <Btn title={m.says} aria-label={m.says} data-testid="project-marker" data-stage-of={String(m.stage)} onClick={() => (own ? openTopic('build.projects') : useUIStore.getState().select(m.pid))}>
       <span className={`absolute inset-0 border-th border-th-line text-th-ink shadow-th-btn ${own && !going ? 'bg-th-action !text-th-onAction' : 'bg-th-panel'}`} />
       <span className="absolute inset-x-0 top-0 grid place-items-center" style={{ height: going ? m.h - bar : m.h, color: own && !going ? 'var(--th-on-action)' : 'var(--th-ink)' }}><Painted name={m.icon} size={m.art} /></span>
-      {going && <svg className="absolute bottom-0 left-0" width={m.w} height={bar + 1} aria-hidden>{Array.from({ length: m.stages }, (_, i) => { const full = i < m.stage ? 1 : i === m.stage ? m.part : 0; return <g key={i}><rect x={i * each} width={each} height={bar + 1} fill="var(--th-header)" /><rect x={i * each} width={each * full} height={bar + 1} fill="var(--th-action)" /><rect x={i * each + 1} y={0.75} width={each - 2} height={bar - 0.5} fill="none" stroke="var(--th-ink)" strokeWidth={1.5} /></g>; })}</svg>}
+      {going && <svg className="absolute bottom-0 left-0" width={m.w} height={bar + 1} aria-hidden>{Array.from({ length: m.stages }, (_, i) => { const full = i < m.stage ? 1 : i === m.stage ? m.part : 0; return <g key={i}><rect x={i * each} width={each} height={bar + 1} fill="var(--th-header)" /><rect x={i * each} width={each * full} height={bar + 1} fill={m.stop ? '#9b948a' : 'var(--th-action)'} /><rect x={i * each + 1} y={0.75} width={each - 2} height={bar - 0.5} fill="none" stroke="var(--th-ink)" strokeWidth={1.5} /></g>; })}</svg>}
+      {m.stop && <span className="work-more work-halt" style={{ fontSize: 12 }}>!</span>}
     </Btn>
   );
 }
+
+const Work = ({ m }: { m: WorkMark }) => <WorkTag m={m}>{(face, go) => <Btn title={m.says} aria-label={m.says} data-testid="work-tag" data-kind={m.first.kind} data-count={String(m.count)} onClick={go}>{face}</Btn>}</WorkTag>;
 
 /** Something that happens in this one place. */
 function Happens({ m }: { m: HappeningMark }) {
@@ -183,7 +191,6 @@ function Fight({ m }: { m: BattleMark }) {
   );
 }
 
-const KIND_ICON = { ACADEMY: 'army', AIR_BASE: 'plane', NAVAL_YARD: 'anchor' } as const;
 /** The bases of a province: their kinds on a slip of paper with its owner's colour, and how many units stood there when we last saw it. */
 function Post({ m }: { m: PostMark }) {
   const near = m.kinds.length === m.count, c = colourOf(m.nation);
@@ -191,7 +198,7 @@ function Post({ m }: { m: PostMark }) {
     <Btn data-testid="base-marker" data-nation={m.nation} title={m.says} aria-label={m.says} onClick={() => { if (near) openBase(m.pid, m.kinds.length === 1 ? m.kinds[0].kind : null, m.nation); else mapControl.focus(m.at[0], m.at[1]); }}>
       <span className="absolute inset-0 border-2 bg-th-panel text-th-ink" style={{ borderColor: c, boxShadow: `2px 2px 0 ${WAR.ink}` }} />
       <span className="absolute bottom-0 left-0 top-0 w-1.5" style={{ background: c }} />
-      <span className="absolute inset-0 flex items-center pl-2 text-th-ink" style={{ fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.kinds.map((k) => <span key={k.kind} className="flex items-center"><span className="grid place-items-center" style={{ width: POST.icon - 2 }}><Icon name={KIND_ICON[k.kind]} size={15} /></span>{k.n !== null && <span style={{ opacity: k.old ? 0.55 : 1 }}>{k.n}</span>}</span>)}</span>
+      <span className="absolute inset-0 flex items-center pl-2 text-th-ink" style={{ fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.kinds.map((k) => <span key={k.kind} className="flex items-center"><span className="grid place-items-center" style={{ width: POST.icon - 2 }}><Painted name={signOfBase(k.kind)} size={16} /></span>{k.n !== null && <span style={{ opacity: k.old ? 0.55 : 1 }}>{k.n}</span>}</span>)}</span>
       {!near && <span className="absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center bg-th-ink px-1 text-th-panel" style={{ fontSize: 12, fontWeight: 700 }}>{m.count}</span>}
     </Btn>
   );
