@@ -10,6 +10,7 @@ import { useUnitStore, controllerOf, mapEnemies } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { assaultPlan, launchAssault } from '@/store/assault';
+import { attackZone } from '@/store/clickStrike';
 import { reach, targets } from '@/store/reach';
 import { seenBy } from '@/store/landWar';
 import { neighbours } from '@/sim/graph';
@@ -38,7 +39,7 @@ const nameOf = (pid: number) => useWorldStore.getState().provinces.get(pid)?.nam
 export function launchOption(u: { id: string }, o: AttackOption): { ok: boolean; reason?: string } {
   const s = useUnitStore.getState();
   switch (o.kind) {
-    case 'assault': return launchAssault([u.id], o.target);
+    case 'assault': return launchAssault([u.id], o.target, attackZone(o.target, playerActor() ?? '') ?? undefined);
     case 'strike': return s.fly(u.id, 'STRIKE', o.target, o.strike);
     case 'shell': return s.fire(u.id, o.target);
     case 'raid': return s.raid(u.id, o.target);
@@ -54,11 +55,11 @@ export function attackOptions(unitId: string): AttackOption[] {
   const domain = domainOfType(u.type);
   const out: AttackOption[] = [];
   if (domain === 'land') {
-    const near = new Set<number>(neighbours(u.location));
+    const near = new Set<number>([u.location, ...neighbours(u.location)]);
     for (const pid of near) {
       const p = useWorldStore.getState().provinces.get(pid);
-      if (!p || p.isSea || !mapEnemies(controllerOf(pid), me)) continue;
-      const plan = assaultPlan([u.id], pid);
+      const zone = !p || p.isSea ? null : attackZone(pid, me); if (zone === null) continue;
+      const plan = assaultPlan([u.id], pid, undefined, zone);
       out.push({ kind: 'assault', label: 'Assault', target: pid, targetName: nameOf(pid), odds: plan.ok ? plan.verdict : null, says: plan.says, ok: plan.ok, reason: plan.reason });
       if (u.type === 'ARTILLERY') out.push({ kind: 'shell', label: 'Shell', target: pid, targetName: nameOf(pid), odds: null, says: 'Wear the defenders down before the brigades go in.', ok: true });
     }

@@ -1,4 +1,5 @@
 /** Slice S4: sieges (rules and engine), and the S1 to S3 gaps closed with it: battles saved, war score written, trapped brigades, weather. Registered from run.ts. */
+import { mainZone } from '@/store/zonePlace';
 import { SIEGE, CALIBRATION, SUPPLY as OUT, MORALE, WEATHER, WAR_SCORE } from '@/config/combatDictionary';
 import { SUPPLY } from '@/config/combat';
 import { surrounded, shut, ringPlan, storesFor, dayOfSiege, givesUp, turnsToFall, siegeUnrest, cityShare, breakoutOdds, assaultFire, airliftShare, foodWords, siegeSelfCheck, type Approach, type SiegeState } from '@/sim/siege';
@@ -194,7 +195,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     {
       const { pid, foot } = stage({ attack: 6, hold: 1 });
       const z = cityZone(pid)!, ring = z.nb.filter((n) => zoneProvince(n) === pid);
-      useUnitStore.setState((s) => ({ units: s.units.map((u) => (foot.includes(u.id) ? { ...u, zone: ring[Math.floor(foot.indexOf(u.id) / 2) % ring.length] } : u)), rev: s.rev + 1 }));
+      useUnitStore.setState((s) => ({ units: s.units.map((u) => (foot.includes(u.id) ? { ...u, aim: z.id, zone: ring[Math.floor(foot.indexOf(u.id) / 2) % ring.length] } : u)), rev: s.rev + 1 }));
       day();
       ok(!!siegeAt(pid) && battlePids().includes(pid), 'brigades sent to attack storm the city when the ring closes round it');
       useUnitStore.setState((s) => ({ units: s.units.map((u) => (foot.includes(u.id) ? { ...u, posture: 'ENTRENCH' as const } : u)), rev: s.rev + 1 }));
@@ -274,7 +275,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     const other = provincesOf('PAK').find((p) => p !== pid && [...neighbours(p)].some((q) => world.get(q)?.nationId === 'IND') && !world.get(p)!.isSea)!;
     const extra = U().units.filter((u) => u.nation === 'IND' && u.type === 'INFANTRY' && u.location !== pid).slice(0, 1).map((u) => u.id);
     const theirs = { ...get(inside[0])!, id: 'PAK-siege-field' };
-    useUnitStore.setState((s) => ({ units: [...s.units.map((u) => (extra.includes(u.id) ? { ...u, location: other, zone: undefined, order: undefined, strength: 1 } : u)), { ...theirs, location: other, zone: undefined, strength: 1, supply: 1, cutDays: 0, posture: 'ENTRENCH' as const }], rev: s.rev + 1 }));
+    useUnitStore.setState((s) => ({ units: [...s.units.map((u) => (extra.includes(u.id) ? { ...u, location: other, zone: undefined, aim: mainZone(other), order: undefined, strength: 1 } : u)), { ...theirs, location: other, zone: mainZone(other), strength: 1, supply: 1, cutDays: 0, posture: 'ENTRENCH' as const }], rev: s.rev + 1 }));
     day(3);
     ok(battlePids().includes(other) && !!siegeAt(pid), 'a siege and a battle are both under way');
     flushDeferred();
@@ -342,8 +343,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
 
   run('war score and weather: real battles write the ledger; bad days come with the season, the same on every load (S1 and S3 gaps)', () => {
     const { key, foot, pid } = stage({ attack: 6, hold: 2 });
-    const zone = cityZone(pid)!.nb.find((n) => zoneProvince(n) === pid)!;
-    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.nation === 'PAK' && u.location === pid ? { ...u, zone } : u)), rev: s.rev + 1 }));
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (foot.includes(u.id) ? { ...u, aim: cityZone(pid)!.id } : u)), rev: s.rev + 1 }));
     let n = 0; while (n < 60 && (n < 2 || battlePids().includes(pid))) { day(); n++; }
     const r = useWarLedger.getState().wars[key];
     ok(foot.length > 0 && scoreOf(r, 'attacker') + scoreOf(r, 'defender') >= WAR_SCORE.battleWon && (r.score.attacker.losses ?? 0) + (r.score.defender.losses ?? 0) > 0, `a battle fought on the map is in the war's score (${JSON.stringify(r.score)})`);

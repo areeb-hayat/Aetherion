@@ -538,7 +538,8 @@ function embark(side: string, dest: number, max: number) {
   const byPort = new Map<number, Unit[]>();
   const isPort = new Set(ports);
   for (const u of brigades) if (isPort.has(u.location)) byPort.set(u.location, [...(byPort.get(u.location) ?? []), u]);
-  let lift = max;
+  let lift = Math.min(max, NAVAL_AI.landPerWeek - useUnitStore.getState().units.filter((u) => u.nation === side && u.order?.kind === 'LANDING' && !u.order.air).length); // the ships that are out are not back yet
+  if (lift <= 0) return;
   for (const pid of ports) {
     for (const u of (byPort.get(pid) ?? []).sort((a, b) => (a.id < b.id ? -1 : 1))) {
       if (lift <= 0) break;

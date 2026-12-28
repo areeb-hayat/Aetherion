@@ -16,6 +16,7 @@ import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { marchHours, useUnitStore } from '@/store/unitStore';
 import { standsAt } from '@/store/marchWays';
 import { useWalks, walkOf } from '@/store/walks';
+import { lastSeen, seen, waiting } from '@/store/hurt';
 import { useWorldStore } from '@/store/worldStore';
 import type { Crowd } from '../crowd';
 import { inRing, type XZ } from '../land';
@@ -64,7 +65,8 @@ export class Troops {
   private roads(z: Plot): { at: XZ; face: number } | null { for (const want of [4, 6, 3]) { let best = -1, len = 0; z.ring.forEach((a, i) => { const b = z.ring[(i + 1) % z.ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (z.kinds[i * 2] === want && l > len) { len = l; best = i; } }); if (best < 0 || len < 1) continue; const a = z.ring[best], b = z.ring[(best + 1) % z.ring.length], out: XZ = [(b[1] - a[1]) / len, -(b[0] - a[0]) / len], off = want === 3 ? 0.9 : 5.5; let m: XZ = [(a[0] + b[0]) / 2 + out[0] * off, (a[1] + b[1]) / 2 + out[1] * off]; if (inRing(z.ring, ...m)) { out[0] *= -1; out[1] *= -1; m = [(a[0] + b[0]) / 2 + out[0] * off, (a[1] + b[1]) / 2 + out[1] * off]; } return { at: m, face: Math.atan2(b[0] - a[0], -(b[1] - a[1])) }; } return null; }
   /** Reads the campaign: who stands where. */
   private read(ground: Ground[]) {
-    const zones = new Map<number, { q: Plot; g: Ground }>(); for (const g of ground) for (const q of g.plots) if (q.main) zones.set(q.id, { q, g }); const by = new Map(useUnitStore.getState().units.map((u) => [u.id, u])), sets = new Map<string, { units: Unit[]; side: 'own' | 'ally' | 'enemy'; zone?: number; at: readonly [number, number] }>();
+    const zones = new Map<number, { q: Plot; g: Ground }>(); for (const g of ground) for (const q of g.plots) if (q.main) zones.set(q.id, { q, g }); const by = new Map(useUnitStore.getState().units.map((u): [string, Unit] => [u.id, u])), sets = new Map<string, { units: Unit[]; side: 'own' | 'ally' | 'enemy'; zone?: number; at: readonly [number, number] }>();
+    if (waiting()) { for (const [id, u] of by) by.set(id, { ...u, strength: seen(u) }); for (const u of lastSeen()) by.set(u.id, u); } // a blow is seen when it lands
     for (const m of useUnitMarkerStore.getState().markers) for (const id of m.unitIds) { const u = by.get(id); if (!u || u.strength <= 0 || u.carrier || u.type.endsWith('SAT') || m.side === 'held') continue; const go = u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || walkOf(u.id) !== null, h = this.home(u); if (!h) continue; if (!go && u.zone !== undefined) stood.set(u.id, u.zone); const dom = domainOfType(u.type), k = go ? u.id : `${h.zone ?? `p${u.location}`}-${m.side}${m.side === 'ally' ? u.nation : ''}-${dom === 'land' || dom === 'missile' ? 'land' : dom}`; (sets.get(k) ?? sets.set(k, { units: [], side: m.side, ...h }).get(k)!).units.push(u); }
     // those who share a zone stand beside each other in it: ours on the left, our allies, then the enemy
     const share = new Map<string, string[]>(); for (const [k, s] of sets) if (s.zone !== undefined && k.includes('-')) { const at = `${s.zone}|${k.slice(k.lastIndexOf('-'))}`; (share.get(at) ?? share.set(at, []).get(at)!).push(k); }
@@ -82,7 +84,7 @@ export class Troops {
   private along(g: Group, d: number): V3 { const w = g.way!, r = g.run, s = Math.max(0, Math.min(r[r.length - 1], d)); let i = 1; while (i < r.length - 1 && r[i] < s) i++; const a = w[i - 1], b = w[i], k = (s - r[i - 1]) / Math.max(1e-6, r[i] - r[i - 1]), p: V3 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k], l = Math.hypot(...p); return [p[0] / l, p[1] / l, p[2] / l]; }
   /** Every picture: drives them on and hands them to the crowd. `dot1`: ground units to a dot of the screen. */
   draw(crowd: Crowd, F: Frame, ground: Ground[], dt: number, t: number, dot1: number, reach: number) {
-    const now = performance.now(); const walking = useWalks.getState().going > 0; if (now - this.last > (walking ? 60 : 250)) { this.last = now; this.read(ground); } this.moving = walking ? 1 : 0; const v = new THREE.Vector3(), posts: Post[] = [];
+    const now = performance.now(); const walking = useWalks.getState().going > 0 || waiting(); if (now - this.last > (walking ? 60 : 250)) { this.last = now; this.read(ground); } this.moving = walking ? 1 : 0; const v = new THREE.Vector3(), posts: Post[] = [];
     for (const g of this.groups.values()) {
       const c = down(F, g.way ? this.along(g, g.done) : g.at), step = Math.min(0.1, dt) * PACE; if (Math.hypot(...c) > reach + 30) { for (const b of g.bodies) b.fresh = true; continue; } let mx = 0, mz = 0;
       g.bodies.forEach((b, i) => {

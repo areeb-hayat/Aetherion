@@ -130,7 +130,7 @@ export function formingUnit(nation: string, type: UnitType, code: string | undef
   const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number)), morale = newcomers(nation);
   return {
     id: `${nation}:${type}:${number}@${t}`,
-    nation, type, model: code, number, location: province, strength: 0, born: t,
+    nation, type, model: code, number, location: province, strength: 0, born: t, ...(domainOfType(type) === 'land' ? { gen: Math.round(forcesOf(nation).generation * 100) / 100 } : {}),
     order: { kind: 'FORMING', until: t + turns * TURN_DAYS * DAY },
     record: freshRecord(t), awards: [], ...(morale < 1 ? { morale } : {}),
   };

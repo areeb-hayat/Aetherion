@@ -861,3 +861,20 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - Checks: `bases: 1` to `5`. 1,374 of 1,374 have their tag; 334 are seen by Pakistan at the start and 1,014 are not, and those say so; of 540 flights 90 were shot down and 103 foretold.
 - **Found on the way:** the choice "who goes without Power first" was not in the saved game. It is now.
 - Pictures: `docs/img/clear-play/07-*.jpg`.
+
+## Slices 8 and 9: battles by zone, and one way to attack
+
+- **A battle is fought for one zone.** Only who stands on it defends it. The main zone (small star) takes the province; the others only that ground. Up to three units of a country stand on a zone.
+- **The odds are the battle:** 1,000 fought battles against what was promised, 0.2 points in 100 apart on average, the worst single match-up 13 (luck alone makes 10).
+- **A brigade is worth a brigade:** the widest gap was 42 times, it is 2.3 (owner's word: "42 times seems weird and off").
+- **The enemy can be hit wherever he stands,** on our own ground too. Lost provinces are striped in his colour, have his border, and say "Ours, held by India".
+- **Damage shows during or after the picture of the fight, never before.**
+- **One attack for all arms:** pick a target, Attack, choose land, air or naval, see the odds and who goes, put units in or leave them out, confirm. Four clicks. Picking a unit first ends in the same bar.
+- Checks: `zonewar: 1` to `6`, `attack: 1` to `3`, and the older war checks brought to the new rules.
+- **Found on the way**
+  - A peace of our own war could be signed over our heads, because all the others had agreed.
+  - An enemy far ahead never named a price for peace; now he asks for what he holds.
+  - On the first day of a war brigades that already had the enemy in their province were lifted to the frontier, and left their town to him.
+  - Of a group of the others' brigades only the first went to attack; now they go together.
+- **Speed.** A heavy week of a world war: about 2.1 s to watch and 1.3 s of work (0.11.0: 2.0 and 1.1). The armies at the start are larger, which is most of the difference.
+- Pictures: `docs/img/clear-play/08-*.jpg`, `09-*.jpg`.

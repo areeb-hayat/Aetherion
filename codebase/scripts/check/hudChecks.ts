@@ -133,7 +133,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     const foe = border('IND', 'PAK').find((p) => controllerOf(p) === 'PAK')!, near = ours('IND').find((x) => domainOfType(x.type) === 'land' && !x.order)!;
     useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === near.id ? { ...x, location: [...neighbours(foe)].find((n) => controllerOf(n) === 'IND')! } : x)) }));
     useUnitMarkerStore.getState().selectUnit(near.id);
-    const says = orderSays(foe); ok(!!says && /attacks/.test(says.title) && /odds|Hopeless/.test(says.detail) && !BAD.test(says.title + says.detail), `an attack names its odds: "${says?.title}. ${says?.detail}"`);
+    const says = orderSays(foe); ok(!!says && /attacks/.test(says.title) && /chance/.test(says.detail) && !BAD.test(says.title + says.detail), `an attack names its odds: "${says?.title}. ${says?.detail}"`);
   });
 
   run('hud: 5. an order taken back leaves no trace: the turn after it is the turn without it', () => {
@@ -215,7 +215,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === ship.id ? { ...x, location: portCell(coast)!, order: undefined } : x)) }));
     const o = verb('landing'); ok(o?.enabled, `Cross the sea: ${o?.why ?? 'yes'}`); o.run!();
     ok(!!ui().pick?.valid?.has(coast), 'their coast lights gold'); ui().select(coast);
-    const c = ui().confirm; ok(!!c && /lands at/.test(c.title) && /odds|Hopeless/.test(c.detail ?? '') && /Arrives in/.test(c.detail ?? ''), `"${c?.title}. ${c?.detail}"`); ok(!U().units.find((x) => x.id === u.id)!.order, 'nothing yet');
+    const c = ui().confirm; ok(!!c && /lands at/.test(c.title) && /chance|defends it/.test(c.detail ?? '') && /Arrives in/.test(c.detail ?? ''), `"${c?.title}. ${c?.detail}"`); ok(!U().units.find((x) => x.id === u.id)!.order, 'nothing yet');
     confirmNow(); ok(U().units.find((x) => x.id === u.id)!.order?.kind === 'LANDING', 'and it sails');
     const para = ours('USA').find((x) => x.type === 'AIRBORNE'), base = usableBases('USA', 'AIR_BASE').find((b) => provincesOf('CUB').some((p) => distanceKm(b.province, p) <= AIRLIFT_KM));
     if (para && base) {

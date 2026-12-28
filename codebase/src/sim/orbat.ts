@@ -30,7 +30,9 @@
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
 import { START_FORCE } from '@/config/govern';
-import { armySize } from '@/sim/unitChannel';
+import { ARMIES } from '@/config/zoneWar';
+import { armySize, raisedPower } from '@/sim/unitChannel';
+import { importedPower } from '@/sim/armsChannel';
 import { ORBAT, INVENTORY, BOMBERS, TANKERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
 import { CARRIER_FLEETS, CARRIERS, FLEET_CARRIER, carrierClass, carriersOf } from '@/config/carriers';
 import { MILITARY, genQuality } from '@/config/military';
@@ -134,8 +136,9 @@ export interface Counts {
 
 /** How much of each a nation fields. */
 export function countsOf(id: string): Counts {
-  const f = forcesOf(id);
-  const brigades = Math.round((f.personnel * MILITARY.landManpowerShare) / ORBAT.brigadeSlice);
+  // the army of the first day: what it bought or raised since is not counted again, or every new brigade would ask for the next
+  const f = forcesOf(id), first = Math.max(0, f.land - (importedPower(id)?.land ?? 0) - (raisedPower(id)?.land ?? 0));
+  const men = (f.personnel * MILITARY.landManpowerShare) / ORBAT.brigadeSlice, brigades = Math.round(Math.max(men, (ARMIES.set[id] ?? 0) * armySize(id), (ARMIES.least * Math.sqrt(first / armySize(id)) * armySize(id)) / genQuality(f.generation) / (men > 0.5 ? 1 : 2)));
   const inv = INVENTORY[id];
   const coastal = f.naval > 0;
   const k = armySize(id);
@@ -284,6 +287,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
         number: k,
         location,
         strength: 1,
+        ...(domain === 'land' ? { gen: Math.round(generation * 100) / 100 } : {}),
         born: startBorn({ type }, generation, seeded('age', id, type, k), formed),
         record: freshRecord(formed),
         awards: [],

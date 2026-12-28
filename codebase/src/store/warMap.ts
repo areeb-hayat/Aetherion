@@ -16,7 +16,11 @@ import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { isSea } from '@/sim/naval';
 import { useAssaults, assaultPlan, oddsWords, worth, type Verdict } from '@/store/assault';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
-import { battlePids, battleAt } from '@/store/landWar';
+import { battleAt, battleList } from '@/store/landWar';
+import { lastSeen, seen as seenStrength, waiting } from '@/store/hurt';
+import { aimOf, standsOn } from '@/store/zonePlace';
+import { siegeAt } from '@/store/siegeWar';
+import { ROLES } from '@/config/combat';
 import { comingFights, fightAt, seaFights } from '@/store/battles';
 import { needs, type Need } from '@/store/needs';
 import { brokenIn, brokenPlaces } from '@/store/damage';
@@ -123,7 +127,7 @@ interface Stack { key: string; side: 'own' | 'enemy' | 'ally'; nation: string; p
 /** Our units, those of whoever fights beside us, and the enemy's we see, by where they stand; those on the march by themselves. With `home` each stands on its own zone: close in, a zone is what is struck. */
 export function stacks(me: string, home?: (u: Unit) => number | undefined): Stack[] {
   const out = new Map<string, Stack>(), foe = new Map<string, 'enemy' | 'ally' | null>();
-  for (const u of useUnitStore.getState().units) {
+  for (const u of waiting() ? [...useUnitStore.getState().units, ...lastSeen()] : useUnitStore.getState().units) {
     if (u.strength <= 0 || u.order?.kind === 'FORMING' || u.type.endsWith('SAT') || u.carrier) continue;
     if (u.nation !== me) {
       let v = foe.get(u.nation); if (v === undefined) foe.set(u.nation, (v = mapEnemies(u.nation, me) ? 'enemy' : coBelligerents(u.nation, me) ? 'ally' : null));
@@ -178,12 +182,14 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     markers.push(m); spot.set(s.key, m);
   }
 
-  for (const pid of [...battlePids(), ...comingFights(), ...seaFights().map((x) => x.cell)]) {
-    const b = fightAt(pid), at = centre(pid);
-    if (!b || !at || (b.attacker !== me && b.defender !== me && !coBelligerents(b.attacker, me) && !coBelligerents(b.defender, me) && !mapEnemies(b.attacker, me) && !mapEnemies(b.defender, me))) continue;
-    const kind = isSea(pid) ? 'naval' : 'land';
-    let a = 0, d = 0; for (const u of useUnitStore.getState().units) if (u.location === pid && u.strength > 0 && domainOfType(u.type) === kind) { if (u.nation === b.attacker || coBelligerents(u.nation, b.attacker)) a += worth(u, 'attack'); else if (mapEnemies(u.nation, b.attacker)) d += worth(u, 'defence'); }
-    add({ kind: 'battle', key: `battle${pid}`, at, pid, ...size('battle'), rank: b.attacker === me || b.defender === me ? 1 : 4, attacker: b.attacker, defender: b.defender, share: a + d > 0 ? a / (a + d) : 0.5, coming: !!b.coming });
+  // one mark for each zone that is fought over, on that zone
+  const fights = [...battleList().map((b) => ({ pid: b.pid, b: { attacker: b.attacker, defender: b.defender, zone: b.zone as number | undefined, coming: false } })), ...[...comingFights(), ...seaFights().map((x) => x.cell)].flatMap((pid) => { const f = fightAt(pid); return f ? [{ pid, b: { attacker: f.attacker, defender: f.defender, zone: f.zone, coming: !!f.coming } }] : []; })];
+  for (const { pid, b } of fights) {
+    const on = b.zone === undefined || b.zone < 0 ? undefined : zoneById(b.zone), at = (on?.c as Place | undefined) ?? centre(pid);
+    if (!at || (b.attacker !== me && b.defender !== me && !coBelligerents(b.attacker, me) && !coBelligerents(b.defender, me) && !mapEnemies(b.attacker, me) && !mapEnemies(b.defender, me))) continue;
+    const kind = isSea(pid) ? 'naval' : 'land', round = b.zone !== undefined && siegeAt(pid)?.zone === b.zone;
+    let a = 0, d = 0; for (const u of useUnitStore.getState().units) if (u.location === pid && u.strength > 0 && domainOfType(u.type) === kind) { if (u.nation === b.attacker || coBelligerents(u.nation, b.attacker)) { if (b.zone === undefined || round || aimOf(u) === b.zone || ROLES[u.type]?.support) a += worth(u, 'attack'); } else if (mapEnemies(u.nation, b.attacker) && (b.zone === undefined || standsOn(u, b.zone))) d += worth(u, 'defence'); }
+    add({ kind: 'battle', key: `battle${b.zone ?? pid}`, at, pid, ...size('battle'), rank: b.attacker === me || b.defender === me ? 1 : 4, attacker: b.attacker, defender: b.defender, share: a + d > 0 ? a / (a + d) : 0.5, coming: b.coming });
   }
 
   if (far) {
@@ -203,7 +209,7 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const units = s.units.filter((u) => !v.standing.has(u.id)), pick = s.side === 'own' && units.some((u) => picked.has(u.id));
     if (!units.length || (!pick && (far || !v.units || v.alt < (v.close ?? DRAWINGS.full)))) continue;
     const sea = !!provinces.get(s.pid)?.isSea, k = pick ? `pick${s.key}` : `${s.side}${s.nation}${sea ? 'sea' : ''}|${Math.floor(s.at[0] / cell)}|${Math.floor(s.at[1] / cell)}`, into = cells.get(k);
-    const power = units.reduce((t, u) => t + u.strength, 0), short = s.side === 'own' && units.some((u) => domainOfType(u.type) === 'land' && (u.supply ?? 1) < 0.66);
+    const power = units.reduce((t, u) => t + seenStrength(u), 0), short = s.side === 'own' && units.some((u) => domainOfType(u.type) === 'land' && (u.supply ?? 1) < 0.66);
     if (into) { if (units.length > into.ids.length) { into.at = s.at; into.pid = s.pid; into.icon = glyph(units); } into.strength += power; into.short ||= short; into.ids.push(...units.map((u) => u.id)); into.label = `${into.ids.length} units`; continue; }
     cells.set(k, { kind: 'units', key: s.moving && s.side === 'own' ? `go${units[0].id}` : k, at: s.at, pid: s.pid, ...size('units'), rank: pick ? 0 : s.side === 'own' ? 5 : 6, side: s.side, nation: s.nation, ids: units.map((u) => u.id), icon: glyph(units), strength: power, short, picked: pick, label: units.length === 1 ? unitName(units[0]) : `${units.length} units` });
   }

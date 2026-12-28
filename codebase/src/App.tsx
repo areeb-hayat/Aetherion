@@ -26,6 +26,7 @@ import { MeetingHost } from '@/features/meeting/MeetingHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
+import { HeldZones } from '@/features/map/HeldZones';
 import { StrikeZones } from '@/features/map/StrikeZones';
 import { RangeRings } from '@/features/map/RangeRings';
 import { UnitGallery } from '@/features/units3d/Gallery';
@@ -266,6 +267,7 @@ export default function App() {
       {playing && <WorksLayer />}
       {playing && <Travellers />}
       {playing && <RangeRings />}
+      {playing && <HeldZones />}
       {playing && <StrikeZones />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && !asked && <WarMap signs={hudVisible} />}

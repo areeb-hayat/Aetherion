@@ -11,7 +11,7 @@ import { stoppedBySiege } from '@/sim/siegeChannel';
 import { roundsOf, useWarfare } from '@/store/warfare';
 import { useBuildingStore } from '@/store/buildings';
 import { sitesCalled } from '@/store/shields';
-import { controllerOf, strikeWhyNot, useUnitStore } from '@/store/unitStore';
+import { controllerOf, strikeWhyNot, unitById, useUnitStore } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 
 const PREFIX = 'silo:';
@@ -37,7 +37,7 @@ export function siloUnits(nation?: string): Unit[] {
 /** Silos with nothing to do and a salvo ready. */
 export const readySilos = (nation: string): Unit[] => siloUnits(nation).filter((u) => !u.order && (u.salvos ?? 0) >= 1);
 /** A unit on the map, or a silo standing in for one. */
-export const launcherById = (id: string | null | undefined): Unit | undefined => (!id ? undefined : id.startsWith(PREFIX) ? siloUnits().find((u) => u.id === id) : useUnitStore.getState().units.find((u) => u.id === id));
+export const launcherById = (id: string | null | undefined): Unit | undefined => (!id ? undefined : id.startsWith(PREFIX) ? siloUnits().find((u) => u.id === id) : unitById(useUnitStore.getState().units, id));
 
 /** Turns until a silo can fire again (0: now). */
 export const reloadTurns = (id: string): number => Math.max(0, Math.ceil(((stateOf(id).ready ?? 0) - now()) / (TURN_DAYS * 24)));

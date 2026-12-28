@@ -14,12 +14,12 @@
  *  Everything is ordered by id and capped, so a replayed campaign plans the
  *  same war and the cost per game-day stays flat however many wars are on.
  */
-import { weightOf } from '@/config/models';
 import { COMPETENCE, DOCTRINE, styleOf } from '@/config/doctrine';
 import { MINES, RAID_TYPES, POSTURES, type Posture } from '@/config/hardWar';
 import { ROLES } from '@/config/combat';
 import { govCapacity } from '@/config/economy';
 import { competenceOf, stanceFor } from '@/sim/doctrine';
+import { landWorth } from '@/sim/worth';
 import { stoodDays } from '@/sim/hold';
 import { resolveRaid } from '@/sim/raid';
 import { experienceOf, bondOf, domainOfType, isActive, CLOCK, type Unit } from '@/sim/units';
@@ -100,7 +100,36 @@ function neighbourRivals(nation: string): string[] {
   return list;
 }
 
-const forceOf = (u: Unit) => weightOf(u) * u.strength;
+const forceOf = landWorth;
+
+/** What stance a staff gives a brigade, from what stands about it. */
+function wantedFor(u: Unit, side: string, comp: number, gov: string, gameHours: number, power: (pid: number, own: boolean) => number, isHome: (pid: number) => boolean, hostile: (pid: number) => boolean): Posture {
+  const dest = u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location, attacking = u.aim !== undefined || mapEnemies(controllerOf(dest), side);
+  let enemy = power(u.location, false), own = power(u.location, true), depth = false;
+  for (const nb of neighbours(u.location)) { enemy += power(nb, false); own += 0.5 * power(nb, true); if (!depth && isHome(nb)) depth = true; }
+  // far outnumbered on somebody else's land, with a way back: it goes back (S11)
+  const lost = comp >= COMPETENCE.improvises && enemy >= AI_CAMPAIGN.withdraw.ratio * Math.max(own, 1e-9) && !isHome(u.location) && [...neighbours(u.location)].some((nb) => controllerOf(nb) === side && !hostile(nb));
+  return lost ? 'WITHDRAW' : stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: stoodDays(u, gameHours) });
+}
+/** What the staff of these defenders will have them do as an attack goes on, asked with the brigades as they then stand. `units`: how all stand once the attackers are there. Ours keep the stance we gave them. */
+export type StaffWords = (u: Unit, attackers: readonly Unit[], defenders: readonly Unit[], h: number) => Posture | undefined;
+export function stancesAhead(units: readonly Unit[], holders: readonly Unit[], attackers: readonly Unit[], gameHours: number, me: string): StaffWords {
+  const at = new Map<number, Unit[]>(), inIt = new Set([...holders, ...attackers].map((u) => u.id)), memo = new Map<string, { near: number; mates: number }>();
+  for (const u of units) if (domainOfType(u.type) === 'land' && isActive(u) && u.strength > 0) (at.get(u.location) ?? at.set(u.location, []).get(u.location)!).push(u);
+  // what stands about them besides those in the fight: it stays as it is
+  const around = (side: string, pid: number) => {
+    const k = side + pid; let v = memo.get(k);
+    if (!v) { const seen = seenBy(side); v = { near: 0, mates: 0 }; for (const x of at.get(pid) ?? []) if (!inIt.has(x.id)) { if (x.nation === side) v.mates += forceOf(x); else if (mapEnemies(x.nation, side) && (!seen || seen.has(x.id))) v.near += forceOf(x); } memo.set(k, v); }
+    return v;
+  };
+  return (u, A, D, h) => {
+    if (u.nation === me) return u.posture;
+    const side = u.nation, sum = (l: readonly Unit[]) => l.reduce((n, x) => n + forceOf(x), 0), here = u.location;
+    const w = wantedFor(u, side, competenceFor(side, units, gameHours), governmentFor(side), h, (pid, own) => { const v = around(side, pid); return own ? v.mates + (pid === here ? sum(D.filter((x) => x.nation === side)) : 0) : v.near + (pid === here ? sum(A) : 0); },
+      (p) => controllerOf(p) === side && useWorldStore.getState().provinces.get(p)?.nationId === side, (p) => (at.get(p) ?? []).some((e) => mapEnemies(e.nation, side)));
+    return w === 'HOLD' ? undefined : w;
+  };
+}
 
 /** One side's day against `foe`. */
 export function aiDoctrineDay(gameHours: number, commanded: readonly [string, string][]) {
@@ -147,19 +176,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
       };
       for (const u of landOf.get(side) ?? []) {
         if (!ROLES[u.type]?.holds) continue;
-        const dest = u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location;
-        const attacking = mapEnemies(controllerOf(dest), side);
-        let enemy = power(u.location, false);
-        let own = power(u.location, true);
-        let depth = false;
-        for (const nb of neighbours(u.location)) {
-          enemy += power(nb, false);
-          own += 0.5 * power(nb, true);
-          if (!depth && isHome(nb)) depth = true;
-        }
-        // far outnumbered on somebody else's land, with a way back: it goes back (S11)
-        const lost = comp >= COMPETENCE.improvises && enemy >= AI_CAMPAIGN.withdraw.ratio * Math.max(own, 1e-9) && !isHome(u.location) && [...neighbours(u.location)].some((nb) => controllerOf(nb) === side && !(at.get(nb) ?? []).some((e) => mapEnemies(e.nation, side)));
-        const want = lost ? 'WITHDRAW' : stanceFor({ competence: comp, government: gov, enemy, own: Math.max(own, 1e-9), attacking, hasDepth: depth, stood: stoodDays(u, gameHours) });
+        const want = wantedFor(u, side, comp, gov, gameHours, power, isHome, (nb) => (at.get(nb) ?? []).some((e) => mapEnemies(e.nation, side)));
         const have = u.posture ?? 'HOLD';
         // An order to march cancels a dig-in; one that is moving never holds the ground.
         if (want !== have && !(u.order?.kind === 'MOVE' && want === 'ENTRENCH')) changes.set(u.id, want === 'HOLD' ? undefined : want);

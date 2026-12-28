@@ -2,8 +2,11 @@
  * What we know of the enemy's brigades (SPEC_SHIP 7). There is no fog: enemy land has its usual colours and looks empty, and a brigade
  * of theirs is on the map only when we see it (sim/detection). Where some may stand that we do not see, a place says "at least".
  */
-import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
-import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { deferredStorage } from '@/lib/deferredStorage';
+import { controllerOf, fightsNow, mapEnemies, useUnitStore } from '@/store/unitStore';
+import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { seenBy } from '@/store/landWar';
@@ -40,6 +43,19 @@ export function weSee(u: Unit, me: string): boolean {
   if (domain === 'naval') return u.type !== 'SUBMARINE' && !!useWorldStore.getState().provinces.get(u.location)?.isSea; // ships at sea are seen, submarines never
   return domain === 'land' && (!!seenBy(me)?.has(u.id) || inView(u.location, me));
 }
+
+/** When we last had each enemy province in view, by hour; kept with the campaign. */
+export const useSightings = create<{ at: Record<number, number> }>()(persist(() => ({ at: {} }), { name: 'aetherion-sightings', version: 1, storage: deferredStorage<{ at: Record<number, number> }>() }));
+export const resetSightings = (): void => useSightings.setState({ at: {} });
+/** Once a turn: note what of the enemy's land is in view. */
+export function noteSightings(): void {
+  const me = playerActor(); if (!me || !fightsNow(me)) return;
+  const h = useSimStore.getState().gameHours, at = { ...useSightings.getState().at };
+  for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && mapEnemies(controllerOf(p.id), me) && inView(p.id, me)) at[p.id] = h;
+  useSightings.setState({ at });
+}
+/** Turns since a province was last in our view, or null when it never was. */
+export const seenAgo = (pid: number): number | null => { const h = useSightings.getState().at[pid]; return h === undefined ? null : Math.max(1, Math.round((useSimStore.getState().gameHours - h) / 168)); };
 
 /** A country's brigades and the provinces it holds, counted once a day. */
 let counted = { day: -1, by: new Map<string, number>() };

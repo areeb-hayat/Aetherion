@@ -1,7 +1,8 @@
 /** SPEC_SHIP slice 4: the war on the map. Nothing overlaps at any zoom, hidden units stay hidden, the odds say what we do not know, orders are ways through the zones, an attack on the ground next door begins within a turn. */
+import { mainZone, standsOn } from '@/store/zonePlace';
 import { spread, type Thing } from '@/lib/spread';
 import { orderWays, whereIs, contacts, stretches, warMap, resetWarMap, SIZE, type Mark, type View } from '@/store/warMap';
-import { assaultPlan, launchAssault, likelyLosses, tickAssaults } from '@/store/assault';
+import { assaultPlan, launchAssault, tickAssaults } from '@/store/assault';
 import { inView, knownAt, strengthSays, weSee } from '@/store/sight';
 import { battleAt, frontierWith, seenBy } from '@/store/landWar';
 import { comingFights, fightAt } from '@/store/battles';
@@ -124,13 +125,13 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     const force = land(me).filter((u) => ROLES[u.type]?.holds).slice(0, 5).map((u) => u.id);
     ok(deep.length > 5 && edge.length > 5, `${deep.length} places of theirs are out of our sight, ${edge.length} lie beside us`);
     const sure = knownAt(edge[0], me); ok(sure.sure && !/at least/.test(strengthSays(edge[0], me)), `${name(edge[0])}, next to us: ${strengthSays(edge[0], me)}, for certain`);
-    const plans = deep.slice(0, 60).flatMap((p, i) => [assaultPlan(force.slice(0, 1 + (i % 5)), p.id, 'air')]), order = ['hopeless', 'thin', 'fair', 'strong'];
-    ok(plans.every((p) => p.ok && order.indexOf(p.worst) <= order.indexOf(p.verdict) && order.indexOf(p.verdict) <= order.indexOf(p.best)), 'the odds run from the worst to the best that may be true');
-    ok(plans.some((p) => p.worst !== p.best), 'and where some may hide they are a range');
+    const plans = deep.slice(0, 60).flatMap((p, i) => [assaultPlan(force.slice(0, 1 + (i % 5)), p.id, 'air')]);
+    ok(plans.every((p) => p.ok && p.worst <= p.win + 0.1), 'the odds with more of them there are never better');
+    ok(plans.some((p) => !p.sure && /there may be more/.test(p.says)), 'and where some may hide we are told so');
     // two of their brigades put where we cannot look: nothing we are told may change
     const dark = deep.find((p) => neighbours(p.id).every((q) => !inView(q, me))) ?? deep[0], before = assaultPlan(force, dark.id, 'air'), was = U().units, moved = land('PAK').filter((u) => !weSee(u, me)).slice(0, 2).map((u) => u.id);
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (moved.includes(u.id) ? { ...u, location: dark.id } : u)) })); const after = assaultPlan(force, dark.id, 'air'); useUnitStore.setState({ units: was });
-    ok(moved.length > 0 && before.ratio === after.ratio && before.facing === after.facing, `hidden brigades at ${name(dark.id)} change nothing we are told (${after.facing})`);
+    ok(moved.length > 0 && before.win === after.win && before.worst === after.worst && before.facing === after.facing, `hidden brigades at ${name(dark.id)} change nothing we are told (${after.facing})`);
     const found = land('PAK').find((u) => seenBy(me)?.has(u.id) && !inView(u.location, me));
     if (found) ok(/^at least \d+ brigade/.test(strengthSays(found.location, me)), `a brigade found from above at ${name(found.location)}: ${strengthSays(found.location, me)}`); else ok(true, 'none of theirs is known deep inside now');
   });
@@ -154,8 +155,8 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
         }
       }
       for (const w of watch) if (w.on && w.a.size && w.d.size) {
-        const mean = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0) / m.size, [us, them] = likelyLosses(w.plan.ratio);
-        said.push(us); came.push(mean(w.a)); theySaid.push(them); theyCame.push(mean(w.d)); lines.push(`${w.plan.verdict} ${w.plan.ratio.toFixed(1)}: said ${Math.round(us * 100)}/${Math.round(them * 100)}, was ${Math.round(mean(w.a) * 100)}/${Math.round(mean(w.d) * 100)}`);
+        const mean = (m: Map<string, number>) => [...m.values()].reduce((x, y) => x + y, 0) / m.size, us = w.plan.us.mean, them = w.plan.them.mean;
+        said.push(us); came.push(mean(w.a)); theySaid.push(them); theyCame.push(mean(w.d)); lines.push(`${w.plan.verdict} ${w.plan.win.toFixed(2)}: said ${Math.round(us * 100)}/${Math.round(them * 100)}, was ${Math.round(mean(w.a) * 100)}/${Math.round(mean(w.d) * 100)}`);
       }
     }
     const avg = (x: number[]) => x.reduce((a, b) => a + b, 0) / Math.max(1, x.length);
@@ -179,10 +180,10 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     for (const target of frontierWith('PAK', 'IND').filter((p) => controllerOf(p) === 'PAK')) {
       const beside = land('IND').filter((u) => !u.order && marchLeft(u) > 100 && neighbours(u.location).includes(target) && ROLES[u.type]?.holds); /* whoever spent its march this turn goes on next turn */ if (!beside.length || fought >= 4) continue;
       tried++; const ids = beside.slice(0, 3).map((u) => u.id), straight = ids.filter((id) => U().routeTo(id, target).route?.path.length === 2).length, r = launchAssault(ids, target); if (!r.ok) { took.push(`${name(target)}: ${r.reason}`); slow++; continue; }
-      { const held = land('PAK').some((u) => u.location === target), there = ids.filter((id) => U().units.find((u) => u.id === id)!.location === target), near = straight, way = orderWays().find((q) => q.how === 'attack' && q.pid === target);
+      { const held = land('PAK').some((u) => standsOn(u, mainZone(target))), there = ids.filter((id) => U().units.find((u) => u.id === id)!.location === target), near = straight, way = orderWays().find((q) => q.how === 'attack' && q.pid === target);
         if (held && near) { ok(there.length > 0 && comingFights().includes(target) && !battleAt(target) && !!fightAt(target)?.coming, `${name(target)}: ${there.length} of ${ids.length} stand before the enemy at once, with a battle sign, and nobody has fired yet`); signs++; } else ok(there.length === ids.length || (!!way && !!way.odds), `${name(target)}: nobody stands there, they are in it or on their way: ${way?.says ?? 'there'}`); }
       if (tried === 1) useUnitMarkerStore.getState().selectUnit(ids[0]);
-      const enemy = land('PAK').some((u) => u.location === target); let d = 0; if (enemy) { let fled = false; while (d < 8 && !battleAt(target)) { days(1); d++; if (!land('PAK').some((u) => u.location === target) && !battleAt(target)) { fled = true; break; } } if (!fled) fought++; took.push(`${name(target)} ${fled ? 'left by its defenders' : 'fought over'} on day ${d}`); if (d > 2 && !fled) slow++; }
+      const enemy = land('PAK').some((u) => standsOn(u, mainZone(target)) && u.location === target); let d = 0; if (enemy) { let fled = false; while (d < 8 && !battleAt(target)) { days(1); d++; if (!land('PAK').some((u) => u.location === target) && !battleAt(target)) { fled = true; break; } } if (!fled) fought++; took.push(`${name(target)} ${fled ? 'left by its defenders' : 'fought over'} on day ${d}`); if (d > 2 && !fled) slow++; }
     }
     ok(signs > 0, `${signs} battle signs`); ok(fought > 1 && slow === 0, `from the order to the first shot: ${took.join(', ')}`);
     void orderSays; void SIZE;

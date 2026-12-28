@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 7 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 9 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -301,6 +301,12 @@ The other countries pay turn by turn and pause by the same rules. They decide fo
 3. Taking the **main zone** (the town; the biggest zone where there is none) takes the province. It wears a small star. Defenders left in its other zones are cut off: no supply, and they must break out, or give up after 3 turns.
 4. **A brigade is worth what it is:** its kind and model, strength, training, supply, morale, the ground and the bunkers in that zone. The country's budget no longer enters. Budgets buy more units, newer models and better training.
 5. **The odds are the battle.** One reckoning serves both, so what is promised is what happens, but for luck, and the range of luck is shown.
+
+6. **No budget gap (owner, 2026-12-28).** A US brigade counted as 42 of Pakistan's. Now it is worth what it is: about 2 to 2.5 of ours, by equipment and training. Masses of cheap brigades do not beat it either: a zone holds 3, and only so many can attack it at once. A check holds the gap inside realistic bounds.
+7. **Damage is seen with the fight (owner, 2026-12-28).** A unit's strength on the map and its card drops while the fighting plays, or after it, never before.
+
+8. **The enemy can be hit wherever he stands (owner, 2026-12-28).** Attack, strike and shell work on every zone an enemy stands on: on his land, on ours, on an ally's. "That province is not held by an enemy" is never an answer while he stands there.
+9. **Lost ground looks lost (owner, 2026-12-28).** A province the enemy has taken is enemy ground in everything: orders, supply, colours, border line and card ("Kasur. Ours, held by India"). The line of the front runs round it. A single zone he stands on inside a province that is still ours is marked as held by him, too.
 
 **What is not known is said, not guessed.** Odds count the units we see. If the zone has not been looked at lately: *"Last seen 3 turns ago: there may be more"*, with **Send a scout flight**.
 
@@ -735,3 +741,15 @@ The owner was not asked about these.
 48. We see a base from our own ground beside it, by radar (aircraft and ships, not camps), by a drone or a flight, from orbit and through agents (the last two as good as our intelligence on that country).
 49. **Send a flight to look** stands on every base of others: a drone or a jet, once a turn each, at once. Each battery that covers the place brings it down 2 times in 10, together at most 6 in 10; in peace they mind it (3 points, 6 when they shot it down).
 46. The gas station uses the picture and the model of the coal station until the owner has seen its own.
+50. A brigade's worth is compared by what it is (its models, its training, what it is paid), not by the whole budget shared among fewer brigades. The widest gap between two brigades of the same kind is about 2 times; it was 42.
+51. An army has at least the brigades its size of country needs, so that no great economy stands there with a handful.
+52. In a fight the side that is beaten breaks off after losing about a third; a stormed town is held to the half.
+53. Dug-in defenders have an edge of about a third. Two against one on open ground is no sure thing.
+54. The others attack when they reckon on about 8 in 10, take the thinnest place first, and leave in the towns only what an enemy beside them calls for.
+55. Provinces with more than 1.5 million people in one town: the town must be ringed or stormed.
+56. A garrison shut in with food keeps its town. After a week, when it is clearly stronger than the thinnest part of the ring, it goes out against that, and one brigade minds the town. With nothing left to eat it breaks out.
+57. Missiles are kept back when an aircraft would hit about as well: a missile fired is gone.
+58. The main zone of a province has a small star; whoever takes it has the province.
+59. No peace of ours is signed without our own signature, also when all our allies have agreed.
+60. A shot from afar lands at once and cannot be undone; an attack by land or a sailing can be taken back until the turn ends.
+61. A heavy week of war may use half of each picture's time (it was four tenths), so that it does not take longer to watch.

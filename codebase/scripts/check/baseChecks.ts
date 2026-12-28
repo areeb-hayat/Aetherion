@@ -39,7 +39,7 @@ export function baseChecks({ run, ok, freshCampaign }: Kit) {
   run('bases: 3. when a country calls up its army its bases stand where their tags have been', () => {
     for (const [n, foe] of [['IND', null], ['FRA', 'ESP'], ['EGY', 'LBY']] as const) {
       freshCampaign('PAK'); const list = () => all().filter((b) => b.nation === n && !b.lease).map(baseKey).sort().join(), was = list();
-      if (foe) useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [[n, foe].sort().join('|')]: { attacker: n, defender: foe, since: 0 } as never }, rev: s.rev + 1 }));
+      if (foe) useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [[n, foe].sort().join('|')]: { attacker: n, defender: foe, attackerAllies: [], defenderAllies: [], since: 0 } as never }, rev: s.rev + 1 }));
       useUnitStore.getState().ensureOrbat(n); ok(useUnitStore.getState().units.some((u) => u.nation === n) && list() === was, `${n}${foe ? ` at war with ${foe}` : ''}: ${was.split(',').length} bases, none moved`);
     }
   });

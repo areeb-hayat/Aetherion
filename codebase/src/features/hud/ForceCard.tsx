@@ -1,4 +1,5 @@
 /** The army, the air force, the navy or the missiles, asked for on the top bar: how many of each kind, and where they live and are made. The map lights the same places. */
+import { seen, useHurt } from '@/store/hurt';
 import { UNIT_STATE } from '@/config/combatDictionary';
 import { INTERCEPTOR, MISSILES, MISSILE_IDS } from '@/config/armsDictionary';
 import { purposeOf } from '@/config/purpose';
@@ -61,11 +62,12 @@ function Missiles() {
 }
 
 function TypeRow({ t, id }: { t: ReturnType<typeof forceTypes>[number]; id: ForceId }) {
+  useHurt((s) => s.n);
   const [open, setOpen] = useState(false), list = open ? unitsIn(id).filter((u) => u.type === t.type) : [];
   return (
     <div className="border-b border-th-hair last:border-b-0">
       <button data-noorder aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-8 w-full items-center justify-between gap-2 bg-transparent text-left text-th-row hover:bg-th-header"><span>{t.label}{open ? ' ▾' : ' ▸'}</span><span className="shrink-0"><b>{t.n}</b>{t.coming > 0 && <span className="ml-2 text-th-good">+{t.coming}</span>}</span></button>
-      {list.map((u) => <button key={u.id} data-noorder onClick={() => { useUnitMarkerStore.getState().selectUnit(u.id); showPlace(u.location); useUnitMarkerStore.getState().selectUnit(u.id); }} className="flex min-h-8 w-full items-center justify-between gap-2 bg-transparent pl-4 pr-2 text-left text-th-label hover:bg-th-header"><span className="min-w-0 truncate">{unitName(u)}</span><span className="shrink-0 text-th-muted">{isActive(u) ? `${Math.round(u.strength * 100)}%, ` : 'forming, '}{place(u.location)}</span></button>)}
+      {list.map((u) => <button key={u.id} data-noorder onClick={() => { useUnitMarkerStore.getState().selectUnit(u.id); showPlace(u.location); useUnitMarkerStore.getState().selectUnit(u.id); }} className="flex min-h-8 w-full items-center justify-between gap-2 bg-transparent pl-4 pr-2 text-left text-th-label hover:bg-th-header"><span className="min-w-0 truncate">{unitName(u)}</span><span className="shrink-0 text-th-muted">{isActive(u) ? `${Math.round(seen(u) * 100)}%, ` : 'forming, '}{place(u.location)}</span></button>)}
     </div>
   );
 }

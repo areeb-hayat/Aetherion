@@ -85,15 +85,15 @@ function builtIn(pid: number): Built {
   const had = rough.get(pid); if (had) return had; const out = new Map<number, Stand>(), p = useWorldStore.getState().provinces.get(pid)!;
   const nation = p.nationId, look = lookOf(nation, p.centroid), side = sideOf(controllerOf(pid) ?? nation), plain = { ...look, wealth: wealthOf(pid), worked: false, stage: '' as const, side, size: 0 };
   const on = useLayers.getState(), hidden = new Set<number>(); // what the player turned off under "Show" leaves its ground bare
-  const towns = new Map<number, Extra[]>(), guards = new Map<number, Extra[]>(), put = (m: Map<number, Extra[]>, z: number, e: Extra) => { const l = m.get(z); if (l) l.push(e); else m.set(z, [e]); };
+  const famous = new Set(landmarksIn(pid).map(landmarkZone)), towns = new Map<number, Extra[]>(), guards = new Map<number, Extra[]>(), put = (m: Map<number, Extra[]>, z: number, e: Extra) => { const l = m.get(z); if (l) l.push(e); else m.set(z, [e]); };
   for (const s of sitesOf(p, true)) {
-    if (!s.zone || s.zone.id === wonderIn(pid)?.zone) continue; const [name, stage = ''] = s.kind.split('|'), town = s.zone.g.includes('urban'), guard = !!lineOfKind(name); if (!town && !guard && out.has(s.zone.id)) continue; if (!on[name === 'RAW' ? 'resources' : layerOf(name)]) { hidden.add(s.zone.id); continue; }
+    if (!s.zone || s.zone.id === wonderIn(pid)?.zone) continue; const [name, stage = ''] = s.kind.split('|'), town = s.zone.g.includes('urban') || famous.has(s.zone.id), guard = !!lineOfKind(name); if (!town && !guard && out.has(s.zone.id)) continue; if (!on[name === 'RAW' ? 'resources' : layerOf(name)]) { hidden.add(s.zone.id); continue; }
     if (name === 'RAW') { out.set(s.zone.id, { ...plain, id: stage }); continue; }
     const st = (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stand['stage'], def = BUILDING_BY_NAME.get(name), res = def?.group === 'Resources' || name === 'Offshore rig' && !def?.atSea ? depositOn(pid, s.zone.id)?.res ?? def?.needs?.find((r) => p.data.resources?.[r]) ?? def?.needs?.[0] : undefined;
     if (town || guard) { if (NAMED[name]) put(guard ? guards : towns, s.zone.id, { id: NAMED[name], stage: st }); continue; }
     const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st });
   }
-  if (on.military) for (const b of baseZones(pid, basesIn(pid))) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
+  if (on.military) for (const b of baseZones(pid, basesIn(pid))) { if (b.kind === 'ACADEMY' && famous.has(b.zone)) { put(towns, b.zone, { id: 'barracks', stage: '' }); continue; } /* no other ground: it stands among the houses, and the landmark stays */ const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
   const made: Built = { out, hidden, towns, guards, plain }; rough.set(pid, made); return made;
 }
 export function standsIn(pid: number): Map<number, Stand> {

@@ -111,7 +111,7 @@ export const POSTURES: Record<Posture, {
   delay: number;
   digRate: number;
   fatigue: number;
-  /** Strength at which it gives ground (the engine's `breakAt` is 0.5). */
+  /** Strength at which it breaks off or gives ground: a brigade that lost a third is spent (the engine's `breakAt`, 0.5, is where it can do nothing more). */
   withdrawAt: number;
   /** May it be ordered to march (the order cancels the posture)? */
   mobile: boolean;
@@ -119,12 +119,12 @@ export const POSTURES: Record<Posture, {
   HOLD: {
     label: 'Hold the line',
     reason: 'Stand and fight. The default: no bonus, no cost.',
-    attack: 1, defence: 1, guard: 1, delay: 1, digRate: 1, fatigue: 1, withdrawAt: 0.5, mobile: true,
+    attack: 1, defence: 1, guard: 1, delay: 1, digRate: 1, fatigue: 1, withdrawAt: 0.65, mobile: true,
   },
   ENTRENCH: {
     label: 'Dig in',
     reason: 'Digs twice as fast and fights harder from its works, but will not attack and cannot march until the order is lifted.',
-    attack: 0.5, defence: 1.15, guard: 1, delay: 1.05, digRate: 2, fatigue: 1, withdrawAt: 0.5, mobile: false,
+    attack: 0.5, defence: 1.15, guard: 1, delay: 1.05, digRate: 2, fatigue: 1, withdrawAt: 0.65, mobile: false,
   },
   ELASTIC: {
     label: 'Defence in depth',
@@ -133,8 +133,8 @@ export const POSTURES: Record<Posture, {
   },
   ASSAULT: {
     label: 'All-out assault',
-    reason: 'Hits much harder and pays for it in blood and exhaustion. It does not break off until nearly destroyed.',
-    attack: 1.6, defence: 0.9, guard: 1.3, delay: 1, digRate: 0, fatigue: 1.5, withdrawAt: 0.35, mobile: true,
+    reason: 'Hits much harder and pays for it in blood and exhaustion. It does not break off until half of it is gone.',
+    attack: 1.6, defence: 0.9, guard: 1.3, delay: 1, digRate: 0, fatigue: 1.5, withdrawAt: 0.5, mobile: true,
   },
   WITHDRAW: {
     label: 'Fall back',

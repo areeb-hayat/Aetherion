@@ -18,7 +18,8 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
-import { whole, type Bits } from '@/sim/bits';
+import type { Unit } from '@/sim/units';
+import { running, whole, type Bits } from '@/sim/bits';
 import { hotTurns } from '@/sim/nuclearChannel';
 import { UNIT_TYPES } from '@/config/units';
 import { depositsOf, soilWhyNot, placeWhyNot } from '@/store/deposits';
@@ -259,9 +260,17 @@ export function developmentsAt(pid: number): DevelopmentView[] {
     if (h && h.state === 'pillaged') out[out.length - 1].repairCost = mendCost(h);
   }
   // A unit standing on a zone hides what is built there; it is not damaged or switched off (P-042).
-  const stand = useUnitStore.getState().units.filter((u) => u.zone !== undefined && u.location === pid && u.strength > 0 && UNIT_TYPES[u.type].domain === 'land');
-  if (stand.length) for (const d of out) if (d.zone !== null) d.hiddenBy = stand.find((u) => u.zone === d.zone)?.id;
+  const stand = standingAt(pid);
+  if (stand?.length) for (const d of out) if (d.zone !== null) d.hiddenBy = stand.find((u) => u.zone === d.zone)?.id;
   return out;
+}
+
+/** Land units on a zone, by province: sorted out once for each state of the armies. */
+let standing: { units: readonly Unit[] | null; at: Map<number, Unit[]> } = { units: null, at: new Map() };
+function standingAt(pid: number): Unit[] | undefined {
+  const { units } = useUnitStore.getState();
+  if (standing.units !== units) { const at = new Map<number, Unit[]>(); for (const u of units) if (u.zone !== undefined && u.strength > 0 && UNIT_TYPES[u.type].domain === 'land') (at.get(u.location) ?? at.set(u.location, []).get(u.location)!).push(u); standing = { units, at }; }
+  return standing.at.get(pid);
 }
 
 /* -- zones: one development per zone, several in a town ---------------------------------- */
@@ -577,7 +586,7 @@ export function repair(id: string, nation?: string): { ok: boolean; reason?: str
   if (!went.ok) return { ok: false, reason: went.reason, cost };
   const t = now();
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { ...h, state: 'repairing', repairFrom: t, until: t + days * DAY } } }));
-  publish(t);
+  tell(t);
   return { ok: true, cost, days };
 }
 
@@ -616,7 +625,7 @@ export function hitBuilding(id: string, cause: PillageCause, t: number): HitResu
   if (site && t < site.doneAt) {
     stopWork(id, 0);
     useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: s.sites[pid].filter((x) => x.id !== id) } }));
-    publish(t);
+    tell(t);
     return 'lost';
   }
   const level = slot ? slotLevels(pid)[kind] ?? 0 : 1, lost = slot ? useEconomyStore.getState().loseProject(pid, slot) : false; // (its next level was being built)
@@ -628,7 +637,7 @@ export function hitBuilding(id: string, cause: PillageCause, t: number): HitResu
   if (h?.state === 'repairing') stopWork(`fix:${id}`, 0);
   if (hits >= DAMAGE.destroyedAt) { ruin(id, t, cause); return 'destroyed'; }
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause, cost, days, ...(hits > 1 ? { hits } : {}), ...(h?.gone ? { gone: true as const } : {}) } } }));
-  publish(t);
+  tell(t);
   return !h ? 'damaged' : h.state === 'repairing' ? 'undone' : 'worse';
 }
 
@@ -650,7 +659,7 @@ export function pillageAt(pid: number, cause: PillageCause, t: number, only?: st
   } else hitBuilding(picked[0].id, cause, t);
   const owner = nationOf(pid);
   if (owner === playerActor() && !(only && cause === 'strike')) note('HIGH', picked.length === 1 ? `${picked[0].kind} hit in ${p?.name}` : `${picked.length} buildings looted in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : cause === 'sabotage' ? 'Somebody set charges in the night' : 'A strike hit the works'}. ${controllerOf(pid) === owner ? 'It can be repaired: Build, Being built, Damaged.' : 'It can be repaired when we hold the province again.'}`);
-  publish(t);
+  tell(t);
   return picked.length;
 }
 onPillage(pillageAt);
@@ -680,7 +689,7 @@ export function ruin(id: string, t: number, cause: PillageCause = 'nuke'): boole
   forget([`fix:${id}`]);
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause, gone: true, cost: slotCost(pid, level), days: 120 } } }));
   if (nationOf(pid) === playerActor()) note('HIGH', `${kind} destroyed in ${getProvince(pid)?.name}`, 'Nothing of it can be saved: it has to be built again.');
-  publish(t);
+  tell(t);
   return true;
 }
 
@@ -930,8 +939,15 @@ function countOres(t: number): void {
   publishOres(by);
 }
 
+let late = false;
+/** Something was hit or looted: while a day runs the books are done once, when its fighting is over; between turns at once. */
+const tell = (t: number): void => { if (running.id) late = true; else publish(t); };
+/** After the day's fighting: the books, if anything was hit. */
+export const publishLate = (t: number): void => { if (late) publish(t); };
+
 /** Add up every nation's standing developments and publish them. */
 export function publish(t: number): void {
+  late = false;
   const s = st();
   gridWork.run(t);
   const hurtOut = new Map<number, Map<string, number>>();

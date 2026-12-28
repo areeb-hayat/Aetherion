@@ -2,6 +2,7 @@
  *  when zoomed in. Food is always worked; fuel and ores show once the province
  *  has industry or infrastructure to work them. A unit standing on one covers it,
  *  with a tag that brings it back. The zone edges show while the build menu is open. */
+import { seen } from '@/store/hurt';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, unitName } from '@/sim/units';
@@ -352,7 +353,7 @@ export function WorksLayer() {
           }
           // one token per zone: the strongest kind there stands for the group, the count beside it
           const top = g.units.reduce((a, b) => (UNIT_TYPES[b.type].weight > UNIT_TYPES[a.type].weight ? b : a));
-          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, model: modelOfUnit(top), strength: g.units.reduce((a, u) => a + u.strength, 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
+          sprites.push({ key, kind: `UNIT|${top.type}`, x: px, y: py + (under && show ? WIDTH * s * 0.5 : 0), s, unit: { ids: g.units.map((u) => u.id), side: g.side, glyph: UNIT_TYPES[top.type].icon, model: modelOfUnit(top), strength: g.units.reduce((a, u) => a + seen(u), 0) / g.units.length, label: g.units.length > 1 ? `${g.units.length} units` : unitName(top), under: under?.kind.startsWith('CITY|') ? 'The city' : under?.kind.split('|')[0] } });
         }
         standing.push(...sprites.flatMap((o) => o.unit?.ids ?? []));
         sprites.sort((a, b) => a.y - b.y);

@@ -5,6 +5,8 @@
  */
 import { AnimatePresence, motion } from 'framer-motion';
 import { useUIStore } from '@/store/uiStore';
+import { heldWords } from '@/store/heldWords';
+import { zoneAtScreen } from '@/store/askNuke';
 import { useWorldStore } from '@/store/worldStore';
 import { motion as M, size } from '@/config/tokens';
 import { OrderHint } from '@/features/map/OrderHint';
@@ -29,7 +31,7 @@ export function MapTooltip() {
 
   // it steps to the other side of the pointer rather than off the screen or over the table
   const wide = 200, tall = 150, right = pointer.x + 18 + wide > window.innerWidth, up = pointer.y + 18 + tall > window.innerHeight - size.bar;
-  const people = province?.data.population ?? 0;
+  const people = province?.data.population ?? 0, taken = province ? heldWords(province.id, zoneAtScreen(province.id, pointer.x, pointer.y)?.id) : null;
 
   return (
     <AnimatePresence>
@@ -56,6 +58,7 @@ export function MapTooltip() {
                 )}
                 <span className="">{nation?.name ?? 'Open sea'}</span>
               </div>
+              {taken && <div className={`mt-1 max-w-[220px] text-th-label font-semibold ${taken.lost ? 'text-th-war' : 'text-th-ink'}`} data-testid="held-words">{taken.text}</div>}
               {people > 0 && <div className="mt-2 flex items-center justify-between gap-4 border-t border-th-hair pt-2">
                 <span className=" text-th-micro text-th-muted">
                   {pretty(province.data.terrain)}

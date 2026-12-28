@@ -82,7 +82,11 @@ export const AI_CAMPAIGN = {
   /** Where it cannot yet bring enough, it gathers: brigades sent a week to the ground next to the target. */
   gather: 6,
   /** Cities it garrisons: near the front this many provinces, at least this weight; brigades in each; orders a week. */
-  garrison: { near: 1, weight: 0.12, most: 2, orders: 4 },
+  /** Brigades in the fields of their own province go for an enemy zone beside them when they bring this many times what stands on it. */
+  counter: 1.3,
+  /** Days a garrison has been shut in before it goes out against a thin ring. */
+  sallyAfterDays: 7,
+  garrison: { near: 1, weight: 0.12, most: 2, orders: 4, /** From this weight of a town on, one brigade never leaves it while the enemy is next door (a town of a million; a capital always keeps one). */ stays: 0.45 },
   /** A brigade on foreign ground facing this many times what stands with it pulls back, if there is a way. */
   withdraw: { ratio: 3 },
   /** Relief of a surrounded city: the strength it gathers against the ring first; a garrison cuts its way out at these odds, or when the food is gone. */

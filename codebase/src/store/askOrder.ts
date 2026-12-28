@@ -6,8 +6,8 @@ import type { StockId } from '@/config/stockpiles';
 import { domainOfType, unitName } from '@/sim/units';
 import { assaultPlan, lossWords, oddsWords } from '@/store/assault';
 import { planSea } from '@/store/seaStrike';
-import { aimedZone, clickStrike, mapClick, previewOrder, strikersPicked } from '@/store/clickStrike';
-import { escortFor, planStrike, waves, type StrikePlan } from '@/store/zoneStrike';
+import { attackZone, aimedZone, clickStrike, mapClick, previewOrder, strikersPicked } from '@/store/clickStrike';
+import { planStrike, waves } from '@/store/zoneStrike';
 import { useEconomyStore } from '@/store/economyStore';
 import { touchStockpiles } from '@/store/stockpiles';
 import { shiftHeld } from '@/store/queue';
@@ -28,11 +28,15 @@ import { playerActor } from '@/store/diplomacyStore';
 import { bagShort, marchWay, orderCost } from '@/store/stockpiles';
 import { WAY_WORDS } from '@/sim/marchFuel';
 import { forgetOrders, order } from '@/store/undo';
+import { lostSpan, strikeSays } from '@/store/strikeWords';
+import { useAttack } from '@/store/attackOpen';
+import { openAttack, targetAt } from '@/store/attackFlow';
 import { afterSays, priceSays } from '@/store/works';
-import type { HitResult } from '@/store/buildings';
 import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { controllerOf, foesIn, goWhyNot, hoursTo, mapEnemies, marchLeft, useUnitStore } from '@/store/unitStore';
+import { controllerOf, foesIn, goWhyNot, hoursTo, mapEnemies, marchLeft, onZone, useUnitStore } from '@/store/unitStore';
+import { useZoneSelect } from '@/features/units3d/zoneSelect';
+import { ZONE_CAP } from '@/config/combatDictionary';
 import { seaOdds } from '@/store/navalWar';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { mapControl } from '@/map/mapControl';
@@ -52,7 +56,8 @@ export function orderSays(pid: number): { title: string; detail: string; why?: s
   if (!u) return null;
   const [verb, extra] = what.split(' · ');
   const who = ids.length > 1 ? `${ids.length} units` : unitName(u), parts: string[] = [];
-  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid); { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: controllerOf(pid), share: p.ours / Math.max(0.01, p.ours + p.theirs), says: lossWords(p) }; } if (p.facing && !(p.ok && p.theirs <= 0.2)) parts.push(`Facing ${p.facing}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
+  if (verb === 'Move to this zone') return { title: `${who} moves to this zone of ${placeName(pid)}`, detail: 'It is there at once', why: onZone(units, u.nation, useZoneSelect.getState().zone ?? -1, u.id) >= ZONE_CAP ? `Full: a zone holds ${ZONE_CAP} units` : undefined };
+  if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid, undefined, attackZone(pid, u.nation) ?? undefined); { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: p.foe ?? controllerOf(pid), share: p.win, says: lossWords(p) }; } if (p.facing && !p.empty) parts.push(`Facing ${p.facing}`); if (p.forUs.length) parts.push(`For us: ${p.forUs.join(', ').toLowerCase()}`); if (p.against.length) parts.push(`Against us: ${p.against.join(', ').toLowerCase()}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
   else if (extra) parts.push(`There ${extra}`);
   else if (domainOfType(u.type) === 'land' && verb.startsWith('March')) { const late = ids.map((id) => { const x = units.find((q) => q.id === id), r = x && useUnitStore.getState().routeTo(id, pid)?.route; return r ? Math.max(0, hoursTo(x!, r.path) - marchLeft(x!)) / 24 : 0; }); parts.push(`There ${whenWord(Math.max(...late))}`); }
   else if (verb === 'Sail') { const c = plotCourse(u, pid); if (!c) return null; parts.push(`There ${whenWord(Math.max(0, c.hours - marchLeft(u)) / 24)}`); if (foesIn(u.nation, pid)) {
@@ -72,33 +77,7 @@ export function orderSays(pid: number): { title: string; detail: string; why?: s
   return { title: `${who} ${ids.length > 1 ? word.replace(/^attacks/, 'attack').replace(/^marches/, 'march') : word} ${placeName(pid)}`, detail: parts.map((x) => x.replace(/\.$/, '')).join(' · '), why, odds };
 }
 
-const pct = (v: number) => Math.round(v * 100);
-/** The least and most aircraft a raid is likely to cost, whole ones. */
-export const lostSpan = (fair: number, of: number): [number, number] => [Math.floor(fair * 0.4), Math.min(of, fair < 0.05 ? 0 : Math.ceil(fair * 1.6))];
-/** What a strike would do, in plain words: what it hits, what may be lost, what is in the way, what it takes. */
-export function strikeSays(p: Omit<StrikePlan, 'zone'>, sea = false): string {
-  const parts: string[] = [`${pct(p.chance)}% chance to hit`];
-  {
-    for (const u of p.units.slice(0, 3)) parts.push(`${u.name}: ${pct(u.lo)} to ${pct(u.hi)}% of its strength${u.dug ? ', it is under cover' : ''}`);
-    if (p.units.length > 3) parts.push(`and ${p.units.length - 3} more units`);
-    const flat = [p.base, p.building, ...(p.shares ?? []), ...(p.rising ? [{ name: p.rising, next: 'lost' as const }] : [])].filter((x) => !!x), of = (n: HitResult) => flat.filter((x) => x.next === n).map((x) => x.name.toLowerCase()).join(', ');
-    if (of('damaged')) parts.push(`knocks out: ${of('damaged')}`);
-    if (of('lost')) parts.push(`still being built, a hit ends it: ${of('lost')}`);
-    if (of('undone')) parts.push(`under repair, a hit undoes it: ${of('undone')}`);
-    if (of('worse')) parts.push(`damaged already, a hit makes it worse: ${of('worse')}`);
-    if (of('destroyed')) parts.push(`badly damaged, a hit leaves nothing of it: ${of('destroyed')}`);
-    if (p.ground) parts.push(`the ground there stops giving (${p.ground})`);
-    if (!p.units.length && !flat.length && !p.ground) parts.push(p.road ? 'Only a road stands there that we know of' : 'Nothing we know of stands there');
-    if (p.aircraft) { const [lo, hi] = lostSpan(p.aircraft.lost, p.aircraft.of); parts.push(hi < 1 ? 'no aircraft lost' : `we lose ${lo === hi ? lo : `${lo} to ${hi}`} of ${p.aircraft.of} aircraft`); }
-    if (p.missiles) parts.push(p.missiles.stopped ? `about ${p.missiles.stopped} of ${p.missiles.fired} missiles stopped` : `${p.missiles.fired} missiles, none stopped`);
-    if (p.answer) parts.push('their guns will answer');
-  }
-  const guns = p.sites, way = [guns ? sea ? `the missiles of ${guns} ${guns === 1 ? 'ship' : 'ships'}` : `${guns} air defence ${guns === 1 ? 'site' : 'sites'}` : '', p.fighters ? `${p.fighters} fighter ${p.fighters === 1 ? 'squadron' : 'squadrons'}` : ''].filter(Boolean);
-  if (way.length) parts.push(`In the way: ${way.join(', ')}`);
-  const bag = bagWords(p.bag);
-  if (bag) parts.push(`Uses ${bag}`);
-  return parts.join(' · ');
-}
+export { lostSpan, strikeSays };
 /** Ask before striking the ships in a sea cell. A warship may sail in and fight instead. */
 export function askSeaStrike(ids: readonly string[], cell: number): void {
   const all = waves(ids).map((w) => planSea(w, cell)), go = all.filter((x) => x.ok), p = go.find((x) => x.aircraft) ?? go[0] ?? all[0];
@@ -111,13 +90,8 @@ export function askSeaStrike(ids: readonly string[], cell: number): void {
 /** Ask before striking a zone: the zone turns red, the bar says what it would do; on the word it strikes, and that is final. */
 export function askStrike(ids: readonly string[], zone: number): void {
   const all = waves(ids).map((w) => planStrike(w, zone)), go = all.filter((x) => x.ok), p = go.find((x) => x.aircraft) ?? go[0] ?? all[0];
-  const going = go.flatMap((x) => [...x.strikers, ...x.escorts]), first = launcherById(going[0] ?? ids[0]);
-  const who = going.length > 1 ? `${going.length} units strike` : `${first ? unitName(first) : 'It'} strikes`;
-  const says = go.length > 1 ? go.map((x, i) => `${i ? 'Then the' : 'First the'} ${x.missiles ? 'missiles' : x.aircraft ? 'aircraft' : 'guns'}. ${strikeSays(x)}`).join(' · ') : strikeSays(p);
   if (!p.ok) { clickStrike(ids, p.zone.p, zone); return; } // the refusal, in its own words
-  // fighters to go with it, when some of theirs are in the way and we have some to spare
-  const guard = p.fighters > 0 && p.aircraft && !p.escorts.length ? escortFor(ids, p.zone) : [];
-  useUIStore.getState().setConfirm({ title: `${who} ${p.where}`, also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => askStrike([...ids, ...guard], zone) } : undefined, detail: `${says} · Cannot be taken back`, zone, final: true, go: () => { clickStrike(ids, p.zone.p, zone); } });
+  openAttack(p.zone.p, { zone, ids });
 }
 
 /** The way over the water for the brigades that are picked, on hired ships, where it is shorter than the march (or there is no march at all). Null: none, or not shorter. */
@@ -131,8 +105,11 @@ function seaWay(pid: number, march: number): { ids: string[]; days: number; cost
 
 /** A click on the map with something picked: say what it would do and wait for the word; where nothing can be done, the refusal comes at once. */
 export function askOrder(pid: number): boolean {
-  const strikers = strikersPicked(), sea = useWorldStore.getState().provinces.get(pid)?.isSea;
+  const strikers = strikersPicked(), sea = useWorldStore.getState().provinces.get(pid)?.isSea, open = useAttack.getState().now;
+  // an attack is being put together: another place of theirs is the new target, anywhere else puts it away
+  if (open && !open.brought) { if (targetAt(pid) !== undefined) return openAttack(pid, { arm: open.arm ?? undefined }); useUIStore.getState().setConfirm(null); return false; }
   if (strikers.length && !sea && previewOrder(pid) === 'Strike') { const z = aimedZone(strikers, pid); if (z) { askStrike(strikers, z.id); return true; } }
+  if (!shiftHeld && !sea && /^Assault/.test(previewOrder(pid) ?? '')) { const { group, selectedUnit } = useUnitMarkerStore.getState(); return openAttack(pid, { ids: group.length > 1 ? group : [selectedUnit!] }); }
   if (strikers.length && sea && previewOrder(pid) === 'Strike') { askSeaStrike(strikers, pid); return true; }
   const says = orderSays(pid), first = useUnitStore.getState().units.find((x) => x.id === (useUnitMarkerStore.getState().group[0] ?? useUnitMarkerStore.getState().selectedUnit));
   if (first && !sea && !shiftHeld && domainOfType(first.type) === 'land' && controllerOf(pid) === playerActor() && (!says || /march/.test(says.title))) {

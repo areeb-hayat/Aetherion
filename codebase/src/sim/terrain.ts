@@ -179,6 +179,9 @@ export const polarity = (score: number): Polarity => (score > NEUTRAL_BAND ? 'po
 /** How much the ground improves (>1) or hurts (<1) what the axis names. */
 export const effectOf = (pid: number, axis: AxisId): number => 1 + groundOf(pid).scores[axis] * REACH[axis];
 
+/** The same for a kind of ground by itself: one zone of a province (store/zoneFight). */
+export const effectOfKind = (t: TerrainId, axis: AxisId): number => 1 + TERRAIN_SCORES[t][axis] * REACH[axis];
+
 /** What it costs to do the axis's thing here: the reciprocal of what it serves.
  *  Held to a sensible band so no one project is free or ruinous. */
 export const costOf = (pid: number, axis: AxisId): number =>

@@ -1,4 +1,5 @@
 /** What we know of the bases of others (docs/SPEC_CLEAR_PLAY.md 6): that a base is there is known; what stands on it only once somebody of ours has seen it, and as it was then. */
+import { noteSightings } from '@/store/sight';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { SCOUT } from '@/config/scout';
@@ -20,7 +21,7 @@ import { canFly, inReach } from '@/store/airWar';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { samKm, workingShields } from '@/store/shields';
-import { inView } from '@/store/sight';
+import { inView, resetSightings } from '@/store/sight';
 import { useSimStore } from '@/store/simStore';
 import { onStatecraftTurn } from '@/store/statecraft';
 import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
@@ -34,7 +35,7 @@ export interface Seen { at: number; how: How; n: [UnitType, number][] }
 interface State { /** By base: what stood on it when it was last seen. */ seen: Record<string, Seen>; /** Turn of the last look round. */ looked: number; /** Squadrons that have flown to look, by turn. */ flew: Record<string, number>; /** Where our flights have been, and when. */ over: { pid: number; at: number }[] }
 const fresh = (): State => ({ seen: {}, looked: -1, flew: {}, over: [] });
 export const useBaseSight = create<State>()(persist(fresh, { name: 'aetherion-basesight', version: 1, storage: deferredStorage<State>() }));
-export const resetBaseSight = (): void => { useBaseSight.setState(fresh(), true); resetWorldBases(); };
+export const resetBaseSight = (): void => { useBaseSight.setState(fresh(), true); resetWorldBases(); resetSightings(); };
 export const baseKey = (b: Pick<WorldBase, 'province' | 'kind'>): string => `${b.province}:${b.kind}`;
 
 /** Everything of ours that looks beyond our own ground today. */
@@ -49,13 +50,16 @@ function eyes(me: string) {
   for (const o of useBaseSight.getState().over) if (turnOf(o.at) === turnOf(h)) drones.push(o.pid);
   const one = [...new Map(radar.map((r) => [`${r.at}|${r.km}`, r])).values()]; // (ships that lie together see the same)
   const of = (n: string) => { let v = per.get(n); if (!v) per.set(n, (v = { orbit: Math.min(SPACE.seenCap, coverage(me, n, 'GEOINT', years, ties) + sat), agents: coverage(me, n, 'HUMINT', years, ties) * DETECTION.spyShare })); return v; };
-  return { radar: one, drones, of };
+  return { radar: one.map((r) => ({ ...r, lat: latOf(r.at) })), drones: drones.map((at) => ({ at, km: DETECTION.isrRadiusKm, lat: latOf(at) })), of };
 }
+/** Is any of these within its reach of a place? The difference in latitude alone rules most of them out. */
+const latOf = (pid: number) => useWorldStore.getState().provinces.get(pid)?.centroid[1] ?? 0;
+const anyNear = (l: readonly { at: number; km: number; lat: number }[], pid: number): boolean => { const lat = latOf(pid); return l.some((r) => Math.abs(r.lat - lat) * 110 <= r.km && distanceKm(r.at, pid) <= r.km); };
 /** How we see a base today, or null. Radar finds aircraft and ships, not a camp. */
 function howSeen(b: WorldBase, me: string, e: ReturnType<typeof eyes>): How | null {
   if (inView(b.province, me)) return 'ground';
-  if (e.drones.some((p) => distanceKm(p, b.province) <= DETECTION.isrRadiusKm)) return 'flight';
-  if (b.kind !== 'ACADEMY' && e.radar.some((r) => distanceKm(r.at, b.province) <= r.km)) return 'radar';
+  if (anyNear(e.drones, b.province)) return 'flight';
+  if (b.kind !== 'ACADEMY' && anyNear(e.radar, b.province)) return 'radar';
   const k = baseKey(b), c = e.of(holderOf(b));
   if (idFraction(`${k}|orbit`) < c.orbit) return 'orbit';
   return idFraction(`${k}|spy`) < c.agents ? 'agents' : null;
@@ -117,4 +121,4 @@ export function scout(pid: number): { ok: boolean; reason?: string; downed?: boo
   useNotificationStore.getState().push({ quiet: !downed, id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', kind: 'forces', severity: downed ? 'HIGH' : 'LOW', headline: downed ? `Flight over ${place} shot down` : `Flight over ${place}`, detail: says });
   return { ok: true, downed, says };
 }
-onStatecraftTurn(() => look());
+onStatecraftTurn(() => { look(); noteSightings(); });

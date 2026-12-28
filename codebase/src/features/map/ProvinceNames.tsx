@@ -3,7 +3,8 @@
  * quiet type (no chip), and a name gives way to a city's own label, to a panel, and to a name already placed. The province you have
  * picked is always named. Switched off with the "Province names" chip in the Show menu.
  */
-import { isLake, landZones, zonesOf, type Zone } from '@/sim/zones';
+import { heldWords } from '@/store/heldWords';
+import { isLake, landZones, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useLayers } from './layers';
@@ -14,7 +15,10 @@ import { useUIStore } from '@/store/uiStore';
 import { declutter, type Box } from '@/store/lod';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { placeAt, placesNear, windowOnMap } from '@/map/nearby';
-import { LOD } from '@/config/mapArt';
+import { DRAWINGS, LOD } from '@/config/mapArt';
+import { mainZone } from '@/store/zonePlace';
+import { controllerOf, mapEnemies } from '@/store/unitStore';
+import { playerActor } from '@/store/diplomacyStore';
 import { markBoxes, workBoxes } from '@/store/warMap';
 import { ON_MAP } from '@/config/mapLook';
 import { font, z } from '@/config/tokens';
@@ -90,12 +94,15 @@ export function ProvinceNames() {
     .map((n) => ({ n, x: n.x, y: n.y, w: n.w, h: SIZE + 4, priority: n.id === picked ? 0 : 1 }));
   const shown = declutter(boxes, cities).map((b) => b.n);
 
-  const country = here ? useWorldStore.getState().nations.get(here.nationId)?.name : '';
+  // the zone that takes the whole province wears a small star: in the place we picked, and wherever an enemy holds the ground
+  const me = playerActor() ?? '';
+  const stars = alt < DRAWINGS.zones ? [...placesNear(win.x, win.y, win.reach)].filter((p) => (p.id === picked || mapEnemies(me, controllerOf(p.id) ?? '')) && landZones(p.id).length > 1).flatMap((p) => { const c = zoneById(mainZone(p.id))?.c as [number, number] | undefined; return c && mapControl.project(c[0], c[1], out) && !markBoxes.some((b) => out.x > b.l - 7 && out.x < b.r + 7 && out.y > b.t - 7 && out.y < b.b + 7) ? [{ id: p.id, at: c }] : []; }) : [];
+  const whose = here ? heldWords(here.id) : null, country = here ? whose?.text ?? useWorldStore.getState().nations.get(here.nationId)?.name : '';
   return (
     <>
       {here && (
         <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 border border-th-hair bg-th-panel px-2 py-1 shadow-th-card" style={{ zIndex: z.mapLabels + 1, top: 152, fontFamily: font.sans, fontSize: 12, fontWeight: 800, color: 'var(--th-ink)', letterSpacing: '0.03em' }} data-testid="province-here">
-          {here.name}{country ? <span style={{ fontWeight: 600 }}> · {country}</span> : null}
+          {here.name}{country ? <span style={{ fontWeight: 600, color: whose?.lost ? 'var(--th-war)' : undefined }}> · {country}</span> : null}
         </div>
       )}
     <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels - 1 }} data-testid="province-names">
@@ -113,7 +120,8 @@ export function ProvinceNames() {
         >
           {n.name}
         </Pinned>
-      ))}</MapSheet>
+      ))}
+        {stars.map((x) => <Pinned key={`s${x.id}`} at={x.at} tail=" translate(-50%,-50%)"><svg viewBox="-8 -8 16 16" width={14} height={14} data-testid="main-zone" aria-hidden className="block"><path d="M0-7 2-2.2 7-2 3.2 1.4 4.4 6.4 0 3.6-4.4 6.4-3.2 1.4-7-2-2-2.2Z" fill={ON_MAP.text} stroke={ON_MAP.edge} strokeWidth={1.4} /></svg></Pinned>)}</MapSheet>
     </div>
     </>
   );

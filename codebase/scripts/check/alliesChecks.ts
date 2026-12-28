@@ -44,6 +44,7 @@ import { choose, useDilemmas } from '@/store/dilemmas';
 import { happenAt, happeningsWeek, offerOf, titleOf, wordsOf } from '@/store/placeEvents';
 import { happeningAt, useHappenings } from '@/store/placeState';
 import { aheadOf, madeIn } from '@/store/provinceLife';
+import { mainZone } from '@/store/zonePlace';
 import { provincesOf } from '@/store/worldStore';
 
 interface Tools { run: (name: string, fn: () => void) => void; ok: (cond: boolean, msg: string) => void; freshCampaign: (id: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
@@ -63,8 +64,9 @@ export function alliesChecks({ run, ok, freshCampaign, play }: Tools) {
 
   run('real: allies 1. taken ground goes to the country whose war it is, whoever took it and whichever unit comes first', () => {
     const outcome = (order: string[]) => {
-      let at = 0; shared((all) => { at = edge(); const z = zonesOf(at)[0]?.id; return order.map((n, i) => foot(all, n, `a${i}`, { location: at, zone: z })); });
-      const took = days(80, () => controllerOf(at) !== 'RUS'); return { at, took, by: controllerOf(at) };
+      let at = 0; shared((all) => { at = edge(); const z = zonesOf(at)[0]?.id; return [...order.map((n, i) => ({ ...foot(all, n, `a${i}`, { location: at, zone: z }), aim: mainZone(at) })), foot(all, 'RUS', 'far', { location: capitalProvinceOf('RUS')!, zone: undefined })]; });
+      // nobody defends it: the army Russia raises again stays out of this
+      const took = days(80, () => { useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.nation === 'RUS' && u.location === at ? { ...u, location: capitalProvinceOf('RUS')!, zone: undefined, aim: undefined, order: undefined } : u)).filter((u, i, all) => u.nation !== 'RUS' || all.findIndex((x) => x.nation === 'RUS') === i) })); return controllerOf(at) !== 'RUS'; }); return { at, took, by: controllerOf(at) };
     };
     for (const o of [['POL', 'UKR'], ['UKR', 'POL'], ['POL']]) { const r = outcome(o); ok(r.by === 'UKR', `taken by ${o.join(' and ')}: it is Ukraine's after ${r.took} days (${r.by})`); }
     ok(warOwnerOf('POL', 'RUS') === 'UKR' && warOwnerOf('RUS', 'POL') === 'RUS', 'whose war it is does not depend on who stands there');
@@ -92,7 +94,8 @@ export function alliesChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   run('real: allies 3. two allies stand and fight in one zone', () => {
-    let at = 0; shared((all) => { at = frontierWith('UKR', 'RUS')[0]; const z = zonesOf(at)[0]?.id, from = [...neighbours(at)].find((q) => controllerOf(q) === 'RUS')!; return [foot(all, 'UKR', 'u', { location: at, zone: z }), foot(all, 'POL', 'p', { location: at, zone: z }), ...[0, 1, 2, 3].map((i) => foot(all, 'RUS', `r${i}`, { location: i < 2 ? at : from, zone: undefined }))]; });
+    let at = 0; shared((all) => { at = frontierWith('UKR', 'RUS').sort((a, b) => zonesOf(b).length - zonesOf(a).length || a - b)[0]; const z = mainZone(at); // (a wide one: two cannot close a ring round it)
+      return [foot(all, 'UKR', 'u', { location: at, zone: z }), foot(all, 'POL', 'p', { location: at, zone: z }), ...[0, 1].map((i) => ({ ...foot(all, 'RUS', `r${i}`, { location: at, zone: undefined }), aim: z }))]; });
     const both = () => ['u', 'p'].map((id) => U().units.find((u) => u.id === id)); ok(both()[0]!.zone === both()[1]!.zone, 'both in the same zone'); const least = [1, 1]; days(8, () => { both().forEach((u, i) => { least[i] = Math.min(least[i], u?.strength ?? 0); }); return false; });
     ok(least.every((x) => x < 1), `both took part in the same fight (down to ${least.map((x) => x.toFixed(2)).join(' and ')})`);
   });

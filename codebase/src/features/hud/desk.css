@@ -174,6 +174,13 @@
 .order:has(.order-shot) { padding-left: 14px; gap: 18px; }
 .order-do { display: flex; flex-direction: column; justify-content: center; gap: 7px; width: 190px; line-height: 1.15; }
 .order-pick { align-items: center; } .order-pick .order-says { width: 330px; } .order-pick .order-do { width: 100px; }
+.arms { grid-template-rows: repeat(3, 1fr); width: 190px; } .arms button { text-align: left; } .arms button:disabled { opacity: 0.62; }
+.arm-says { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; } .arm-says small { font-size: 12px; font-weight: 400; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.goers .unit { width: 126px; } .goers .unit-on { box-shadow: inset 0 0 0 4px var(--th-action), var(--th-shadow-card); } .goers .unit:not(.unit-on) { opacity: 0.8; }
+.attack { gap: 16px; } .attack .order-do { width: 156px; } .attack .order-says ul.one { columns: 1; } .attack .one li:nth-child(n + 2):not(:last-child) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attack h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .attack h2 small { margin-left: 12px; font-size: 14px; font-weight: 400; color: var(--th-muted); } .attack h2 small.chance { font-weight: 600; color: var(--th-ink); } .attack ul.even li:first-child { column-span: none; font-weight: 400; color: var(--th-muted); } .attack .order-do p { font-size: 12px; text-align: center; } .attack .order-do .gold { min-height: 44px; } .attack .order-do .plain { min-height: 32px; font-size: 13px; }
+.attack .order-says { width: clamp(340px, 100vw - 1290px, 500px); gap: 3px; } .attack .order-says h2 { font-size: 18px; flex: none; } .attack .order-says ul { font-size: 13px; line-height: 1.15; }
+.attack-go { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 118px; height: 163px; font-size: 18px; color: var(--th-ink); }
 .steps .order-says { width: min(540px, calc(100vw - 1110px)); min-width: 250px; }
 .steps .order-do { width: auto; justify-content: space-between; align-items: flex-end; }
 .gold, .plain { min-height: 38px; padding: 4px 14px; font-size: 14px; font-weight: 600; text-align: center; color: var(--th-ink); background: transparent; box-shadow: inset 0 0 0 1px var(--th-line); transition: background-color 140ms, filter 140ms, translate 90ms; }

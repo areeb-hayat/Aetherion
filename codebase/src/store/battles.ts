@@ -1,6 +1,6 @@
 /** The battle as the map shows it (SPEC 12 B1 to B5): both stacks as four slots with strength, the day it is on, who is on the way
  *  ("+N arrive in 2 days"), whether guns beside it are firing (the support bonus), and who may fall back. Pure reads. */
-import { useUnitStore, coBelligerents, controllerOf, gunsQuiet, hoursTo, mapEnemies, marchLeft } from '@/store/unitStore';
+import { useUnitStore, controllerOf, gunsQuiet, hoursTo, mapEnemies, marchLeft } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { siegeAt } from '@/store/siegeWar';
 import { useSimStore } from '@/store/simStore';
@@ -16,6 +16,8 @@ import { isSea, plotCourse } from '@/sim/naval';
 import { useBlockades } from '@/store/blockades';
 import { limpHome, seaOdds } from '@/store/navalWar';
 import { worth } from '@/store/assault';
+import { aimOf, mainZone, standsOn } from '@/store/zonePlace';
+import { seen } from '@/store/hurt';
 import { effectOf } from '@/sim/terrain';
 
 export interface Slot { id: string; nation: string; type: string; strength: number; shaken: boolean }
@@ -30,15 +32,18 @@ export interface BattleView {
   support: { attacker: number; defender: number };
 }
 
-const slot = (u: Unit, now: number): Slot => ({ id: u.id, nation: u.nation, type: u.type, strength: u.strength, shaken: (u.shaken ?? 0) > now });
+const slot = (u: Unit, now: number): Slot => ({ id: u.id, nation: u.nation, type: u.type, strength: seen(u), shaken: (u.shaken ?? 0) > now });
 const four = (list: Slot[]): (Slot | null)[] => Array.from({ length: Math.max(ZONE_CAP, Math.min(12, list.length)) }, (_, i) => list[i] ?? null);
 
-/** Who would fight whom in a province where both sides stand and nobody has fired yet: ours has just marched in, or theirs has. Settled when the turn ends. */
-function meeting(pid: number): { attacker: string; defender: string } | null {
-  const holder = controllerOf(pid), here = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && domainOfType(u.type) === 'land' && isActive(u) && u.posture !== 'WITHDRAW');
-  const come = here.find((u) => mapEnemies(u.nation, holder) && !gunsQuiet(u.nation, holder));
-  if (!come || !here.some((u) => u.nation === holder || (coBelligerents(u.nation, holder) && mapEnemies(u.nation, come.nation)))) return null;
-  return { attacker: come.nation, defender: holder };
+/** Who would fight whom in a province, and for which zone, where one side has been told to attack and nobody has fired yet. Settled when the turn ends. */
+function meeting(pid: number): { attacker: string; defender: string; zone: number } | null {
+  const here = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && domainOfType(u.type) === 'land' && isActive(u) && u.posture !== 'WITHDRAW');
+  const me = playerActor(), main = mainZone(pid);
+  for (const u of here.filter((x) => aimOf(x) !== undefined).sort((a, b) => Number(b.nation === me) - Number(a.nation === me) || Number(aimOf(b) === main) - Number(aimOf(a) === main) || (a.id < b.id ? -1 : 1))) {
+    const zone = aimOf(u)!, foe = here.find((x) => standsOn(x, zone) && mapEnemies(x.nation, u.nation) && !gunsQuiet(x.nation, u.nation));
+    if (foe) return { attacker: u.nation, defender: foe.nation, zone };
+  }
+  return null;
 }
 /** The fight between fleets in a sea cell: going on, or about to begin when the turn ends because both sides' ships are there. The nation that came last is not known at sea: ours is told first. */
 export interface SeaFight { cell: number; attacker: string; defender: string; since: number; coming: boolean }
@@ -70,7 +75,7 @@ export function comingFights(): number[] {
 }
 let kept: { units: unknown; fights: number; list: number[] } = { units: null, fights: -1, list: [] };
 /** The fight in a province: the one going on, or the one that begins when the turn ends. */
-export function fightAt(pid: number): { attacker: string; defender: string; since: number; coming?: true } | undefined {
+export function fightAt(pid: number): { attacker: string; defender: string; since: number; zone?: number; coming?: true } | undefined {
   if (isSea(pid)) { const s = seaFights().find((x) => x.cell === pid); return s && { attacker: s.attacker, defender: s.defender, since: s.since, ...(s.coming ? { coming: true as const } : {}) }; }
   const b = battleAt(pid); if (b) return b;
   const m = comingFights().includes(pid) ? meeting(pid) : null;
@@ -84,7 +89,7 @@ export function battleView(pid: number): BattleView | null {
   const kind = isSea(pid) ? 'naval' : 'land', units = useUnitStore.getState().units.filter((u) => u.strength > 0 && domainOfType(u.type) === kind);
   const here = units.filter((u) => u.location === pid);
   const side = (n: string, of: string) => n === of || (mapEnemies(n, b.attacker === of ? b.defender : b.attacker) && !mapEnemies(n, of));
-  const att = here.filter((u) => side(u.nation, b.attacker)), def = here.filter((u) => side(u.nation, b.defender));
+  const z = b.zone, round = z !== undefined && siegeAt(pid)?.zone === z, att = here.filter((u) => side(u.nation, b.attacker) && (z === undefined || round || aimOf(u) === z || !!ROLES[u.type]?.support)), def = here.filter((u) => side(u.nation, b.defender) && (z === undefined || standsOn(u, z)));
   // by what they can really do to each other, not by heads: a full brigade of theirs may be worth two of ours
   const odds = kind === 'naval' ? seaOdds(att, def) : 0, sumA = kind === 'naval' ? odds : att.reduce((a, u) => a + worth(u, 'attack'), 0), sumD = kind === 'naval' ? 1 : def.reduce((a, u) => a + worth(u, 'defence'), 0) * (effectOf(pid, 'defence') || 1);
   const arriving: BattleView['arriving'] = [];

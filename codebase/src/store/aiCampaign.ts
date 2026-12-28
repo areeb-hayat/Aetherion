@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { AI_AIR, AI_CAMPAIGN } from '@/config/aiDictionary';
+import { WAR_RULES } from '@/config/war';
 import { ROLES } from '@/config/combat';
 import { AIRLIFT_KM } from '@/config/models';
 import { breakoutOdds } from '@/sim/siege';
@@ -17,6 +18,7 @@ import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { temperOf } from '@/store/aiTemper';
 import { centreWeightOf, frontierWith, seenBy, valueOf } from '@/store/landWar';
 import { pairKey } from '@/sim/diplomacy';
+import { mainZone } from '@/store/zonePlace';
 import { breakOut, cityZone, offerCorridor, siegeAt, useSieges, type Siege } from '@/store/siegeWar';
 import { useSimStore } from '@/store/simStore';
 import { useStatecraft } from '@/store/statecraft';
@@ -89,8 +91,18 @@ export function fromAllSides(near: readonly Unit[], target: number): Unit[] {
 /* ---- cities, sieges ---------------------------------------------------------------------------------------------------------------- */
 
 const holds = (u: Unit) => domainOfType(u.type) === 'land' && !!ROLES[u.type]?.holds && u.strength > 0 && isActive(u);
-/** A brigade standing in the streets of its city: it stays there. */
-export const inCity = (u: Unit): boolean => u.zone !== undefined && cityZone(u.location)?.id === u.zone;
+let posted: { units: readonly Unit[] | null; ids: Set<string> } = { units: null, ids: new Set() };
+/** One brigade in every town worth holding stays there while the enemy is next door; the others, and all of them further back, go where they are needed. */
+export function inCity(u: Unit): boolean {
+  if (u.zone === undefined || u.zone !== mainZone(u.location)) return false;
+  const { units } = useUnitStore.getState();
+  if (posted.units !== units) {
+    const first = new Map<string, string>();
+    for (const x of units) if (x.zone !== undefined && holds(x) && x.zone === mainZone(x.location) && centreWeightOf(x.location) >= C.garrison.stays) { const k = `${x.nation}|${x.location}`, id = first.get(k); if (id === undefined || x.id < id) first.set(k, x.id); }
+    posted = { units, ids: new Set(first.values()) };
+  }
+  return posted.ids.has(u.id) && (u.location === capitalProvinceOf(u.nation) || [...neighbours(u.location)].some((q) => mapEnemies(controllerOf(q), u.nation)));
+}
 
 /** Weekly: a brigade or two in every city worth holding near the front. Those already in the province take post; where there are none, the nearest marches in. */
 export function garrisonCities(side: string, foe: string): void {
@@ -122,6 +134,8 @@ export function reliefReady(side: string, s: Siege): boolean {
   const ready = units.filter((u) => u.nation === side && holds(u) && !u.order && u.location !== s.pid && landmass(u.location) === landmass(s.pid) && distanceKm(u.location, s.pid) <= C.relief.reachKm);
   return fire(ready, 'attack') >= C.relief.ratio * fire(ring, 'defence');
 }
+/** Does the staff of a surrounded garrison have it cut its way out, with these round it on so many zones? Not while there is food and it is strong enough to beat them off where it stands: that would hand them the town. */
+export const cutsOut = (inside: readonly Unit[], ring: readonly Unit[], stacks: number, starving = false): boolean => { const odds = breakoutOdds(fire(inside, 'attack'), fire(ring, 'defence'), stacks); return starving ? odds >= C.relief.breakout / 2 : odds >= C.relief.breakout && fire(ring, 'attack') > fire(inside, 'defence') * WAR_RULES.defenderEdge; };
 /** Weekly, every siege somebody else than the player is in: the garrison cuts its way out while it can, transports come within reach, the kinder besieger lets civilians go. */
 export function siegeWeek(me: string | null): void {
   for (const s of Object.values(useSieges.getState().sieges)) {
@@ -130,8 +144,7 @@ export function siegeWeek(me: string | null): void {
     if (s.holder === me || !s.manned || s.road) continue;
     const inside = units.filter((u) => u.location === s.pid && u.zone === s.zone && holds(u) && (u.nation === s.holder || coBelligerents(u.nation, s.holder)));
     const ring = units.filter((u) => u.location === s.pid && holds(u) && mapEnemies(u.nation, s.holder));
-    const odds = breakoutOdds(fire(inside, 'attack'), fire(ring, 'defence'), new Set(ring.map((u) => u.zone ?? -1)).size), starving = !s.sea && s.stores <= 0;
-    if ((odds >= C.relief.breakout || (starving && odds >= C.relief.breakout / 2)) && !reliefReady(s.holder, s)) breakOut(s.pid, s.holder);
+    if (cutsOut(inside, ring, new Set(ring.map((u) => u.zone ?? -1)).size, !s.sea && s.stores <= 0) && !reliefReady(s.holder, s)) breakOut(s.pid, s.holder);
     if (!s.sea) airlift(s, units);
   }
 }

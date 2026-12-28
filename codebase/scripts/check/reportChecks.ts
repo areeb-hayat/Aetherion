@@ -1,4 +1,5 @@
 /** Reports (slice S10; war spec 9, ship report decision 8): whose news it is, one card for each kind in a turn, the turn account, battle reports. Registered from run.ts. */
+import { mainZone } from '@/store/zonePlace';
 import { MONEY, NOTICES, REPORT } from '@/config/notices';
 import { TIMELINE } from '@/config/timeline';
 import { spendTreasury } from '@/engine/engineSingleton';
@@ -132,10 +133,10 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
   const stage = (us: 'DEU' | 'FRA', na = 3, nd = 3) => {
     freshCampaign(us); useUnitStore.getState().ensureOrbat(us === 'DEU' ? 'FRA' : 'DEU'); clear();
     const U = useUnitStore.getState();
-    const P = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'DEU' && !p.isSea && neighbours(p.id).some((n) => controllerOf(n) === 'DEU' && !useWorldStore.getState().provinces.get(n)?.isSea))!.id;
+    const P = [...useWorldStore.getState().provinces.values()].find((p) => p.nationId === 'DEU' && !p.isSea && ['DEU', 'FRA'].every((c) => neighbours(p.id).some((n) => controllerOf(n) === c && !useWorldStore.getState().provinces.get(n)?.isSea)))!.id; // on the border: the attacker has a way in, and supply
     const land = (n: string, k: number) => U.units.filter((u) => u.nation === n && domainOfType(u.type) === 'land' && ['INFANTRY', 'MECHANISED', 'ARMOURED'].includes(u.type)).slice(0, k).map((u) => u.id);
     const a = land('FRA', na), d = land('DEU', nd);
-    useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.location !== P || a.includes(u.id) || d.includes(u.id)).map((u) => (a.includes(u.id) || d.includes(u.id) ? { ...u, location: P, order: undefined, strength: 1, shaken: undefined, posture: undefined } : u)) }));
+    useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.location !== P || a.includes(u.id) || d.includes(u.id)).map((u) => (a.includes(u.id) || d.includes(u.id) ? { ...u, location: P, zone: d.includes(u.id) ? mainZone(P) : undefined, aim: a.includes(u.id) ? mainZone(P) : undefined, order: undefined, strength: 1, shaken: undefined, posture: undefined } : u)) }));
     useDiplomacyStore.setState((x) => ({ wars: { ...x.wars, [pairKey('FRA', 'DEU')]: freshWar('FRA', 'DEU', hours()) } }));
     return { P, a, d };
   };
@@ -168,9 +169,9 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('reports: 9. the causes named are the ones that were at work, from our side of the field', () => {
     const { r } = fight('FRA', 4, 1);
-    ok(/^Victory/.test(r?.headline ?? '') && /We had the stronger force/.test(part(r, 'Why')), `four against one: ${part(r, 'Why')}`);
+    ok(/^Victory/.test(r?.headline ?? '') && /we had the stronger force/i.test(part(r, 'Why')), `four against one in a great town, ${r?.headline}: ${part(r, 'Why')}`);
     const { r: r2 } = fight('DEU', 4, 1);
-    ok(/^Defeat/.test(r2?.headline ?? '') && /They had the stronger force/.test(part(r2, 'Why')), `the same fight from the other side: ${part(r2, 'Why')}`);
+    ok(/^Defeat/.test(r2?.headline ?? '') && /they had the stronger force/i.test(part(r2, 'Why')), `the same fight from the other side: ${part(r2, 'Why')}`);
     const t = (why: Tale['why']): Tale => ({ before: { odds: 1, ground: 'open', fort: 0, supply: { a: 1, d: 0.4 }, sky: 'a', shield: { a: false, d: true }, rain: false }, days: 1, spent: 1, why, story: [], units: {}, prisoners: { a: 0, d: 0 } });
     ok(causes(t({ supply: Math.log(1.5), air: Math.log(1.2), numbers: -Math.log(1.3), luck: Math.log(1.01) }), 'a', true).map((c) => c.cause).join() === 'supply,air,numbers', 'heaviest first, then the strongest thing against, and nothing too light to matter');
     ok(causes(t({ upset: Math.log(1.5) }), 'a', true).some((c) => /Against the odds/.test(c.says)), 'an upset is explained');
@@ -209,7 +210,7 @@ export function reportChecks({ run, ok, freshCampaign, play }: Kit) {
     const { cell, r } = go();
     ok(!!r && kindOf(r) === 'battle' && r.pid === cell && /^Victory at /.test(r.headline), `six destroyers against two frigates: ${r?.headline}`);
     ok(r?.report?.map((x) => x.title).join('|') === 'Before|What happened|Losses and gains|Why' && r.report.every((x) => x.lines.length > 0), 'the same four parts');
-    ok(/We had 6 destroyers\. Pakistan had 2 frigates/.test(part(r, 'Before')) && /We had the stronger force/.test(part(r, 'Why')) && /By ship/.test(part(r, 'Losses and gains')) && !/soldiers|brigade/i.test(JSON.stringify(r?.report)), 'ships, not soldiers');
+    ok(/We had 6 destroyers\. Pakistan had 2 frigates/.test(part(r, 'Before')) && /we had the stronger force/i.test(part(r, 'Why')) && /By ship/.test(part(r, 'Losses and gains')) && !/soldiers|brigade/i.test(JSON.stringify(r?.report)), 'ships, not soldiers');
     ok(!WORDS.test(JSON.stringify(r?.report?.flatMap((x) => x.lines))), 'plain words');
     ok(Object.keys(useBlockades.getState().tales).length === 0 && useTimeline.getState().entries.some((e) => `battle:${e.id}` === r?.id && !/soldiers/.test(e.detail)), 'told once, put away, and in the chronicle');
     ok(JSON.stringify(go().r?.report) === JSON.stringify(r?.report), 'the same battle twice, the same report');

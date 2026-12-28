@@ -39,7 +39,7 @@ export const WAR_RULES = {
   /** The defender's edge, as a multiplier on its effective strength. Ground it
    *  knows, prepared positions, shorter supply, and a population that has
    *  nowhere else to be. */
-  defenderEdge: 1.6,
+  defenderEdge: 1.35,
 
   /** Days for a defender taken by surprise to earn that edge back: reserves
    *  called up, positions dug, the chain of command stood up. A modelling

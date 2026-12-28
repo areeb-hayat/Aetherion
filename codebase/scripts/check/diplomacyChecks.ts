@@ -307,15 +307,17 @@ export function diplomacyChecks({ run, ok, freshCampaign, play }: Kit) {
     D().addCasusBelli('IND', 'PAK', 'they refused our ultimatum', 'refusedUltimatum');
     ok(D().act('declare_war', 'PAK').ok, 'India goes to war with Pakistan over a refused ultimatum');
     const pk = pairKey('IND', 'PAK');
-    let offered = 0, signed = 0, sanctions = 0;
+    let offered = 0, signed = 0, sanctions = 0, unasked = false;
     play(1.2, (day) => {
       sanctions = Math.max(sanctions, Object.entries(D().sanctions).filter(([k, l]) => l.length && k.endsWith('>IND')).length);
       const p = offers('PEACE').find((x) => x.war === pk);
       if (p && !offered) offered = day;
       if (p) reply('PEACE', true);
+      if (!offered && D().peace[pk]?.stage === 'RATIFICATION') unasked = true;
       if (!D().wars[pk] && !signed) signed = day;
     });
     ok(offered > 0 && signed > offered && !said(/has frozen/), `terms are offered in turn ${Math.ceil(offered / 7)} and signed in turn ${Math.ceil(signed / 7)}`);
+    ok(!unasked, 'and nothing is signed over our heads');
     ok(sanctions < 12, `${sanctions} countries sanction us at the worst: a fair reason does not isolate a country`);
     plain(news().filter((n) => n.category === 'DIPLOMATIC').flatMap((n) => [n.headline, n.detail]), 'a year of diplomatic news');
   });

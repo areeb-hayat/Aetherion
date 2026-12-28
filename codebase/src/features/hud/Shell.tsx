@@ -12,6 +12,8 @@ import { Shot, shotOfBuilding, shotOfUnit } from '@/features/living/Shot';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { Dealt } from './rows';
+import { AttackRow } from './AttackRow';
+import { useAttack } from '@/store/attackOpen';
 import { colorsOf } from './sides';
 
 /** Space: go to the first thing that wears a ring. */
@@ -27,7 +29,7 @@ const packed = (all: string[]) => [...all.slice(0, 1), ...all.slice(1).sort((a, 
 
 const refuse = () => { const c = useUIStore.getState().confirm; useUIStore.getState().setConfirm(null); c?.no?.go(); };
 export function OrderBar() {
-  const confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
+  const attack = useAttack((s) => s.now), confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
   useEffect(() => { document.body.classList.toggle('picking', !!pick); return () => document.body.classList.remove('picking'); }, [pick]);
   useEffect(() => {
     if (!confirm && !pick) return;
@@ -41,6 +43,7 @@ export function OrderBar() {
     return () => window.removeEventListener('keydown', key, true);
   }, [confirm, pick]);
   const picked = useUnitMarkerStore((s) => s.selectedUnit ?? s.group[0]), who = confirm && picked ? useUnitStore.getState().units.find((u) => u.id === picked) : undefined;
+  if (confirm?.attack && attack) return <AttackRow f={attack} refuse={refuse} />;
   if (confirm) return (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
       {confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}

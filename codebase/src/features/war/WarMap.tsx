@@ -3,6 +3,7 @@
  * nothing lies on anything else; a marker moved off its spot keeps a thin line to it. Under them lie the ways of all that is on the move,
  * zone by zone (OrderWays).
  */
+import { useHurt } from '@/store/hurt';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
@@ -72,7 +73,7 @@ export function WarMap({ signs }: { signs: boolean }) {
     };
     const ask = () => { if (later) return; const wait = (useTurns.getState().running ? PASSING : useWalks.getState().going ? WALKING : EVERY) - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
-    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
+    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();
     return () => { off.forEach((f) => f()); window.clearTimeout(later); useUnitMarkerStore.getState().setMarkers([]); markBoxes.length = 0; };
   }, [signs]);

@@ -20,7 +20,7 @@ export function StrikeZones() {
   const aimed = useMemo(() => new Set(confirm?.zones ?? (confirm?.zone === undefined ? [] : [confirm.zone])), [confirm]);
   const silos = useWarfare((s) => s.silos);
   const ids = useMemo(() => strikersPicked(), [one, group, rev, silos]);
-  const on = ids.length > 0 || !!ask;
+  const land = !!confirm?.attack && !ids.length, on = ids.length > 0 || !!ask || (land && aimed.size > 0);
   const paths = useRef<Record<string, SVGPathElement | null>>({});
   useEffect(() => {
     if (!on) return;
@@ -30,9 +30,9 @@ export function StrikeZones() {
       const win = mapControl.altitude() < DRAWINGS.zones ? windowOnMap() : null, d = { open: '', known: '', aimed: '' };
       if (win) for (const p of placesNear(win.x, win.y, win.reach)) {
         let zones = known.get(p.id);
-        if (!zones) known.set(p.id, (zones = ask ? ask(p.id) : litZones(ids, p.id)));
+        if (!zones) known.set(p.id, (zones = ask ? ask(p.id) : land ? [] : litZones(ids, p.id)));
         // what a blast takes beyond the enemy's border is marked too
-        const extra = aimed.size > 1 ? zonesOf(p.id).filter((q) => aimed.has(q.id) && !zones!.some((l) => l.zone.id === q.id)).map((zone) => ({ zone, something: true })) : [];
+        const extra = aimed.size > 1 || land ? zonesOf(p.id).filter((q) => aimed.has(q.id) && !zones!.some((l) => l.zone.id === q.id)).map((zone) => ({ zone, something: true })) : [];
         for (const { zone, something } of extra.length ? [...zones, ...extra] : zones) for (const ring of ringsOfZone(zone)) {
           let run = '';
           for (let i = 0; i < ring.length; i += 2) { if (!mapControl.project(ring[i], ring[i + 1], q, zone.id)) { run = ''; break; } run += `${run ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; }
@@ -46,10 +46,10 @@ export function StrikeZones() {
     };
     tick();
     return onMapFrame(tick);
-  }, [ids, aimed, ask, on]);
+  }, [ids, aimed, ask, land, on]);
   // a drawing standing on a lit zone (their tanks, a base) takes the click before the map does: it means the zone it stands on
   useEffect(() => {
-    if (!on) return;
+    if (!on || land) return;
     let from: [number, number] | null = null;
     const down = (e: PointerEvent) => { from = e.button === 0 && e.target instanceof Element && e.target.closest('.paper-art') ? [e.clientX, e.clientY] : null; };
     const up = (e: PointerEvent) => {
@@ -66,7 +66,7 @@ export function StrikeZones() {
     };
     window.addEventListener('pointerdown', down, true); window.addEventListener('pointerup', up, true);
     return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
-  }, [ids, ask, on]);
+  }, [ids, ask, land, on]);
   if (!on) return null;
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden data-testid="strike-zones">

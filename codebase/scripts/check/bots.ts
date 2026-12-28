@@ -119,7 +119,7 @@ function warMachine(me: string, bot: BotState, day: number, declare: boolean) {
     const targets = frontierWith(me, foe).filter((p) => controllerOf(p) === foe).slice(0, 8);
     const idle = idleBrigades(me).map((u) => u.id);
     if (!targets.length || idle.length < 3) continue;
-    const ranked = targets.map((t) => ({ t, plan: assaultPlan(idle.slice(0, 12), t) })).filter((x) => x.plan.ok && x.plan.verdict !== 'hopeless').sort((a, b) => b.plan.ratio - a.plan.ratio);
+    const ranked = targets.map((t) => ({ t, plan: assaultPlan(idle.slice(0, 12), t) })).filter((x) => x.plan.ok && x.plan.verdict !== 'hopeless').sort((a, b) => b.plan.win - a.plan.win || 0 * a.plan.ratio);
     if (ranked[0]) launchAssault(idle.slice(0, 12), ranked[0].t);
   }
 }

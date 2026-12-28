@@ -2,6 +2,7 @@ import { useStrikeStore } from '@/store/strikeStore';
 import { baseZones } from '@/store/baseZones';
 /** S11 (docs/SPEC_WAR_AND_DIPLOMACY.md 8, 20.6, 22.10): how the other countries think, between wars and in them. Registered from run.ts. */
 import { AI_CAMPAIGN, AI_DEALS, AI_SEA, AI_STATE, TEMPER } from '@/config/aiDictionary';
+import { OFFENSIVE } from '@/config/combat';
 import { VERBS } from '@/config/diplomacyDictionary';
 import type { TreatyType } from '@/config/diplomacy';
 import { STRAITS } from '@/config/straits';
@@ -241,10 +242,10 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(C.planWorth(g.pid, 'IND', g.away, () => 0) > C.planWorth(edge.reduce((m, p) => ((g.away.get(p) ?? 99) > (g.away.get(m) ?? 99) ? p : m), edge[0]), 'IND', g.away, () => 0), 'ground nearer the objective is worth more to the plan');
   });
 
-  run('ai: 12. it attacks from more than one side, three to one, gathers where it cannot yet, and does not see what it cannot see', () => {
+  run('ai: 12. it attacks from more than one side, at odds of about eight in ten, gathers where it cannot yet, and does not see what it cannot see', () => {
     // the stronger of the two attacks; Pakistan, which sees two brigades for each of its own across the line, waits
     war('CHL', 'IND', 'PAK'); battleDays(3); const plans = planOffensive('IND', 'PAK'); ok(plans.length > 0, `${plans.length} thrusts planned`);
-    ok(plans.every((p) => p.fire >= p.defence * 3 - 1e-6), 'none at less than three to one');
+    ok(plans.every((p) => p.fire >= p.defence * OFFENSIVE.ratio - 1e-6), 'none it would more likely lose than win');
     war(); battleDays(3);
     const near = land('PAK').slice(0, 6), t = frontierWith('IND', 'PAK').find((p) => [...neighbours(p)].filter((q) => controllerOf(q) === 'PAK').length >= 2)!, sides = [...neighbours(t)].filter((q) => controllerOf(q) === 'PAK').slice(0, 2);
     const list = near.map((u, i) => ({ ...u, location: sides[i < 4 ? 0 : 1] })); ok(new Set(C.fromAllSides(list, t).slice(0, 2).map((u) => u.location)).size === 2, 'the first two brigades come from two sides');
@@ -286,7 +287,9 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
 
   run('ai: 14. a surrounded garrison cuts its way out while it can, relief comes as an army, transports come near, a kind besieger opens a corridor', () => {
     war(); let s = siege('PAK', 'IND', 6, 2); for (const u of land('PAK')) if (!s.g.some((x) => x.id === u.id)) put(u.id, { strength: 0.01 });
-    C.siegeWeek('CHL'); ok(!!siegeAt(s.pid)?.breakout, 'strong inside, thin outside, nobody coming: it breaks out');
+    C.siegeWeek('CHL'); ok(!siegeAt(s.pid)?.breakout, 'strong inside, thin outside, and fed: it does not hand them the town');
+    for (let i = 0; i < 28 && siegeAt(s.pid); i++) { battleDays(1); if (i % 7 === 6) C.siegeWeek('CHL'); } ok(!siegeAt(s.pid) && controllerOf(s.pid) === 'PAK', `it beats them off from where it stands: ${s.r.filter((x) => U().units.some((u) => u.id === x.id && u.location === s.pid && u.strength > 0)).length} of ${s.r.length} still there`);
+    war(); s = siege('PAK', 'IND', 6, 2); for (const u of land('PAK')) if (!s.g.some((x) => x.id === u.id)) put(u.id, { strength: 0.01 }); useSieges.setState((x) => ({ sieges: { ...x.sieges, [s.pid]: { ...x.sieges[s.pid], stores: 0 } } })); C.siegeWeek('CHL'); ok(!!siegeAt(s.pid)?.breakout, 'with nothing left to eat and nobody coming it breaks out');
     war(); s = siege('PAK', 'IND', 1, 9); for (const u of land('PAK')) if (!s.g.some((x) => x.id === u.id)) put(u.id, { strength: 0.01 }); C.siegeWeek('CHL'); ok(!siegeAt(s.pid)?.breakout, 'weak inside and food left: it holds');
     war(); s = siege('PAK', 'IND', 2, 2); const spare = land('PAK').filter((u) => !s.g.some((x) => x.id === u.id)); for (const u of spare) put(u.id, { strength: 0.01 }); ok(!C.reliefReady('PAK', siegeAt(s.pid)!), 'no army near: nobody marches in alone');
     const out = [...neighbours(s.pid)].find((p) => controllerOf(p) === 'PAK')!; spare.slice(0, 10).forEach((u) => put(u.id, { strength: 1, location: out, order: undefined })); ok(C.reliefReady('PAK', siegeAt(s.pid)!), 'ten brigades beside it: the relief is ready');

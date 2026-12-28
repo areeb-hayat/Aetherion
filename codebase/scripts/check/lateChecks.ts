@@ -168,7 +168,7 @@ export function lateChecks({ run, ok, freshCampaign }: Tools) {
     freshCampaign('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test');
     const units = () => useUnitStore.getState().units, land = useWorldStore.getState().provinces, foe = provincesOf('PAK').find((p) => controllerOf(p) === 'PAK' && [...neighbours(p)].some((n) => land.get(n)?.nationId === 'IND'))!, from = [...neighbours(foe)].find((n) => land.get(n)?.nationId === 'IND')!;
     const u = units().find((x) => x.nation === 'IND' && domainOfType(x.type) === 'land' && !x.order)!; useUnitStore.setState((x) => ({ units: x.units.map((y) => (y.id === u.id ? { ...y, location: from } : y)) })); useUnitMarkerStore.getState().selectUnit(u.id);
-    const says = orderSays(foe)?.detail ?? ''; ok(/odds|Hopeless/.test(says), `told: "${says}"`);
+    const says = orderSays(foe)?.detail ?? ''; ok(/chance/.test(says), `told: "${says}"`);
     useUnitMarkerStore.getState().selectUnit(null); freshCampaign('IND');
   });
 }

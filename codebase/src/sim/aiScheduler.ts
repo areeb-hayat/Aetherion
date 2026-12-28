@@ -87,7 +87,7 @@ import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
 import { landWarSteps } from '@/store/landWar';
 import { useRoadStore } from '@/store/roadStore';
-import { buildingsDay } from '@/store/buildings';
+import { buildingsDay, publishLate } from '@/store/buildings';
 import { provincesSteps } from '@/store/provinceLife';
 import { shieldsDay } from '@/store/shields';
 import { bites, running, type Bits } from '@/sim/bits';
@@ -433,6 +433,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // ...and the market prices what the wars took off it (GDD 14.2).
     push(() => marketWatchDay(gameHours));
     // ...and, once a turn, every depot takes in what is made and bought and gives out what is burnt (brief 3).
+    push(() => publishLate(gameHours));
     push(bites(() => stockpilesDay(gameHours)));
     push(bites(() => tradersSteps(gameHours))); // offers, orders, arms and used arms, with the stocks as they now stand
     if (today % 30 === PASS_DAY) push(bites(() => useRegimeStore.getState().regimesDay(gameHours)));

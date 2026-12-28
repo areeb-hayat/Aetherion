@@ -1,3 +1,5 @@
+import { useAttack } from '@/store/attackOpen';
+import { toggleGoer } from '@/store/attackFlow';
 /** "Where should it go?": the one way a move is asked for, from the unit's card
  *  or by clicking the unit on the map. The next click on the map answers. */
 import { UNIT_TYPES } from '@/config/units';
@@ -51,6 +53,8 @@ export function orderMove(id: string) {
  *  stack again goes on to the next in it. While a place is being asked for, the
  *  click means the ground it stands on. */
 export function clickUnit(ids: string[], additive = false) {
+  // an attack is being put together: he goes along, or stays
+  if (useAttack.getState().now?.arm) { if (ids.map((id) => toggleGoer(id)).some((x) => x)) return; useUIStore.getState().setConfirm(null); }
   if (additive) return toggleInGroup(ids);
   const sel = useUnitMarkerStore.getState().selectedUnit;
   const i = ids.indexOf(sel ?? '');

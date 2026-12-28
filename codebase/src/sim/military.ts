@@ -108,7 +108,8 @@ function seedFor(id: string): { seed: MilitarySeed; seeded: boolean } {
  *  its entries on the full input lets all three coexist, and changes no figure
  *  because nothing is rounded. */
 let forceDay = -1;
-const forceCache = new Map<string, Forces>();
+/** By the years ahead, then the country: a key written out for every question cost more than the answer. */
+const forceCache = new Map<number, Map<string, Forces>>();
 
 /** How much of `id`'s equipment stock was bought abroad (config/arms
  *  IMPORTERS): its yearly imports in dollars against what it spends on
@@ -133,11 +134,11 @@ export function forcesOf(id: string, years = 0, scar = 1): Forces {
     forceDay = day;
     forceCache.clear();
   }
-  const key = years === 0 && scar === 1 ? id : `${id}|${years}|${scar}`;
-  const hit = forceCache.get(key);
+  let of = forceCache.get(years); if (!of) forceCache.set(years, (of = new Map()));
+  const key = scar === 1 ? id : `${id}|${scar}`, hit = of.get(key);
   if (hit) return hit;
   const built = computeForces(id, years, scar);
-  forceCache.set(key, built);
+  of.set(key, built);
   return built;
 }
 

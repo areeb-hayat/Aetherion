@@ -1857,7 +1857,9 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             }
             next = { ...next, gaps, conceded };
 
-            if (allAgreed(next)) {
+            // (our own war is signed for by us, at the table: nothing is agreed over our heads)
+            const ours = war.attacker === player || war.defender === player;
+            if (allAgreed(next) && (!ours || next.agreed)) {
               next = { ...next, stage: 'RATIFICATION', since: gameHours };
             } else if (days >= F.deadlockDays) {
               // GDD 28.1: deadlock "returns to preliminary ceasefire stage, NOT

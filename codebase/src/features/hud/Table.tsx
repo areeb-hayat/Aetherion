@@ -48,11 +48,11 @@ export function Views() {
 
 /** What lies beside the views; its key tells one thing from the next, so that the new sheets are dealt and the old ones cleared. */
 function useLaid(width: number): { key: string; row: ReactNode } | null {
-  const ask = useUIStore((s) => s.confirm !== null), pick = useUIStore((s) => s.pick), sel = useUIStore((s) => s.selectedProvinceId), base = useBasePanel(), unit = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
+  const ask = useUIStore((s) => s.confirm !== null), attack = useUIStore((s) => !!s.confirm?.attack), pick = useUIStore((s) => s.pick), sel = useUIStore((s) => s.selectedProvinceId), base = useBasePanel(), unit = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
   const sheet = useWeekCard((s) => s.sheet), running = useTurns((s) => s.running), toasts = useNotificationStore((s) => s.toasts), guide = useFirstSteps((s) => s.at);
   const paused = useWorks((s) => Object.keys(s.waits).length > 0);
   useUnitStore((s) => s.rev);
-  if (ask || pick) return { key: ask ? 'ask' : 'pick', row: <OrderBar /> };
+  if (ask || pick) return { key: attack ? 'attack' : ask ? 'ask' : 'pick', row: <OrderBar /> };
   // beside a very wide card there is room for the notices only
   const tight = width - 470 < 420;
   if (!tight && base.pid !== null) return { key: `base${base.pid}${base.kind}${base.of ?? ''}`, row: base.of ? <TheirBaseRow pid={base.pid} kind={base.kind} of={base.of} /> : <BaseRow pid={base.pid} kind={base.kind} /> };

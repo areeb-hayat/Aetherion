@@ -169,12 +169,12 @@ export const DETECTION = {
 
 /* -- the enemy's commander (slice 8a) ---------------------------------------------- */
 
-/** How an AI side decides to attack. The ratio is the doctrinal one — an
- *  attacker wants three times the defender's strength at the point of attack
- *  (the "3:1 rule" of every staff college since the 19th century, and the
- *  planning figure in US Army FM 3-0). */
+/** How an AI side decides to attack: like the "3:1 rule" of every staff
+ *  college since the 19th century (US Army FM 3-0 plans with it), counted
+ *  brigade for brigade; the ratio below has the defender's advantages in it. */
 export const OFFENSIVE = {
-  ratio: 3,
+  /** The attackers' fire over the defenders' with their advantage of place already counted (WAR_RULES.defenderEdge, their role in defence): infantry against infantry this is three brigades for each of theirs. Measured by the odds themselves (2026-12-28): it wins about eight times in ten. */
+  ratio: 1.25,
   /** It plans once a week. */
   everyDays: 7,
   /** It draws brigades from about three days' march (wheeled ~100 km/day). */

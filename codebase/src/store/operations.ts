@@ -27,9 +27,9 @@ import { shelterOf } from '@/store/bunkers';
 import { digIn, stoodDays, wearOn } from '@/sim/hold';
 import { groundOf } from '@/sim/terrain';
 import { neighbours } from '@/sim/graph';
-import { forcesOf } from '@/sim/military';
+import { landWorth } from '@/sim/worth';
 import { supplyFactor } from '@/sim/supply';
-import { CLOCK, domainOfType, domainWeight, isActive, unitName, fightPower, effectiveness, type Unit } from '@/sim/units';
+import { CLOCK, domainOfType, isActive, unitName, effectiveness, type Unit } from '@/sim/units';
 import { shoreFire, classOf, shareLost, splashLoss } from '@/sim/specFire';
 import { hitZone } from '@/store/zoneDamage';
 import { cityShelled } from '@/store/siegeWar';
@@ -80,17 +80,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
   const note = (severity: 'INFO' | 'MEDIUM' | 'HIGH' | 'CRITICAL', headline: string, detail?: string) =>
     useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'MILITARY', severity, headline, detail });
 
-  // What a brigade is worth, by nation, once.
-  const per = new Map<string, number>();
-  const worth = (u: Unit) => {
-    let p = per.get(u.nation);
-    if (p === undefined) {
-      const w = domainWeight(units0, u.nation, 'land');
-      p = w > 0 ? forcesOf(u.nation).land / w : 0;
-      per.set(u.nation, p);
-    }
-    return fightPower(u, p, 1) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
-  };
+  const worth = (u: Unit) => landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
   const landAt = new Map<number, Unit[]>();
   for (const u of units0) {
     if (!isActive(u) || u.strength <= 0) continue;

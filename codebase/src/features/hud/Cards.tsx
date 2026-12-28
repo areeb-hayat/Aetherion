@@ -1,4 +1,5 @@
 /** The cards of a battle, a siege, a stretch of sea, a port and a country (S13, SPEC_HUD 3): what it is, the numbers that matter, and only what can be done now. */
+import { seen, useHurt } from '@/store/hurt';
 import { WhoEarns } from '@/features/district/WhoEarns';
 import { unitPicture } from '@/ui/unitPicture';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
@@ -17,7 +18,7 @@ import { portCell } from '@/sim/naval';
 import { neighbours } from '@/sim/graph';
 import { isSea } from '@/sim/naval';
 import { askSeaStrike, askSend, openTopic, showBattle, showPlace, showUnit } from '@/store/askOrder';
-import { assaultPlan, oddsWords } from '@/store/assault';
+import { openAttack, targetAt } from '@/store/attackFlow';
 import { rallyAt, useStanding } from '@/store/standing';
 import { battleView, fallBackTo, helpFor, portFor, shipsFor as shipsToSend } from '@/store/battles';
 import { seaStrikers } from '@/store/seaStrike';
@@ -53,7 +54,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 /* ---- battle ----------------------------------------------------------------------------------------------------------------------------------- */
 
 export function BattleCard({ pid }: { pid: number }) {
-  useDay();
+  useDay(); useHurt((s) => s.n);
   const [said, setSaid] = useState('');
   const me = playerActor() ?? '', v = battleView(pid);
   if (!v) {
@@ -205,7 +206,7 @@ export function SeaBlock({ pid }: { pid: number }) {
       {battleView(pid) && <Button className="my-1 w-full" onClick={() => showBattle(pid)}>See the battle</Button>}
       <Stat label="Blockade" value={holds.length ? holds.map((b) => `${pct(b.held.get(pid) ?? 0)} shut to ${nameOf(b.target)}`).join(', ') : 'None'} bad={holds.some((b) => b.target === me)} />
       {strait && <p className="py-1 text-th-label">{strait.behind ? `Every country on ${strait.behind} has its way out through here.` : 'A narrow passage: a few ships can close it.'}</p>}
-      {ours.map((u) => <button key={u.id} onClick={() => showUnit(u.id)} className="flex min-h-9 w-full items-center justify-between border-b border-th-hair text-left text-th-row hover:bg-th-header"><span>{unitName(u)}</span><span className="text-th-label text-th-muted">{pct(u.strength)} strong</span></button>)}
+      {ours.map((u) => <button key={u.id} onClick={() => showUnit(u.id)} className="flex min-h-9 w-full items-center justify-between border-b border-th-hair text-left text-th-row hover:bg-th-header"><span>{unitName(u)}</span><span className="text-th-label text-th-muted">{pct(seen(u))} strong</span></button>)}
       {onIt.length > 0 && <Button className="my-2 w-full" onClick={() => endBlockade(onIt.map((u) => u.id))}>Lift our blockade here</Button>}
       {near.size > 1 && <div className="flex flex-wrap gap-1 py-2">{[...near.keys()].slice(0, 6).map((n) => <Button key={n} kind={n === target ? 'primary' : 'secondary'} onClick={() => setWho(n)}>{nameOf(n)}</Button>)}</div>}
       {target && <BlockadeMaker key={target} cell={pid} target={target} title={`Blockade ${nameOf(target)} from here`} />}
@@ -293,13 +294,12 @@ export function TroopsBlock({ pid }: { pid: number }) {
   const rally = useStanding((s) => s.rally), me = playerActor() ?? '', holder = controllerOf(pid), ours = holder === me;
   if (!ours && !mapEnemies(me, holder)) return null;
   const near = helpFor(pid, me, 3);
-  const attack = (ids: string[]) => { const p = assaultPlan(ids, pid); return { sub: p.ok ? [oddsWords(p), `there ${whenWord(p.etaDays ?? 0)}`].filter(Boolean).join(', ') : undefined, why: p.ok ? null : p.reason ?? 'Not now' }; };
-  const list: Verb[] = near.map(({ u, days }) => ({ icon: unitPicture(u.type), label: `${ours ? 'Send' : 'Attack with'} ${unitName(u)}`, ...(ours ? { sub: `${pct(u.strength)} strong, there ${whenWord(days)}` } : attack([u.id])), run: () => askSend([u.id], pid) }));
-  if (!ours && near.length > 1) list.unshift({ icon: 'war', label: `Attack with all ${near.length}`, main: true, ...attack(near.map((x) => x.u.id)), run: () => askSend(near.map((x) => x.u.id), pid) });
+  const target = ours ? undefined : targetAt(pid);
+  const list: Verb[] = ours ? near.map(({ u, days }) => ({ icon: unitPicture(u.type), label: `Send ${unitName(u)}`, sub: `${pct(seen(u))} strong, there ${whenWord(days)}`, run: () => askSend([u.id], pid) })) : target === undefined ? [] : [{ icon: 'attack', label: `Attack ${place(pid)}`, main: true, sub: 'By land, by air or from the sea', run: () => openAttack(pid, { zone: target }) }];
   if (ours) list.push({ icon: rally === pid ? 'base' : 'goal', label: rally === pid ? 'New units stay at base' : 'New units gather here', sub: rally === pid ? 'Now they march here' : 'They march here once ready', run: () => rallyAt(rally === pid ? null : pid) });
   return (
     <Section id={ours ? 'card.guard' : 'card.attack'} title={ours ? 'Guard it' : 'Attack it'} picture={ours ? 'forces' : 'war'} defaultOpen={!ours}>
-      {!near.length && <p className="pb-1 text-th-label text-th-muted">No brigade of ours is free to come.</p>}
+      {ours && !near.length && <p className="pb-1 text-th-label text-th-muted">No brigade of ours is free to come.</p>}
       <Verbs list={list} />
     </Section>
   );
@@ -314,7 +314,7 @@ export function UnitsHere({ pid }: { pid: number }) {
   return (
     <Section id="card.units" title="Our units here" picture="soldiers" summary={String(list.length)} defaultOpen={list.length <= 4}>
       {fight && [...fight.attackers, ...fight.defenders].some((s) => s?.nation === me) && <Button kind="primary" className="mb-1 w-full" onClick={() => showBattle(pid)}>See the battle</Button>}
-      {list.map((u) => <button key={u.id} onClick={() => showUnit(u.id)} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header"><span className="min-w-0 truncate">{unitName(u)}</span><span className="text-th-label text-th-muted">{pct(u.strength)} strong</span></button>)}
+      {list.map((u) => <button key={u.id} onClick={() => showUnit(u.id)} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header"><span className="min-w-0 truncate">{unitName(u)}</span><span className="text-th-label text-th-muted">{pct(seen(u))} strong</span></button>)}
     </Section>
   );
 }

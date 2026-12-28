@@ -1,4 +1,5 @@
 /** What can lie on the table (Table.tsx), one thing at a time: an order to confirm, a base, a unit, several units, a place, the week, or the notices that wait. Each is a row of sheets of the same height. */
+import { heldWords } from '@/store/heldWords';
 import { knownFor } from '@/features/district/Landmarks';
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
@@ -26,6 +27,7 @@ import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
 import { zonesOf } from '@/sim/zones';
 import { openTopic, showNation, showPlace, showWorks } from '@/store/askOrder';
+import { openAttack, targetAt } from '@/store/attackFlow';
 import { baseState, basesTitle } from '@/store/baseHealth';
 import { useBasePanel } from '@/store/basePanel';
 import { baseSays, HOW, scout, scoutPlan, seenOn, seenTurns, typeWords, useBaseSight } from '@/store/baseSight';
@@ -49,6 +51,7 @@ import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { closeWeek, useWeekCard, type WeekLine } from '@/store/weekCard';
 import { useWorldStore } from '@/store/worldStore';
 import { strikerOf, strikerWhyNot, zoneReach } from '@/store/zoneStrike';
+import { seen, useHurt } from '@/store/hurt';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { Flag } from '@/ui/Flag';
 import { Icon } from '@/ui/icons';
@@ -87,13 +90,13 @@ const reach = (u: Unit): string => { const km = zoneReach(u).km; return km > 0 ?
 /** Whether it can strike today, in three words. */
 const readyOf = (u: Unit): { text: string; ok: boolean } | null => { if (!strikerOf(u)) return null; const why = strikerWhyNot(u); return { text: why ?? 'Ready to strike', ok: !why }; };
 
-function UnitSheet({ u, on, onClick }: { u: Unit; on?: boolean; onClick: () => void }) {
-  const r = readyOf(u);
+export function UnitSheet({ u, on, says, onClick }: { u: Unit; on?: boolean; /** Said in place of how it stands. */ says?: string; onClick: () => void }) {
+  const r = readyOf(u); useHurt((s) => s.n);
   return (
     <button data-noorder data-plain aria-pressed={on} title={purposeOf(specOf(u)?.code ?? '')} onClick={onClick} className={`paper sheet-press unit ${on ? 'unit-on' : ''}`}>
       <Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b>
-      <span className="unit-bar" role="meter" aria-label="Strength" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(u.strength * 100)}><i style={{ width: `${u.strength * 100}%` }} className={u.strength > 0.6 ? 'bg-th-good' : u.strength > 0.3 ? 'bg-th-action' : 'bg-th-war'} /></span>
-      <span className={r ? (r.ok ? 'text-th-good font-semibold' : '') : ''}>{r?.text ?? `${Math.round(u.strength * 100)}% strong`}</span>
+      <span className="unit-bar" role="meter" aria-label="Strength" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(seen(u) * 100)}><i style={{ width: `${seen(u) * 100}%` }} className={seen(u) > 0.6 ? 'bg-th-good' : seen(u) > 0.3 ? 'bg-th-action' : 'bg-th-war'} /></span>
+      <span className={r && !says ? (r.ok ? 'text-th-good font-semibold' : '') : ''}>{says ?? r?.text ?? `${Math.round(seen(u) * 100)}% strong`}</span>
     </button>
   );
 }
@@ -105,13 +108,14 @@ function guide(ids: string[]): string {
 }
 
 export function UnitRow({ u }: { u: Unit }) {
+  useHurt((s) => s.n); // the bar goes down when the blow is seen on the map, not before
   useUnitStore((s) => s.rev); useSimStore((s) => Math.floor(s.gameHours / 24));
   const stack = useUnitMarkerStore((s) => s.stack), ours = u.nation === playerActor(), nation = useWorldStore((s) => s.nations.get(u.nation)), i = stack.indexOf(u.id), go = (d: number) => useUnitMarkerStore.getState().selectUnit(stack[(i + d + stack.length) % stack.length]);
   const k = strikerOf(u);
   return (
     <>
       <Dealt><Head wide title={unitName(u)} flag={nation?.flag ?? null} src={shotOfUnit(u)} close={() => useUnitMarkerStore.getState().selectUnit(null)}>
-        <p className="font-semibold">{unitDoing(u)}</p><Meter label="Strength" value={u.strength} tone={u.strength > 0.5 ? 'good' : 'war'} />
+        <p className="font-semibold">{unitDoing(u)}</p><Meter label="Strength" value={seen(u)} tone={seen(u) > 0.5 ? 'good' : 'war'} />
         <p className="dim">{(purposeOf(specOf(u)?.code ?? '') || UNIT_TYPES[u.type].label).replace(/\.?$/, '.')}{k && ours ? ` ${reach(u)}.` : ''}</p>
       </Head></Dealt>
       {ours && <div className="lay-col lay-orders">
@@ -124,8 +128,9 @@ export function UnitRow({ u }: { u: Unit }) {
 }
 
 export function GroupRow({ ids }: { ids: string[] }) {
+  useHurt((s) => s.n);
   useUnitStore((s) => s.rev);
-  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), strength = units.reduce((s, u) => s + u.strength, 0) / Math.max(1, units.length);
+  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), strength = units.reduce((s, u) => s + seen(u), 0) / Math.max(1, units.length);
   return (
     <>
       <Dealt><Head title={`${units.length} units together`} close={() => useUnitMarkerStore.getState().setGroup([])}><Meter label="Strength" value={strength} tone={strength > 0.5 ? 'good' : 'war'} /><p data-testid="order-guide">{guide(ids)}</p></Head></Dealt>
@@ -220,15 +225,18 @@ export function PlaceRow({ pid }: { pid: number }) {
   const p = useWorldStore((s) => s.provinces.get(pid))!, nation = useWorldStore((s) => s.nations.get(p.nationId)), me = playerActor(), job = useDesk((s) => s.job), zone = useZoneSelect((s) => (s.pid === pid ? s.zone : null)), seen = useUnitMarkerStore((s) => s.markers);
   const holder = controllerOf(pid), owned = p.nationId === me && holder === me, buildable = holder === me, water = p.isSea || !!waterZone(pid), stands = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact'), known = new Set(seen.flatMap((m) => m.unitIds));
   const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && !u.carrier && (u.nation === me || known.has(u.id))), zs = zone === null ? [] : zonesOf(pid), z = zs.find((x) => x.id === zone);
-  const famous = p.isSea ? [] : knownFor(pid);
+  const famous = p.isSea ? [] : knownFor(pid), taken = heldWords(pid, zone);
+  const target = targetAt(pid);
   const jobs = JOBS.filter(([id]) => id === 'build' ? buildable : owned && !p.isSea);
   return (
     <>
       <Dealt><Head title={p.name} flag={nation ? nation.flag ?? null : undefined} close={clearDesk}>
         {water ? <p>{waterZone(pid) ? 'A river ships can use' : nation ? `The waters of ${nation.name}` : 'International waters'}</p> : <>
-          <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : z ? `Zone ${zs.indexOf(z) + 1}: ${(TERRAIN_NAMES[z.t] ?? z.t).toLowerCase()}` : 'Ours'}{holder && holder !== p.nationId ? `, held by ${useWorldStore.getState().nations.get(holder)?.name}` : ''}</p>
+          <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : z ? `Zone ${zs.indexOf(z) + 1}: ${(TERRAIN_NAMES[z.t] ?? z.t).toLowerCase()}` : taken ? '' : 'Ours'}</p>
+          {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
           <PlaceFigures pid={pid} /></>}
       </Head></Dealt>
+      {target !== undefined && <Dealt i={1}><button data-noorder data-plain data-testid="attack" className="paper sheet-press attack-go" onClick={() => openAttack(pid, { zone: target })}><Painted name="attack" size={48} /><b>Attack</b></button></Dealt>}
       {jobs.length > 0 && <Dealt i={1} className="views jobs">{jobs.map(([id, label, icon]) => <button key={id} data-noorder data-plain data-tour={id} aria-pressed={job === id} onClick={() => setJob(job === id ? null : id)}>{job === id && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name={icon} size={24} /><span>{label}</span></button>)}</Dealt>}
       {buildable && job === 'build' ? <BuildRow pid={pid} at={zone ?? undefined} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />
         : (stands.length > 0 || units.length > 0 || famous.length > 0) && (

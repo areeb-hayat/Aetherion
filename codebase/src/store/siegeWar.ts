@@ -244,13 +244,20 @@ export function ringsDay(c: RingCtx): Map<string, number> {
     next[pid] = s;
     if (closed) for (const u of garrison) inside.set(u.id, sea || s.stores > 0 ? SUPPLY.partialFloor : 0);
     // brigades of ours that marched in to attack go on attacking; dug in all round it (surroundCity, or their stance) they wait
-    if (!old && garrison.length && by === c.me && foes.some((u) => u.nation === by && u.posture !== 'ENTRENCH')) s.assault = true;
+    if (!old && garrison.length && by === c.me && foes.some((u) => u.nation === by && u.posture !== 'ENTRENCH' && u.aim === z.id)) s.assault = true;
     if (!old) begun(s, garrison, c);
     else if (old.sea !== sea && (holder === c.me || by === c.me)) notify(sea === (holder === c.me) ? 'MEDIUM' : 'HIGH', sea ? `Ships reach ${s.city} again` : `The sea off ${s.city} is shut`, sea ? 'The city eats while its port is open.' : foodWords(s, false));
   }
   useSieges.setState({ sieges: next });
   publish();
   return moved;
+}
+
+/** Would the ring round the city of a province be closed with the brigades standing where these units stand? What an attack from all sides does to a garrison before the first shot, for the odds. */
+export function ringCloses(pid: number, units: readonly Unit[]): boolean {
+  const z = cityZone(pid), holder = controllerOf(pid); if (!z || !holder) return false;
+  const round = new Set([pid, ...neighbours(pid)]), near = units.filter((u) => round.has(u.location) && stands(u)), here = near.filter((u) => u.location === pid && sameSide(u.nation, holder));
+  return here.length > 0 && here.every((u) => u.zone === z.id) && surrounded(approachesOf(z, holder, near, (u) => u.zone));
 }
 
 /** Peace, or an ally dropping out: a siege between two who are no longer at war is simply over. */
@@ -423,7 +430,7 @@ const besieged = (pid: number, who: 'by' | 'holder', me: string | null = playerA
 };
 
 /** Our besiegers dig in to wait, or leave their trenches to attack. */
-const stance = (pid: number, me: string, wait: boolean) => useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.nation === me && u.location === pid && domainOfType(u.type) === 'land' && (u.posture === 'ENTRENCH') !== wait ? { ...u, posture: wait ? 'ENTRENCH' as const : undefined } : u)), rev: s.rev + 1 }));
+const stance = (pid: number, me: string, wait: boolean) => useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.nation === me && u.location === pid && domainOfType(u.type) === 'land' && ((u.posture === 'ENTRENCH') !== wait || u.aim !== undefined) ? { ...u, aim: undefined, posture: wait ? 'ENTRENCH' as const : undefined } : u)), rev: s.rev + 1 }));
 
 /** Spread our brigades in the province round its city so that every road into it is held or watched, and dig in there to starve it out. */
 export function surroundCity(pid: number): Answer {

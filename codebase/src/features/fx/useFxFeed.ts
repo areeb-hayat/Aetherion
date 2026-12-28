@@ -1,7 +1,8 @@
 /** Turns what the sim says happened, and what is happening, into effects. */
-import { activeBattles } from '@/store/landWar';
+import { battleList } from '@/store/landWar';
+import { watchHurt } from '@/store/hurt';
 import { useEffect } from 'react';
-import { mapEnemies, useUnitStore } from '@/store/unitStore';
+import { useUnitStore } from '@/store/unitStore';
 import { usePeopleStore } from '@/store/peopleStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
@@ -26,15 +27,10 @@ export function playFx(type: FxType, pid: number, side: string, against: string,
 /** Fighting and risings that are still going on: looped until they stop. */
 function standing(): Omit<Fx, 'start' | 'length' | 'seed'>[] {
   const out = new Map<string, Omit<Fx, 'start' | 'length' | 'seed'>>();
-  const units = useUnitStore.getState().units;
-  const at = new Map<number, string[]>(), fought = new Set(activeBattles().map((b) => b.pid)); // only where a battle is on: the map says what the card says
-  for (const u of units) if (u.strength > 0) (at.get(u.location) ?? at.set(u.location, []).get(u.location)!).push(u.nation);
-  for (const u of units) {
-    // a march that has run into the enemy waits there while the battle is fought
-    if (u.order?.kind !== 'MOVE' || u.strength <= 0) continue;
-    const pid = u.order.path[1];
-    const foe = pid === undefined ? undefined : at.get(pid)?.find((n) => mapEnemies(u.nation, n));
-    if (foe && fought.has(pid)) out.set(`war-${pid}`, { key: `war-${pid}`, type: 'ground', pid, from: u.location, side: u.nation, against: foe, outcome: 'hit', loop: true });
+  // every zone that is fought over, by whom and from where
+  for (const b of battleList()) {
+    const units = useUnitStore.getState().units, a = units.find((u) => b.attackers.has(u.id) && u.strength > 0), d = units.find((u) => b.defenders.has(u.id) && u.strength > 0); if (!a || !d) continue;
+    const key = `war-${b.zone}`; out.set(key, { key, type: 'ground', pid: b.pid, zones: b.zone >= 0 ? [b.zone] : undefined, from: a.location, side: a.nation, against: d.nation, outcome: 'hit', loop: true });
   }
   for (const pid of Object.keys(usePoliticsStore.getState().breakaways).map(Number)) {
     out.set(`unrest-${pid}`, { key: `unrest-${pid}`, type: 'unrest', pid, side: '', against: '', outcome: 'hit', loop: true });
@@ -53,6 +49,7 @@ export function useFxFeed() {
       // a busy day can resolve hundreds; draw the newest
       for (const e of fresh.slice(-10)) playFx(fxTypeOf(e), e.targetPid, e.side, e.against, e.outcome, `s-${e.id}`, e.fromPid, e.zones ?? (e.targetZone === undefined ? undefined : [e.targetZone]), { unit: e.kind === 'nuke' || e.kind === 'terror' ? undefined : e.unitType, model: e.model });
     });
+    const offHurt = watchHurt();
     const offPeople = usePeopleStore.subscribe((s) => {
       const fresh = s.events.filter((e) => e.id > lastPerson);
       lastPerson = Math.max(lastPerson, ...fresh.map((e) => e.id));
@@ -69,6 +66,6 @@ export function useFxFeed() {
       for (const fx of want) if (!have.has(fx.key)) st.play({ ...fx, seed: (fx.pid % 89) + 1, start: performance.now(), length: 0 });
       for (const key of have) if (!want.some((f) => f.key === key) && !key.startsWith('dev')) st.end(key);
     }, 1000);
-    return () => { offStrikes(); offPeople(); clearInterval(tick); };
+    return () => { offHurt(); offStrikes(); offPeople(); clearInterval(tick); };
   }, []);
 }

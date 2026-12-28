@@ -9,7 +9,7 @@
 import { POSTURES, POSTURE_ORDER, RAID_TYPES, PHASE_LABEL, MINES, DIG, type Posture, type Phase } from '@/config/hardWar';
 import { UNIT_TYPES } from '@/config/units';
 import { LINKS, LINK_TIERS } from '@/config/roads';
-import { captureDays, resistanceOf, digIn, stoodDays, fatigueNow } from '@/sim/hold';
+import { resistanceOf, digIn, stoodDays, fatigueNow } from '@/sim/hold';
 import { experienceOf, bondOf, domainOfType, unitName, type Unit } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
 import { groundOf, effectOf, terrainWords, terrainName, legReason } from '@/sim/terrain';
@@ -21,7 +21,7 @@ import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { localForceOf, armCost } from '@/store/localDefence';
 import { LOCAL } from '@/config/hardWar';
-import { holdInput, fortTierOf, mapWars, centreWeightOf } from '@/store/landWar';
+import { daysToHold, holdInput, fortTierOf, mapWars, centreWeightOf } from '@/store/landWar';
 import { centreOf } from '@/sim/centre';
 
 export interface DistrictWarView {
@@ -124,8 +124,8 @@ export function districtWar(pid: number): DistrictWarView | null {
     holder,
     takenBy: grip?.by ?? null,
     progress: grip?.p ?? 0,
-    daysOneBrigade: captureDays(input1),
-    daysFourBrigades: captureDays(holdInput(pid, 4, false)),
+    daysOneBrigade: daysToHold(input1),
+    daysFourBrigades: daysToHold(holdInput(pid, 4, false)),
     resistance: Object.entries(parts)
       .filter(([, v]) => v > 0.05)
       .sort((a, b) => b[1] - a[1])

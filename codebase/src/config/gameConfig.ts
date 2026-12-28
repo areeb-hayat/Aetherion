@@ -50,7 +50,7 @@ export const SIM = {
   /** How long a week takes to watch (ms), as long as the world's own work fits in it. */
   weekMs: 900,
   /** The world's work is cut into pieces of this length (ms), one a frame, so the map goes on moving; and the longer pieces once the player has asked to skip. */
-  sliceMs: 7,
+  sliceMs: 8.5,
   /** ...and how long a piece may grow in a week that is late, while the pictures still come on time (a picture lasts 16.7 ms). */
   lateSliceMs: 10,
   skipSliceMs: 24,

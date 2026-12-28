@@ -101,6 +101,12 @@ export interface Unit {
   insigniaId?: string;
   /** The zone of its province it stands on (P-042); it hides that zone's development while there. Only counts while it is in that province. */
   zone?: number;
+  /** The zone it is attacking (docs/SPEC_CLEAR_PLAY.md 6): it stands beside it, in the same province, until the fight is over. */
+  aim?: number;
+  /** The generation of its equipment, set when it is formed (sim/worth). */
+  gen?: number;
+  /** The main zone of the province it stands in has fallen: nothing reaches it any more until it is out of there, or the province is ours again. */
+  lost?: number;
   /** Of ours only: how many hours of marching or sailing it has left in this turn (store/unitStore marchLeft); absent = the whole week. */
   moved?: { w: number; left: number };
   /** Its stance (slice 12a); absent = hold the line. */

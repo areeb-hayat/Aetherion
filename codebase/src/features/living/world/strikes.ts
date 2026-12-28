@@ -8,6 +8,7 @@ import { useFxStore, type Fx as Said } from '@/features/fx/fxStore';
 import { invEqualEarth } from '@/map/data/sphere';
 import { zoneById } from '@/sim/zones';
 import type { UnitType } from '@/config/units';
+import { landed } from '@/store/hurt';
 import { useWorldStore } from '@/store/worldStore';
 import { add, curve, fly, hit, inAir, kickoff, lob, mushroom, pass, shell, splash, type Rig, type Way } from '../attacks';
 import type { Crowd, Put } from '../crowd';
@@ -44,7 +45,7 @@ const larger = (fx: Air, c: P3, k: number): Air => ({ puff: (...l) => fx.puff(..
 interface Running { said: Said; scenes: Scene[]; /** When a fight is to be written again. */ again: number }
 
 export class Strikes {
-  private readonly runs = new Map<string, Running>(); private readonly waste = new Map<string, Scene>(); private offs: (() => void)[]; /** Something is in the air: the picture must be smooth. */ quick = false; private far = 100;
+  private readonly runs = new Map<string, Running>(); private readonly waste = new Map<string, Scene>(); private offs: (() => void)[]; /** Something is in the air: the picture must be smooth. */ quick = false; private far = 100; /** The first hit of the picture that is being written, in seconds. */ private first = Infinity;
   constructor(private readonly stage: Stage, private readonly earth: Earth, private readonly troops: Troops, wake: () => void) { this.offs = [useFxStore.subscribe(wake)]; }
 
   /** How high the ground is there; null on the open sea. */
@@ -61,7 +62,7 @@ export class Strikes {
     const ours = here.rig(sideOf(s.side)), theirs = here.rig(sideOf(s.against)), fx: Air = here, q: P3 = [0, (qy ?? WATER_Y) + 0.25, 0]; let dx = A ? dot(A, F.e) * RADIUS : 0, dz = A ? dot(A, F.s) * RADIUS : 0, l = Math.hypot(dx, dz); const over = A ? dot(A, F.u) > 0 : false; if (l < 2) { dx = -14; dz = 4; l = Math.hypot(dx, dz); }
     const dir: P3 = [-dx / l, 0, -dz / l], heading = Math.atan2(dir[0], -dir[2]), out = [here], good = s.outcome === 'hit' || s.outcome === 'destroyed' || s.outcome === 'taken', stopped = s.outcome === 'intercepted' || s.outcome === 'repelled';
     const near = !A || (over && l < JOIN), at = (d: number, up: number): P3 => [dir[0] * d, q[1] + up, dir[2] * d], round = (r: number): P3 => { const a = R(0, 6.28), k = Math.sqrt(Math.random()) * r; return [Math.cos(a) * k, q[1], Math.sin(a) * k]; };
-    const strike = (p: P3, T: number, size: number) => { if (wet) { splash(ours, [p[0], WATER_Y + 0.05, p[2]], T, 1.1 * size * b); if (good) hit(ours, [p[0], p[1] + 0.4, p[2]], T + 0.05, 0.7 * size * b, { mark: null }); } else hit(ours, p, T, size * b, { stay: 26 }); };
+    const strike = (p: P3, T: number, size: number) => { this.first = Math.min(this.first, T); if (wet) { splash(ours, [p[0], WATER_Y + 0.05, p[2]], T, 1.1 * size * b); if (good) hit(ours, [p[0], p[1] + 0.4, p[2]], T + 0.05, 0.7 * size * b, { mark: null }); } else hit(ours, p, T, size * b, { stay: 26 }); };
     const after = (T: number, size = 1) => { if (good) burn(fx, [q[0], q[1] + 0.1, q[2]], T, T + 16, size * b); };
     if (s.type === 'unrest') { for (let i = 0; i < 3; i++) { const p = round(4); plume(fx, p, { rate: 8, life: 0.7, size: [0.2, 0.4], up: 1.4, kind: 'fire', spread: 0.25 }); plume(fx, p, { rate: 3.4, life: 6, size: [0.24, 1.5], up: 1.15, colour: '#39342f', spread: 0.2 }); } return [here.seal()]; }
     if (s.type === 'terror') { strike(q, 0.6, 1.3); after(0.6, 0.9); return [here.seal()]; }
@@ -104,7 +105,7 @@ export class Strikes {
     this.far = far; this.quick = false; const { live, marks } = useFxStore.getState(), now = performance.now(); let fresh = 0;
     if (!calm()) for (const s of live) {
       const had = this.runs.get(s.key); if (s.type === 'coup' || (had && !(s.loop && s.type === 'ground' && t > had.again))) continue; if (!had && !s.loop && now - s.start > 1800) continue; const q = this.spotOf(s.pid, s.against, s.zones?.[0]); if (!q) continue; const x = Math.hypot(dot(q, F.e), dot(q, F.s)) * RADIUS, a = s.from === undefined ? null : this.spotOf(s.from, s.side), y = a && dot(a, F.u) > 0 ? Math.hypot(dot(a, F.e), dot(a, F.s)) * RADIUS : 1e9; if (dot(q, F.u) < 0 || Math.min(x, y) > reach + 40) continue;
-      if (had) { had.scenes.push(...this.write(s, t)); had.again = t + ROUND; } else this.runs.set(s.key, { said: s, scenes: this.write(s, t + 0.3 * fresh++), again: t + ROUND }); if (fresh > 3) break;
+      if (had) { had.scenes.push(...this.write(s, t)); had.again = t + ROUND; } else { this.first = Infinity; const wait = 0.3 * fresh++; this.runs.set(s.key, { said: s, scenes: this.write(s, t + wait), again: t + ROUND }); if (this.first < Infinity) landed(s.key, (wait + this.first) * 1000); } if (fresh > 3) break;
     }
     for (const m of marks) if (!this.waste.has(m.key)) { const q = this.spotOf(m.pid, '', m.zones?.[0]); if (!q) continue; const s = this.scene(q, t), y = this.ground(q); for (const id of m.zones?.slice(1) ?? []) { const z = zoneById(id); if (!z) continue; const c = onBall(...invEqualEarth(z.c[0], z.c[1])), h = this.ground(c); if (h !== null) s.fx.mark({ at: [dot(c, s.frame.e) * RADIUS, h + 0.1, dot(c, s.frame.s) * RADIUS], r: clamp(z.r * RADIUS * 1.2, 4, 12), born: 0, life: LOOP * 2, kind: 'scorch', turn: id % 6 }); } if (y !== null) for (const [r, kind] of [[12, 'scorch'], [9, 'scorch'], [6.5, 'scorch'], [5.4, 'crater']] as const) s.fx.mark({ at: [0, y + 0.1, 0], r, born: 0, life: LOOP * 2, kind, turn: r }); this.waste.set(m.key, s.seal()); }
     for (const [k, s] of this.waste) if (!marks.some((m) => m.key === k)) { s.drop(); this.waste.delete(k); } else { layOn(F, s.frame, s.m); s.fx.follow(s.m); }

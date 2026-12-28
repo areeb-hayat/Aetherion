@@ -115,12 +115,12 @@ export function offerOf(pk: string, foe: string, us: string): TermItem[] {
   for (const share of [1, 0.5]) { const pay: TermItem = { kind: 'reparations', from: foe, share }; if (netLoss(foe, [...out, pay], facts) <= lost) return [...out, pay]; }
   return out;
 }
-/** What a winning country asks: the ground it holds, then money, until it would sign. */
-export function demandOf(pk: string, foe: string, us: string): TermItem[] | null {
+/** What a winning country asks: the ground it holds, then money, until it would sign. Far ahead, it asks for all of that: a war it has won must have a price too. */
+export function demandOf(pk: string, foe: string, us: string): TermItem[] {
   const lost = lostOf(pk, foe), cap = capitalProvinceOf(us), out: TermItem[] = [];
   const wish: TermItem[] = [...provincesOf(us).filter((p) => p !== cap && controllerOf(p) === foe).sort((a, b) => valueOf(b) - valueOf(a) || a - b).slice(0, 40).map((pid): TermItem => ({ kind: 'province', from: us, pid })), { kind: 'reparations', from: us, share: 1 }, { kind: 'arms', from: us }];
   for (const t of wish) { if (netLoss(foe, out, facts) <= lost) break; out.push(t); }
-  return netLoss(foe, out, facts) <= lost ? out : null;
+  return out;
 }
 function tableTurn(h: number): void {
   const us = playerActor();
@@ -129,10 +129,11 @@ function tableTurn(h: number): void {
     const foe = foeOf(pk, us), stage = D().peace[pk]?.stage;
     if (!foe || stage === 'RATIFICATION' || h - w.since < MEDIATE.after * TURN_H || resting(theirs(pk)) || useDialogueStore.getState().pending.some((p) => p.kind === 'PEACE' && p.war === pk)) continue;
     if (canSettle(pk, foe)) { setRest(theirs(pk), TABLE.restTurns * 2); offer(pk, foe, us, aimItems(pk), false, `${nm(foe)} has what it came for and offers to stop`); continue; }
-    const lost = lostOf(pk, foe), items = lost >= TABLE.offersAt ? offerOf(pk, foe, us) : lost <= -TABLE.offersAt ? demandOf(pk, foe, us) : null;
-    if (!items?.length) continue;
+    // while the two are talking they always have something to say, if only that each keeps its own
+    const lost = lostOf(pk, foe), talking = stage === 'CEASEFIRE' || stage === 'FRAMEWORK', items = lost >= (talking ? 0 : TABLE.offersAt) ? offerOf(pk, foe, us) : lost <= (talking ? 0 : -TABLE.offersAt) ? demandOf(pk, foe, us) : null;
+    if (!items || (!items.length && !talking)) continue;
     setRest(theirs(pk), TABLE.restTurns * 2);
-    offer(pk, foe, us, items, true, lost > 0 ? `${nm(foe)} asks for peace` : `${nm(foe)} names its price for peace`);
+    offer(pk, foe, us, items, true, !items.length ? `${nm(foe)} offers peace: each side keeps its own land` : lost > 0 ? `${nm(foe)} asks for peace` : `${nm(foe)} names its price for peace`);
   }
 }
 onStatecraftTurn(tableTurn);

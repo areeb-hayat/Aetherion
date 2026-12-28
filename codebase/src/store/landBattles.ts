@@ -9,6 +9,9 @@ import type { Phase } from '@/sim/battle';
 import type { Tale } from '@/sim/battleReport';
 
 export interface Battle {
+  /** The zone it is fought for, and its province. */
+  zone: number;
+  pid: number;
   attackers: Set<string>;
   defenders: Set<string>;
   attacker: string;
@@ -28,11 +31,11 @@ export interface Battle {
   /** Kept only for a fight our own units are in: what its report will tell (S10). */
   tale?: Tale;
 }
-type Saved = Omit<Battle, 'attackers' | 'defenders'> & { pid: number; attackers: string[]; defenders: string[] };
+type Saved = Omit<Battle, 'attackers' | 'defenders'> & { attackers: string[]; defenders: string[] };
 
 let onLoad: (b: Map<number, Battle>) => void = () => {};
 const revive = (list: readonly Saved[]): Map<number, Battle> =>
-  new Map(list.map(({ pid, attackers, defenders, ...b }) => [pid, { ...b, attackers: new Set(attackers), defenders: new Set(defenders) }]));
+  new Map(list.filter((b) => b.zone !== undefined).map(({ attackers, defenders, ...b }) => [b.zone, { ...b, attackers: new Set(attackers), defenders: new Set(defenders) }]));
 
 export const useLandBattles = create<{ list: Saved[] }>()(
   persist((): { list: Saved[] } => ({ list: [] }), {
@@ -48,5 +51,5 @@ export function onBattlesLoaded(f: (b: Map<number, Battle>) => void): void {
 }
 export function saveBattles(live: ReadonlyMap<number, Battle>): void {
   if (!live.size && !useLandBattles.getState().list.length) return;
-  useLandBattles.setState({ list: [...live].map(([pid, b]) => ({ ...b, pid, attackers: [...b.attackers], defenders: [...b.defenders] })) });
+  useLandBattles.setState({ list: [...live.values()].map((b) => ({ ...b, attackers: [...b.attackers], defenders: [...b.defenders] })) });
 }

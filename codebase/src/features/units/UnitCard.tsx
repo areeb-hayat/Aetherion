@@ -1,5 +1,6 @@
 /** The picked unit, on the right: what it is doing, where it lives, and its
  *  orders. An order that needs a place asks the map for it (uiStore pick). */
+import { seen, useHurt } from '@/store/hurt';
 import { KeepApart } from '@/features/drawers/govern';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
@@ -98,6 +99,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
   const ask = (label: string, run: (pid: number) => { ok: boolean; reason?: string; days?: number }, done: (pid: number) => string) => { setMsg(''); askPlace(label, run, done); };
 
 
+  useHurt((s) => s.n);
   const age = isActive(u) && u.born !== undefined ? ageView(u) : null;
   const act = (r: { ok: boolean; reason?: string }, said: string) => setMsg(r.ok ? said : r.reason ?? 'Not possible');
   return (
@@ -116,7 +118,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
       <div className="space-y-2" data-testid="unit-card">
         {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} /></div>}
         <p role="status" className="bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
-        <Meter label="Strength" value={u.strength} tone="good" />
+        <Meter label="Strength" value={seen(u)} tone="good" />
         {ours && <StrikeLine u={u} />}
         {ours && <UnitVerbs unit={u} />}
         {ours && shotsOf(u.type) > 0 && <p className="text-th-label" data-testid="unit-shots">Shots at missiles left this turn: <b>{Math.max(0, shotsOf(u.type) - shotsUsed(u.id, Math.floor(gameHours / (TURN_DAYS * 24))))}</b> of {shotsOf(u.type)}</p>}

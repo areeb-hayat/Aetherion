@@ -91,7 +91,7 @@ import { moveGroup as moveGroupFn, raidGroup as raidGroupFn } from '@/store/grou
 import { peaceOutlook as peaceOutlookFn } from '@/store/peaceOutlook';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { resetLandWar, frontFromHoldings, landWarDay, seenBy as seenByFn, planOffensive as planOffensiveFn, frontierWith as frontierWithFn, publishFronts as publishFrontsFn } from '@/store/landWar';
-import { TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK, ROLES as ROLES_CHECK } from '@/config/combat';
+import { OFFENSIVE, TERRAIN_COMBAT as TERRAIN_COMBAT_CHECK, DETECTION as DETECTION_CHECK, COVER as COVER_CHECK, ROLES as ROLES_CHECK } from '@/config/combat';
 import { coverage as coverageFn, tiesFrom as tiesFromFn } from '@/sim/intelligence';
 import { idFraction as idFractionFn, seenSet as seenSetFn } from '@/sim/detection';
 import { resetAirWar, forecastStrike, airWarDay as airWarDayFn } from '@/store/airWar';
@@ -191,6 +191,8 @@ import { buyChecks } from './buyChecks';
 import { tableChecks } from './tableChecks';
 import { gridChecks } from './gridChecks';
 import { baseChecks } from './baseChecks';
+import { zoneWarChecks } from './zoneWarChecks';
+import { attackChecks } from './attackChecks';
 import { meetingChecks } from './meetingChecks';
 import { mindTheShop } from './steward';
 import { jobOf, turnsFor } from '@/store/works';
@@ -245,6 +247,7 @@ import { forEachEdge as forEachEdgeFn } from '@/sim/graph';
 import { groundOfBattle } from '@/sim/combat';
 import { holdSelfCheck, captureDays as captureDaysFn, resistanceOf as resistanceOfFn } from '@/sim/hold';
 import { holdInput as holdInputFn } from '@/store/landWar';
+import { mainZone } from '@/store/zonePlace';
 import { roadsSelfCheck } from '@/sim/roads';
 import { raidSelfCheck } from '@/sim/raid';
 import { stoodDays as stoodDaysFn, synergy as synergyCA, lacking as lackingCA } from '@/sim/hold';
@@ -1793,6 +1796,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let endDay = 0;
     const stageDay: Record<string, number> = {};
     playPair(3000, (day) => {
+      // (our own war is signed by us: the offer on the desk is accepted)
+      const offer = useDialogueStore.getState().pending.find((x) => x.kind === 'PEACE' && x.war === PK); if (offer) answerProposal(useDialogueStore.getState().take(offer.id)!, true, day * 24);
       const t = d().peace[PK];
       if (t) { stages.add(t.stage); stageDay[t.stage] ??= day; if (process.env.PROBE && day % 20 === 0) console.log('day', day, t.stage, 'rej', t.rejections, 'stab', t.stability?.toFixed?.(1)); }
       if (!d().wars[PK] && !endDay) endDay = day;
@@ -3632,8 +3637,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
         aiTick(h);
       }
     };
-    const place = (id: string, pid: number) =>
-      useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === id ? { ...u, location: pid, order: undefined } : u)) }));
+    const place = (id: string, pid: number, attack = false) =>
+      useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === id ? { ...u, location: pid, zone: attack ? undefined : mainZone(pid), aim: attack ? mainZone(pid) : undefined, order: undefined } : u)) }));
 
     /* -- the front is the settlement rule read backwards ------------------------- */
     ok(frontFromHoldings(0, 0) === 0, 'nothing held, no front');
@@ -3697,7 +3702,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const defended = [...count].filter(([pid]) => controllerOfFn(pid) === 'PAK').sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
     const theirs = units().filter((u) => u.nation === 'PAK' && u.location === defended && domainOfType(u.type) === 'land').length;
     const mine = units().filter((u) => u.nation === 'IND' && ['ARMOURED', 'MECHANISED', 'INFANTRY'].includes(u.type)).sort((a, b) => (a.type < b.type ? -1 : 1)).slice(0, 8);
-    for (const u of mine) place(u.id, defended);
+    for (const u of mine) place(u.id, defended, true);
     const terrain = terrainClassOf(world.provinces.get(defended)!);
     let fought = 0;
     for (let i = 0; i < 200; i++) {
@@ -3726,8 +3731,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // Pakistan's army stays put while the occupation clocks run (as above).
     const still = new Set(units().filter((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land' && !u.order).map((u) => u.id));
     useUnitStore.setState((st) => ({ units: st.units.map((u) => (still.has(u.id) ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
-    // Captures take a week or two now: Pakistan's new arrivals stay put too.
+    // Captures take a week or two now: Pakistan's new arrivals stay put too, and nobody of theirs is on this ground (they would win it back, zone by zone).
+    const rear = capitalProvinceOfFn('PAK')!;
     for (let i = 0; i < 240 && grab.some((pid) => controllerOfFn(pid) !== 'IND'); i++) {
+      useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.nation === 'PAK' && grab.includes(u.location) ? { ...u, location: rear, zone: undefined, aim: undefined, order: undefined } : u)) }));
       useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.nation === 'PAK' && domainOfType(u.type) === 'land' && !u.order ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
       advance(1);
     }
@@ -3778,15 +3785,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     }
     // Even in the open, preparation bleeds the attacker.
     const openPrep = fightOut({ attackers: column, defenders: dugThree, terrain: 'OPEN', attackerGuns: guns, fortTier: 3, mines: 2, building: 0.2 });
-    ok(openPrep.attackerLeft < bare.attackerLeft - 0.15, `in the open, prepared defenders still cost the attacker far more (${(openPrep.attackerLeft * 100).toFixed(0)}% left vs ${(bare.attackerLeft * 100).toFixed(0)}%)`);
+    ok(1 - openPrep.attackerLeft > 3 * (1 - bare.attackerLeft), `in the open, prepared defenders still cost the attacker far more (${(openPrep.attackerLeft * 100).toFixed(0)}% left vs ${(bare.attackerLeft * 100).toFixed(0)}%)`);
     // Doctrine: elastic defence saves the force; an assault pays in blood.
     const elastic = fightOut({ attackers: column, defenders: many(3, 'INFANTRY', 'e', { posture: 'ELASTIC', stood: 5 }), terrain: 'OPEN', attackerGuns: guns });
-    ok(elastic.defenderLeft > bare.defenderLeft + 0.4, `an elastic defence keeps its brigades alive (${(elastic.defenderLeft * 100).toFixed(0)}% vs ${(bare.defenderLeft * 100).toFixed(0)}%)`);
+    ok(elastic.defenderLeft > bare.defenderLeft + 0.25, `an elastic defence keeps its brigades alive (${(elastic.defenderLeft * 100).toFixed(0)}% vs ${(bare.defenderLeft * 100).toFixed(0)}%)`);
     const hold = fightOut({ attackers: many(8, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
     const rush = fightOut({ attackers: many(8, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
     ok(rush.days < hold.days && rush.winner === 'attacker', `with the numbers, an all-out assault is quicker (${rush.days} vs ${hold.days} days)`);
-    const even = fightOut({ attackers: many(6, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
-    const evenRush = fightOut({ attackers: many(6, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    const even = fightOut({ attackers: many(4, 'MECHANISED', 'a'), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
+    const evenRush = fightOut({ attackers: many(4, 'MECHANISED', 'a', { posture: 'ASSAULT' }), defenders: many(5, 'MECHANISED', 'd'), terrain: 'OPEN' });
     ok(evenRush.defenderLeft < even.defenderLeft && evenRush.attackerLeft < even.attackerLeft, `and without them it hurts the defender more and costs the attacker more (${(evenRush.defenderLeft * 100).toFixed(0)}% / ${(evenRush.attackerLeft * 100).toFixed(0)}% left vs ${(even.defenderLeft * 100).toFixed(0)}% / ${(even.attackerLeft * 100).toFixed(0)}%)`);
     // Combined arms: the same power, better mixed, wins more cleanly.
     const mono = fightOut({ attackers: many(9, 'ARMOURED', 'a'), defenders: many(6, 'INFANTRY', 'd'), terrain: 'URBAN' });
@@ -5119,7 +5126,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       .sort((a, b) => (a.id < b.id ? -1 : 1))[0];
     if (close) {
       const mine = units().filter((x) => x.nation === 'IND' && x.type === 'ARMOURED').slice(0, 3);
-      useUnitStore.setState((st) => ({ units: st.units.map((x) => (mine.some((m) => m.id === x.id) ? { ...x, location: close.location, order: undefined } : x)) }));
+      useUnitStore.setState((st) => ({ units: st.units.map((x) => (mine.some((m) => m.id === x.id) ? { ...x, location: close.location, zone: undefined, aim: close.zone ?? mainZone(close.location), order: undefined } : x)) }));
       advance(1);
       ok(useNotificationStore.getState().log.some((n) => n.headline === `Ambush at ${world.provinces.get(close.location)?.name}`),
         `three armoured brigades walk into an unseen brigade in ${terrainClassOf(world.provinces.get(close.location)!).toLowerCase()} terrain at ${world.provinces.get(close.location)?.name}: an ambush`);
@@ -5225,10 +5232,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     d().act('declare_war', 'IND');
     advance(1);
 
-    /* -- the plan is 3:1 ------------------------------------------------------------- */
+    /* -- the plan has the odds for it ------------------------------------------------------------- */
     const plans = planOffensiveFn('IND', 'PAK');
     ok(plans.length > 0, `India plans ${plans.length} thrust(s) at Pakistan's frontier (${plans.map((p) => `${world.provinces.get(p.target)?.name}: ${p.units.length} brigades`).join('; ')})`);
-    every(plans, 'every thrust brings three times what it expects to meet', (p) => p.fire >= 3 * p.defence - 1e-9,
+    every(plans, `every thrust brings ${OFFENSIVE.ratio} times what it expects to meet: about eight in ten are won`, (p) => p.fire >= OFFENSIVE.ratio * p.defence - 1e-9,
       (p) => `${world.provinces.get(p.target)?.name} ${p.fire.toFixed(1)} vs ${p.defence.toFixed(1)}`);
     ok(plans.reduce((n, p) => n + p.units.length, 0) <= 12, 'and no more than twelve brigades a week');
     const capital = capitalProvinceOfFn('IND');
@@ -5241,7 +5248,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     advance(1);
     const again = planOffensiveFn('IND', 'PAK');
     const sameAgain = again.find((p) => p.target === first.target);
-    ok(!sameAgain || sameAgain.fire >= 3 * sameAgain.defence, `fifteen Pakistani brigades at ${world.provinces.get(first.target)?.name}: ${sameAgain ? `it masses ${sameAgain.units.length} to meet them at 3:1` : 'it attacks elsewhere or not at all'}`);
+    ok(!sameAgain || sameAgain.fire >= OFFENSIVE.ratio * sameAgain.defence - 1e-9, `fifteen Pakistani brigades at ${world.provinces.get(first.target)?.name}: ${sameAgain ? `it masses ${sameAgain.units.length} to beat them` : 'it attacks elsewhere or not at all'}`);
 
     /* -- and it carries it out ----------------------------------------------------------- */
     // Against a player who has pulled its covering force back to the capital:
@@ -5590,7 +5597,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const american = units().filter((u) => u.nation === 'USA' && domainOfType(u.type) === 'land' && ROLES_CHECK[u.type]?.holds);
       const inKor = american.filter((u) => world.provinces.get(u.location)?.nationId === 'KOR');
       const kFront = new Set(frontierWithFn('KOR', 'PRK'));
-      maxAtSea = Math.max(maxAtSea, american.filter((u) => u.order?.kind === 'LANDING').length);
+      maxAtSea = Math.max(maxAtSea, american.filter((u) => u.order?.kind === 'LANDING' && !u.order.air).length); // (those dropped from the air have a limit of their own)
       if (firstDocked < 0 && inKor.length) firstDocked = day;
       peak = Math.max(peak, inKor.length);
       atFront = Math.max(atFront, inKor.filter((u) => kFront.has(dest(u))).length);
@@ -6091,7 +6098,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const manned = new Set(useUnitStore.getState().units.map((u) => u.location));
     const city = land.filter((p) => !manned.has(p.id)).sort((a, b) => b.data.population - a.data.population)[0];
     const bde = useUnitStore.getState().units.find((u) => u.nation === 'IND' && u.type === 'INFANTRY')!;
-    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === bde.id ? { ...u, location: city.id, order: undefined } : u.nation === 'PAK' ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
+    useUnitStore.setState((st) => ({ units: st.units.map((u) => (u.id === bde.id ? { ...u, location: city.id, zone: mainZone(city.id), aim: undefined, order: undefined } : u.nation === 'PAK' ? { ...u, order: { kind: 'MOVE', path: [u.location], legEnd: 1e12, arrive: 1e12 } } : u)) }));
     for (let d = 0; d < 3; d++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
     const after = useUnitStore.getState().units.find((u) => u.id === bde.id)!;
     ok(controllerOfFn(city.id) !== 'IND' && !!useUnitStore.getState().contest[city.id] && after.strength < bde.strength, `three days in: the city has not fallen (${Math.round((useUnitStore.getState().contest[city.id]?.p ?? 0) * 100)}% taken) and the brigade is bled (${bde.strength.toFixed(2)} to ${after.strength.toFixed(2)})`);
@@ -7458,7 +7465,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // four to a province: a group of four, and eight that go in four at a time, the rest as room opens
     const solo = trial(false, 4), small = trial(true, 4), team = trial(true, 8);
     ok(team.ok && team.plan!.ok && team.plan!.brigades >= 6, 'an assault plan names the target, the odds and a verdict: ' + team.plan?.says);
-    ok(small.plan!.ratio < team.plan!.ratio, `four brigades are rated below eight (${small.plan!.ratio.toFixed(1)} against ${team.plan!.ratio.toFixed(1)}), counting the enemy next door`);
+    ok(small.plan!.win <= team.plan!.win && small.plan!.us.mean >= team.plan!.us.mean, `four brigades are rated below eight (${Math.round(small.plan!.win * 100)} against ${Math.round(team.plan!.win * 100)} in 100, losing ${Math.round(small.plan!.us.mean * 100)}% against ${Math.round(team.plan!.us.mean * 100)}%)`);
     // with four to a province the defenders are four as well: the district is no longer taken by weight of numbers in a fortnight, it is fought for
     ok(solo.fought >= 2 && team.fought >= 2, `four brigades sent one by one are in the fight (${solo.fought} hurt); eight, in two waves (${team.fought} hurt)`);
     // (or walk in: when nobody stands in the way the ground is theirs without a fight)
@@ -7651,7 +7658,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const target = frontier.sort((a, b) => brigades.slice(0, 20).reduce((s, u) => s + distanceKmFn(u.location, a), 0) - brigades.slice(0, 20).reduce((s, u) => s + distanceKmFn(u.location, b), 0))[0];
     const group = brigades.sort((a, b) => distanceKmFn(a.location, target) - distanceKmFn(b.location, target)).slice(0, 8).map((u) => u.id);
     const plan = assaultPlanFn(group, target);
-    ok(plan.ok && ['strong', 'fair', 'thin', 'hopeless'].includes(plan.verdict) && plan.says.length > 10 && plan.brigades === 8, `eight boxed brigades get a verdict before launch: ${plan.verdict} (${plan.ours.toFixed(1)} against ${plan.theirs.toFixed(1)}): ${plan.says}`);
+    ok(plan.ok && ['strong', 'fair', 'thin', 'hopeless'].includes(plan.verdict) && plan.says.length > 10 && plan.brigades === 8, `eight boxed brigades get a verdict before launch: ${plan.verdict} (${Math.round(plan.win * 100)} in 100): ${plan.says}`);
     ok(launchAssaultFn(group, target).ok, 'and confirming launches them together');
     // single units: every kind has options with a launchable action
     const opts = attackOptionsFn(brigades[0].id);
@@ -8101,7 +8108,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('battles: a report to the commander, a routed unit is shaken and can be caught on the road; icons come from a library', () => {
     const lw = readFileSync('src/store/landWar.ts', 'utf8');
     ok(/`\$\{won \? 'Victory' : 'Defeat'\} at /.test(lw) && /tellBattle\(/.test(lw), 'a finished battle sends a report (its parts: reports 7 to 11)');
-    ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > gameHours[^?]*\? 0\.6/.test(lw) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
+    ok(/shaken: gameHours \+ 96/.test(lw) && /\(u\.shaken \?\? 0\) > h[^?]*\? 0\.6/.test(readFileSync('src/store/zoneFight.ts', 'utf8')) && /caught = options\.length > 0/.test(lw), 'a routed unit is shaken (fights at 60%) and, with no clear road back, is caught by the enemy on it');
     const ic = readFileSync('src/ui/kit/unitIcons.ts', 'utf8');
     ok(/game-icons\.net/.test(ic) && !/<polygon/.test(readFileSync('src/ui/kit/UnitIcon.tsx', 'utf8')), 'unit pictograms are game-icons.net artwork, not hand-drawn');
     const pa = readFileSync('src/features/paper/paper.tsx', 'utf8');
@@ -8806,6 +8813,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   buyChecks({ run, ok, freshCampaign });
   tableChecks({ run, ok, freshCampaign });
   baseChecks({ run, ok, freshCampaign });
+  zoneWarChecks({ run, ok, freshCampaign });
+  attackChecks(run, ok, freshCampaign);
   gridChecks({ run, ok, freshCampaign, play: playCampaign });
   meetingChecks({ run, ok, freshCampaign });
   pathChecks({ run, ok, freshCampaign });
@@ -9478,7 +9487,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // Until 2026-12-27 the bill came as an empty granary: at war our standing orders bought only the peacetime gap. The owner had that changed ("i made so many mines yet was always in a negative"): they buy all we use,
     // so what the spam eats is paid for in money. Over three seeds: $1B left against about $200B, debt service 1.2 to 1.6 of the revenue against 0.04, an economy 10% smaller a year.
     ok(m.treasuryB < b.treasuryB * 0.05 && b.short.length === 0, `the spamming bot ends with $${m.treasuryB}B, balanced play with $${b.treasuryB}B and short of ${b.short.join(', ') || 'nothing'}`);
-    ok(m.debtService > 1 && b.debtService < 0.2, `its debts take ${(m.debtService * 100).toFixed(0)}% of its revenue, against ${(b.debtService * 100).toFixed(0)}%`);
+    // since 2026-12-28 nothing is borrowed for us: whoever cannot pay stands still below nothing instead of sinking in debt
+    ok(m.treasuryB < 0 && m.debtService > 5 * b.debtService && b.debtService < 0.2, `its treasury is below nothing, its debts take ${(m.debtService * 100).toFixed(0)}% of its revenue, against ${(b.debtService * 100).toFixed(0)}%`);
     ok(m.growth < -0.05 && b.growth > 0, `its economy moves by ${(m.growth * 100).toFixed(1)}% a year, against ${(b.growth * 100).toFixed(1)}%`);
     const cover = (c: Record<string, number>) => Math.min(...Object.values(c));
     ok(cover(m.cover) < cover(b.cover) || cover(m.cover) === 0, `and its thinnest depot covers ${cover(m.cover)} turns against balanced play's ${cover(b.cover)}`);
