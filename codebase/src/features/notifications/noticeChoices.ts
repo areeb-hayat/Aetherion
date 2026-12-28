@@ -21,7 +21,11 @@ import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { choose, dilemmas } from '@/store/dilemmas';
 import { optionChips, type Chip } from '@/store/dilemmaChips';
-import { MADE_NOTICE } from '@/store/plants';
+import { heldOf, MADE_NOTICE } from '@/store/plants';
+import { loadOf, unitOf } from '@/config/armsDictionary';
+import { openMarket, sellThis } from '@/store/marketOpen';
+import { acceptOffer } from '@/store/acceptOffer';
+import { ORDER_NOTICE } from '@/store/armsOrders';
 import { madeButton } from '@/store/placing';
 import { WORN_NOTICE, wornChoices } from '@/store/aging';
 import type { UnitType } from '@/config/units';
@@ -69,7 +73,9 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // made in our plants: one button recruits it, or says where a base for it could stand (A3)
   if (e.id.startsWith(MADE_NOTICE)) {
     const b = madeButton(e.id.slice(MADE_NOTICE.length));
+    const made = e.id.slice(MADE_NOTICE.length);
     if (b) out.push({ id: 'recruit', ...b });
+    if (heldOf(playerActor() ?? '', made) >= (unitOf(made)?.size ?? loadOf(made))) out.push({ id: 'sell', label: 'Sell', kind: 'secondary', hint: 'Put it on the arms market, at our price', run: () => sellThis({ design: made, count: unitOf(made)?.size ?? loadOf(made) }) });
     return out;
   }
 
@@ -80,11 +86,14 @@ export function noticeChoices(e: GameEvent): Choice[] {
   if (e.id.startsWith('trade:')) {
     const o = offers().find((x) => x.id === e.id.slice(6));
     if (o) {
-      out.push({ id: 'trade-yes', label: 'Accept', run: () => { const r = answerOffer(o.id, true); return r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
+      out.push({ id: 'trade-yes', label: 'Accept', run: () => { const r = acceptOffer(o); return r === null ? undefined : r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
       if (!o.terms) out.push({ id: 'trade-talk', label: 'Negotiate', kind: 'secondary', hint: 'Sit down with them over their offer', run: () => { openTable(o.partner, o.deal, o.id); } });
       out.push({ id: 'trade-no', label: 'Decline', kind: 'secondary', run: () => { answerOffer(o.id, false); return 'Declined'; } });
     } else out.push({ id: 'trade-gone', label: 'It has lapsed', kind: 'secondary', run: () => undefined });
   }
+
+  // an order of ours that no factory builds any more
+  if (e.id.startsWith(ORDER_NOTICE)) return [{ id: 'orders', label: 'See the order', run: () => openMarket('orders') }];
 
   // buyers for what we put up: the best of them here, all of them in the market
   if (e.id.startsWith('post:') || e.id.startsWith('unsold:')) {

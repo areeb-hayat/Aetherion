@@ -23,6 +23,8 @@ import { WorkMenu } from '@/features/map/WorkMenu';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { FactoryHost } from '@/features/factory/FactoryBoard';
+import { ArmsMarketHost } from '@/features/market/ArmsMarket';
+import { OrderAsk } from '@/features/market/OrderAsk';
 import { MeetingHost } from '@/features/meeting/MeetingHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
@@ -323,6 +325,8 @@ export default function App() {
         <>
           <MapTooltip />
           <FactoryHost />
+          <ArmsMarketHost />
+          <OrderAsk />
           <MeetingHost />
           <TheatreHost />
           <PeopleScreens />

@@ -145,7 +145,8 @@ import { SEA_WAR } from '@/config/combatDictionary';
 import { seaLift } from '@/sim/seaFight';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
-import { CLOCK, earnedAwards, unitName, domainOfType, takesGround, powerDomain, isActive, type Unit } from '@/sim/units';
+import { fullName } from '@/config/unitNames';
+import { CLOCK, earnedAwards, genericName, unitName, domainOfType, takesGround, powerDomain, isActive, type Unit } from '@/sim/units';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -258,6 +259,8 @@ interface UnitState {
   /** Raise `nation`'s order of battle if it has none on the map. */
   ensureOrbat: (nation: string) => void;
   rename: (id: string, name: string) => { ok: boolean; reason?: string };
+  /** Another of its country's names for it (config/unitNames), in place of the one it has. */
+  retitle: (id: string, title: string) => void;
   /** Arm or organise a district's own people (militia, then a defence force): costs money and unrest. */
   armLocal: (province: number, tier: 1 | 2) => { ok: boolean; reason?: string; cost?: number };
   /** Unit insignia (units change theirs freely; no vote, no unrest). */
@@ -1404,10 +1407,14 @@ export const useUnitStore = create<UnitState>()(
       rename: (id, name) => {
         const u = get().units.find((x) => x.id === id);
         if (!u || u.nation !== playerActor()) return { ok: false, reason: 'Not one of ours' };
-        const clean = name.trim().slice(0, 48);
+        const clean = name.trim().slice(0, 60);
+        if (clean && get().units.some((x) => x.nation === u.nation && x.id !== id && (x.customName === clean || unitName(x) === clean))) return { ok: false, reason: 'Another unit of ours has that name' };
+        if (clean === fullName(u.nation, u.type, genericName(u), u.title)) { set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, customName: undefined } : x)), rev: s.rev + 1 })); return { ok: true }; }
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, customName: clean || undefined } : x)), rev: s.rev + 1 }));
         return { ok: true };
       },
+
+      retitle: (id, title) => { const u = get().units.find((x) => x.id === id); if (u && u.nation === playerActor()) set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, title, customName: undefined } : x)), rev: s.rev + 1 })); },
 
       armLocal: (province, tier) => {
         const me = playerActor();

@@ -889,3 +889,13 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - Checks: `factory: 1` and on, and the older arms and plant checks brought to the new rules. Whole suite: 8,784 checks, 2 red, both of them checks that still asked for the old rules; both put right.
 - **Found on the way:** a unit bought abroad arrived without a word; orders promised a delivery reckoned by the piece; a factory that was being set up with no order had an empty line on the list.
 - Pictures: `docs/img/clear-play/10-*.jpg`.
+
+## Slice 11: orders, the arms market, names
+
+- **An order from another country is given to a factory.** The letter says what they pay, at signing and by the turn, what it costs us and what is left over. Accept opens our factories: each says what it does now and how long that would wait. When the order is filled, our own work goes on where it stopped.
+- **The arms market is one page:** For sale, What we sell, Order new, On order. Land units and missiles are on it now, beside ships and aircraft. We name our own price and see who looked.
+- **Sell stands beside Recruit** on whatever is finished. A unit on the market stays ours and fights until it is sold.
+- **Every unit in the world has a name:** PNS Tariq, 1st Infantry Brigade Sword of Honour. 33 countries have lists of their own, the others the style of their language. A new unit's name can be shuffled or typed, when it is placed and later on its card.
+- Checks: `market: 1` to `9`; the older arms checks brought to the new rules.
+- **Found by playing:** a buyer's letter came but lay last in a closed pile, so nobody would have seen it; the market was empty on the first day; calling off a cheap order paid back more than we had been given.
+- Pictures: `docs/img/clear-play/11-*.jpg`.

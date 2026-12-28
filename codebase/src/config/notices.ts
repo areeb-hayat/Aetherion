@@ -20,7 +20,7 @@ interface KindDef {
 }
 export const NOTICES: Record<NoticeKind, KindDef> = {
   answer: { order: 0, card: 'all', alone: true, turns: Infinity, many: 'questions for us' },
-  offers: { order: 7, card: 'all', gathers: true, turns: Infinity, many: 'offers waiting for an answer' },
+  offers: { order: 1, card: 'all', gathers: true, turns: Infinity, many: 'offers waiting for an answer' },
   battle: { order: 1, card: 'all', gathers: true, turns: 2, many: 'battle reports' },
   war: { order: 3, card: 'weighty', turns: 2, many: 'reports from the war' },
   made: { order: 2, card: 'all', alone: true, turns: Infinity, many: 'units ready to recruit' },

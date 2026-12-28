@@ -7,6 +7,7 @@
  *  power in its domain (sim/military), so the units on the map always add up
  *  to the force the rest of the game has been reasoning about.
  */
+import { fullName } from '@/config/unitNames';
 import { weightOf } from '@/config/models';
 import { commandCombat } from '@/sim/commandChannel';
 import { conditionOf } from '@/sim/competence';
@@ -61,6 +62,8 @@ export interface Unit {
   upkeep?: number;
   /** Its number within its type, for the generic name. */
   number: number;
+  /** The name it bears after its number, in its country's own style (config/unitNames): "Griffins", or a ship's own name. No two in a country are alike. */
+  title?: string;
   /** The player's name for it, if given. Shown everywhere instead. */
   customName?: string;
   /** Province it stands in. */
@@ -197,8 +200,8 @@ const ordinal = (n: number) => {
 export const genericName = (u: Pick<Unit, 'type' | 'number'>): string =>
   UNIT_TYPES[u.type].name.replace('{n}', ordinal(u.number)).replace('{#}', String(u.number));
 
-/** What the unit is called everywhere: the player's name if it has one. */
-export const unitName = (u: Pick<Unit, 'type' | 'number' | 'customName'>): string => u.customName?.trim() || genericName(u);
+/** What the unit is called everywhere: the player's name if it has one, else its number and the name its country gave it: "No. 9 Fighter Squadron, Griffins", "PNS Tariq". */
+export const unitName = (u: Pick<Unit, 'type' | 'number' | 'customName' | 'title'> & { nation?: string }): string => u.customName?.trim() || fullName(u.nation, u.type, genericName(u), u.title);
 
 /** 0..1, earned. Combat deeds saturate toward 1; training toward its own
  *  lower ceiling; replacements dilute both. */
@@ -255,6 +258,7 @@ export function unitsSelfCheck(): boolean {
   ok(genericName({ type: 'ARMOURED', number: 12 }) === '12th Armoured Brigade', 'brigades are numbered in words');
   ok(genericName({ type: 'FIGHTER', number: 7 }) === 'No. 7 Fighter Squadron', 'squadrons by number');
   ok(genericName({ type: 'INFANTRY', number: 11 }) === '11th Infantry Brigade' && genericName({ type: 'INFANTRY', number: 22 }) === '22nd Infantry Brigade', 'and the English ordinals are right');
+  ok(unitName({ nation: 'PAK', type: 'FIGHTER', number: 9, title: 'Griffins' }) === 'No. 9 Fighter Squadron, Griffins' && unitName({ nation: 'PAK', type: 'FRIGATE', number: 1, title: 'Tariq' }) === 'PNS Tariq', 'a squadron bears its name after its number, a ship the name of its fleet');
   ok(unitName({ type: 'FIGHTER', number: 7, customName: ' Desert Hawks ' }) === 'Desert Hawks', "the player's name wins");
 
   const green = freshRecord();

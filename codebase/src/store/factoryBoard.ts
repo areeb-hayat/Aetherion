@@ -1,7 +1,6 @@
 /** WHAT A FACTORY'S BOARD SAYS (docs/SPEC_CLEAR_PLAY.md 8): every design of its kind with what it takes to build one and to find it out, the lines between them, what is in hand, and the one button for what is picked. */
 import { TECHS } from '@/config/research';
 import { BOARD, DESIGNS, designWord, isKit, loadOf, PLANTS, SALVO, STUDIED_AT, batchOf, type PlantKind } from '@/config/armsDictionary';
-import { BUILDING_BY_CODE } from '@/config/buildings';
 import { drawsGw } from '@/config/grid';
 import { purposeOf } from '@/config/purpose';
 import { STOCKS, type StockId } from '@/config/stockpiles';
@@ -11,6 +10,8 @@ import { turnsText } from '@/lib/turnText';
 import { openTopic, openTrade, showWorks } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { addLine, costOf, designWhyNot, growCost, lineOf, opensOf, plantsOf, plantView, rateOf, setBomb, setStudy, setThen, startMaking, studyLeft, studyBill, studyWhyNot, workedOn, type Rest } from '@/store/plants';
+export { doing, factoryName } from '@/store/factoryWords';
+import { factoryName } from '@/store/factoryWords';
 import { knows } from '@/store/research';
 import { mayBuild } from '@/store/dealState';
 import { useWorldStore } from '@/store/worldStore';
@@ -31,8 +32,6 @@ const nameOf = (id: string) => DESIGNS[id]?.name ?? techBy.get(id)?.name ?? id;
 /** "a squadron", "a brigade", "10 of them". */
 export function loadWord(id: string): string { const u = batchOf(id); return !u ? `${SALVO}` : isKit(id) ? 'for a brigade' : u.size === 1 ? 'one' : `a ${u.word}`; }
 const known = (nation: string, id: string) => { const t = techOf(id); return !t || knows(nation, t) || (id in DESIGNS && mayBuild(nation, id)); };
-/** The factory's own name: "Lahore aircraft factory". */
-export function factoryName(id: string): string { const v = plantView(id); return v ? `${useWorldStore.getState().provinces.get(v.pid)?.name ?? 'Our'} ${BUILDING_BY_CODE.get(PLANTS[v.kind].code)!.name.toLowerCase()}` : 'Factory'; }
 
 /** What leads to a design: the designs its study needs; where it needs none, the older one of its row. */
 function leads(kind: PlantKind): Map<string, string[]> {
@@ -97,14 +96,6 @@ let off = () => {};
 export const onLeave = (f: () => void): void => { off = f; };
 const useFactoryOff = () => off();
 
-/** The top line: what it does now, in two words and a name. */
-export function doing(id: string): { word: string; what: string } {
-  const v = plantView(id); if (!v) return { word: 'Not at work', what: '' };
-  if (v.level === 0) return { word: v.growing ? 'Growing into a weapons factory' : 'Makes ammunition only', what: '' };
-  if (v.study) return { word: 'Researching', what: v.study.name.toLowerCase() };
-  if (v.bomb?.on) return { word: v.bomb.made ? 'Building' : 'Working on', what: 'nuclear warheads' };
-  return v.bar && v.rest !== 'order' ? { word: v.rest === 'paused' || v.rest === 'hurt' || v.rest === 'siege' || v.rest === 'held' ? 'Waiting' : v.rest === 'setting' ? 'Setting up for' : 'Building', what: v.name.toLowerCase() } : v.rest === 'setting' ? { word: 'Setting up for', what: v.name.toLowerCase() } : { word: 'It rests', what: '' };
-}
 /** Why it makes nothing, in one line, with the button that ends it. */
 export function restOf(id: string): { says: string; act?: Button } | null {
   const v = plantView(id); if (!v) return null;

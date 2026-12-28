@@ -16,9 +16,9 @@ import { unitPicture } from '@/ui/unitPicture';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 
 export type Who = 'us' | 'them';
-type Group = 'money' | 'goods' | 'power' | 'units' | 'made' | 'know' | 'base' | 'treaty' | 'loan' | 'vote' | 'word';
+type Group = 'money' | 'goods' | 'power' | 'units' | 'made' | 'lot' | 'know' | 'base' | 'treaty' | 'loan' | 'vote' | 'word';
 const KINDS: [Group, string, PaintedName, DealItem['kind'][]][] = [
-  ['money', 'Money', 'money', ['money']], ['goods', 'Goods', 'OIL', ['goods']], ['power', 'Power', 'volt', ['power']], ['units', 'Units', 'jet', ['units']], ['made', 'Make to order', 'machines', ['made']], ['know', 'Knowledge', 'research', ['tech', 'design', 'joint']],
+  ['money', 'Money', 'money', ['money']], ['goods', 'Goods', 'OIL', ['goods']], ['power', 'Power', 'volt', ['power']], ['units', 'Units', 'jet', ['units']], ['made', 'Make to order', 'machines', ['made']], ['lot', 'On the market', 'ship', ['lot']], ['know', 'Knowledge', 'research', ['tech', 'design', 'joint']],
   ['base', 'Land for a base', 'base', ['base']], ['treaty', 'Treaties and passage', 'passage', ['treaty']], ['loan', 'Loan', 'growth', ['loan', 'forgive']], ['vote', 'A vote', 'vote', ['vote']], ['word', 'A promise', 'pledge', ['stand', 'duty', 'lift']],
 ];
 /** Whose refusal stands for a whole kind (store/dealDesk verbsWith). */
@@ -27,6 +27,7 @@ export function iconOf(i: DealItem): PaintedName {
   switch (i.kind) {
     case 'goods': return i.res;
     case 'units': return unitPicture(modelByCode.get(i.code)?.type ?? '');
+    case 'lot': return 'ship';
     case 'made': { const x = modelByCode.get(i.design); return x ? unitPicture(x.type) : 'machines'; }
     case 'treaty': return TREATY_ICON[i.treaty];
     case 'base': return i.base === 'NAVAL' ? 'port' : i.base === 'AIR' ? 'jet' : 'base';
@@ -58,7 +59,7 @@ export function Chips({ who, them }: { who: Who; them: string }) {
     if (g === 'goods') return STOCK_IDS.some((r) => spare(r, false) >= 1) ? null : who === 'us' ? 'We have none to spare' : verbs.get('goods1') ?? 'They have none to spare';
     const shut = who === 'them' && VERB[g] ? verbs.get(VERB[g]!) : undefined; if (shut) return shut;
     if (of(g).length) return null;
-    return g === 'power' ? wireWhyNot(playerActor() ?? '', them) ?? (who === 'us' ? 'We have none to spare' : 'They have none to spare') : g === 'vote' ? 'No vote is open in the world' : g === 'treaty' ? (who === 'us' ? 'A treaty binds both: ask them for it' : 'Every treaty we could have, we have') : g === 'base' ? (who === 'us' ? 'We let nobody build here' : 'They give nobody land') : who === 'us' ? 'We have none to give' : 'They have none to give';
+    return g === 'power' ? wireWhyNot(playerActor() ?? '', them) ?? (who === 'us' ? 'We have none to spare' : 'They have none to spare') : g === 'vote' ? 'No vote is open in the world' : g === 'treaty' ? (who === 'us' ? 'A treaty binds both: ask them for it' : 'Every treaty we could have, we have') : g === 'base' ? (who === 'us' ? 'We let nobody build here' : 'They give nobody land') : g === 'lot' ? (who === 'us' ? 'We have nothing on the arms market' : 'They have nothing on the arms market') : who === 'us' ? 'We have none to give' : 'They have none to give';
   };
   const click = (g: Group) => {
     if (g === 'money') { const fair = (who === 'us' ? deal.get : deal.give).length ? namePrice(deal)?.[who === 'us' ? 'give' : 'get'].find((i) => i.kind === 'money') : undefined; if (fair) return put(fair); return put({ kind: 'money', amount: Math.max(1e6, Math.floor(((mostOf(them, { kind: 'money', amount: 1 }, who) ?? 1e8) * 0.05) / 1e6) * 1e6) }); }

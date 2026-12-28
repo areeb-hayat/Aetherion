@@ -5,7 +5,8 @@ import { designWord } from '@/config/armsDictionary';
 import type { Deal, DealItem } from '@/sim/deals';
 import { money } from '@/lib/format';
 import { typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
-import { giftWarms, giftWhyNot, giveGift, inOurBooks, mend, mostOf, quoteDeal, sendDeal, wantFor, dropOffer, type Answer } from '@/store/dealDesk';
+import { giftWarms, giftWhyNot, giveGift, inOurBooks, mend, mostOf, quoteDeal, sendDeal, wantFor, dropOffer, toBuild, type Answer } from '@/store/dealDesk';
+import { askFactory } from '@/store/marketOpen';
 import { sitesFor } from '@/store/leaseTerms';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { clearDeal, noteDone, undoDeal, useMeeting, writeDeal } from '@/store/meeting';
@@ -85,12 +86,13 @@ export function Contract({ them, says, answer, onSay, back }: { them: string; sa
   const fresh = (side: 'give' | 'get', k: number) => k >= grown.current[side] && k === deal[side].length - 1;
   const write = (d: Partial<Deal>) => { grown.current = { give: (d.give ?? deal.give).length, get: (d.get ?? deal.get).length }; setSigned(null); writeDeal(d); };
   const turn = Math.floor(useSimStore.getState().gameHours / 168), regard = () => useDiplomacyStore.getState().opinionOf(them, me);
-  const sign = () => {
-    const before = regard(), r = order(`Deal with ${nameOf(them)}`, () => sendDeal(deal));
+  const sign = () => { const i = toBuild(deal); if (i) askFactory({ buyer: them, design: i.design, count: i.count, price: i.price, sign: (site) => signAt(site) }); else signAt(); };
+  const signAt = (site?: string): { ok: boolean; reason?: string } => {
+    const before = regard(), r = order(`Deal with ${nameOf(them)}`, () => sendDeal(deal, site));
     touchStockpiles();
-    if (!r.ok) return onSay({ text: r.reason ?? 'They say no.' });
+    if (!r.ok) { onSay({ text: r.reason ?? 'They say no.' }); return r; }
     if (offer) dropOffer(offer);
-    useMeeting.setState({ offer: null }); noteDone({ them, says: 'Signed a deal', by: Math.round(regard() - before), turn, at: lastOrder() }); setSigned('Signed'); clearDeal(); useMeeting.setState({ was: [] }); grown.current = { give: 0, get: 0 }; onSay({ text: '“Agreed. A pleasure.”', by: Math.max(1, regard() - before) });
+    useMeeting.setState({ offer: null }); noteDone({ them, says: 'Signed a deal', by: Math.round(regard() - before), turn, at: lastOrder() }); setSigned('Signed'); clearDeal(); useMeeting.setState({ was: [] }); grown.current = { give: 0, get: 0 }; onSay({ text: '“Agreed. A pleasure.”', by: Math.max(1, regard() - before) }); return { ok: true };
   };
   const give = () => {
     const before = regard(), r = order(`Gift to ${nameOf(them)}`, () => giveGift(deal)); touchStockpiles();

@@ -9,7 +9,8 @@ import { money } from '@/lib/format';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { mapControl } from '@/map/mapControl';
 import { neighbours } from '@/sim/graph';
-import { domainOfType, takesGround, unitName, type Unit } from '@/sim/units';
+import { domainOfType, genericName, takesGround, unitName, type Unit } from '@/sim/units';
+import { freeTitle, fullName, titlesIn } from '@/config/unitNames';
 import { isLake, landZones, zoneById, zoneProvince, zonesOf, type Zone } from '@/sim/zones';
 import { playerActor } from '@/store/diplomacyStore';
 import { supplyReach } from '@/store/landWar';
@@ -128,6 +129,12 @@ export function priceToStand(code: string): { money: number; turns: number } {
   const me = playerActor() ?? '', x = modelByCode.get(code)!, u = unitOf(code);
   return u ? { money: crewOf(me, code).money, turns: u.turns } : { money: priceOf(me, x.type, code), turns: turnsFor(me, x.type, code) };
 }
+/** What the next unit will be called: its country's next free name, another one after a Shuffle, or what was typed. */
+const naming = { turn: 0, typed: '' };
+function nextName(code: string): { title?: string; whole: string } {
+  const me = playerActor() ?? '', type = modelByCode.get(code)!.type, units = useUnitStore.getState().units, title = freeTitle(me, type, titlesIn(me, units), naming.turn);
+  return { title, whole: fullName(me, type, genericName({ type, number: 1 + Math.max(0, ...units.filter((u) => u.nation === me && u.type === type).map((u) => u.number)) }), title) };
+}
 const label = (code: string) => { const x = modelByCode.get(code)!; return UNIT_TYPES[x.type].label.toLowerCase(); };
 
 /** Put one unit of this design, or of this plain kind, on the map: its places light up, the next click says where, and Confirm does it. */
@@ -137,6 +144,8 @@ export function askPlace(code: string): Did {
   if (!x) return { ok: false, reason: 'Nobody makes that' };
   lit = zonesFor(me, x.type);
   const none = noPlace(code); if (none) return { ok: false, reason: none.says };
+  naming.turn = 0; naming.typed = '';
+  const name = { of: () => naming.typed || nextName(code).whole, shuffle: () => { naming.turn++; naming.typed = ''; }, set: (v: string) => { naming.typed = v.trim().slice(0, 60); } };
   const p = priceToStand(code), word = label(code), cost = p.money > 0 ? ` Its people and trucks cost ${money(p.money)}.` : '', when = p.turns <= 1 ? 'It stands there next turn.' : `It stands there in ${p.turns} turns.`;
   begin({
     label: `Where shall the new ${word} stand?`, placing: code, valid: new Set(lit.keys()), zones: litZones,
@@ -144,7 +153,7 @@ export function askPlace(code: string): Did {
     says: (pid) => {
       const z = meant(pid, x.type), ok = z !== null && !!lit.get(pid)?.includes(z), at = provinceName(pid);
       if (!ok) return { title: `Not here: ${at}`, why: z === null ? (onAnyZone(x.type) ? 'Pick one of the lit zones' : `We have no ${KIND_WORD[RAISED_AT[domainOfType(x.type)]]} with room here`) : placeWhyNot(me, x.type, z) ?? 'Pick one of the lit zones' };
-      return { title: `Place the ${word} in ${at}`, unit: code, detail: `${zoneSays(x.type, z!, me)}. ${when}${cost}`, zones: [z!], yes: 'Place it here' };
+      return { title: `Place the ${word} in ${at}`, unit: code, detail: `${zoneSays(x.type, z!, me)}. ${when}${cost}`, zones: [z!], name, yes: 'Place it here' };
     },
     go: (pid) => { const z = meant(pid, x.type); if (z === null) return; const r = placeUnit(code, pid, z); done(code, r); },
   });
@@ -173,8 +182,15 @@ function done(code: string, r: Did): void {
 export function placeUnit(code: string, pid: number, zone?: number): Did {
   const x = modelByCode.get(code); if (!x) return { ok: false, reason: 'Nobody makes that' };
   const r = useUnitStore.getState().raise(x.type, pid, code, onAnyZone(x.type) ? zone ?? mainZone(pid) : undefined);
+  if (r.ok) { const u = useUnitStore.getState().units.at(-1)!, n = nameFor(code, u); if (n) useUnitStore.setState((s) => ({ units: s.units.map((v) => (v.id === u.id ? { ...v, ...n } : v)), rev: s.rev + 1 })); naming.turn = 0; naming.typed = ''; }
   if (r.ok && unitOf(code)) tellMade(code);
   return r;
+}
+/** The name that was picked beside Confirm, for the unit that now stands there. */
+function nameFor(code: string, u: Unit): Partial<Unit> | null {
+  if (naming.typed) return useUnitStore.getState().units.some((x) => x.nation === u.nation && x.id !== u.id && unitName(x) === naming.typed) ? null : { customName: naming.typed };
+  if (!naming.turn) return null;
+  const title = freeTitle(u.nation, modelByCode.get(code)!.type, titlesIn(u.nation, useUnitStore.getState().units.filter((x) => x.id !== u.id)), naming.turn); return title ? { title } : null;
 }
 /** The place a careful general would choose: near a front, else the biggest town. For the bots, the checks and whoever does not want to choose. */
 export function placeBest(code: string): Did {

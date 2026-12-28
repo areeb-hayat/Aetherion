@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 10 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 11 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -762,3 +762,17 @@ The owner was not asked about these.
 68. Orders are for whole units: nobody makes one tank.
 69. Naval reactors have a card of their own on the shipyard's board, so that the way to submarines can be seen.
 70. The small bars over the factories on the map come with slice 12, with the rest of the tags.
+
+**From building slice 11**
+
+71. An order pays a third at signing, the rest in equal parts while the factory works on it.
+72. A lent factory goes back to its own work without setting up again: its tools were only put aside.
+73. An order whose factory is lost is taken over by an idle one of the same kind; with none idle a notice asks us.
+74. Called off by us, all they paid comes back to them. If they stop paying, we wait 13 turns, then keep what was paid at signing.
+75. The price of what we put up is ours and does not fall by itself. The others' prices fall by 1.5% a turn nobody comes, down to 60%.
+76. A buyer finds a thing worth 90 to 120% of its fair price, 15% more if he has none of the kind; up to 1.35 times that he bids lower, above it he only looks.
+77. One buyer writes a turn at most. Told no, he asks for the same thing again after eight turns at the earliest.
+78. Whoever is at war with the buyer, or his rival, thinks 5 less of us for the sale. The letter names them.
+79. The market is not empty on the first day. At most four things of one kind are on it at once.
+80. A buyer's letter, and an order for our factories, lie open on the table like any question. Other offers lie together in the pile.
+81. A country whose list of names runs out goes on with its towns, then with "Barak II". Militia and satellites have no name of their own.

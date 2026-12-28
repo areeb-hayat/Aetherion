@@ -12,6 +12,7 @@
  *  after a peace — a nation whose stats still count provinces it has lost.
  */
 import { create } from 'zustand';
+import { placesOf } from '@/config/unitNames';
 import type { Nation, Province, WorldData } from '@/types';
 import type { City } from '@/map/data/mapLoader';
 import { NOBODY as NO_COLOUR } from '@/config/countryColours';
@@ -83,6 +84,10 @@ export const useWorldStore = create<WorldState>((set, get) => ({
       basePopulation,
       home: new Map(data.provinces.filter((p) => p.nationId).map((p) => [p.id, p.nationId!])),
     });
+    // where a country's own list of names ends, its units are called after its towns (config/unitNames)
+    const towns = new Map<string, string[]>();
+    for (const p of [...data.provinces].sort((a, b) => (b.data.population ?? 0) - (a.data.population ?? 0) || a.id - b.id)) if (p.nationId && !p.isSea && !p.name.includes(',')) { const l = towns.get(p.nationId); if (!l) towns.set(p.nationId, [p.name]); else if (l.length < 900) l.push(p.name); }
+    const none: readonly string[] = []; placesOf.of = (n) => towns.get(n) ?? none; for (const [n, l] of towns) towns.set(n, [...new Set(l)]);
   },
 
   dress: (id, as) => {

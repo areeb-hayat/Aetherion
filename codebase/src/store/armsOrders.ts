@@ -1,6 +1,7 @@
 /**
- * The arms market (A4, docs/SPEC_ARMS.md 6): weapons built to order, ours and everybody else's, by one set of rules. An order is a number of one design out of one seller's plants, paid for as it is handed over.
+ * The arms market (A4, docs/SPEC_ARMS.md 6): weapons built to order, ours and everybody else's, by one set of rules. An order is a number of one design out of one seller's plants, a third paid at signing and the rest by the turn.
  * What a country owes comes before its own stock (store/plants), so its plants work until the order is filled. Late, or called off, it costs the seller its good name.
+ * An order to us is given to one factory of ours, which puts its own work aside until it is filled (docs/SPEC_CLEAR_PLAY.md 8b).
  * Orders are saved with the deals (store/dealState). The talking is done at the deal desk (store/dealItems `made`, store/dealDesk).
  */
 import { ARMS_TRADE, batchOf, DESIGNS, loadOf, isKit, INTERCEPTOR, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
@@ -10,7 +11,7 @@ import { modelByCode } from '@/config/models';
 import { TECHS } from '@/config/research';
 import type { UnitType } from '@/config/units';
 import { spendTreasury } from '@/engine/engineSingleton';
-import { money } from '@/lib/format';
+import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { genTier } from '@/sim/deals';
 import { dirKey, isRival, pairKey } from '@/sim/diplomacy';
@@ -22,10 +23,13 @@ import { useBuildingStore, type Site } from '@/store/buildings';
 import { atWar, closeTo, foesOf, hours, me, nm, TURN_H } from '@/store/dealCase';
 import { dealsNow, keptFor, nextId, owedBy, setDeals, type ArmsOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { addMade, heldOf, lineOf, mayMake, plantsOf, tellMade, wantMade } from '@/store/plants';
+import { addMade, comesNext, heldOf, jobTurns, jobWhyNot, lendTo, lineOf, mayMake, plantsOf, stopped, takeBack, tellMade, wantMade } from '@/store/plants';
+import { waitsOn } from '@/store/works';
 import { wanted } from '@/store/recruit';
 import { adjust } from '@/store/reputation';
 import { knows } from '@/store/research';
+import { lentDesk } from '@/store/lentDesk';
+import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
 import { news, resting, setRest } from '@/store/statecraft';
 import { basePrice } from '@/store/stockTrade';
@@ -55,8 +59,15 @@ function plantsBy(nation: string): Site[] {
 }
 const plantsFor = (nation: string, design: string): Site[] => plantsBy(nation).filter((s) => PLANT_BY_CODE.get(s.code) === DESIGNS[design].kind);
 
+/** The factories of ours that could build this for somebody: the idle first, then the soonest done. `why`: what keeps one from it. `idle`: it stands still now anyway. */
+export function orderSites(design: string, count: number): { id: string; turns: number; idle: boolean; why: string | null }[] {
+  return plantsFor(me(), design).map((s) => { const l = lineOf(s.id), why = jobWhyNot(s.id, design); return { id: s.id, turns: why ? Infinity : jobTurns(s.id, design, count), idle: !l.study && !l.bomb && !l.job && !!l.order && l.order.n <= l.order.done, why }; })
+    .sort((a, b) => Number(!!a.why) - Number(!!b.why) || Number(b.idle) - Number(a.idle) || a.turns - b.turns || (a.id < b.id ? -1 : 1));
+}
+const promised = (turns: number): number => Math.ceil(turns * ARMS_TRADE.slack) + ORDER.ship;
 /** Turns until `count` more of a design could be handed over, behind everything already owed: what the lines on it make, or one plant turned over to it. */
 export function turnsToFill(seller: string, design: string, count: number): number {
+  if (seller === me()) return promised(Math.min(...orderSites(design, count).map((x) => x.turns), Infinity));
   const all = plantsFor(seller, design), on = all.filter((s) => lineOf(s.id).design === design);
   // a plant that owes something else is not free to turn over
   const free = all.find((s) => !owedBy(seller, lineOf(s.id).design)), lines = on.reduce((n, s) => n + lineOf(s.id).level, 0) || (free ? lineOf(free.id).level : 0);
@@ -78,7 +89,7 @@ export function saleWhyNot(seller: string, buyer: string, design: string): strin
   const us = me(), who = seller === us ? 'We' : nm(seller), it = seller === us ? '' : 's';
   if (!mayMake(seller, design)) return `${who} cannot make it`;
   if (!plantsFor(seller, design).length) return `${who} ${seller === us ? 'have' : 'has'} no plant for it`;
-  if (!Number.isFinite(turnsToFill(seller, design, 1))) return `${who} ${seller === us ? 'have' : 'has'} every plant busy with other orders`;
+  if (!Number.isFinite(turnsToFill(seller, design, 1))) return `${who} ${seller === us ? 'have no factory free for it' : 'has every plant busy with other orders'}`;
   if (seller !== us && ARMS_TRADE.kept.includes(design)) return `${who} sell${it} it to nobody`;
   const tech = DESIGNS[design].tech;
   if (dealsNow().designs[seller]?.includes(design) && tech && !knows(seller, tech)) return `${who} build${it} it under licence and may not sell it`;
@@ -94,15 +105,44 @@ export const worthOf = (design: string): number => DESIGNS[design].cost + (Objec
 export const fairPrice = (seller: string, buyer: string, design: string): number =>
   worthOf(design) * (1 + ORDER.margin[designTier(design)] * (1 - DRILL_FRIENDS.margin * trainedWith(seller, buyer)) + (atWar(buyer) ? ORDER.warBuyer : 0));
 
+/** What is paid at signing, and each turn while it is being made. */
+export function termsOf(total: number, turns: number): { signed: number; pay: number } {
+  const step = (v: number) => (v < 1e7 ? 1e5 : 1e6), signed = Math.round((total * ARMS_TRADE.first) / step(total * ARMS_TRADE.first)) * step(total * ARMS_TRADE.first), each = (total - signed) / Math.max(1, turns);
+  return { signed, pay: Math.ceil(each / step(each)) * step(each) };
+}
+/** Turns of making the money is spread over: without the slack that is promised. */
+const making = (turns: number): number => Math.max(1, Math.round((turns - ORDER.ship) / ARMS_TRADE.slack));
+export const payTerms = (seller: string, design: string, count: number, price: number, site?: string): { signed: number; pay: number; turns: number } => {
+  const turns = making(site ? promised(jobTurns(site, design, count)) : turnsToFill(seller, design, count)); return { ...termsOf(price * count, turns), turns };
+};
+/** The factory picked for the order that is being signed (features/factory/OrderAsk); none: the first that stands idle, else the soonest done. */
+let picked: string | undefined;
+export function withFactory<T>(site: string | undefined, sign: () => T): T { picked = site; try { return sign(); } finally { picked = undefined; } }
+
 /** Sign it: the seller owes it from now on. `fair`: what a piece is worth, so a price below it (the rest was paid in the deal) comes back if the order dies. */
 export function placeOrder(seller: string, buyer: string, design: string, count: number, price: number): ArmsOrder {
-  const h = hours(), o: ArmsOrder = { id: nextId('A'), seller, buyer, design, left: count, total: count, price, fair: fairPrice(seller, buyer, design), from: h + ORDER.ship * TURN_H, due: h + turnsToFill(seller, design, count) * TURN_H };
+  const h = hours(), mine = seller === me(), site = mine ? picked ?? orderSites(design, count).find((x) => !x.why)?.id : undefined, turns = site ? promised(jobTurns(site, design, count)) : turnsToFill(seller, design, count), t = termsOf(price * count, making(turns));
+  let o: ArmsOrder = { id: nextId('A'), seller, buyer, design, left: count, total: count, price, fair: fairPrice(seller, buyer, design), from: h + ORDER.ship * TURN_H, due: h + (Number.isFinite(turns) ? turns : ARMS_TRADE.longest) * TURN_H, paid: 0, signed: t.signed, pay: t.pay, ...(mine ? { ready: 0 } : {}) };
+  if (settle(buyer, seller, t.signed)) o = { ...o, paid: t.signed };
   setDeals({ arms: [...dealsNow().arms, o] });
-  if (seller !== me()) wantMade(seller, design, false);
+  if (site) o = giveOrder(o.id, site).ok ? { ...o, site } : o;
+  if (!mine) wantMade(seller, design, false);
   const f = forceOf(design);
   if (f && buyer !== me()) setRest(`renew:${f}:${buyer}`, Math.ceil(renewEvery(buyer, f) / 2));
   return o;
 }
+
+const change = (id: string, next: Partial<ArmsOrder>) => setDeals({ arms: dealsNow().arms.map((x) => (x.id === id ? { ...x, ...next } : x)) });
+/** The factory of ours that works on it, or undefined. */
+export const siteOf = (o: ArmsOrder): string | undefined => (o.site && lineOf(o.site).job?.order === o.id && plantsBy(me()).some((s) => s.id === o.site) ? o.site : undefined);
+/** Give an order of ours to a factory. */
+export function giveOrder(id: string, site: string): { ok: boolean; reason?: string } {
+  const o = dealsNow().arms.find((x) => x.id === id); if (!o || o.seller !== me()) return { ok: false, reason: 'That order is over' };
+  const n = o.left - (o.ready ?? 0); if (n <= 0) return { ok: false, reason: 'It is made already' };
+  const r = lendTo(site, id, o.buyer, o.design, n); if (r.ok) change(id, { site, told: undefined });
+  return r;
+}
+lentDesk.made = (id, n) => { const o = dealsNow().arms.find((x) => x.id === id); if (o) change(id, { ready: (o.ready ?? 0) + n }); };
 
 type Force = keyof typeof ARMS_TRADE.renew;
 const FORCES = Object.keys(ARMS_TRADE.renew) as Force[];
@@ -135,7 +175,10 @@ function settle(from: string, to: string, amount: number): boolean {
 /** The order is over with some of it undelivered. Whoever let the other down is thought less of; what was paid ahead comes back. */
 function endOrder(o: ArmsOrder, fault: 'seller' | 'buyer' | null, says: string): void {
   setDeals({ arms: dealsNow().arms.filter((x) => x.id !== o.id) });
-  const back = Math.max(0, o.fair - o.price) * o.left, us = me(), other = o.seller === us ? o.buyer : o.seller, ours = o.seller === us || o.buyer === us;
+  // paid ahead: the money for what never came; a buyer who walks away leaves what was paid at signing
+  const ahead = Math.max(0, (o.paid ?? 0) - o.price * (o.total - o.left)), back = fault === 'buyer' ? Math.max(0, ahead - (o.signed ?? 0)) : ahead + Math.max(0, o.fair - o.price) * o.left, us = me(), other = o.seller === us ? o.buyer : o.seller, ours = o.seller === us || o.buyer === us;
+  if (o.site && lineOf(o.site).job?.order === o.id) takeBack(o.site);
+  if (o.ready) addMade(o.seller, o.design, o.ready); // what stands finished stays with whoever built it
   if (fault !== null && back > 0) settle(o.seller, o.buyer, o.seller === us ? back : Math.min(back, aiMoney(o.seller)));
   if (fault) {
     const [bad, hurt] = fault === 'seller' ? [o.seller, o.buyer] : [o.buyer, o.seller], share = o.left / o.total, R = ARMS_TRADE.broken;
@@ -152,17 +195,23 @@ export function callOffOrder(id: string): { ok: boolean; reason?: string } {
   return { ok: true };
 }
 
-/** Arms that should change hands next turn: what we are paid, less what we pay. */
+/** Our factory stands still, so the buyer does not pay for the turn. */
+const halted = (o: ArmsOrder): boolean => { const id = siteOf(o), s = id ? plantsBy(me()).find((x) => x.id === id) : undefined; return o.seller === me() && (o.ready ?? 0) < o.left && (!s || !!stopped(s) || !!waitsOn(`line:${id}`)); };
+/** What the buyer owes this turn: its share while the thing is being made, and all that is left when the last of it is handed over. */
+const owes = (o: ArmsOrder, last: boolean): number => { const open = Math.max(0, o.price * o.total - (o.paid ?? 0)); return last ? open : halted(o) ? 0 : Math.min(open, (o.pay ?? 0) * (1 + (o.unpaid ?? 0))); };
+
+/** Arms money that should change hands next turn: what we are paid, less what we pay. */
 export function nextArmsMoney(): number {
   const us = me(), h = hours() + TURN_H;
   let n = 0;
   for (const o of dealsNow().arms) {
     if (o.seller !== us && o.buyer !== us) continue;
-    const lot = Math.min(lotOf(o.design), o.left), bill = lot * o.price;
-    if (h < o.from || cutOff(o.seller, o.buyer) || purse(o.buyer) < bill) continue;
+    if (cutOff(o.seller, o.buyer)) continue;
     // what the plants add this week counts: it is made before it is handed over
-    const made = plantsFor(o.seller, o.design).reduce((x, s) => { const l = lineOf(s.id); return x + (l.design === o.design && !(l.toolUntil && l.toolUntil > h) ? DESIGNS[o.design].perTurn * l.level + l.part : 0); }, 0);
-    if (heldOf(o.seller, o.design) + Math.floor(made) >= lot) n += o.seller === us ? bill : -bill;
+    const lot = Math.min(lotOf(o.design), o.left), mine = o.seller === us, site = mine ? siteOf(o) : undefined;
+    const has = mine ? (o.ready ?? 0) + (site ? comesNext(site) : 0) : heldOf(o.seller, o.design) + plantsFor(o.seller, o.design).reduce((x, s) => x + (lineOf(s.id).design === o.design ? comesNext(s.id) : 0), 0);
+    const bill = owes(o, h >= o.from && has >= lot && o.left - lot <= 0);
+    if (purse(o.buyer) >= bill) n += mine ? bill : -bill;
   }
   return n;
 }
@@ -173,13 +222,14 @@ export function armsTurn(h: number): void {
   for (const o0 of dealsNow().arms) {
     let o = o0;
     const mine = o.seller === us, forUs = o.buyer === us, off = cutOff(o.seller, o.buyer), lot = Math.min(lotOf(o.design), o.left);
-    const keep = (next: Partial<ArmsOrder>) => { o = { ...o, ...next }; setDeals({ arms: dealsNow().arms.map((x) => (x.id === o.id ? o : x)) }); };
+    const keep = (next: Partial<ArmsOrder>) => { o = { ...o, ...next }; change(o.id, next); };
     if (off) {
       // a ban or sanctions of the seller's own making is a recall, and breaks its word; a war is a war
       const recall = !foesOf(o.seller).includes(o.buyer) && (armsBanned(o.seller, o.buyer) || (D().sanctions[dirKey(o.seller, o.buyer)] ?? []).length > 0);
       endOrder(o, recall ? 'seller' : null, off);
       continue;
     }
+    if (mine) lost(o);
     if (!mine) {
       wantMade(o.seller, o.design, false);
       if (!o.delayed && atWar(o.seller) && h < o.due) {
@@ -187,20 +237,23 @@ export function armsTurn(h: number): void {
         if (forUs) news('MEDIUM', `Our order from ${nm(o.seller)} is late`, 'They are at war, and their own army comes first.');
       }
     }
-    if (h >= o.from && heldOf(o.seller, o.design) >= lot) {
-      const bill = lot * o.price;
+    const go = h >= o.from && (mine ? o.ready ?? 0 : heldOf(o.seller, o.design)) >= lot, bill = owes(o, go && o.left - lot <= 0);
+    if (bill > 0) {
       if (purse(o.buyer) < bill || !settle(o.buyer, o.seller, bill)) {
         const unpaid = (o.unpaid ?? 0) + 1;
-        if (unpaid === 1 && (mine || forUs)) news('MEDIUM', forUs ? `We cannot pay ${nm(o.seller)}` : `${nm(o.buyer)} cannot pay us yet`, `${cap(pieces(lot, o.design))} wait for ${money(bill)}.`);
+        if (unpaid === 1 && (mine || forUs)) news('MEDIUM', forUs ? `We cannot pay ${nm(o.seller)}` : `${nm(o.buyer)} cannot pay us yet`, `${cap(pieces(o.left, o.design))} wait for ${money(bill)}.`);
         if (unpaid > ARMS_TRADE.late.over) endOrder(o, 'buyer', forUs ? 'We never paid for it' : `${nm(o.buyer)} never paid for it`); else keep({ unpaid });
         continue;
       }
-      addMade(o.seller, o.design, -lot);
-      if (forUs || isMissileId(o.design) || heldOf(o.buyer, o.design) < lot) addMade(o.buyer, o.design, lot); // one lot stands ready; past that they take the place of what is worn out
+      keep({ paid: (o.paid ?? 0) + bill, unpaid: undefined });
+    }
+    if (go) {
       const left = o.left - lot;
-      keep({ left, unpaid: undefined });
+      if (mine) keep({ left, ready: (o.ready ?? 0) - lot }); else { addMade(o.seller, o.design, -lot); keep({ left }); }
+      if (forUs || isMissileId(o.design) || heldOf(o.buyer, o.design) < lot) addMade(o.buyer, o.design, lot); // one lot stands ready; past that they take the place of what is worn out
       if (forUs) { if (batchOf(o.design)) tellMade(o.design, nm(o.seller)); else news('INFO', `${cap(pieces(lot, o.design))} from ${nm(o.seller)}`, `They are in our stock.${left ? ` ${left} still to come.` : ''}`); }
-      if (mine) news('INFO', `${cap(pieces(lot, o.design))} handed to ${nm(o.buyer)}`, `They paid ${money(bill)}.${left ? ` ${left} still to go.` : ' The order is filled.'}`);
+      if (mine) news(left ? 'INFO' : 'MEDIUM', `${cap(pieces(lot, o.design))} handed to ${nm(o.buyer)}`, left ? `${left} still to go. They have paid ${money(o.paid ?? 0)} of ${money(o.price * o.total)}.` : `The order is filled, and all ${money(o.price * o.total)} of it is paid.${o.site ? ` ${backAt(o.site)}` : ''}`);
+      if (left <= 0 && mine && (o.ready ?? 0) > 0) { addMade(us, o.design, o.ready!); if (batchOf(o.design)) tellMade(o.design); } // a factory makes whole units: what is over is ours
       if (left <= 0) {
         setDeals({ arms: dealsNow().arms.filter((x) => x.id !== o.id) });
         if (!o.late) { const R = ARMS_TRADE.word; adjust(o.seller, o.buyer, 0, `Filled an arms order for ${nm(o.buyer)}`, h, R.trust); D().applyDelta(o.buyer, o.seller, R.regard); }
@@ -220,6 +273,22 @@ export function armsTurn(h: number): void {
       keep({ late });
     }
   }
+}
+
+/** "The factory in Lahore goes on with its own work: multirole fighter." */
+function backAt(site: string): string {
+  const s = plantsBy(me()).find((x) => x.id === site); if (!s) return '';
+  const l = lineOf(site), at = useWorldStore.getState().provinces.get(s.pid)?.name ?? 'our province', what = l.study ? TECHS.find((t) => t.id === l.study)?.name : l.order && l.order.n <= l.order.done ? null : DESIGNS[l.design].name;
+  return what ? `The factory in ${at} goes on with its own work: ${what.toLowerCase()}.` : `The factory in ${at} is free again.`;
+}
+export const ORDER_NOTICE = 'order:';
+/** Its factory is gone (taken, destroyed, or there was none free): an idle one takes over by itself; else we are asked, once. */
+function lost(o: ArmsOrder): void {
+  if (siteOf(o) || (o.ready ?? 0) >= o.left) return;
+  const idle = orderSites(o.design, o.left).find((x) => !x.why && x.idle); if (idle && giveOrder(o.id, idle.id).ok) return;
+  if (o.told) return;
+  change(o.id, { site: undefined, told: true });
+  useNotificationStore.getState().push({ id: `${ORDER_NOTICE}${o.id}`, gameDate: gameDate(hours()), category: 'MILITARY', kind: 'works', severity: 'HIGH', headline: `Nobody makes the order for ${nm(o.buyer)}`, detail: `${cap(pieces(o.left, o.design))} are owed. Give it to one of our factories, or we shall be late.` });
 }
 
 /* ---- the others buy -------------------------------------------------------------------------------------------------- */

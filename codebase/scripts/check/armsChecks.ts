@@ -361,7 +361,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const all = airBases('IND'), crowd = useUnitStore.getState().units, room = homeFor('AIR-02').base;
     if (room === undefined) useUnitStore.setState({ units: crowd.filter((u) => !(u.nation === 'IND' && u.location === all[0].province && domainOfType(u.type) === 'air')) });
     const m0 = useSimStore.getState().treasury, n0 = units().length, choices = noticeChoices(card()!);
-    ok(choices.length === 1 && choices[0].label === 'Recruit a squadron' && !WORDS.test(choices[0].hint ?? ''), `one button: ${choices[0].label}, ${choices[0].hint}`);
+    ok(choices.map((x) => x.id).join() === 'recruit,sell' && choices[0].label === 'Recruit a squadron' && !WORDS.test(choices[0].hint ?? ''), `one button: ${choices[0].label}, ${choices[0].hint}`);
     choices[0].run(); ok(useUIStore.getState().pick?.placing === 'AIR-02', 'it lights the bases on the map'); useUIStore.setState({ pick: null }); ok(placeBest('AIR-02').ok, 'and it stands at one of them');
     const u = units().find((x) => x.order?.kind === 'FORMING')!;
     ok(units().length === n0 + 1 && u.type === 'FIGHTER' && madeOf('IND', 'AIR-02') === 22 && useSimStore.getState().treasury === m0, 'a squadron forms out of eighteen, and costs nothing twice');
@@ -371,7 +371,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const full = airBases('IND').flatMap((i) => Array.from({ length: 3 }, (_, k) => ({ ...u, id: `x${i.id}${k}`, location: i.province, order: undefined })));
     useUnitStore.setState((s) => ({ units: [...s.units, ...full] }));
     const other = noticeChoices(card()!), at = homeFor('AIR-02');
-    ok(at.base === undefined && other.length === 1 && other[0].label === 'Build an air base' && !WORDS.test(other[0].hint ?? ''), `no room: ${other[0].label}. ${other[0].hint}`);
+    ok(at.base === undefined && other.map((x) => x.id).join() === 'recruit,sell' && other[0].label === 'Build an air base' && !WORDS.test(other[0].hint ?? ''), `no room: ${other[0].label}. ${other[0].hint}`);
     other[0].run(); ok(useUnitStore.getState().building[at.build!] !== undefined, 'and the button orders it');
     ok(homeFor('AIR-02').build !== at.build, 'the next one would stand elsewhere');
   });

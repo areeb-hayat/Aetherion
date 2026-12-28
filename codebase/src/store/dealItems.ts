@@ -3,6 +3,7 @@
  * of it can be had, what it is worth to the OTHER side, how it is handed over, and how it is said. The desk (store/dealDesk) asks
  * these and nothing else, so a new kind of thing (a lease in S7b, a tariff in S8) is one more entry here.
  */
+import { freeTitle, titlesIn } from '@/config/unitNames';
 import { amountGoods } from '@/lib/amount';
 import { BILATERAL } from '@/config/finance';
 import { GOODS_TIER, ITEM_TIER, LOAN, NEED, ORDER, SIZE, TECH, type Tier } from '@/config/dealsDictionary';
@@ -29,7 +30,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { capitalProvinceOf } from '@/sim/territory';
 import { isSovereign } from '@/sim/sovereignty';
-import { domainOfType, domainWeight, isActive, powerDomain, type Unit } from '@/sim/units';
+import { domainOfType, domainWeight, isActive, powerDomain, unitName, type Unit } from '@/sim/units';
 import { forcesOf } from '@/sim/military';
 import { buildOrbat, rivalsOf, seedInstallations, type Installation } from '@/sim/orbat';
 import { spendTreasury } from '@/engine/engineSingleton';
@@ -47,6 +48,7 @@ import { useSimStore } from '@/store/simStore';
 import { publishRaisedOf, useUnitStore } from '@/store/unitStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { STOCK_IDS } from '@/config/stockpiles';
+import { lotDesk } from '@/store/lotDesk';
 import { asBooked, useUsed } from '@/store/usedState';
 import { dealsNow, keptFor, nextId, setDeals, type UnitOrder } from '@/store/dealState';
 import { foesOf, hours, nm, sworn, theirMost, theirRate, TURN_H, TURNS_A_YEAR, type Case } from '@/store/dealCase';
@@ -64,7 +66,7 @@ import { spareGw, wireWhyNot } from '@/store/gridWays';
 import { openLine } from '@/store/powerLines';
 
 import { ARMS_TRADE, batchOf, DESIGNS, pieces } from '@/config/armsDictionary';
-import { designTier, fairPrice, hasUseFor, lotOf, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
+import { designTier, fairPrice, hasUseFor, payTerms, lotOf, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
 
 export type Giver = 'us' | 'them';
 type Of<K extends ItemKind> = Extract<DealItem, { kind: K }>;
@@ -142,6 +144,7 @@ export function costOfItem(i: DealItem, g: Giver, c: Case, turns: number): numbe
   if (i.kind === 'made') return DESIGNS[i.design] ? worthOf(i.design) * i.count : 0;
   if (i.kind === 'units') { const x = modelByCode.get(i.code); return x ? spareUnits(by, i.code).slice(0, i.count).reduce((n, u) => n + wornShare(u, to), 0) * Math.min(newPrice(c.me, x.type, i.code), newPrice(c.them, x.type, i.code)) * ORDER.usedPrice * GOODS_COST : 0; }
   if (i.kind === 'power') return i.gw * GRID.price * GOODS_COST * i.turns;
+  if (i.kind === 'lot') return 0; // what one of ours goes for is ours to say
   return i.kind === 'money' ? i.amount * turns : 0;
 }
 /** What a thing is worth to us, in dollars: money and goods at the going price, the rest at what they would have to be paid for it. */
@@ -291,7 +294,15 @@ const unitsItem: Handler<'units'> = {
     return `${base} ${f.used ? 'from their own ranks' : 'built for us'}, ${i.count > 1 ? 'the first ' : ''}in ${f.first} turns`;
   },
 };
-/** Weapons built to order (A4): the item carries its own price, paid as they are handed over. `fairMade`: the price they would sign at, with what they ask on top. */
+/** One thing on the arms market: the market has the last word on it. */
+const lotItem: Handler<'lot'> = {
+  tier: () => 1,
+  block: (i, g, c) => lotDesk.block(i.id, g, c.them),
+  worth: (i, g, c, _t, ask) => (g === 'us' ? lotDesk.worth(i.id, g, c.them) * (1 + Math.max(0, ask)) : -lotDesk.worth(i.id, g, c.them) / (1 + Math.max(0, ask))) * c.cash,
+  deliver: (i, g, c) => lotDesk.deliver(i.id, g, c.them),
+  words: (i) => lotDesk.words(i.id),
+};
+/** Weapons built to order (A4): the item carries its own price, a third paid at signing and the rest by the turn. `fairMade`: the price they would sign at, with what they ask on top. */
 export const fairMade = (i: Of<'made'>, g: Giver, c: Case, ask: number): number => {
   const p = g === 'us' ? (fairPrice(c.me, c.them, i.design) * c.cash) / (1 + Math.max(0, ask)) : (fairPrice(c.them, c.me, i.design) * (1 + Math.max(0, ask))) / c.cash;
   // nobody could have it built for less than it takes to make, so nobody offers us less
@@ -309,7 +320,7 @@ const madeItem: Handler<'made'> = {
     if (x && !Number.isFinite(priceAt(buyer, x.type, i.design))) return `${buyer === c.me ? 'We have' : `${nm(buyer)} has`} no coast to put a warship on`;
     if (dealsNow().arms.some((o) => o.seller === seller && o.buyer === buyer && o.design === i.design)) return 'An order for these is running between us already';
     if (g === 'us') return isRival(c.them, c.me) ? 'They would not fight with what a rival can take away' : null;
-    return i.price * Math.min(i.count, lotOf(i.design)) > treasury() ? 'The treasury cannot pay for the first of them' : null;
+    return i.price * i.count * ARMS_TRADE.first > treasury() ? 'The treasury cannot pay what is due at signing' : null;
   },
   limit: (i, g, c) => {
     const lot = lotOf(i.design), size = SIZE.units[c.arms.tier] * lot, money$ = g === 'us' && i.price > 0 ? Math.floor((c.reserves * ARMS_TRADE.purse) / i.price) : Infinity, most = Math.min(size, money$);
@@ -323,7 +334,7 @@ const madeItem: Handler<'made'> = {
     const o = placeOrder(c.them, c.me, i.design, i.count, i.price);
     setDeals({ promises: [...dealsNow().promises, { id: o.id, by: c.me, to: c.them, kind: 'endUse', about: i.design, until: hours() + HONOUR.promise.turns * TURN_H }] });
   },
-  words: (i, g, c) => { const t = DESIGNS[i.design] ? turnsToFill(g === 'us' ? c.me : c.them, i.design, i.count) : Infinity; return DESIGNS[i.design] ? `${pieces(i.count, i.design)} built new, ${i.price > 0 ? `${money(i.price)} each as they arrive` : 'nothing more to pay'}${Number.isFinite(t) ? `, the last in ${t} turns` : ''}` : 'weapons'; },
+  words: (i, g, c) => { const t = DESIGNS[i.design] ? turnsToFill(g === 'us' ? c.me : c.them, i.design, i.count) : Infinity; if (!DESIGNS[i.design]) return 'weapons'; const p = payTerms(g === 'us' ? c.me : c.them, i.design, i.count, i.price); return `${pieces(i.count, i.design)} built new, ${i.price > 0 ? `${money(i.price * i.count)}: ${money(p.signed)} at signing and ${money(p.pay)} a turn` : 'nothing more to pay'}${Number.isFinite(t) ? `, the last in ${t} turns` : ''}`; },
 };
 /** Units change sides: they join the new army as a unit just raised does, and the power they were leaves the old one (carried by a unit that stays). `to` null: they leave the service (A6). */
 export const disband = (ids: ReadonlySet<string>, from: string): void => handOver(ids, from, null, 0);
@@ -333,8 +344,9 @@ export function handOver(ids: ReadonlySet<string>, from: string, to: string | nu
     const dom = powerDomain(domainOfType(u.type)), w = domainWeight(s.units, from, dom), stays = s.units.find((x) => x.nation === from && !ids.has(x.id) && x.strength > 0 && powerDomain(domainOfType(x.type)) === dom);
     if (stays && w > 0 && !u.raised) less.set(stays.id, (less.get(stays.id) ?? 0) + (forcesOf(from)[dom] * weightOf(u)) / w);
   }
+  const taken = to === null ? new Set<string>() : titlesIn(to, s.units), named = (u: Unit): { title?: string; once?: Unit['once'] } => { const title = freeTitle(to!, u.type, taken); if (title) taken.add(title); return { title, once: { nation: from, name: unitName(u), at: h } }; };
   const units = s.units.filter((u) => to !== null || !ids.has(u.id)).map((u): Unit => {
-    if (to !== null && ids.has(u.id)) return { ...u, nation: to, location: at, strength: 0, raised: undefined, upkeep, home: undefined, commanderId: undefined, customName: undefined, zone: undefined, order: { kind: 'FORMING', until: h } };
+    if (to !== null && ids.has(u.id)) return { ...u, ...named(u), nation: to, location: at, strength: 0, raised: undefined, upkeep, home: undefined, commanderId: undefined, customName: undefined, zone: undefined, order: { kind: 'FORMING', until: h } };
     const l = less.get(u.id);
     return l ? { ...u, raised: (u.raised ?? 0) - l } : u;
   });
@@ -547,6 +559,6 @@ const liftItem: Handler<'lift'> = {
   words: (i, g) => `${g === 'us' ? 'our' : 'their'} ${LIFT[i.what].says}`,
 };
 
-export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, power: powerItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
+export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, lot: lotItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, power: powerItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
 export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
 export { sanctioning, spareUnits, friendOf };

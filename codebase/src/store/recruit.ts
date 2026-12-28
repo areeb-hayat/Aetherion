@@ -1,3 +1,4 @@
+import { freeTitle, titlesIn } from '@/config/unitNames';
 import { START_FORCE } from '@/config/govern';
 import { PLAN } from '@/config/aiPlans';
 import { armyShare, plans, shrank } from '@/store/aiPlans';
@@ -127,10 +128,10 @@ export function recruitOptions(nation: string): RecruitOption[] {
 
 /** A unit still forming, ready to add to the store. */
 export function formingUnit(nation: string, type: UnitType, code: string | undefined, province: number, turns: number, t: number, units: readonly Unit[]): Unit {
-  const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number)), morale = newcomers(nation);
+  const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number)), morale = newcomers(nation), title = code === 'INF-05' ? undefined : freeTitle(nation, type, titlesIn(nation, units)); // (a militia is its town's own, and has no name in the army's list)
   return {
     id: `${nation}:${type}:${number}@${t}`,
-    nation, type, model: code, number, location: province, strength: 0, born: t, ...(domainOfType(type) === 'land' ? { gen: Math.round(forcesOf(nation).generation * 100) / 100 } : {}),
+    nation, type, model: code, number, ...(title ? { title } : {}), location: province, strength: 0, born: t, ...(domainOfType(type) === 'land' ? { gen: Math.round(forcesOf(nation).generation * 100) / 100 } : {}),
     order: { kind: 'FORMING', until: t + turns * TURN_DAYS * DAY },
     record: freshRecord(t), awards: [], ...(morale < 1 ? { morale } : {}),
   };

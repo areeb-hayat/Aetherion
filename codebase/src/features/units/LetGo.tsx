@@ -7,6 +7,7 @@ import { crewSize } from '@/store/manpower';
 import { canBeSold, listUnit, listWhyNot, ourPrice } from '@/store/usedMarket';
 import type { Unit } from '@/sim/units';
 import { Button } from '@/ui/kit';
+import { openMarket, sellThis } from '@/store/marketOpen';
 
 const people = (n: number) => Math.round(n / 100) * 100;
 export function LetGo({ units }: { units: readonly Unit[] }) {
@@ -16,8 +17,10 @@ export function LetGo({ units }: { units: readonly Unit[] }) {
   const many = units.length > 1, back = go.reduce((n, u) => n + crewSize(u.type), 0), scrap = go.reduce((n, u) => n + scrapOf(u), 0), keep = go.reduce((n, u) => n + (u.upkeep ?? 0), 0);
   return (
     <div className="space-y-2" data-testid="let-go">
-      {can.length > 0 && <Button className="w-full" title="The price falls slowly while nobody comes. Never sold to an enemy" onClick={() => each(can, (id) => listUnit(id, true), (n) => (n > 1 ? `${n} are on the list.` : 'It is on the list.'))}>{many ? `Offer ${can.length} for sale, about ${money(can.reduce((n, u) => n + ourPrice(u), 0))} in all` : `Offer for sale at ${money(ourPrice(can[0]))}`}</Button>}
-      {on.length > 0 && <Button className="w-full" onClick={() => each(on, (id) => listUnit(id, false), () => 'Off the list.')}>{on.length > 1 ? `Take ${on.length} off the list` : 'For sale: take it off the list'}</Button>}
+      {can.length === 1 && <Button className="w-full" title="We name the price. It stays ours until somebody buys it" onClick={() => sellThis({ unit: can[0].id })}>Sell it, about {money(ourPrice(can[0]))}</Button>}
+      {can.length > 1 && <Button className="w-full" title="Each at what it is worth. They stay ours until somebody buys them" onClick={() => each(can, (id) => listUnit(id, true), (n) => (n > 1 ? `${n} are on the list.` : 'It is on the list.'))}>{`Offer ${can.length} for sale, about ${money(can.reduce((n, u) => n + ourPrice(u), 0))} in all`}</Button>}
+      {on.length === 1 && <Button className="w-full" onClick={() => openMarket('ours', on[0].id)}>For sale at {money(ourPrice(on[0]))}: price and who looked</Button>}
+      {on.length > 0 && <Button className="w-full" onClick={() => each(on, (id) => listUnit(id, false), () => 'Off the list.')}>{on.length > 1 ? `Take ${on.length} off the list` : 'Take it off the market'}</Button>}
       {sure === key ? (
         <div className="space-y-2 border-th border-th-line bg-th-header p-2">
           <p className="text-th-row">{many ? `${go.length} units leave` : 'It leaves'} the army for good. {people(back).toLocaleString('en-US')} soldiers go home and can be called again; the scrap brings {money(scrap)}{keep > 0 ? `, and we save ${money(keep)} a year` : ''}.</p>

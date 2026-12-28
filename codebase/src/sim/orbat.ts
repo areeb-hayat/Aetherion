@@ -29,6 +29,7 @@
  *  ponytail: ballistic and cruise batteries, drones and recon assets are
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
+import { nameArmy } from '@/config/unitNames';
 import { START_FORCE } from '@/config/govern';
 import { ARMIES } from '@/config/zoneWar';
 import { armySize, raisedPower } from '@/sim/unitChannel';
@@ -302,7 +303,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
     const u = !cls.takes.includes('FIGHTER') ? helis.shift() : (i === 3 ? hits.shift() : undefined) ?? (jets.length > keep ? jets.shift() : undefined);
     if (u) { u.carrier = cv.id; u.location = cv.location; }
   }
-  return units;
+  return nameArmy(id, units);
 }
 
 /** No province holds more than `cap` land units of one nation at the start: the extras stand in the nearest ground of the nation's own with room

@@ -1,5 +1,7 @@
 /** The picked unit, on the right: what it is doing, where it lives, and its
  *  orders. An order that needs a place asks the map for it (uiStore pick). */
+import { freeTitle, listFor, titlesIn } from '@/config/unitNames';
+import { NameField } from './NameField';
 import { seen, useHurt } from '@/store/hurt';
 import { KeepApart } from '@/features/drawers/govern';
 import { turnWord } from '@/lib/turnText';
@@ -191,11 +193,11 @@ function OwnFlag({ u }: { u: Unit }) {
 
 /** Its own name, and the medals it has earned. */
 function Named({ u }: { u: Unit }) {
-  const [draft, setDraft] = useState(u.customName ?? '');
-  const st = useUnitStore.getState(), save = () => { if (draft !== (u.customName ?? '')) st.rename(u.id, draft); };
+  const [turn, setTurn] = useState(1), st = useUnitStore.getState(), listed = listFor(u.type) !== null;
+  const shuffle = () => { const next = freeTitle(u.nation, u.type, titlesIn(u.nation, useUnitStore.getState().units), turn); setTurn(turn + 1); if (next) st.retitle(u.id, next); };
   return (
     <div className="mb-1 space-y-1">
-      <input aria-label="Name of the unit" value={draft} placeholder={unitName(u)} maxLength={40} onChange={(e) => setDraft(e.target.value)} onBlur={save} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') save(); }} className="min-h-9 w-full border border-th-hair bg-th-panel px-2 text-th-row" />
+      <NameField value={unitName(u)} shuffle={listed ? shuffle : () => undefined} set={(v) => { const r = st.rename(u.id, v); return r.ok ? undefined : r.reason; }} note={u.once ? `Once ${u.once.name}, ${useWorldStore.getState().nations.get(u.once.nation)?.name ?? ''}` : undefined} />
       {u.awards.length > 0 && <p className="text-th-label">Medals: {u.awards.map((a) => AWARDS[a].label).join(', ')}</p>}
       {earnedAwards(u).map((a) => <Button key={a} className="w-full" onClick={() => { const r = st.confer(u.id, a); tell(r.ok ? 'Medal given' : r.reason ?? 'Not possible', AWARDS[a].label, r.ok ? 'INFO' : 'HIGH'); }}>Give the {AWARDS[a].label}</Button>)}
     </div>

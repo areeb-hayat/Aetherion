@@ -53,7 +53,9 @@ import { fairRent, sitesFor, termOf } from '@/store/leaseTerms';
 import { baseCost } from '@/store/overseas';
 import { BASES } from '@/config/overseas';
 import { ARMS_TRADE, DESIGNS, unitOf } from '@/config/armsDictionary';
-import { aiMarket, armsTurn, designTier, lotOf, type ArmsAsk } from '@/store/armsOrders';
+import { aiMarket, armsTurn, designTier, lotOf, orderSites, withFactory, type ArmsAsk } from '@/store/armsOrders';
+import { orderFacts } from '@/store/orderLetter';
+import { lotDesk } from '@/store/lotDesk';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate, money } from '@/lib/format';
 
@@ -61,7 +63,7 @@ const D = () => useDiplomacyStore.getState();
 /** Closeness for one thing: arms go by the closer of regard and what two armies know of each other. */
 /** Money in a deal goes by whole millions, and small sums by the hundred thousand. */
 const stepOf = (v: number): number => (v < 2e7 ? 1e5 : 1e6), roundUp = (v: number): number => Math.ceil(v / stepOf(v)) * stepOf(v), roundDown = (v: number): number => Math.floor(v / stepOf(v)) * stepOf(v);
-const closeFor = (i: DealItem, c: Case) => (i.kind === 'units' || i.kind === 'made' || i.kind === 'design' ? c.arms : c.close);
+const closeFor = (i: DealItem, c: Case) => (i.kind === 'units' || i.kind === 'made' || i.kind === 'lot' || i.kind === 'design' ? c.arms : c.close);
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 /* ---- the answer ------------------------------------------------------------------------------------------------------------------ */
@@ -284,6 +286,7 @@ const offerOf = (list: DealItem[], standing: boolean, term?: number, d?: Deal): 
   return { ...(m ? { money: m } : {}), ...(Object.keys(bag).length ? { bag } : {}) };
 };
 /** Hand everything over. The answer has been given: this only does it. */
+const toBuildAny = (d: Deal): boolean => [...d.give, ...d.get].some((i) => i.kind === 'made');
 function carryOut(d: Deal, c: Case): void {
   // what they are owed over the turns for what they hand over today (below 0: what we are)
   const ahead = parts(d).filter(([i]) => !each(i) && !twoWay(i)).reduce((n, [i, g]) => n + (g === 'them' ? 1 : -1) * (i.kind === 'money' ? i.amount : Math.abs(handlerOf(i).worth(i, g, c, runOf(i, d), 0))), 0);
@@ -291,6 +294,8 @@ function carryOut(d: Deal, c: Case): void {
     if (each(i) || (g === 'us' && twoWay(i) && i.kind !== 'loan' && d.get.some((x) => JSON.stringify(x) === JSON.stringify(i)))) continue;
     handlerOf(i).deliver(i, g, c);
   }
+  // an order for money alone: its price is all there is to pay back, should it end (in a wider deal the rest of the price went another way)
+  if (d.give.length + d.get.length === 1 && toBuildAny(d)) setDeals({ arms: dealsNow().arms.map((x, k, l) => (k === l.length - 1 ? { ...x, fair: Math.min(x.fair, x.price) } : x)) });
   const give = offerOf(d.give, false), get = offerOf(d.get, false);
   if (give.bag || get.bag) shipNow(c.them, give.bag ?? {}, get.bag ?? {});
   // one contract for each length; signed on one paper, they stand and fall together
@@ -310,10 +315,10 @@ function carryOut(d: Deal, c: Case): void {
 }
 export type Sent = Result & { answer?: Answer };
 /** Put the deal to them for good: signed if they agree, sent home for approval if they must ask, and a poor offer may be taken badly. */
-export function sendDeal(asked: Deal): Sent {
+export function sendDeal(asked: Deal, /** The factory of ours that builds what they order. */ site?: string): Sent {
   const d = tidy(asked), a = quoteDeal(d), c = caseOf(d.partner);
   if (typeof c === 'string') return { ok: false, reason: c, answer: a };
-  if (a.ok) { carryOut(d, c); return { ok: true, answer: a }; }
+  if (a.ok) { withFactory(site, () => carryOut(d, c)); return { ok: true, answer: a }; }
   const k = `insult:${d.partner}`;
   if (a.gap > 0 && a.score < HONOUR.insult.below * 100 && c.leader.ambition >= HONOUR.insult.proud && !resting(k)) {
     setRest(k, HONOUR.insult.rest);
@@ -441,13 +446,21 @@ function promisesTurn(h: number): void {
 
 /* ---- what they offer us --------------------------------------------------------------------------------------------------------------- */
 
-export const tellOffer = (o: DealOffer) => useNotificationStore.getState().push({ id: `trade:${o.id}`, gameDate: gameDate(hours()), category: 'ECONOMIC', severity: 'LOW', headline: o.favour ? `${nm(o.partner)} asks a favour` : o.terms ? `${nm(o.partner)} asks for new terms` : `${nm(o.partner)} offers a deal`, detail: o.says });
+/** An order and a buyer say in the headline what they want; the rest is under it. */
+const letterOf = (o: DealOffer): { headline: string; detail: string } => {
+  const [first, ...rest] = o.says.split('\n');
+  return rest.length ? { headline: first, detail: rest.join('\n') } : { headline: o.favour ? `${nm(o.partner)} asks a favour` : o.terms ? `${nm(o.partner)} asks for new terms` : `${nm(o.partner)} offers a deal`, detail: o.says };
+};
+/** Somebody wants our weapons, or our factory: a letter of its own on the table. Other offers lie together. */
+const wantsArms = (o: DealOffer): boolean => o.deal.give.some((i) => i.kind === 'made' || i.kind === 'lot');
+export const tellOffer = (o: DealOffer) => useNotificationStore.getState().push({ id: `trade:${o.id}`, gameDate: gameDate(hours()), category: 'ECONOMIC', severity: wantsArms(o) ? 'MEDIUM' : 'LOW', ...(wantsArms(o) ? { kind: 'answer' as const } : {}), ...letterOf(o) });
 function put(d: Deal, says: string, extra: Partial<DealOffer> = {}): void {
   const o: DealOffer = { id: nextId('O'), partner: d.partner, deal: d, turns: d.turns, expiresIn: OFFER.lasts, says, ...extra };
   setDeals({ offers: [...dealsNow().offers, o] });
   setRest(`offer:${d.partner}`, OFFER.again);
   tellOffer(o);
 }
+lotDesk.offer = (d, says) => put(d, says);
 const standard = (partner: string, give: DealItem[], get: DealItem[], turns = 1): Deal => ({ partner, give, get, turns });
 /** Let them name the price: the same deal with the money that settles it, or null when no money would. */
 export function namePrice(d: Deal): Deal | null {
@@ -579,7 +592,7 @@ function askArms(a: ArmsAsk): void {
   if (typeof c === 'string' || dealsNow().offers.length >= OFFER.atMost) return;
   // what any other maker would ask, or a little less from somebody not quite so close
   const i = { kind: 'made' as const, design: a.design, count: a.count, price: a.price }, d = standard(a.buyer, [{ ...i, price: Math.min(Math.floor(a.price / 1e5) * 1e5, fairMade(i, 'us', c, c.ask(designTier(a.design), 1, false).total)) }], []);
-  if (quoteDeal(d).ok) put(d, `${nm(a.buyer)} asks us for ${dealWords(d).give}.`);
+  if (quoteDeal(d).ok && orderSites(a.design, a.count).some((x) => !x.why)) put(d, orderFacts(a.buyer, d.give[0] as typeof i).says);
 }
 /** Whoever we owe may ask for a vote or a stand: saying no is allowed, and noticed. */
 function favourTurn(h: number): void {
@@ -596,7 +609,9 @@ function favourTurn(h: number): void {
   }
 }
 export const offers = (): DealOffer[] => dealsNow().offers;
-export function answerOffer(id: string, yes: boolean): Result {
+/** What of an offer has to be given to a factory of ours before we can say yes. */
+export const toBuild = (d: Deal): Extract<DealItem, { kind: 'made' }> | undefined => d.give.find((i): i is Extract<DealItem, { kind: 'made' }> => i.kind === 'made');
+export function answerOffer(id: string, yes: boolean, site?: string): Result {
   const o = dealsNow().offers.find((x) => x.id === id);
   if (!o) return { ok: false, reason: 'That offer has lapsed' };
   const gone = () => setDeals({ offers: dealsNow().offers.filter((x) => x.id !== id) });
@@ -613,7 +628,7 @@ export function answerOffer(id: string, yes: boolean): Result {
   const why = parts(o.deal).map(([i, g]) => handlerOf(i).block?.(i, g, c)).find(Boolean);
   if (why ?? cannotPay(o.deal, c)) return { ok: false, reason: why ?? cannotPay(o.deal, c)! };
   gone();
-  carryOut(o.deal, c);
+  withFactory(site, () => carryOut(o.deal, c));
   return { ok: true };
 }
 
@@ -690,6 +705,7 @@ export function thingsWith(them: string, g: Giver): { item: DealItem; text: stri
   if (!wireWhyNot(us, them)) { const lack = gridOf(to), i = { kind: 'power' as const, gw: Math.round(Math.max(0.1, Math.min(spareGw(from), Math.max(0.5, lack.asked * 1.02 - lack.can))) * 10) / 10, pay: 0, turns: 52 }; out.push(pricePower(them, i, g)); }
   for (const x of MODELS) if (!isRetired(x.code)) out.push({ kind: 'units', code: x.code, count: 1 }, { kind: 'design', code: x.code });
   for (const design of Object.keys(DESIGNS)) { const i = { kind: 'made' as const, design, count: lotOf(design), price: 0 }; out.push({ ...i, price: fairMade(i, g, c, c.ask(designTier(design), 1, false).total) }); }
+  for (const id of lotDesk.list(g, them)) out.push({ kind: 'lot', id });
   for (const t of TECHS) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }
   for (const r of useOrgStore.getState().open) out.push({ kind: 'vote', resolution: r.id, vote: 'YES' }, { kind: 'vote', resolution: r.id, vote: 'NO' });
   for (const f of new Set([...foesOf(them), ...foesOf(us)])) out.push({ kind: 'stand', against: f });

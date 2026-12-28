@@ -46,7 +46,7 @@ const talk = (s: Seller) => openTable(s.id, s.deal ?? s.ask);
 /** Those who would, and those who would not and what stops them. */
 function Sellers({ list, onSay, lesson, id }: { list: Seller[]; onSay: (s: string) => void; lesson?: boolean; id: string }) {
   const yes = list.filter((s) => s.deal), no = list.filter((s) => !s.deal), [all, setAll] = useState(false);
-  const take = (s: Seller) => { const r = sendDeal(s.deal!); useStockpiles.setState((x) => ({ rev: x.rev + 1 })); onSay(r.ok ? (lesson ? 'Agreed: they teach us.' : 'Ordered. We pay as it arrives.') : r.reason ?? 'They say no.'); };
+  const take = (s: Seller) => { const r = sendDeal(s.deal!); useStockpiles.setState((x) => ({ rev: x.rev + 1 })); onSay(r.ok ? (lesson ? 'Agreed: they teach us.' : 'Ordered. We pay by the turn.') : r.reason ?? 'They say no.'); };
   return (
     <div data-testid={lesson ? 'path-teachers' : 'path-sellers'}>
       {!list.length && <p className="text-th-row text-th-muted">{lesson ? 'Nobody else knows it.' : 'Nobody else can make it.'}</p>}

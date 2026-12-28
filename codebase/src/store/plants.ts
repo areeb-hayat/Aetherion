@@ -2,6 +2,7 @@
  * Plants (A2, docs/SPEC_ARMS.md 4; docs/SPEC_CLEAR_PLAY.md 8): a development that makes one design at a time, a whole unit or a salvo of it, or works one out. The bar of what it left half done is kept. Every line takes the design's money and goods for each one it makes; what it cannot pay in full it does not do: it pauses and says so (store/works). Turning a
  * plant over to another design takes turns and money, and so does another line. It rests when we hold as many as it was told to keep. The AI's plants run by the same rules. Persisted ('aetherion-plants').
  */
+import { lentDesk } from '@/store/lentDesk';
 import { whole } from '@/sim/bits';
 import { poweredShare, powerSays } from '@/sim/powerChannel';
 import { atHome } from '@/sim/homeChannel';
@@ -26,7 +27,7 @@ import { stoppedBySiege } from '@/sim/siegeChannel';
 import { factoryBills, jobKinds, type Due } from '@/sim/worksChannel';
 import { atomFuel } from '@/sim/nuclearChannel';
 import { gameDate, money } from '@/lib/format';
-import { forgetWait, pausedSays, startWork, waitsOn, worksTurn } from '@/store/works';
+import { forget, forgetWait, pausedSays, startWork, waitsOn, worksTurn } from '@/store/works';
 import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { earnerOf, takenShare } from '@/store/zoneHold';
@@ -46,7 +47,7 @@ import { addMissiles, openingRounds, roundsOf } from '@/store/warfare';
 import { touchStockpiles } from '@/store/stockpiles';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
-interface Line {
+export interface Line {
   design: string;
   /** Lines it has. An ammunition factory has none until it grows into a weapons factory. */
   level: number;
@@ -73,6 +74,9 @@ interface Line {
   by?: string;
   /** gameHours of the order it works on: the oldest is paid first (store/works). */
   from?: number;
+  /** It works for somebody else for now (store/armsOrders): the order, and who it is for. `own`: its own work, which goes on where it stopped when the order is done. */
+  job?: { order: string; buyer: string };
+  own?: Pick<Line, 'design' | 'order' | 'study' | 'then' | 'bomb' | 'fit' | 'keep'>;
 }
 interface State {
   lines: Record<string, Line>;
@@ -173,7 +177,7 @@ const toMake = (nation: string, l: Line): number => {
 const onBomb = (nation: string, l: Line): boolean => !!l.bomb && programmeStage.of(nation) >= 3;
 /** Set a missile factory to the nuclear warhead, or back to its missiles. */
 export function setBomb(id: string, on: boolean, nation = playerActor() ?? ''): Result {
-  const s = siteById(id);
+  const s = siteById(id), lent = lentWhy(id); if (lent) return { ok: false, reason: lent };
   if (!s || kindOf(s) !== 'MISSILE' || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working missile factory of ours' };
   if (on && programmeStage.of(nation) < 3) return { ok: false, reason: 'Our nuclear power stations have to work the warhead out first' };
   put(id, { bomb: on || undefined, from: now(), ...(on ? { study: undefined } : {}) });
@@ -303,11 +307,12 @@ function made(s: Site, work: number): void {
   const me = playerActor(), l = lineOf(s.id), load = loadOf(l.design), n = Math.floor((l.part + work + 1e-6) / load) * load, part = Math.max(0, l.part + work - n);
   if (n > 0) {
     const size = batchOf(l.design)?.size, had = heldOf(s.nation, l.design) - owedBy(s.nation, l.design); // what is owed is not ours to recruit
-    addMade(s.nation, l.design, n);
-    if (s.nation === me && size && Math.floor((had + n) / size) > Math.floor(had / size)) tellMade(l.design);
+    if (l.job) lentDesk.made(l.job.order, n); else addMade(s.nation, l.design, n);
+    if (!l.job && s.nation === me && size && Math.floor((had + n) / size) > Math.floor(had / size)) tellMade(l.design);
   }
   const order = l.order && byOrder(s.nation) ? { ...l.order, done: Math.min(l.order.n, l.order.done + n) } : l.order;
   save(s.id, { part, order, ...(n > 0 ? { fit: undefined } : {}) });
+  if (l.job) { if (order && order.done >= order.n) takeBack(s.id); return; }
   if (s.nation === me && !batchOf(l.design) && order && l.order && order.n > 0 && order.done >= order.n && l.order.done < order.n) tell('MEDIUM', `${pieces(order.n, l.design)} made in ${at(s)}`, `The whole order is done, and we hold ${heldOf(s.nation, l.design)} of them now. The factory rests until you order more.`);
 }
 
@@ -354,7 +359,7 @@ export function studyWhyNot(site: Site, tech: string): string | null {
 }
 /** Set a factory to work on something new. It makes nothing meanwhile; another of ours can go on making. */
 export function setStudy(id: string, tech: string | null, nation = playerActor() ?? '', /** ...and build one of it afterwards. */ then?: boolean): Result {
-  const s = siteById(id);
+  const s = siteById(id), lent = lentWhy(id); if (lent) return { ok: false, reason: lent };
   if (!s || !kindOf(s) || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
   const why = tech === null ? null : studyWhyNot(s, tech);
   if (why) return { ok: false, reason: why };
@@ -363,7 +368,7 @@ export function setStudy(id: string, tech: string | null, nation = playerActor()
 }
 /** The factory that can best be spared for it: one that rests, else the first. */
 export function studyInFactory(tech: string, nation = playerActor() ?? ''): Result & { where?: string } {
-  const kind = STUDIED_AT[tech], mine = plantsOf(nation).filter((s) => kindOf(s) === kind && !stopped(s) && !lineOf(s.id).study && lineOf(s.id).level > 0);
+  const kind = STUDIED_AT[tech], mine = plantsOf(nation).filter((s) => kindOf(s) === kind && !stopped(s) && !lineOf(s.id).study && !lineOf(s.id).job && lineOf(s.id).level > 0);
   const s = mine.find((x) => idle(x)) ?? mine[0], name = kind && BUILDING_BY_CODE.get(PLANTS[kind].code)!.name.toLowerCase();
   if (!s) return { ok: false, reason: hasPlant(nation, kind) ? `Every ${name} of ours is busy with something new or stands still` : kind === 'ARMS' ? 'Grow an ammunition factory into a weapons factory first' : `Build ${/^[aeiou]/.test(name) ? 'an' : 'a'} ${name} first` };
   return { ...setStudy(s.id, tech, nation), where: at(s) };
@@ -468,7 +473,8 @@ export function designWhyNot(site: Site, design: string): string | null {
 export function setDesign(id: string, design: string, nation = playerActor() ?? ''): Result {
   const s = siteById(id), kind = s && kindOf(s);
   if (!s || !kind || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
-  const l = lineOf(id), why = designWhyNot(s, design);
+  const l = lineOf(id), why = designWhyNot(s, design), lent = lentWhy(id);
+  if (lent) return { ok: false, reason: lent };
   if (l.design === design) { if (l.study || l.bomb) put(id, { study: undefined, then: undefined, bomb: undefined }); return { ok: true }; }
   if (why) return { ok: false, reason: why };
   const { tool } = PLANTS[kind];
@@ -492,6 +498,7 @@ export function addLine(id: string, nation = playerActor() ?? ''): Result {
 }
 /** Order `n` more pieces of what it makes, by whole units or salvos, on top of what is still to do; null: go on without end; 0: stop. */
 export function orderMade(id: string, n: number | null): void {
+  if (lineOf(id).job) return;
   const l = lineOf(id), left = l.order ? l.order.n - l.order.done : 0, load = loadOf(l.design), whole = n === null ? 0 : Math.ceil(n / load - 1e-9) * load;
   put(id, { from: left > 0 ? l.from : now(), order: n === null ? undefined : n === 0 ? { n: 0, done: 0 } : left > 0 ? { n: l.order!.n + whole, done: l.order!.done } : { n: whole, done: 0 } });
 }
@@ -505,8 +512,50 @@ export function startMaking(id: string, design: string, loads: number | null = 1
 }
 /** So many more after the one in hand: the count can be taken back down to that one. */
 export function setMore(id: string, more: number | null): void {
+  if (lineOf(id).job) return;
   const l = lineOf(id), load = loadOf(l.design), at = l.order ? l.order.done : 0;
   put(id, { order: more === null ? undefined : { n: at + load * (1 + Math.max(0, Math.round(more))), done: at } });
+}
+/* ---- lent to an order from abroad (docs/SPEC_CLEAR_PLAY.md 8b) ---- */
+
+/** Why a factory takes no other order now, or null. */
+const lentWhy = (id: string): string | null => { const j = lineOf(id).job; return j ? `It works on an order for ${useWorldStore.getState().nations.get(j.buyer)?.name ?? j.buyer} until that is filled` : null; };
+/** Turns this factory would need for so many pieces, setting up counted in; its own work stands still that long. */
+export function jobTurns(id: string, design: string, n: number): number {
+  const s = siteById(id), kind = s && kindOf(s); if (!s || !kind) return Infinity;
+  const load = loadOf(design), whole = Math.ceil(n / load - 1e-9) * load, l = lineOf(id), setup = l.design === design ? 0 : PLANTS[kind].tool.turns - 1;
+  return setup + Math.max(1, Math.ceil(whole / rateOf(id, design) - 1e-6));
+}
+/** Why this factory cannot take an order for a design now, or null. */
+export function jobWhyNot(id: string, design: string): string | null {
+  const s = siteById(id); if (!s || now() < s.doneAt) return 'Not a working factory of ours';
+  const l = lineOf(id); if (l.job) return lentWhy(id);
+  if (l.level === 0) return 'It makes ammunition only';
+  const halt = stopped(s); if (halt) return halt.replace(/\.$/, '');
+  return l.toolUntil !== undefined && now() < l.toolUntil ? `It is being set up: free in ${turns(l.toolUntil)}` : designWhyNot(s, design);
+}
+/** Give it to an order: what it was doing is put aside, bar and all. */
+export function lendTo(id: string, order: string, buyer: string, design: string, n: number): Result {
+  const why = jobWhyNot(id, design); if (why) return { ok: false, reason: why };
+  const s = siteById(id)!, l = lineOf(id), same = l.design === design, { tool } = PLANTS[kindOf(s)!];
+  if (!same) { const went = startWork({ id: `tool:${id}`, kind: 'tool', nation: s.nation, cost: tool.cost, days: tool.turns * TURN_DAYS, cause: 'plants' }); if (!went.ok) return { ok: false, reason: `Setting it up costs ${money(tool.cost)}. ${went.reason}` }; }
+  put(id, {
+    job: { order, buyer }, own: { design: l.design, order: l.order, study: l.study, then: l.then, bomb: l.bomb, fit: l.fit, keep: l.keep }, bars: { ...l.bars, [l.design]: l.part },
+    design, part: 0, order: { n, done: 0 }, study: undefined, then: undefined, bomb: undefined, fit: same ? undefined : tool.turns, toolUntil: same ? undefined : now() + tool.turns * HOURS, from: now(),
+  });
+  return { ok: true };
+}
+/** The order is done, or over: its own work goes on where it stopped. */
+export function takeBack(id: string): void {
+  const l = lineOf(id); if (!l.job || !l.own) return;
+  const bars = { ...l.bars }, part = bars[l.own.design] ?? 0; delete bars[l.own.design];
+  if (l.toolUntil !== undefined) forget([`tool:${id}`]);
+  put(id, { job: undefined, own: undefined, ...l.own, part, bars, toolUntil: undefined, from: now() });
+}
+/** Pieces that should leave this factory next turn. */
+export function comesNext(id: string): number {
+  const s = siteById(id); if (!s) return 0; const l = lineOf(id), end = now() + HOURS, w = waitsOn(lineId(id)) ? null : workOf(s, l, 1, l.toolUntil !== undefined && l.toolUntil > now() && l.toolUntil <= end), load = loadOf(l.design);
+  return w && !w.study && !w.bomb ? Math.floor((l.part + w.work + 1e-6) / load) * load : 0;
 }
 /** After what it is working out: build one of it, or rest. */
 export const setThen = (id: string, on: boolean): void => put(id, { then: on || undefined });
@@ -542,7 +591,7 @@ export function plantView(id: string) {
     /** The one long bar: turns done of turns in all, for the unit or the study in hand. Null when there is none. */
     bar: l.study && mine ? { done: Math.max(0, Math.round(mine.turns / mine.pace) - turnsLeft(l.study, onIt(s.nation, l.study).length)), all: Math.round(mine.turns / mine.pace), left: turnsLeft(l.study, onIt(s.nation, l.study).length), share: Math.min(1, workedOn(s.nation, l.study) / mine.turns) }
       : l.level && toMake(s.nation, l) > 0 && rate > 0 ? barOf(l, load, rate, setting) : null,
-    rest: restWord(s), bars: l.bars ?? {}, then: !!l.then, studyId: l.study ?? null, zone: s.zone, pid: s.pid,
+    rest: restWord(s), bars: l.bars ?? {}, /** Lent to an order from abroad, and what it does otherwise. */ job: l.job ? { ...l.job, own: l.own! } : null, then: !!l.then, studyId: l.study ?? null, zone: s.zone, pid: s.pid,
     says: why ?? (powerSays(s.nation, s.code)?.replace(/$/, '.') ?? 'At work.'),
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,
     designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x), perTurn: DESIGNS[x].perTurn * l.level * sooner(s.nation, kind), cost: costOf(s.nation, x), held: heldOf(s.nation, x) })),

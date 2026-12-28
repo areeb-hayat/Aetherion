@@ -14,7 +14,9 @@ export type DealItem =
   | { kind: 'loan'; amount: number; rate: number; turns: number; pledge?: Pledged }
   | { kind: 'forgive'; loan: string }
   | { kind: 'units'; code: string; count: number }
-  /** Weapons built to order (A4): so many of a design, at a price for each, paid as they are handed over. */
+  /** One thing on the arms market, theirs or ours (store/usedMarket). */
+  | { kind: 'lot'; id: string }
+  /** Weapons built to order (A4): so many of a design, at a price for each, a third paid at signing and the rest by the turn. */
   | { kind: 'made'; design: string; count: number; price: number }
   | { kind: 'tech'; tech: string }
   | { kind: 'design'; code: string }

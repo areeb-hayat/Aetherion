@@ -220,6 +220,8 @@ export const ARMS_TRADE = {
   lot: 20,
   /** The turns promised, over what the lines need at full work; and the longest anybody waits for a first lot. */
   slack: 1.25, longest: 60,
+  /** The share of the price that is paid at signing; the rest comes by the turn while it is being made. */
+  first: 1 / 3,
   /** The share of its treasury a country spends on one order; the turns between its looks at the market; missiles are bought in once it holds less than this share of its opening stock. */
   purse: 0.4, every: 4, refill: 0.5,
   /** What a force wears out and replaces: this share a year, a unit at a time and no longer apart than `most` turns, by these kinds. Whoever has no plant of its own buys them. */

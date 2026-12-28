@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { INSTALLATIONS } from '@/config/installations';
 import { purposeOf } from '@/config/purpose';
-import { unitOf } from '@/config/armsDictionary';
+import { loadOf, unitOf } from '@/config/armsDictionary';
 import { modelByCode } from '@/config/models';
 import { money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
@@ -13,6 +13,7 @@ import { Shot } from '@/features/living/Shot';
 import { showPath } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
 import { idleFactories } from '@/store/factoryBoard';
+import { sellThis } from '@/store/marketOpen';
 import { openFactories, openReady, useFactory } from '@/store/factoryOpen';
 import { askPlace, buildBase, madeButton, noPlace, readyList, storageOf, type Ready } from '@/store/placing';
 import { plantsOf, usePlants } from '@/store/plants';
@@ -45,7 +46,7 @@ function ReadySheet({ r }: { r: Ready }) {
     <section className="paper ready" data-ready={r.design} data-card-title={r.name}>
       <Shot src={pathShot(r.design)} className="ready-shot" />
       <div><b>{r.n > 1 ? `${r.n} × ${r.name.toLowerCase()}` : r.name}</b><span title={purposeOf(r.design)}>{msg || (none ? `${none.says}.` : r.kit ? 'For a brigade of infantry' : keep > 0 ? `Storage costs ${money(keep)} a turn` : 'Waits for its place')}</span>
-        <div className="ready-do">{b && <button data-noorder data-plain className="gold" title={b.hint} onClick={() => { const s = b.run(); setMsg(s ?? ''); if (!s) useFactory.setState({ ready: false }); }}>{none ? b.label : r.kit ? 'Give them' : 'Recruit'}</button>}</div></div>
+        <div className="ready-do">{b && <button data-noorder data-plain className="gold" title={b.hint} onClick={() => { const s = b.run(); setMsg(s ?? ''); if (!s) useFactory.setState({ ready: false }); }}>{none ? b.label : r.kit ? 'Give them' : 'Recruit'}</button>}<button data-noorder data-plain className="plain" title="Put it on the arms market, at our price" onClick={() => { useFactory.setState({ ready: false }); sellThis({ design: r.design, count: unitOf(r.design)?.size ?? loadOf(r.design) }); }}>Sell</button></div></div>
     </section>
   );
 }

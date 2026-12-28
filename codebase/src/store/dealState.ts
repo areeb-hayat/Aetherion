@@ -16,7 +16,9 @@ export interface Owing { turns: number; missed: number; pledge?: Pledged; /** Ho
 /** Units on order: `due` is the hour the first is ready; `every` the hours between them. */
 export interface UnitOrder { id: string; seller: string; code: string; type: UnitType; left: number; each: number; due: number; every: number; used?: true; delayed?: true; waiting?: number }
 /** Weapons built to order (A4), anybody's for anybody: pieces still owed out of so many, dollars for one as it is handed over, and what one is worth. `from`: the hour nothing arrives before; `due`: the hour all of it was promised by. */
-export interface ArmsOrder { id: string; seller: string; buyer: string; design: string; left: number; total: number; price: number; fair: number; from: number; due: number; /** Turns past `due`, and turns the buyer could not pay. */ late?: number; unpaid?: number; delayed?: true }
+export interface ArmsOrder { id: string; seller: string; buyer: string; design: string; left: number; total: number; price: number; fair: number; from: number; due: number; /** Turns past `due`, and turns the buyer could not pay. */ late?: number; unpaid?: number; delayed?: true;
+  /** Dollars paid so far, the part of them that came at signing, and what is due each turn until all of it is paid. */ paid?: number; signed?: number; pay?: number;
+  /** Ours to build: the factory that works on it (none: nobody does), the pieces that wait to be handed over, and that we were told nobody makes it. */ site?: string; ready?: number; told?: true }
 /** Something being learned: a technology, or the right to build a design. */
 export interface Learning { nation: string; what: string; design?: true; stolen?: true; from: string; ready: number; began: number }
 export interface Joint { a: string; b: string; tech: string }
@@ -44,8 +46,8 @@ export const setDeals = (p: Partial<State>) => useDeals.setState(p);
 export const nextId = (letter: string): string => { const seq = dealsNow().seq + 1; setDeals({ seq }); return `${letter}${seq}`; };
 /** May this country build the design although its own industry could not have drawn it? */
 export const mayBuild = (nation: string, code: string): boolean => dealsNow().designs[nation]?.includes(code) ?? false;
-/** Pieces of a design a country owes on its arms orders. */
-export const owedBy = (nation: string, design: string): number => dealsNow().arms.reduce((n, o) => n + (o.seller === nation && o.design === design ? o.left : 0), 0);
+/** Pieces of a design a country owes on its arms orders out of its own store. (An order of ours is made apart, by the factory it was given to.) */
+export const owedBy = (nation: string, design: string): number => dealsNow().arms.reduce((n, o) => n + (o.seller === nation && o.design === design && o.ready === undefined ? o.left : 0), 0);
 /** Whoever we promised not to pass this design on, if the promise still binds. */
 export const keptFor = (design: string, buyer?: string): string | undefined => dealsNow().promises.find((p) => p.kind === 'endUse' && p.about === design && p.to !== buyer)?.to;
 /** Who works on this technology together with `nation`. */

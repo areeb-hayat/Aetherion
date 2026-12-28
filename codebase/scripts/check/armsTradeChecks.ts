@@ -75,20 +75,20 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     for (const x of Object.keys(DESIGNS)) ok(!WORDS.test(pieces(2, x)) && !WORDS.test(K.dealWords(buying('USA', made(x, lotOf(x), 1e7))).get), K.dealWords(buying('USA', made(x, lotOf(x), 1e7))).get);
   });
 
-  run('arms: 20. ordered, made in their plant, paid as it arrives, recruited with the one button', () => {
+  run('arms: 20. ordered, made in their plant, a third paid at signing and the rest by the turn, recruited with the one button', () => {
     start(); near('FRA', 'IND', 75, 90);
     // India has never learnt to make it, and may still fly it
     const d = K.namePrice(buying('FRA', made('AIR-02', 36)))!, price = priceIn(d), m0 = cash(), f0 = aiMoney('FRA');
     const r = K.sendDeal(d);
     const o = dealsNow().arms.find((x) => x.seller === 'FRA' && x.buyer === 'IND')!;
-    ok(r.ok && !!o && o.left === 36 && cash() === m0, 'ordered, and nothing paid yet');
+    ok(r.ok && !!o && o.left === 36 && Math.abs(m0 - cash() - o.signed!) < 1 && Math.abs(o.signed! / (price * 36) - ARMS_TRADE.first) < 0.01, `ordered, and ${((m0 - cash()) / 1e9).toFixed(2)}B paid at signing`);
     ok(dealsNow().promises.some((p) => p.id === o.id && p.kind === 'endUse'), 'with our promise about how they are used');
     ok(lineOf(hangar('FRA').id).design === 'AIR-02' || plantsOf('FRA').some((s) => lineOf(s.id).design === 'AIR-02'), 'a French plant is on it');
     const eta = Math.ceil((o.due - hours()) / T); let first = 0, last = 0;
     pass(eta, (t) => { fill('FRA'); rich('FRA', Math.max(1e12, aiMoney('FRA'))); if (!first && dealsNow().arms.find((x) => x.id === o.id)?.left === 18) first = t; if (!last && !dealsNow().arms.some((x) => x.id === o.id)) last = t; });
     ok(first > 0 && last > first && last <= eta, `the first eighteen in ${first} turns, the rest in ${last}, promised in ${eta}`);
     ok(madeOf('IND', 'AIR-02') >= 36, 'they stand in our store');
-    ok(m0 - cash() >= price * 36 - 1, `paid ${((price * 36) / 1e9).toFixed(1)}B as they came`); void f0;
+    ok(m0 - cash() >= price * 36 - 1 && m0 - cash() < price * 36 * 1.5, `paid ${((price * 36) / 1e9).toFixed(1)}B by the time the last one came`); void f0;
     const card = useNotificationStore.getState().toasts.find((x) => x.id === MADE_NOTICE + 'AIR-02') ?? log().find((x) => x.id === MADE_NOTICE + 'AIR-02');
     ok(!!card && /can be recruited/.test(card.headline) && !WORDS.test(`${card.headline} ${card.detail}`), `${card?.headline}`);
     ok(readyMade('IND').includes('AIR-02'), 'and one button recruits a squadron');
@@ -102,7 +102,7 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     ok(roundsOf('IND').CRUISE >= c0 + 40 && !!said(/cruise missiles from France/), 'missiles bought in join the stock');
   });
 
-  run('arms: 21. orders to us: asked for in the inbox, made in our plant, paid on delivery, and our name on the line', () => {
+  run('arms: 21. orders to us: asked for in a letter, made in our factory, paid by the turn, and our name on the line', () => {
     start(); useDiplomacyStore.setState({ wars: {} });
     // somebody with jets to lose, and no plant to make more
     const B = [...useWorldStore.getState().nations.keys()].filter((n) => n !== 'IND' && !plantsOf(n).length && !isRival(n, 'IND')).find((n) => { useUnitStore.getState().ensureOrbat(n); return useUnitStore.getState().units.some((u) => u.nation === n && u.type === 'FIGHTER'); })!, name = nm(B);
@@ -111,13 +111,13 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     for (const n of new Set(plantsOf().map((s) => s.nation))) if (n !== 'IND') near(n, B, -40);
     let offer = undefined as ReturnType<typeof K.offers>[number] | undefined;
     pass(12, () => { rich(B, 2e11); offer ??= K.offers().find((o) => o.partner === B && o.deal.give[0]?.kind === 'made'); });
-    ok(!!offer && !WORDS.test(offer.says) && /each as they arrive/.test(offer.says), `${name} asks: ${offer?.says}`);
+    ok(!!offer && !WORDS.test(offer.says) && /wants .*\nThey pay .* at signing, .* a turn\.\nIt costs us .*(left over|We lose).*\n.*factory/.test(offer.says), `${name} asks: ${offer?.says}`);
     if (!offer) return;
     const i = offer.deal.give[0] as Extract<DealItem, { kind: 'made' }>;
     ok(i.price > DESIGNS[i.design].cost, 'and pays more than one costs us to make');
     if (!K.offers().some((o) => o.id === offer!.id)) setDeals({ offers: [...dealsNow().offers, offer] });
-    ok(K.answerOffer(offer.id, true).ok && owedBy('IND', i.design) === i.count, 'accepted: it is owed');
-    setDesign(hangar('IND').id, i.design); const o = dealsNow().arms.find((x) => x.buyer === B)!, eta = Math.ceil((o.due - hours()) / T), own = madeOf('IND', i.design);
+    ok(K.answerOffer(offer.id, true, hangar('IND').id).ok && dealsNow().arms.some((x) => x.buyer === B && x.left === i.count && x.site === hangar('IND').id) && owedBy('IND', i.design) === 0, 'accepted: that factory has it, and nothing of our own store is owed');
+    const o = dealsNow().arms.find((x) => x.buyer === B)!, eta = Math.ceil((o.due - hours()) / T), own = madeOf('IND', i.design);
     const t0 = trustOf(B, 'IND'), g0 = D().opinionOf(B, 'IND'), e0 = madeOf(B, i.design); let paid = 0;
     pass(eta, () => { rich(B, 2e11); const m = cash(); fill('IND'); paid = Math.max(paid, cash() - m); });
     ok(!dealsNow().arms.some((x) => x.id === o.id) && madeOf(B, i.design) >= e0 + i.count, `delivered inside the ${eta} turns promised`); void own;
@@ -178,12 +178,12 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     start(); const U = useUnitStore.getState;
     const u = U().units.find((x) => x.nation === 'IND' && x.type === 'FRIGATE' && isActive(x) && !x.order && x.strength > 0.6)!, code = u.model ?? PLAIN[u.type]!;
     ok(M.listUnit(u.id, true).ok && dealsNow().listed.includes(u.id), `${modelByCode.get(code)!.name} put on the list`);
-    ok(!M.listUnit('nobody', true).ok && !M.listUnit(U().units.find((x) => x.nation === 'IND' && x.type === 'ARMOURED')!.id, true).ok, 'only what is ours, and only what sails or flies');
-    const old = { ...u, born: hours() - 20 * 52 * T, strength: 0.7 }; ok(M.ourPrice(old) < M.ourPrice({ ...u, born: hours(), strength: 1 }), 'an old, worn one is worth less');
-    ok(M.ourPrice({ ...u, born: hours(), strength: 1 }) <= 1.03 * ORDER.usedPrice * newPrice('IND', u.type, code), 'and none is worth its price new');
-    const m0 = cash(); let to = ''; for (let i = 1; i <= 40 && !to; i++) { useSimStore.setState((s) => ({ gameHours: s.gameHours + T })); M.usedTurn(hours()); if (!U().units.some((x) => x.id === u.id && x.nation === 'IND')) to = Object.entries(useUsed.getState().books).find(([, l]) => l.some((x) => x.once?.nation === 'IND'))?.[0] ?? U().units.find((x) => x.once?.nation === 'IND')?.nation ?? '?'; }
+    ok(!M.listUnit('nobody', true).ok && !M.listUnit(U().units.find((x) => x.nation === 'IND' && x.type === 'INFANTRY')!.id, true).ok, 'only what is ours, and never soldiers on foot');
+    const old = { ...u, born: hours() - 20 * 52 * T, strength: 0.7 }; ok(M.fairAsk({ unit: old }) < M.fairAsk({ unit: { ...u, born: hours(), strength: 1 } }), 'an old, worn one is worth less');
+    ok(M.fairAsk({ unit: { ...u, born: hours(), strength: 1 } }) <= 1.03 * ORDER.usedPrice * newPrice('IND', u.type, code), 'and none is worth its price new');
+    const m0 = cash(); let to = ''; for (let i = 1; i <= 40 && !to; i++) { useSimStore.setState((s) => ({ gameHours: s.gameHours + T })); M.usedTurn(hours()); for (const f of K.offers()) if (f.deal.give.some((x) => x.kind === 'lot')) K.answerOffer(f.id, true); if (!U().units.some((x) => x.id === u.id && x.nation === 'IND')) to = Object.entries(useUsed.getState().books).find(([, l]) => l.some((x) => x.once?.nation === 'IND'))?.[0] ?? U().units.find((x) => x.once?.nation === 'IND')?.nation ?? '?'; }
     ok(to.length === 3 && cash() > m0, `it leaves our fleet for ${nm(to)}'s, and we are paid`); ok(!dealsNow().listed.includes(u.id), 'and comes off the list');
-    addMade('IND', 'AIR-02', 18 - madeOf('IND', 'AIR-02')); placeOrder('IND', 'EGY', 'AIR-02', 18, 9e7); useNotificationStore.setState({ toasts: [] } as never); fill('IND');
+    addMade('IND', 'AIR-02', 18 - madeOf('IND', 'AIR-02')); ok(placeOrder('IND', 'EGY', 'AIR-02', 18, 9e7).ready === 0 && owedBy('IND', 'AIR-02') === 0, 'an order from us is made apart: what stands in our store stays ours'); setDeals({ arms: [...dealsNow().arms, { ...placeOrder('EGY', 'USA', 'AIR-02', 18, 9e7), id: 'Aowed', seller: 'IND' }] }); useNotificationStore.setState({ toasts: [] } as never); fill('IND');
     if (lineOf(hangar('IND').id).design !== 'AIR-02') setDesign(hangar('IND').id, 'AIR-02');
     tickPlants(); ok(!useNotificationStore.getState().toasts.some((t) => t.id === MADE_NOTICE + 'AIR-02') && madeOf('IND', 'AIR-02') >= 18, 'eighteen owed to somebody else ring no bell'); 
     ok(turnsToFill('IND', 'AIR-02', 18) > turnsToFill('IND', 'AIR-02', 0) && MODELS.filter((x) => !isRetired(x.code) && AIRCRAFT[x.code]).length === Object.keys(AIRCRAFT).length && UNIT_OF.AIRCRAFT.size === lotOf('AIR-02'), 'and the next order waits behind it'); void useDeals;

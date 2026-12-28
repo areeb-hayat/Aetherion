@@ -1,13 +1,14 @@
 /** What the map is waiting for, what an order will do, and the list of the orders given. */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { OddsBar } from '@/ui/kit/pictures';
 import { Flag } from '@/ui/Flag';
 import { Painted } from '@/ui/icons/Painted';
 import { useWorldStore } from '@/store/worldStore';
 import { confirmNow, follow } from '@/store/askOrder';
+import { NameField } from '@/features/units/NameField';
 import { hintsNow } from '@/store/hints';
 import { noteOrder, remember, useOrders } from '@/store/undo';
-import { useUIStore } from '@/store/uiStore';
+import { useUIStore, type Confirm } from '@/store/uiStore';
 import { Shot, shotOfBuilding, shotOfUnit } from '@/features/living/Shot';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
@@ -28,6 +29,7 @@ const flagOf = (id: string) => useWorldStore.getState().nations.get(id)?.flag ??
 /** The reasons of an order fill two columns: the first stands over both, the short ones come before the long ones, so nothing falls off the paper. */
 const packed = (all: string[]) => [...all.slice(0, 1), ...all.slice(1).sort((a, b) => a.length - b.length)];
 
+function ConfirmName({ name }: { name: NonNullable<Confirm['name']> }) { const [, again] = useState(0); return <NameField value={name.of()} shuffle={() => { name.shuffle(); again((n) => n + 1); }} set={(v) => { name.set(v); again((n) => n + 1); }} />; }
 const refuse = () => { const c = useUIStore.getState().confirm; useUIStore.getState().setConfirm(null); c?.no?.go(); };
 export function OrderBar() {
   const attack = useAttack((s) => s.now), confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
@@ -48,7 +50,7 @@ export function OrderBar() {
   if (confirm) return (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
       {confirm.unit ? <Shot src={pathShot(confirm.unit)} className="order-shot" /> : confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
-      <div className="order-says"><h2>{confirm.title}</h2>{confirm.why && <p data-testid="confirm-why" className="!text-th-war font-semibold">{confirm.why}</p>}{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
+      <div className="order-says"><h2>{confirm.title}</h2>{confirm.why && <p data-testid="confirm-why" className="!text-th-war font-semibold">{confirm.why}</p>}{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.name && <ConfirmName name={confirm.name} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
       <div className="order-do">
         <button data-noorder data-plain data-testid="confirm-go" className="gold" title={confirm.why ?? 'Enter'} disabled={!!confirm.why} onClick={confirmNow}>{confirm.why ? 'Not possible' : confirm.yes ?? 'Confirm'}</button>
         {confirm.also && <button data-noorder data-plain data-testid="confirm-also" className="plain" onClick={confirm.also.go}>{confirm.also.label}</button>}

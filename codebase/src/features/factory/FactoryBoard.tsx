@@ -20,6 +20,9 @@ import { addLine, plantView, setBomb, setMore, usePlants } from '@/store/plants'
 import { useSimStore } from '@/store/simStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { useUIStore } from '@/store/uiStore';
+import { useWorldStore } from '@/store/worldStore';
+import { openMarket } from '@/store/marketOpen';
+import { Flag } from '@/ui/Flag';
 import { STATION } from '@/store/atom';
 import './factory.css';
 
@@ -35,6 +38,8 @@ function Go({ act, say, kind = 'fac-go' }: { act: Act; say: (s: string) => void;
 
 /** What comes after: another one, a number, without end, or rest; after research: build one. */
 function Then({ id }: { id: string }) {
+  const job = plantView(id)?.job, own = job && doing(id, job.own).what;
+  if (job) return <div className="fac-then" data-testid="factory-job"><span>Then {own ? `goes on with ${own}` : 'rests'}</span><button data-noorder data-plain onClick={() => { closeFactory(); openMarket('orders'); }}>The order</button></div>;
   const t = thenOf(id); if (!t) return null;
   if (t.kind === 'research') return t.what ? (
     <div className="fac-then" data-testid="factory-then"><span>Then</span>
@@ -53,7 +58,7 @@ function Top({ id, tab, say }: { id: string; tab: FactoryTab; say: (s: string) =
   const v = plantView(id)!, now = doing(id), rest = restOf(id), all = allFactories().length;
   return (
     <header className="fac-top">
-      <div className="fac-name"><h2>{factoryName(id)}</h2><p>{now.word}{now.what ? `: ${now.what}` : ''}</p></div>
+      <div className="fac-name"><h2>{factoryName(id)}</h2><p>{v.job && <Flag iso2={useWorldStore.getState().nations.get(v.job.buyer)?.flag ?? null} className="mr-1 h-4" />}{now.word}{now.what ? `: ${now.what}` : ''}{v.job ? ` for ${useWorldStore.getState().nations.get(v.job.buyer)?.name ?? v.job.buyer}` : ''}</p></div>
       <div className="fac-now">
         {v.bar && v.level > 0 ? <><p><span>{turnsText(v.bar.left)} left</span><b>{v.bar.done} of {v.bar.all}</b></p><Track bar={v.bar} /></> : <p className="fac-none">{rest?.says ?? v.says}</p>}
         <div className="fac-costs"><span>{v.study ? `${money(v.study.cost)} a turn` : v.perTurn > 0 ? `${money(v.cost)} a turn` : v.rest === 'setting' ? `Setting up, ${money(v.tool.cost / v.tool.turns)} a turn` : 'Costs nothing now'}, {gwText(drawsGw(PLANTS[v.kind].code))} GW of Power</span><Then id={id} /></div>

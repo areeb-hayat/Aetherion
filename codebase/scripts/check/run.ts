@@ -420,6 +420,7 @@ import { YEAR_HOURS, RATING_ORDER } from '@/config/economy';
 import { SIM } from '@/config/gameConfig';
 import { load, bestOf } from './timing';
 import { speedChecks } from './speedChecks';
+import { marketChecks } from './marketChecks';
 import { usedChecks } from './usedChecks';
 import { landChecks } from './landChecks';
 import { carrierChecks } from './carrierChecks';
@@ -7156,6 +7157,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   alliesChecks({ run, ok, freshCampaign, play: playCampaign });
   speedChecks({ run, ok, freshCampaign });
   usedChecks({ run, ok, freshCampaign });
+  marketChecks({ run, ok, freshCampaign });
   landChecks({ run, ok, freshCampaign, play: playCampaign });
   carrierChecks({ run, ok, freshCampaign });
   nameChecks({ run, ok, freshCampaign });
