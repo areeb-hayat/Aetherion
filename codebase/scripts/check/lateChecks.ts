@@ -115,7 +115,7 @@ export function lateChecks({ run, ok, freshCampaign }: Tools) {
     ok(!D().act('asylum', 'PAK').ok, 'once is enough');
     flushDeferred(); ok(/"IND>PAK":true/.test(localStorage.getItem('aetherion-refugees') ?? ''), 'it is saved');
     const low = D().opinionOf('PAK', 'IND'), p1 = prestigeOf(), x = D().act('extradite', 'PAK');
-    ok(x.ok && !shelters('IND', 'PAK') && guestsFrom('IND', 'PAK') === 0 && D().opinionOf('PAK', 'IND') > low + 3 && prestigeOf() < p1, `handed back: they warm to us, the world does not (${x.reason ?? 'done'})`);
+    ok(x.ok && !shelters('IND', 'PAK') && guestsFrom('IND', 'PAK') === 0 && D().opinionOf('PAK', 'IND') > low + 3 && prestigeOf() >= p1 - 1e-6, `handed back: they warm to us, and it takes nothing from our name (${x.reason ?? 'done'})`);
     heard('the news'); const T = { bold: 0.5, warm: 1, false: 0.3 } as never;
     D().applyDelta('FRA', 'PAK', -60 - D().opinionOf('FRA', 'PAK')); D().aiAct('CHN', 'PAK', 'declare_war', 'test');
     ok(ideasAbout('FRA', 'PAK', T).some((i) => i.verb === 'asylum'), 'the others think of it too');

@@ -22,7 +22,7 @@ export const TOPICS = {
   'nation.policy': { lens: 'overview', title: 'Policy', says: 'Laws, home rule and unrest', icon: 'edit', find: 'law censorship welfare draft autonomy' },
   'nation.living': { lens: 'overview', title: 'People', says: 'How our people live', icon: 'people', find: 'population classes living standard' },
   'people.security': { lens: 'overview', title: 'Security and plots', tab: 'Security', says: 'Spies, plots and guards', icon: 'intel', find: 'coup spy secret service police' },
-  'people.standing': { lens: 'overview', title: 'Standing', says: 'What the world thinks of us', icon: 'info', find: 'prestige reputation' },
+  'people.standing': { lens: 'overview', title: 'Standing', says: 'What the world thinks of us', icon: 'info', find: 'prestige reputation name influence' },
   'briefing': { lens: 'overview', title: 'Briefing', says: 'Where things stand this month', icon: 'info', find: 'report' },
   'history': { lens: 'overview', title: 'Chronicle', says: 'What has happened, and the charts', icon: 'history', find: 'film map look back picture log history statistics charts turn account' },
 

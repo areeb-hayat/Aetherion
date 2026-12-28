@@ -307,7 +307,7 @@ const CATALOGUE: Omit<ActionDef, 'costFrac' | 'cooldownDays'>[] = [
     requires: { notSevered: true }, effect: {},
   },
   {
-    id: 'summit', label: 'Hold a summit', icon: 'summit', group: 'friendly', kind: 'positive', blurb: 'The two leaders meet. Regard, trust and prestige together; how it goes depends on who they are.',
+    id: 'summit', label: 'Hold a summit', icon: 'summit', group: 'friendly', kind: 'positive', blurb: 'The two leaders meet. Regard, trust and standing together; how it goes depends on who they are.',
     requires: { minOpinion: -30, notSevered: true }, effect: {},
   },
   {

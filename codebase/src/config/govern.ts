@@ -63,7 +63,7 @@ export const PROPAGANDA = {
   modes: [
     { label: 'Say nothing', says: 'People read the news and think for themselves.', heart: 0, calm: 0, share: 0, trust: 0 },
     { label: 'Rally them', says: 'Speeches, songs and posters. Units get their spirit back faster. It costs money, and others trust our word a little less.', heart: 4, calm: 0.2, share: 0.0006, trust: 0.2 },
-    { label: 'Say we are winning', says: 'Whatever the truth is. It lifts units most. If the lie comes out we lose prestige and people are furious.', heart: 8, calm: 0.4, share: 0.0008, trust: 0.5 },
+    { label: 'Say we are winning', says: 'Whatever the truth is. It lifts units most. If the lie comes out we lose standing and people are furious.', heart: 8, calm: 0.4, share: 0.0008, trust: 0.5 },
   ],
   found: { chance: 0.08, losing: 0.25, prestige: 6, unrest: 3, trust: 6 },
   /** The others: from this much war exhaustion on, and a lie from governments this ready to break their word. */

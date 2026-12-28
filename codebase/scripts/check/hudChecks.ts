@@ -319,7 +319,7 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   run('hud: 10. the strip and End turn say what is true, and every pulse says why', () => {
     start('IND'); D().aiAct('IND', 'PAK', 'declare_war', 'test'); play(WEEK * 4);
     const vals = barValues(), stocks = barStocks('IND').flat();
-    ok(vals.length === 6 && vals.every((v) => v.text !== '' && /^([+−]|0$)/.test(v.change)), `six values, each with its change: ${vals.map((v) => `${v.id} ${v.text} ${v.change}`).join(', ')}`);
+    ok(vals.length === 7 && vals.every((v) => v.text !== '' && /^([+−]|0$)/.test(v.change)), `seven values, each with its change: ${vals.map((v) => `${v.id} ${v.text} ${v.change}`).join(', ')}`);
     ok(stocks.length === STOCK_IDS.length && stocks.every((x) => /^([+−]|0$)/.test(x.change) && x.says.length > 5 && !BAD.test(x.says)), `eleven stocks, each with its change: ${stocks.map((x) => `${x.text} ${x.change}`).join(', ')}`);
     const v = stockView('IND'); ok(stocks.every((x) => { const r = v.find((y) => y.id === x.id)!; return x.bad === (r.short || (r.turnsLeft !== null && r.turnsLeft < 4)); }), 'a stock is red exactly when it is short or has under four turns left');
     const hints = hintsNow(); ok(hints.topics.size + hints.stocks.size + hints.views.size <= RINGS * 3, 'few rings at once');

@@ -22,7 +22,7 @@ export function brings(what: ProjectId): string {
   const d = PROJECTS[what], out: string[] = [];
   if (d.growth) out.push(`growth +${(d.growth[0] * 100).toFixed(1)}% a year for ${d.growth[1]} years`);
   if (d.support) out.push(`support\u00a0+${d.support}`);
-  if (d.fame) out.push(`prestige\u00a0+${d.fame}`);
+  if (d.fame) out.push(`standing\u00a0+${d.fame}`);
   if (d.calm) out.push(`unrest\u00a0−${d.calm}`);
   return out.join(', ');
 }

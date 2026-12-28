@@ -11,6 +11,8 @@ import type { MeetGroup } from '@/store/meeting';
 import { portsOf } from '@/store/blockades';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { captivesOf, demandProblem, pactsWith } from '@/store/statecraft';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence } from '@/store/influence';
 import { useSimStore } from '@/store/simStore';
 import { drillWhyNot, teachable } from '@/store/training';
 import { borderingNations, useUnitStore } from '@/store/unitStore';
@@ -19,9 +21,9 @@ import { TREATY_ICON } from '@/ui/treatyIcons';
 import type { PaintedName } from '@/ui/icons/Painted';
 
 /* What each act lays on the paper. */
-export type Paper = 'act' | 'table' | 'gift' | 'exercise' | 'prisoners' | 'aims' | 'demand' | 'programme' | 'leave' | 'reasons' | 'host' | 'blockade';
+export type Paper = 'act' | 'aid' | 'table' | 'gift' | 'exercise' | 'prisoners' | 'aims' | 'demand' | 'programme' | 'leave' | 'reasons' | 'host' | 'blockade';
 export interface Tile {
-  id: string; label: string; icon: PaintedName; paper: Paper; /** Under the name: what it costs, or whether they would sign. */ says: string; tone?: 'good' | 'war';
+  id: string; label: string; icon: PaintedName; paper: Paper; /** Under the name: what it costs, or whether they would sign. */ says: string; tone?: 'good' | 'war'; /** What it costs in Influence. */ price?: number;
   def?: ActionDef; act?: CountryAct; treaty?: TreatyType; war?: string; order: number;
 }
 export interface Shut { id: string; label: string; why: string }
@@ -35,7 +37,7 @@ const FROM = { friendly: 'friendship', pressure: 'pressure', force: 'war' } as c
 /** The group an act of ours stands in. */
 export const groupOfAct = (id: string): MeetGroup => { const d = ACTION_BY_ID.get(id); return d ? home(d) : 'friendship'; };
 const home = (d: ActionDef): MeetGroup => HOME[d.id] ?? FROM[d.group];
-const price = (a: CountryAct) => [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} prestige` : ''].filter(Boolean).join(', ') || 'Free';
+const price = (a: CountryAct) => (a.def.id === 'crisis_aid' ? 'You choose how much' : [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} standing` : ''].filter(Boolean).join(', ') || (a.influence ? 'No money' : 'Free'));
 const why = (a: CountryAct) => (a.cooldownHours > 0 ? `Again in ${turnWord(a.cooldownHours / 24)}` : a.reason ?? 'Not now');
 
 /** An act that makes no sense between these two as they stand: not even named. */
@@ -48,6 +50,8 @@ function senseless(a: CountryAct, x: { severed: boolean; treaties: readonly stri
   return ['crisis_aid', 'request_help', 'asylum', 'extradite', 'recognise', 'unrecognise', 'open_border', 'open_sky', 'lift_controls', 'press_smugglers'].includes(id) || /already|We shelter|No border|sworn to defend/i.test(a.reason ?? '');
 }
 
+/** The tiles that are not one act of the list, and whose price each has. */
+const PRICED: Record<string, string> = { gift: 'gift', exercise: 'joint_exercise', aims: 'sanctions', demand: 'demand', programme: 'demand', host: 'host' };
 export function meetingTiles(target: string, group: MeetGroup): { tiles: Tile[]; more: Tile[]; shut: Shut[] } {
   const me = playerActor(), them = effectiveForeignPolicyNation(target);
   if (!me || me === them) return { tiles: [], more: [], shut: [] };
@@ -56,10 +60,10 @@ export function meetingTiles(target: string, group: MeetGroup): { tiles: Tile[];
   for (const a of actsOn(them)) {
     if (home(a.def) !== group || a.def.id === 'gift' || a.def.id === 'sanctions' || (a.def.effect.war && war) || senseless(a, x)) continue;
     if (!a.ok) { shut.push({ id: a.def.id, label: a.def.label, why: why(a) }); continue; }
-    open.push({ id: a.def.id, label: a.def.label, icon: a.def.icon, paper: 'act', def: a.def, act: a, order: worthOf(a.def.id, { ...base, signs: !!a.signs?.yes }) - (a.signs && !a.signs.yes ? 5 : 0),
+    open.push({ id: a.def.id, label: a.def.label, icon: a.def.icon, paper: a.def.id === 'crisis_aid' ? 'aid' : 'act', def: a.def, act: a, price: a.influence, order: worthOf(a.def.id, { ...base, signs: !!a.signs?.yes }) - (a.signs && !a.signs.yes ? 5 : 0),
       says: a.signs ? (a.signs.yes ? 'They would sign' : 'They would refuse') : price(a), ...(a.signs ? { tone: a.signs.yes ? 'good' as const : 'war' as const } : a.def.effect.war ? { tone: 'war' as const } : {}) });
   }
-  const add = (t: Tile, no?: string | null) => { if (no) shut.push({ id: t.id, label: t.label, why: no }); else open.push(t); };
+  const add = (t: Tile, no?: string | null) => { t.price ??= PRICED[t.id.split(':')[0]] ? priceOf(PRICED[t.id.split(':')[0]]) : undefined; no ??= t.price ? lacksInfluence(me, t.price) : null; if (no) shut.push({ id: t.id, label: t.label, why: no }); else open.push(t); };
   if (group === 'friendship' && !war) {
     add({ id: 'gift', label: 'Send a gift', icon: 'gift', paper: 'gift', says: 'You choose how much', order: base.theirs < 40 ? 4 : 2 }, m.severed ? 'We broke off relations: rebuild them first' : null);
     const S = useUnitStore.getState(), mine = S.units.filter((u) => u.nation === me && u.strength > 0), can = mine.some((u) => S.exercisePartners(u.id).includes(them)), free = mine.some((u) => !drillWhyNot(u, teachable(u, useSimStore.getState().gameHours)[0], them));
@@ -68,7 +72,7 @@ export function meetingTiles(target: string, group: MeetGroup): { tiles: Tile[];
   if (group === 'friendship' && captivesOf(me, them) > 0) add({ id: 'prisoners', label: 'Send prisoners home', icon: 'asylum', paper: 'prisoners', says: `${captivesOf(me, them).toLocaleString('en-US')} men`, order: 8 });
   if (group === 'trade' && !war) add({ id: 'table', label: 'Make a deal', icon: 'trade', paper: 'table', says: 'Anything for anything', order: 99 });
   if (group === 'pressure' && !war) {
-    add({ id: 'aims', label: x.ours.includes('SANCTIONS') ? 'Change our sanctions' : 'Sanctions', icon: 'sanction', paper: 'aims', says: 'You choose the goods', order: base.theirs < -45 ? 6.3 : 1 });
+    add({ id: 'aims', label: x.ours.includes('SANCTIONS') ? 'Change our sanctions' : 'Sanctions', icon: 'sanction', paper: 'aims', says: 'You choose the goods', order: base.theirs < -45 ? 6.3 : 1, ...(x.ours.includes('SANCTIONS') ? { price: 0 } : {}) });
     add({ id: 'demand', label: 'Demand something', icon: 'talk', paper: 'demand', says: 'Quietly, or with a threat', order: 3 }, isSovereign(them) ? demandProblem(me, them, [{ id: 'TRIBUTE' }]) : 'It does not decide for itself');
     const p = useNuclearStore.getState().programmes[them], known = useNuclearStore.getState().responded[`${me}>${them}`] ?? 0;
     if (p && known >= 1 && known < 4) { const c = useNuclearStore.getState().canDemand(them); add({ id: 'programme', label: 'Give up the bomb', icon: 'URANIUM', paper: 'programme', says: 'We demand it', order: 7 }, c.ok ? null : c.reason); }

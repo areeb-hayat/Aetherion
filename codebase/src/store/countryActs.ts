@@ -4,6 +4,7 @@ import type { PaintedName } from '@/ui/icons/Painted';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { treatyVerdict } from '@/sim/dialogue';
 import { diplomacyView } from '@/sim/dialogueEngine';
+import { aiReceive } from '@/store/aiTreasury';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 
 export const ACT_GROUPS: Record<ActGroup, { label: string; icon: PaintedName; says: string }> = {
@@ -13,7 +14,7 @@ export const ACT_GROUPS: Record<ActGroup, { label: string; icon: PaintedName; sa
 };
 export const GROUP_ORDER: readonly ActGroup[] = ['friendly', 'pressure', 'force'];
 
-export interface CountryAct { def: ActionDef; ok: boolean; cost: number; prestige?: number; cooldownHours: number; reason?: string; note?: string; /** A treaty needs their name under it too: whether they would put it there today, and why. */ signs?: { yes: boolean; why: string } }
+export interface CountryAct { def: ActionDef; ok: boolean; cost: number; prestige?: number; influence?: number; cooldownHours: number; reason?: string; note?: string; /** A treaty needs their name under it too: whether they would put it there today, and why. */ signs?: { yes: boolean; why: string } }
 export function actsOn(target: string): CountryAct[] {
   const me = playerActor(), them = effectiveForeignPolicyNation(target), view = diplomacyView();
   return ACTIONS.map((def) => {
@@ -48,4 +49,10 @@ export function worthOf(id: string, c: { theirs: number; ours: number; near: boo
     case 'export_controls': return cold < -45 ? 5.5 : 0;
     default: return 0;
   }
+}
+/** Crisis aid: we name the sum, and they get it. */
+export function sendAid(target: string, sum: number): { ok: boolean; reason?: string } {
+  const r = useDiplomacyStore.getState().act('crisis_aid', target, 1, sum);
+  if (r.ok) aiReceive(effectiveForeignPolicyNation(target), sum);
+  return r;
 }

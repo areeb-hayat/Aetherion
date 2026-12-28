@@ -38,6 +38,8 @@ import { baseCost, openBase, useOverseasStore, type BaseKind } from '@/store/ove
 import { siteIn, sitesFor } from '@/store/leaseTerms';
 import { knows, licencePrice } from '@/store/research';
 import { warm } from '@/store/bonds';
+import { priceOf } from '@/config/influence';
+import { canPay, payInfluence } from '@/store/influence';
 import { useSimStore } from '@/store/simStore';
 import { borderLand, breakPact, callOdds, demandOdds, demandProblem, giveNotice, inCrisis, lordOf, mediateWar, nm, onStatecraftTurn, privateDemand, resting, sendUltimatum, setRest, useStatecraft, warScore } from '@/store/statecraft';
 import { adoptDoctrine, doctrineOf, exerciseTogether } from '@/store/training';
@@ -66,7 +68,7 @@ export function mayDo(actor: string, them: string, verb: string): boolean {
   const m = s.pairMods(actor, them), r = def.requires ?? {}, mine = s.opinionOf(actor, them);
   if (m.atWar || (r.notSevered && m.severed) || (r.severed && !m.severed) || (r.minOpinion != null && mine < r.minOpinion) || (r.maxOpinion != null && mine > r.maxOpinion)) return false;
   if ((r.treaty && !m.treaties.includes(r.treaty)) || (r.noTreaty && m.treaties.includes(r.noTreaty))) return false;
-  if (statecraft().verbBlock(actor, them, verb)) return false;
+  if (!canPay(actor, priceOf(verb)) || statecraft().verbBlock(actor, them, verb)) return false;
   const cost = costOf(actor, them, verb);
   return cost <= 0 || cost + A.keep * revenue(actor) <= aiMoney(actor);
 }
@@ -211,7 +213,7 @@ function lateTreaty(n: string, them: string): boolean {
   const s = D(), shared = needsPassage(n, them);
   const enemy = watchFoes(n).find((f) => f !== them && isRival(them, f));
   for (const [kind, want, verb, why] of [['DEFENCE', !!enemy, 'defence_pact', enemy ? `afraid of ${nm(enemy)}, as we are` : ''], ['TRANSIT', shared, 'transit', 'fighting the same enemy']] as const) {
-    if (!want || s.pairMods(n, them).treaties.includes(kind) || resting(`ai:${n}>${them}:${verb}`) || !treatyVerdict(n, them, kind, diplomacyView()).accept || !treatyVerdict(them, n, kind, diplomacyView()).accept) continue;
+    if (!want || !canPay(n, priceOf(verb)) || s.pairMods(n, them).treaties.includes(kind) || resting(`ai:${n}>${them}:${verb}`) || !treatyVerdict(n, them, kind, diplomacyView()).accept || !treatyVerdict(them, n, kind, diplomacyView()).accept) continue;
     setRest(`ai:${n}>${them}:${verb}`, 26);
     if (them === me()) {
       if (resting('ai:us:kind')) continue;
@@ -238,7 +240,7 @@ function warsTurn(turn: number): void {
       if (Math.abs(gap) >= A.sue.behind && (willTalk(w, loser) || Math.abs(gap) >= 2 * A.sue.behind) && (Math.abs(gap) >= A.sue.content || willTalk(w, gap < 0 ? w.defender : w.attacker)) && D().agreeCeasefire(pk, loser, now())) continue;
     }
     if (ours || old < MEDIATE.after || resting(`host:${pk}`)) continue;
-    const host = ACTING_POWERS.filter((n) => n !== us && free(n) && !sideOf(w, n) && rankOf(n) <= A.host.rank && temperOf(n).warm >= A.host.warm && s.opinionOf(w.attacker, n) >= MEDIATE.regard && s.opinionOf(w.defender, n) >= MEDIATE.regard)
+    const host = ACTING_POWERS.filter((n) => n !== us && free(n) && !sideOf(w, n) && canPay(n, priceOf('host')) && rankOf(n) <= A.host.rank && temperOf(n).warm >= A.host.warm && s.opinionOf(w.attacker, n) >= MEDIATE.regard && s.opinionOf(w.defender, n) >= MEDIATE.regard)
       .sort((a, b) => temperOf(b).warm - temperOf(a).warm || (a < b ? -1 : 1))[turn % 3];
     if (host) mediateWar(pk, host);
   }
@@ -265,10 +267,11 @@ export function rethinkDoctrine(n: string): boolean {
   return (losing || (small && now_.id === 'manoeuvre')) && adoptDoctrine('depth', n).ok;
 }
 function trainWith(n: string, targets: readonly string[]): boolean {
-  if (resting(`ai:${n}:drill`)) return false;
+  if (resting(`ai:${n}:drill`) || !canPay(n, priceOf('joint_exercise'))) return false;
   const them = targets.find((x) => D().opinionOf(n, x) >= A.drill.mine && D().opinionOf(x, n) >= A.drill.mine && !D().pairMods(n, x).atWar);
   if (!them) return false;
   setRest(`ai:${n}:drill`, 26);
+  payInfluence(n, priceOf('joint_exercise'));
   return them === me() ? offerUs(n, 'joint_exercise', 'keen to train beside an army it trusts') : exerciseTogether(n, them);
 }
 

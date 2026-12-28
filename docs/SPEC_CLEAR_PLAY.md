@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 12 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 13 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -782,3 +782,8 @@ The owner was not asked about these.
 85. An enemy's march is a dark line with a red edge, so it is never taken for ours. The odds of our attack are a strip of colour on its tag.
 86. While a zone is being picked in a province, that province's tags stand back.
 87. A notice about one thing carries that thing's icon. A card that holds several keeps the icon of its kind.
+88. A campaign begins with 30 Influence, and no country earns less than 1 a turn, however the world treats it.
+89. What the table does not name: hand people back, stop recognising, press the smugglers, and every demand (asked quietly, with a threat, or an end to a programme) 3; ask for help 4; recognise and host peace talks 6. A pretext: a claim 3, a border quarrel 4, a staged incident 8.
+90. A treaty is paid by whoever proposes it, and only when it is signed. Agreeing to what others ask costs nothing.
+91. The other countries keep about 40 back and spend the rest on courting those they want on their side, by our acts, prices and rests. Without it nearly all sat at 100 all year; with it 1% of the time.
+92. A country counts as a friend at over +30; the others recount theirs every fourth turn, ours is counted at once.

@@ -12,7 +12,7 @@ export function optionChips(d: Pick<Dilemma, 'tpl' | 'nation' | 'ctx'>, optionId
   if (fx.treasury) out.push({ text: `${fx.treasury > 0 ? '−' : '+'}$${Math.abs(fx.treasury) >= 1e9 ? (Math.abs(fx.treasury) / 1e9).toFixed(1) + 'B' : Math.round(Math.abs(fx.treasury) / 1e6) + 'M'}`, tone: fx.treasury > 0 ? 'bad' : 'good' });
   if (fx.unrest) out.push({ text: fx.unrest > 0 ? 'more unrest' : 'less unrest', tone: fx.unrest > 0 ? 'bad' : 'good' });
   if (fx.support) out.push({ text: `support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`, tone: fx.support > 0 ? 'good' : 'bad' });
-  if (fx.fame) out.push({ text: `prestige ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`, tone: fx.fame > 0 ? 'good' : 'bad' });
+  if (fx.fame) out.push({ text: `standing ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`, tone: fx.fame > 0 ? 'good' : 'bad' });
   if (fx.stock) out.push({ text: `${fx.stock[1] > 0 ? 'more' : 'less'} ${STOCKS[fx.stock[0]].label.toLowerCase()}`, tone: fx.stock[1] > 0 ? 'good' : 'bad' });
   if (fx.rep) out.push({ text: `standing abroad ${fx.rep > 0 ? '+' : '−'}${Math.abs(fx.rep)}`, tone: fx.rep > 0 ? 'good' : 'bad' });
   for (const [x, dl] of fx.opinion ?? []) out.push({ text: `${useWorldStore.getState().nations.get(x)?.name ?? x} ${dl > 0 ? '+' : '−'}${Math.abs(dl)}`, tone: dl > 0 ? 'good' : 'bad' });

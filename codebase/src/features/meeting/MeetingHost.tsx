@@ -9,6 +9,8 @@ import { money } from '@/lib/format';
 import { TREATY_LABEL, SANCTION_LABEL } from '@/config/diplomacy';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { closeMeeting, useMeeting } from '@/store/meeting';
+import { influenceOf, useInfluence } from '@/store/influence';
+import { influenceIncome } from '@/store/influenceIncome';
 import { prestigeOf, usePrestige } from '@/store/prestige';
 import { characterOf, whyRegard } from '@/store/regard';
 import { trustOf } from '@/store/reputation';
@@ -41,7 +43,7 @@ function Named({ of, says }: { of: string; says: string }) {
 
 function Meeting({ target }: { target: string }) {
   const me = playerActor()!, them = effectiveForeignPolicyNation(target), page = useMeeting((s) => s.page), deal = useMeeting((s) => s.deal), act = useMeeting((s) => s.act), group = useMeeting((s) => s.group);
-  useDiplomacyStore((s) => s.rev); const cash = useSimStore((s) => s.treasury), standing = (usePrestige((s) => s.points), prestigeOf());
+  useDiplomacyStore((s) => s.rev); const cash = useSimStore((s) => s.treasury), standing = (usePrestige((s) => s.points), prestigeOf()), voice = (useInfluence((s) => s.points), influenceOf(me));
   const [heard, setHeard] = useState<Heard | null>(null), answer = useAnswer();
   // what was just said stands until something else is picked up
   useEffect(() => { setHeard(null); }, [page, group, target]);
@@ -61,6 +63,7 @@ function Meeting({ target }: { target: string }) {
         {table ? <Chips key={`us${them}`} who="us" them={them} /> : (
           <div className="flex flex-col text-th-row">
             <p className="meet-fact"><span><Painted name="prestige" size={20} />Our standing</span><b>{Math.round(standing)} of 100</b></p>
+            <p className="meet-fact" data-testid="meet-influence" title="What acts towards others are paid with"><span><Painted name="influence" size={20} />Our Influence</span><b>{Math.floor(voice)} <span className="text-th-good">+{Math.round(influenceIncome(me) * 10) / 10}</span></b></p>
             <p className="meet-fact"><span><Painted name="money" size={20} />Our money</span><b>{money(cash)}</b></p>
             <Named of={me} says="The world finds us" />
             <p className="pt-3 font-semibold">Between us</p>

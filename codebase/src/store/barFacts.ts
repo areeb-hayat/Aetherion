@@ -15,6 +15,8 @@ import { legitimacyOf } from '@/sim/regime';
 import { useAccount } from '@/store/accountState';
 import { playerActor } from '@/store/diplomacyStore';
 import { nationMilitancy, usePoliticsStore } from '@/store/politicsStore';
+import { influenceOf } from '@/store/influence';
+import { influenceNext } from '@/store/influenceIncome';
 import { prestigeOf } from '@/store/prestige';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
@@ -22,13 +24,14 @@ import { stockView, type StockRow } from '@/store/stockpiles';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { useWorldStore } from '@/store/worldStore';
 
-export type ValueId = 'money' | 'people' | 'unrest' | 'support' | 'prestige' | 'soldiers';
+export type ValueId = 'money' | 'people' | 'unrest' | 'support' | 'prestige' | 'influence' | 'soldiers';
 export const VALUES: Record<ValueId, { label: string; icon: PaintedName; topic: TopicId; why: string; good: 1 | -1 }> = {
   money: { label: 'Money', icon: 'money', topic: 'nation.budget', good: 1, why: 'What the treasury holds, and what next turn should add or take.' },
   people: { label: 'People', icon: 'people', topic: 'nation.living', good: 1, why: 'Everyone who lives in the country, and the change last turn.' },
   unrest: { label: 'Unrest', icon: 'protest', topic: 'nation.policy', good: -1, why: 'How angry the people are, out of 100. Past 40 they protest, past 60 they strike.' },
   support: { label: 'Support at home', icon: 'support', topic: 'nation.government', good: 1, why: 'How many stand behind the government, out of 100. Low support loses elections and invites plots.' },
-  prestige: { label: 'Prestige', icon: 'prestige', topic: 'people.standing', good: 1, why: 'Our name in the world, out of 100. Deals, votes and allies follow it. Above 60 it grows more slowly.' },
+  prestige: { label: 'Standing', icon: 'prestige', topic: 'people.standing', good: 1, why: 'Our name in the world, out of 100. Deeds move it: wars, treaties kept or broken, votes, growth. Above 60 it grows more slowly.' },
+  influence: { label: 'Influence', icon: 'influence', topic: 'world.countries', good: 1, why: 'What acts towards other countries are paid with. It comes in every turn; at most 100 can be held.' },
   soldiers: { label: 'Soldiers', icon: 'soldiers', topic: 'army.people', good: 1, why: 'People in uniform, and the change last turn.' },
 };
 export const VALUE_IDS = Object.keys(VALUES) as ValueId[];
@@ -39,7 +42,7 @@ export function valuesNow(): Record<ValueId, number> | null {
   const h = useSimStore.getState().gameHours;
   return {
     money: useSimStore.getState().treasury, people: populationNow(me), unrest: nationMilitancy(me, h), support: legitimacyOf(useRegimeStore.getState().factsFor(me, h)),
-    prestige: prestigeOf(), soldiers: forcesOf(me, yearsElapsed(h)).personnel,
+    prestige: prestigeOf(), influence: influenceOf(me), soldiers: forcesOf(me, yearsElapsed(h)).personnel,
   };
 }
 
@@ -54,11 +57,11 @@ export function barValues(): BarValue[] {
   const now = valuesNow(); if (!now) return [];
   const week = useAccount.getState().week, next = nextTurnMoney(), revolts = Object.keys(usePoliticsStore.getState().breakaways).some((p) => useWorldStore.getState().provinces.get(Number(p))?.nationId === playerActor());
   return VALUE_IDS.map((id) => {
-    const v = now[id], d = id === 'money' ? next.total : week?.[id] ?? 0, big = id === 'people' || id === 'soldiers';
+    const v = now[id], d = id === 'money' ? next.total : id === 'influence' ? influenceNext(playerActor() ?? '') : week?.[id] ?? 0, big = id === 'people' || id === 'soldiers';
     const still = id === 'money' ? Math.abs(d) < 1 : big ? Math.abs(d) < 50 : Math.abs(d) < 0.5;
     return {
       id, icon: id === 'unrest' ? (revolts ? 'revolt' : moodOf(v) ?? 'calm') : VALUES[id].icon,
-      text: id === 'money' ? money(v) : big ? compact(v) : String(Math.round(v)),
+      text: id === 'money' ? money(v) : big ? compact(v) : String(id === 'influence' ? Math.floor(v + 1e-9) : Math.round(v)),
       change: still ? '0' : id === 'money' ? signedMoney(d) : signed(d, big ? compact : (x) => String(Math.round(x))),
       tone: still ? 0 : Math.sign(d) * VALUES[id].good > 0 ? 1 : -1,
       bad: id === 'money' ? v <= 0 || (d < 0 && v < -d * 8) : id === 'unrest' ? v >= POPS.ladder.protest : id === 'support' ? v < 35 : false,

@@ -1,6 +1,6 @@
 /**
- * PRESTIGE: the standing a state has before the world, 0 to 100. It is spent where money should not be (declaring a war, lobbying a vote,
- * staging a pretext) and earned and lost by how a state behaves: battles and wars won or lost, treaties kept or broken, votes carried,
+ * STANDING (called prestige in the code): the name a state has before the world, 0 to 100. Only a war is paid for with it; ordinary acts towards others are
+ * paid for in Influence (store/influence). It is earned and lost by how a state behaves: battles and wars won or lost, treaties kept or broken, votes carried,
  * a growing, solvent economy against a defaulting one, a stable government against a coup. Only the player's prestige is tracked.
  *
  * It matters twice: you cannot start a war you cannot afford the standing for, and a state with high prestige carries more weight when
@@ -19,7 +19,7 @@ import { VICTORY, fameStep } from '@/config/victories';
 export const PRESTIGE = {
   max: 100,
   /** What things cost, in prestige points. */
-  cost: { war: 10, warGroundless: 25, lobby: 2, pretext: { border: 3, claim: 2, incident: 8 } as Record<string, number> },
+  cost: { war: 10, warGroundless: 25 },
   /** What earns and loses it. */
   gain: { battleWon: 1, warWon: 12, treaty: 2, alliance: 4, voteCarried: 2, growth: 2, pledgeKept: 1, peaceMonth: 0.25, solventMonth: 0.2 },
   loss: { battleLost: 1, warLost: 15, province: 3, default: 12, coup: 8, voteLost: 1, treatyBroken: 6, insolventMonth: 0.6, groundlessWar: 10 },
@@ -63,7 +63,7 @@ function change(delta: number, why: string, loud = false) {
   const log = [{ at, delta: real, why }, ...usePrestige.getState().log].slice(0, 40);
   usePrestige.setState({ points: after, log });
   if (loud || Math.abs(real) >= 5) {
-    useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: at, category: 'DIPLOMATIC', severity: delta < 0 ? 'HIGH' : 'INFO', headline: `${real > 0 ? '+' : ''}${Math.round(real)} prestige: ${why}`, detail: `Prestige is now ${Math.round(after)}.` });
+    useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: at, category: 'DIPLOMATIC', severity: delta < 0 ? 'HIGH' : 'INFO', headline: `${real > 0 ? '+' : ''}${Math.round(real)} standing: ${why}`, detail: `Our standing is now ${Math.round(after)}.` });
   }
 }
 export const gainPrestige = (n: number, why: string) => change(Math.abs(n), why);
@@ -75,7 +75,7 @@ export const canSpendPrestige = (cost: number): boolean => prestigeOf() >= cost;
 /** Pay it, or say why not. */
 export function spendPrestige(cost: number, why: string): { ok: boolean; reason?: string } {
   if (cost <= 0) return { ok: true };
-  if (!canSpendPrestige(cost)) return { ok: false, reason: `Needs ${cost} prestige (we have ${Math.round(prestigeOf())})` };
+  if (!canSpendPrestige(cost)) return { ok: false, reason: `Needs ${cost} standing (we have ${Math.round(prestigeOf())})` };
   change(-cost, why);
   return { ok: true };
 }

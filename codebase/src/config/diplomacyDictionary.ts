@@ -24,25 +24,26 @@ export const RELATION = {
   easeMost: 10,
 } as const;
 
-/** What each act does to the other side: their regard, trust and fear of us, our regard for them, and prestige. Money is a share of a year's state income. */
+/** What each act does to the other side: their regard, trust and fear of us, our regard for them, and our standing. Money is a share of a year's state income: SMALL is half of one per cent of a turn's. What an act costs in Influence stands in config/influence. */
 export interface VerbRow { regard?: number; ours?: number; trust?: number; fear?: number; prestige?: number; money?: number; turns: number }
 /** What an act costs follows the square root of their size to ours, from this part of the full price up to all of it. */
 export const VERB_PRICE = { least: 0.03 } as const;
+const SMALL = 0.005 / 52;
 export const VERBS: Record<string, VerbRow> = {
   // building the relationship
-  improve: { regard: 6, ours: 2, trust: 1, money: 0.004, turns: 8 },
-  envoy: { regard: 12, trust: 2, money: 0.012, turns: 21 },
+  improve: { regard: 6, ours: 2, trust: 1, turns: 8 },
+  envoy: { regard: 12, trust: 2, money: SMALL, turns: 21 },
   gift: { regard: 10, trust: 3, prestige: 0.5, money: 0.01, turns: 4 },
   crisis_aid: { regard: 18, trust: 8, prestige: 2, money: 0.015, turns: 12 },
-  exchange: { regard: 3, fear: -5, trust: 2, money: 0.003, turns: 26 },
-  summit: { regard: 14, ours: 8, trust: 8, prestige: 1, money: 0.004, turns: 26 },
+  exchange: { regard: 3, fear: -5, trust: 2, money: SMALL, turns: 26 },
+  summit: { regard: 14, ours: 8, trust: 8, prestige: 1, money: SMALL, turns: 26 },
   joint_exercise: { regard: 8, ours: 4, trust: 5, prestige: 1, turns: 12 },
   seen_exercising: { regard: -2, fear: 4, turns: 12 },
-  asylum: { regard: -10, trust: -3, prestige: 1.5, money: 0.002, turns: 13 },
-  extradite: { regard: 12, trust: 5, prestige: -2, turns: 13 },
+  asylum: { regard: -10, trust: -3, prestige: 1.5, money: SMALL, turns: 13 },
+  extradite: { regard: 12, trust: 5, turns: 13 },
   share_intel: { regard: 5, trust: 12, turns: 16 },
   release_prisoners: { regard: 8, trust: 5, turns: 0 },
-  request_help: { regard: -3, prestige: -2, turns: 26 },
+  request_help: { regard: -3, turns: 26 },
   // treaties
   trade_agreement: { regard: 8, ours: 4, trust: 3, turns: 4 },
   non_aggression: { regard: 6, ours: 4, trust: 4, turns: 4 },
@@ -63,11 +64,11 @@ export const VERBS: Record<string, VerbRow> = {
   open_sky: { regard: 3, trust: 1, turns: 4 },
   press_smugglers: { regard: -4, trust: -1, turns: 8 },
   expel_diplomats: { regard: -10, ours: -4, trust: -3, turns: 13 },
-  recognise: { regard: -22, ours: -4, trust: -12, prestige: -1, turns: 26 },
+  recognise: { regard: -22, ours: -4, trust: -12, turns: 26 },
   unrecognise: { regard: 14, trust: 4, turns: 26 },
   sever_ties: { regard: -18, ours: -10, trust: -6, turns: 8 },
-  rebuild_ties: { regard: 12, ours: 6, trust: 3, money: 0.006, turns: 8 },
-  show_of_force: { regard: -8, trust: -3, fear: 12, money: 0.004, turns: 10 },
+  rebuild_ties: { regard: 12, ours: 6, trust: 3, money: SMALL, turns: 8 },
+  show_of_force: { regard: -8, trust: -3, fear: 12, money: SMALL, turns: 10 },
   // war
   declare_war: { regard: -25, ours: -20, fear: 8, turns: 0 },
   attack: { regard: -25, ours: -20, trust: -25, fear: 12, turns: 0 },
@@ -194,8 +195,8 @@ export const TABLE = {
 /** Mediation: the turns before anyone offers, how often, and what it is worth. */
 export const MEDIATE = {
   after: 4, every: 6, regard: 5,
-  /** Hosting: what we pay to offer, gain if they sign, lose if they do not; and the regard of both. */
-  cost: 1, gain: 6, loss: 3, both: 10, rest: 8,
+  /** Hosting: what we gain if they sign, lose if they do not; and the regard of both. */
+  gain: 6, loss: 3, both: 10, rest: 8,
   /** A mediated side needs this much less exhaustion to come to the table. */
   ease: 0.12,
 } as const;

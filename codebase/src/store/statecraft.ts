@@ -49,7 +49,9 @@ import { spendTreasury } from '@/engine/engineSingleton';
 import { forget, moveDread, moveTrust, warm } from '@/store/bonds';
 import { useDiplomacyStore, playerActor, warSize } from '@/store/diplomacyStore';
 import { adjust, trustOf } from '@/store/reputation';
-import { PRESTIGE, gainPrestige, losePrestige, spendPrestige } from '@/store/prestige';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence, payInfluence } from '@/store/influence';
+import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { useWarLedger, scoreOf } from '@/store/warLedger';
 import { valueOf } from '@/store/landWar';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
@@ -213,7 +215,7 @@ export function pactsWith(them: string): PactView[] {
       type: t, label: TREATY_LABEL[t], oblige: row.oblige, lord: r.lord,
       runs: r.notice ? `Ends in ${turnWord((r.notice.ends - now()) / 24)}: ${r.notice.by === us ? 'we' : 'they'} gave notice` : r.until === null ? 'Runs until somebody ends it' : `Runs another ${turnWord((r.until - now()) / 24)}`,
       notice: t === 'VASSAL' ? 'A vassal cannot give notice' : `Give ${turns(row.notice)} notice: they like us a little less, and nobody can call it a betrayal`,
-      breaking: `Break it now: we lose ${row.prestige} prestige, their trust falls by ${row.trust}, and our word is worth less to everyone`,
+      breaking: `Break it now: we lose ${row.prestige} standing, their trust falls by ${row.trust}, and our word is worth less to everyone`,
     };
   });
 }
@@ -427,12 +429,13 @@ export function sendUltimatum(them: string, demands: Demand[], deadlineTurns: nu
   if (bad) return { ok: false, reason: bad };
   if (S().ultimatums.some((u) => u.from === us && u.to === them)) return { ok: false, reason: 'They already have one from us' };
   if (resting(k)) return { ok: false, reason: 'Too soon after the last one' };
+  const poor = lacksInfluence(us, priceOf('demand')); if (poor) return { ok: false, reason: poor };
   if ((D().cooldowns[`${dirKey(us, them)}:declare_war`] ?? 0) > now()) return { ok: false, reason: 'A peace treaty binds us both: no threat of war until it runs out' };
   const h = now(), [lo, hi] = ULTIMATUM.deadline, t = Math.max(lo, Math.min(hi, Math.round(deadlineTurns)));
   // (we answer for ourselves, on the desk: the turn after the deadline is only a safety net)
   const id = `U${S().seq + 1}`, toUs = them === me(), what = demands.map(toUs ? demandOfUs : demandWords).join('; ');
   useStatecraft.setState((s) => ({ seq: s.seq + 1, ultimatums: [...s.ultimatums, { id, from: us, to: them, demands, sentAt: h, answerAt: h + (toUs ? t + 1 : ULTIMATUM.answers) * TURN_H, deadline: h + t * TURN_H, state: 'sent' }] }));
-  setRest(k, ULTIMATUM.rest);
+  setRest(k, ULTIMATUM.rest); spend(us, 'demand', `Ultimatum to ${nm(them)}`);
   if (toUs) useDialogueStore.getState().open(makeProposal({ kind: 'ULTIMATUM', from: us, to: them, demands, ultimatum: id, at: h, expires: h + t * TURN_H, headline: `Ultimatum from ${nm(us)}`, detail: `It demands that we ${what}.`, consequence: `Refuse and it has a good reason for war. It will have ${turns(ULTIMATUM.act)} to act or be seen to have bluffed.` }));
   else if (us !== me()) news('LOW', `${nm(us)} gives ${nm(them)} an ultimatum`, `It demands that it ${what}.`);
   if (us === me())   news('HIGH', `Ultimatum to ${nm(them)}`, `We demand that it ${demands.map(demandWords).join('; ')}. It has ${turns(t)}. If it refuses we have a good reason to fight; if we then do nothing, everyone will know we were bluffing.`);
@@ -443,7 +446,8 @@ export function privateDemand(them: string, demand: Demand, us = me()): { ok: bo
   const bad = demandProblem(us, them, [demand]), k = `demand:${us}>${them}`;
   if (bad) return { ok: false, reason: bad };
   if (resting(k)) return { ok: false, reason: 'We asked them not long ago' };
-  setRest(k, ULTIMATUM.demand.rest);
+  const poor = lacksInfluence(us, priceOf('demand')); if (poor) return { ok: false, reason: poor };
+  setRest(k, ULTIMATUM.demand.rest); spend(us, 'demand', `Asked something of ${nm(them)} in private`);
   if (them === me()) {
     useDialogueStore.getState().open(makeProposal({ kind: 'DEMAND', from: us, to: them, demands: [demand], at: now(), headline: `${nm(us)} asks something of us in private`, detail: `It wants us to ${demandOfUs(demand)}. There is no threat behind it.`, consequence: 'Refuse and they like us a little less. Nobody else will know.' }));
     return { ok: true };
@@ -693,6 +697,8 @@ function mediationTurn(h: number): void {
     useDialogueStore.getState().open(makeProposal({ kind: 'MEDIATION', from: host, to: us, war: pk, at: h, headline: `${nm(host)} offers to host peace talks`, detail: `${nm(foe)} would come. The guns stop where the armies stand while we talk, and both sides give a little more at a table somebody else keeps.`, consequence: 'Say no and the war goes on. They may ask again.' }));
   }
 }
+/** Pay for what we, or another country, do here. */
+const spend = (n: string, act: string, why: string): void => payInfluence(n, priceOf(act), n === me() ? { why, at: now() } : undefined);
 /** Offer to host the talks of a war that is not ours. */
 export function mediateWar(pk: string, us = me()): { ok: boolean; reason?: string } {
   const w = D().wars[pk], k = `host:${pk}`, mine = us === me();
@@ -702,7 +708,8 @@ export function mediateWar(pk: string, us = me()): { ok: boolean; reason?: strin
   if (resting(k)) return { ok: false, reason: 'We offered not long ago' };
   for (const id of [w.attacker, w.defender]) if (D().opinionOf(id, us) < MEDIATE.regard) return { ok: false, reason: `${nm(id)} does not think well enough of us` };
   if (!mine && (w.attacker === me() || w.defender === me())) return { ok: false, reason: 'We are asked, not moved' };
-  if (mine) { const paid = spendPrestige(MEDIATE.cost, 'offered to host peace talks'); if (!paid.ok) return { ok: false, reason: paid.reason }; }
+  const poor = lacksInfluence(us, priceOf('host')); if (poor) return { ok: false, reason: poor };
+  spend(us, 'host', 'Offered to host peace talks');
   setRest(k, MEDIATE.rest);
   const no = [w.attacker, w.defender].find((id) => !wouldSit(w, id));
   if (no) { if (mine) news('INFO', `${nm(no)} does not want to talk yet`, 'It still believes it can win. A longer war may change its mind.'); return { ok: false, reason: `${nm(no)} does not want to talk yet` }; }

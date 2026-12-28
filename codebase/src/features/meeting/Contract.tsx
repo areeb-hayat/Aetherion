@@ -5,7 +5,9 @@ import { designWord } from '@/config/armsDictionary';
 import type { Deal, DealItem } from '@/sim/deals';
 import { money } from '@/lib/format';
 import { typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
-import { giftWarms, giftWhyNot, giveGift, inOurBooks, mend, mostOf, quoteDeal, sendDeal, wantFor, dropOffer, toBuild, type Answer } from '@/store/dealDesk';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence } from '@/store/influence';
+import { dealInfluence, giftWarms, giftWhyNot, giveGift, inOurBooks, mend, mostOf, quoteDeal, sendDeal, wantFor, dropOffer, toBuild, type Answer } from '@/store/dealDesk';
 import { askFactory } from '@/store/marketOpen';
 import { sitesFor } from '@/store/leaseTerms';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
@@ -108,6 +110,7 @@ export function Contract({ them, says, answer, onSay, back }: { them: string; sa
       {!deal[key].length && <p className="border-b border-th-hair py-3 text-th-row text-th-muted">{who === 'us' ? 'Nothing yet. Click something on the left.' : 'Nothing yet. Click something on the right.'}</p>}
     </section>
   );
+  const price = dealInfluence(deal), poor = lacksInfluence(me, price);
   const any = deal.give.length + deal.get.length > 0, asGift = any && !deal.get.length && gift.why === null;
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="contract">
@@ -123,9 +126,10 @@ export function Contract({ them, says, answer, onSay, back }: { them: string; sa
         <button type="button" className="meet-ask" disabled={!any} onClick={want}>What would you want for this?</button>
         <button type="button" className="meet-ask" disabled={!any || !!a?.ok} onClick={fix}>What would make it work?</button>
       </div>
+      {poor && a?.ok && <p data-testid="deal-poor" className="pt-2 text-th-row text-th-war">{poor}.</p>}
       <div className="flex items-end gap-4 pt-4">
-        {asGift ? <button type="button" data-do="gift" className="meet-go" title={`They like us ${Math.round(gift.warms)} better for it`} onClick={give}>Give it as a gift, +{Math.round(gift.warms)}</button>
-          : <button type="button" data-do="sign" className="meet-go" disabled={!a?.ok} title={a && !a.ok ? a.says : undefined} onClick={sign}>Sign and offer</button>}
+        {asGift ? <button type="button" data-do="gift" className="meet-go" title={`They like us ${Math.round(gift.warms)} better for it`} onClick={give}>Give it as a gift, +{Math.round(gift.warms)}<small> {priceOf('gift')} Influence</small></button>
+          : <button type="button" data-do="sign" className="meet-go" disabled={!a?.ok || !!poor} title={a && !a.ok ? a.says : poor ?? undefined} onClick={sign}>Sign and offer{price ? <small> {price} Influence</small> : null}</button>}
         <div className="flex flex-1 items-center justify-end gap-2">
           <button type="button" className="meet-small" disabled={!was} onClick={() => { grown.current = { give: 99, get: 99 }; undoDeal(); }}>Undo</button>
           <button type="button" className="meet-small" disabled={!any} onClick={() => { grown.current = { give: 0, get: 0 }; clearDeal(); }}>Clear</button>

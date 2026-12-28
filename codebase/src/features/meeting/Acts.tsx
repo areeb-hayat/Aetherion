@@ -6,7 +6,9 @@ import { turnWord } from '@/lib/turnText';
 import { pairKey, stance } from '@/sim/diplomacy';
 import { unitName } from '@/sim/units';
 import { defendersOf, relationView } from '@/store/diplomacyViews';
-import { foresee, playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { aidShare, foresee, playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { sendAid } from '@/store/countryActs';
+import { useInfluence } from '@/store/influence';
 import { drillUnits, meetingTiles, MEET_GROUPS, type Tile } from '@/store/meetingActs';
 import { noteDone, openTable, useMeeting, type MeetGroup } from '@/store/meeting';
 import { portsOf } from '@/store/blockades';
@@ -27,11 +29,26 @@ import { Button } from '@/ui/kit';
 import { FlagRow } from '@/ui/Country';
 import { Painted } from '@/ui/icons/Painted';
 import { DemandPaper } from './Demand';
+import { Num } from './Num';
 
 const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const sign = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(Math.round(n))}`;
 type Went = { ok: boolean; reason?: string; reply?: string };
 export type Heard = { text: string; by?: number };
+
+const priceWords = (influence = 0, cash = 0, standing = 0): string => [influence ? `${influence} Influence` : '', cash > 0 ? money(cash) : '', standing ? `${standing} standing` : ''].filter(Boolean).join(' and ') || 'nothing';
+
+/** Aid for a country in trouble: we name the sum, and see what it changes before it goes. */
+function AidPaper({ them, usual, price, blurb, run }: { them: string; usual: number; price: number; blurb: string; run: (says: string, go: () => Went) => void }) {
+  const M = 1e6, cash = useSimStore((s) => s.treasury), [sum, setSum] = useState(() => Math.max(M, Math.round(Math.min(usual, cash / 4) / M) * M)), f = foresee('crisis_aid', them, aidShare(sum, usual));
+  return (<>
+    <p>{blurb} More warms them more, up to {money(usual * 4)}.</p>
+    <p className="flex items-center gap-2">We send <Num label="Sum" start before="$" after="M" value={sum / M} onChange={(n) => setSum(Math.max(0, Math.round(n * M)))} /></p>
+    <p>It costs <b>{priceWords(price, sum)}</b>.</p>
+    {f && <Changes rows={[[`${nameOf(them)} sees us`, ...f.theirs], [`We see ${nameOf(them)}`, ...f.ours]]} />}
+    <div className="flex justify-end pt-1"><Button data-do="crisis_aid" kind="primary" disabled={sum <= 0 || sum > cash} title={sum > cash ? 'More than we have' : undefined} onClick={() => run(`Aid of ${money(sum)}`, () => sendAid(them, sum))}>Send it</Button></div>
+  </>);
+}
 
 /** From here to there, on both sides. */
 function Changes({ rows }: { rows: [string, number, number][] }) {
@@ -43,18 +60,20 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
   let title = t.label, body: ReactNode = null, go: ReactNode = null;
   if (t.paper === 'act' && t.act) {
     const a = t.act, d = a.def, f = foresee(d.id, them), refuse = !!a.signs && !a.signs.yes, joins = d.effect.war ? defendersOf(them, me) : [];
-    const cost = [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} prestige` : ''].filter(Boolean).join(' and ') || 'nothing';
+    const cost = priceWords(a.influence, a.cost, a.prestige);
     body = (<>
       <p>{d.blurb}{a.note ? ` ${a.note}` : ''}</p>
       {a.signs && <p className={refuse ? 'text-th-war' : 'text-th-good'}><b>{refuse ? 'They would refuse' : 'They would sign'}:</b> {a.signs.why}.{refuse ? ' Asking all the same costs some of their regard.' : ''}</p>}
       {d.effect.war && <p className="flex flex-wrap items-center gap-2">{joins.length ? <>May join against us: <FlagRow ids={joins} most={8} /></> : 'No country is bound to help it.'} A war ends only by talks.</p>}
-      <p>It costs <b>{cost}</b>{f && Math.abs(f.prestige) >= 0.5 && !d.effect.war ? <> and brings <b>{sign(f.prestige)} prestige</b></> : null}{d.cooldownDays > 0 && !d.effect.war ? <>. Again in {turnWord(d.cooldownDays)}</> : null}.</p>
+      <p>It costs <b>{cost}</b>{f && Math.abs(f.prestige) >= 0.5 && !d.effect.war ? <> and brings <b>{sign(f.prestige)} standing</b></> : null}{d.cooldownDays > 0 && !d.effect.war ? <>. Again in {turnWord(d.cooldownDays)}</> : null}.</p>
       {f && !refuse && <Changes rows={[[`${name} sees us`, ...f.theirs], [`We see ${name}`, ...f.ours]]} />}
     </>);
     go = <Button data-do={d.id} kind={d.effect.war ? 'danger' : 'primary'} onClick={() => run(d.label, () => { const r = useDiplomacyStore.getState().act(d.id, them); return r.ok && a.signs ? { ok: true, reply: '“Agreed.” Both names are under it.' } : r; })}>{d.effect.war ? 'Begin the war' : refuse ? 'Ask all the same' : 'Do it'}</Button>;
+  } else if (t.paper === 'aid' && t.act) {
+    title = t.label; body = <AidPaper them={them} usual={t.act.cost} price={t.act.influence ?? 0} blurb={t.act.def.blurb} run={run} />;
   } else if (t.paper === 'exercise') {
     const list = drillUnits(them), watch = drillWatchers(me, them);
-    body = (<><p>A unit of ours trains with one of theirs for 2 turns. It learns, and they trust us more. Those who fear us take note.</p>
+    body = (<><p>A unit of ours trains with one of theirs for 2 turns. It learns, and they trust us more. It costs <b>{t.price} Influence</b>, and what stands beside the unit.</p>
       {watch.length > 0 && <p className="flex flex-wrap items-center gap-2">Will take it as a threat: <FlagRow ids={watch} most={8} /></p>}
       <div className="hud-scroll max-h-44 overflow-y-auto">{list.slice(0, 30).map((u) => <button key={u.id} type="button" data-unit={u.id} className="meet-line" onClick={() => run(`Exercise: ${unitName(u)}`, () => beginDrill(u.id, them))}><Painted name="soldiers" size={24} /><span className="min-w-0 flex-1 truncate">{unitName(u)}</span><small>{drillPrice(u)}</small></button>)}</div></>);
   } else if (t.paper === 'prisoners') {
@@ -64,7 +83,7 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
     title = 'Sanctions'; body = <SanctionAims key={them} target={them} run={(go2) => run('Changed our sanctions', go2)} />;
   } else if (t.paper === 'demand') { title = `We demand that ${name}`; body = <DemandPaper us={me} them={them} run={run} />;
   } else if (t.paper === 'programme') {
-    body = <p>They may take their weapons programme apart, freeze it, or refuse. If they refuse, we have a reason for war.</p>;
+    body = <p>They may take their weapons programme apart, freeze it, or refuse. If they refuse, we have a reason for war. It costs <b>{t.price} Influence</b>.</p>;
     go = <Button data-do="programme" kind="danger" onClick={() => run('Demanded an end to their bomb', () => { const r = useNuclearStore.getState().demandHalt(them); return r.ok ? { ok: true, reply: r.outcome === 'comply' ? '“We will take it apart.”' : r.outcome === 'negotiate' ? '“We stop here, and keep what we built.”' : '“Never.” They refuse.' } : r; })}>Demand it</Button>;
   } else if (t.paper === 'leave') {
     const p = pactsWith(them).find((x) => x.type === t.treaty); if (!p) return null;
@@ -73,11 +92,11 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
   } else if (t.paper === 'reasons') {
     const mine = usePretexts.getState().list.filter((p) => p.by === me && p.target === them);
     body = <>{mine.map((p) => <p key={p.id}>{PRETEXT[p.kind].label}: under way, ready in {turnWord(Math.max(7, (p.readyAt - useSimStore.getState().gameHours) / 24))}.</p>)}
-      {pretextOptions(them).map((o) => <button key={o.kind} type="button" data-reason={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} className="meet-line" onClick={() => run(o.label, () => startPretext(o.kind, them))}><Painted name={o.kind === 'border' ? 'borderShut' : o.kind === 'claim' ? 'map' : 'strike'} size={24} /><span className="min-w-0 flex-1"><b>{o.label}</b><small className="text-th-muted">{o.ok ? o.says : o.reason}</small></span><small>{o.prestige} prestige, {turnWord(o.days)}, {Math.round(o.chance * 100)}%</small></button>)}</>;
+      {pretextOptions(them).map((o) => <button key={o.kind} type="button" data-reason={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} className="meet-line" onClick={() => run(o.label, () => startPretext(o.kind, them))}><Painted name={o.kind === 'border' ? 'borderShut' : o.kind === 'claim' ? 'map' : 'strike'} size={24} /><span className="min-w-0 flex-1"><b>{o.label}</b><small className="text-th-muted">{o.ok ? o.says : o.reason}</small></span><small>{o.influence} Influence, {turnWord(o.days)}, {Math.round(o.chance * 100)}%</small></button>)}</>;
   } else if (t.paper === 'blockade') {
     const port = portsOf(them)[0]; body = port ? <BlockadeMaker cell={port[1]} target={them} title={`Off ${useWorldStore.getState().provinces.get(port[0])?.name ?? name}`} run={(go2) => run('Sent ships to blockade them', go2)} /> : null;
   } else if (t.paper === 'host' && t.war) {
-    body = <p>We invite both sides to our capital. If both are ready to talk, the guns stop while they do, and our name gains by it.</p>;
+    body = <p>We invite both sides to our capital. If both are ready to talk, the guns stop while they do, and our name gains by it. It costs <b>{t.price} Influence</b>.</p>;
     go = <Button data-do="host" kind="primary" onClick={() => run('Offered to host talks', () => mediateWar(t.war!))}>Invite them</Button>;
   }
   return (
@@ -98,7 +117,7 @@ function Between({ them }: { them: string }) {
 
 export function Acts({ them, says, onSay }: { them: string; says: string; onSay: (s: Heard) => void }) {
   const me = playerActor() ?? '', group = useMeeting((s) => s.group), act = useMeeting((s) => s.act), done = useMeeting((s) => s.done).filter((x) => x.them === them).slice(0, 4), [more, setMore] = useState(false);
-  useDiplomacyStore((s) => s.rev); useSimStore((s) => s.treasury); useSimStore((s) => Math.floor(s.gameHours / 24)); usePretexts((s) => s.list);
+  useDiplomacyStore((s) => s.rev); useSimStore((s) => s.treasury); useSimStore((s) => Math.floor(s.gameHours / 24)); usePretexts((s) => s.list); useInfluence((s) => s.points);
   const d = useDiplomacyStore.getState(), ours = d.opinionOf(me, them), war = !!d.wars[pairKey(me, them)], m = d.pairMods(me, them);
   const { tiles, more: over, shut } = meetingTiles(them, group), laid = [...tiles, ...over].find((t) => t.id === act);
   const view = group === 'war' ? relationView(me, them) : null;
@@ -123,13 +142,13 @@ export function Acts({ them, says, onSay }: { them: string; says: string; onSay:
         {group === 'spies' ? <div data-testid="meet-spies"><IntelCard targetNationId={them} /></div>
           : more ? (
             <div data-testid="acts-closed" className="pt-2">
-              {over.map((t) => <button key={t.id} type="button" className="meet-line" onClick={() => lay(t)}><Painted name={t.icon} size={24} /><span className="min-w-0 flex-1"><b>{t.label}</b></span><small>{t.says}</small></button>)}
+              {over.map((t) => <button key={t.id} type="button" className="meet-line" onClick={() => lay(t)}><Painted name={t.icon} size={24} /><span className="min-w-0 flex-1"><b>{t.label}</b></span><small>{t.says}{t.price ? `, ${t.price} Influence` : ''}</small></button>)}
               {shut.map((x) => <p key={x.id} data-shut={x.id} className="flex items-baseline gap-3 border-b border-th-hair py-2 text-th-row last:border-b-0"><b className="shrink-0">{x.label}</b><span className="min-w-0 flex-1 text-right text-th-muted">{x.why}</span></p>)}
             </div>
           ) : (<>
             {group === 'war' && !war && view && <p className="pt-3 text-th-row text-th-muted">{view.casusBelli.forUs ? <>Our reason for war: <b className="text-th-ink">{view.casusBelli.forUs}</b></> : 'We have no reason for war that the world would accept.'}</p>}
             {group === 'war' && war && <div data-testid="meet-war" className="pt-2"><ActiveWars playerNation={me} only={them} /></div>}
-            {tiles.length > 0 && <div className="meet-tiles">{tiles.map((t) => <button key={t.id} type="button" data-act={t.id} aria-pressed={act === t.id} onClick={() => lay(t)} className="meet-tile"><Painted name={t.icon} size={32} /><b>{t.label}</b><small className={t.tone === 'good' ? 'text-th-good' : t.tone === 'war' ? 'text-th-war' : 'text-th-muted'}>{t.says}</small></button>)}</div>}
+            {tiles.length > 0 && <div className="meet-tiles">{tiles.map((t) => <button key={t.id} type="button" data-act={t.id} aria-pressed={act === t.id} onClick={() => lay(t)} className="meet-tile"><Painted name={t.icon} size={32} /><b>{t.label}</b>{t.price ? <span className="meet-price" title={`${t.price} Influence`}><Painted name="influence" size={16} />{t.price}</span> : null}<small className={t.tone === 'good' ? 'text-th-good' : t.tone === 'war' ? 'text-th-war' : 'text-th-muted'}>{t.says}</small></button>)}</div>}
             {!tiles.length && !(group === 'war' && war) && <p className="py-6 text-center text-th-row text-th-muted">{war ? 'Not while we fight. War and peace is where we talk now.' : 'Nothing to do here today.'}</p>}
             {group === 'trade' && !war && !laid && <Between them={them} />}
             {laid && <Laid key={laid.id} t={laid} me={me} them={them} run={run} drop={() => useMeeting.setState({ act: null })} />}

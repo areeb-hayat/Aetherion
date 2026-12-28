@@ -36,7 +36,9 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { gameDate } from '@/lib/format';
 import { yearsElapsed } from '@/sim/growth';
 import type { Severity } from '@/types';
-import { PRESTIGE, canSpendPrestige, spendPrestige, prestigeOf, gainPrestige, losePrestige } from '@/store/prestige';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence, payInfluence } from '@/store/influence';
+import { PRESTIGE, prestigeOf, gainPrestige, losePrestige } from '@/store/prestige';
 
 export interface Closed {
   res: Resolution;
@@ -349,10 +351,11 @@ export const useOrgStore = create<OrgState>()(
         cast: (id, nation, vote) => set((s) => ({ open: s.open.map((r) => (r.id === id ? { ...r, cast: { ...r.cast, [nation]: vote } } : r)), rev: s.rev + 1 })),
 
         lobby: (id, voter, dir) => {
-          if (playerActor() && !canSpendPrestige(PRESTIGE.cost.lobby)) return `Lobbying takes ${PRESTIGE.cost.lobby} prestige.`;
+          const us = playerActor() ?? '', poor = us ? lacksInfluence(us, priceOf('lobby')) : null;
+          if (poor) return `${poor}.`;
           const s = get();
           if (!s.open.some((r) => r.id === id)) return 'That vote has closed.';
-          spendPrestige(PRESTIGE.cost.lobby, 'lobbied a vote');
+          if (us) payInfluence(us, priceOf('lobby'), { why: 'Lobbied a vote', at: useSimStore.getState().gameHours });
           const clout = prestigeOf() >= PRESTIGE.clout.from ? PRESTIGE.clout.mult : 1;
           set({ open: s.open.map((r) => (r.id === id ? { ...r, lobby: { ...r.lobby, [voter]: (r.lobby[voter] ?? 0) + dir * VOTING.lobbyShift * clout } } : r)), rev: s.rev + 1 });
           return null;

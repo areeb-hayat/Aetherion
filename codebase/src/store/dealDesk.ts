@@ -26,10 +26,12 @@ import { aiMoney, aiPay } from '@/store/aiTreasury';
 import { freshness, goodwill, markDone, moveTrust, warm } from '@/store/bonds';
 import { RELATION, VERBS } from '@/config/diplomacyDictionary';
 import { statecraft } from '@/sim/statecraftChannel';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence, payInfluence } from '@/store/influence';
 import { gainPrestige, losePrestige } from '@/store/prestige';
 import { sabotageTurn } from '@/store/sabotage';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
-import { absorbTurns, costOfItem, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, fairPower, loanMost, sanctioning, spareUnits, worthToUs, type Giver } from '@/store/dealItems';
+import { TREATY_ACT, absorbTurns, costOfItem, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, fairPower, loanMost, sanctioning, spareUnits, worthToUs, type Giver } from '@/store/dealItems';
 import { dealsNow, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -313,11 +315,16 @@ function carryOut(d: Deal, c: Case): void {
   if (d.get.some((i) => i.kind === 'loan')) for (const n of useWorldStore.getState().nations.keys()) if (n !== c.me && n !== c.them && isSovereign(n) && baselineOpinion(n, c.them) <= BILATERAL.acceptOpinion.rivalThreshold) D().applyDelta(n, c.me, BILATERAL.acceptOpinion.rivals);
   touchStockpiles();
 }
+/** What it costs in Influence to put this to them: a price for every treaty in it, paid by whoever proposes. Goods, money and arms cost none. */
+export const dealInfluence = (d: Deal): number => parts(d).reduce((n, [i]) => n + (i.kind === 'treaty' ? priceOf(TREATY_ACT[i.treaty] ?? '') : 0), 0);
 export type Sent = Result & { answer?: Answer };
 /** Put the deal to them for good: signed if they agree, sent home for approval if they must ask, and a poor offer may be taken badly. */
 export function sendDeal(asked: Deal, /** The factory of ours that builds what they order. */ site?: string): Sent {
   const d = tidy(asked), a = quoteDeal(d), c = caseOf(d.partner);
   if (typeof c === 'string') return { ok: false, reason: c, answer: a };
+  const price = dealInfluence(d), poor = a.ok ? lacksInfluence(c.me, price) : null;
+  if (poor) return { ok: false, reason: poor, answer: a };
+  if (a.ok && price) payInfluence(c.me, price, { why: `Treaty: ${nm(c.them)}`, at: hours() });
   if (a.ok) { withFactory(site, () => carryOut(d, c)); return { ok: true, answer: a }; }
   const k = `insult:${d.partner}`;
   if (a.gap > 0 && a.score < HONOUR.insult.below * 100 && c.leader.ambition >= HONOUR.insult.proud && !resting(k)) {
@@ -489,7 +496,7 @@ export function giftWhyNot(asked: Deal): string | null {
     if (each(i)) return 'A gift is given once: choose "once"';
     const h = handlerOf(i), l = h.block?.(i, 'us', c) ?? h.limit?.(i, 'us', c, 1)?.why; if (l) return l;
   }
-  return cannotPay({ ...d, turns: 1 }, c);
+  return cannotPay({ ...d, turns: 1 }, c) ?? lacksInfluence(c.me, priceOf('gift'));
 }
 /** How much warmer a gift of this worth makes them: the size of it against what a usual gift to them costs, and half for each one that follows too soon. */
 export function giftWarms(asked: Deal): number {
@@ -500,6 +507,7 @@ export function giftWarms(asked: Deal): number {
 export function giveGift(asked: Deal): Result {
   const d = tidy(asked), why = giftWhyNot(d), c = caseOf(d.partner); if (why || typeof c === 'string') return { ok: false, reason: why ?? String(c) };
   const by = giftWarms(d), full = VERBS.gift.regard! * freshness(c.me, c.them, 'gift') * statecraft().bend(c.them, 'gift'), size = full > 0 ? Math.min(1, by / full) : 0;
+  payInfluence(c.me, priceOf('gift'), { why: `Send a gift: ${nm(c.them)}`, at: hours() });
   for (const i of d.give) handlerOf(i).deliver(i, 'us', c);
   const bag = offerOf(d.give, false).bag; if (bag) shipNow(c.them, bag, {});
   warm(c.them, c.me, by); moveTrust(c.them, c.me, VERBS.gift.trust! * size); gainPrestige(VERBS.gift.prestige! * size, 'send a gift'); markDone(c.me, c.them, 'gift');
@@ -627,7 +635,7 @@ export function answerOffer(id: string, yes: boolean, site?: string): Result {
   if (c.hostile) return { ok: false, reason: c.hostile };
   const why = parts(o.deal).map(([i, g]) => handlerOf(i).block?.(i, g, c)).find(Boolean);
   if (why ?? cannotPay(o.deal, c)) return { ok: false, reason: why ?? cannotPay(o.deal, c)! };
-  gone();
+  gone(); payInfluence(o.partner, dealInfluence(o.deal));
   withFactory(site, () => carryOut(o.deal, c));
   return { ok: true };
 }

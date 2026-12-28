@@ -1,4 +1,5 @@
 /** The card beside the map when something of the top bar is asked for (docs/SPEC_SHIP.md 5): what comes in, what goes out, how long it lasts. The map shows where. */
+import { useMemo } from 'react';
 import { amountNumber, amountOf } from '@/lib/amount';
 import { REAL } from '@/config/realGoods';
 import { STOCKS, SHORT_BITES, type StockId } from '@/config/stockpiles';
@@ -10,7 +11,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { whyOf } from '@/store/whyMoved';
 import { isFull, isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
 import { askBuild, openTopic, showPlace } from '@/store/askOrder';
-import { playerActor } from '@/store/diplomacyStore';
+import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { popFactsFor, popsFor } from '@/sim/popsView';
@@ -23,6 +24,10 @@ import { STOCK_IDS } from '@/config/stockpiles';
 import { chancesFor, noChanceWhy, placesOf, sourcesOf } from '@/store/sources';
 import { useRegimeStore } from '@/store/regimeStore';
 import { usePrestige } from '@/store/prestige';
+import { INFLUENCE, type SourceId } from '@/config/influence';
+import { useInfluence } from '@/store/influence';
+import { influenceNext, influenceRows } from '@/store/influenceIncome';
+import { influenceWays } from '@/store/influenceWays';
 import { useSimStore } from '@/store/simStore';
 import { useUIStore, type Subject } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -97,10 +102,22 @@ const MOOD = ['The strongest anger', 'Where it is worst'];
 /** What moved it last turn, where that was a lot. */
 function LastTurn({ id }: { id: string }) { const why = whyOf(id); return why ? <p data-testid="why-moved" className="mb-3 border-l-4 border-th-action pl-3 text-th-row"><span className="text-th-muted">Last turn: </span>{why.split(': ')[0]}{why.includes(': ') && <b className="ml-2 whitespace-nowrap font-semibold">{why.split(': ')[1]}</b>}</p> : null; }
 
+const LINE_ICON: Partial<Record<SourceId, PaintedName>> = { standing: 'prestige', friends: 'support', allies: 'ally', treaties: 'calm', exercises: 'soldiers', wonders: 'map', seat: 'people' };
+/** Where our Influence comes from, a turn, and what would bring more. */
+function InfluenceFacts({ me }: { me: string }) {
+  const rows = influenceRows(me), top = Math.max(1, ...rows.map((r) => Math.abs(r.sum))), sum = rows.reduce((n, r) => n + r.sum, 0), full = influenceNext(me) < sum - 0.05, ways = useMemo(() => influenceWays(), [useSimStore.getState().gameHours, useDiplomacyStore.getState().rev, me]), log = useInfluence((s) => s.log).slice(0, 4);
+  const one = (n: number) => `${n < 0 ? '−' : '+'}${(Math.round(Math.abs(n) * 100) / 100).toLocaleString('en-US')}`;
+  return (<div data-testid="influence-card">
+    {rows.map((r) => <BarRow key={r.id} icon={r.sum < 0 ? 'denounce' : LINE_ICON[r.id] ?? 'influence'} label={r.n > 1 && r.id !== 'standing' ? `${r.label}: ${r.n}` : r.label} value={Math.abs(r.sum)} of={top} text={one(r.sum)} tone={r.sum < 0 ? 'war' : 'good'} />)}
+    <p data-testid="influence-sum" className="mt-2 flex items-baseline justify-between gap-2 border-t border-th-ink pt-2 text-th-row"><span>A turn{full && <span className="text-th-war">, but we can hold no more than {INFLUENCE.most}</span>}</span><b className="text-th-title text-th-good">{one(sum)}</b></p>
+    {ways.length > 0 && <><Head>How to earn more</Head>{ways.map((w) => <div key={w.id} data-way={w.id} className="flex items-center gap-2 border-b border-th-hair py-2 last:border-b-0"><Painted name={w.icon} size={24} /><span className="min-w-0 flex-1 text-th-row"><b className="block">{w.says}</b><small className="text-th-label text-th-muted">{w.why}</small></span><b className="shrink-0 text-th-row text-th-good">{one(w.gain)}</b><Button onClick={w.go}>{w.button}</Button></div>)}</>}
+    {log.length > 0 && <><Head>Spent lately</Head>{log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b>{one(e.delta)}</b></p>)}</>}
+  </div>);
+}
 function Value({ id }: { id: ValueId }) {
   const me = playerActor() ?? '', now = valuesNow(), v = VALUES[id], h = useSimStore.getState().gameHours, places = placesOf(id);
   if (!now) return null;
-  const text = id === 'money' ? money(now.money) : id === 'people' || id === 'soldiers' ? compact(now[id]) : `${Math.round(now[id])} of 100`;
+  const text = id === 'money' ? money(now.money) : id === 'people' || id === 'soldiers' ? compact(now[id]) : `${id === 'influence' ? Math.floor(now[id]) : Math.round(now[id])} of 100`;
   return (
     <CardFrame title={v.label} icon={<Painted name={v.icon} size={32} />} onClose={close}>
       <p className="mb-3 text-th-title font-semibold">{text}</p>
@@ -110,12 +127,13 @@ function Value({ id }: { id: ValueId }) {
       {(id === 'unrest' || id === 'people') && popsFor(me, h).map((p) => <BarRow key={p.cls} icon={id === 'people' ? 'people' : p.militancy >= 40 ? 'protest' : p.militancy >= 20 ? 'grumbling' : 'calm'} label={POP_LABEL[p.cls]} value={id === 'people' ? p.share * 100 : p.militancy} of={100} text={id === 'people' ? compact(p.share * now.people) : String(Math.round(p.militancy))} tone={id === 'people' ? 'info' : p.militancy >= 40 ? 'war' : 'muted'} />)}
       {id === 'support' && (() => { const parts = legitimacyParts(useRegimeStore.getState().factsFor(me, h)).filter((x) => Math.abs(x.points) >= 0.5), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return parts.map((x) => <BarRow key={x.label} icon={x.points < 0 ? 'grumbling' : 'support'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points < 0 ? 'war' : 'good'} />); })()}
       {id === 'prestige' && (() => { const log = usePrestige.getState().log.slice(0, 6); return log.length ? log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b className={e.delta < 0 ? 'text-th-war' : 'text-th-good'}>{e.delta < 0 ? '−' : '+'}{Math.abs(Math.round(e.delta * 10) / 10)}</b></p>) : <p className="text-th-row text-th-muted">Nothing has moved it yet.</p>; })()}
-      {places.length > 0 && id !== 'prestige' && <><Head>{id === 'support' ? 'Where they are against us: unrest there' : id === 'unrest' ? MOOD[1] : id === 'soldiers' ? 'Where they stand' : id === 'money' ? 'Where most is produced, a turn' : 'Where most live'}</Head>{places.slice(0, 5).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={id === 'unrest' || id === 'support' ? String(Math.round(s.amount)) : id === 'money' ? money(s.amount) : compact(s.amount)} />)}</>}
+      {id === 'influence' && <InfluenceFacts me={me} />}
+      {places.length > 0 && id !== 'prestige' && id !== 'influence' && <><Head>{id === 'support' ? 'Where they are against us: unrest there' : id === 'unrest' ? MOOD[1] : id === 'soldiers' ? 'Where they stand' : id === 'money' ? 'Where most is produced, a turn' : 'Where most live'}</Head>{places.slice(0, 5).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={id === 'unrest' || id === 'support' ? String(Math.round(s.amount)) : id === 'money' ? money(s.amount) : compact(s.amount)} />)}</>}
       <Button className="mt-3 w-full" onClick={() => openTopic(v.topic)}>{BUTTON[id]}</Button>
     </CardFrame>
   );
 }
-const BUTTON: Record<ValueId, string> = { money: 'Taxes and spending', people: 'How our people live', unrest: 'Laws and calm', support: 'Government', prestige: 'Standing in the world', soldiers: 'Call-up and war work' };
+const BUTTON: Record<ValueId, string> = { money: 'Taxes and spending', people: 'How our people live', unrest: 'Laws and calm', support: 'Government', prestige: 'Standing in the world', influence: 'Meet other countries', soldiers: 'Call-up and war work' };
 
 export function SubjectCard({ subject }: { subject: Subject }) {
   useNow();

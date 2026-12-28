@@ -27,6 +27,8 @@
  *
  *  Deterministic: the same world state on the same game-day yields the same move.
  */
+import { priceOf } from '@/config/influence';
+import { canPay } from '@/store/influence';
 import { seenNuclear } from '@/sim/nuclearChannel';
 import { fearOf } from '@/sim/fearChannel';
 import { FEAR } from '@/config/fear';
@@ -141,6 +143,7 @@ function permitted(def: ActionDef, actor: string, them: string, s: Store, now: n
   // dialogue engine exists (GDD Ch.06), the AI only ever offers treaties to
   // other AI powers; with the player it is limited to what needs no consent.
   if (def.effect.addTreaty && them === player) return false;
+  if (!def.effect.war && !canPay(actor, priceOf(def.id))) return false;
   // Saturation: at the extremes there is nothing left to build or break, and
   // repeating the gesture only pins every rivalry to exactly -100. An action's
   // weight falls mostly on how THEY see US, so both views have to be checked —

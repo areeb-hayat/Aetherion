@@ -108,5 +108,6 @@ export function placesOf(id: ValueId, me = playerActor() ?? '', most = 24): { pi
     for (const u of useUnitStore.getState().units) if (u.nation === me && u.strength > 0 && isActive(u) && domainOfType(u.type) === 'land') at.set(u.location, (at.get(u.location) ?? 0) + crewSize(u.type) * u.strength);
     return [...at].map(([pid, amount]) => ({ pid, amount })).sort((a, b) => b.amount - a.amount || a.pid - b.pid).slice(0, most);
   }
+  if (id === 'influence') return [];
   const cap = capitalProvinceOf(me); return cap === null || cap === undefined ? [] : [{ pid: cap, amount: 1 }];
 }

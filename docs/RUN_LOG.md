@@ -907,3 +907,13 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - **Marches** are strong lines with a dark edge, an arrowhead and the turns: amber to march, red to attack, dark for an enemy. Tags keep off them.
 - Checks: `map work: 1` to `8` and `2b`; `hud: 15` and `16` brought up to date (sixteen of the new icons had twins among the old ones: nine mean the same thing and stay, the others were redrawn; the way to set a factory to something new is now the board's own button).
 - Pictures: `docs/img/clear-play/12-*.jpg`.
+
+## Slice 13: Influence
+
+- **Acts towards others are paid in Influence,** which comes in every turn; Standing (Prestige until now) is moved by deeds alone, and only a war is paid with it. No friendly or ordinary act takes from it any more, and "small" money is half of one per cent of a turn's income.
+- **On the bar** beside Standing: what we hold and what the next turn brings. The card shows where it comes from line by line, up to three things that would bring more today (each a button into the meeting), and what we spent lately.
+- **In the meeting** every tile has its price in the corner; what we cannot pay is under "not now" with what is missing and in how many turns. A treaty at the trade table is paid by whoever proposes it. For crisis aid we name the sum.
+- **The other countries earn and spend by the same table.** First measured: twelve countries sat at the most 97% of the year, for want of anything to do with it. They now court whom they want on their side (`store/courting.ts`): 1%. Nobody is ever without the smallest act for more than four turns.
+- Also put right: the faces in the meeting were cut off at the eyes on a screen of our size.
+- Checks: `influence: 1` to `6`; six older ones held the old rule and were brought up to date.
+- Pictures: `docs/img/clear-play/13-*.jpg`.

@@ -91,6 +91,8 @@ export function ownersThen(): Map<number, string> {
 /* ---- who is in it -------------------------------------------------------------------------------------------------------- */
 
 const openingFame = (n: string): number => { const s = getNationStat(n), g = s ? s.population * s.gdpPerCapita : 0; return Math.round(25 + 45 * Math.min(1, Math.sqrt(g / 8e12))); };
+/** The name another country has in the world, 0 to 100 (ours is store/prestige). */
+export const nameInWorld = (n: string): number => useVictories.getState().fame[n] ?? openingFame(n);
 /** Our rivals: countries of about our weight, sooner a neighbour or an old enemy; the last place goes to the strongest country that is not in yet. */
 export function pickRivals(us: string, many: number): Rival[] {
   // each country is weighed once: a sort asks for the same one dozens of times

@@ -54,6 +54,8 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWarLedger } from '@/store/warLedger';
 import { tickPrestige } from '@/store/prestige';
+import { influenceDue, influenceSteps } from '@/store/influenceIncome';
+import { courtingSteps } from '@/store/courting';
 import { useSimStore } from '@/store/simStore';
 import { gameDate } from '@/lib/format';
 
@@ -419,6 +421,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); });
     push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); unpaidWeek(gameHours); });
+    if (influenceDue(gameHours)) { push(bites(() => influenceSteps(gameHours))); push(bites(courtingSteps)); } // what everybody's voice in the world brings in (store/influenceIncome)
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });
     push(onWeekDay(dayNow, dayBefore, 3, bites(() => alliesSteps(gameHours))));

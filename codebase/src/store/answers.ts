@@ -29,7 +29,7 @@ const sign = (n: number) => (n > 0 ? `+${n}` : `−${Math.abs(n)}`);
 export function effectWords(verb: string): string {
   const v = VERBS[verb];
   if (!v) return '';
-  return ([[v.regard, 'regard'], [v.trust, 'trust'], [v.fear, 'fear'], [v.prestige, 'prestige']] as const).filter(([n]) => n).map(([n, w]) => `${sign(n!)} ${w}`).join(', ');
+  return ([[v.regard, 'regard'], [v.trust, 'trust'], [v.fear, 'fear'], [v.prestige, 'standing']] as const).filter(([n]) => n).map(([n, w]) => `${sign(n!)} ${w}`).join(', ');
 }
 /** What a gift from them is worth in money. */
 const giftOf = (p: Proposal): number => (p.act === 'gift' || p.act === 'crisis_aid' ? costOf(p.from, p.to, p.act) : 0);
@@ -112,7 +112,7 @@ export function waysToAnswer(p: Proposal): Way[] {
 onProposal('GESTURE', (p, yes) => {
   if (!yes) { D().applyDelta(p.from, p.to, -SNUB); return; }
   if (p.act === 'joint_exercise') {
-    const u = ourUnitFor(p), r = u ? beginDrill(u, p.from) : { ok: false, reason: 'No unit of ours is free' };
+    const u = ourUnitFor(p), r = u ? beginDrill(u, p.from, undefined, true) : { ok: false, reason: 'No unit of ours is free' };
     if (!r.ok) news('INFO', 'The exercise is called off', `${r.reason}. They understand.`);
     return;
   }

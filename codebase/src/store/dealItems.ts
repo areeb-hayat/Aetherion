@@ -428,7 +428,7 @@ const jointItem: Handler<'joint'> = {
 
 /* ---- treaties, bases, votes and stands ----------------------------------------------------------------------------------------------- */
 
-const TREATY_ACT: Partial<Record<TreatyType, string>> = { ALLIANCE: 'alliance', DEFENCE: 'defence_pact', NAP: 'non_aggression', TRADE: 'trade_agreement', TRANSIT: 'transit' };
+export const TREATY_ACT: Partial<Record<TreatyType, string>> = { ALLIANCE: 'alliance', DEFENCE: 'defence_pact', NAP: 'non_aggression', TRADE: 'trade_agreement', TRANSIT: 'transit' };
 /** Points of regard short of signing (0: they would sign as it is), or the reason nothing would move them. */
 function treatyShort(t: TreatyType, c: Case): number | string {
   const view = diplomacyView();

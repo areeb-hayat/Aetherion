@@ -18,7 +18,7 @@ export const VICTORIES: Record<VictoryId, { label: string; icon: PaintedName; ho
   economy: { label: 'Economy', icon: 'money', how: 'Have the largest output in the world, for a while, with no hunger and no empty treasury.', won: 'by wealth' },
   diplomacy: { label: 'Diplomacy', icon: 'council', how: 'Lead a pact that holds the most votes on the world council.', won: 'by friendship' },
   progress: { label: 'Progress', icon: 'research', how: 'Finish the three great works: space, energy and medicine.', won: 'by knowledge' },
-  prestige: { label: 'Prestige', icon: 'prestige', how: 'Have the best name in the world when the end year comes.', won: 'by its good name' },
+  prestige: { label: 'Standing', icon: 'prestige', how: 'Have the best name in the world when the end year comes.', won: 'by its good name' },
 };
 export const VICTORY_IDS = Object.keys(VICTORIES) as VictoryId[];
 

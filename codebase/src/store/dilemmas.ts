@@ -282,7 +282,7 @@ export function applyFx(n: string, fx: Fx, h: number, title = '', label = title)
   if (fx.place) placeHook.settle(fx.place, n);
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push(fx.unrest > 0 ? 'Unrest rose' : 'Unrest fell'); }
   if (fx.support && n === me) { deed(fx.support, title || label); parts.push(`Support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`); }
-  if (fx.fame && n === me) { if (fx.fame > 0) gainPrestige(fx.fame, title || label); else losePrestige(-fx.fame, title || label); parts.push(`Prestige ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`); }
+  if (fx.fame && n === me) { if (fx.fame > 0) gainPrestige(fx.fame, title || label); else losePrestige(-fx.fame, title || label); parts.push(`Standing ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`); }
   if (fx.stock) { spendBag(n, { [fx.stock[0]]: -fx.stock[1] }, 'A decision at home'); parts.push(`${fx.stock[1] > 0 ? 'More' : 'Less'} ${STOCKS[fx.stock[0]].label.toLowerCase()} in store`); }
   if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   // (a quarrel inside a war or a peace table is the war's business, not a minister's decision)

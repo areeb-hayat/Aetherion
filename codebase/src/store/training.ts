@@ -35,6 +35,8 @@ import { aiPay } from '@/store/aiTreasury';
 import { feel, freshness } from '@/store/bonds';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { personNations, usePeopleStore } from '@/store/peopleStore';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence, payInfluence } from '@/store/influence';
 import { gainPrestige } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
 import { bagShort, bagText, spendBag } from '@/store/stockpiles';
@@ -126,7 +128,7 @@ const startDrill = (id: string, skill: Skill | undefined, partner?: string) => {
   useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: { kind: 'EXERCISE', until, partner, skill } } : x)), rev: s.rev + 1 }));
 };
 /** Send one of our units on exercise: money, ammunition and fuel now, turns off the line, then a better rating in the one skill drilled. */
-export function beginDrill(id: string, partner?: string, wanted?: Skill): Result {
+export function beginDrill(id: string, partner?: string, wanted?: Skill, /** They asked us to: it costs us no Influence. */ asked = false): Result {
   const S = useUnitStore.getState(), u = S.units.find((x) => x.id === id), us = playerActor();
   if (!u || u.nation !== us) return { ok: false, reason: 'Not one of ours' };
   const skill = wanted ?? teachable(u, hours())[0], why = drillWhyNot(u, skill, partner);
@@ -134,7 +136,9 @@ export function beginDrill(id: string, partner?: string, wanted?: Skill): Result
   if (!skill && skillsFor(u.type).length) return { ok: false, reason: 'Exercises can teach it no more: only fighting can' };
   const cost = drillCost(u, S.units), bag = drillBag(u), lack = bagShort(us, bag);
   if (useSimStore.getState().treasury < cost) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
-  if (lack) return { ok: false, reason: lack };
+  const poor = partner && us && !asked ? lacksInfluence(us, priceOf('joint_exercise')) : null;
+  if (lack ?? poor) return { ok: false, reason: lack ?? poor! };
+  if (partner && us && !asked) payInfluence(us, priceOf('joint_exercise'), { why: `Joint exercise: ${nm(partner)}`, at: hours() });
   spendTreasury(cost, 'drills');
   spendBag(us, bag, 'Exercises');
   startDrill(id, skill, partner);

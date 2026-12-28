@@ -112,6 +112,8 @@ import { mapFront, occupiedBy } from '@/sim/controlChannel';
 import { NEUTRALS, MEDIATION } from '@/config/neutrality';
 import { GAME } from '@/config/victories';
 import { turnsText } from '@/lib/turnText';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence, payInfluence } from '@/store/influence';
 import { PRESTIGE, prestigeOf, spendPrestige, gainPrestige, losePrestige } from '@/store/prestige';
 import { peaceFelt } from '@/store/warMood';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
@@ -130,8 +132,10 @@ export interface Availability {
   cooldownHours: number;
   /** Plain words the screen shows beside the button (a war with no grounds says what it costs). */
   note?: string;
-  /** Prestige it costs (a war, a lobby): not money. */
+  /** Standing a war costs us. */
   prestige?: number;
+  /** Influence the act costs (config/influence). */
+  influence?: number;
 }
 
 /** Why we would fight, how good the world finds it (0 to 1), in words. */
@@ -215,7 +219,8 @@ interface DiplomacyState {
   hasCasusBelli: (a: string, b: string) => boolean;
   availability: (actionId: string, target: string) => Availability;
   /** `share`: how much of the act is done (sanctions aimed at some goods only), 0 to 1: it is taken that much less badly. */
-  act: (actionId: string, target: string, share?: number) => ActResult;
+  /** `share`: how much of the act it is (sanctions on some goods only); `sum`: the money we chose to send, where that is ours to choose. */
+  act: (actionId: string, target: string, share?: number, sum?: number) => ActResult;
   /** The AI scheduler's entry point: an acting power moves. Same effects and
    *  cooldowns as the player's `act`, no treasury (AI treasuries aren't
    *  modelled) and a dispatch only when the player is on the receiving end. */
@@ -380,12 +385,14 @@ function feelIt(def: ActionDef, actor: string, them: string, share = 1): number 
   return bend;
 }
 
+/** How much of a usual act of help a sum is. */
+export const aidShare = (sum: number, usual: number): number => Math.min(2, Math.sqrt(sum / Math.max(1, usual)));
 export interface Foreseen { /** What they think of us, before and after; and we of them. */ theirs: [number, number]; ours: [number, number]; trust: number; prestige: number }
 /** What an act of ours would do to how the two countries stand, without doing it. */
-export function foresee(actionId: string, target: string): Foreseen | null {
+export function foresee(actionId: string, target: string, part = 1): Foreseen | null {
   const def = ACTION_BY_ID.get(actionId), me = playerActor(), them = effectiveForeignPolicyNation(target), s = useDiplomacyStore.getState();
   if (!def || !me || me === them) return null;
-  const row = VERBS[def.id], share = freshness(me, them, def.id), warm = isWarm(def), next = { ...s, ...applyEffects(s, def, me, them, useSimStore.getState().gameHours, statecraft().bend(them, def.id)) };
+  const row = VERBS[def.id], share = freshness(me, them, def.id) * part, warm = isWarm(def), next = { ...s, ...applyEffects(s, def, me, them, useSimStore.getState().gameHours, statecraft().bend(them, def.id)) };
   const paper = (x: Pick<DiplomacyState, 'treaties' | 'sanctions' | 'severed' | 'wars'>): number => { const pk = pairKey(me, them), a = x.sanctions[dirKey(me, them)] ?? [], b = x.sanctions[dirKey(them, me)] ?? []; return modifierOpinion({ treaties: x.treaties[pk] ?? [], sanctions: [...a, ...b], severed: !!x.severed[pk], atWar: !!x.wars[pk], spared: s.pairMods(me, them).spared }); };
   const side = (a: string, b: string, by: number): [number, number] => {
     const kind = warm ? Math.min(RELATION.goodwillMost - goodwill(a, b), by * share) : 0;
@@ -417,7 +424,7 @@ export function warPrice(actor: string, them: string, undeclared = false): WarPr
   const resuming = statecraft().resuming(actor, them);
   const prestige = Math.round((WAR_COST.prestige + WAR_COST.noReason * bad) * Math.max(WAR_COST.prestigeFloor, Math.min(1, size))) + (resuming ? WAR_COST.resume.prestige : 0);
   const stability = Math.round(WAR_COST.stability * bad * size);
-  const says = `Our reason: ${ground.words}. It costs ${prestige} prestige${stability > 0 ? ` and ${stability} stability at home for ${WAR_COST.stabilityTurns} turns` : ''}.${ground.id === 'none' ? ' Every country thinks less of us, and the war counts as unprovoked: build a reason first (a border dispute, a claim, an ultimatum) to avoid it.' : ''}${resuming ? ' It also tears up the settlement we signed with them.' : ''}`;
+  const says = `Our reason: ${ground.words}. It costs ${prestige} standing${stability > 0 ? ` and ${stability} stability at home for ${WAR_COST.stabilityTurns} turns` : ''}.${ground.id === 'none' ? ' Every country thinks less of us, and the war counts as unprovoked: build a reason first (a border dispute, a claim, an ultimatum) to avoid it.' : ''}${resuming ? ' It also tears up the settlement we signed with them.' : ''}`;
   return { ground, size, prestige, stability, turns: WAR_COST.stabilityTurns, anger: Math.min(1, size + WAR_COST.angerNoReason * bad), says };
 }
 let restsOwn: unknown = null, restsRun = 0;
@@ -1192,12 +1199,13 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         const ready = s.cooldowns[`${dk}:${actionId}`] ?? 0;
         const now = useSimStore.getState().gameHours;
         const cooldownHours = Math.max(0, ready - now);
-        const base = price ? { cost, cooldownHours, prestige, note: price.says } : { cost, cooldownHours, prestige: undefined, note: statecraft().verbNote(actor, them, actionId) ?? undefined };
+        const influence = def.effect.war ? 0 : priceOf(actionId);
+        const base = price ? { cost, cooldownHours, prestige, influence, note: price.says } : { cost, cooldownHours, prestige: undefined, influence, note: statecraft().verbNote(actor, them, actionId) ?? undefined };
         const blocked = def.effect.war ? statecraft().warBlock(actor, them) : statecraft().verbBlock(actor, them, actionId);
         if (blocked) return { ...none, ...base, reason: blocked };
 
         // A country with some name left may stake all of it on a war; one with none is not followed into one.
-        if (prestige > 0 && prestigeOf() < PRESTIGE.trustFloor) return { ...none, ...base, reason: `Nobody would follow us into a war: it needs ${PRESTIGE.trustFloor} prestige (we have ${Math.round(prestigeOf())})` };
+        if (prestige > 0 && prestigeOf() < PRESTIGE.trustFloor) return { ...none, ...base, reason: `Nobody would follow us into a war: it needs a standing of ${PRESTIGE.trustFloor} (ours is ${Math.round(prestigeOf())})` };
         if (mods.atWar && !def.effect.war) return { ...none, ...base, reason: 'You are at war' };
         if (cooldownHours > 0) return { ...none, ...base, reason: 'Recently attempted' };
         if (req.severed && !mods.severed) return { ...none, ...base, reason: 'Ties are not severed' };
@@ -1233,15 +1241,20 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           const locked = declareBlock(actor, them, false); // GDD 4.1 escalation locks
           if (locked) return { ...none, ...base, reason: locked };
         }
-        if (cost > 0 && useSimStore.getState().treasury < cost)
+        const poor = lacksInfluence(actor, influence);
+        if (poor) return { ...none, ...base, reason: poor };
+        // (what aid costs is ours to choose: a full treasury is not asked for)
+        if (cost > 0 && actionId !== 'crisis_aid' && useSimStore.getState().treasury < cost)
           return { ...none, ...base, reason: `It costs ${money(cost)}, more than we have` };
 
         return { ok: true, ...base };
       },
 
-      act: (actionId, target, share = 1) => {
+      act: (actionId, target, share = 1, sum) => {
         const avail = get().availability(actionId, target);
         if (!avail.ok) return { ok: false, reason: avail.reason };
+        // we name the sum: twice the warmth takes four times the money, and more than twice nobody feels
+        if (actionId === 'crisis_aid') { sum ??= avail.cost; if (sum <= 0) return { ok: false, reason: 'Name a sum' }; if (useSimStore.getState().treasury < sum) return { ok: false, reason: `It costs ${money(sum)}, more than we have` }; share = aidShare(sum, avail.cost); avail.cost = sum; }
         const def = ACTION_BY_ID.get(actionId)!;
         const pid = useSessionStore.getState().playerNation!;
         const actor = effectiveForeignPolicyNation(pid);
@@ -1281,6 +1294,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         }
 
         if (avail.cost > 0) spendTreasury(avail.cost, 'diplomacy');
+        if (avail.influence) payInfluence(actor, avail.influence, { why: `${def.label}: ${nationName(them)}`, at: now });
         if (avail.prestige) spendPrestige(avail.prestige, def.effect.war ? `declared war on ${nationName(them)}` : def.label);
         const price = def.effect.war ? warPrice(actor, them, !!def.effect.undeclared) : null;
         const groundless = !!price && price.ground.id === 'none';
@@ -1320,6 +1334,8 @@ export const useDiplomacyStore = create<DiplomacyState>()(
         if (a === b) return;
         const now = useSimStore.getState().gameHours;
         const ground = def.effect.war ? groundOf(a, b).id : 'none';
+        // whoever acts of its own accord has made sure it can pay; an answer to what somebody did takes what there is. (What we agree to at the table is paid there.)
+        if (!def.effect.war && a !== playerActor()) payInfluence(a, priceOf(actionId));
         const bend = feelIt(def, a, b);
         set((s) => applyEffects(s, def, a, b, now, bend));
         if (def.effect.war) statecraft().warBegan(pairKey(a, b), a, b, ground); else statecraft().verbDone(a, b, def.id);

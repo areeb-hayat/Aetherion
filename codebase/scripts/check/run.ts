@@ -195,6 +195,8 @@ import { baseChecks } from './baseChecks';
 import { zoneWarChecks } from './zoneWarChecks';
 import { attackChecks } from './attackChecks';
 import { meetingChecks } from './meetingChecks';
+import { influenceChecks } from './influenceChecks';
+import { resetInfluence, useInfluence as useInfluenceCk } from '@/store/influence';
 import { mindTheShop } from './steward';
 import { jobOf, turnsFor } from '@/store/works';
 import { pathChecks } from './pathChecks';
@@ -586,7 +588,7 @@ function freshCampaign(nationId: string) {
   useMemoryStore.getState().reset();
   useWwpiStore.getState().reset();
   useOrgStore.getState().reset();
-  resetPrestige(); useMoodsCk.getState().reset();
+  resetPrestige(); resetInfluence(); useMoodsCk.getState().reset();
   resetTrade();
   useSimStore.setState({ gameHours: 0 });
   useSessionStore.getState().beginCampaign(nationId, useSessionStore.getState().options);
@@ -6550,7 +6552,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // The West whips the room: lobbying every elected seat moves them by a known amount.
     useSimStore.setState({ treasury: 1e12 });
     const rus = O().open.find((r) => r.target === 'RUS')!.id;
-    for (const c of council) for (let i = 0; i < 2; i++) O().lobby(rus, c, 1);
+    for (const c of council) for (let i = 0; i < 2; i++) { useInfluenceCk.setState((s) => ({ points: { ...s.points, TUR: 100 } })); O().lobby(rus, c, 1); }
     for (const c of ['RUS', 'CHN']) O().cast(rus, c, 'NO');
     close();
     const h1 = O().history[0];
@@ -8280,7 +8282,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.getState().act('declare_war', 'PAK');
     ok(prestigeOfFn() < p0 && Math.abs(useSimStore.getState().treasury - t0) < 1e9, 'a war cost prestige (' + p0 + ' to ' + prestigeOfFn() + ') and no money');
     const low = spendPrestigeFn(999, 'x');
-    ok(!low.ok && /prestige/i.test(low.reason ?? ''), 'you cannot spend prestige you do not have');
+    ok(!low.ok && /standing/i.test(low.reason ?? ''), 'you cannot spend standing you do not have');
     // quiet years: the typical state now earns more than it spends
     let grew = 0, n = 0;
     for (const id of ['DEU', 'NGA', 'BRA', 'CHE', 'ETH']) { freshCampaign(id); const t = useSimStore.getState().treasury; playCampaign(3); n++; if (useSimStore.getState().treasury > t) grew++; }
@@ -8823,6 +8825,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   attackChecks(run, ok, freshCampaign);
   gridChecks({ run, ok, freshCampaign, play: playCampaign });
   meetingChecks({ run, ok, freshCampaign });
+  influenceChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   pathChecks({ run, ok, freshCampaign });
   pathFair({ run, ok, freshCampaign });
   sweepProbe({ run, ok, freshCampaign });

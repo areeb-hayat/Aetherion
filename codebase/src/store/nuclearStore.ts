@@ -87,6 +87,8 @@ import { told } from '@/store/aiPlans';
 import { getNationStat } from '@/features/menu/nationStats';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useDialogueStore } from '@/store/dialogueStore';
+import { priceOf } from '@/config/influence';
+import { lacksInfluence, payInfluence } from '@/store/influence';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -279,12 +281,14 @@ export const useNuclearStore = create<NuclearState>()(
         if (!p || (get().responded[`${me}>${target}`] ?? 0) < 1) return { ok: false, reason: 'We know of no programme to demand an end to' };
         if (p.stage >= 4) return { ok: false, reason: 'They have tested. Nobody gives the bomb up after that' };
         if ((get().demanded[`${me}>${target}`] ?? -Infinity) > now()) return { ok: false, reason: 'We have asked recently; asking again is weakness' };
+        const poor = lacksInfluence(me, priceOf('demand')); if (poor) return { ok: false, reason: poor };
         return { ok: true };
       },
 
       demandHalt: (target) => {
         const c = get().canDemand(target);
         if (!c.ok) return c;
+        payInfluence(playerActor()!, priceOf('demand'), { why: `Demanded an end to a weapons programme: ${useWorldStore.getState().nations.get(target)?.name ?? target}`, at: now() });
         return { ok: true, outcome: pressure(playerActor()!, target) };
       },
 

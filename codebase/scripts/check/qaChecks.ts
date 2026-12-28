@@ -49,7 +49,7 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
     freshCampaign('PAK'); useSimStore.setState({ treasury: 2e10 });
     for (let i = 0; i < 2; i++) {
       const regard = D().opinionOf('SAU', 'PAK'), had = cash(), raw = D().deltas[dirKey('SAU', 'PAK')] ?? 0;
-      order('Improve relations', () => D().act('improve', 'SAU'));
+      order('Send an envoy', () => D().act('envoy', 'SAU'));
       const up = D().opinionOf('SAU', 'PAK');
       ok(up > regard && cash() < had, `it costs ${m(had - cash())} and warms them from ${regard.toFixed(1)} to ${up.toFixed(1)}`);
       undoLast();
