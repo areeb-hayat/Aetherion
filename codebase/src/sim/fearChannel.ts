@@ -15,8 +15,10 @@ export const getFearProvider = () => provider;
 export const setFearProvider = (p: FearProvider | null) => { provider = p; };
 export const fearOf = (a: string, b: string): number => provider?.fear(a, b) ?? 0;
 /** Other state-free opinion terms (investment, bases...): each a pure function of (a, b) and the game state. */
-const terms: ((a: string, b: string) => number)[] = [];
-export const addOpinionTerm = (f: (a: string, b: string) => number) => { if (!terms.includes(f)) terms.push(f); };
+const terms: ((a: string, b: string) => number)[] = [], called = new Map<(a: string, b: string) => number, string>();
+export const addOpinionTerm = (f: (a: string, b: string) => number, says: string) => { if (!terms.includes(f)) terms.push(f); called.set(f, says); };
+/** Each of them by name, for whoever asks why. */
+export const opinionTerms = (a: string, b: string): { says: string; v: number }[] => [{ says: 'They fear us', v: provider?.opinion(a, b) ?? 0 }, ...terms.map((f) => ({ says: called.get(f)!, v: f(a, b) }))];
 /** The same without the fear itself, which only ever takes away: the most `fearOpinion` can be, at a fraction of the cost. */
 export const fearOpinionAtMost = (a: string, b: string): number => terms.reduce((v, t) => v + t(a, b), 0);
 export const fearOpinion = (a: string, b: string): number => {

@@ -122,20 +122,20 @@ body.picking canvas {
    - `.btn` (ui/kit Button) is framed in ink with a hard shadow and sinks when pressed.
    - Buttons side by side share the width between them, so no two in a row differ.
    - A button written bare gets the same frame. */
-.btn, button:not([class*='border']):not([class*='bg-']):not([class*='underline']):not([data-plain]) {
+.btn, button:not([class*='border']):not([class*='bg-']):not([class*='underline']):not([class*='meet-']):not([data-plain]) {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   height: 36px; min-width: 96px; padding: 0 10px;
   border: var(--th-outline); background-image: var(--th-paper);
   box-shadow: var(--th-shadow-btn); font-weight: 700; white-space: nowrap;
 }
-button:not([class*='bg-']):not([class*='border']):not([class*='underline']):not([data-plain]) { background-color: var(--th-header); }
+button:not([class*='bg-']):not([class*='border']):not([class*='underline']):not([class*='meet-']):not([data-plain]) { background-color: var(--th-header); }
 button.border:not([data-plain]) { border: var(--th-outline); }
 .btn:not(:disabled):active { translate: 2px 2px; box-shadow: none; }
 .btn:disabled { box-shadow: none; opacity: 0.5; }
 .flex:not(.flex-col):has(> .btn ~ .btn) { flex-wrap: wrap; }
 .flex:not(.flex-col):has(> .btn ~ .btn) > .btn { flex: 1 1 96px; min-width: max-content; }
 /* what one types in or picks from: as high as a button, in the same ink frame, without the shadow */
-select, input:not([type]):not(.cells input), input[type='text']:not(.cells input), input[type='search']:not(.cells input), input[type='number']:not(.cells input) { min-height: 36px; border: var(--th-outline) !important; }
+select, input:not([type]):not(.cells input):not(.num input), input[type='text']:not(.cells input), input[type='search']:not(.cells input), input[type='number']:not(.cells input) { min-height: 36px; border: var(--th-outline) !important; }
 /* filled buttons that are not of the kit: the same ink frame */
 button.bg-th-action:not([data-plain]), button.bg-th-header:not([data-plain]) { border: var(--th-outline); }
 /* cells of one frame, parted by ink */

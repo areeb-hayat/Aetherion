@@ -1,4 +1,5 @@
 /** Our rivals and the races with them (docs/SPEC_SHIP.md 9): a face, an aim, and two lanes for each race, with what we can do about it. */
+import { openMeeting } from '@/store/meeting';
 import { useState } from 'react';
 import { RACES, VICTORIES } from '@/config/victories';
 import type { TopicId } from '@/config/hud';
@@ -41,7 +42,7 @@ function RaceCard({ r }: { r: Race }) {
       {r.offer !== undefined && <p className="mt-2 text-th-label"><b>They offer to share it.</b> Half the prize for each of us.</p>}
       {r.cheat && !r.cheat.tried && <p className="mt-2 text-th-label text-th-war"><b>Their figures are too good to be true.</b></p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button data-noorder kind="primary" onClick={() => (go.nation ? showNation(go.nation) : openTopic(go.topic as TopicId))}>{go.nation ? `Win over ${nameOf(go.nation)}` : 'Go there'}</Button>
+        <Button data-noorder kind="primary" onClick={() => (go.nation ? openMeeting(go.nation) : openTopic(go.topic as TopicId))}>{go.nation ? `Win over ${nameOf(go.nation)}` : 'Go there'}</Button>
         {r.cheat && !r.cheat.tried && <Button title="Look into it. Proof ends the race in our favour." onClick={() => act('Look into their figures', () => expose(r.id))}>Expose them</Button>}
         <Button disabled={!!no} title={no ?? `${money(hinderCost())}. It sets them back some weeks. One time in three they catch us at it.`} onClick={() => act(`Get in the way of ${nameOf(r.rival)}`, () => hinder(r.id))}>Hinder</Button>
         <Button disabled={!!ask} title={ask ?? 'Half the prize for each, and they think better of us. They refuse when they are well ahead.'} onClick={() => act(`Share the race with ${nameOf(r.rival)}`, () => share(r.id))}>{r.offer !== undefined ? 'Accept' : 'Ask to share'}</Button>

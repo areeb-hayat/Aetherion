@@ -145,7 +145,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 20.8 | Long memory | S7 | `statecraft: treaties run`, `historical memory` |
 | 21.1 | One engine for packages of any kind, one-off or standing | S7c | `deals: every counter`, `market: a contract delivers` |
 | 21.2 | Closeness decides what may be asked and how much | S7c | `deals: how close we are` |
-| 21.3 | Four reasons, counters, delay, no trap, seeded mood, honour | S7c | `deals: a hungry buyer`, `deals: every counter`, `deals: a great deal goes home` |
+| 21.3 | Four reasons, counters, delay, no trap, seeded mood, honour | S7c | `deals: a hungry buyer`, `deals: every counter`, `deals: a great deal is answered` |
 | 21.4 | Loans both ways: risk, strings, missed payments, new terms, seizure, forgiveness | S7c | `deals: a loan is paid out`, `deals: payments missed`, `deals: money we lend`, `play: a loan is taken` |
 | 21.5 | Order what a seller has the design and the plant for; the promise; their needs first | S7c, A4 | `deals: units ordered`, `arms: 19.`, `arms: 20.`, `play: aircraft ordered` |
 | 21.6 | Buy, swap or work on knowledge together; steal it | S7c | `deals: knowledge is bought`, `play: aircraft ordered` |

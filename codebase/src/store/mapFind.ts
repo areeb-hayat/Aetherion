@@ -15,7 +15,7 @@ import type { PaintedName } from '@/ui/icons/Painted';
 
 export interface FindItem { id: string; label: string; /** A raw resource's own sign, or a painted one. */ raw?: string; icon?: PaintedName; codes?: readonly string[]; base?: InstallationKind; special?: 'hurt' | 'landmark' }
 export const FIND_GROUPS: readonly { name: string; items: readonly FindItem[] }[] = [
-  { name: 'Fuel and power', items: [...RESOURCES.filter((r) => r.category === 'FUEL').map((r) => ({ id: r.id, label: r.name, raw: r.id })), { id: 'power', label: 'Power stations', icon: 'POWER', codes: ['PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02', 'NXT-01', 'NXT-08'] }, { id: 'refinery', label: 'Refineries', icon: 'OIL', codes: ['PWR-06'] }] },
+  { name: 'Fuel and power', items: [...RESOURCES.filter((r) => r.category === 'FUEL').map((r) => ({ id: r.id, label: r.name, raw: r.id })), { id: 'power', label: 'Power stations', icon: 'POWER', codes: ['PWR-07', 'PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02', 'NXT-01', 'NXT-08'] }, { id: 'refinery', label: 'Refineries', icon: 'OIL', codes: ['PWR-06'] }] },
   { name: 'Food and crops', items: RESOURCES.filter((r) => r.category === 'AGRICULTURE').map((r) => ({ id: r.id, label: r.name, raw: r.id })) },
   { name: 'Metals and wood', items: RESOURCES.filter((r) => r.category !== 'FUEL' && r.category !== 'AGRICULTURE').map((r) => ({ id: r.id, label: r.name, raw: r.id })) },
   { name: 'Factories', items: [

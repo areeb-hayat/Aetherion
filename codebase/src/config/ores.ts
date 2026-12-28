@@ -32,7 +32,7 @@ export const ORES: Readonly<Record<string, Ore>> = {
   maize: O('RES-13', 'Maize farm', 0.3, 240, 'grain', 1.1, 'low', 900, -0.3, 'Feeds cattle: ranches in this province and the next give {each} more', { each: 0.25, most: 0.25, look: FARM }),
   livestock: O('RES-06', 'Ranch', 0.3, 240, 'pasture', 0.8, 'middling', 400, -0.3, 'People here live better', { living: 0.5 }),
   fish: O('RES-07', 'Fishing harbour', 0.3, 240, 'any', 0.9, 'middling', 700, -0.2, 'The shoals cannot be struck flat like a field', { coast: true }),
-  sugar: O('RES-08', 'Sugar plantation', 0.3, 300, 'plantation', 0.6, 'low', 1500, 0.2, 'The cane is burnt for power: a little less gas and coal used', { look: FIELD }),
+  sugar: O('RES-08', 'Sugar plantation', 0.3, 300, 'plantation', 0.6, 'low', 1500, 0.2, 'The cane is burnt for Power: a little less Energy used', { look: FIELD }),
   phosphate: O('RES-14', 'Phosphate mine', 0.5, 360, 'rock', 0, 'middling', 700, 0.3, 'Fertiliser: all our farms give {each} more for each mine, {most} at most', { each: 0.01, most: 0.05, look: PIT }),
   tea: O('RES-15', 'Tea plantation', 0.3, 300, 'plantation', 0.1, 'good', 1200, -1.2, 'Calms the towns of the province more than any other farm', { look: FIELD }),
   coffee: O('RES-16', 'Coffee plantation', 0.35, 300, 'plantation', 0.1, 'high', 1500, 0.2, 'Sells dearest abroad: it adds most to our trade', { trade: 0.05, look: FIELD }),

@@ -6,7 +6,7 @@ import { STOCKS } from '@/config/stockpiles';
 import { modelByCode } from '@/config/models';
 import { money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
-import { openTopic, openTrade, showNation, showPath } from '@/store/askOrder';
+import { openTopic, openTrade, showPath } from '@/store/askOrder';
 import { TURN_H } from '@/store/dealCase';
 import { sendDeal } from '@/store/dealDesk';
 import { useDeals } from '@/store/dealState';
@@ -25,10 +25,10 @@ import { NUCLEAR } from '@/config/nuclear';
 import { playerActor } from '@/store/diplomacyStore';
 import { launcherOf, pathOf, type PathStep } from '@/store/weaponPath';
 import { oneLot, sellersOf, shortWords, teachersOf, type Seller } from '@/store/weaponSellers';
-import { useTrade } from '@/features/trade/common';
 import { Shot, shot, shotOfBuilding, shotOfUnit } from '@/features/living/Shot';
 import { Country } from '@/ui/Country';
 import { Button, Meter, Section } from '@/ui/kit';
+import { openMeeting, openTable } from '@/store/meeting';
 import { CardFrame } from './CardFrame';
 
 const close = () => useUIStore.setState({ thing: null });
@@ -41,12 +41,12 @@ export function pathShot(id: string): string {
 }
 
 /** Open the deal desk on a country with this already on the table. */
-const talk = (s: Seller) => { useTrade.setState({ want: useTrade.getState().want ?? 'OIL', tab: 'deals', partner: s.id, draft: s.deal ?? s.ask }); useUIStore.getState().openTopic('trade'); };
+const talk = (s: Seller) => openTable(s.id, s.deal ?? s.ask);
 
 /** Those who would, and those who would not and what stops them. */
 function Sellers({ list, onSay, lesson, id }: { list: Seller[]; onSay: (s: string) => void; lesson?: boolean; id: string }) {
   const yes = list.filter((s) => s.deal), no = list.filter((s) => !s.deal), [all, setAll] = useState(false);
-  const take = (s: Seller) => { const r = sendDeal(s.deal!); useStockpiles.setState((x) => ({ rev: x.rev + 1 })); onSay(r.ok ? (r.waits ? `They must ask at home: an answer in ${turnsText(r.waits)}.` : lesson ? 'Agreed: they teach us.' : 'Ordered. We pay as it arrives.') : r.reason ?? 'They say no.'); };
+  const take = (s: Seller) => { const r = sendDeal(s.deal!); useStockpiles.setState((x) => ({ rev: x.rev + 1 })); onSay(r.ok ? (lesson ? 'Agreed: they teach us.' : 'Ordered. We pay as it arrives.') : r.reason ?? 'They say no.'); };
   return (
     <div data-testid={lesson ? 'path-teachers' : 'path-sellers'}>
       {!list.length && <p className="text-th-row text-th-muted">{lesson ? 'Nobody else knows it.' : 'Nobody else can make it.'}</p>}
@@ -62,7 +62,7 @@ function Sellers({ list, onSay, lesson, id }: { list: Seller[]; onSay: (s: strin
         <div key={s.id} data-refuses={s.id} className="border-b border-th-hair py-2 text-th-row last:border-b-0">
           <p className="flex items-baseline justify-between gap-2"><b className="min-w-0 truncate"><Country id={s.id} /></b><span className="shrink-0 text-th-label text-th-muted">not yet</span></p>
           <p className="text-th-label">{shortWords(s) ?? s.why}</p>
-          {s.short && <><Meter bare value={Math.max(0, s.short.have / s.short.need)} /><Button className="mt-1" title="Gifts, trade, treaties and drills bring us closer" onClick={() => showNation(s.id)}>Win them over</Button></>}
+          {s.short && <><Meter bare value={Math.max(0, s.short.have / s.short.need)} /><Button className="mt-1" title="Gifts, trade, treaties and drills bring us closer" onClick={() => openMeeting(s.id)}>Win them over</Button></>}
         </div>
       ))}
       {no.length > (yes.length ? 2 : 4) && <Button className="mt-1 w-full" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${no.length} who will not`}</Button>}
@@ -85,7 +85,7 @@ function Step({ s, n, main, id, onSay }: { s: PathStep; n: number; main: boolean
         <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
           {s.act && s.state !== 'done' && <Button kind={main ? 'primary' : undefined} title={s.act.hint} onClick={() => { const r = s.act!.run(); if (r) onSay(r); }}>{s.act.label}</Button>}
           {s.lacks?.slice(0, 3).map((r, i) => <Button key={r} kind={main && !s.act && !i ? 'primary' : undefined} onClick={() => openTrade(r)}>Buy {STOCKS[r].label.toLowerCase()}</Button>)}
-          {s.friends?.slice(0, 2).map((n) => <Button key={n} title="Gifts, trade, treaties and drills bring us closer" onClick={() => showNation(n)}>Win over {useWorldStore.getState().nations.get(n)?.name ?? n}</Button>)}
+          {s.friends?.slice(0, 2).map((n) => <Button key={n} title="Gifts, trade, treaties and drills bring us closer" onClick={() => openMeeting(n)}>Win over {useWorldStore.getState().nations.get(n)?.name ?? n}</Button>)}
           {s.tech && s.state !== 'done' && <Button aria-expanded={ask} onClick={() => setAsk(!ask)}>{ask ? 'Close' : 'Learn it from another country'}</Button>}
           {s.id === 'launcher' && s.state === 'now' && launcherOf(id) && <Button onClick={() => showPath(launcherOf(id)!)}>The way to a launcher</Button>}
         </div>

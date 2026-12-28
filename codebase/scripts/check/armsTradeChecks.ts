@@ -79,7 +79,7 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     start(); near('FRA', 'IND', 75, 90);
     // India has never learnt to make it, and may still fly it
     const d = K.namePrice(buying('FRA', made('AIR-02', 36)))!, price = priceIn(d), m0 = cash(), f0 = aiMoney('FRA');
-    const r = K.sendDeal(d); if (r.waits) pass(r.waits);
+    const r = K.sendDeal(d);
     const o = dealsNow().arms.find((x) => x.seller === 'FRA' && x.buyer === 'IND')!;
     ok(r.ok && !!o && o.left === 36 && cash() === m0, 'ordered, and nothing paid yet');
     ok(dealsNow().promises.some((p) => p.id === o.id && p.kind === 'endUse'), 'with our promise about how they are used');

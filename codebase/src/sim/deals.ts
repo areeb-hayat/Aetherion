@@ -8,8 +8,9 @@ import { ASK, GEN_TIER, LOAN, TIER, TOP_TECH, type Tier } from '@/config/dealsDi
 
 export type Pledged = 'stock' | 'stakes';
 export type DealItem =
-  | { kind: 'money'; amount: number; each?: true }
-  | { kind: 'goods'; res: StockId; units: number; each?: true }
+  /** `each`: every turn, for `turns` turns (left out: as long as the deal). */
+  | { kind: 'money'; amount: number; each?: true; turns?: number }
+  | { kind: 'goods'; res: StockId; units: number; each?: true; turns?: number }
   | { kind: 'loan'; amount: number; rate: number; turns: number; pledge?: Pledged }
   | { kind: 'forgive'; loan: string }
   | { kind: 'units'; code: string; count: number }
@@ -21,6 +22,8 @@ export type DealItem =
   | { kind: 'treaty'; treaty: TreatyType }
   /** A lease on their land: where, the rent in dollars a year, and for how many turns. `renew`: more time for one we have. */
   | { kind: 'base'; base: 'AIR' | 'NAVAL' | 'GARRISON'; size: 1 | 2 | 3; province?: number; zone?: number; rent?: number; turns?: number; renew?: true }
+  /** Power over the border: gigawatts, dollars a turn for all of it, and turns (docs/SPEC_CLEAR_PLAY.md 4). */
+  | { kind: 'power'; gw: number; pay: number; turns: number }
   | { kind: 'vote'; resolution: string; vote: 'YES' | 'NO' }
   | { kind: 'stand'; against: string }
   /** The giver drops its duty on the other's goods and promises none for a while (S8). */
@@ -30,6 +33,9 @@ export type DealItem =
 export type ItemKind = DealItem['kind'];
 /** `give`: what we hand over. `get`: what they do. `turns`: how long the parts marked `each` run (1: once). */
 export interface Deal { partner: string; give: DealItem[]; get: DealItem[]; turns: number }
+
+/** The turns one line of a deal runs. */
+export const runOf = (i: DealItem, d: Pick<Deal, 'turns'>): number => ((i.kind === 'money' || i.kind === 'goods') && i.each ? Math.max(1, i.turns ?? d.turns) : 1);
 
 /* ---- how close ---------------------------------------------------------------------------------------------------------- */
 

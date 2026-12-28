@@ -63,7 +63,7 @@ type What = { key: string; wide: 'card' | 'panel' | 'table'; card: JSX.Element }
 export function useOpenCard(): number { const what = useWhat(); return what ? { card: 372, panel: 452, table: window.innerWidth < 1280 ? 612 : 772 }[what.wide] : 0; }
 function useWhat(): What {
   const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId), subject = useUIStore((s) => s.subject);
-  const full = useDesk((s) => s.full), base = useBasePanel((s) => s.pid), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
+  const full = useDesk((s) => s.full), base = useBasePanel((s) => (s.of ? null : s.pid)), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
   useUnitStore((s) => s.rev);
   if (topic) return { key: 'panel', wide: PANELS[panelOf(topic)].wide ?? 'panel', card: <PanelCard topic={topic} /> };
   if (subject) return { key: 'subject', wide: 'card', card: <SubjectCard key={subject.id} subject={subject} /> };

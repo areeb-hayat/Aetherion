@@ -14,7 +14,7 @@ import { STOCKS, type StockId } from '@/config/stockpiles';
 import { amountGoods } from '@/lib/amount';
 import { compact, money } from '@/lib/format';
 import { perCapitaFor, provinceGdp } from '@/sim/economy';
-import { effectsOf } from '@/sim/buildingChannel';
+import { gridNext } from '@/store/grid';
 import { outputScale, stockToBuild } from '@/sim/developments';
 import { neighbours } from '@/sim/graph';
 import { baseInfra, buildBlock, buildCost, buildTimeDays, isCoastal, mergeLevels, tierLift, upkeepCost } from '@/sim/infrastructure';
@@ -79,7 +79,7 @@ export function stepsFor(pid: number, most = 3): Step[] {
   if (!own) return out.slice(0, most); // land we took is calmed first; its people build nothing for us
 
   // buildings: what pays, what the country is short of, what its people lack
-  const dark = Math.max(unmetOf(me, 'POWER'), 1 - effectsOf(me).powerRatio), sites = useBuildingStore.getState().sites[pid] ?? [];
+  const next = gridNext(me), dark = next.asked > 0 ? Math.max(0, 1 - next.can / next.asked) : 0, sites = useBuildingStore.getState().sites[pid] ?? [];
   const tries: { code: string; worth: number; gain: number; cost: number; also: string; why: string }[] = [];
   for (const def of BUILDINGS) {
     if (def.atSea || levelOf(def.code) > 1) continue;
@@ -91,7 +91,7 @@ export function stepsFor(pid: number, most = 3): Step[] {
     if (def.group === 'Resources' || def.group === 'Industry') for (const s of earningsOf(def.code, pid).stock) { if (!(s.perTurn > 0)) continue; const lack = unmetOf(me, s.id) > 0.02; if (lack) short = s.id; goods += s.perTurn * YEAR * askOf(s.id, 0) * (lack ? 1 : 0.35); says.push(`${amountGoods(s.id, s.perTurn)} a turn`); }
     if (def.group === 'Industry' && !short) goods = 0; // a works for its own sake waits until its goods are missed
     let worth = (revenue + goods - keep) / Math.max(1, cost), why = '', urgent = false;
-    if (def.eff.power && def.eff.power > 0) { if (dark < 0.02) continue; worth = 1 + dark; urgent = true; why = `Factories stand dark: ${Math.round(dark * 100)}% of the power we need is missing`; says.push('more power'); }
+    if (def.eff.power && def.eff.power > 0) { if (dark <= 0) continue; worth = 1 + dark; urgent = true; why = `${Math.max(1, Math.round(dark * 100))}% of the Power we need is missing`; says.push('more Power'); }
     else if (def.code === 'GOV-03') { if (unrest < 45) continue; worth = 0.3 + (unrest - 45) / 60; urgent = true; why = `Unrest is at ${Math.round(unrest)} of 100`; }
     else if (short) why = `We run short of ${STOCKS[short].label.toLowerCase()}, and it can be had here`;
     else if (goods > revenue) why = 'What lies in its ground is not being used';

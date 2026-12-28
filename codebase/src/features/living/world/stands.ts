@@ -1,3 +1,4 @@
+import { basesIn } from '@/store/worldBases';
 /** What stands on each zone of the living map, read from the campaign: the same list the paper drawings use, plus cities by people and wealth, and villages. */
 import { layerOf, useLayers } from '@/features/map/layers';
 import { sitesOf } from '@/features/units3d/worksites';
@@ -92,7 +93,7 @@ function builtIn(pid: number): Built {
     if (town || guard) { if (NAMED[name]) put(guard ? guards : towns, s.zone.id, { id: NAMED[name], stage: st }); continue; }
     const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st });
   }
-  if (on.military) for (const b of baseZones(pid)) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
+  if (on.military) for (const b of baseZones(pid, basesIn(pid))) { const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
   const made: Built = { out, hidden, towns, guards, plain }; rough.set(pid, made); return made;
 }
 export function standsIn(pid: number): Map<number, Stand> {

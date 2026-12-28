@@ -1,4 +1,5 @@
-["aging:ageView",
+[
+"aging:ageView",
 "aging:refit",
 "aging:retire",
 "aging:tellWorn",
@@ -78,8 +79,6 @@
 "dilemmas:choose",
 "dilemmas:dilemmaNotice",
 "dilemmas:dilemmas",
-"dipRing:dipClick",
-"dipRing:dipOrders",
 "diplomacyStore:playerActor",
 "diplomacyViews:relationView",
 "diplomacyViews:treatyCountOf",
@@ -282,7 +281,6 @@
 "statecraft:worldOpinionOf",
 "statecraft:worldWord",
 "stockpiles:buy",
-"stockpiles:buyOrder",
 "stockpiles:cancelDeal",
 "stockpiles:withdraw",
 "stockpiles:deals",
@@ -291,7 +289,6 @@
 "stockpiles:posts",
 "stockpiles:orderCost",
 "stockpiles:recruitPrice",
-"stockpiles:setBuyOrder",
 "stockpiles:post",
 "stockpiles:stockView",
 "stockpiles:touchStockpiles",
@@ -316,7 +313,6 @@
 "training:drillPrice",
 "training:drillWatchers",
 "training:drillWhyNot",
-"training:hostHere",
 "training:skillLines",
 "transition:transitionView",
 "turnAccount:nextTurnMoney",
@@ -403,7 +399,6 @@
 "useNotificationStore:push",
 "useNotificationStore:settle",
 "useNotificationStore:toasts",
-"useNuclearStore:canDemand",
 "useNuclearStore:demandHalt",
 "useNuclearStore:reset",
 "useNuclearStore:rev",
@@ -467,7 +462,6 @@
 "useStanding:rally",
 "useStanding:rules",
 "useStatecraft:aims",
-"useStatecraft:pacts",
 "useStatecraft:ultimatums",
 "useStatsStore:lostByType",
 "useStatsStore:samples",
@@ -534,4 +528,5 @@
 "warnings:warnings",
 "worldStore:getProvince",
 "worldStore:provincesOf",
-"wwpiStore:viewNow"]
+"wwpiStore:viewNow"
+]

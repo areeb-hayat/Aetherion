@@ -28,6 +28,9 @@ import { zonesOf } from '@/sim/zones';
 import { openTopic, showNation, showPlace, showWorks } from '@/store/askOrder';
 import { baseState, basesTitle } from '@/store/baseHealth';
 import { useBasePanel } from '@/store/basePanel';
+import { baseSays, HOW, scout, scoutPlan, seenOn, seenTurns, typeWords, useBaseSight } from '@/store/baseSight';
+import { basesIn, holderOf, type WorldBase } from '@/store/worldBases';
+import { forgetOrders } from '@/store/undo';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
 import { allSpent, strikersPicked } from '@/store/clickStrike';
 import { clearDesk, setJob, useDesk, type Job } from '@/store/desk';
@@ -174,6 +177,27 @@ export function BaseRow({ pid, kind }: { pid: number; kind: InstallationKind | n
     </>
   );
 }
+/** A base of somebody else: that it is there is known; what stands on it only as we last saw it. */
+export function TheirBaseRow({ pid, kind, of }: { pid: number; kind: InstallationKind | null; of: string }) {
+  useUnitStore((s) => s.rev); useBaseSight((s) => s.seen); useNow();
+  const [msg, setMsg] = useState(''), nation = useWorldStore.getState().nations.get(of), list = basesIn(pid).filter((b) => holderOf(b) === of && (!kind || b.kind === kind)), p = scoutPlan(pid), odds = Math.round(p.risk * 10);
+  return (
+    <>
+      <Dealt><Head title={list.length === 1 ? INSTALLATION_LABEL[list[0].kind] : 'Bases'} src={list.length === 1 ? shotOfBase(list[0].kind) : undefined} wide={list.length === 1} more={false} close={() => useBasePanel.setState({ pid: null })}>
+        <p className="font-semibold">{placeName(pid)}, {nation?.name}</p>
+        <button data-noorder data-plain className="line-link" onClick={() => showPlace(pid)}>See the province</button>
+      </Head></Dealt>
+      <div className="lay-col" data-testid="their-base">
+        <div className="felt-line"><span role="status">{msg || (list.length === 1 ? seenLine(list[0]) : 'What stood there when we last saw it')}</span></div>
+        <div className="felt-run hud-run">
+          <Dealt i={1}><button data-noorder data-plain data-testid="scout" disabled={!p.ok} title={p.why} onClick={() => { const r = scout(pid); forgetOrders(); setMsg(r.says ?? r.reason ?? ''); }} className="paper sheet-press unit"><Shot src={shotOfUnit({ type: p.unit?.type ?? 'DRONE_ISR', model: p.unit?.model })} className="unit-shot" /><b>Send a flight to look</b><span>{p.why ?? (odds >= 1 ? `${odds} in 10 that it is shot down` : p.noticed ? 'They will see it' : 'Nothing there can touch it')}{p.ok && p.peace && p.noticed ? '. They will not like it' : ''}</span></button></Dealt>
+          {list.flatMap((b, k) => { const s = seenOn(b); return s ? s.n.map(([t, n], i) => <Dealt key={`${b.kind}${t}`} i={k + i + 2}><span className="paper unit" data-seen={t} title={typeWords(t, n)}><Shot src={shotOfUnit({ type: t })} className="unit-shot" /><b>{typeWords(t, n).replace(/^./, (c) => c.toUpperCase())}</b><span>{seenTurns(s) === 0 ? 'Seen this turn' : seenTurns(s) === 1 ? 'Seen last turn' : `Seen ${seenTurns(s)} turns ago`}</span></span></Dealt>) : []; })}
+        </div>
+      </div>
+    </>
+  );
+}
+const seenLine = (b: WorldBase): string => { const s = seenOn(b); return `${baseSays(b)}${s && s.n.length ? `, ${HOW[s.how]}` : ''}.`; };
 const RecruitTiles = ({ pid, only }: { pid: number; only: InstallationKind | null }) => <div className="nested"><RecruitRun pid={pid} only={only} /></div>;
 
 /* ---- a place --------------------------------------------------------------------------------------------------------------------------------------- */
@@ -242,7 +266,7 @@ export function WeekSheet() {
 /** The picture and the name of each kind. */
 export const NOTICE_FACE: Record<NoticeKind, { icon: PaintedName; label: string }> = {
   answer: { icon: 'waiting', label: 'Waiting for our answer' }, offers: { icon: 'trade', label: 'Offers' }, battle: { icon: 'attack', label: 'Battles' }, war: { icon: 'war', label: 'The war' }, made: { icon: 'recruit', label: 'Units ready' },
-  home: { icon: 'country', label: 'At home' }, supplies: { icon: 'stocks', label: 'Our stocks' }, money: { icon: 'money', label: 'Our money' }, abroad: { icon: 'world', label: 'The world' }, secret: { icon: 'spy', label: 'Secret service' },
+  home: { icon: 'country', label: 'At home' }, supplies: { icon: 'stocks', label: 'Our stocks' }, power: { icon: 'blackout', label: 'Our Power' }, money: { icon: 'money', label: 'Our money' }, abroad: { icon: 'world', label: 'The world' }, secret: { icon: 'spy', label: 'Secret service' },
   race: { icon: 'goal', label: 'Rivals and races' }, works: { icon: 'build', label: 'Works finished' }, forces: { icon: 'forces', label: 'Our units' }, trade: { icon: 'trade', label: 'Trade' }, said: { icon: 'talk', label: 'What was said' }, account: { icon: 'chronicle', label: 'The week' },
 };
 const read = (n: Notice) => { const e = n.items[0]; if (n.items.length === 1 && e.topic) { useNotificationStore.getState().dismiss(n.id); openTopic(e.topic); } else usePaperStore.getState().open(noticeMessage(n)); };

@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-98 developments, one row each: 86 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+99 developments, one row each: 87 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -61,8 +61,9 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | SEA-01 | Offshore rig (sea) | Power | $3bn | 4% | 52 | 2,400 | 450 | – | +0.3 | none | – | 100% | 50% | 120 materials | – | years | 4.7 | 1,000,000 | 1 | at sea; deposit: oil/gas | pollution +4 |
 | SEA-02 | Offshore wind farm (sea) | Power | $1.6bn | 3% | 29 | 2,304 | 120 | +0.02 | – | none | – | – | – | 64 materials | – | service | never | 1,000,000 | 1 | at sea | power +0.4 GW |
 | SEA-03 | Sea fishery (sea) | Power | $350M | 3% | 14 | 1,050 | 900 | – | -0.1 | none | 50% | 12% | 5% | 14 materials | – | years | 4.4 | 1,000,000 | 1 | at sea; deposit: fish | – |
-| PWR-01 | Coal power station | Power | $2bn | 3.5% | 52 | 1,600 | 650 | +0.05 | +0.5 | none | – | 0.5% | – | 80 materials | 25 gas+coal | service | 44.7 | 3,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living -0.6, pollution +14, power +1 GW |
-| PWR-02 | Nuclear power station | Power | $9bn | 3% | 115 | 3,240 | 1,400 | +0.12 | +0.3 | none | – | 1% | – | 360 materials, 30 uranium, 6 rare, 20 STEEL | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast or river | security -0.3, pollution +1, power +1.2 GW |
+| PWR-01 | Coal power station | Power | $2bn | 3.5% | 52 | 1,600 | 650 | +0.05 | +0.5 | none | – | 0.5% | – | 80 materials | 40 gas+coal | service | 44.7 | 3,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living -0.6, pollution +14, power +1 GW |
+| PWR-07 | Gas power station | Power | $1.1bn | 4.5% | 24 | 1,886 | 300 | +0.05 | +0.2 | none | – | 0.2% | – | 44 materials | 28 gas+coal | service | 43.5 | 3,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living -0.3, pollution +7, power +1 GW |
+| PWR-02 | Nuclear power station | Power | $9bn | 3% | 115 | 3,240 | 1,400 | +0.12 | +0.3 | none | – | 1% | – | 360 materials, 30 uranium, 6 rare, 20 STEEL | 1 uranium | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast or river | security -0.3, pollution +1, power +1.2 GW |
 | PWR-03 | Solar farm | Power | $600M | 2% | 19 | 1,309 | 140 | +0.08 | -0.1 | none | 50% | – | – | 24 materials, 1 rare | – | service | 43.7 | 1,000,000 | 1 | not polar ice, rainforest, mangrove, swamp, taiga | power +0.35 GW |
 | PWR-04 | Wind farm | Power | $800M | 2.5% | 23 | 1,440 | 110 | +0.06 | +0.1 | none | – | – | – | 32 materials | – | service | never | 1,000,000 | 1 | not rainforest, mangrove, swamp | power +0.3 GW |
 | PWR-05 | Dam | Power | $5bn | 1.5% | 103 | 2,000 | 450 | +0.15 | +0.8 | 6y → 40% | – | 1.5% | – | 200 materials, 12 STEEL | – | service | never | 1,000,000 | 1 | only hills, highlands, mountains, alpine peaks, forest, taiga; navigable river | living +0.3, power +0.8 GW, defence -10% |
@@ -121,8 +122,9 @@ Notes on the rows:
 - **Supply depot** (TRN-06): Lorries and fuel in the yard: a little noise, a few hundred jobs.
 - **Offshore rig** (SEA-01): A rig employs a few hundred and is out of sight of the people it enriches.
 - **Sea fishery** (SEA-03): Crews, boats and cages: honest work on the water.
-- **Coal power station** (PWR-01): Burns about 25,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt; the old stations it stands in for burn 40,000.
-- **Nuclear power station** (PWR-02): The first fuel load is bought with the plant; refuelling is not counted.
+- **Coal power station** (PWR-01): It burns its Energy only as far as its Power is used.
+- **Gas power station** (PWR-07): It burns its Energy only as far as its Power is used.
+- **Nuclear power station** (PWR-02): The first fuel load is bought with the plant; after that it needs a little every turn.
 - **Dam** (PWR-05): A valley is flooded and its people moved: the anger is real and wears off in about six years.
 - **Air defence site** (MIL-04): Air defence, level 1: gun crews. Materials only to build, so a destroyed one can always be rebuilt.
 - **Trenches** (MIL-09): Bunkers, level 1: spades and timber.
@@ -132,7 +134,7 @@ Notes on the rows:
 - **Large shield site** (MIL-08): The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.
 - **Ammunition factory** (MIL-06): Steel, brass and powder go in, and 400 tonnes of shells a turn come out.
 - **Steelworks** (IND-01): Smoke and shift work: thousands of jobs and a dirty sky.
-- **Smelter** (IND-02): A smelter is a power bill with a roof: gas and coal go in by the trainload.
+- **Smelter** (IND-02): A smelter is a power bill with a roof.
 - **Electronics plant** (IND-03): Clean, well-paid work, and the costliest of the four to build.
 - **Explosives works** (IND-04): Nobody wants to live next to it.
 - **Missile factory** (IND-05): Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.
@@ -233,12 +235,13 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Offshore rig**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points.
 - **Offshore wind farm**: Gives work to about 120 people (0% of the workforce of 1,000,000 people). Quickens the province's growth by 0 points a year, for 8 years.
 - **Sea fishery**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. If it is bombed or closed the district turns angry.
-- **Coal power station**: Gives work to about 650 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 25.0K t of gas and coal a turn.
-- **Nuclear power station**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years.
+- **Coal power station**: Gives work to about 650 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 40.0K t of energy a turn.
+- **Gas power station**: Gives work to about 300 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 28.0K t of energy a turn.
+- **Nuclear power station**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1 t of uranium a turn.
 - **Solar farm**: Gives work to about 140 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Wind farm**: Gives work to about 110 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years.
 - **Dam**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.8 points. The anger fades to 40% over 6 years. Quickens the province's growth by 0.2 points a year, for 8 years.
-- **Refinery**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 15.0K t of gas and coal a turn.
+- **Refinery**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 15.0K t of energy a turn.
 - **Missile silo**: Gives work to about 160 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Air defence site**: Gives work to about 150 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Trenches**: Gives work to about 20 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points.
@@ -246,12 +249,12 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Deep bunkers**: Gives work to about 180 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Shield site**: Gives work to about 220 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Large shield site**: Gives work to about 600 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.
-- **Ammunition factory**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 800 t of materials and 400 t of gas and coal a turn.
+- **Ammunition factory**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 800 t of materials and 400 t of energy a turn.
 - **Radar station**: Gives work to about 100 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points.
-- **Steelworks**: Gives work to about 3,200 people (0.8% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1.6K t of materials and 800 t of gas and coal a turn.
-- **Smelter**: Gives work to about 1,600 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 350 t of materials and 500 t of gas and coal a turn.
-- **Electronics plant**: Gives work to about 2,600 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry. Uses 4 t of rare materials and 200 t of gas and coal a turn.
-- **Explosives works**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 100 barrels of oil and 50 t of gas and coal a turn.
+- **Steelworks**: Gives work to about 3,200 people (0.8% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1.6K t of materials and 800 t of energy a turn.
+- **Smelter**: Gives work to about 1,600 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 350 t of materials and 500 t of energy a turn.
+- **Electronics plant**: Gives work to about 2,600 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry. Uses 4 t of rare materials and 200 t of energy a turn.
+- **Explosives works**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 100 barrels of oil and 50 t of energy a turn.
 - **Missile factory**: Gives work to about 1,800 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years.
 - **Aircraft factory**: Gives work to about 3,000 people (0.7% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Naval shipyard**: Gives work to about 4,500 people (1.1% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.

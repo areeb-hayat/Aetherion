@@ -9,6 +9,7 @@ import { putTreasury } from '@/engine/engineSingleton';
 import { publish as publishBuildings } from '@/store/buildings';
 import { publishFronts } from '@/store/landWar';
 import { republishBlockade } from '@/store/blockades';
+import { forgetMeeting, unDone } from '@/store/meeting';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
@@ -37,7 +38,7 @@ function owners(): Map<number, string> {
 export const remember = (): Snap => { holdBonds(); const n = useNotificationStore.getState(); return { land: owners(), states: CAMPAIGN.map((s) => s.getState()), treasury: useSimStore.getState().treasury, toasts: n.toasts, log: n.log }; };
 
 /** What a store works out for itself while somebody only looks: a change in these is not an order. */
-const NOT_ORDERS = new Set(['rev', 'ledger', 'financing', 'units', 'installations', 'loyalty', 'sideRev', 'seenAt', 'seen', 'lastTick']);
+const NOT_ORDERS = new Set(['rev', 'ledger', 'financing', 'units', 'installations', 'loyalty', 'sideRev', 'seenAt', 'seen', 'looked', 'lastTick']);
 /** Our own units and bases, one word each: other countries get theirs only when somebody looks at them. */
 const ours = (s: Bag, me: string): string => (Array.isArray(s.units) ? (s.units as { id: string; nation: string; order?: unknown; location: number; zone?: number; strength: number }[]).filter((u) => u.nation === me).map((u) => `${u.id}${u.location}${u.zone ?? ''}${JSON.stringify(u.order ?? '')}`).join() + (s.installations as { nation: string }[]).filter((i) => i.nation === me).length : '');
 /** Did anything of ours change since? */
@@ -84,6 +85,8 @@ export function order<T>(label: string, run: () => T): T {
   const before = remember(); depth++;
   try { return run(); } finally { depth--; if (depth === 0) noteOrder(label, before); }
 }
+/** The number of the order given last. */
+export const lastOrder = (): number | undefined => useOrders.getState().list.at(-1)?.id;
 export const forgetOrders = (): void => { if (useOrders.getState().list.length) useOrders.setState({ list: [] }); };
 
 /** Put the campaign back to where it was before the last order. */
@@ -92,6 +95,7 @@ export function undoLast(): string | null {
   if (!last || useTurns.getState().running) return null;
   restore(last.before);
   useOrders.setState((s) => ({ list: s.list.slice(0, -1) }));
+  unDone(last.id);
   return last.label;
 }
 export function restore(b: Snap): void {
@@ -124,4 +128,4 @@ export function restore(b: Snap): void {
 }
 // a turn that runs, or another campaign, closes the book
 useTurns.subscribe((s, p) => { if (s.running !== p.running) forgetOrders(); });
-useSessionStore.subscribe((s, p) => { if (s.startedISO !== p.startedISO || s.screen !== p.screen) forgetOrders(); });
+useSessionStore.subscribe((s, p) => { if (s.startedISO !== p.startedISO || s.screen !== p.screen) { forgetOrders(); forgetMeeting(); } });

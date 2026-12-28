@@ -131,7 +131,7 @@ export function armsAgeChecks({ run, ok, freshCampaign }: Tools) {
     age(c, 1.02); agingMonth(hours(), 'IND'); ok(!get(c.id)!.order, 'one just worn out waits for new ones to be made');
     age(c, 1.2); rich('PAK', 0); agingMonth(hours(), 'IND'); ok(!get(c.id)!.order && !!get(c.id), 'without money it serves on');
     age(c, S.spent + 0.1); agingMonth(hours(), 'IND'); ok(!get(c.id), 'until it is past repair');
-    rich('PAK'); const d = idle('PAK', 'INFANTRY')[0]; age(d, 1.2); useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, 'PAK|XXX': { attacker: 'PAK', defender: 'XXX', since: 0 } as never } }));
+    rich('PAK'); const d = idle('PAK', 'INFANTRY')[0]; age(d, 1.2); useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, 'PAK|XXX': { attacker: 'PAK', defender: 'XXX', attackerAllies: [], defenderAllies: [], since: 0 } as never } }));
     agingMonth(hours(), 'IND'); ok(!get(d.id)!.order, 'and in a war nobody leaves the line');
   });
 
@@ -155,7 +155,7 @@ export function armsAgeChecks({ run, ok, freshCampaign }: Tools) {
     const land = ['MNG', 'NPL', 'TCD', 'BOL', 'NER', 'UZB'].find((n) => !knows(n, 'destroyers'))!, use = usefulness(land);
     ok(use(t('destroyers')) < use(t('battleTanks')) && use(t('antiShip')) <= use(t('battleTanks')), 'a country without a navy leaves the destroyers for later');
     const calm = usefulness('PAK'); const peace = [calm(t('newTanks')), calm(t('prefab'))];
-    useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, 'PAK|XXX': { attacker: 'PAK', defender: 'XXX', since: 0 } as never } }));
+    useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, 'PAK|XXX': { attacker: 'PAK', defender: 'XXX', attackerAllies: [], defenderAllies: [], since: 0 } as never } }));
     const hot = usefulness('PAK'); ok(hot(t('newTanks')) > peace[0] && hot(t('prefab')) < peace[1], 'a war turns the laboratories to arms');
     ok(PLAIN.ARMOURED === 'ARM-02' && Object.keys(DESIGNS).length > 30 && batchOf('ARM-02')!.size === 90, 'the tables stand');
   });

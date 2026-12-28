@@ -26,7 +26,7 @@ export function TradePanel() {
           tabs={[{ id: 'market', label: 'Market' }, { id: 'deals', label: 'Deals' }, { id: 'arms', label: 'Arms' }, { id: 'offers', label: waiting ? `Offers (${waiting})` : 'Offers' }]}
         />
         {tab === 'market' && <Market me={me} />}
-        {tab === 'deals' && <Deals me={me} res={want} />}
+        {tab === 'deals' && <Deals me={me} />}
         {tab === 'arms' && <Arms me={me} />}
         {tab === 'offers' && <Offers />}
         {last && <p data-testid="trade-report" className="border-t border-th-hair bg-th-header px-3 py-2 text-th-label text-th-muted">This turn: {last}</p>}

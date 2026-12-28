@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
-import { markBoxes, warMap, SIZE, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
+import { markBoxes, warMap, POST, SIZE, type PostMark, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { drawWays, OrderWays, type DrawnWay } from './OrderWays';
 import { drawSpans, Spans, type DrawnSpan } from './Spans';
@@ -23,7 +23,6 @@ import { publishFronts } from '@/store/landWar';
 import { useAssaults } from '@/store/assault';
 import { openTopic, showBattle, showPlace } from '@/store/askOrder';
 import { openBase } from '@/store/basePanel';
-import { leasesAt } from '@/sim/leaseChannel';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useProjects } from '@/store/projects';
@@ -103,7 +102,7 @@ function Marker({ m }: { m: Mark }) {
   return (
     <Pinned at={m.at} style={{ width: 0, height: 0, zIndex: m.kind === 'units' && m.picked ? 2 : 1 }}>
       <div className="absolute" style={{ left: m.dx - m.w / 2, top: m.dy - m.h / 2, width: m.w, height: m.h }}>
-        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : m.kind === 'happening' ? <Happens m={m} /> : <Sign m={m} />}
+        {m.kind === 'units' ? <Brigades m={m} /> : m.kind === 'stretch' ? <Front m={m} /> : m.kind === 'battle' ? <Fight m={m} /> : m.kind === 'project' ? <Project m={m} /> : m.kind === 'post' ? <Post m={m} /> : m.kind === 'happening' ? <Happens m={m} /> : <Sign m={m} />}
       </div>
     </Pinned>
   );
@@ -184,12 +183,19 @@ function Fight({ m }: { m: BattleMark }) {
 }
 
 const KIND_ICON = { ACADEMY: 'army', AIR_BASE: 'plane', NAVAL_YARD: 'anchor' } as const;
+/** The bases of a province: their kinds on a slip of paper with its owner's colour, and how many units stood there when we last saw it. */
+function Post({ m }: { m: PostMark }) {
+  const near = m.kinds.length === m.count, c = colourOf(m.nation);
+  return (
+    <Btn data-testid="base-marker" data-nation={m.nation} title={m.says} aria-label={m.says} onClick={() => { if (near) openBase(m.pid, m.kinds.length === 1 ? m.kinds[0].kind : null, m.nation); else mapControl.focus(m.at[0], m.at[1]); }}>
+      <span className="absolute inset-0 border-2 bg-th-panel text-th-ink" style={{ borderColor: c, boxShadow: `2px 2px 0 ${WAR.ink}` }} />
+      <span className="absolute bottom-0 left-0 top-0 w-1.5" style={{ background: c }} />
+      <span className="absolute inset-0 flex items-center pl-2 text-th-ink" style={{ fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{m.kinds.map((k) => <span key={k.kind} className="flex items-center"><span className="grid place-items-center" style={{ width: POST.icon - 2 }}><Icon name={KIND_ICON[k.kind]} size={15} /></span>{k.n !== null && <span style={{ opacity: k.old ? 0.55 : 1 }}>{k.n}</span>}</span>)}</span>
+      {!near && <span className="absolute -right-2 -top-2 grid h-4 min-w-4 place-items-center bg-th-ink px-1 text-th-panel" style={{ fontSize: 12, fontWeight: 700 }}>{m.count}</span>}
+    </Btn>
+  );
+}
 function Sign({ m }: { m: SignMark }) {
-  const me = playerActor();
-  if (m.kind === 'base') {
-    const leased = leasesAt(m.pid).some((l) => l.owner === me);
-    return <Btn data-testid="base-marker" title={`${m.says}: ${leased ? 'leased' : 'recruit'}`} aria-label={m.says} onClick={() => (leased ? useUIStore.getState().select(m.pid) : openBase(m.pid))}><Round r={13} fill={WAR.ground} edge={WAR.edge} n={m.count}><Icon name={KIND_ICON[m.bases![0]]} size={14} style={{ color: WAR.on }} /></Round></Btn>;
-  }
   if (m.kind === 'rebels') return (
     <Btn data-testid="rebel-marker" title={m.says} aria-label={m.says} onClick={() => useUIStore.getState().select(m.pid)}>
       <Round r={14} fill={WAR.trouble} edge={WAR.ink} n={m.count}><span style={{ color: WAR.light }}><Painted name="revolt" size={20} /></span></Round>

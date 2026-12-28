@@ -6,10 +6,10 @@ Every number of the arms track (D3): the made goods, the plants, what each desig
 
 | Goods | Made at | A turn | Out of |
 |---|---|---|---|
-| Steel | Steelworks | 10 | 1.6 materials, 0.8 gas and coal |
-| Aluminium | Smelter | 8 | 0.35 materials, 0.5 gas and coal |
-| Electronics | Electronics plant | 4 | 4 rare materials, 0.2 gas and coal |
-| Explosives | Explosives works | 10 | 0.1 oil, 0.05 gas and coal |
+| Steel | Steelworks | 10 | 1.6 materials, 0.8 energy |
+| Aluminium | Smelter | 8 | 0.35 materials, 0.5 energy |
+| Electronics | Electronics plant | 4 | 4 rare materials, 0.2 energy |
+| Explosives | Explosives works | 10 | 0.1 oil, 0.05 energy |
 
 A country opens with one works of each kind when its output passes $0.25 trillion, and one more at $2 trillion, and one more at $8 trillion. Every depot opens with 20 more of each. The price is what goes in, times 1.6.
 

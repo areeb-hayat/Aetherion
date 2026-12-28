@@ -9,12 +9,14 @@ import { DRAW, LOOK } from '@/features/fx/effects';
 import { FX_TYPES } from '@/features/fx/fxStore';
 import { Marker } from '@/features/fx/shapes';
 import { TopicBody } from '@/features/hud/Topics';
-import { Market } from '@/features/trade/Market';
-import { actsOn, GROUP_ORDER, worthDoing, WORTH_SHOWN } from '@/store/countryActs';
+import { BuyGood } from '@/features/trade/Good';
+import { stockView } from '@/store/stockpiles';
+import { GROUP_ORDER } from '@/store/countryActs';
+import { meetingTiles, MEET_GROUPS } from '@/store/meetingActs';
+import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { ART } from '@/ui/icons/art';
-import { useSections } from '@/ui/kit/shell';
 
 interface Kit { run: (name: string, fn: () => void) => void; ok: (cond: boolean, what: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
 const html = (c: unknown, props: Record<string, unknown> = {}): string => renderToStaticMarkup(createElement(c as ComponentType<Record<string, unknown>>, props));
@@ -22,10 +24,7 @@ const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
 const WEEK = 7 / 365;
 
 export function pictureChecks({ run, ok, freshCampaign, play }: Kit) {
-  const D = () => useDiplomacyStore.getState(), unfold = () => useSections.setState({ open: Object.fromEntries([...GROUP_ORDER.map((g) => `card.acts.${g}`), 'card.country'].map((k) => [k, true])) });
-  const acts = (h: string) => [...h.matchAll(/data-act="([a-z_]+)"/g)].map((m) => m[1]);
-  /** The part of the card between one group's head and the next. */
-  const part = (h: string, g: string) => h.slice(h.indexOf(`data-acts="${g}"`)).split(/data-section="/)[0];
+  const D = () => useDiplomacyStore.getState();
 
   run('pictures: 1. every act towards a country has an icon of its own, a group and a name in sentence case', () => {
     const icons = ACTIONS.map((a) => a.icon), twice = icons.filter((x, i) => icons.indexOf(x) !== i);
@@ -35,28 +34,19 @@ export function pictureChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(ACTIONS.filter((a) => a.effect.war).every((a) => a.group === 'force'), 'what begins a war is under force');
   });
 
-  run('pictures: 2. the card of a country: every act can be reached, few come first, and war is never among them', () => {
-    freshCampaign('IND'); unfold();
-    let seenWar = false;
-    for (const them of ['PAK', 'RUS', 'BTN', 'USA']) {
-      const all = actsOn(them), first = worthDoing(them, all), h = html(DiplomacyCard, { targetNationId: them });
-      ok(ACTIONS.every((a) => GROUP_ORDER.some((g) => g === a.group && acts(part(h, g)).includes(a.id))), `${them}: all ${ACTIONS.length} acts are there, each in its group`);
-      ok(first.length > 0 && first.length <= WORTH_SHOWN && first.every((a) => a.ok && a.def.group !== 'force'), `${them}: first ${first.map((a) => a.def.label).join(', ')}`);
-      const box = h.indexOf('data-testid="acts-war"'), war = all.filter((a) => a.ok && a.def.effect.war);
-      if (war.length) { seenWar = true; ok(box > h.indexOf('data-acts="force"') && war.every((a) => h.indexOf(`data-act="${a.def.id}"`) > box) && acts(h.slice(box)).slice(0, war.length).every((x) => ACTIONS.find((a) => a.id === x)!.effect.war), `${them}: ${war.map((a) => a.def.label).join(' and ')} in the red frame, nothing else beside them`); }
-      const bare = [...h.matchAll(/<button[^>]*data-act="([a-z_]+)"[^>]*>([\s\S]*?)<\/button>/g)].filter((m) => !m[2].includes('<svg')); ok(!bare.length, `${them}: every one is a picture${bare.length ? `, but not ${bare[0][1]}` : ''}`);
-      const shut = [...h.slice(h.indexOf('data-testid="acts-closed"')).matchAll(/<button[^>]*data-act="[a-z_]+"[^>]*aria-label="([^"]*)"/g)]; ok(shut.every((m) => /: .{4,}/.test(m[1])), `${them}: what we cannot do says why (${shut.length})`);
-    }
-    ok(seenWar, 'a war could be begun with one of them, and the frame was seen');
-    D().aiAct('IND', 'PAK', 'declare_war', 'test'); play(WEEK);
-    const h = html(DiplomacyCard, { targetNationId: 'PAK' }); ok(ACTIONS.every((a) => acts(h).includes(a.id)), 'at war too');
-    useSections.setState({ open: {} });
+  run('pictures: 2. the meeting with a country: every act can be reached, each is a picture, and what we cannot do says why', () => {
+    const seen = new Set<string>(), look = (them: string) => { for (const g of MEET_GROUPS) { const t = meetingTiles(them, g.id); for (const x of [...t.tiles, ...t.more]) { seen.add(x.id); if (!(x.icon in ART)) ok(false, `${x.id} has no picture`); } for (const x of t.shut) { seen.add(x.id); if (x.why.length < 5) ok(false, `${x.id} does not say why`); } } };
+    freshCampaign('IND'); for (const n of ['PAK', 'RUS', 'BTN', 'USA', 'CHN', 'NPL', 'BGD']) look(n);
+    // what only makes sense once something else was done
+    for (const id of ACTIONS.filter((a) => a.group !== 'force').map((a) => a.id)) { freshCampaign('IND'); useSimStore.setState({ treasury: 5e12 }); for (const n of ['PAK', 'NPL']) if (D().act(id, n).ok) look(n); }
+    const never = ACTIONS.filter((a) => !seen.has(a.id) && a.id !== 'sanctions' && !['request_help', 'crisis_aid', 'asylum', 'extradite', 'press_smugglers', 'unrecognise', 'recognise'].includes(a.id)).map((a) => a.id); ok(!never.length, `${ACTIONS.length} acts${never.length ? `, never seen: ${never.join(', ')}` : ''}`);
+    freshCampaign('IND'); const h = html(DiplomacyCard, { targetNationId: 'PAK' }); ok(/data-testid="interact"/.test(h) && !/data-act=/.test(h) && (h.match(/data-why/g) ?? []).length === 3, 'the drawer tells who they are and gives three reasons, and does nothing but lead to the table');
   });
 
   run('pictures: 3. each seller is a flag with a bar of what it has on sale', () => {
     freshCampaign('IND'); play(WEEK * 2);
-    const h = html(Market, { me: 'IND', res: 'OIL' }), rows = h.split(/(?=<[a-z]+[^>]*data-seller=")/).slice(1);
-    ok(rows.length >= 3 && rows.every((r) => /data-country="[A-Z]{3}"/.test(r) && /data-stock/.test(r) && /width:[\d.]+%/.test(r)), `${rows.length} sellers of oil, each with its flag and its bar`);
+    const h = html(BuyGood, { me: 'IND', id: 'OIL', row: stockView('IND').find((r) => r.id === 'OIL') }), rows = h.split(/(?=<[a-z]+[^>]*data-seller=")/).slice(1);
+    ok(rows.length >= 3 && rows.every((r) => /data-country="[A-Z]{3}"/.test(r) && /width:[\d.]+%/.test(r)), `${rows.length} sellers of oil, each with its flag and its bar`);
     ok(!/type="radio"|role="radio"/.test(h), 'no round dots');
   });
 

@@ -9,6 +9,8 @@ import { forTurns } from '@/lib/turnText';
 import { yearsElapsed } from '@/sim/growth';
 import { forcesOf } from '@/sim/military';
 import { populationNow } from '@/sim/nationLedger';
+import { gridOf } from '@/sim/powerChannel';
+import { gridNext, gwText, pairText } from '@/store/grid';
 import { legitimacyOf } from '@/sim/regime';
 import { useAccount } from '@/store/accountState';
 import { playerActor } from '@/store/diplomacyStore';
@@ -86,4 +88,11 @@ export function barStocks(me: string): BarStock[][] {
       says: `${STOCKS[id].label}: ${amountOf(id, r.stock)}. ${r.short ? `Short: only ${Math.round(r.fill * 100)}% of the need is met.` : r.turnsLeft !== null ? `Lasts ${forTurns(r.turnsLeft)}.` : full ? 'The store is full: what we make on top of it is lost. Sell some, or build a depot.' : net > 0 && !still ? 'The store grows.' : 'It holds.'} Click to see where it comes from.`,
     };
   }));
+}
+
+/** Power, beside the stocks: "18.3 of 19.1", and what is left over or missing next turn. */
+export interface GridFact { text: string; change: string; tone: 1 | 0 | -1; bad: boolean; says: string }
+export function gridFact(me = playerActor() ?? ''): GridFact {
+  const g = gridOf(me), next = gridNext(me), [a, b] = pairText(g.asked, g.can), [c, d] = pairText(next.asked, next.can), over = next.can - next.asked, bad = over < -1e-6 || g.can < g.asked - 1e-6;
+  return { text: `${a} of ${b}`, change: `${gwText(Math.abs(over))} ${over < -1e-6 ? 'short' : 'spare'}`, tone: bad ? -1 : 0, bad, says: `We need ${a} gigawatts and can make ${b}. It cannot be stored. Next turn we need ${c} and make ${d}.` };
 }

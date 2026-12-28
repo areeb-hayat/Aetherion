@@ -76,7 +76,7 @@ import { occupationMult } from '@/sim/occupationChannel';
 import { controllerOf } from '@/store/unitStore';
 import { raisedUpkeepPerYear, manpowerDrag } from '@/store/recruit';
 import { OCCUPIED } from '@/config/hardWar';
-import { powerMult } from '@/sim/stockChannel';
+import { powerMult } from '@/sim/powerChannel';
 import { SLOT_KIND } from '@/config/buildings';
 import { GROWTH, TAX, TRADE, YEAR_HOURS, RATING_ORDER, RATING_INTEREST, devIndex, type CreditRating } from '@/config/economy';
 import { BOND, IMF, BILATERAL, UNPAID } from '@/config/finance';

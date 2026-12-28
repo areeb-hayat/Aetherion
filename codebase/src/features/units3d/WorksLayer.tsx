@@ -14,6 +14,7 @@ import { useUIStore } from '@/store/uiStore';
 import { layerOf, useLayers } from '@/features/map/layers';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { onMapFrame } from '@/map/mapControl';
+import { basesIn, holderOf } from '@/store/worldBases';
 import { baseZones } from '@/store/baseZones';
 import { depositOn } from '@/store/deposits';
 import { RawArt } from '@/features/paper/RawIcon';
@@ -176,7 +177,8 @@ export function WorksLayer() {
       const me = useSessionStore.getState().playerNation;
       // a unit or group already picked: this click is its order (the zone it names), not a question about what is built here
       if (marks.selectedUnit || marks.group.length) return;
-      const base = baseZones(hit.pid).find((b) => b.zone === hit.id && b.nation === me && controllerOf(hit.pid) === me);
+      const stands = baseZones(hit.pid, basesIn(hit.pid)).find((b) => b.zone === hit.id), base = stands && stands.nation === me && controllerOf(hit.pid) === me ? stands : undefined;
+      if (stands && !base && controllerOf(hit.pid) !== me) { const of = basesIn(hit.pid).find((b) => b.kind === stands.kind); setTimeout(() => openBase(hit.pid, stands.kind, of ? holderOf(of) : stands.nation), 0); return; }
       // our base: its aircraft, ships or brigades, its health, and recruiting (after the map's own click has picked the province)
       if (base) { setTimeout(() => openBase(hit.pid, base.kind), 0); return; }
       // our own troops stand on this ground: the click picks it (the unit), and only that; the next click is their order. Also after the map's own click, which lets go of any unit

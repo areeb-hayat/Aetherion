@@ -501,16 +501,24 @@ function ultimatumTurn(h: number): void {
   for (const u of S().ultimatums) {
     if (u.state === 'refused') { if (h >= u.actBy!) bluffed(u); continue; }
     if (u.state === 'countered') { if (h >= u.deadline) refused(u); continue; }
-    if (h < u.answerAt) continue;
+    if (h >= u.answerAt) theyAnswer(u, h);
+  }
+}
+/** What we put to somebody across the table is answered across the table (docs/SPEC_CLEAR_PLAY.md 9). */
+export function answerAcross(them: string): 'gave in' | 'offers less' | 'refused' | null {
+  const u = S().ultimatums.find((x) => x.from === me() && x.to === them && x.state === 'sent'); if (!u) return null;
+  theyAnswer(u, now());
+  const left = S().ultimatums.find((x) => x.id === u.id); return !left ? 'gave in' : left.state === 'countered' ? 'offers less' : 'refused';
+}
+function theyAnswer(u: Ultimatum, h: number): void {
     const { chance } = demandOdds(u.from, u.to, u.demands), luck = unit(u.from, u.to, 'ultimatum', u.sentAt);
-    if (luck < chance) { gaveIn(u, u.demands); continue; }
+    if (luck < chance) return gaveIn(u, u.demands);
     // near enough to talk: they offer the part that hurts least
     const less = luck < chance + 0.25 ? lesser(u) : null;
-    if (!less) { refused(u); continue; }
+    if (!less) return refused(u);
     useStatecraft.setState((s) => ({ ultimatums: s.ultimatums.map((x) => (x.id === u.id ? { ...x, state: 'countered' } : x)) }));
     if (u.from === me()) useDialogueStore.getState().open(makeProposal({ kind: 'COUNTER', from: u.to, to: u.from, demands: less, ultimatum: u.id, at: h, headline: `${nm(u.to)} offers less than we demanded`, detail: `It would ${less.map(demandWords).join('; ')}, and nothing more.`, consequence: 'Say no and it counts as a refusal: we must act or be seen to have bluffed.' }));
     else gaveIn(u, less);
-  }
 }
 export function lesser(u: Ultimatum): Demand[] | null {
   if (u.demands.length > 1) return [[...u.demands].sort((a, b) => demandOdds(u.from, u.to, [b]).chance - demandOdds(u.from, u.to, [a]).chance)[0]];

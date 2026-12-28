@@ -44,6 +44,7 @@
  *  the cost tables of config/buildings for money); `scripts/check` holds the table to the rules below, so changing one cannot quietly
  *  break the economy.
  */
+import { GRID_BURN } from '@/config/gridBurn';
 import { STEEL_IN, WORKS } from './armsDictionary';
 import type { Bag } from '@/config/stockpiles';
 import { ORES } from '@/config/ores';
@@ -165,8 +166,9 @@ export const DEVS: DevSpec[] = [
   B('SEA-01', 'years',     450,  0.00,   0.3, { note: 'A rig employs a few hundred and is out of sight of the people it enriches.' }),
   B('SEA-02', 'service',   120,  0.02,   0.0),
   B('SEA-03', 'years',     900,  0.00,  -0.1, { note: 'Crews, boats and cages: honest work on the water.' }),
-  B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: 25 }, note: 'Burns about 25,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt; the old stations it stands in for burn 40,000.' }),
-  B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, note: 'The first fuel load is bought with the plant; refuelling is not counted.' }),
+  B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: GRID_BURN.coal }, note: 'It burns its Energy only as far as its Power is used.' }),
+  B('PWR-07', 'service',   300,  0.05,   0.2, { run: { POWER: GRID_BURN.gas }, note: 'It burns its Energy only as far as its Power is used.' }),
+  B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, run: { URANIUM: 1 }, note: 'The first fuel load is bought with the plant; after that it needs a little every turn.' }),
   B('PWR-03', 'service',   140,  0.08,  -0.1, { stock: { RARE: 1 } }),
   B('PWR-04', 'service',   110,  0.06,   0.1),
   B('PWR-05', 'service',   450,  0.15,   0.8, { fade: [6, 0.4], note: 'A valley is flooded and its people moved: the anger is real and wears off in about six years.' }),
@@ -183,7 +185,7 @@ export const DEVS: DevSpec[] = [
   B('MIL-05', 'service',   100,  0.00,   0.1),
   /* -- industry: what they burn is what they turn into steel, aluminium, electronics and explosives (config/armsDictionary WORKS) ------------------------------ */
   B('IND-01', 'decades',  3200,  0.05,   0.4, { run: WORKS.STEEL.burns, note: 'Smoke and shift work: thousands of jobs and a dirty sky.' }),
-  B('IND-02', 'decades',  1600,  0.04,   0.4, { run: WORKS.ALLOY.burns, note: 'A smelter is a power bill with a roof: gas and coal go in by the trainload.' }),
+  B('IND-02', 'decades',  1600,  0.04,   0.4, { run: WORKS.ALLOY.burns, note: 'A smelter is a power bill with a roof.' }),
   B('IND-03', 'decades',  2600,  0.10,  -0.1, { run: WORKS.CHIPS.burns, note: 'Clean, well-paid work, and the costliest of the four to build.' }),
   B('IND-04', 'decades',  1400,  0.03,   0.5, { run: WORKS.BLAST.burns, note: 'Nobody wants to live next to it.' }),
   B('IND-05', 'service',  1800,  0.05,   0.3, { note: 'Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.' }),

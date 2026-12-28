@@ -2,15 +2,16 @@
 import { create } from 'zustand';
 import type { InstallationKind } from '@/config/installations';
 import { useUIStore } from '@/store/uiStore';
+import { playerActor } from '@/store/diplomacyStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 
-export const useBasePanel = create<{ pid: number | null; kind: InstallationKind | null }>(() => ({ pid: null, kind: null }));
+export const useBasePanel = create<{ pid: number | null; kind: InstallationKind | null; /** Whose it is, when it is not ours. */ of: string | null }>(() => ({ pid: null, kind: null, of: null }));
 
 /** Recruiting at our base here; `kind` = only what that base raises. */
-export function openBase(pid: number, kind: InstallationKind | null = null) {
+export function openBase(pid: number, kind: InstallationKind | null = null, of: string | null = null) {
   useUnitMarkerStore.setState({ selectedUnit: null, group: [] });
   useUIStore.setState({ selectedProvinceId: null, topic: null, thing: null, subject: null, pick: null, confirm: null });
-  useBasePanel.setState({ pid, kind });
+  useBasePanel.setState({ pid, kind, of: of === playerActor() ? null : of });
 }
 // picking anything else takes the card back
 const shut = () => { if (useBasePanel.getState().pid !== null) useBasePanel.setState({ pid: null }); };

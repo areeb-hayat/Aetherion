@@ -1,5 +1,6 @@
 /** Ammunition factories: every army starts with a few at its bases, and more can be built (Build, Military). Only an intact
  *  one makes anything, so a strike that hits it stops production until it is repaired. */
+import { poweredShare } from '@/sim/powerChannel';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
 import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, MISSILES, PLANTS, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
@@ -87,7 +88,7 @@ export function workingMakers(hours: number): { pid: number; holder: string; id:
     // a new works fills up over its first turns, as what it burns does (store/buildings gather)
     const full = s.seed ? 1 : Math.min(1, (hours - s.doneAt) / (BUILD_RULES_OF.rampDays * 24));
     const holder = earnerOf(Number(pid), s.zone) || s.nation;
-    out.push({ pid: Number(pid), holder, id, share: full * worksShare(id, holder) });
+    out.push({ pid: Number(pid), holder, id, share: full * worksShare(id, holder) * poweredShare(holder, s.code) });
   }
   return out;
 }

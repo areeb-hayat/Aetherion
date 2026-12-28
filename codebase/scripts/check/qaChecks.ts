@@ -35,6 +35,7 @@ import { nationLedger } from '@/sim/nationLedger';
 import { worksYield } from '@/sim/stockpiles';
 import { useBuildingStore } from '@/store/buildings';
 import { flowsNow, stockView, tickStockpiles, touchStockpiles, useStockpiles } from '@/store/stockpiles';
+import { netOf } from '@/store/barFacts';
 import { STOCK_IDS, type StockId } from '@/config/stockpiles';
 import { order, undoLast } from '@/store/undo';
 
@@ -149,10 +150,10 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
     let t0 = useSimStore.getState().treasury; at(169);
     const first = useSimStore.getState().treasury - t0;
     ok(Math.abs(first) < 0.5 * householdsPay('PAK'), `the first turn's trade is about even (${m(first)})`);
-    // half our oil from a new field: the money for it stays at home
-    const before = nextGoodsMoney(), oil = STOCK_IDS.indexOf('OIL'), pid = provincesOf('PAK').reduce((a, b) => (worksYield(b, 'oil') > worksYield(a, 'oil') ? b : a));
+    // a new field: what it brings up shows in the bar at once, and nothing we did not sign is paid
+    const net = () => netOf(stockView('PAK').find((r) => r.id === 'OIL')!), before = net(), paid = nextGoodsMoney().sum, oil = STOCK_IDS.indexOf('OIL'), pid = provincesOf('PAK').reduce((a, b) => (worksYield(b, 'oil') > worksYield(a, 'oil') ? b : a));
     useBuildingStore.setState({ sites: { [pid]: [{ code: 'RES-01', doneAt: 0, id: 'x', pid, nation: 'PAK' }] } as never }); touchStockpiles();
-    ok(flowsNow().get('PAK')!.made[oil] > 700 && nextGoodsMoney() > before + 5e6, `a new oil field shows in the treasury: ${m(before)} a turn before, ${m(nextGoodsMoney())} with it`);
+    ok(flowsNow().get('PAK')!.made[oil] > 700 && net() > before + 100 && Math.abs(nextGoodsMoney().sum - paid) < 1, `a new oil field shows in the bar: ${Math.round(before)} a turn before, ${Math.round(net())} with it`);
   });
 
   run('qa goods: the countries we do not play earn by what they sell, and none lives a year far beyond its means', () => {

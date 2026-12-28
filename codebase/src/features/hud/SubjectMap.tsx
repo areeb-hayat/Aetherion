@@ -18,6 +18,8 @@ import { playerActor } from '@/store/diplomacyStore';
 import { useHints } from '@/store/hints';
 import { useSimStore } from '@/store/simStore';
 import { chancesFor, placesOf, sourcesOf, suppliesOf, type Chance } from '@/store/sources';
+import { gwText } from '@/store/grid';
+import { ourStations } from '@/store/gridWays';
 import { useBuildingStore } from '@/store/buildings';
 import { FORCES, forcePlaces } from '@/store/forceBook';
 import { FIND_ITEMS, foundPlaces, useFind, type FindItem } from '@/store/mapFind';
@@ -41,6 +43,9 @@ function ringsOf(s: Subject): { rings: Ring[]; lines: Line[] } {
     for (const x of suppliesOf(s.id).slice(0, 8)) { const a = at(capitalProvinceOf(x.from)); if (a && home) lines.push({ from: x.from, a, b: home, text: `${useWorldStore.getState().nations.get(x.from)?.name ?? ''} +${amountNumber(s.id, x.amount)}`, bad: !!x.trouble }); }
   } else if (s.kind === 'force') {
     for (const x of forcePlaces(s.id)) { const c = at(x.pid); if (c && !rings.some((r) => r.pid === x.pid)) rings.push({ pid: x.pid, at: c, text: x.text === '0' ? 'empty' : x.text, kind: 'place', icon: x.kind === 'factory' ? 'build' : FORCES[s.id].icon, says: x.says }); }
+  } else if (s.kind === 'grid') {
+    const by = new Map<number, number>(); for (const x of ourStations(me)) by.set(x.pid, (by.get(x.pid) ?? 0) + x.gw);
+    for (const [pid, gw] of by) { const c = at(pid); if (c) rings.push({ pid, at: c, text: `${gwText(gw)} GW`, kind: 'place' }); }
   } else if (s.kind === 'find') {
     for (const x of foundPlaces().slice(0, 600)) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: x.items.length > 4 ? `+${x.items.length - 4}` : '', kind: 'place', signs: x.items.slice(0, 4).map((i) => FIND_ITEMS.get(i.id)!), says: x.items.map((i) => FIND_ITEMS.get(i.id)!.label.toLowerCase()).join(', ') }); }
   } else {
@@ -117,7 +122,7 @@ function Shown({ subject }: { subject: Subject }) {
     const there = own.filter((r) => mapControl.project(r.at[0], r.at[1], p) && p.x > 320 && p.x < window.innerWidth - 380 && p.y > 110 && p.y < window.innerHeight - 40).length;
     if (own.length && there * 2 < own.length) mapControl.focus(own.reduce((n, r) => n + r.at[0], 0) / own.length, own.reduce((n, r) => n + r.at[1], 0) / own.length, 'keep');
   }, [subject]); // eslint-disable-line react-hooks/exhaustive-deps
-  const icon = (subject.kind === 'stock' ? subject.id : subject.kind === 'find' ? 'map' : subject.kind === 'force' ? FORCES[subject.id].icon : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
+  const icon = (subject.kind === 'stock' ? subject.id : subject.kind === 'find' ? 'map' : subject.kind === 'grid' ? 'volt' : subject.kind === 'force' ? FORCES[subject.id].icon : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
   return (
     <>
       {lines.length > 0 && <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels + 2 }}><Lines lines={lines} /></div>}

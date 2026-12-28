@@ -56,7 +56,7 @@ export function leaseChecks({ run, ok, freshCampaign, play }: Kit) {
   const own = (n: string, dom: string) => U().units.filter((u) => u.nation === n && domainOfType(u.type) === dom && u.strength > 0 && !u.carrier).sort((a, b) => (a.id < b.id ? -1 : 1));
   /** A campaign with money and one host that would lease us anything. */
   const begin = (me = 'IND', host = 'OMN') => { freshCampaign(me); useSimStore.setState({ gameHours: 169, treasury: 5e11 }); useOverseasStore.getState().tick(169); L.leasesTurn(169); near(host, me, 85); return host; };
-  const sign = (host: string, kind: BaseKind, size: 1 | 2 | 3 = 2): Base => { const r = L.requestBase(host, kind, size); if (!r.ok || !r.id) throw new Error(`${host} ${kind} ${size}: ${r.reason} ${r.waits ?? ''}`); return bases().find((b) => b.id === r.id)!; };
+  const sign = (host: string, kind: BaseKind, size: 1 | 2 | 3 = 2): Base => { const r = L.requestBase(host, kind, size); if (!r.ok || !r.id) throw new Error(`${host} ${kind} ${size}: ${r.reason}`); return bases().find((b) => b.id === r.id)!; };
 
   run('leases: a zone changes hands for a rent, and the host has the use of it no more', () => {
     const host = begin(), t0 = cash(), mult = occupationMult(host), bill = raisedUpkeepPerYear('IND'), n = U().installations.length;

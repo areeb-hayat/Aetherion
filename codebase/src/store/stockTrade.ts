@@ -60,7 +60,7 @@ export interface TradeReport {
   ended: { partner: string; why: string }[];
 }
 
-interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number; /** Turns the seller has waited for our money. */ waited?: number;
+interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number; /** Turns the seller has waited for our money. */ waited?: number; /** Signed on one paper with others of another length: they stand and fall together. */ family?: string; /** What we would owe back if it ended after so many turns (on the longest of a family). */ owed?: number[];
   /** Dollars handed over at the signing against what this deal still brings (above 0: they paid us ahead), and the turns it is earned over. */ ahead?: { money: number; turns: number } }
 const termOf = (c: Contract): number => Math.max(1, c.term ?? useMarket.getState().turn - c.since + c.turnsLeft);
 /** What ending `c` now costs in regard: the whole of it at the start, a quarter of it in the last stretch. */
@@ -440,24 +440,27 @@ function ship(from: string, to: string, id: StockId, sent: number, arrived: numb
 }
 
 // cocoa of ours sweetens whoever we have a deal with (config/ores)
-addOpinionTerm((a, b) => { const k = b === playerActor() ? oreOf(b, 'cocoa') : 0; return k > 0 && useMarket.getState().contracts.some((c) => c.partner === a) ? Math.round(k) : 0; });
+addOpinionTerm((a, b) => { const k = b === playerActor() ? oreOf(b, 'cocoa') : 0; return k > 0 && useMarket.getState().contracts.some((c) => c.partner === a) ? Math.round(k) : 0; }, 'Our cocoa');
 
 /* ---- ending contracts ------------------------------------------------------------------------------------------------ */
 
+/** Everything signed on the same paper. */
+const familyOfDeal = (c: Contract): Contract[] => (c.family ? useMarket.getState().contracts.filter((x) => x.family === c.family) : [c]);
 function dropContract(c: Contract, why: string): void {
-  const st = useMarket.getState();
-  useMarket.setState({ contracts: st.contracts.filter((x) => x.id !== c.id), report: { ...st.report, ended: [...st.report.ended, { partner: c.partner, why }] } });
+  const st = useMarket.getState(), all = new Set(familyOfDeal(c).map((x) => x.id)); if (!st.contracts.some((x) => x.id === c.id)) return;
+  useMarket.setState({ contracts: st.contracts.filter((x) => !all.has(x.id)), report: { ...st.report, ended: [...st.report.ended, { partner: c.partner, why }] } });
   const res = bagList(c.get.bag)[0];
   note('HIGH', `Deal with ${nameOf(c.partner)} ended`, `${why}.${res ? ` It brought us ${amountGoods(res, c.get.bag![res]!)} a turn.` : ''}`, `deal-over:${res ?? ''}:${c.id}`);
 }
 
 /** A deal broken costs whoever broke it trust and name, by how much of it was still to run. */
-function wordBroken(by: string, c: Contract): void {
+const owedBack = (c: Contract, kin: readonly Contract[]): number => { const l = kin.find((x) => x.owed); return l ? l.owed![Math.min(l.owed!.length - 1, Math.max(0, termOf(l) - l.turnsLeft))] : c.ahead?.money ?? 0; };
+function wordBroken(by: string, c: Contract, kin: readonly Contract[] = [c]): void {
   const me = playerActor();
   if (!me || !by) return;
   const share = Math.max(R.cancelFloor, Math.min(1, c.turnsLeft / termOf(c))), other = by === me ? c.partner : me;
   // what was paid ahead for the turns that will not come goes back
-  const back = c.ahead?.money ?? 0;
+  const back = owedBack(c, kin);
   if (by === me && back > 0) { spendTreasury(back, 'goods'); aiReceive(c.partner, back); } else if (by !== me && back < 0 && aiPay(c.partner, -back)) spendTreasury(back, 'goods');
   adjust(by, other, -HONOUR.broken.name * share, `Broke a trade deal with ${nameOf(other)}`, useSimStore.getState().gameHours, -HONOUR.broken.trust * share);
 }
@@ -510,21 +513,22 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
   /** Own goods (depot, then this turn's making) still there to leave. */
   const free = (s: Side, k: number) => s.own[k] + made.get(s.id)![k] - out.get(s.id)![k];
 
-  const held = new Map<string, number>();
+  const held = new Map<string, number>(), heldKin = new Set<string>();
   /* contracts, in the order signed: a promise comes before the supplier's own use */
   for (const c of [...useMarket.getState().contracts]) {
-    const them = world.get(c.partner);
-    if (!mine || !them) continue;
+    const them = world.get(c.partner), kin = familyOfDeal(c);
+    if (!mine || !them || (c.family && !kin.some((x) => x.id === c.id))) continue; // (its paper ended a moment ago)
+    if (c.family && heldKin.has(c.family)) { held.set(c.id, (c.waited ?? 0) + 1); continue; }
     const l = link(mine.id, them.id);
     const short = (s: Side, o: Offer) => STOCK_IDS.some((id, k) => (o.bag?.[id] ?? 0) > free(s, k) + 1e-6);
     const pay = c.give.money ?? 0;
     if (l.arrives <= 0.005) { dropContract(c, 'Nothing gets through any more: the way is shut'); continue; }
     // no money: the seller sends nothing and waits a little
-    if (pay > 0 && pay > treasury() && (c.waited ?? 0) < R.waitTurns) { held.set(c.id, (c.waited ?? 0) + 1); continue; }
-    if ((pay > 0 && pay > treasury()) || short(mine, c.give)) { dropContract(c, pay > treasury() ? 'We could not pay' : 'We did not have the goods'); shiftOpinion(c.partner, R.cancelOpinion); wordBroken(me!, c); continue; }
+    if (pay > 0 && pay > treasury() && (c.waited ?? 0) < R.waitTurns) { held.set(c.id, (c.waited ?? 0) + 1); if (c.family) heldKin.add(c.family); continue; }
+    if ((pay > 0 && pay > treasury()) || short(mine, c.give)) { dropContract(c, pay > treasury() ? 'We could not pay' : 'We did not have the goods'); shiftOpinion(c.partner, R.cancelOpinion); wordBroken(me!, c, kin); continue; }
     // what they pay for goods they are short of is in their budget already, like ours; the rest comes out of their reserves
     const due0 = c.get.money ?? 0, budget = STOCK_IDS.reduce((n, id, k) => n + Math.min(c.give.bag?.[id] ?? 0, Math.max(0, them.use[k] - them.made[k])) * p0[k], 0);
-    if (due0 > budget && !aiPay(c.partner, due0 - budget)) { dropContract(c, `${nameOf(c.partner)} could not pay`); wordBroken(c.partner, c); continue; }
+    if (due0 > budget && !aiPay(c.partner, due0 - budget)) { dropContract(c, `${nameOf(c.partner)} could not pay`); wordBroken(c.partner, c, kin); continue; }
     const lacking = short(them, c.get);
     let arrivedShare = l.arrives;
     STOCK_IDS.forEach((id, k) => {
@@ -934,15 +938,15 @@ export function shipNow(partner: string, give: Bag, get: Bag): void {
   for (const id of bagList(get)) ship(partner, me, id, get[id]! * l.arrives, get[id]! * l.arrives);
 }
 /** A standing deal: these goods and this money, each turn, for so many turns. */
-export function signContract(partner: string, give: Offer, get: Offer, turns: number, ahead = 0): string {
+export function signContract(partner: string, give: Offer, get: Offer, turns: number, ahead = 0, bond: { family?: string; owed?: number[] } = {}): string {
   ready();
   const st = useMarket.getState(), id = `C${st.seq + 1}`;
-  useMarket.setState({ seq: st.seq + 1, contracts: [...st.contracts, { id, partner, give, get, turnsLeft: turns, term: turns, since: st.turn, arrives: links()(playerActor()!, partner).arrives, ...(Math.abs(ahead) > 1 ? { ahead: { money: ahead, turns } } : {}) }] });
+  useMarket.setState({ seq: st.seq + 1, contracts: [...st.contracts, { id, partner, give, get, turnsLeft: turns, term: turns, since: st.turn, arrives: links()(playerActor()!, partner).arrives, ...(Math.abs(ahead) > 1 ? { ahead: { money: ahead, turns } } : {}), ...bond }] });
   touchStockpiles();
   return id;
 }
 
-export const deals = (): Deal[] => { ready(); return useMarket.getState().contracts.map((c) => ({ id: c.id, partner: c.partner, give: c.give, get: c.get, turnsLeft: c.turnsLeft, since: c.since, term: termOf(c), served: Math.max(0, termOf(c) - c.turnsLeft), cancelCost: cancelCostOf(c), payBack: Math.max(0, c.ahead?.money ?? 0), arrives: c.arrives, waited: c.waited ?? 0 })); };
+export const deals = (): Deal[] => { ready(); return useMarket.getState().contracts.map((c) => ({ id: c.id, partner: c.partner, give: c.give, get: c.get, turnsLeft: c.turnsLeft, since: c.since, term: termOf(c), served: Math.max(0, termOf(c) - c.turnsLeft), cancelCost: cancelCostOf(c), payBack: Math.max(0, owedBack(c, familyOfDeal(c))), family: c.family, arrives: c.arrives, waited: c.waited ?? 0 })); };
 
 /** Run a deal on for another term, on the same terms. Returns the turns added (0: no such deal, or the partner can no longer trade with us). */
 export function renewDeal(id: string): number {
@@ -961,9 +965,10 @@ export function renewDeal(id: string): number {
 export function cancelDeal(id: string): void {
   const c = useMarket.getState().contracts.find((x) => x.id === id);
   if (!c) return;
-  useMarket.setState((s) => ({ contracts: s.contracts.filter((x) => x.id !== id) }));
-  shiftOpinion(c.partner, cancelCostOf(c));
-  wordBroken(playerActor() ?? '', c);
+  const kin = familyOfDeal(c), long = kin.reduce((a, b) => (b.turnsLeft > a.turnsLeft ? b : a));
+  useMarket.setState((s) => ({ contracts: s.contracts.filter((x) => !kin.some((k) => k.id === x.id)) }));
+  shiftOpinion(c.partner, cancelCostOf(long));
+  wordBroken(playerActor() ?? '', long, kin);
 }
 
 /* ---- what others would like of us, and we of them ------------------------------------------------------------------------ */

@@ -22,6 +22,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { WorkMenu } from '@/features/map/WorkMenu';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
+import { MeetingHost } from '@/features/meeting/MeetingHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
@@ -318,6 +319,7 @@ export default function App() {
       {playing && (
         <>
           <MapTooltip />
+          <MeetingHost />
           <TheatreHost />
           <PeopleScreens />
         </>

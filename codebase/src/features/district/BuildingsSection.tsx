@@ -109,7 +109,7 @@ function People({ pid }: { pid: number }) {
 const fmt = (e: Earning): string => {
   if (e.kind === 'money') return `${e.value < 0 ? '-' : '+'}${money(Math.abs(e.value))}`;
   if (e.kind === 'stock') return `${e.value < 0 ? '-' : '+'}${e.res ? amountOf(e.res, Math.abs(e.value)) : `${Math.abs(Math.round(e.value * 10) / 10)} ${e.unit}`}`;
-  return `${e.value > 0 ? '+' : ''}${Math.round(e.value * 10) / 10}`;
+  return `${e.value > 0 ? '+' : ''}${Math.abs(e.value) < 1 ? Math.round(e.value * 100) / 100 : Math.round(e.value * 10) / 10}`;
 };
 
 /** A development's earnings a turn: money, raw resources, and what it does for the people. */

@@ -107,5 +107,5 @@ export function reputationOf(nation: string): ReputationView {
 export const trustOf = (a: string, b: string): number => Math.max(RELATION.trust[0], Math.min(RELATION.trust[1],
   RELATION.trustStart + RELATION.historyInTrust * baselineOpinion(a, b) + trustMoved(a, b) + RELATION.nameInTrust * (useReputation.getState().rep[b] ?? 0)));
 setStatecraft({ trust: trustOf });
-addOpinionTerm((a, b) => { const s = useReputation.getState(); return Math.round((s.rep[b] ?? 0) * R.repWeight + (useBonds.getState().trust[`${a}>${b}`] ? trustMoved(a, b) : 0) * R.trustWeight); });
+addOpinionTerm((a, b) => { const s = useReputation.getState(); return Math.round((s.rep[b] ?? 0) * R.repWeight + (useBonds.getState().trust[`${a}>${b}`] ? trustMoved(a, b) : 0) * R.trustWeight); }, 'Our good name, and whether our word holds');
 void playerActor;

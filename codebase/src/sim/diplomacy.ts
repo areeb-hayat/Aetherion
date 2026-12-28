@@ -270,6 +270,19 @@ export function baselineOpinion(a: string, b: string): number {
   return clampOpinion(Math.max(-85, Math.min(85, v))); // leave headroom for actions
 }
 
+/** The same, taken apart: what each thing gives or takes, in words. Adds up to `baselineOpinion` before its limits. */
+export function baselineParts(a: string, b: string): { says: string; v: number }[] {
+  const shared = sharedBlocs(a, b), seed = pairSeed.get(pairKey(a, b)) ?? 0; let clubs = 0, against = 0;
+  for (const id of shared) clubs += BLOCS[id].cohesion;
+  for (const x of blocsOf.get(a) ?? []) for (const opp of BLOCS[x].opposes) if ((blocsOf.get(b) ?? []).includes(opp)) against -= 28;
+  const rule = governmentAffinity(a, b);
+  return [
+    { says: 'We sit in the same clubs', v: Math.min(55, clubs) }, { says: 'Our alliances stand against each other', v: Math.max(-40, against) },
+    { says: seed > 0 ? 'Old friends' : 'An old rivalry', v: seed }, { says: rule > 0 ? 'Governed the same way' : 'Governed in different ways', v: rule },
+    { says: 'Neighbours without a treaty', v: proximityFriction(a, b, shared, seed !== 0) }, { says: jitter(a, b) < 0 ? 'Our peoples do not get on' : 'Our peoples get on', v: jitter(a, b) },
+  ].filter((x) => Math.abs(x.v) > 0.01);
+}
+
 export const clampOpinion = (v: number) => Math.max(OPINION_MIN, Math.min(OPINION_MAX, v));
 
 /* ---- stance ---------------------------------------------------------------- */
@@ -291,7 +304,7 @@ export interface PairMods {
   atWar: boolean;
 }
 
-const TREATY_OPINION: Record<TreatyType, number> = { ALLIANCE: 20, TRADE: 8, NAP: 5, DEFENCE: 10, TRANSIT: 3, VASSAL: -PACT.resent };
+export const TREATY_OPINION: Record<TreatyType, number> = { ALLIANCE: 20, TRADE: 8, NAP: 5, DEFENCE: 10, TRANSIT: 3, VASSAL: -PACT.resent };
 export const SANCTION_OPINION: Record<SanctionType, number> = { SANCTIONS: -10, EMBARGO: -18 };
 
 export function modifierOpinion(mods: PairMods): number {

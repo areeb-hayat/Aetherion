@@ -1,3 +1,4 @@
+import { gridWork } from '@/sim/powerChannel';
 /** What the owner found by playing for a long while (2026-12-27), each as a rule that must hold: missiles ordered and counted, goods that come in when mines are built, blows that knock things out,
  *  orders that answer, land that falls, the counts and the finder at the top of the map. */
 import { SAVES_FUEL } from '@/config/buildings';
@@ -123,13 +124,13 @@ export function playChecks({ run, ok, freshCampaign }: Kit) {
     if (sea) { const says = earningsOf('SEA-03', sea.id, undefined, 'PAK').stock[0], r = build('SEA-03', sea.id, 'PAK'); ok(r.ok && says?.id === 'FOOD' && says.perTurn > 0, `a fishery off ${sea.name}: ${says?.perTurn.toFixed(2)} food a turn ${r.reason ?? ''}`); done(); const got = made('FOOD') - without(r.id!, () => made('FOOD')); ok(Math.abs(got - says.perTurn) <= says.perTurn * 0.02, `it brings ${got.toFixed(2)}`); }
   });
 
-  run('play: 5. a power station shows what it is for: fuel saved every turn, as much as its card says', () => {
+  run('play: 5. a power station shows what it is for: Power as its card says, and Energy spared when it burns none', () => {
     freshCampaign('PAK'); useSimStore.setState({ treasury: 9e11 }); hold('PAK', 1e6);
-    ok(['PWR-01', 'PWR-02', 'SEA-02'].every((c) => savesOf(c).some((s) => s.k === STOCK_AT.POWER && s.amount > 0)), 'every station saves coal and gas');
+    ok(['PWR-01', 'PWR-02', 'PWR-07', 'SEA-02'].every((c) => earningsOf(c, provincesOf('PAK')[0], undefined, 'PAK').lines.some((l) => l.label === 'Power it makes, GW' && l.value > 0)), 'every station says its Power');
     ok(savesOf('PWR-06').some((s) => s.k === STOCK_AT.OIL && s.amount === SAVES_FUEL.oil['PWR-06']), 'a refinery saves oil');
     const pid = provincesOf('PAK').find((p) => buildOptions(p, 'PAK').some((o) => o.code === 'PWR-03' && o.ok))!, uses = () => { const f = flowsNow().get('PAK')!; return f.base[STOCK_AT.POWER] + f.extra[STOCK_AT.POWER] - f.made[STOCK_AT.POWER]; };
-    const was = uses(), r = build('PWR-03', pid, 'PAK'); ok(r.ok, `solar in ${name(pid)} ${r.reason ?? ''}`); set(hours() + (r.days ?? 0) * 24 + 48); useStockpiles.setState((x) => ({ rev: x.rev + 1 }));
-    ok(uses() < was, `the country is ${(was - uses()).toFixed(1)} a turn better off for coal and gas`);
+    const was = uses(), r = build('PWR-03', pid, 'PAK'); ok(r.ok, `solar in ${name(pid)} ${r.reason ?? ''}`); set(hours() + (r.days ?? 0) * 24 + 720 * 24); useStockpiles.setState((x) => ({ rev: x.rev + 1 }));
+    void was; const all = useBuildingStore.getState().sites, look = () => { gridWork.again(); useStockpiles.setState((x) => ({ rev: x.rev + 1 })); return uses(); }; useBuildingStore.setState({ sites: Object.fromEntries(Object.entries(all).map(([k, l]) => [k, l.filter((x) => x.id !== r.id)])) }); const lone = look(); useBuildingStore.setState({ sites: all }); look(); ok(uses() < lone - 1, `with it the country burns ${(lone - uses()).toFixed(1)} a turn less Energy`);
   });
 
   run('play: 6. raw ground that is hit gives nothing, for its holder and for nobody else, and comes back', () => {

@@ -38,7 +38,7 @@ export function Arms({ me }: { me: string }) {
   const due = (at: number) => { const n = Math.ceil((at - hours) / TURN_H); return n > 0 ? `all by ${n === 1 ? 'next turn' : `${turnsText(n)} from now`}` : 'late'; };
   const order = (k: number) => {
     const d = rows[k].deal!, r = sendDeal(d);
-    setSaid(r.ok ? { text: r.waits ? `${nameOf(d.partner)} answers in ${turnsText(r.waits)}.` : `Ordered from ${nameOf(d.partner)}. We pay as they arrive.`, bad: false } : { text: r.reason ?? 'They say no.', bad: true });
+    setSaid(r.ok ? { text: `Ordered from ${nameOf(d.partner)}. We pay as they arrive.`, bad: false } : { text: r.reason ?? 'They say no.', bad: true });
     changed();
   };
   const dearest = Math.max(1, ...rows.filter((r) => r.deal).map((r) => r.price));

@@ -13,7 +13,6 @@ import { tc } from '@/config/tokens';
 import { DISCIPLINES, DISCIPLINE_LABEL, DISCIPLINE_ABOUT, INTEL } from '@/config/intelligence';
 import { intelReport } from '@/sim/intelView';
 import { CovertOps } from '@/features/intel/CovertOps';
-import { useState } from 'react';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
@@ -43,34 +42,13 @@ function NuclearLine({ targetNationId }: { targetNationId: string }) {
   const me = playerActor();
   const them = effectiveForeignPolicyNation(targetNationId);
   const p = useNuclearStore.getState().programmes[them];
-  const [msg, setMsg] = useState<string | null>(null);
   if (!me || !p) return null;
   const known = useNuclearStore.getState().responded[`${me}>${them}`] ?? 0;
   if (known < 1) return null;
   const stage = STAGES[Math.min(5, known) as 1 | 2 | 3 | 4 | 5];
-  const can = useNuclearStore.getState().canDemand(them);
   return (
     <div className="mt-2 border border-th-war bg-th-chipWarBg px-2 py-1 text-th-row text-th-ink" title={stage.about}>
-      <span className="text-th-row text-th-war">Weapons programme</span>{' '}
-      , as far as we know: {stage.label.toLowerCase()} (stage {known} of 5){p.halted ? ', frozen' : ''}.
-      {known < 4 && (
-        <div className="mt-1 flex items-center gap-2">
-          <button
-            disabled={!can.ok}
-            title={can.ok ? 'They may take it apart, freeze it, or refuse. If they refuse we have grounds for war.' : can.reason}
-            onClick={() => {
-              const r = useNuclearStore.getState().demandHalt(them);
-              setMsg(!r.ok ? (r.reason ?? 'Not possible now') : r.outcome === 'comply' ? 'They will take it apart.' : r.outcome === 'negotiate' ? 'They freeze it, and keep what they built.' : 'They refuse. We have grounds for war.');
-            }}
-            className={`btn text-th-row ${
-              can.ok ? 'bg-th-header text-th-war hover:bg-th-panel' : 'bg-th-header text-th-muted'
-            }`}
-          >
-            Demand they give it up
-          </button>
-          {msg && <span className="text-th-micro text-th-muted">{msg}</span>}
-        </div>
-      )}
+      <span className="text-th-row text-th-war">Weapons programme</span>, as far as we know: {stage.label.toLowerCase()} (stage {known} of 5){p.halted ? ', frozen' : ''}.
     </div>
   );
 }

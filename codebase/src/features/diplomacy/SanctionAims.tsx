@@ -8,7 +8,7 @@ import { sanctionedSectors, useTradeState } from '@/store/tradeState';
 import { Button } from '@/ui/kit';
 
 const AIM_ICON: Record<Sector, PaintedName> = { ENERGY: 'OIL', FOOD: 'FOOD', METALS: 'METAL', RARE: 'RARE', GOODS: 'machines', MONEY: 'money' };
-export function SanctionAims({ target, onDone }: { target: string; onDone: (msg: string | null) => void }) {
+export function SanctionAims({ target, run }: { target: string; run: (go: () => { ok: boolean; reason?: string }) => void }) {
   useTradeState((s) => s.rev);
   const me = playerActor();
   const [want, setWant] = useState<Sector[]>(() => (me ? [...sanctionedSectors(me, target)] : []));
@@ -26,7 +26,7 @@ export function SanctionAims({ target, onDone }: { target: string; onDone: (msg:
         </label>
       ))}
       <p className="text-th-label">{v.block ?? v.says}</p>
-      <Button disabled={!!v.block} onClick={() => { const r = aimSanctions(target, want); onDone(r.ok ? null : r.reason); }}>{want.length ? 'Set these sanctions' : 'Lift our sanctions'}</Button>
+      <Button disabled={!!v.block} onClick={() => run(() => aimSanctions(target, want))}>{want.length ? 'Set these sanctions' : 'Lift our sanctions'}</Button>
     </div>
   );
 }

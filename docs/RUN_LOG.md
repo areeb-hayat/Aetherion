@@ -829,3 +829,35 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - Whole quick suite after slice 1: 8,211 of 8,212. The one red (`hud: 15`, a sign with no ink on it) is mended and green. Slices 2 and 3 were checked by their own checks and everything near them, not yet by a whole run.
 - **Speed: 102 of 103, one red still open.** `campaign: USA, 8 years`: the slow game-days take about 100 ms, the limit is 83. Compared with 0.11.0 on the same machine: the first three years take the same time (31.9 s against 31.5 s). In the fourth year this game's war goes on where the old one ended, and it has 2,200 units at the end against 1,500. So it is the longer war and not a dearer turn, but the limit stays, and slice 8 (zone battles) has to bring it under.
 - Made faster on the way: the works on raw ground are counted from the list by kind and not by going through all buildings, and all countries' goods are drawn in one write.
+
+## Slice 4: nothing is bought unless we sign for it
+
+- The world market no longer fills our stores by itself. Every purchase is a deal: once, or so much a turn. A new campaign opens with deals already signed for what the country buys abroad, so nobody runs dry on turn 1.
+- The page of a good: what a turn does to ours, the sellers with price and what they can spare, one amount, one button. Selling is the same page turned round.
+
+## Slice 5: the trade table and the meeting with a country
+
+- One view for everything between two countries, opened with **Interact** in the drawer, from a letter (Negotiate, Talk to them), from the market and from the list of deals. The drawer tells and does nothing.
+- The table: nine kinds of things on each side, every line typed, with its own term; their answer stands under it at once; *What would you want for this?* and *What would make it work?* rewrite the paper; a bar says what it costs us and what it brings.
+- The talks: four groups, at most nine tiles, the rest with a reason. An act lies on the paper with its price and what it changes on both sides, and is answered on the spot.
+- **Found on the way:** the table wanted a friend (regard 30) for oil and most goods while the market page sold them to anybody who does not dislike us. Both now follow the market. And asking for a price with too much money already on the paper left the money there: Pakistan could have paid $849M for steel worth $12M. Now the price is named afresh.
+- Checks: `table: 1` to `5`, `meeting: 1` to `10`, `pictures: 2`. Pictures: `docs/img/clear-play/05-*.jpg`.
+
+- Whole quick suite after slice 5: all green but two. One was a clock check that did not know the meeting may hold the week (it now does), the other a day that "took 57 minutes" because the computer slept; it is green alone.
+
+## Slice 6: Energy and Power
+
+- **Energy** is the fuel (gas and coal), stored and traded. **Power** is made and used in the same turn: the bar says "18.3 of 19.1", with what is spare or short under it.
+- The sheet of Power: where it comes from, who needs it, who goes without first, what to build (with a price), and which neighbour can sell. The stations are marked on the map.
+- A turn before it runs short a notice says "Next turn we need 19.8 GW and make 19.1", with the choices on it.
+- Checks: `power: 1` to `7`. Every country adds up, nobody starts in the dark, each cut hits what was chosen, what was forecast is what comes. After three years of the world 2 of 127 larger countries are short by a tenth, and 66 countries have built 121 stations by themselves.
+- **Found on the way:** the old hidden grid had so much to spare that no station ever mattered. And the price named for a year of Power was one they would not sign; it is now worked out the way their answer is.
+- Pictures: `docs/img/clear-play/06-*.jpg`.
+
+## Slice 7: everybody's bases on the map
+
+- All 1,374 bases of the world have a tag in their country's colour, also those of countries whose army the game had not called up yet: they are worked out the way they will be raised, so a base does not move when a war begins.
+- What stands on a base is told only once seen, as it was then, with its age. A click opens it: what was seen, and **Send a flight to look**, with the chance that it is shot down.
+- Checks: `bases: 1` to `5`. 1,374 of 1,374 have their tag; 334 are seen by Pakistan at the start and 1,014 are not, and those say so; of 540 flights 90 were shot down and 103 foretold.
+- **Found on the way:** the choice "who goes without Power first" was not in the saved game. It is now.
+- Pictures: `docs/img/clear-play/07-*.jpg`.

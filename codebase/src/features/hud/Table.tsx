@@ -24,7 +24,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { Painted } from '@/ui/icons/Painted';
 import { useOpenCard } from './Dock';
 import { MapTools } from './MapTools';
-import { BaseRow, GroupRow, Note, Pile, PlaceRow, UnitRow, waitingNotices, WeekSheet } from './rows';
+import { BaseRow, TheirBaseRow, GroupRow, Note, Pile, PlaceRow, UnitRow, waitingNotices, WeekSheet } from './rows';
 import { OrderBar } from './Shell';
 
 /** The four views: each colours the map its own way and opens its panel; pressed again it puts the panel away. */
@@ -55,7 +55,7 @@ function useLaid(width: number): { key: string; row: ReactNode } | null {
   if (ask || pick) return { key: ask ? 'ask' : 'pick', row: <OrderBar /> };
   // beside a very wide card there is room for the notices only
   const tight = width - 470 < 420;
-  if (!tight && base.pid !== null) return { key: `base${base.pid}${base.kind}`, row: <BaseRow pid={base.pid} kind={base.kind} /> };
+  if (!tight && base.pid !== null) return { key: `base${base.pid}${base.kind}${base.of ?? ''}`, row: base.of ? <TheirBaseRow pid={base.pid} kind={base.kind} of={base.of} /> : <BaseRow pid={base.pid} kind={base.kind} /> };
   if (!tight && group.length > 1) return { key: 'group', row: <GroupRow ids={group} /> };
   const u = unit ? useUnitStore.getState().units.find((x) => x.id === unit) : undefined;
   if (!tight && u) return { key: `unit${u.id}`, row: <UnitRow u={u} /> };

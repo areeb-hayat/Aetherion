@@ -97,9 +97,9 @@ export function baseOptions(host: string, province?: number): BaseOption[] {
   }
   return out;
 }
-export function requestBase(host: string, kind: BaseKind, tier: 1 | 2 | 3, province?: number, turns?: number): Result & { id?: string; waits?: number } {
+export function requestBase(host: string, kind: BaseKind, tier: 1 | 2 | 3, province?: number, turns?: number): Result & { id?: string } {
   const r = sendDeal({ partner: host, turns: 1, give: [], get: [priceLease(host, itemFor(host, kind, tier, province, turns))] });
-  return { ok: r.ok, reason: r.reason, waits: r.waits, id: r.ok ? standing(me(), host, kind)?.id : undefined };
+  return { ok: r.ok, reason: r.reason, id: r.ok ? standing(me(), host, kind)?.id : undefined };
 }
 /** What another term would cost, and whether they would sign it. */
 export function renewal(id: string): { rent: number; turns: number; ok: boolean; reason?: string } | null {

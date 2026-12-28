@@ -134,13 +134,14 @@ export const BUILDINGS: BuildingDef[] = [
   // ---- Power and fuel ------------------------------------------------------
   // At sea: on a sea province in our own waters, one of each. Figures are the owner-approved kinds at our own pick of cost.
   D('SEA-01', 'Offshore rig', 'Power', 3 * bn, 900, 0.04, [], { gdp: 1.0, trade: 0.5, pollution: 4 }, 'Drills the oil or gas under this water.', { atSea: true, needs: ['oil', 'gas'] }),
-  D('SEA-02', 'Offshore wind farm', 'Power', 1.6 * bn, 500, 0.03, [], { power: 0.4, pollution: 0 }, 'Turbines in our own waters: electricity from the sea wind, and coal and gas saved every turn.', { atSea: true }),
+  D('SEA-02', 'Offshore wind farm', 'Power', 1.6 * bn, 500, 0.03, [], { power: 0.4, pollution: 0 }, 'Turbines in our own waters: Power from the sea wind. It burns nothing.', { atSea: true }),
   D('SEA-03', 'Sea fishery', 'Power', 0.35 * bn, 240, 0.03, [], { gdp: 0.12, trade: 0.05 }, 'Boats and cages on the shoals of this water: food every turn, as much as the water holds.', { atSea: true, needs: ['fish'] }),
-  D('PWR-01', 'Coal power station', 'Power', 2 * bn, 900, 0.035, BASE, { power: 1.0, pollution: 14, gdp: 0.005, living: -0.6 }, 'The cheapest electricity, and the dirtiest. It gets more out of its coal than the old stations it stands in for.', { covers: 3e6 }),
-  D('PWR-02', 'Nuclear power station', 'Power', 9 * bn, 2000, 0.03, BASE, { power: 1.2, pollution: 1, gdp: 0.01, security: -0.3 }, 'A great deal of clean electricity, and coal and gas saved every turn. Needs cooling water and years of work.', { water: 'water' }),
-  D('PWR-03', 'Solar farm', 'Power', 0.6 * bn, 330, 0.02, ['POLAR', 'RAINFOREST', 'MANGROVE', 'SWAMP', 'TAIGA'], { power: 0.35, pollution: 0 }, 'Electricity from the sun: coal and gas saved every turn. Best in deserts and open plains.'),
-  D('PWR-04', 'Wind farm', 'Power', 0.8 * bn, 400, 0.025, ['RAINFOREST', 'MANGROVE', 'SWAMP'], { power: 0.3, pollution: 0 }, 'Electricity from the wind: coal and gas saved every turn. Best on hills and coasts.'),
-  D('PWR-05', 'Dam', 'Power', 5 * bn, 1800, 0.015, [], { power: 0.8, pollution: 0, gdp: 0.015, living: 0.3, defence: -0.1 }, 'Electricity from a river: coal and gas saved every turn, and far fewer floods where it stands. It drowns a valley.', { water: 'river', only: ['HILLS', 'HIGHLANDS', 'MOUNTAINS', 'ALPINE', 'FOREST', 'TAIGA'] }),
+  D('PWR-01', 'Coal power station', 'Power', 2 * bn, 900, 0.035, BASE, { power: 1.0, pollution: 14, gdp: 0.005, living: -0.6 }, 'A great deal of Power, dirty, and it burns the most Energy.', { covers: 3e6 }),
+  D('PWR-07', 'Gas power station', 'Power', 1.1 * bn, 420, 0.045, BASE, { power: 1.0, pollution: 7, gdp: 0.002, living: -0.3 }, 'Quick to build, half as dirty as coal, and it burns less Energy. It costs more to keep.', { covers: 3e6 }),
+  D('PWR-02', 'Nuclear power station', 'Power', 9 * bn, 2000, 0.03, BASE, { power: 1.2, pollution: 1, gdp: 0.01, security: -0.3 }, 'A great deal of clean Power for a little uranium every turn. Needs cooling water and years of work.', { water: 'water' }),
+  D('PWR-03', 'Solar farm', 'Power', 0.6 * bn, 330, 0.02, ['POLAR', 'RAINFOREST', 'MANGROVE', 'SWAMP', 'TAIGA'], { power: 0.35, pollution: 0 }, 'Power from the sun: it burns nothing. Best in deserts and open plains.'),
+  D('PWR-04', 'Wind farm', 'Power', 0.8 * bn, 400, 0.025, ['RAINFOREST', 'MANGROVE', 'SWAMP'], { power: 0.3, pollution: 0 }, 'Power from the wind: it burns nothing. Best on hills and coasts.'),
+  D('PWR-05', 'Dam', 'Power', 5 * bn, 1800, 0.015, [], { power: 0.8, pollution: 0, gdp: 0.015, living: 0.3, defence: -0.1 }, 'Power from a river: it burns nothing, and there are far fewer floods where it stands. It drowns a valley.', { water: 'river', only: ['HILLS', 'HIGHLANDS', 'MOUNTAINS', 'ALPINE', 'FOREST', 'TAIGA'] }),
   D('PWR-06', 'Refinery', 'Power', 6 * bn, 1100, 0.04, BASE, { gdp: 0.1, trade: 0.04, pollution: 12, power: -0.15 }, 'Gets more fuel out of every barrel: the country needs less oil every turn.'),
   // ---- Military sites (MIL-01 barracks and MIL-02 naval base are installations) ----
   D('MIL-03', 'Missile silo', 'Military', 0.5 * bn, 540, 0.05, [...SOFT, 'RAINFOREST'], { defence: 0.05, security: 0.2 }, 'A hardened launch site: holds any missile in our stock and fires where we aim it.', { max: 3 }),
@@ -157,7 +158,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns 1,600 tonnes of materials into 1,000 tonnes of steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
   D('IND-02', 'Smelter', 'Industry', 1.6 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 7, power: -0.3 }, `Turns 350 tonnes of materials and a lot of power into 80 tonnes of aluminium a turn, for aircraft and missiles.`, { max: 3 }),
   D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns 4 tonnes of rare materials into 4 tonnes of electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
-  D('IND-04', 'Explosives works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns 100 barrels of oil and 50 tonnes of gas and coal into 10 tonnes of explosives a turn, for missiles and shells.`, { max: 3 }),
+  D('IND-04', 'Explosives works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns 100 barrels of oil and 50 tonnes of Energy into 10 tonnes of explosives a turn, for missiles and shells.`, { max: 3 }),
   D('IND-05', 'Missile factory', 'Industry', 2.2 * bn, 360, 0.04, BASE, { gdp: 0.02, trade: 0.01, pollution: 4, power: -0.08 }, 'Makes one type of missile at a time, for our launchers, ships and silos.', { max: 2 }),
   D('IND-06', 'Aircraft factory', 'Industry', 3 * bn, 540, 0.05, BASE, { gdp: 0.025, trade: 0.015, pollution: 3, power: -0.1 }, 'Makes aircraft one by one. Eighteen of a kind can be recruited as a squadron.', { max: 2 }),
   D('IND-07', 'Naval shipyard', 'Industry', 3.5 * bn, 600, 0.05, BASE, { gdp: 0.03, trade: 0.02, pollution: 5, power: -0.1 }, 'Builds warships, one hull at a time on each slip. It grows out of a naval base of ours in the province.', { max: 1, water: 'coast' }),
@@ -239,15 +240,12 @@ export const DAMAGE = {
   aiWaitDays: 28,
 };
 
-/** What a power station saves: a gigawatt made is so many units of gas and coal (1,000 t) the old stations need not burn; a refinery stretches the oil. A country cannot save more than it uses
- *  (`most`: the share of its use that can be saved this way). */
-export const SAVES_FUEL = { perGw: 40, most: { POWER: 0.9, OIL: 0.1 }, oil: { 'PWR-06': 100 } as Readonly<Record<string, number>>, power: { [ORES.sugar.code]: CANE } as Readonly<Record<string, number>> } as const;
+/** What saves fuel: a refinery stretches the oil, cane is burnt for Power. A country cannot save more than so much of what it uses (`most`). */
+export const SAVES_FUEL = { most: { POWER: 0.9, OIL: 0.1 }, oil: { 'PWR-06': 100 } as Readonly<Record<string, number>>, power: { [ORES.sugar.code]: CANE } as Readonly<Record<string, number>> } as const;
 
 export const BUILD_RULES_OF = {
   /** Output ramps in over this many days after completion (traffic and trust). */
   rampDays: 60,
-  /** Power: spare grid a nation has before it builds anything, GW per million people. */
-  spareGwPerMillion: 0.08,
   /** AI nations start a building about this often (months) when they are rich enough. */
   aiEveryMonths: 10,
   aiMinGdp: 5e10,

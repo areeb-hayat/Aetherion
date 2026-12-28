@@ -2,6 +2,7 @@
 import { FlagRow } from '@/ui/Country';
 import { useState } from 'react';
 import { offers, answerOffer, dealWords } from '@/store/dealDesk';
+import { openTable } from '@/store/meeting';
 import { Button } from '@/ui/kit';
 import { useTradeTick, changed, Note } from './common';
 
@@ -24,6 +25,7 @@ export function Offers() {
           <p className="text-th-label text-th-muted">{o.terms || o.favour || o.deal.give.some((i) => i.kind === 'made') ? '' : `${dealWords(o.deal).runs} · `}the offer goes away in {o.expiresIn} turn{o.expiresIn === 1 ? '' : 's'}</p>
           <div className="mt-1 flex justify-end gap-2">
             <Button onClick={() => answer(o.id, false)}>Decline</Button>
+            {!o.terms && <Button title="Sit down with them over their offer" onClick={() => openTable(o.partner, o.deal, o.id)}>Negotiate</Button>}
             <Button kind={i === 0 ? 'primary' : 'secondary'} onClick={() => answer(o.id, true)}>Accept</Button>
           </div>
         </article>

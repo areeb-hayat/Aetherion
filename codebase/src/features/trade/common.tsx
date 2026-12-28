@@ -5,10 +5,9 @@ import { useStockpiles, touchStockpiles } from '@/store/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { StockId } from '@/config/stockpiles';
-import type { Deal } from '@/sim/deals';
 
 export type Tab = 'market' | 'deals' | 'arms' | 'offers';
-export const useTrade = create<{ want: StockId | null; tab: Tab; /** What the page of a good is open at. */ side: 'buy' | 'sell' | 'make'; /** Open the deal form on this country. */ partner?: string; /** With this already on the table. */ draft?: Deal }>(() => ({ want: null, tab: 'market', side: 'buy' }));
+export const useTrade = create<{ want: StockId | null; tab: Tab; /** What the page of a good is open at. */ side: 'buy' | 'sell' | 'make' }>(() => ({ want: null, tab: 'market', side: 'buy' }));
 
 /** The market views are plain functions: re-render once a game day, and after anything we or a turn changes. */
 export function useTradeTick(): void {

@@ -3,6 +3,7 @@
  * plant over to another design takes turns and money, and so does another line. It rests when we hold as many as it was told to keep. The AI's plants run by the same rules. Persisted ('aetherion-plants').
  */
 import { whole } from '@/sim/bits';
+import { poweredShare, powerSays } from '@/sim/powerChannel';
 import { atHome } from '@/sim/homeChannel';
 import { oreOf } from '@/sim/oreChannel';
 import { create } from 'zustand';
@@ -103,7 +104,7 @@ export function asRun(s: Site): Site {
   return v;
 }
 /** What of a full turn it does for him: all of it at home, less where the people did not ask for him. */
-const willing = (s: Site): number => takenShare(s.pid, s.nation);
+const willing = (s: Site): number => takenShare(s.pid, s.nation) * poweredShare(s.nation, s.code);
 const rawById = (id: string): Site | undefined => {
   const { sites } = useBuildingStore.getState();
   if (known.of !== sites) { known = { of: sites, by: new Map() }; for (const l of Object.values(sites)) for (const s of l) if (!known.by.has(s.id)) known.by.set(s.id, s); }
@@ -513,7 +514,7 @@ export function plantView(id: string) {
     cost: costOf(s.nation, l.design) * full, each: costOf(s.nation, l.design), unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v * full * lessGoods(s.nation, d.kind) })),
     /** A missile factory of ours: its order, how much of the next one is done, and the turns the rest take. */
     order: byOrder(s.nation, l) ? { n: l.order?.n ?? null, done: l.order?.done ?? 0, turns: l.order && (!why || setting > 0) && full > 0 ? Math.max(0, setting - 1) + Math.max(1, Math.ceil((toMake(s.nation, l) - l.part) / full - 1e-6)) : null } : null,
-    says: why ?? 'At work.',
+    says: why ?? (powerSays(s.nation, s.code)?.replace(/$/, '.') ?? 'At work.'),
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,
     designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x), perTurn: DESIGNS[x].perTurn * l.level * sooner(s.nation, kind), cost: costOf(s.nation, x), held: heldOf(s.nation, x) })),
   };

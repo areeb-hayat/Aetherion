@@ -22,7 +22,8 @@ export interface Learning { nation: string; what: string; design?: true; stolen?
 export interface Joint { a: string; b: string; tech: string }
 /** `until`: the hour it stops binding. */
 export interface Promise_ { id: string; by: string; to: string; kind: 'vote' | 'stand' | 'endUse'; about: string; vote?: 'YES' | 'NO'; until: number }
-export interface Pending { id: string; deal: Deal; answers: number }
+/** Power sold over the border: GW, dollars a turn, and the hour it ends. */
+export interface PowerLine { id: string; seller: string; buyer: string; gw: number; pay: number; until: number }
 export interface DealOffer { id: string; partner: string; deal: Deal; /** Turns of its standing part, and turns before the offer lapses. */ turns: number; expiresIn: number; says: string; /** A creditor's request: saying no costs a little. */ favour?: true; /** New terms on this loan. */ terms?: string }
 
 interface State {
@@ -30,12 +31,12 @@ interface State {
   learning: Learning[]; joint: Joint[];
   /** Designs a country may build under licence; technologies it may use but not pass on; units it promised not to. */
   designs: Record<string, string[]>; licensed: Record<string, string[]>; bound: string[];
-  promises: Promise_[]; pending: Pending[]; offers: DealOffer[];
+  promises: Promise_[]; offers: DealOffer[]; power?: PowerLine[];
   seq: number;
   /** Loan payments of the last turn, for the turn's account. */
   turnIn: number; turnOut: number;
 }
-const fresh = (): State => ({ lent: [], owing: {}, orders: [], arms: [], listed: [], learning: [], joint: [], designs: {}, licensed: {}, bound: [], promises: [], pending: [], offers: [], seq: 0, turnIn: 0, turnOut: 0 });
+const fresh = (): State => ({ lent: [], owing: {}, orders: [], arms: [], listed: [], learning: [], joint: [], designs: {}, licensed: {}, bound: [], promises: [], offers: [], seq: 0, turnIn: 0, turnOut: 0 });
 export const useDeals = create<State>()(persist(fresh, { name: 'aetherion-deals', version: 1, storage: deferredStorage<State>() }));
 export const resetDeals = () => useDeals.setState(fresh(), true);
 export const dealsNow = (): State => useDeals.getState();

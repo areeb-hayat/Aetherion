@@ -9,6 +9,7 @@ import { YEAR_HOURS } from '@/config/economy';
 import { nextArmsMoney } from '@/store/armsOrders';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
+import { nextPowerMoney } from '@/store/powerLines';
 import { nextRents } from '@/store/leases';
 import { nextLent } from '@/store/loans';
 import { nextStakes } from '@/store/overseas';
@@ -51,6 +52,7 @@ function running(): { bonds: number; lines: NextLine[] } {
     { label: 'Running the country and its debts', amount: (steady - income - bonds) / TURNS, budget: true },
     { label: 'Bonds sold', amount: bonds / TURNS, budget: true },
     by('arms', nextArmsMoney()),
+    by('power', nextPowerMoney()),
     by('bases', nextRents(me)),
     by('invest', nextStakes(me, now, until)),
     by('peace', instalments(me, until) + nextTribute(me)),

@@ -26,11 +26,11 @@ import {
   type SanctionType,
   bindsToFight,
 } from '@/config/diplomacy';
-import { DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, VERB_PRICE, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
+import { RELATION, DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, VERB_PRICE, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
 import { statecraft } from '@/sim/statecraftChannel';
 import { sanctionAimOf } from '@/sim/tradeChannel';
 import { netLoss, type Agreed } from '@/sim/peaceTerms';
-import { feel, moveTrust } from '@/store/bonds';
+import { feel, freshness, goodwill, moveTrust } from '@/store/bonds';
 import {
   pairKey,
   pactPartnersOf,
@@ -378,6 +378,22 @@ function feelIt(def: ActionDef, actor: string, them: string, share = 1): number 
   const bend = statecraft().bend(them, def.id) * share;
   feel(actor, them, def.id, isWarm(def), bend);
   return bend;
+}
+
+export interface Foreseen { /** What they think of us, before and after; and we of them. */ theirs: [number, number]; ours: [number, number]; trust: number; prestige: number }
+/** What an act of ours would do to how the two countries stand, without doing it. */
+export function foresee(actionId: string, target: string): Foreseen | null {
+  const def = ACTION_BY_ID.get(actionId), me = playerActor(), them = effectiveForeignPolicyNation(target), s = useDiplomacyStore.getState();
+  if (!def || !me || me === them) return null;
+  const row = VERBS[def.id], share = freshness(me, them, def.id), warm = isWarm(def), next = { ...s, ...applyEffects(s, def, me, them, useSimStore.getState().gameHours, statecraft().bend(them, def.id)) };
+  const paper = (x: Pick<DiplomacyState, 'treaties' | 'sanctions' | 'severed' | 'wars'>): number => { const pk = pairKey(me, them), a = x.sanctions[dirKey(me, them)] ?? [], b = x.sanctions[dirKey(them, me)] ?? []; return modifierOpinion({ treaties: x.treaties[pk] ?? [], sanctions: [...a, ...b], severed: !!x.severed[pk], atWar: !!x.wars[pk], spared: s.pairMods(me, them).spared }); };
+  const side = (a: string, b: string, by: number): [number, number] => {
+    const kind = warm ? Math.min(RELATION.goodwillMost - goodwill(a, b), by * share) : 0;
+    const now = s.opinionOf(a, b), raw = (next.deltas[dirKey(a, b)] ?? 0) - (s.deltas[dirKey(a, b)] ?? 0) + paper(next) - paper(s) + kind;
+    return [now, clampOpinion(now + raw)];
+  };
+  return { theirs: side(them, me, (row.regard ?? 0) * statecraft().bend(them, def.id)), ours: side(me, them, row.ours ?? 0), trust: (row.trust ?? 0) * ((row.trust ?? 0) > 0 ? share : 1),
+    prestige: (row.prestige ?? 0) + (def.effect.addTreaty ? (def.effect.addTreaty === 'ALLIANCE' ? PRESTIGE.gain.alliance : PRESTIGE.gain.treaty) : 0) - (def.effect.war ? warPrice(me, them, !!def.effect.undeclared).prestige : 0) };
 }
 
 /** The best reason `a` has to fight `b` now: what is on record, open hatred, or what the state of the world gives. */

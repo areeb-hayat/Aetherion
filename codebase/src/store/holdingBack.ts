@@ -3,6 +3,8 @@
  * words with its size, read from the live books; nothing here is a new rule (A3 of docs/DARTH_PROMPT_2.md). Sizes are shares of a
  * year's revenue or output, or months, so they can be compared at a glance.
  */
+import { GROUP_NAME } from '@/config/grid';
+import { useGrid } from '@/store/grid';
 import type { PaintedName } from '@/ui/icons/Painted';
 import { useEconomyStore } from '@/store/economyStore';
 import { nextTurnMoney } from '@/store/nextTurn';
@@ -49,7 +51,7 @@ export function balanceOf(nation: string): BalanceView {
   if (wars) holding.push({ icon: 'war', label: wars > 1 ? `${wars} wars` : 'A war', says: 'War drags the economy and wears on the government.', size: 0.03 * wars });
   if (useEconomyStore.getState().growth.scar < 0.97) holding.push({ icon: 'strike', label: 'War scar', says: 'An earlier war still holds output down.', size: 1 - useEconomyStore.getState().growth.scar });
   const fx = effectsOf(nation);
-  if (fx.powerRatio < 0.95) holding.push({ icon: 'blackout', label: 'Power cuts', says: `The grid meets ${pct(fx.powerRatio)} of demand; output and living standards slip with it.`, size: 1 - fx.powerRatio });
+  if (fx.powerRatio < 0.98) holding.push({ icon: 'blackout', label: 'Power cuts', says: `We make ${pct(fx.powerRatio)} of the Power we need; ${GROUP_NAME[useGrid.getState().cut].toLowerCase()} go without first.`, size: 1 - fx.powerRatio });
   const legit = useRegimeStore.getState().factsFor(nation, h);
   if (legit.yearsInPower > 3) holding.push({ icon: 'vote', label: 'Time in office', says: `${legit.yearsInPower.toFixed(1)} years in power: voters tire of a government for no better reason.`, size: 0.02 });
   for (const b of boostsOf(nation, h)) if (b.running) (b.perYear > 0 ? carrying : holding).push({ icon: 'growth', label: b.label, says: `${b.perYear > 0 ? 'Adds' : 'Costs'} ${Math.abs(b.perYear * 100).toFixed(1)} points of growth a year.`, size: Math.abs(b.perYear) });

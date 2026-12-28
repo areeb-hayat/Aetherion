@@ -80,18 +80,19 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('deals: how close we are decides what may be asked, and the refusal says what is missing', () => {
     freshCampaign('IND'); rich();
-    const seller = powers().find((n) => (tradeFacts(n)?.spare('them', 'OIL', true) ?? 0) >= 20 && !tradeFacts(n)!.link.blocked)!;
-    const ask = () => K.quoteDeal(deal(seller, [{ kind: 'money', amount: 2e9, each: true }], [{ kind: 'goods', res: 'OIL', units: 5, each: true }], 13));
+    const seller = powers().find((n) => { near(n, 'IND', 60); return (tradeFacts(n)?.spare('them', 'URANIUM', true) ?? 0) >= 4 && !tradeFacts(n)!.link.blocked; })!;
+    const ask = () => K.quoteDeal(deal(seller, [{ kind: 'money', amount: 2e9, each: true }], [{ kind: 'goods', res: 'URANIUM', units: 2, each: true }], 13));
     near(seller, 'IND', 0);
     const no = ask();
-    ok(!no.ok && /must be friendly with us first: their regard for us is -?\d+ of the 30/.test(no.says), `${nm(seller)} at regard 0 will not sell oil: ${no.says}`);
-    near(seller, 'IND', 45);
-    ok(ask().ok, `and at 45 it will (${ask().says})`);
-    near(seller, 'IND', 45, 25);
-    ok(!ask().ok && /trust us -?\d+ of the 40/.test(ask().says), `but not when it does not trust us: ${ask().says}`);
-    near(seller, 'IND', 33); near(seller, 'IND', 33);
-    const much = K.quoteDeal(deal(seller, [{ kind: 'money', amount: 9e10, each: true }], [{ kind: 'goods', res: 'OIL', units: Math.floor(tradeFacts(seller)!.spare('them', 'OIL', true)), each: true }], 13));
-    ok(!much.ok && much.counters.length > 0, `half of what they can spare is the most a friend gets (closeness ${(caseOf(seller) as { close: { tier: number } }).close.tier}, regard ${D().opinionOf(seller, "IND")}): ${much.says}`);
+    ok(!no.ok && /uranium to close friends alone|must be close to us first: their regard for us is -?\d+ of the 50/.test(no.says), `${nm(seller)} at regard 0 will not sell uranium: ${no.says}`);
+    near(seller, 'IND', 65);
+    ok(ask().ok, `and at 65 it will (${ask().says})`);
+    near(seller, 'IND', 65, 25);
+    ok(!ask().ok && /trust us -?\d+ of the 50/.test(ask().says), `but not when it does not trust us: ${ask().says}`);
+    const oil = powers().find((n) => { near(n, 'IND', 5); return (tradeFacts(n)?.spare('them', 'OIL', true) ?? 0) >= 20 && !tradeFacts(n)!.link.blocked; })!, all = Math.floor(tradeFacts(oil)!.spare('them', 'OIL', true));
+    const lot = (n: number) => K.quoteDeal(deal(oil, [{ kind: 'money', amount: 9e10, each: true }], [{ kind: 'goods', res: 'OIL', units: n, each: true }], 13));
+    ok(lot(all).ok && !lot(all * 2).ok && lot(all * 2).counters.length > 0, `oil needs no friendship: ${nm(oil)} sells all it can spare at regard 5, and no more: ${lot(all * 2).says}`);
+    near(seller, 'IND', 65);
     for (const x of MODELS.filter((m) => !isRetired(m.code))) ok(handlerOf({ kind: 'units', code: x.code, count: 1 }).tier({ kind: 'units', code: x.code, count: 1 }, caseOf(seller) as never) >= (x.gen >= 5 ? 4 : x.gen >= 4 ? 3 : 2), `${x.name}: the newer the design, the closer the friend`);
     D().aiAct(seller, 'IND', 'sanctions');
     useDiplomacyStore.setState((s) => ({ sanctions: { ...s.sanctions, [dirKey(seller, 'IND')]: ['EMBARGO'] as never }, rev: s.rev + 1 }));
@@ -163,14 +164,14 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     const low = K.quoteDeal(deal(them, [], [{ kind: 'loan', amount: 1e9, rate: 0.001, turns: 104 }]));
     ok(!low.ok && low.counters.some((c) => /interest/.test(c.says)), `asked for next to nothing, they name their rate: ${low.counters.map((c) => c.says).join(' / ')}`);
     const c0 = cash(), g0 = D().opinionOf(them, 'IND'), r = K.sendDeal(small);
-    ok(r.ok && (r.waits ? true : Math.abs(cash() - c0 - 1e9) < 1), `the money arrives (${r.reason ?? 'signed'})`);
-    if (r.waits) pass(r.waits);
+    ok(r.ok && Math.abs(cash() - c0 - 1e9) < 1, `the money arrives (${r.reason ?? 'signed'})`);
+   
     const book = useEconomyStore.getState().finance.loans.find((l) => l.lender === them)!;
     ok(!!book && book.kind === 'bilateral' && !!dealsNow().owing[book.id], 'and the loan is in the books');
     ok(!K.quoteDeal(deal(powers().find((n) => n !== them)!, [{ kind: 'loan', amount: 1e8, rate: 0.03, turns: 26 }], [])).ok, 'we cannot lend on what we owe');
     const mid = cash(); useEconomyStore.getState().repayLoan(book.id);
     ok(mid - cash() > 1e9 && !useEconomyStore.getState().finance.loans.length, 'paid back at once it costs a fee');
-    const lap = () => { const q = K.sendDeal(small); if (q.waits) pass(q.waits); const b = useEconomyStore.getState().finance.loans.find((l) => l.lender === them); if (b) useEconomyStore.getState().repayLoan(b.id); };
+    const lap = () => { const q = K.sendDeal(small); const b = useEconomyStore.getState().finance.loans.find((l) => l.lender === them); if (b) useEconomyStore.getState().repayLoan(b.id); };
     const c1 = cash(); for (let i = 0; i < 5; i++) lap();
     ok(cash() < c1 && D().opinionOf(them, 'IND') < g0 + 4, `five times round: ${((c1 - cash()) / 1e6).toFixed(0)}M poorer, regard ${(D().opinionOf(them, 'IND') - g0).toFixed(1)}`);
     // borrow cheap and lend dear, by the table alone: after the ones that stop, nobody beats the safe rate by much
@@ -186,7 +187,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     const o = K.loanOffers()[0], c = caseOf(o.lender) as Exclude<ReturnType<typeof caseOf>, string>;
     void c;
     const r = K.sendDeal(deal(o.lender, [], [{ kind: 'loan', amount: 1e9, rate: o.rate + 0.02, turns: 104, pledge: 'stock' }]));
-    ok(r.ok, `borrowed with our depots pledged (${r.reason ?? 'signed'})`); if (r.waits) pass(r.waits);
+    ok(r.ok, `borrowed with our depots pledged (${r.reason ?? 'signed'})`);
     const id = useEconomyStore.getState().finance.loans[0].id, owed = () => useEconomyStore.getState().finance.loans.find((l) => l.id === id)?.outstanding ?? 0;
     const t0 = trustOf(o.lender, 'IND'), o0 = owed();
     const broke = () => useEconomyStore.getState().stopPaying('interest', 1);
@@ -212,7 +213,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
       const t = K.thingsWith(who, 'us').find((x) => x.item.kind === 'loan')!.item as Extract<DealItem, { kind: 'loan' }>;
       const q = K.quoteDeal(deal(who, [{ ...t, amount: 1e8, rate: 0.3 }], []));
       const d = q.counters.find((x) => /interest/.test(x.says))?.deal ?? deal(who, [{ ...t, amount: 1e8 }], []);
-      const r = K.sendDeal(d); if (r.waits) pass(r.waits);
+      const r = K.sendDeal(d);
       return { who, r };
     };
     const { who, r } = lend();
@@ -245,7 +246,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     const paid = (d.give.find((i) => i.kind === 'money') as { amount: number }).amount, own = handlerOf({ kind: 'units', code, count: 1 }).worth({ kind: 'units', code, count: 1 }, 'us', caseOf(them) as never, 1, 0);
     ok(own < paid, `it costs ${(paid / 1e9).toFixed(2)}B, and nobody would give us more than ${(own / 1e9).toFixed(2)}B for it`);
     const says = K.dealWords(d).get, first = Number(/in (\d+) turns/.exec(says)![1]);
-    const r = K.sendDeal(d); if (r.waits) pass(r.waits);
+    const r = K.sendDeal(d);
     const n0 = useUnitStore.getState().units.length;
     ok(r.ok && dealsNow().orders.length === 1 && dealsNow().promises.some((p) => p.kind === 'endUse'), `ordered: ${says}`);
     // the seller has what it needs to build
@@ -274,7 +275,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     useResearchStore.setState((s) => ({ done: { ...s.done, [them]: [t.id], IND: [], [other]: [] } }));
     const d = K.namePrice(deal(them, [], [{ kind: 'tech', tech: t.id }]))!, paid = (d.give.find((i) => i.kind === 'money') as { amount: number }).amount;
     ok(paid < t.cost * TECH.point && paid > t.cost * TECH.point * C.techLeast, `${t.name} costs ${(paid / 1e9).toFixed(2)}B: less than finding it out (${((t.cost * TECH.point) / 1e9).toFixed(1)}B), not a gift`);
-    const r = K.sendDeal(d); if (r.waits) pass(r.waits);
+    const r = K.sendDeal(d);
     ok(r.ok && !knows('IND', t.id) && dealsNow().learning.length === 1, 'bought, it still has to be learned');
     const wait = Math.ceil((dealsNow().learning[0].ready - hours()) / (TURN_DAYS * 24));
     ok(wait >= TECH.turns[0] - 1 && wait <= TECH.turns[1], `${wait} turns of it`);
@@ -285,7 +286,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     let lic: { n: string; code: string } | undefined;
     for (const n of powers()) { near(n, 'IND', 80, 95); const q = K.thingsWith(n, 'them').find((x) => x.item.kind === 'design'); if (q && q.item.kind === 'design') { lic = { n, code: q.item.code }; break; } }
     ok(!!lic, `a licence to be had: ${lic ? modelByCode.get(lic.code)!.name : 'none'}`);
-    if (lic) { const m = modelByCode.get(lic.code)!; ok(!!modelWhyNot('IND', m), 'we cannot build it'); const l = K.sendDeal(K.namePrice(deal(lic.n, [], [{ kind: 'design', code: lic.code }]))!); if (l.waits) pass(l.waits); pass(TECH.designTurns + 1); ok(!modelWhyNot('IND', m), `and ${TECH.designTurns} turns later we can (${modelWhyNot('IND', m) ?? 'yes'})`); }
+    if (lic) { const m = modelByCode.get(lic.code)!; ok(!!modelWhyNot('IND', m), 'we cannot build it'); const l = K.sendDeal(K.namePrice(deal(lic.n, [], [{ kind: 'design', code: lic.code }]))!); pass(TECH.designTurns + 1); ok(!modelWhyNot('IND', m), `and ${TECH.designTurns} turns later we can (${modelWhyNot('IND', m) ?? 'yes'})`); }
     // joint work
     const j = TECHS.find((x) => x.id !== t.id && x.needs.every((n) => knows('IND', n) && knows(them, n)) && x.year <= 2026 && !knows(them, x.id))!;
     const jd = K.quoteDeal(deal(them, [], [{ kind: 'joint', tech: j.id }])), go = jd.ok ? deal(them, [], [{ kind: 'joint', tech: j.id }]) : jd.counters[0]?.deal;
@@ -305,11 +306,11 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     freshCampaign('IND'); rich(2e12);
     const them = powers().find((n) => { near(n, 'IND', 45, 70); const c = caseOf(n); return typeof c !== 'string' && !(D().treaties[pairKey(n, 'IND')] ?? []).includes('TRADE') && !handlerOf({ kind: 'treaty', treaty: 'TRADE' }).block?.({ kind: 'treaty', treaty: 'TRADE' }, 'them', c); })!;
     const q = K.quoteDeal(deal(them, [], [{ kind: 'treaty', treaty: 'TRADE' }])), d = q.ok ? deal(them, [], [{ kind: 'treaty', treaty: 'TRADE' }]) : q.counters[0].deal;
-    const r = K.sendDeal(d); if (r.waits) pass(r.waits);
+    const r = K.sendDeal(d);
     ok((D().treaties[pairKey(them, 'IND')] ?? []).includes('TRADE'), `${nm(them)} signs a trade treaty (${q.says})`);
     const foe = [...useWorldStore.getState().nations.keys()].find((n) => n !== 'IND' && n !== them && !D().wars[pairKey(n, 'IND')] && D().opinionOf(them, n) < -12 && D().opinionOf('IND', n) < 25);
     if (foe) {
-      const s = K.sendDeal(deal(them, [{ kind: 'stand', against: foe }], [{ kind: 'money', amount: 1e6 }])); if (s.waits) pass(s.waits);
+      const s = K.sendDeal(deal(them, [{ kind: 'stand', against: foe }], [{ kind: 'money', amount: 1e6 }]));
       ok(s.ok && (D().sanctions[dirKey('IND', foe)] ?? []).includes('SANCTIONS'), `our sanctions on ${nm(foe)} for their money (${s.reason ?? 'signed'})`);
       const t0 = trustOf(them, 'IND'); useDiplomacyStore.setState((x) => ({ sanctions: { ...x.sanctions, [dirKey('IND', foe)]: [] }, rev: x.rev + 1 })); pass(1);
       ok(trustOf(them, 'IND') < t0 - 5 && !dealsNow().promises.length, `lifted early, trust falls ${t0.toFixed(0)} to ${trustOf(them, 'IND').toFixed(0)}`);
@@ -337,16 +338,14 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
   });
 
   const seller2 = () => powers().find((n) => !tradeFacts(n)!.link.blocked && tradeFacts(n)!.spare('them', 'FOOD', true) >= 10)!;
-  run('deals: a great deal goes home first, a broken one costs trust and name, a mean offer insults the proud', () => {
+  run('deals: a great deal is answered on the spot, a broken one costs trust and name, a mean offer insults the proud', () => {
     freshCampaign('IND'); rich(9e12);
     let big: Deal | undefined, them = '';
-    for (const n of powers()) { near(n, 'IND', 80, 95); const l = K.loanOffers().find((x) => x.lender === n); if (l && K.quoteDeal(l.deal).waits) { big = l.deal; them = n; break; } }
-    ok(!!big, `a loan large for ${nm(them)} must be asked about at home`);
+    for (const n of powers()) { near(n, 'IND', 80, 95); const l = K.loanOffers().find((x) => x.lender === n); if (l && l.amount > 1e9) { big = l.deal; them = n; break; } }
+    ok(!!big, `a loan large for ${nm(them)}`);
     if (big) {
       const c0 = cash(), r = K.sendDeal(big);
-      ok(r.ok && !!r.waits && cash() === c0 && dealsNow().pending.length === 1, `${r.waits} turns, and nothing moves until then`);
-      ok(!K.sendDeal(big).ok, 'one question at a time'); pass(r.waits!);
-      ok(cash() > c0 && !dealsNow().pending.length && said(/says yes/), 'then they say yes and it is done');
+      ok(r.ok && cash() > c0, 'signed there and then, however large');
     }
     const seller = powers().find((n) => n !== them && !tradeFacts(n)!.link.blocked && tradeFacts(n)!.spare('them', 'FOOD', true) >= 10)!;
     near(seller, 'IND', 45, 70); deals(); useMarket.setState({ contracts: [] }); // (without the deals a campaign opens with)
@@ -356,14 +355,15 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     // no way round: the same thing twice, money now for goods some day, and keeping what was paid ahead
     freshCampaign('BRA'); useSimStore.setState({ gameHours: 169 }); tickStockpiles(169); rich(5e11); deals(); useMarket.setState({ contracts: [] });
     near(seller2(), 'BRA', 45, 70);
-    const s2 = seller2(), cut = tradeFacts(s2)!.spare('them', 'FOOD', true), one: DealItem = { kind: 'goods', res: 'FOOD', units: Math.floor(cut * 0.5), each: true };
+    const s2 = seller2(), cut = tradeFacts(s2)!.spare('them', 'FOOD', true), one: DealItem = { kind: 'goods', res: 'FOOD', units: Math.floor(cut * 0.7), each: true };
     ok(!K.quoteDeal(deal(s2, [{ kind: 'money', amount: 9e10, each: true }], [one, one], 13)).ok, 'the same goods on two lines are one amount');
-    const b2 = powers().find((n) => tradeFacts(n)!.need('FOOD') >= 40 && tradeFacts(n)!.spare('us', 'FOOD', true) >= 40 && !tradeFacts(n)!.link.blocked)!;
+    const b2 = powers().find((n) => tradeFacts(n)!.need('FOOD') >= 40 && tradeFacts(n)!.weekly > 5e8 && tradeFacts(n)!.spare('us', 'FOOD', true) >= 40 && !tradeFacts(n)!.link.blocked)!;
     near(b2, 'BRA', 55, 90);
     const flow = (turns: number) => { const f = K.namePrice(deal(b2, [{ kind: 'goods', res: 'FOOD', units: 20, each: true }], [], turns))!.get[0] as { amount: number }; return f.amount * turns; };
-    const now = (() => { let lo = 0, hi = flow(26); for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (K.quoteDeal(deal(b2, [{ kind: 'goods', res: 'FOOD', units: 20, each: true }], [{ kind: 'money', amount: m }], 26)).ok) lo = m; else hi = m; } return lo; })();
+    const now = (() => { let lo = K.inOurBooks(deal(b2, [{ kind: 'goods', res: 'FOOD', units: 20, each: true }], [], 26))!.cost, hi = flow(26); // (under cost nobody sells)
+      for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (K.quoteDeal(deal(b2, [{ kind: 'goods', res: 'FOOD', units: 20, each: true }], [{ kind: 'money', amount: m }], 26)).ok) lo = m; else hi = m; } return lo; })();
     ok(now > 0 && now < flow(26), `all the money today is less than the same money by the turn (${(now / 1e6).toFixed(0)}M against ${(flow(26) / 1e6).toFixed(0)}M)`);
-    const c0 = cash(), up = K.sendDeal(deal(b2, [{ kind: 'goods', res: 'FOOD', units: 20, each: true }], [{ kind: 'money', amount: now }], 26)); if (up.waits) pass(up.waits);
+    const c0 = cash(), up = K.sendDeal(deal(b2, [{ kind: 'goods', res: 'FOOD', units: 20, each: true }], [{ kind: 'money', amount: now }], 26));
     const got = cash() - c0; cancelDeal(deals()[0].id);
     ok(got > 0 && cash() <= c0 + 1, `paid ${(got / 1e6).toFixed(0)}M ahead, and ending it at once gives it all back`);
     freshCampaign('IND'); rich(9e12); near(seller, 'IND', 45, 70);

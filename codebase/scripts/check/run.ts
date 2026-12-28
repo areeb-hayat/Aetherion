@@ -1,3 +1,4 @@
+import { allGrids, gridOf, powerMult, publishGrids } from '@/sim/powerChannel';
 import './reactNow';
 import './env'; // MUST be first — the stores read localStorage while loading
 
@@ -72,7 +73,6 @@ import { registerMapControl } from '@/map/mapControl';
 import { relationOf } from '@/store/sight';
 import { toastLine } from '@/store/pings';
 import { optionChips, shortTitle } from '@/store/dilemmaChips';
-import { dipOrders, dipClick, useArmed } from '@/store/dipRing';
 import { battleView, fallBackTo } from '@/store/battles';
 import { snapshot, closeTurn } from '@/store/turnAccount';
 import { altOrders } from '@/store/altOrders';
@@ -188,6 +188,10 @@ import { worksChecks } from './worksChecks';
 import { mendChecks } from './mendChecks';
 import { oreChecks } from './oreChecks';
 import { buyChecks } from './buyChecks';
+import { tableChecks } from './tableChecks';
+import { gridChecks } from './gridChecks';
+import { baseChecks } from './baseChecks';
+import { meetingChecks } from './meetingChecks';
 import { mindTheShop } from './steward';
 import { jobOf, turnsFor } from '@/store/works';
 import { pathChecks } from './pathChecks';
@@ -8336,21 +8340,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(n().toasts.length === 0 && n().log.length === 7, 'gone after two turns, and still in the log');
   });
 
-  run('diplomacy ring: five answers coloured by the likely reply, war needs a second click', () => {
-    freshCampaign('IND'); useSimStore.setState({ treasury: 90e9 });
-    const o = dipOrders('PAK');
-    ok(o.map((x) => x.id).join() === 'talk,trade,ally,threaten,war', 'Talk, Trade, Ally, Threaten, War in that order');
-    ok(o.every((x) => ['good', 'fair', 'bad'].includes(x.tone)), 'each has a colour');
-    ok(o.filter((x) => x.tone === 'bad').every((x) => !!x.why), 'a red one says why');
-    ok(dipOrders('IND').length === 0, 'no ring on ourselves');
-    const war = o.find((x) => x.id === 'war')!;
-    const first = dipClick('PAK', war);
-    ok(/again/i.test(first) && useArmed.getState().armed === 'war', 'the first click on War only arms it (' + first + ')');
-    useArmed.setState({ armed: null });
-    const talk = o.find((x) => x.id === 'talk')!;
-    ok(typeof dipClick('PAK', talk) === 'string', 'one click on Talk is the act');
-  });
-
   run('text diet: no new paragraph over 120 characters in any screen (the old ones are listed in text-diet.json and may only shrink)', () => {
     const base = JSON.parse(readFileSync('scripts/check/text-diet.json', 'utf8')) as Record<string, number>;
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`) : d.name.endsWith('.tsx') ? [`${dir}/${d.name}`] : []));
@@ -8815,6 +8804,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   mendChecks({ run, ok, freshCampaign });
   oreChecks({ run, ok, freshCampaign });
   buyChecks({ run, ok, freshCampaign });
+  tableChecks({ run, ok, freshCampaign });
+  baseChecks({ run, ok, freshCampaign });
+  gridChecks({ run, ok, freshCampaign, play: playCampaign });
+  meetingChecks({ run, ok, freshCampaign });
   pathChecks({ run, ok, freshCampaign });
   pathFair({ run, ok, freshCampaign });
   sweepProbe({ run, ok, freshCampaign });
@@ -9122,15 +9115,16 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(u1 > 0 && u1 <= 1, `with the ports blockaded and the depot empty, ${(u1 * 100).toFixed(0)}% of Egypt's food need goes unmet`);
     ok(unrestOf() > 0 && Math.abs(unrestOf() - STOCK_RULES_SP.bite.foodUnrest * u1) < 1e-9, `and hunger pushes ${unrestOf().toFixed(2)} unrest points (${STOCK_RULES_SP.bite.foodUnrest} x the share unmet)`);
     publishBlockade(new Set());
-    // blackout: the player's output falls by powerOutput x the share unmet
+    // blackout: idle works and dark towns cost output (config/grid)
     publishUnmet({});
     useEconomyStore.getState().recompute();
     const gdp0 = useEconomyStore.getState().ledger!.gdp;
-    publishUnmet({ [me]: { POWER: 0.5 } });
+    const lit = allGrids(), half = new Map(lit), dim = powerMult(me); // (its stations stand without fuel already: the depot was emptied above)
+    half.set(me, { ...gridOf(me), fed: { towns: 0.5, civil: 0.5, arms: 1 } }); publishGrids(half); const want = powerMult(me) / dim;
     useEconomyStore.getState().recompute();
     const gdp1 = useEconomyStore.getState().ledger!.gdp;
-    ok(Math.abs(gdp1 / gdp0 - (1 - STOCK_RULES_SP.bite.powerOutput * 0.5)) < 0.01, `a blackout that leaves half the power need unmet takes ${((1 - gdp1 / gdp0) * 100).toFixed(1)}% off output and tax (${STOCK_RULES_SP.bite.powerOutput * 50}% expected)`);
-    publishUnmet({});
+    ok(want < 0.99 && Math.abs(gdp1 / gdp0 - want) < 0.01, `a grid that leaves works and towns half their Power takes ${((1 - gdp1 / gdp0) * 100).toFixed(1)}% off output and tax (${((1 - want) * 100).toFixed(1)}% expected)`);
+    publishGrids(lit);
     useEconomyStore.getState().recompute();
     ok(Math.abs(useEconomyStore.getState().ledger!.gdp / gdp0 - 1) < 1e-9, 'and it is all back once the power is');
     // oil: sorties and sailing refused, units slow
@@ -9421,7 +9415,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(turnWordSP(1) === '1 turn' && turnWordSP(7) === '1 turn' && turnWordSP(8) === '2 turns' && turnWordSP(30) === '5 turns', 'turnWord rounds a span of days up to whole weeks');
     // a week can only be held by an open dialog, which starts it again when it closes: anything else that stops the clock would leave "Skip" on the screen for ever
     const stops = ['src/store', 'src/sim', 'src/features', 'src/engine', 'src'].flatMap((dir) => (readdirSync(dir, { recursive: dir !== 'src' }) as string[]).filter((x) => /\.tsx?$/.test(x)).map((x) => `${dir}/${x.replace(/\\/g, '/')}`)).filter((p) => /set(?:Sim)?Speed\(0\)/.test(readFileSync(p, 'utf8')));
-    const may = ['src/store/turns.ts', 'src/engine/engineSingleton.ts', 'src/App.tsx', 'src/features/hud/DialogPause.tsx', 'src/features/theatre/PeopleScreens.tsx', 'src/features/theatre/TheatreHost.tsx', 'src/features/state/ReignEnd.tsx', 'src/features/winning/Ending.tsx'];
+    const may = ['src/store/turns.ts', 'src/engine/engineSingleton.ts', 'src/App.tsx', 'src/features/hud/DialogPause.tsx', 'src/features/meeting/MeetingHost.tsx', 'src/features/theatre/PeopleScreens.tsx', 'src/features/theatre/TheatreHost.tsx', 'src/features/state/ReignEnd.tsx', 'src/features/winning/Ending.tsx'];
     ok(stops.every((p) => may.includes(p)), `nothing in the world stops a week half way${stops.every((p) => may.includes(p)) ? '' : `: ${stops.filter((p) => !may.includes(p)).join(', ')}`}`);
     freshCampaign('IND'); stopEngineSP(); startEngineSP(); const raf = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = (() => 0) as never; (globalThis as { cancelAnimationFrame?: unknown }).cancelAnimationFrame ??= () => {};
     turnsSP.endTurn(); const went = turnsSP.useTurns.getState().running; stopEngineSP(); ok(went && !turnsSP.useTurns.getState().running && useSimStore.getState().speed === 0 && !clockRunsSP(), 'a campaign left in the middle of a week (the menu, our country fallen) leaves no week behind');

@@ -27,7 +27,7 @@ import { publishUnmet } from '@/sim/stockChannel';
 import { ensureWorks, workingMakers, worksShare } from '@/store/arsenals';
 import { priceOfBuild, build, developmentIndex, useBuildingStore } from '@/store/buildings';
 import { earningsOf } from '@/store/earnings';
-import { bagShort, flowsNow, listingsFor, buy, marketView, stockOf, stockView, tickStockpiles, touchStockpiles, useStockpiles } from '@/store/stockpiles';
+import { bagShort, buyATurn, sellersOf, flowsNow, listingsFor, buy, marketView, stockOf, stockView, tickStockpiles, touchStockpiles, useStockpiles } from '@/store/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
@@ -106,7 +106,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('arms: 4. we build works of our own: they burn, they make, they employ', () => {
-    start('IND'); useSimStore.setState({ treasury: 1e13 }); hold('IND', Object.fromEntries(STOCK_IDS.map((id) => [id, 300])));
+    start('IND'); useSimStore.setState({ treasury: 1e13 }); hold('IND', Object.fromEntries(STOCK_IDS.map((id) => [id, MADE.includes(id as never) ? 1 : 300]))); // (a full store rests its works)
     const spots = provincesOf('IND').filter((p) => !useWorldStore.getState().provinces.get(p)!.isSea);
     for (const id of MADE) {
       const code = WORKS[id].code, before = flowsNow().get('IND')!.made[STOCK_AT[id]];
@@ -141,10 +141,10 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     for (const id of MADE) ok((row(id).price ?? 0) > 0 && row(id).sellers > 0, `${STOCKS[id].label} sells at ${((row(id).price ?? 0) / 1e6).toFixed(1)}M a unit, ${row(id).sellers} sellers`);
     const tonne = (id: StockId) => row(id).price! / REAL[id].per;
     ok(tonne('CHIPS') > tonne('STEEL') && tonne('STEEL') > tonne('METAL'), `a tonne of electronics is dearer than one of steel, and that than the materials in it (${(['METAL', 'RARE', 'POWER', 'OIL', ...MADE] as StockId[]).map((x) => `${x} ${((row(x).price ?? 0) / 1e6).toFixed(1)}M`).join(', ')})`);
-    start('NZL'); hold('NZL', { STEEL: 0 });
+    start('NZL'); hold('NZL', { STEEL: 0 }); useSimStore.setState({ treasury: 1e12 });
+    const mills = sellersOf('STEEL').find((s) => s.ok && s.turn >= 2)!; ok(buyATurn('STEEL', mills.seller, 2, 13).ok, 'New Zealand has no steelworks and an empty depot: it signs for some');
     for (let t = 1; t <= 6; t++) turn(t);
-    ok(stockOf('NZL', 'STEEL') >= MADE_DEPOT.opening * 0.5, `New Zealand has no steelworks and an empty depot; its standing order brings ${stockOf('NZL', 'STEEL').toFixed(1)} steel in six turns`);
-    useSimStore.setState({ treasury: 1e12 });
+    ok(stockOf('NZL', 'STEEL') >= MADE_DEPOT.opening * 0.5, `and in six turns it has ${stockOf('NZL', 'STEEL').toFixed(1)} steel`);
     const l = listingsFor('NZL', 'CHIPS').find((x) => x.ok && x.units >= 5), had = stockOf('NZL', 'CHIPS');
     const r = l ? buy(l.id, 5) : { ok: false };
     ok(r.ok && stockOf('NZL', 'CHIPS') > had + 4, 'and five electronics by hand');

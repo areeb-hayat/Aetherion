@@ -8,27 +8,28 @@
  *  Writes happen only through the item handlers (store/dealItems), the trade store's settlement and the loans.
  */
 import { whole, type Bits } from '@/sim/bits';
-import { CONSULT, GOODS_TIER, HONOUR, ITEM_TIER, LOAN, OFFER, ORDER, SIZE, TECH, TIER, type Tier } from '@/config/dealsDictionary';
+import { HONOUR, ITEM_TIER, LOAN, OFFER, ORDER, SIZE, TECH, TIER, type Tier } from '@/config/dealsDictionary';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { BILATERAL } from '@/config/finance';
 import { STOCK_IDS, STOCKS, type Bag, type StockId } from '@/config/stockpiles';
 import { MODELS, modelByCode, PLAIN } from '@/config/models';
 import { TECHS } from '@/config/research';
 import { isRetired } from '@/config/unitSpecs';
-import { loanLife, tierGap, weigh, type Ask, type Deal, type DealItem, type Weighed } from '@/sim/deals';
+import { loanLife, runOf, tierGap, weigh, type Ask, type Deal, type DealItem, type Weighed } from '@/sim/deals';
 import { baselineOpinion } from '@/sim/diplomacy';
-import { nationLedger } from '@/sim/nationLedger';
 import { recipeOf } from '@/sim/stockpiles';
 import { domainOfType } from '@/sim/units';
 import { unit } from '@/sim/people';
 import { isSovereign } from '@/sim/sovereignty';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay } from '@/store/aiTreasury';
-import { moveTrust, warm } from '@/store/bonds';
-import { losePrestige } from '@/store/prestige';
+import { freshness, goodwill, markDone, moveTrust, warm } from '@/store/bonds';
+import { RELATION, VERBS } from '@/config/diplomacyDictionary';
+import { statecraft } from '@/sim/statecraftChannel';
+import { gainPrestige, losePrestige } from '@/store/prestige';
 import { sabotageTurn } from '@/store/sabotage';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
-import { absorbTurns, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, loanMost, sanctioning, spareUnits, type Giver } from '@/store/dealItems';
+import { absorbTurns, costOfItem, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, fairPower, loanMost, sanctioning, spareUnits, worthToUs, type Giver } from '@/store/dealItems';
 import { dealsNow, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -45,6 +46,9 @@ import { useUnitStore } from '@/store/unitStore';
 import { turnsText } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
 import { loansTurn, takeTerms } from '@/store/loans';
+import { gridOf } from '@/sim/powerChannel';
+import { spareGw, wireWhyNot } from '@/store/gridWays';
+import { powerTurn } from '@/store/powerLines';
 import { fairRent, sitesFor, termOf } from '@/store/leaseTerms';
 import { baseCost } from '@/store/overseas';
 import { BASES } from '@/config/overseas';
@@ -65,16 +69,15 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export interface Counter { deal: Deal; says: string }
 export interface Reason { title: string; says: string }
 export interface Answer {
-  ok: boolean; answer: 'yes' | 'counter' | 'wait' | 'no';
+  ok: boolean; answer: 'yes' | 'counter' | 'no';
   /** Their answer in one line, and the four things behind it. */
   says: string; reason?: string; why: Reason[];
   score: number; threshold: number; /** Dollars still missing, in their eyes. */ gap: number;
-  /** Turns they need before they answer. */ waits: number;
   counters: Counter[];
 }
-const refuse = (says: string, why: Reason[] = [], counters: Counter[] = []): Answer => ({ ok: false, answer: counters.length ? 'counter' : 'no', says, reason: says, why, score: 0, threshold: 100, gap: 0, waits: 0, counters });
+const refuse = (says: string, why: Reason[] = [], counters: Counter[] = []): Answer => ({ ok: false, answer: counters.length ? 'counter' : 'no', says, reason: says, why, score: 0, threshold: 100, gap: 0, counters });
 
-const twoWay = (i: DealItem) => i.kind === 'loan' || i.kind === 'made' || i.kind === 'base' || i.kind === 'treaty' || i.kind === 'joint'; // (a lease carries its own rent, arms built to order their own price)
+const twoWay = (i: DealItem) => i.kind === 'loan' || i.kind === 'made' || i.kind === 'base' || i.kind === 'power' || i.kind === 'treaty' || i.kind === 'joint'; // (a lease carries its own rent, arms built to order their own price)
 const each = (i: DealItem): boolean => (i.kind === 'money' || i.kind === 'goods') && !!i.each;
 const parts = (d: Deal): [DealItem, Giver][] => [...d.give.map((i): [DealItem, Giver] => [i, 'us']), ...d.get.map((i): [DealItem, Giver] => [i, 'them'])];
 const binds = (d: Deal) => parts(d).some(([i]) => i.kind === 'treaty' && (i.treaty === 'ALLIANCE' || i.treaty === 'DEFENCE'));
@@ -83,7 +86,7 @@ function tidy(d: Deal): Deal {
   const side = (l: DealItem[]) => {
     const out: DealItem[] = [];
     for (const i of l) {
-      const k = out.findIndex((x) => x.kind === i.kind && (i.kind === 'loan' ? true : i.kind === 'base' ? (x as typeof i).base === i.base : i.kind === 'money' ? !!i.each === each(x) : i.kind === 'goods' ? !!i.each === each(x) && (x as typeof i).res === i.res : i.kind === 'units' ? (x as typeof i).code === i.code : i.kind === 'made' ? (x as typeof i).design === i.design : JSON.stringify(x) === JSON.stringify(i)));
+      const k = out.findIndex((x) => x.kind === i.kind && (i.kind === 'loan' ? true : i.kind === 'base' ? (x as typeof i).base === i.base : i.kind === 'money' ? !!i.each === each(x) && (x as typeof i).turns === i.turns : i.kind === 'goods' ? !!i.each === each(x) && (x as typeof i).turns === i.turns && (x as typeof i).res === i.res : i.kind === 'units' ? (x as typeof i).code === i.code : i.kind === 'made' ? (x as typeof i).design === i.design : JSON.stringify(x) === JSON.stringify(i)));
       const was = out[k];
       if (!was) out.push(i);
       else if (i.kind === 'money' && was.kind === 'money') out[k] = { ...was, amount: was.amount + i.amount };
@@ -94,25 +97,37 @@ function tidy(d: Deal): Deal {
     }
     return out;
   };
-  return { ...d, turns: Math.max(1, Math.floor(d.turns)), give: side(d.give), get: side(d.get) };
+  const own = Math.max(1, Math.floor(d.turns)), terms = new Set(parts(d).filter(([i]) => each(i)).map(([i]) => runOf(i, { turns: own }))), one = terms.size <= 1;
+  // every line as long as the others: the deal itself has that length; else each line says its own
+  const say = (l: DealItem[]) => l.map((i) => { if ((i.kind !== 'money' && i.kind !== 'goods') || !i.each) return i; const { turns: _, ...rest } = i; return one ? rest : { ...rest, turns: runOf(i, { turns: own }) }; });
+  return { ...d, turns: terms.size ? Math.max(...terms) : own, give: side(say(d.give)), get: side(say(d.get)) };
 }
 /** What a side hands over in money the day it is signed, loans and all. */
 const cashOf = (l: DealItem[]) => l.reduce((n, i) => n + (i.kind === 'loan' || (i.kind === 'money' && !i.each) ? i.amount : 0), 0);
 const cannotPay = (d: Deal, c: Case): string | null => (cashOf(d.give) + d.get.reduce((n, i) => n + (i.kind === 'base' && !i.renew ? baseCost(i.base, i.size) : 0), 0) > useSimStore.getState().treasury ? 'The treasury cannot pay all of that at once' : cashOf(d.get) > c.reserves ? `${nm(c.them)} cannot pay all of that at once` : null);
 /** Part now and part over the turns to come: what comes later is worth less by the interest, or a deal would be a loan for nothing. */
-const later = (d: Deal, c: Case): number => { const all = parts(d); return all.some(([i]) => each(i)) && !all.every(([i]) => each(i)) ? 1 / (1 + Math.max(c.ours, c.market) * loanLife(d.turns, TURNS_A_YEAR)) : 1; };
+const even = (d: Deal) => { const all = parts(d); return all.every(([i]) => each(i)) && new Set(all.map(([i]) => runOf(i, d))).size <= 1; };
+const later = (d: Deal, c: Case, i: DealItem): number => (each(i) && !even(d) ? 1 / (1 + Math.max(c.ours, c.market) * loanLife(runOf(i, d), TURNS_A_YEAR)) : 1);
 /** The longest anything in the deal runs. */
-const runs = (d: Deal) => Math.max(d.turns, ...parts(d).map(([i]) => (i.kind === 'loan' ? i.turns : i.kind === 'base' ? termOf(i) : 1)));
+const runs = (d: Deal) => Math.max(d.turns, ...parts(d).map(([i]) => (i.kind === 'loan' ? i.turns : i.kind === 'base' ? termOf(i) : i.kind === 'power' ? i.turns : 1)));
 
 /** Things no answer about price can mend: null when the deal can be weighed. `bad`: the items in the way; `less`: the deal cut to what can be had. */
-function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Deal } | null {
+/** The deal in our own books: what goes out at what it costs us, what comes in at what it is worth. `floor`: the part that is used up, under which we do not sell. */
+/** What lines that carry their own price bring whoever gives them. */
+const ownPrice = (side: readonly DealItem[]): number => side.reduce((n, i) => n + (i.kind === 'made' ? i.price * i.count : i.kind === 'power' ? i.pay * i.turns : 0), 0);
+function balance(d: Deal, c: Case): { cost: number; gain: number; floor: number } {
+  const cost = d.give.reduce((n, i) => n + costOfItem(i, 'us', c, runOf(i, d)), 0), floor = d.give.reduce((n, i) => n + (i.kind === 'money' ? 0 : costOfItem(i, 'us', c, runOf(i, d))), 0);
+  return { cost, floor, gain: d.get.reduce((n, i) => n + worthToUs(i, c, runOf(i, d)), 0) + ownPrice(d.give) - ownPrice(d.get) };
+}
+export function inOurBooks(asked: Deal): { cost: number; gain: number } | null { const d = tidy(asked), c = caseOf(d.partner); return typeof c === 'string' ? null : balance(d, c); }
+function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Deal; /** We would sell under what it costs us. */ under?: true } | null {
   const all = parts(d);
   if (!all.length) return { says: 'Put something in the deal', bad: [] };
   if (c.hostile) return { says: c.hostile, bad: all.map(([i]) => i) };
   if (c.close.tier === 0) return { says: `${nm(c.them)} will not deal with us: it ${tierGap(1, c.close)}`, bad: all.map(([i]) => i) };
   if (!all.some(([i]) => twoWay(i))) {
     if (!d.give.length) return { says: 'Offer something', bad: [] };
-    if (!d.get.length) return { says: 'Ask for something', bad: [] };
+    if (!d.get.length) return { says: 'Ask for something in return. To give without asking, send a gift', bad: [] };
   }
   const bad: DealItem[] = [], less: Deal = { ...d, give: [], get: [] };
   let says = '', cut = '';
@@ -120,29 +135,32 @@ function obstacle(d: Deal, c: Case): { says: string; bad: DealItem[]; less?: Dea
     const h = handlerOf(i), need = h.tier(i, c), gap = g === 'them' || h.mutual ? tierGap(need, closeFor(i, c)) : null;
     const why = gap ? `${nm(c.them)} will not agree to ${g === 'them' && !twoWay(i) ? 'give us ' : ''}${h.words(i, g, c)}: it ${gap}` : h.block?.(i, g, c) ?? null;
     if (why) { bad.push(i); says ||= why; continue; }
-    const l = h.limit?.(i, g, c, d.turns);
+    const l = h.limit?.(i, g, c, runOf(i, d));
     if (l) { cut ||= l.why; if (!l.item) { bad.push(i); continue; } less[g === 'us' ? 'give' : 'get'].push(l.item); } else less[g === 'us' ? 'give' : 'get'].push(i);
   }
   const standing = all.some(([i]) => each(i));
-  if (standing && d.turns > SIZE.turns[c.close.tier]) { less.turns = SIZE.turns[c.close.tier]; cut ||= `${nm(c.them)} signs for ${SIZE.turns[c.close.tier]} turns at most at this closeness`; }
+  if (standing && d.turns > SIZE.turns[c.close.tier]) { const most = SIZE.turns[c.close.tier], fit = (l: DealItem[]) => l.map((i) => ('turns' in i && i.turns && each(i) ? { ...i, turns: Math.min(i.turns, most) } : i)); less.turns = most; less.give = fit(less.give); less.get = fit(less.get); cut ||= `${nm(c.them)} signs for ${SIZE.turns[c.close.tier]} turns at most at this closeness`; }
   const only = (list: DealItem[], k: DealItem['kind']) => list.length > 0 && list.every((i) => i.kind === k);
   if (only(d.give, 'money') && only(d.get, 'money')) return { says: 'Money for money is a loan: ask for one', bad: all.map(([i]) => i) };
   if (only(d.give, 'goods') && d.get.some((i) => i.kind === 'money') && d.give.every((i) => i.kind === 'goods' && c.facts.need(i.res) <= 0)) return { says: `${nm(c.them)} only pays for what it is short of`, bad: all.map(([i]) => i) };
   const broke = says || cut ? null : cannotPay(d, c);
   if (broke) return { says: broke, bad: [] };
-  return says || cut ? { says: says || cut, bad, less } : null;
+  const b = says || cut ? null : balance(d, c);
+  if (b && b.floor > 0 && b.gain < b.floor * 0.99) return { says: `That is less than it costs us: ${money(b.gain)} for what takes ${money(b.floor)}`, bad: [], under: true };
+  return says || cut ? { says: says || cut, bad, less: atCost(less, c) } : null;
+}
+/** So much less of our goods as what they can pay covers: nobody sells under cost. */
+function atCost(d: Deal, c: Case): Deal {
+  const b = balance(d, c); if (!(b.floor > 0) || b.gain >= b.floor || !d.give.every((i) => i.kind === 'goods') || !(b.gain > 0)) return d;
+  return { ...d, give: d.give.map((i) => (i.kind === 'goods' ? { ...i, units: Math.floor((i.units * b.gain) / b.floor) } : i)).filter((i) => i.kind !== 'goods' || i.units >= 1) };
 }
 
-interface Judged { ask: Ask; w: Weighed; waits: number }
+interface Judged { ask: Ask; w: Weighed }
 function judge(d: Deal, c: Case): Judged {
   const all = parts(d), need = Math.max(1, ...all.map(([i, g]) => (g === 'them' || handlerOf(i).mutual ? handlerOf(i).tier(i, c) : 1))) as Tier;
   const ask = c.ask(need, runs(d), binds(d));
-  const wait = later(d, c);
-  const w = weigh(all.map(([i, g]) => { const worth = handlerOf(i).worth(i, g, c, d.turns, ask.total); return { worth: each(i) ? worth * wait : worth }; }), ask.total);
-  // a loan's money is gone from their treasury however good the rate
-  const out = w.losses + d.get.reduce((n, i) => n + (i.kind === 'loan' ? i.amount : 0), 0), share = out / Math.max(1, nationLedger(c.them)?.gdp ?? Infinity);
-  const base = CONSULT.shares.reduce((n, [at, turns]) => (share >= at ? turns : n), 0);
-  return { ask, w, waits: base ? base + (c.leader.ambition < 0.4 ? CONSULT.cautious : 0) : 0 };
+  const w = weigh(all.map(([i, g]) => ({ worth: handlerOf(i).worth(i, g, c, runOf(i, d), ask.total) * later(d, c, i) })), ask.total);
+  return { ask, w };
 }
 /** What signing binds us to besides handing things over. */
 const promised = (d: Deal): Reason[] => [
@@ -170,7 +188,7 @@ function countersTo(d: Deal, c: Case): Counter[] {
   if (o) add(base, `${cap(lead)}: yes`);
   const missing = obstacle(base, c) ? base.give.length ? null : 0 : judge(base, c).w.gap;
   if (missing === null) return out;
-  const flow = base.turns > 1 && [...base.give, ...base.get].filter((i) => i.kind === 'money' || i.kind === 'goods').every(each) && !base.get.some((i) => !each(i));
+  const flow = base.turns > 1 && [...base.give, ...base.get].filter((i) => i.kind === 'money' || i.kind === 'goods').every(each) && !base.get.some((i) => !each(i)) && even({ ...base, give: base.give.filter(each) });
   const n = flow ? base.turns : 1, short = roundUp((missing / c.cash / n) * 1.0001), tag = flow ? ({ each: true } as const) : {};
   // 1. a loan answers in interest (better terms shrink what they lose, and what they ask on top of it with it)
   const over = 1 + judge(base, c).ask.total;
@@ -199,7 +217,7 @@ function countersTo(d: Deal, c: Case): Counter[] {
   // 2. less money for us, or more from us
   const mi = base.get.findIndex((i) => i.kind === 'money');
   if (missing > 0 && mi >= 0) {
-    const m = base.get[mi] as Extract<DealItem, { kind: 'money' }>, k = m.each ? base.turns * later(base, c) : 1, amount = roundDown(m.amount - missing / c.cash / k / (1 + Math.max(-0.05, judge(base, c).ask.total)));
+    const m = base.get[mi] as Extract<DealItem, { kind: 'money' }>, k = m.each ? runOf(m, base) * later(base, c, m) : 1, amount = roundDown(m.amount - missing / c.cash / k / (1 + Math.max(-0.05, judge(base, c).ask.total)));
     if (amount >= 1e5) add({ ...base, get: base.get.map((i, q) => (q === mi ? { ...m, amount } : i)) }, say(`they pay ${money(amount)}${m.each ? ' a turn' : ''}`));
   }
   if (missing > 0 && !base.get.some((i) => i.kind === 'money')) {
@@ -235,11 +253,16 @@ export function quoteDeal(asked: Deal): Answer {
   const j = judge(d, c), base = { why: [...reasons(j), ...promised(d)], score: j.w.score, threshold: j.w.threshold, gap: j.w.gap };
   if (!j.w.ok) {
     const counters = countersTo(d, c), says = `${nm(c.them)} wants more: ${money(j.w.gap)} is missing`;
-    return { ...base, ok: false, answer: counters.length ? 'counter' : 'no', says, reason: says, waits: 0, counters };
+    return { ...base, ok: false, answer: counters.length ? 'counter' : 'no', says, reason: says, counters };
   }
-  return { ...base, ok: true, answer: j.waits ? 'wait' : 'yes', says: j.waits ? `${nm(c.them)} is willing, but must ask at home: ${turnsText(j.waits)}` : `${nm(c.them)} agrees`, waits: j.waits, counters: [] };
+  return { ...base, ok: true, answer: 'yes', says: `${nm(c.them)} agrees`, counters: [] };
 }
 
+/** Power at the price they would sign for as things stand. */
+export function pricePower(them: string, i: Extract<DealItem, { kind: 'power' }>, g: Giver): Extract<DealItem, { kind: 'power' }> {
+  const c = caseOf(them); if (typeof c === 'string') return i;
+  const fair = fairPower(i, g, c, judge({ partner: them, turns: 1, give: g === 'us' ? [i] : [], get: g === 'us' ? [] : [i] }, c).ask.total); return { ...i, pay: g === 'us' ? Math.floor(fair / 1e5) * 1e5 : Math.ceil(fair / 1e5) * 1e5 };
+}
 /** The lease at the least rent they would sign for as things stand. */
 export function priceLease(them: string, i: Extract<DealItem, { kind: 'base' }>): Extract<DealItem, { kind: 'base' }> {
   const c = caseOf(them);
@@ -255,39 +278,41 @@ export function dealWords(d: Deal): { give: string; get: string; runs: string } 
 
 /* ---- signing ----------------------------------------------------------------------------------------------------------------------- */
 
-const offerOf = (list: DealItem[], standing: boolean): Offer => {
+const offerOf = (list: DealItem[], standing: boolean, term?: number, d?: Deal): Offer => {
   const bag: Bag = {}; let m = 0;
-  for (const i of list) if (each(i) === standing) { if (i.kind === 'goods') bag[i.res] = (bag[i.res] ?? 0) + i.units; else if (i.kind === 'money') m += i.amount; }
+  for (const i of list) if (each(i) === standing && (term === undefined || runOf(i, d!) === term)) { if (i.kind === 'goods') bag[i.res] = (bag[i.res] ?? 0) + i.units; else if (i.kind === 'money') m += i.amount; }
   return { ...(m ? { money: m } : {}), ...(Object.keys(bag).length ? { bag } : {}) };
 };
 /** Hand everything over. The answer has been given: this only does it. */
 function carryOut(d: Deal, c: Case): void {
   // what they are owed over the turns for what they hand over today (below 0: what we are)
-  const ahead = parts(d).filter(([i]) => !each(i) && !twoWay(i)).reduce((n, [i, g]) => n + (g === 'them' ? 1 : -1) * (i.kind === 'money' ? i.amount : Math.abs(handlerOf(i).worth(i, g, c, d.turns, 0))), 0);
+  const ahead = parts(d).filter(([i]) => !each(i) && !twoWay(i)).reduce((n, [i, g]) => n + (g === 'them' ? 1 : -1) * (i.kind === 'money' ? i.amount : Math.abs(handlerOf(i).worth(i, g, c, runOf(i, d), 0))), 0);
   for (const g of ['us', 'them'] as const) for (const i of g === 'us' ? d.give : d.get) {
     if (each(i) || (g === 'us' && twoWay(i) && i.kind !== 'loan' && d.get.some((x) => JSON.stringify(x) === JSON.stringify(i)))) continue;
     handlerOf(i).deliver(i, g, c);
   }
   const give = offerOf(d.give, false), get = offerOf(d.get, false);
   if (give.bag || get.bag) shipNow(c.them, give.bag ?? {}, get.bag ?? {});
-  const every = [offerOf(d.give, true), offerOf(d.get, true)];
-  if (every.some((o) => o.money || o.bag)) signContract(c.them, every[0], every[1], Math.max(1, d.turns), ahead);
+  // one contract for each length; signed on one paper, they stand and fall together
+  const terms = [...new Set(parts(d).filter(([i]) => each(i)).map(([i]) => runOf(i, d)))].sort((a, b) => a - b), every = terms.map((t) => ({ t, give: offerOf(d.give, true, t, d), get: offerOf(d.get, true, t, d) }));
+  if (every.length === 1) signContract(c.them, every[0].give, every[0].get, every[0].t, ahead);
+  else if (every.length) {
+    const most = terms[terms.length - 1], flow = (n: number) => parts(d).reduce((s, [i, g]) => s + (each(i) ? (g === 'them' ? 1 : -1) * (Math.abs(handlerOf(i).worth(i, g, c, runOf(i, d), 0)) / runOf(i, d)) * Math.min(n, runOf(i, d)) : 0), 0);
+    const owed = Array.from({ length: most + 1 }, (_, n) => ahead + flow(n)), family = nextId('F');
+    // whoever pays first, pays first
+    for (const x of [...every].sort((a, b) => Number(!!b.give.money) - Number(!!a.give.money))) signContract(c.them, x.give, x.get, x.t, 0, { family, ...(x.t === most ? { owed } : {}) });
+  }
   const k = `signed:${c.them}`;
   if (!resting(k)) { warm(c.them, c.me, HONOUR.signed.regard); setRest(k, HONOUR.signed.rest); }
   // credit binds the pair, and the lender's old enemies notice
   if (d.get.some((i) => i.kind === 'loan')) for (const n of useWorldStore.getState().nations.keys()) if (n !== c.me && n !== c.them && isSovereign(n) && baselineOpinion(n, c.them) <= BILATERAL.acceptOpinion.rivalThreshold) D().applyDelta(n, c.me, BILATERAL.acceptOpinion.rivals);
   touchStockpiles();
 }
-export type Sent = Result & { waits?: number; answer?: Answer };
+export type Sent = Result & { answer?: Answer };
 /** Put the deal to them for good: signed if they agree, sent home for approval if they must ask, and a poor offer may be taken badly. */
 export function sendDeal(asked: Deal): Sent {
   const d = tidy(asked), a = quoteDeal(d), c = caseOf(d.partner);
   if (typeof c === 'string') return { ok: false, reason: c, answer: a };
-  if (a.ok && a.waits) {
-    if (dealsNow().pending.some((p) => p.deal.partner === d.partner)) return { ok: false, reason: `${nm(d.partner)} is still thinking about our last offer`, answer: a };
-    setDeals({ pending: [...dealsNow().pending, { id: nextId('W'), deal: d, answers: hours() + a.waits * TURN_H }] });
-    return { ok: true, waits: a.waits, answer: a };
-  }
   if (a.ok) { carryOut(d, c); return { ok: true, answer: a }; }
   const k = `insult:${d.partner}`;
   if (a.gap > 0 && a.score < HONOUR.insult.below * 100 && c.leader.ambition >= HONOUR.insult.proud && !resting(k)) {
@@ -301,6 +326,7 @@ export function sendDeal(asked: Deal): Sent {
 export function renewStanding(id: string): Result & { turns?: number } {
   const x = deals().find((q) => q.id === id);
   if (!x) return { ok: false, reason: 'That deal is over' };
+  if (x.family) return { ok: false, reason: 'It is one part of a larger deal: sit down with them for a new one' };
   const term = Math.min(52, x.term), d: Deal = { partner: x.partner, turns: term, give: itemsOf(x.give, true), get: itemsOf(x.get, true) };
   const c = caseOf(x.partner);
   if (typeof c === 'string') return { ok: false, reason: c };
@@ -315,16 +341,6 @@ export function renewStanding(id: string): Result & { turns?: number } {
 export const itemsOf = (o: Offer, standing: boolean): DealItem[] => [...(o.money ? [{ kind: 'money' as const, amount: o.money, ...(standing ? { each: true as const } : {}) }] : []), ...STOCK_IDS.filter((r) => (o.bag?.[r] ?? 0) > 0).map((r) => ({ kind: 'goods' as const, res: r, units: o.bag![r]!, ...(standing ? { each: true as const } : {}) }))];
 
 /* ---- the turn ------------------------------------------------------------------------------------------------------------------------ */
-
-function answersTurn(h: number): void {
-  const due = dealsNow().pending.filter((p) => p.answers <= h);
-  if (!due.length) return;
-  setDeals({ pending: dealsNow().pending.filter((p) => p.answers > h) });
-  for (const p of due) {
-    const a = quoteDeal(p.deal), c = caseOf(p.deal.partner);
-    if (a.ok && typeof c !== 'string') { carryOut(p.deal, c); const w = dealWords(p.deal); news('INFO', `${nm(p.deal.partner)} says yes`, `We get ${w.get}. We give ${w.give}.`); } else news('MEDIUM', `${nm(p.deal.partner)} says no after all`, `${a.says}.`);
-  }
-}
 
 const orderName = (o: UnitOrder) => modelByCode.get(o.code)!.name;
 function ordersTurn(h: number): void {
@@ -445,8 +461,77 @@ export function namePrice(d: Deal): Deal | null {
   const flow = d.turns > 1 && [...d.give, ...d.get].some(each) ? ({ each: true } as const) : {}, ours = d.get.some((i) => i.kind !== 'money');
   const rest = { ...d, give: d.give.filter((i) => i.kind !== 'money'), get: d.get.filter((i) => i.kind !== 'money') };
   let x: Deal | undefined = ours ? { ...rest, give: [...rest.give, { kind: 'money', amount: 1e6, ...flow }] } : { ...rest, get: [{ kind: 'money', amount: 1e15, ...flow }] };
-  const same = (a: DealItem[], b: DealItem[]) => a.filter((i) => i.kind !== 'money').length === b.filter((i) => i.kind !== 'money').length && a.some((i) => i.kind === 'money') === b.some((i) => i.kind === 'money');
-  for (let k = 0; k < 3 && x; k++) { const a: Answer = quoteDeal(x), was: Deal = x; if (a.ok) return x; x = a.counters.find((c) => same(c.deal.give, was.give) && same(c.deal.get, was.get))?.deal; }
+  const same = (a: DealItem[], b: DealItem[]) => a.filter((i) => i.kind !== 'money').length === b.filter((i) => i.kind !== 'money').length && a.some((i) => i.kind === 'money') === b.some((i) => i.kind === 'money'), units = (l: DealItem[]) => l.reduce((n, i) => n + (i.kind === 'goods' ? i.units : 0), 0);
+  for (let k = 0; k < 3 && x; k++) { const a: Answer = quoteDeal(x), was: Deal = x; if (a.ok) return x; x = a.counters.find((c) => same(c.deal.give, was.give) && same(c.deal.get, was.get) && (ours || units(c.deal.give) >= units(was.give)))?.deal; }
+  return null;
+}
+/** What is on our side and nothing asked for it: given for nothing. Why it cannot be, or null. */
+export function giftWhyNot(asked: Deal): string | null {
+  const d = tidy(asked), c = caseOf(d.partner);
+  if (typeof c === 'string') return c;
+  if (c.hostile) return c.hostile;
+  if (!d.give.length || d.get.length) return 'A gift asks for nothing';
+  for (const i of d.give) {
+    if (i.kind !== 'money' && i.kind !== 'goods' && i.kind !== 'units' && i.kind !== 'forgive') return 'Only money, goods, units or a debt can be given away';
+    if (each(i)) return 'A gift is given once: choose "once"';
+    const h = handlerOf(i), l = h.block?.(i, 'us', c) ?? h.limit?.(i, 'us', c, 1)?.why; if (l) return l;
+  }
+  return cannotPay({ ...d, turns: 1 }, c);
+}
+/** How much warmer a gift of this worth makes them: the size of it against what a usual gift to them costs, and half for each one that follows too soon. */
+export function giftWarms(asked: Deal): number {
+  const d = tidy(asked), c = caseOf(d.partner); if (typeof c === 'string' || giftWhyNot(d)) return 0;
+  const worth = d.give.reduce((n, i) => n + (i.kind === 'forgive' ? Math.abs(handlerOf(i).worth(i, 'us', c, 1, 0)) / c.cash : costOfItem(i, 'us', c, 1)), 0), usual = Math.max(1, D().availability('gift', c.them).cost), row = VERBS.gift.regard!;
+  return Math.min(RELATION.goodwillMost - goodwill(c.them, c.me), row * Math.min(2, Math.sqrt(worth / usual)) * freshness(c.me, c.them, 'gift') * statecraft().bend(c.them, 'gift'));
+}
+export function giveGift(asked: Deal): Result {
+  const d = tidy(asked), why = giftWhyNot(d), c = caseOf(d.partner); if (why || typeof c === 'string') return { ok: false, reason: why ?? String(c) };
+  const by = giftWarms(d), full = VERBS.gift.regard! * freshness(c.me, c.them, 'gift') * statecraft().bend(c.them, 'gift'), size = full > 0 ? Math.min(1, by / full) : 0;
+  for (const i of d.give) handlerOf(i).deliver(i, 'us', c);
+  const bag = offerOf(d.give, false).bag; if (bag) shipNow(c.them, bag, {});
+  warm(c.them, c.me, by); moveTrust(c.them, c.me, VERBS.gift.trust! * size); gainPrestige(VERBS.gift.prestige! * size, 'send a gift'); markDone(c.me, c.them, 'gift');
+  touchStockpiles();
+  return { ok: true };
+}
+/** The least that would make them sign, or null: they sign already, or nothing would. */
+export const mend = (d: Deal): Counter | null => quoteDeal(d).counters[0] ?? null;
+/** "What would you want for this?": they fill in the other side themselves. What they need most of ours first, then money; for what we give, what they would pay. */
+export function wantFor(asked: Deal): Counter | null {
+  const d = tidy(asked), c = caseOf(d.partner);
+  if (typeof c === 'string' || c.hostile || (!d.give.length && !d.get.length)) return null;
+  const say = (x: Deal, w: string): Counter => ({ deal: x, says: w }), flow = d.turns > 1 && parts(d).some(([i]) => each(i)) ? ({ each: true } as const) : {}, one = (r: StockId): DealItem => ({ kind: 'goods', res: r, units: 1, ...flow });
+  if (!d.get.length) {
+    const p = namePrice(d); if (p) return say(p, `We would give ${dealWords(p).get}`);
+    // no money for it: goods they have over
+    for (const r of STOCK_IDS.filter((x) => !d.give.some((i) => i.kind === 'goods' && i.res === x)).sort((a, b) => c.facts.spare('them', b, !!flow.each) * c.facts.price(b) - c.facts.spare('them', a, !!flow.each) * c.facts.price(a))) {
+      const w = judge({ ...d, get: [] }, c).w, each1 = Math.abs(goodsWorth(one(r), 'them', c, d)); if (!(each1 > 0)) continue;
+      let units = Math.floor(w.gains / each1 / (1 + Math.max(0, judge({ ...d, get: [one(r)] }, c).ask.total)));
+      for (let n = 0; n < 4 && units >= 1; n++, units = Math.floor(units * 0.7)) { const x: Deal = { ...d, get: [{ ...one(r), units } as DealItem] }, a = quoteDeal(x); if (a.ok) return say(x, `We have no money for it. We would give ${dealWords(x).get}`); }
+    }
+    return null;
+  }
+  // they ask: what they are short of, as much as we can miss and it takes, then money for what is still missing
+  let x: Deal = { ...d, give: d.give.filter((i) => i.kind !== 'money') }; const named: string[] = [];
+  const lack = STOCK_IDS.filter((r) => !parts(d).some(([i]) => i.kind === 'goods' && i.res === r) && c.facts.need(r) >= 1 && c.facts.spare('us', r, !!flow.each) >= 1).sort((a, b) => c.facts.need(b) * c.facts.price(b) - c.facts.need(a) * c.facts.price(a)).slice(0, 2);
+  for (const r of lack) {
+    const gap = judge(x, c).w.gap, worth = goodsWorth(one(r), 'us', c, d); if (!(gap > 0) || !(worth > 0)) break;
+    const units = Math.floor(Math.min(gap / worth, c.facts.need(r) * (flow.each ? 1 : MARKET_RULES.rebuildTurns), c.facts.spare('us', r, !!flow.each) * (flow.each ? 1 : 0.5))); if (units < 1) continue;
+    const y: Deal = { ...x, give: [...x.give, { ...one(r), units } as DealItem] }, o = obstacle(y, c); if (o && !o.under) continue;
+    x = y; named.push(STOCKS[r].label.toLowerCase());
+  }
+  if (quoteDeal(x).ok) return say(x, named.length ? `${cap(named.join(' and '))}: we are short of it` : 'We want nothing more for it');
+  const paid = (y: Deal | null) => (y?.give ?? []).reduce((n, i) => n + (i.kind === 'money' ? i.amount : 0), 0), bare = named.length ? namePrice({ ...d, give: d.give.filter((i) => i.kind !== 'money') }) : null;
+  let p = namePrice(x) ?? namePrice({ ...d, give: d.give.filter((i) => i.kind !== 'money') });
+  if (p && bare && paid(bare) <= paid(p)) { p = bare; named.length = 0; } // money alone, and no more of it
+  if (!p) { const less = mend(d)?.deal; if (less && less.get.length && less.get.length < d.get.length) return wantFor(less); p = less ?? null; } // what they never give is off the paper first
+  return p && quoteDeal(p).ok ? say(p, named.length ? `${cap(named.join(' and '))}: we are short of it. And the rest in money` : `We want ${dealWords(p).give}`) : null;
+}
+const goodsWorth = (i: DealItem, g: Giver, c: Case, d: Deal): number => handlerOf(i).worth(i, g, c, runOf(i, d), 0) * later(d, c, i);
+/** The most of a good a side can put on this line. */
+export function mostOf(partner: string, i: DealItem, g: Giver): number | null {
+  const c = caseOf(partner); if (typeof c === 'string') return null;
+  if (i.kind === 'goods') return Math.floor(c.facts.spare(g, i.res, !!i.each) * (g === 'them' ? SIZE.goods[c.close.tier] : 1));
+  if (i.kind === 'money') return g === 'us' ? Math.max(0, i.each ? Math.floor(useSimStore.getState().treasury / Math.max(4, i.turns ?? 13) / 1e6) * 1e6 : Math.floor(useSimStore.getState().treasury / 1e6) * 1e6) : Math.max(0, Math.floor((i.each ? c.facts.weekly * MARKET_RULES.aiMoneyShare : c.reserves * SIZE.money[c.close.tier]) / 1e5) * 1e5);
   return null;
 }
 /** The terms they would take for this much of a good, bought from them or sold to them: what an offer of theirs, or our advisor, says. */
@@ -532,16 +617,22 @@ export function answerOffer(id: string, yes: boolean): Result {
   return { ok: true };
 }
 
+/** Their offer was talked over at the table instead: it is settled there, and nobody takes it badly. */
+export const dropOffer = (id: string): void => { setDeals({ offers: dealsNow().offers.filter((x) => x.id !== id) }); useNotificationStore.getState().dismiss(`trade:${id}`); };
+/** One line of a deal in words. */
+export function itemWords(partner: string, i: DealItem, g: Giver): string { const c = caseOf(partner); return typeof c === 'string' ? '' : cap(words(i, g, c)); }
+/** What they lack of ours, a turn. */
+export const theyLack = (partner: string, r: StockId): number => { const c = caseOf(partner); return typeof c === 'string' ? 0 : c.facts.need(r); };
 export const dealsTurn = (h: number): void => whole(dealsSteps(h));
 export function* dealsSteps(h: number): Bits {
   if (!me()) return;
   loansTurn(h);
-  answersTurn(h);
   ordersTurn(h);
   theftTurn(h);
   sabotageTurn(useCovertStore.getState().ops, h);
   learningTurn(h);
   promisesTurn(h);
+  powerTurn(h);
   yield;
   armsTurn(h);
   yield;
@@ -574,8 +665,8 @@ export function loanOffers(turns = 208): { lender: string; deal: Deal; amount: n
 }
 export interface Verb { id: string; label: string; tier: Tier; ok: boolean; why?: string }
 const VERB_ROWS: [string, string, Tier][] = [
-  ['goods1', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 1).map((r) => STOCKS[r].label.toLowerCase()).join(' and ')}`, 1],
-  ['goods2', `Trade ${STOCK_IDS.filter((r) => GOODS_TIER[r] === 2).map((r) => STOCKS[r].label.toLowerCase()).join(', ')}`, 2],
+  ['goods1', 'Trade every good but uranium', 1],
+  ['goods2', 'Sell us uranium', 3],
   ['loan', 'Borrow or lend money', ITEM_TIER.loan], ['vote', 'Ask for a vote or a stand', ITEM_TIER.vote], ['base', 'Lease land for a base', ITEM_TIER.lease], ['arms2', 'Buy older weapons', 2],
   ['arms3', 'Buy modern weapons', 3], ['tech', 'Buy, sell or swap knowledge', ITEM_TIER.tech], ['arms4', 'Buy their newest weapons', 4], ['sellArms', 'Sell them what our factories make', 2], ['joint', 'Work on a technology together', ITEM_TIER.joint],
 ];
@@ -596,6 +687,7 @@ export function thingsWith(them: string, g: Giver): { item: DealItem; text: stri
   for (const l of useEconomyStore.getState().finance.loans) if (g === 'them' && l.lender === them) out.push({ kind: 'forgive', loan: l.id });
   for (const t of ['NAP', 'TRADE', 'TRANSIT', 'DEFENCE', 'ALLIANCE'] as const) if (g === 'them') out.push({ kind: 'treaty', treaty: t });
   if (g === 'them') for (const b of ['GARRISON', 'AIR', 'NAVAL'] as const) out.push(priceLease(them, { kind: 'base', base: b, size: 1, province: sitesFor(them, b)[0]?.province, turns: BASES.lease.standard }));
+  if (!wireWhyNot(us, them)) { const lack = gridOf(to), i = { kind: 'power' as const, gw: Math.round(Math.max(0.1, Math.min(spareGw(from), Math.max(0.5, lack.asked * 1.02 - lack.can))) * 10) / 10, pay: 0, turns: 52 }; out.push(pricePower(them, i, g)); }
   for (const x of MODELS) if (!isRetired(x.code)) out.push({ kind: 'units', code: x.code, count: 1 }, { kind: 'design', code: x.code });
   for (const design of Object.keys(DESIGNS)) { const i = { kind: 'made' as const, design, count: lotOf(design), price: 0 }; out.push({ ...i, price: fairMade(i, g, c, c.ask(designTier(design), 1, false).total) }); }
   for (const t of TECHS) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }

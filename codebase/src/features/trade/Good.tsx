@@ -11,12 +11,12 @@ import { netOf } from '@/store/barFacts';
 import { renewStanding } from '@/store/dealDesk';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { askOf, buy, buyATurn, canPost, deals, listingsFor, post, posts, reprice, sellersOf, sellTo, withdraw, type Post, type Seller1, type StockRow } from '@/store/stockpiles';
-import { useUIStore } from '@/store/uiStore';
+import { openTable } from '@/store/meeting';
 import { Bar } from '@/ui/Bar';
 import { Country } from '@/ui/Country';
 import { Button } from '@/ui/kit';
 import { Painted } from '@/ui/icons/Painted';
-import { changed, Choice, field, Line, nameOf, Note, stepWord, useTrade } from './common';
+import { changed, Choice, field, Line, nameOf, Note, stepWord } from './common';
 
 /** The terms a deal may run. */
 export const TERMS = [4, 13, 26, 52] as const;
@@ -25,7 +25,7 @@ type Said = { text: string; bad: boolean } | null;
 const unitOne = (id: StockId) => (REAL[id].unit === 't' ? 'a tonne' : REAL[id].unit === 'barrels' ? 'a barrel' : `a ${REAL[id].unit}`);
 /** "+4K" and "−120K": what the bar reads. */
 const flow = (id: StockId, n: number, used: number) => (Math.abs(n) < 0.005 * Math.max(used, 1) ? '0' : `${n < 0 ? '−' : '+'}${amountNumber(id, Math.abs(n))}`);
-const talkTo = (partner: string, draft: Deal) => { useTrade.setState({ tab: 'deals', partner, draft }); useUIStore.getState().openTopic('trade'); };
+const talkTo = (partner: string, draft: Deal) => openTable(partner, draft);
 const Terms = ({ value, onChange }: { value: number; onChange: (n: number) => void }) => <Line label="For"><Choice label="Turns" value={value} onChange={onChange} options={TERMS.map((v) => ({ v: v as number, text: `${v}` }))} /><span className="shrink-0 text-th-label text-th-muted">turns</span></Line>;
 const HowMuch = ({ how, onChange }: { how: How; onChange: (h: How) => void }) => <Choice label="Once or every turn" value={how} onChange={onChange} options={[{ v: 'turn' as How, text: 'So much a turn' }, { v: 'once' as How, text: 'Once' }]} />;
 

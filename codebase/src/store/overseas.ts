@@ -202,7 +202,7 @@ export function overseasOpinion(a: string, b: string): number {
 /** Units of `n` standing in `host`'s country, and in one province. */
 const unitsIn = (n: string, host: string) => useUnitStore.getState().units.filter((u) => u.nation === n && u.strength > 0 && useWorldStore.getState().provinces.get(u.location)?.nationId === host).length;
 const unitsAt = (n: string, pid: number) => useUnitStore.getState().units.filter((u) => u.nation === n && u.strength > 0 && u.location === pid).length;
-addOpinionTerm(overseasOpinion);
+addOpinionTerm(overseasOpinion, 'Bases and holdings abroad');
 
 /* -- views ----------------------------------------------------------------------------------------- */
 

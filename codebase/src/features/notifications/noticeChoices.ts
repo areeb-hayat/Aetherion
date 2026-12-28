@@ -3,7 +3,8 @@
  *  buttons; the event log shows the same ones inline. `run` returns a few words about what happened, if anything. */
 import { useDialogueStore } from '@/store/dialogueStore';
 import { effectWords, waysToAnswer } from '@/store/answers';
-import { dipOrders, dipClick } from '@/store/dipRing';
+import { openMeeting, openTable } from '@/store/meeting';
+import { groupOfAct } from '@/store/meetingActs';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore } from '@/store/worldStore';
 import { effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
@@ -13,6 +14,8 @@ import { PATH_NOTICE } from '@/store/pathFollow';
 import { deals, posts } from '@/store/stockpiles';
 import { renewStanding, offers, answerOffer } from '@/store/dealDesk';
 import { closeBase, renewal, renewLease } from '@/store/leases';
+import { setCut, useGrid } from '@/store/grid';
+import { useUIStore } from '@/store/uiStore';
 import { useOverseasStore } from '@/store/overseas';
 import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
@@ -53,6 +56,12 @@ export function noticeChoices(e: GameEvent): Choice[] {
     return out;
   }
 
+  // Power runs short: who goes without, or more of it (store/grid)
+  if (/^(Next turn we|We) need .* GW and make/.test(e.headline)) {
+    const now = useGrid.getState().cut; for (const [id, label] of [['civil', 'Works go without'], ['towns', 'Towns go without'], ['arms', 'Arms works go without']] as const) out.push({ id, label: id === now ? `${label} (as now)` : label, kind: 'secondary', run: () => { setCut(id); return `${label} first`; } });
+    return [{ id: 'more', label: 'Make or buy more', run: () => { useUIStore.getState().openSubject({ kind: 'grid', id: 'grid' }); } }, ...out];
+  }
+
   // a weapon we follow: its way, open at the step that waits (store/pathFollow)
   if (e.id.startsWith(PATH_NOTICE)) return [{ id: 'path', label: 'Show the way', run: () => { showPath(e.id.slice(PATH_NOTICE.length)); return undefined; } }];
 
@@ -71,6 +80,7 @@ export function noticeChoices(e: GameEvent): Choice[] {
     const o = offers().find((x) => x.id === e.id.slice(6));
     if (o) {
       out.push({ id: 'trade-yes', label: 'Accept', run: () => { const r = answerOffer(o.id, true); return r.ok ? 'Deal signed' : r.reason ?? 'Refused'; } });
+      if (!o.terms) out.push({ id: 'trade-talk', label: 'Negotiate', kind: 'secondary', hint: 'Sit down with them over their offer', run: () => { openTable(o.partner, o.deal, o.id); } });
       out.push({ id: 'trade-no', label: 'Decline', kind: 'secondary', run: () => { answerOffer(o.id, false); return 'Declined'; } });
     } else out.push({ id: 'trade-gone', label: 'It has lapsed', kind: 'secondary', run: () => undefined });
   }
@@ -99,25 +109,18 @@ export function noticeChoices(e: GameEvent): Choice[] {
   const nation = namedNation(e);
   const pending = useDialogueStore.getState().pending;
   const offer = pending.find((p) => e.id === `offer:${p.id}`) ?? (nation && !e.id.startsWith('act:') ? pending.find((p) => p.from === nation) : undefined);
-  if (offer) for (const w of waysToAnswer(offer)) out.push(w);
+  if (offer) { for (const w of waysToAnswer(offer)) out.push(w); out.push({ id: 'talk', label: 'Talk to them', kind: 'secondary', hint: 'The letter waits', run: () => { openMeeting(offer.from); } }); }
 
   // something done to us that asks for no answer: give it back in kind, or let it pass (S11)
   const did = e.id.startsWith('act:') ? e.id.split(':') : null;
   if (did && playerActor()) {
     const [, by, verb] = did, a = useDiplomacyStore.getState().availability(verb, by);
-    if (a.ok) out.push({ id: 'kind', label: 'Answer in kind', kind: 'danger', hint: `We do the same to them. ${effectWords(verb)}`, run: () => { const r = useDiplomacyStore.getState().act(verb, by); return r.ok ? 'Answered in kind' : r.reason; } });
+    if (a.ok) out.push({ id: 'kind', label: 'Answer in kind', kind: 'danger', hint: `We do the same to them. ${effectWords(verb)}`, run: () => { openMeeting(by, groupOfAct(verb), verb === 'sanctions' ? 'aims' : verb); } });
     out.push({ id: 'pass', label: 'Let it pass', kind: 'secondary', hint: 'Nothing changes (also if we say nothing)', run: () => 'Noted' });
   }
 
   // reply to the country
-  if (nation && !offer && !did) for (const o of dipOrders(nation).filter((x) => x.id === 'talk' || x.id === 'threaten')) {
-    if (o.tone === 'bad') continue;
-    out.push({
-      id: o.id, label: o.id === 'talk' ? 'Improve ties' : 'Denounce', kind: o.id === 'talk' ? 'secondary' : 'danger', hint: o.why,
-      // the stage button is itself the confirmation: the second click the ring asks for is made here
-      run: () => { let r = dipClick(nation, o); if (r === 'Click again to confirm') r = dipClick(nation, o); return r === 'Done' ? (o.id === 'talk' ? 'Relations improved' : 'Denounced') : r; },
-    });
-    }
+  if (nation && !offer && !did && nation !== playerActor()) out.push({ id: 'talk', label: 'Talk to them', kind: 'secondary', run: () => { openMeeting(nation); } });
   if (nation) out.push({ id: 'country', label: 'Open country', kind: 'secondary', run: () => { showNation(nation); } });
 
   // a depot running out

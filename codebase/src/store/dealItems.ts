@@ -9,6 +9,7 @@ import { GOODS_TIER, ITEM_TIER, LOAN, NEED, ORDER, SIZE, TECH, type Tier } from 
 import { DRILL_FRIENDS } from '@/config/combatDictionary';
 import { MARKET_RULES } from '@/config/stockMarket';
 import { STOCKS } from '@/config/stockpiles';
+import { MARKUPS } from '@/config/stockMarket';
 import { TREATY_LABEL, type TreatyType } from '@/config/diplomacy';
 import { BASES } from '@/config/overseas';
 import { VOTING } from '@/config/orgs';
@@ -56,6 +57,11 @@ import { tradeView } from '@/sim/tradeView';
 import { pledgeDuty } from '@/store/tradeActs';
 import { armsBanned, moneyBarred, sanctionedSectors, T, weightOfSectors } from '@/store/tradeState';
 import { money } from '@/lib/format';
+import { GRID } from '@/config/grid';
+import { gridOf } from '@/sim/powerChannel';
+import { gwText } from '@/store/grid';
+import { spareGw, wireWhyNot } from '@/store/gridWays';
+import { openLine } from '@/store/powerLines';
 
 import { ARMS_TRADE, batchOf, DESIGNS, pieces } from '@/config/armsDictionary';
 import { designTier, fairPrice, hasUseFor, lotOf, placeOrder, saleWhyNot, turnsToFill, worthOf } from '@/store/armsOrders';
@@ -126,6 +132,20 @@ const goodsItem: Handler<'goods'> = {
   deliver: () => { /* goods move together, with their money, in one order: the desk ships them */ },
   words: (i) => `${amountGoods(i.res, i.units)}${i.each ? ' a turn' : ''}`,
 };
+
+/** The least a good may be sold for: what it takes to make it, as a share of the price it fetches. */
+export const GOODS_COST = 1 + Math.min(...MARKUPS);
+/** Dollars a thing takes from whoever gives it, so that nobody sells under it; 0 for what is not used up by giving (docs/SPEC_CLEAR_PLAY.md 5c). `turns`: how long this line runs. */
+export function costOfItem(i: DealItem, g: Giver, c: Case, turns: number): number {
+  const by = g === 'us' ? c.me : c.them, to = g === 'us' ? c.them : c.me;
+  if (i.kind === 'goods') return i.units * c.facts.price(i.res) * GOODS_COST * turns;
+  if (i.kind === 'made') return DESIGNS[i.design] ? worthOf(i.design) * i.count : 0;
+  if (i.kind === 'units') { const x = modelByCode.get(i.code); return x ? spareUnits(by, i.code).slice(0, i.count).reduce((n, u) => n + wornShare(u, to), 0) * Math.min(newPrice(c.me, x.type, i.code), newPrice(c.them, x.type, i.code)) * ORDER.usedPrice * GOODS_COST : 0; }
+  if (i.kind === 'power') return i.gw * GRID.price * GOODS_COST * i.turns;
+  return i.kind === 'money' ? i.amount * turns : 0;
+}
+/** What a thing is worth to us, in dollars: money and goods at the going price, the rest at what they would have to be paid for it. */
+export const worthToUs = (i: DealItem, c: Case, turns: number): number => (i.kind === 'money' ? i.amount * turns : i.kind === 'goods' ? i.units * c.facts.price(i.res) * turns * c.facts.link.arrives : i.kind === 'made' ? fairMade(i, 'them', c, 0) * i.count : i.kind === 'power' ? i.gw * GRID.price * i.turns : Math.max(0, -handlerOf(i).worth(i, 'them', c, turns, 0)) / c.cash);
 
 /* ---- loans ---------------------------------------------------------------------------------------------------------------------- */
 
@@ -442,6 +462,27 @@ const baseItem: Handler<'base'> = {
   words: (i, _g, c) => { const s = siteOf(i, c); return `${i.renew ? 'more time for our' : 'a lease on ground for our'} ${baseName(i.base, i.size)}${typeof s === 'string' ? '' : ` in ${s.name}`}${i.rent ? `, ${money(i.rent)} a year` : ''} for ${termOf(i)} turns`; },
 };
 
+/** What a gigawatt a turn is worth between these two, in dollars: the going price; one who is not short of it takes it only when it is cheap. */
+export const fairPower = (i: Of<'power'>, g: Giver, c: Case, ask: number): number => { const each = i.gw * GRID.price; return g === 'them' ? (each * (1 + Math.max(0, ask))) / c.cash : (each * c.cash * (needsPower(c.them) > 0 ? 1 : 0.8)) / (1 + Math.max(0, ask)); };
+const needsPower = (n: string): number => { const x = gridOf(n); return Math.max(0, x.asked - x.can); };
+const powerItem: Handler<'power'> = {
+  tier: () => ITEM_TIER.power, mutual: true,
+  block: (i, g, c) => {
+    if (!(i.gw > 0) || !(i.pay >= 0) || !(i.turns >= 1)) return 'Name how much, the price and the turns';
+    const why = wireWhyNot(c.me, c.them); if (why) return why;
+    if (g === 'them') return spareGw(c.them) < 0.1 ? `${nm(c.them)} has no Power to spare` : i.pay > treasury() ? 'The treasury cannot pay that' : null;
+    return i.gw > spareGw(c.me) + 1e-6 ? `We have only ${gwText(spareGw(c.me))} GW to spare` : null;
+  },
+  limit: (i, g, c) => {
+    const x = gridOf(g === 'them' ? c.me : c.them), most = Math.floor(Math.min(g === 'them' ? spareGw(c.them) : needsPower(c.them) + 0.05 * x.asked, Math.max(0, GRID.abroad * x.asked - x.bought)) * 100) / 100, turns = Math.min(i.turns, SIZE.turns[c.close.tier]);
+    if (i.gw <= most && turns === i.turns) return null;
+    return { item: most >= 0.05 ? { ...i, gw: Math.min(i.gw, most), turns } : null, why: i.gw > most ? `${nm(c.them)} ${g === 'them' ? 'can let us have' : 'would take'} ${gwText(most)} GW, no more` : `They sign for ${turns} turns at most` };
+  },
+  worth: (i, g, c, _t, ask) => { const over = (g === 'us' ? fairPower(i, g, c, ask) - i.pay : i.pay - fairPower(i, g, c, ask)) * i.turns * c.cash; return over < 0 ? over / (1 + Math.max(0, ask)) : over; },
+  deliver: (i, g, c) => openLine(g === 'us' ? c.me : c.them, g === 'us' ? c.them : c.me, i.gw, i.pay, i.turns),
+  words: (i) => `${gwText(i.gw)} GW of Power for ${money(i.pay)} a turn, ${i.turns} turns`,
+};
+
 const voteItem: Handler<'vote'> = {
   tier: () => ITEM_TIER.vote,
   block: (i, g, c) => {
@@ -506,6 +547,6 @@ const liftItem: Handler<'lift'> = {
   words: (i, g) => `${g === 'us' ? 'our' : 'their'} ${LIFT[i.what].says}`,
 };
 
-export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
+export const HANDLERS: { [K in ItemKind]: Handler<K> } = { money: moneyItem, goods: goodsItem, loan: loanItem, forgive: forgiveItem, units: unitsItem, made: madeItem, tech: techItem, design: designItem, joint: jointItem, treaty: treatyItem, base: baseItem, power: powerItem, vote: voteItem, duty: dutyItem, lift: liftItem, stand: standItem };
 export const handlerOf = (i: DealItem): Handler<ItemKind> => HANDLERS[i.kind] as unknown as Handler<ItemKind>;
 export { sanctioning, spareUnits, friendOf };

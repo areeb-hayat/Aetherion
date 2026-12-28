@@ -4,6 +4,7 @@ import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
 import { developmentsAt, freeZone, type DevelopmentView } from '@/store/buildings';
 import { useRiverPorts, naturalTier } from '@/store/riverPorts';
+import { basesIn } from '@/store/worldBases';
 import { baseZones } from '@/store/baseZones';
 import { depositsOf } from '@/store/deposits';
 import { groundOf } from '@/sim/terrain';
@@ -69,7 +70,7 @@ export function sitesOf(p: Province, all = false): Site[] {
   }
   if (useRiverPorts.getState().built[p.id] || naturalTier(p.id)) add('River port', zoneById(useRiverPorts.getState().built[p.id]?.zone ?? -1) ?? zonesOf(p.id).find((z) => z.g.includes('river') && !taken.has(z.id)) ?? null);
   // the military bases, each on its own zone (click it to recruit); an airfield already drawn there is not drawn twice
-  for (const b of baseZones(p.id)) if (!out.some((s) => s.zone?.id === b.zone)) { taken.delete(b.zone); add(BASE_ART[b.kind], zoneById(b.zone) ?? null); }
+  for (const b of baseZones(p.id, basesIn(p.id))) if (!out.some((s) => s.zone?.id === b.zone)) { taken.delete(b.zone); add(BASE_ART[b.kind], zoneById(b.zone) ?? null); }
   // raw resources lie on their own zones, and show there until something stands on them
   for (const d of depositsOf(p.id)) if (!taken.has(d.zone) && !out.some((s) => s.zone?.id === d.zone)) out.push({ kind: `RAW|${d.res}`, zone: zoneById(d.zone) ?? null });
   return out;

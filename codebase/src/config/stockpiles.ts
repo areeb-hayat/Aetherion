@@ -19,7 +19,7 @@ export const BAR_STOCKS: readonly StockId[] = STOCK_IDS.slice(0, 7);
 
 export const STOCKS: Record<StockId, { label: string; from: string[]; use: string }> = {
   OIL: { label: 'Oil', from: ['oil'], use: 'Moving armies, flying, sailing, industry' },
-  POWER: { label: 'Gas and coal', from: ['gas', 'coal'], use: 'Power for provinces and factories' },
+  POWER: { label: 'Energy', from: ['gas', 'coal'], use: 'Gas and coal: what the power stations burn' },
   FOOD: { label: 'Food', from: ['wheat', 'rice', 'maize', 'livestock', 'fish', 'sugar', 'coffee', 'cocoa', 'tea'], use: 'Feeding people and troops' },
   METAL: { label: 'Materials', from: ['iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'timber', 'rubber'], use: 'Building, equipment and spares' },
   RARE: { label: 'Rare materials', from: ['rare_earths', 'lithium', 'cobalt', 'titanium'], use: 'Electronics, aircraft and missiles' },
@@ -86,8 +86,6 @@ export const STOCK_RULES = {
   bite: {
     /** Unrest points a turn at a full famine. */
     foodUnrest: 0.6,
-    /** Share of output (and so of tax) a full blackout takes. */
-    powerOutput: 0.15,
     /** Units move at 1 - oilSlow x unmet of their pace, never below slowFloor. */
     oilSlow: 0.6,
     slowFloor: 0.4,

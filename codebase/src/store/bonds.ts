@@ -70,6 +70,8 @@ export function feel(actor: string, them: string, verb: string, friendly: boolea
   moveDread(them, actor, (row.fear ?? 0) * share);
   return share;
 }
+/** An act was done whose worth was reckoned elsewhere: the next one like it is worth less. */
+export function markDone(actor: string, them: string, verb: string): void { own(); const k = `${actor}>${them}:${verb}`, last = useBonds.getState().last, l = last[k]; last[k] = { at: hours(), n: freshness(actor, them, verb) < 1 && l ? l.n + 1 : 0 }; }
 /** A new leader keeps only this share of what was felt about others. */
 export function forget(nation: string, keep: number): void {
   own();
@@ -77,4 +79,4 @@ export function forget(nation: string, keep: number): void {
   for (const m of [s.good, s.trust, s.dread]) for (const k of Object.keys(m)) if (k.startsWith(head)) m[k] = { v: m[k].v * keep, at: m[k].at };
   useBonds.setState((x) => ({ dreadRev: x.dreadRev + 1 }));
 }
-addOpinionTerm((a, b) => { const f = useBonds.getState().good[`${a}>${b}`]; return f ? goodwill(a, b) : 0; });
+addOpinionTerm((a, b) => { const f = useBonds.getState().good[`${a}>${b}`]; return f ? goodwill(a, b) : 0; }, 'Visits, gifts and help'); 

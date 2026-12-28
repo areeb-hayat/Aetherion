@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1, 2 and 3 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 7 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -716,3 +716,22 @@ The owner was not asked about these.
 28. **Gold** lowers the interest we pay. The game has no prices that rise, so it cannot steady them.
 29. Most of the one things a resource does have a limit for the whole country, so that a large country does not get it all for nothing (`config/ores.ts`).
 30. The new works borrow the drawings of works alike (a nickel mine looks like a copper mine) until the owner approves new pieces.
+31. A deal we signed waits when our money is short, and goes on by itself when there is money again: it is one paper already signed, not a new work.
+32. A new campaign opens with up to three sellers for each good we buy, on terms of 18 to 52 turns, so that they do not all end at once. Our people and firms go on paying for what they use.
+33. A country that dislikes us (regard under −30) sells us nothing. A cool one asks up to a quarter more. This holds alike on the market page and at the table; uranium still comes only from close friends.
+34. So much a turn is sold only out of what a country makes beyond its own use.
+35. A good costs us 70% of its world price in our own books: under that, the bar on the paper turns red.
+36. Lines signed on one paper stand and fall together. Ending one ends all, and what we had for nothing is paid back.
+37. A gift warms by its worth against a usual gift, and never more than twice as much.
+38. An ultimatum and a private demand are answered across the table at once, not a turn later.
+39. Asylum stands under Pressure, because it angers them. The blockade of their ports is a tile under War and peace; it can still be ordered at sea as well.
+40. Until slice 15 "Our agents there" in the meeting holds the page of the secret service as it was.
+41. Power starts from what each country really used and made: 3,385 GW in the world, Pakistan 18.3 of 19.1. What a country could make beyond that stands idle at first, a little where the real country is short, more where it is not.
+42. When it is short and nothing was chosen, works and mines go without first; then arms works; the towns last.
+43. New stations: gas (new: quick, half as dirty as coal, 28K t of Energy a turn a GW), coal (40K t), nuclear (one uranium a turn), sun, wind, dams, wind at sea. Power nobody needs burns nothing, and clean Power spares the Energy of the old stations.
+44. Dark towns: up to 0.8 unrest a turn in every province. Idle works: up to 12% of the country's output. Radar and shields go blind under half their Power.
+45. Power is bought at the table by the gigawatt, about $11M a turn each. It takes a trade treaty and land that touches; at most three tenths of what a country needs may come from abroad.
+47. Every base has a slip of paper in its country's colour with the sign of its kind; ours too. The number beside the sign is how many units stood there when we last saw it; it fades after a turn and goes after eight. Submarines are never told.
+48. We see a base from our own ground beside it, by radar (aircraft and ships, not camps), by a drone or a flight, from orbit and through agents (the last two as good as our intelligence on that country).
+49. **Send a flight to look** stands on every base of others: a drone or a jet, once a turn each, at once. Each battery that covers the place brings it down 2 times in 10, together at most 6 in 10; in peace they mind it (3 points, 6 when they shot it down).
+46. The gas station uses the picture and the model of the coal station until the owner has seen its own.

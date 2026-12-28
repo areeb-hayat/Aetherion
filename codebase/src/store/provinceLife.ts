@@ -12,7 +12,7 @@ import { devIndex } from '@/config/economy';
 import { landmarksIn, wonderIn } from '@/config/landmarks';
 import { ENGINES, PROVINCE_GROWTH as G, type EngineId } from '@/config/provinceGrowth';
 import { anyBlockade, blockadeCut } from '@/sim/damageChannel';
-import { effectsOf } from '@/sim/buildingChannel';
+import { townsDark, worksDark } from '@/sim/powerChannel';
 import { neighbours } from '@/sim/graph';
 import { provinceCoastal } from '@/sim/geography';
 import { growthRate, populationFactor, yearsElapsed } from '@/sim/growth';
@@ -166,7 +166,7 @@ export function enginesOf(pid: number): Push[] {
   if (lv.industry > 0) say('work', 'Factories give work', E.work.industry * lv.industry);
   if (p.data.economy.resourceOutput > 0) say('work', 'What the ground holds', E.work.mines * Math.min(1, p.data.economy.resourceOutput / pop / E.work.minesFull));
   if (dp && dp.jobs > 0) say('work', 'Jobs in what was built here', E.work.jobs * Math.min(0.5, dp.jobs / Math.max(1, dp.workforce)));
-  const dark = Math.max(unmetOf(n, 'POWER'), 1 - effectsOf(n).powerRatio), heavy = Math.min(1, lv.industry / 3);
+  const dark = Math.max(townsDark(n), worksDark(n)), heavy = Math.min(1, lv.industry / 3);
   if (dark > 0.02) say('work', 'The power goes out', E.work.dark * Math.min(1, dark) * (0.4 + 0.6 * heavy));
   const metal = unmetOf(n, 'METAL'); if (metal > 0.05 && heavy > 0) say('work', 'Factories wait for metal', E.work.noMetal * metal * heavy);
   // trade

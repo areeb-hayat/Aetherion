@@ -18,26 +18,26 @@ The step is the lower of what regard and trust allow.
 | Step | Regard from | Trust from | Share of their spare goods | Share of their reserves at once | Share of the largest loan | Units in one order | Turns a standing deal may run | Turns a loan may run |
 |---|---|---|---|---|---|---|---|---|
 | Hostile | below that |  | 0% | 0% | 0% | 0 | 0 | 0 |
-| Neutral | -30 | 20 | 25% | 5% | 0% | 0 | 13 | 0 |
-| Friendly | 30 | 40 | 50% | 15% | 40% | 2 | 26 | 208 |
-| Close | 50 | 50 | 100% | 30% | 75% | 4 | 52 | 416 |
+| Neutral | -30 | 20 | 100% | 5% | 0% | 0 | 52 | 0 |
+| Friendly | 30 | 40 | 100% | 15% | 40% | 2 | 52 | 208 |
+| Close | 50 | 50 | 100% | 30% | 75% | 4 | 104 | 416 |
 | Ally | 62 | 55 | 100% | 40% | 100% | 8 | 104 | 520 |
 
 Sharing a bloc counts as 8 regard, a pact to fight for each other 12; their fear of us above 40 counts 0.25 a point, up to 12.
 
 | What | Needs |
 |---|---|
-| Oil | Friendly |
-| Gas and coal | Neutral |
+| Oil | Neutral |
+| Energy | Neutral |
 | Food | Neutral |
-| Materials | Friendly |
-| Rare materials | Friendly |
+| Materials | Neutral |
+| Rare materials | Neutral |
 | Uranium | Close |
-| Ammunition | Friendly |
+| Ammunition | Neutral |
 | Steel | Neutral |
-| Aluminium | Friendly |
-| Electronics | Friendly |
-| Explosives | Friendly |
+| Aluminium | Neutral |
+| Electronics | Neutral |
+| Explosives | Neutral |
 | Money | Neutral |
 | A loan, either way | Friendly |
 | A vote | Friendly |
@@ -54,6 +54,7 @@ Sharing a bloc counts as 8 regard, a pact to fight for each other 12; their fear
 | Defence pact | Close |
 | Alliance | Close |
 | A leased base (S7b) | Close |
+|  | Neutral |
 | Weapons up to generation 3 | Friendly |
 | Weapons up to generation 4 | Close |
 | Weapons of a newer generation | Ally |
@@ -82,7 +83,7 @@ Added to an even trade, never below the floor and never above 80%. The premium f
 
 Cash is worth 105% to a treasury with under 8% of a year's income in it and 95% to one with over 50%. Oil, Materials, Ammunition are worth 20% more to a country at war. A point of goodwill is 0.1% of a year of their income; money can buy up to 15 points towards a treaty, 40 towards a vote and 15 towards a base. A favour of ours is worth 30% of the points at stake.
 
-Governments ask at home about large deals: 1 turn from 0.4% of a year's output, 2 turns from 1% of a year's output, 4 turns from 3% of a year's output; a cautious leader 1 more.
+Every offer is answered in the same turn, however large.
 
 ## Word given
 

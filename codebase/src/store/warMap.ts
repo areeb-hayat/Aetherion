@@ -26,6 +26,9 @@ import { portCell } from '@/sim/naval';
 import { PROJECTS } from '@/config/projects';
 import { partOf, projectsOnMap } from '@/store/projects';
 import type { PaintedName } from '@/ui/icons/Painted';
+import { SCOUT } from '@/config/scout';
+import { baseSays, lookIfDue, seenOn, seenTurns } from '@/store/baseSight';
+import { holderOf, unitsOn, worldBases } from '@/store/worldBases';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
 import { weSee } from '@/store/sight';
@@ -43,15 +46,20 @@ interface Base { key: string; at: Place; pid: number; w: number; h: number; rank
 export interface UnitMark extends Base { kind: 'units'; side: 'own' | 'enemy' | 'ally'; nation: string; ids: string[]; icon: string; strength: number; short: boolean; label: string; picked: boolean }
 export interface StretchMark extends Base { kind: 'stretch'; us: string; them: string; ours: number; theirs: number; share: number; sure: boolean; ids: string[] }
 export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number; /** They have only just met: it is fought when the turn ends. */ coming: boolean }
-export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base' | 'broken'; says: string; bad: boolean; /** How far the repairs are, when all of it is being put right. */ part?: number; need?: Need; bases?: InstallationKind[]; count: number }
+export interface SignMark extends Base { kind: 'need' | 'rebels' | 'broken'; says: string; bad: boolean; /** How far the repairs are, when all of it is being put right. */ part?: number; need?: Need; count: number }
+/** The bases of a province, in the colours of whoever has them: which kinds, and how many units stood on each when we last saw it (store/baseSight). */
+export interface PostMark extends Base { kind: 'post'; nation: string; own: boolean; kinds: { kind: InstallationKind; n: number | null; /** A memory: seen some turns ago. */ old: boolean }[]; says: string; count: number }
 /** A national project where it stands: growing stage by stage, then there for good. */
 export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; says: string }
 /** A flood, a strike, a find, a fair: at its own place on the map. */
 export interface HappeningMark extends Base { kind: 'happening'; says: string; icon: PaintedName; bad: boolean }
-export type Mark = HappeningMark | UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
+export type Mark = PostMark | HappeningMark | UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
 
+const KINDS: InstallationKind[] = ['AIR_BASE', 'NAVAL_YARD', 'ACADEMY'];
+/** The tag of a base, px. */
+export const POST = { h: 24, pad: 12, icon: 20, digit: 8 } as const;
 /** Size on the screen, px. */
-export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], broken: [28, 28], rebels: [28, 28] } as const;
+export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], broken: [28, 28], rebels: [28, 28] } as const;
 /** Map units in one px of the screen, at this height of the camera. */
 export const mapPerPx = (alt: number, h: number) => (alt * 0.6886) / Math.max(1, h);
 /** Rounded to steps of half as much again, so groups do not change with every turn of the wheel. */
@@ -224,7 +232,21 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const mx = list.reduce((t, q) => t + centre(q)![0], 0) / list.length, my = list.reduce((t, q) => t + centre(q)![1], 0) / list.length, near = (q: number) => (centre(q)![0] - mx) ** 2 + (centre(q)![1] - my) ** 2, pid = list.reduce((a, b) => (near(b) < near(a) ? b : a));
     add({ kind: 'rebels', key: `rebels${pid}`, at: centre(pid)!, pid, ...size('rebels'), rank: 7, says: list.length === 1 ? `Rebels hold ${nameOf(pid)}` : `Rebels hold ${list.length} provinces here`, bad: true, count: list.length });
   }
-  if (!far && !v.living) for (const [pid, list] of group(useUnitStore.getState().installations.filter((i) => i.nation === me && controllerOf(i.province) === (i.lease ?? me)), (i) => i.province)) { const kinds = list.map((i) => i.kind), at = kinds.every((k) => k === 'NAVAL_YARD') ? quayOf(pid) : centre(pid); if (at) add({ kind: 'base', key: `base${pid}`, at, pid, ...size('base'), rank: 9, says: kinds.map((k) => INSTALLATION_LABEL[k]).join(', '), bad: false, bases: kinds, count: kinds.length }); }
+  // the bases of every country, ours among them
+  if (v.alt < LOD.posts) {
+    lookIfDue(); const close = !!v.living && v.alt < (v.close ?? DRAWINGS.full), t = me;
+    for (const [pid, all] of worldBases()) {
+      const c = centre(pid); if (!c || !seen(c, close ? 400 : 90)) continue;
+      for (const [n, list] of group(all, holderOf)) {
+        const kinds = [...list].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind)).map((b) => { const s = n === t ? null : seenOn(b); return { b, kind: b.kind, n: n === t ? unitsOn(b).length : s && seenTurns(s) <= SCOUT.stale ? s.n.reduce((q, x) => q + x[1], 0) : null, old: !!s && seenTurns(s) > 1 }; });
+        const zones = close ? baseZones(pid, all) : [], put = (ks: typeof kinds, at: Place, key: string) => add({ kind: 'post', key, at, pid, dx: 0, dy: 0, w: POST.pad + ks.reduce((q, k) => q + POST.icon + (k.n === null ? 0 : POST.digit * String(k.n).length), 0), h: POST.h, rank: n === t ? 9.4 : 9.5, nation: n, own: n === t, kinds: ks.map(({ kind, n: q, old }) => ({ kind, n: q, old })), count: ks.length,
+          says: ks.map(({ b }) => `${useWorldStore.getState().nations.get(n)?.name ?? ''}: ${INSTALLATION_LABEL[b.kind].toLowerCase()} at ${nameOf(pid)}. ${n === t ? '' : `${baseSays(b)}.`}`.trim()).join(' ') }, `post${n}`);
+        if (close) for (const k of kinds) { const z = zones.find((x) => x.kind === k.kind); put([k], (z ? zoneById(z.zone)?.c as Place : undefined) ?? c, `post${pid}|${n}|${k.kind}`); }
+        else put(kinds, kinds.every((k) => k.kind === 'NAVAL_YARD') ? quayOf(pid) ?? c : c, `post${pid}|${n}`);
+      }
+    }
+  }
+
 
   const { spots, joined } = spread(things, [...v.panels, ...(v.capitals ?? [])], had);
   const final = (k: string): string => (joined.has(k) ? final(joined.get(k)!) : k);
@@ -232,6 +254,7 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const s = spots.get(k);
     if (s) { m.dx = Math.round(s.dx); m.dy = Math.round(s.dy); marks.push(m); continue; }
     const into = by.get(final(k));
+    if (m.kind === 'post' && into?.kind === 'post' && into !== m) { into.count += m.count; into.says = `${useWorldStore.getState().nations.get(m.nation)?.name}: ${into.count} bases close together. Come closer to see each`; }
     if (m.kind === 'units' && into?.kind === 'units' && into !== m) { into.ids = [...into.ids, ...m.ids]; into.strength += m.strength; into.short ||= m.short; into.label = `${into.ids.length} units`; }
   }
   had = new Map(marks.map((m) => [m.key, [m.dx, m.dy] as [number, number]]));

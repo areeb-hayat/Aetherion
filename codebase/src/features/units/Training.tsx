@@ -11,7 +11,7 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useUnitStore } from '@/store/unitStore';
-import { adoptDoctrine, doctrineCost, doctrineOf, drillPrice, drillWatchers, drillWhyNot, hostHere, skillLines, useTraining } from '@/store/training';
+import { adoptDoctrine, doctrineCost, doctrineOf, drillPrice, drillWhyNot, skillLines, useTraining } from '@/store/training';
 import type { Unit } from '@/sim/units';
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
@@ -23,9 +23,9 @@ export function UnitTraining({ unit: u }: { unit: Unit }) {
   const now = useSimStore((s) => s.gameHours);
   useUnitStore((s) => s.rev);
   const lines = skillLines(u), S = useUnitStore.getState();
-  const [wanted, setWanted] = useState<Skill | ''>(''), [partner, setPartner] = useState(hostHere(u) ?? ''), [said, setSaid] = useState('');
+  const [wanted, setWanted] = useState<Skill | ''>(''), [said, setSaid] = useState('');
   const can = lines.filter((l) => l.canDrill).sort((a, b) => a.learnt - b.learnt), skill = can.some((l) => l.skill === wanted) ? (wanted as Skill) : can[0]?.skill;
-  const partners = S.exercisePartners(u.id), why = drillWhyNot(u, skill, partner || undefined), watch = partner ? drillWatchers(u.nation, partner) : [];
+  const why = drillWhyNot(u, skill), friends = S.exercisePartners(u.id);
   return (
     <div data-testid="unit-training" className="space-y-1 text-th-row">
       {lines.length === 0 && <p className="text-th-label text-th-muted">It has no fighting skill to drill; an exercise still seasons it.</p>}
@@ -43,10 +43,9 @@ export function UnitTraining({ unit: u }: { unit: Unit }) {
       ) : (
         <>
           {can.length > 0 && <select aria-label="Skill to drill" className={pick} value={skill} onChange={(e) => setWanted(e.target.value as Skill)}>{can.map((l) => <option key={l.skill} value={l.skill}>Drill {l.label.toLowerCase()}</option>)}</select>}
-          {partners.length > 0 && <select aria-label="Train with" className={pick} value={partner} onChange={(e) => setPartner(e.target.value)}><option value="">On our own</option>{partners.map((p) => <option key={p} value={p}>With {nameOf(p)}</option>)}</select>}
           <p className="text-th-label text-th-muted">{turnsText(DRILL.turns)} off the line. Costs {drillPrice(u)}.</p>
-          {watch.length > 0 && <p className="flex flex-wrap items-center gap-2 text-th-label text-th-muted"><FlagRow ids={watch} most={6} />will take it as a threat.</p>}
-          <Button disabled={!!why} title={why ?? undefined} onClick={() => { const r = S.exercise(u.id, partner || undefined, skill); setSaid(r.ok ? '' : r.reason ?? 'Not possible'); }}>Begin the exercise</Button>
+          {friends.length > 0 && <p className="flex flex-wrap items-center gap-2 text-th-label text-th-muted">Would train with us: <FlagRow ids={friends} most={8} />Ask them at the table.</p>}
+          <Button disabled={!!why} title={why ?? undefined} onClick={() => { const r = S.exercise(u.id, undefined, skill); setSaid(r.ok ? '' : r.reason ?? 'Not possible'); }}>Begin the exercise</Button>
           {why && <p className="text-th-label">{why}</p>}
         </>
       )}

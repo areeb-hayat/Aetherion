@@ -1,3 +1,5 @@
+import { GRID } from '@/config/grid';
+import { gridOf, gridWork } from '@/sim/powerChannel';
 /** The checks for the development dictionary (config/developments). Registered from run.ts with its own `run`, `ok`, `freshCampaign` and `playCampaign`.
  *  First the table against its rules (structure, payback, stacking, plain words, the document), then the mechanics against the real stores (a development
  *  is built, finished, faded, bombed, closed and the province's jobs, unrest and growth move), then the world's totals against the old tree's. */
@@ -363,13 +365,12 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     const c = useBuildingStore.getState().sites[pid].find((s) => s.code === 'PWR-01')!;
     clock(c.doneAt + 90 * HOUR);
     useStockpiles.setState((s) => ({ rev: s.rev + 1 }));
-    const burn = developmentBurn().get('IND')?.[k] ?? 0;
-    const grew = flowsNow().get('IND')!.extra[k] - extra0;
-    ok(burn > 0 && Math.abs(burn - DEV_BY_CODE.get('PWR-01')!.run!.POWER!) < 1e-6 && grew >= burn - 1e-9, `a coal plant burns ${burn.toFixed(1)} gas and coal a turn, and the depot's flows carry at least that (${grew.toFixed(2)} more used, with the boom it brings)`);
+    // its Energy goes with the Power that is used of it: five more wind farms' worth of need stands behind it here (scripts/check/gridChecks counts the grid)
+    const g = gridOf('IND'), burn = g.from.fuel * GRID.burn['PWR-01'], grew = flowsNow().get('IND')!.extra[k] - extra0;
+    ok(g.from.fuel >= 1 && (developmentBurn().get('IND')?.[k] ?? 0) < 1e-6 && grew <= burn + 1, `a coal plant gives ${g.from.fuel} GW and burns at most ${burn.toFixed(0)} Energy a turn (${grew.toFixed(2)} more used now: Power nobody needs burns nothing)`);
     useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [c.id]: { state: 'pillaged', since: c.doneAt, cause: 'strike', cost: c.cost, days: c.days } } }));
-    clock(c.doneAt + 110 * HOUR);
-    const hurtBurn = developmentBurn().get('IND')?.[k] ?? 0;
-    ok(hurtBurn < burn * 0.5, `a coal plant that has been bombed burns ${hurtBurn.toFixed(2)}`);
+    clock(c.doneAt + 110 * HOUR); gridWork.again();
+    ok(gridOf('IND').from.fuel < 0.5, `a coal plant that has been bombed gives ${gridOf('IND').from.fuel} GW`);
   });
 
   run('developments: the world\'s books at year zero are the same with the table as without it, and three years later they are close', () => {

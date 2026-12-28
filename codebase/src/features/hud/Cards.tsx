@@ -16,17 +16,16 @@ import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
 import { portCell } from '@/sim/naval';
 import { neighbours } from '@/sim/graph';
 import { isSea } from '@/sim/naval';
-import { askSeaStrike, askSend, openTopic, openTrade, showBattle, showPlace, showUnit } from '@/store/askOrder';
+import { askSeaStrike, askSend, openTopic, showBattle, showPlace, showUnit } from '@/store/askOrder';
 import { assaultPlan, oddsWords } from '@/store/assault';
 import { rallyAt, useStanding } from '@/store/standing';
 import { battleView, fallBackTo, helpFor, portFor, shipsFor as shipsToSend } from '@/store/battles';
 import { seaStrikers } from '@/store/seaStrike';
-import { blockadeOrder, blockadesNow, endBlockade, EVERYONE, portsOf, previewBlockade, straitsNow, tradeCut, useBlockades } from '@/store/blockades';
+import { blockadeOrder, blockadesNow, endBlockade, EVERYONE, previewBlockade, straitsNow, tradeCut, useBlockades } from '@/store/blockades';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { ourBattles } from '@/store/hudFacts';
 import { assaultCity, breakOut, cityZone, offerCorridor, siegeAt, siegeWords, surrenderCity, surroundCity, useSieges } from '@/store/siegeWar';
 import { useSimStore } from '@/store/simStore';
-import { useTrade } from '@/features/trade/common';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 import { UNIT_TYPES } from '@/config/units';
@@ -37,9 +36,7 @@ import { OddsBar } from '@/ui/kit/pictures';
 import { colorsOf } from './sides';
 import { lordOf } from '@/store/statecraft';
 import { OurFlag } from '@/features/flags/OurFlag';
-import { RelationSection } from '@/features/district/RelationSection';
 import { DiplomacyCard } from '@/features/diplomacy/DiplomacyCard';
-import { IntelCard } from '@/features/intel/IntelCard';
 import { eventMessage } from '@/features/theatre/gameMessages';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -173,7 +170,7 @@ export function SiegeBlock({ pid }: { pid: number }) {
 const shipsFor = (cell: number, me: string): Unit[] => useUnitStore.getState().units.filter((u) => u.nation === me && isActive(u) && domainOfType(u.type) === 'naval' && !!BLOCKADE.worth[u.type] && !u.order).sort((a, b) => distanceKm(a.location, cell) - distanceKm(b.location, cell));
 
 /** How many ships, what they would stop, and the order. */
-function BlockadeMaker({ cell, target, title }: { cell: number; target: string; title: string }) {
+export function BlockadeMaker({ cell, target, title, run }: { cell: number; target: string; title: string; /** At the table with them: the meeting gives the order. */ run?: (go: () => { ok: boolean; reason?: string }) => void }) {
   const me = playerActor() ?? '', ships = shipsFor(cell, me), [n, setN] = useState(Math.min(3, Math.max(1, ships.length))), [said, setSaid] = useState('');
   if (!ships.length) return <p className="text-th-label text-th-muted">{title}: we have no warship free. Raise one at a naval base, or call one off its orders.</p>;
   const ids = ships.slice(0, n).map((u) => u.id), would = target === EVERYONE ? null : previewBlockade(ids, [cell], target), war = target !== EVERYONE && mapEnemies(me, target);
@@ -184,7 +181,7 @@ function BlockadeMaker({ cell, target, title }: { cell: number; target: string; 
         <Button className="w-9" aria-label="Fewer ships" disabled={n <= 1} onClick={() => setN(n - 1)}>−</Button><span className="flex-1 text-center">{n} of {ships.length} ship{ships.length === 1 ? '' : 's'}</span><Button className="w-9" aria-label="More ships" disabled={n >= ships.length} onClick={() => setN(n + 1)}>+</Button>
       </div>
       <p className="text-th-label">{would ? (would.ports ? `Would stop ${pct(would.share)} of ${nameOf(target)}'s sea trade.` : 'That few there would stop nothing: it has another way out.') : 'Stops every country with no other way out.'}{war ? '' : ' We are not at war: it gives them grounds for one.'}</p>
-      <Button kind="primary" className="w-full" disabled={!!would && !would.ports} onClick={() => { const r = blockadeOrder(ids, [cell], target); setSaid(r.ok ? r.says : r.reason); }}>Send them</Button>
+      <Button kind="primary" className="w-full" disabled={!!would && !would.ports} onClick={() => { if (run) return run(() => blockadeOrder(ids, [cell], target)); const r = blockadeOrder(ids, [cell], target); setSaid(r.ok ? r.says : r.reason); }}>Send them</Button>
       {said && <p role="status" className="text-th-label">{said}</p>}
     </div>
   );
@@ -263,24 +260,21 @@ export function NationBlock({ id }: { id: string }) {
   return (
     <>
       {lordOf(id) === me && <Section id="card.flag" title="Its flag" picture="prestige"><OurFlag key={id} target={id} /></Section>}
-      <Section id="card.country" title="Between us" picture="ally" defaultOpen><DiplomacyCard targetNationId={id} /><RelationSection key={id} us={me} them={id} /></Section>
-      <Section id="card.intel" picture="spy" title="What our spies know"><IntelCard targetNationId={id} /></Section>
+      <Section id="card.country" title="Between us" picture="ally" defaultOpen><DiplomacyCard targetNationId={id} /></Section>
     </>
   );
 }
 export function NationCard({ id }: { id: string }) {
   useDay(); useDiplomacyStore((s) => s.rev);
-  const n = useWorldStore.getState().nations.get(id), at = capitalProvinceOf(id), me = playerActor() ?? '', port = portsOf(id)[0];
+  const n = useWorldStore.getState().nations.get(id), at = capitalProvinceOf(id);
   if (!n) return null;
   return (
     <CardFrame title={n.name} icon={<Flag iso2={n.flag} className="h-4" />} onClose={close} back={() => openTopic('world.countries')}>
       <div data-testid="nation-card">
         <NationBlock id={id} />
         <div className="pt-2"><Verbs list={[
-          { icon: 'trade', label: 'Make a deal', sub: 'Buy, sell or swap', run: () => { openTrade(useTrade.getState().want ?? 'OIL', 'deals'); useTrade.setState({ partner: id }); } },
           { icon: 'map', label: 'See it on the map', sub: 'Its capital', why: at === null ? 'It holds no land' : null, run: () => { if (at !== null) showPlace(at); } },
         ]} /></div>
-        {port && id !== me && <Section id="card.port" title="Blockade it" picture="port"><BlockadeMaker cell={port[1]} target={id} title={`Off ${place(port[0])}`} /></Section>}
       </div>
     </CardFrame>
   );

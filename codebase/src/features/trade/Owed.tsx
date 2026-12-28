@@ -22,7 +22,6 @@ export function Owed() {
     ...s.orders.map((o) => ({ id: o.id, text: `${o.left} ${modelByCode.get(o.code)!.name} on order from ${nameOf(o.seller)}, the next ${turns(o.due)}${o.waiting ? ': no base has room for it' : o.delayed ? ', late because of their war' : ''}` })),
     ...s.learning.filter((l) => l.nation === me).map((l) => ({ id: l.what, text: `Learning ${(l.design ? modelByCode.get(l.what)! : TECHS.find((t) => t.id === l.what)!).name.toLowerCase()} from ${nameOf(l.from)}, ready ${turns(l.ready)}` })),
     ...s.joint.filter((j) => j.a === me || j.b === me).map((j) => ({ id: j.tech, text: `Working on ${TECHS.find((t) => t.id === j.tech)!.name.toLowerCase()} with ${nameOf(j.a === me ? j.b : j.a)}` })),
-    ...s.pending.map((p) => ({ id: p.id, text: `${nameOf(p.deal.partner)} is asking at home and answers ${turns(p.answers)}` })),
     ...s.promises.map((p) => ({ id: p.id, text: `We promised ${nameOf(p.to)} ${p.kind === 'vote' ? 'our vote' : p.kind === 'stand' ? `sanctions on ${nameOf(p.about)}` : `not to use the ${(DESIGNS[p.about] ?? modelByCode.get(p.about)!).name.toLowerCase()} against their friends`}` })),
   ];
   if (!s.lent.length && !lines.length) return null;

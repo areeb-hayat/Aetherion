@@ -19,8 +19,6 @@ export const unmetOf = (nation: string, id: StockId): number => unmet[nation]?.[
 export const isShort = (nation: string, id: StockId): boolean => 1 - unmetOf(nation, id) < STOCK_RULES.shortBelow;
 
 const B = STOCK_RULES.bite;
-/** Output (and so tax) multiplier: a blackout costs `powerOutput` at its worst. */
-export const powerMult = (nation: string): number => 1 - B.powerOutput * unmetOf(nation, 'POWER');
 /** How fast units move: 1 when there is oil, down to `slowFloor` when there is none. */
 export const oilPace = (nation: string): number => Math.max(B.slowFloor, 1 - B.oilSlow * unmetOf(nation, 'OIL'));
 /** Why `nation` cannot fly or sail today, or null. */

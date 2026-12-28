@@ -31,7 +31,10 @@ import { landmarkCalm, landmarkEffects, watchLandmarks } from '@/store/landmarks
 import { earnerOf, heldWaters, heldZones, holdKey, takenShare } from '@/store/zoneHold';
 import { wonderIn, wonderOn } from '@/config/landmarks';
 import { DEV_SLOT_ORDER } from '@/config/infrastructure';
-import { buildingCost, buildingDays, damagedOutput, groundWhyNot, powerRatio, repairCost, repairDays, repairShare } from '@/sim/buildings';
+import { FUELLED, GRID, makesGw } from '@/config/grid';
+import { depot } from '@/sim/stockChannel';
+import { gridOf, gridRev, gridWork, poweredShare } from '@/sim/powerChannel';
+import { buildingCost, buildingDays, damagedOutput, groundWhyNot, repairCost, repairDays, repairShare } from '@/sim/buildings';
 import { NO_EFFECTS, effectsOf, onPillage, publishEffects, publishHurt, setDevMood, type NationEffects, type PillageCause } from '@/sim/buildingChannel';
 import { evaluate, crewOf, stockToBuild, outputScale, type Source, type DevProvince } from '@/sim/developments';
 import { DEV_BY_CODE, SLOT_CODE, BASE_CODE, OVERSEAS_CODE } from '@/config/developments';
@@ -200,7 +203,9 @@ function stateOf(s: Site, t: number): { state: SiteState; progress: number; outp
   return hurtState(h, t);
 }
 /** How much of its full work it does today: 1 whole, less while it lies in ruins or is mended, none before it opens. */
-export const siteOutput = (s: Site): number => stateOf(s, now()).output;
+export const siteOutput = (s: Site): number => stateOf(s, now()).output * poweredShare(earnerOf(s.pid, s.zone) || s.nation, s.code);
+/** How it stands at an hour, and what of its work its damage leaves it (the Power it gets is another matter: sim/powerChannel). */
+export const stateAt = stateOf;
 function hurtState(h: Hurt | undefined, t: number): { state: SiteState; progress: number; output: number; h?: Hurt } {
   if (!h) return { state: 'intact', progress: 1, output: 1 };
   if (h.state === 'pillaged') return { state: 'pillaged', progress: 0, output: damagedOutput('pillaged', 0), h };
@@ -699,7 +704,7 @@ function gather(t: number): Map<number, Source[]> {
       const who = earnerOf(pid, x.zone), to = who === ctl ? undefined : who;
       const v = stateOf(x, t);
       if (v.state === 'building') { add(pid, { code: x.code, units: 1, out: 0, age: 0, crew: crewOf(x.code) }); continue; }
-      add(pid, { code: x.code, units: 1, to, down: !!v.h, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * (who === x.nation ? 1 : takenShare(pid, who)), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
+      add(pid, { code: x.code, units: 1, to, down: !!v.h, out: stoppedBySiege(pid, x.zone) ? 0 : v.output * poweredShare(who, x.code) * (who === x.nation ? 1 : takenShare(pid, who)), ramp: Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY)), age: ageOf(t, x.doneAt) });
     }
   }
   // the six slots: the tiers built since the start, each with its own age; the ones being built have a crew
@@ -744,14 +749,14 @@ export interface DevIndex {
   /** The sources behind each entry, for a preview of one more. */
   sources: Map<number, Source[]>;
 }
-let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; sieges: unknown; control: unknown; held: string; idx: DevIndex } | null = null;
+let memo: { day: number; sites: unknown; hurt: unknown; built: unknown; projects: unknown; inst: unknown; building: unknown; bases: unknown; sieges: unknown; control: unknown; held: string; grid: number; idx: DevIndex } | null = null;
 
 /** The developments' effects for every province that has any, kept for the game-day and until a site, a repair, a base or a posting changes: the unrest scan asks it
  *  of every province every day and finds most of them empty, so it must be one lookup, never a walk over the world. */
 export function developmentIndex(): DevIndex {
   const t = now(), day = Math.floor(t / DAY);
   const s = st(), eco = useEconomyStore.getState(), U = useUnitStore.getState(), O = useOverseasStore.getState();
-  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases && memo.control === U.control && memo.held === worksHeld() && memo.sieges === siegeEffects()) return memo.idx;
+  if (memo && memo.day === day && memo.sites === s.sites && memo.hurt === s.hurt && memo.built === eco.built && memo.projects === eco.projects && memo.inst === U.installations && memo.building === U.building && memo.bases === O.bases && memo.control === U.control && memo.held === worksHeld() && memo.grid === gridRev() && memo.sieges === siegeEffects()) return memo.idx;
   const provinces = new Map<number, DevProvince>(), earners = new Map<number, Map<string, DevProvince>>();
   const nation = new Map<string, number>();
   const burn = new Map<string, Float64Array>();
@@ -770,7 +775,7 @@ export function developmentIndex(): DevIndex {
     if (dp.nation && ctl === n) nation.set(n, (nation.get(n) ?? 0) + dp.nation);
     for (const x of srcs) {
       const run = DEV_BY_CODE.get(x.code)?.run;
-      if (!run || x.crew !== undefined) continue;
+      if (!run || x.crew !== undefined || FUELLED.includes(x.code)) continue; // (what a station burns follows what is used of it: store/grid)
       // whoever it works for feeds it
       const who = x.to ?? ctl;
       let row = burn.get(who);
@@ -780,7 +785,7 @@ export function developmentIndex(): DevIndex {
     }
   }
   const idx: DevIndex = { provinces, earners, nation, burn, sources: by };
-  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, sieges: siegeEffects(), control: U.control, held: worksHeld(), idx };
+  memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, sieges: siegeEffects(), control: U.control, held: worksHeld(), grid: gridRev(), idx };
   return idx;
 }
 setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0) - landmarkCalm(pid); });
@@ -928,6 +933,7 @@ function countOres(t: number): void {
 /** Add up every nation's standing developments and publish them. */
 export function publish(t: number): void {
   const s = st();
+  gridWork.run(t);
   const hurtOut = new Map<number, Map<string, number>>();
   const put = (pid: number, kind: string, out: number) => {
     const m = hurtOut.get(pid) ?? new Map<string, number>();
@@ -986,7 +992,7 @@ export function publish(t: number): void {
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
       const out = (stoppedBySiege(pid, x.zone) ? 0 : 1) * v.output * ramp * (n === x.nation ? 1 : takenShare(pid, n));
       const f = def.eff, fed = out * (1 + oreOf(n, 'copper') + (SUN_AND_WIND.has(x.code) ? oreOf(n, 'lithium') : 0));
-      if (f.power) { at.power += f.power * (f.power > 0 ? fed : v.state === 'intact' ? 1 : 0.5); if (f.power > 0) e.powerSupply += f.power * fed; else e.powerDraw += -f.power * (v.state === 'intact' ? 1 : 0.5); }
+      if (f.power) at.power += f.power * (f.power > 0 ? fed * poweredShare(n, x.code) : v.state === 'intact' ? 1 : 0.5);
       e.research += (f.research ?? 0) * out; at.research += (f.research ?? 0) * out;
     }
   }
@@ -1001,11 +1007,9 @@ export function publish(t: number): void {
     e.pollution += ez.reduce((a, c) => a + c.pollution, 0);
   }
   for (const [n, e] of acc) {
-    const spare = (people(n) / 1e6) * BUILD_RULES_OF.spareGwPerMillion;
-    e.powerRatio = powerRatio(e.powerSupply, e.powerDraw, spare);
-    // A starved grid starves what draws on it: living and growth slip with it.
+    const g = gridOf(n); e.powerSupply = g.can; e.powerDraw = g.asked; e.powerRatio = g.asked > 0 ? Math.min(1, g.can / g.asked) : 1;
     e.pollution *= 1 - (e.pollution > 0 ? oreOf(n, 'gas') : 0);
-    if (e.powerRatio < 1) { e.living *= 0.5 + 0.5 * e.powerRatio; e.gdp *= 0.5 + 0.5 * e.powerRatio; }
+    if (g.fed.towns < 1) e.living *= 0.5 + 0.5 * g.fed.towns; // (what a works loses by it is in its own output already)
   }
   const over = (a: number, b: number) => (b ? a / b : 1);
   parts = places; lifts = new Map([...acc].map(([n, e]) => { const p = plain.get(n)!; return [n, { gdp: over(e.gdp, p.gdp), trade: over(e.trade, p.trade), research: over(e.research, p.research) }]; }));
@@ -1044,7 +1048,7 @@ export function buildingEffectsView(nation: string) {
   return {
     nation, count: sites.length, damaged,
     living: e.living, stability: e.stability, legitimacy: e.legitimacy, pollution: e.pollution, security: e.security, research: e.research,
-    power: { supply: e.powerSupply, draw: e.powerDraw, ratio: e.powerRatio, says: e.powerRatio < 1 ? 'The grid cannot feed what is built: output slips.' : 'The grid feeds everything built.' },
+    power: { supply: e.powerSupply, draw: e.powerDraw, ratio: e.powerRatio, says: e.powerRatio < 1 ? 'There is not enough Power for everybody.' : 'There is Power for everybody.' },
     gdp: e.gdp, trade: e.trade, upkeepPerYear: e.upkeep, jobs: e.jobs, people: e.people,
   };
 }
@@ -1057,11 +1061,16 @@ const frontierOf = (n: string, foe: string): Set<number> => new Set(provincesOf(
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
 const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'NXT-06', 'PWR-01'];
 const AI_PROVINCES = 5;
+const stationComing = (n: string): boolean => { const t = now(); return sitesByNation().get(n)?.some(([, l]) => l.some((x) => x.doneAt > t && makesGw(x.code) > 0)) ?? false; };
+/** What it would build for Power, the best first: gas where it has fuel to spare, else what burns nothing. */
+const stationsFor = (n: string): string[] => (gridOf(n).energy > 0.97 && depot.of(n, 'POWER') > 4 * GRID.burn['PWR-07'] ? ['PWR-07', 'PWR-01', 'PWR-04', 'PWR-03'] : ['PWR-04', 'PWR-03', 'PWR-05', 'PWR-07', 'PWR-01']);
 function* aiBuild(month: number): Bits {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
   for (const n of nations) {
-    if (hash(`${n}:build:${month}`) * PLAN.buildEvery >= 1) continue;
+    // whoever runs short of Power builds a station now, not when its turn comes
+    const grid = gridOf(n), spare = grid.asked > 0 ? grid.can / grid.asked - 1 : 1, needy = spare < GRID.aiSlack && grid.asked >= 1 && !stationComing(n);
+    if (!needy && hash(`${n}:build:${month}`) * PLAN.buildEvery >= 1) continue;
     if ((nationLedger(n)?.gdp ?? 0) < PLAN.leastGdp) continue;
     yield;
     const plan = plans(n), purse = purseOf(n), have = aiMoney(n);
@@ -1071,8 +1080,10 @@ function* aiBuild(month: number): Bits {
     const where = plan ? PLANS[plan.id].where : 'people', edge = where === 'front' && plan?.foe ? frontierOf(n, plan.foe) : null;
     const spots = where === 'front' && edge?.size ? [...own.filter((p) => edge.has(p)).slice(0, PLAN.places / 2), ...own.filter((p) => !edge.has(p)).slice(0, PLAN.places / 2)] : where === 'inland' ? own.slice(0, 40).filter((p) => neighbours(p).every((q) => getProvince(q)?.nationId === n)).concat(own.slice(0, AI_PROVINCES)) : own;
     const big = [...new Set(spots)].slice(0, own.length > 60 ? PLAN.places : AI_PROVINCES);
-    const has = (pid: number, code: string) => (st().sites[pid] ?? []).some((s) => s.code === code), grid = effectsOf(n).powerRatio;
-    const wants = planBuilds(n, AI_WANTS).filter((c) => priceHere(c, big[0]) * purse <= have).map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(grid >= 1 && (BUILDING_BY_CODE.get(w.code)!.eff.power ?? 0) > 0)).sort((a, b) => a.have - b.have || a.i - b.i).slice(0, 8);
+    const has = (pid: number, code: string) => (st().sites[pid] ?? []).some((s) => s.code === code);
+    if (needy && stationsFor(n).some((code) => own.slice(0, 40).some((pid) => build(code, pid, n).ok))) { if (purse < PLAN.purse) spentAll(n); continue; }
+    if (needy && grid.asked >= 3) continue; // it saves for one, and builds nothing that would need more
+    const wants = planBuilds(n, AI_WANTS).filter((c) => priceHere(c, big[0]) * purse <= have).map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(spare >= GRID.aiSlack && makesGw(w.code) > 0)).sort((a, b) => a.have - b.have || a.i - b.i).slice(0, 8);
     build: for (const w of wants) for (const pid of big) if (!has(pid, w.code) && build(w.code, pid, n).ok) { if (purse < PLAN.purse) spentAll(n); break build; }
   }
 }

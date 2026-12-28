@@ -7,7 +7,8 @@ import { Flag } from '@/ui/Flag';
 import { Tooltip } from '@/ui/kit';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { openTopic } from '@/store/askOrder';
-import { barStocks, barValues, STOCK_GROUPS, VALUES, type BarStock, type BarValue } from '@/store/barFacts';
+import { useGrid } from '@/store/grid';
+import { gridFact, type GridFact, barStocks, barValues, STOCK_GROUPS, VALUES, type BarStock, type BarValue } from '@/store/barFacts';
 import { playerActor } from '@/store/diplomacyStore';
 import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
@@ -65,14 +66,26 @@ function Stock({ s, on, hint, lit, made }: { s: BarStock; on: boolean; hint?: st
   );
 }
 
+/** Power is no stock: what we use of what we can make this turn. */
+function Grid({ g, on, lit }: { g: GridFact; on: boolean; lit?: boolean }) {
+  return (
+    <Tooltip tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Power</b>{g.says}</span>}>
+      <button data-noorder data-plain data-testid="strip-power" aria-label="Power" aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'grid', id: 'grid' })} className={`${g.bad ? 'low' : ''} ${lit ? 'ringed' : ''}`}>
+        <Painted name="volt" size={24} />
+        <span className="tape-stock"><i>Power</i><Roll text={g.text} className={`text-th-row font-semibold ${g.bad ? 'text-th-war' : ''}`} /><Roll text={g.change} className={`text-th-micro ${TONE[g.tone]}`} /></span>
+      </button>
+    </Tooltip>
+  );
+}
+
 export function TopBar() {
   useNow();
   const first = useFirstSteps((s) => s.at), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
-  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][]; forces: ForceCount[] } | null>(null);
-  useUnitStore((s) => s.rev); usePlants((s) => s.lines);
+  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][]; forces: ForceCount[]; grid: GridFact } | null>(null);
+  useGrid((s) => s.cut); useUnitStore((s) => s.rev); usePlants((s) => s.lines);
   if (!me || !nation) return null;
   // while the week goes by the figures stand still, and roll to their new places when it is over
-  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me), forces: forceCounts() };
+  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me), forces: forceCounts(), grid: gridFact() };
   return (
     <header data-hud data-hud-name="top bar" className="tape paper pointer-events-auto z-20">
       <div className="tape-row">
@@ -80,7 +93,7 @@ export function TopBar() {
         {shown.current.values.map((v) => <Value key={v.id} v={v} on={subject?.kind === 'value' && subject.id === v.id} />)}
       </div>
       <div data-hud-name="stock bar" className="tape-row">
-        {shown.current.stocks.flatMap((g, i) => g.map((s, k) => <Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />))}
+        {shown.current.stocks.flatMap((g, i) => g.flatMap((s, k) => [<Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />, ...(s.id === 'POWER' ? [<Grid key="grid" g={shown.current!.grid} on={subject?.kind === 'grid'} />] : [])]))}
       </div>
       <div data-hud-name="forces bar" className="tape-row tape-forces">
         {shown.current.forces.map((f) => (

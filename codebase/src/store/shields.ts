@@ -16,6 +16,7 @@
  *  Starting nations still field some old battery units (SAM_SHORT / SAM_LONG): they keep working until they are lost or replaced
  *  (docs/DECISIONS_WHILE_AWAY.md). The air war reads both.
  */
+import { poweredShare } from '@/sim/powerChannel';
 import { whole, type Bits } from '@/sim/bits';
 import { SAM_RANGE_KM, SHIELD } from '@/config/air';
 import { rangeFactor } from '@/config/models';
@@ -99,7 +100,7 @@ export function shields(nation?: string): Shield[] {
     const t0 = TIERS.find(([k]) => k === tier)![1];
     out.push({
       id: x.id, pid: x.pid, zone: x.zone, nation: x.nation, tier, name: BUILDING_BY_CODE.get(x.code)?.name ?? t0.name, km: t0.km, health,
-      effectiveness: effectivenessOf(health, rec?.hitAt ?? null, t), hitDaysAgo: rec ? Math.floor((t - rec.hitAt) / DAY) : null, spec: t0.spec, type: t0.type, power: t0.power,
+      effectiveness: effectivenessOf(health, rec?.hitAt ?? null, t), hitDaysAgo: rec ? Math.floor((t - rec.hitAt) / DAY) : null, spec: t0.spec, type: t0.type, power: t0.power * poweredShare(x.nation, x.code),
     });
   }
   return out;

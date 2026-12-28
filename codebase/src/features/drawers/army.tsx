@@ -8,6 +8,7 @@ import { dropGroup, useStanding } from '@/store/standing';
 import { turnWord, turnsOf } from '@/lib/turnText';
 import { CallFriends, PeaceTable } from './PeaceTable';
 import { AlliesAtWar, WarsWeHelp } from '@/features/war/Allies';
+import { openMeeting } from '@/store/meeting';
 import { UnitIcon } from '@/ui/kit/UnitIcon';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
@@ -293,13 +294,13 @@ function Release({ foe }: { foe: string }) {
   );
 }
 
-export function ActiveWars({ playerNation }: { playerNation: string }) {
+export function ActiveWars({ playerNation, only }: { playerNation: string; /** The war with this one, at the table with them: the terms are talked over there. */ only?: string }) {
   const rev = useDiplomacyStore((s) => s.rev);
   const wars = useDiplomacyStore((s) => s.wars);
   const fatigue = useDiplomacyStore((s) => s.warFatigue[playerNation] ?? 0);
   void rev;
 
-  const mine = Object.values(wars).filter((w) => w.attacker === playerNation || w.defender === playerNation);
+  const mine = Object.values(wars).filter((w) => (w.attacker === playerNation || w.defender === playerNation) && (!only || w.attacker === only || w.defender === only));
   if (mine.length === 0) {
     if (fatigue <= 0.02) return <WarsWeHelp us={playerNation} />;
     return (
@@ -346,7 +347,7 @@ export function ActiveWars({ playerNation }: { playerNation: string }) {
               </div>
             )}
             <AlliesAtWar pk={pairKey(w.attacker, w.defender)} us={playerNation} />
-            <PeaceProcess war={w} playerNation={playerNation} />
+            {only ? <PeaceProcess war={w} playerNation={playerNation} /> : <Button kind="primary" className="mt-2 w-full" onClick={() => openMeeting(foe, 'war')}>Talk of peace</Button>}
           </div>
         );
       })}

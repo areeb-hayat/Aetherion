@@ -104,6 +104,7 @@ import { missileOf } from '@/sim/reach';
 import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
 import { resetStatecraft } from '@/store/statecraft';
+import { resetBaseSight } from '@/store/baseSight';
 import { resetDeals } from '@/store/dealState';
 import { asBooked, resetUsed } from '@/store/usedState';
 import { resetTradeState } from '@/store/tradeState';
@@ -913,10 +914,10 @@ export const useUnitStore = create<UnitState>()(
         // whoever it is fighting.
         const d = useDiplomacyStore.getState();
         const enemies = Object.values(d.wars).filter((w) => w.attacker === nation || w.defender === nation).map((w) => (w.attacker === nation ? w.defender : w.attacker));
-        const raw = asBooked(nation, buildOrbat(nation, now(), [...new Set([...rivalsOf(nation), ...enemies])].sort()));
-        const fresh = spreadStacks(raw, new Set(provincesOf(nation)), ZONE_CAP);
+        const old = rivalsOf(nation), foes = [...new Set([...old, ...enemies])].sort(), fresh = raisedAs(nation, foes);
         if (fresh.length) {
-          const bases = seedInstallations(nation, fresh);
+          // its army bases stand where the map has shown them all along, whoever it is fighting now (store/worldBases)
+          const camps = foes.length === old.length ? null : seedInstallations(nation, raisedAs(nation, old)).filter((i) => i.kind === 'ACADEMY'), own = seedInstallations(nation, fresh), bases = camps ? [...own.filter((i) => i.kind !== 'ACADEMY'), ...camps] : own;
           set((s) => ({ units: [...s.units, ...fresh], installations: [...s.installations.filter((i) => i.nation !== nation || i.lease), ...bases], rev: s.rev + 1 }));
           ensureArsenals(nation, bases);
           ensureWorks();
@@ -1688,6 +1689,7 @@ export const useUnitStore = create<UnitState>()(
         resetPledges();
         resetBonds();
         resetStatecraft();
+        resetBaseSight();
         resetDeals(); resetUsed();
         resetTradeState();
         resetTraining();
@@ -1772,6 +1774,9 @@ export function onBase(u: Pick<Unit, 'nation' | 'type' | 'location'>): boolean {
 }
 /** Strength a unit regains in a day standing idle on friendly ground (config/combat RECOVERY): faster on a base. */
 export const recoveryPerDay = (u: Pick<Unit, 'nation' | 'type' | 'location'>): number => RECOVERY.idlePerDay * (domainOfType(u.type) === 'land' ? work.heal(u.nation, u.location) : 1) * (onBase(u) ? RECOVERY.onBase * (domainOfType(u.type) === 'naval' ? NAVAL.yardMend : 1) : 1);
+
+/** The army a country would raise today, facing these. */
+export const raisedAs = (nation: string, facing: readonly string[]): Unit[] => spreadStacks(asBooked(nation, buildOrbat(nation, now(), facing)), new Set(provincesOf(nation)), ZONE_CAP);
 
 /** Why a squadron, battery or silo cannot go for this target, or null. */
 export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, strike?: StrikeTarget): string | null {

@@ -7,15 +7,16 @@ import type { InstallationKind } from '@/config/installations';
 import { INSTALLATION_KIND } from '@/config/buildings';
 import { wonderOn } from '@/config/landmarks';
 
-export function baseZones(pid: number): { kind: InstallationKind; zone: number; nation: string }[] {
-  const all = useUnitStore.getState().installations.filter((i) => i.province === pid), here = all.filter((i) => !i.lease);
-  if (!all.length) return [];
+/** With `all`, also the bases of countries whose units are not raised yet (store/worldBases): for the map. */
+export function baseZones(pid: number, all?: readonly { kind: InstallationKind; nation: string }[]): { kind: InstallationKind; zone: number; nation: string }[] {
+  const real = useUnitStore.getState().installations.filter((i) => i.province === pid), here: { kind: InstallationKind; nation: string; zone?: number }[] = [...real.filter((i) => !i.lease), ...(all ?? []).filter((b) => !real.some((i) => i.kind === b.kind))];
+  if (!real.length && !here.length) return [];
   const zones = zonesOf(pid).filter((z) => !wonderOn(z.id));
   const devs = developmentsAt(pid);
   const taken = new Set<number>(devs.flatMap((d) => (d.zone === null ? [] : [d.zone])));
   const out: { kind: InstallationKind; zone: number; nation: string }[] = [];
   // foreign bases stand where their lease says (S7b)
-  for (const i of all) if (i.lease && i.zone !== undefined) { taken.add(i.zone); out.push({ kind: i.kind, zone: i.zone, nation: i.nation }); }
+  for (const i of real) if (i.lease && i.zone !== undefined) { taken.add(i.zone); out.push({ kind: i.kind, zone: i.zone, nation: i.nation }); }
   const held = new Set(depositsOf(pid).map((d) => d.zone));
   // the yard first (it needs the shore), then the airfield, then the barracks
   for (const kind of ['NAVAL_YARD', 'AIR_BASE', 'ACADEMY'] as const) {

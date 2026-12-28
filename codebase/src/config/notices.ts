@@ -2,7 +2,7 @@
  * What the player is told, and how (slice S10; war spec 9, ship report decision 8). Every notice belongs to one kind; the notices of one kind from one turn are one
  * card. What is not about our own country goes to the event log and nowhere else. The turn account names money by cause and keeps the last turns.
  */
-export type NoticeKind = 'answer' | 'offers' | 'battle' | 'war' | 'home' | 'supplies' | 'money' | 'works' | 'forces' | 'abroad' | 'secret' | 'trade' | 'said' | 'account' | 'made' | 'race';
+export type NoticeKind = 'answer' | 'offers' | 'battle' | 'war' | 'home' | 'supplies' | 'power' | 'money' | 'works' | 'forces' | 'abroad' | 'secret' | 'trade' | 'said' | 'account' | 'made' | 'race';
 
 interface KindDef {
   /** Where its card stands: low numbers on top. */
@@ -25,6 +25,7 @@ export const NOTICES: Record<NoticeKind, KindDef> = {
   war: { order: 3, card: 'weighty', turns: 2, many: 'reports from the war' },
   made: { order: 2, card: 'all', alone: true, turns: Infinity, many: 'units ready to recruit' },
   home: { order: 4, card: 'weighty', turns: 2, many: 'reports from home' },
+  power: { order: 5, card: 'weighty', turns: 2, many: 'reports on our Power' },
   supplies: { order: 5, card: 'weighty', turns: 2, many: 'reports on our stocks' },
   money: { order: 6, card: 'weighty', turns: 2, many: 'reports on our money' },
   race: { order: 3, card: 'all', gathers: true, turns: 3, many: 'reports on our rivals' },
@@ -41,7 +42,7 @@ export const NOTICES: Record<NoticeKind, KindDef> = {
 export const CARD_LINES = 3;
 
 /** Why money came in or went out in one go. The steady budget is not here: it is what is left of the change (store/turnAccount). */
-export const MONEY = {
+export const MONEY = { power: 'Power over the border',
   build: 'Building',
   units: 'Raising units and bases',
   drills: 'Exercises and doctrine',
@@ -61,7 +62,7 @@ export const MONEY = {
   seized: 'Taken from land we occupy',
   annexed: 'Land made ours',
 } as const;
-export type MoneyCause = keyof typeof MONEY;
+export type MoneyCause = 'power' | keyof typeof MONEY;
 
 /** Turn accounts kept, and the longest list in one. */
 /** So many turns of strikes are kept for the reports. */

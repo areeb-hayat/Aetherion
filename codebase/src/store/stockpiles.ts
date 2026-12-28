@@ -16,6 +16,9 @@ import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
 import { atomBurn, resetPlants } from '@/store/plants';
+import { gridWork, allGrids, townsDark } from '@/sim/powerChannel';
+import { GRID } from '@/config/grid';
+import { gridNotices, resetGrid } from '@/store/grid';
 import { goodsAsked, nextBills, resetWorks, warnMoney, lookAround, worksTurn } from '@/store/works';
 import { nextTurnHas } from '@/sim/worksChannel';
 import { distanceKm } from '@/sim/movement';
@@ -87,7 +90,7 @@ export interface Price { money: number; bag: Bag; turns: number }
 /** What one side hands over: money, resources (barter) or both. */
 export interface Offer { money?: number; bag?: Bag }
 
-export interface Deal { /** Turns the seller has waited for our money (0: none). */ waited: number; id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
+export interface Deal { /** Turns the seller has waited for our money (0: none). */ waited: number; /** Signed on one paper with others: they end together. */ family?: string; id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
 
 export type Result = { ok: boolean; reason?: string };
 
@@ -124,6 +127,7 @@ export const resetStockpiles = () => {
   resetMarket();
   resetPlants();
   resetWorks();
+  resetGrid();
   publishUnmet({});
   cache = null;
   warm = false;
@@ -207,7 +211,7 @@ function inputs(): Inputs {
     works: finishedWorks(hours),
     taken: takenDeposits(),
     down: downNow(),
-    saved: savedNow(hours),
+    saved: [...savedNow(hours), ...[...allGrids()].filter(([, g]) => g.burn < -1e-9).map(([holder, g]) => ({ holder, k: STOCK_AT.POWER, amount: -g.burn }))],
     arsenals: arsenalsAtWork(hours),
     ...withRest(hours),
     boom: boomNow(),
@@ -250,7 +254,8 @@ function boomNow(): Map<string, number> {
 /** What the developments burn, and the uranium of the nuclear programmes (store/plants). */
 function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<string, Float64Array> {
   const out = new Map(built);
-  for (const [n, row] of atomBurn()) { const b = built.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
+  for (const [n, g] of allGrids()) if (g.burn > 1e-9) { const row = Float64Array.from(out.get(n) ?? new Float64Array(N)); row[STOCK_AT.POWER] += g.burn; out.set(n, row); }
+  for (const [n, row] of atomBurn()) { const b = out.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
   return out;
 }
 
@@ -318,6 +323,7 @@ export function* stockpilesDay(gameHours: number): Bits {
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);
   cache = null;
+  gridWork.again(); // what each station makes this turn, by the fuel that was there last turn
   const given = inputs();
   yield;
   const flows = computeFlows(given);
@@ -336,11 +342,13 @@ export function* stockpilesDay(gameHours: number): Bits {
   const lack = yield* worksTurn(now - from);
   for (const [n, bag] of lack) { const f = flows.get(n); if (!f) continue; const row = (unmet[n] = { ...unmet[n] }); for (const [id, v] of Object.entries(bag) as [StockId, number][]) { const use = f.base[STOCK_AT[id]] + f.extra[STOCK_AT[id]]; if (use > 0) row[id] = Math.min(1, (row[id] ?? 0) + v / use); } }
   if (lack.size) { useStockpiles.setState((s) => ({ unmet, rev: s.rev + 1 })); publishUnmet(unmet); }
+  gridWork.again();
   cache = null;
   yield;
   bite(unmet);
   yield;
   notices();
+  gridNotices();
   warnMoney(); lookAround();
 }
 
@@ -357,6 +365,8 @@ function bite(unmet: Record<string, Depot>) {
   for (const [n, d] of Object.entries(unmet)) {
     if (d.FOOD && d.FOOD > 1 - STOCK_RULES.shortBelow) pushUnrest(n, STOCK_RULES.bite.foodUnrest * d.FOOD);
   }
+  // ...and dark towns too
+  for (const n of useWorldStore.getState().nations.keys()) { const dark = townsDark(n); if (dark > 1 - GRID.says) pushUnrest(n, GRID.unrest * dark); }
   if (me && useEconomyStore.getState().ledger) useEconomyStore.getState().recompute();
 }
 

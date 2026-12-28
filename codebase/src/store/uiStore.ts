@@ -18,7 +18,7 @@ export interface Confirm { title: string; detail?: string; /** Why it cannot be 
 export type Thing = { kind: 'battle'; pid: number } | { /** What is damaged in a province. */ kind: 'broken'; pid: number } | { kind: 'nation'; id: string } | { kind: 'works'; pid: number; /** The building. */ id: string; /** A factory opens on what else it could make. */ choose?: true } | { kind: 'path'; /** A weapon: its way, step by step. */ id: string };
 
 /** What was asked for in the top bar: the map shows where it comes from. */
-export type Subject = { kind: 'stock'; id: StockId } | { kind: 'value'; id: ValueId } | { kind: 'force'; id: ForceId } | { kind: 'find'; id: 'find' };
+export type Subject = { kind: 'stock'; id: StockId } | { kind: 'value'; id: ValueId } | { kind: 'force'; id: ForceId } | { kind: 'find'; id: 'find' } | { kind: 'grid'; id: 'grid' };
 
 interface UIState {
   pick: MapPick | null;

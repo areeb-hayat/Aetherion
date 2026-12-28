@@ -3,7 +3,7 @@
  * An oil zone or a wheat zone gives something by itself, works or no works. Struck, it gives nobody anything for DAMAGE.groundTurns, or less if its holder pays to have it put right.
  * Kept with the buildings (their store is what is saved); a save from before has none.
  */
-import { DAMAGE, SAVES_FUEL, BUILDING_BY_CODE } from '@/config/buildings';
+import { DAMAGE, SAVES_FUEL } from '@/config/buildings';
 import { goodOf } from '@/config/ores';
 import { resourceById } from '@/config/resources';
 import { zoneProvince } from '@/config/zones';
@@ -83,10 +83,10 @@ export function downNow(): { pid: number; res: string; share: number }[] {
   return out;
 }
 
-/** What one power station or refinery saves its holder a turn at full work, by the good's number: gas and coal, or oil. */
+/** What one refinery or sugar plantation saves its holder a turn at full work, by the good's number: oil, or Energy. (What a station saves follows from the grid: store/grid.) */
 export function savesOf(code: string): { k: number; amount: number }[] {
-  const gw = BUILDING_BY_CODE.get(code)?.eff.power ?? 0, oil = SAVES_FUEL.oil[code] ?? 0, cane = SAVES_FUEL.power[code] ?? 0;
-  return [...(gw > 0 || cane ? [{ k: STOCK_AT.POWER, amount: Math.max(0, gw) * SAVES_FUEL.perGw + cane }] : []), ...(oil ? [{ k: STOCK_AT.OIL, amount: oil }] : [])];
+  const oil = SAVES_FUEL.oil[code] ?? 0, cane = SAVES_FUEL.power[code] ?? 0;
+  return [...(cane ? [{ k: STOCK_AT.POWER, amount: cane }] : []), ...(oil ? [{ k: STOCK_AT.OIL, amount: oil }] : [])];
 }
 /** ...and what every one of them that stands and works saves today. */
 export function savedNow(hours: number): { pid: number; holder: string; k: number; amount: number }[] {

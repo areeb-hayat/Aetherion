@@ -31,6 +31,7 @@ import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { CardFrame } from './CardFrame';
 import { FindCard } from './FindCard';
 import { ForceCard } from './ForceCard';
+import { PowerCard } from './PowerCard';
 import { useNow } from './useNow';
 
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
@@ -118,5 +119,5 @@ const BUTTON: Record<ValueId, string> = { money: 'Taxes and spending', people: '
 
 export function SubjectCard({ subject }: { subject: Subject }) {
   useNow();
-  return subject.kind === 'stock' ? <Stock id={subject.id} /> : subject.kind === 'force' ? <ForceCard id={subject.id} /> : subject.kind === 'find' ? <FindCard /> : <Value id={subject.id} />;
+  return subject.kind === 'stock' ? <Stock id={subject.id} /> : subject.kind === 'force' ? <ForceCard id={subject.id} /> : subject.kind === 'find' ? <FindCard /> : subject.kind === 'grid' ? <PowerCard onClose={close} /> : <Value id={subject.id} />;
 }

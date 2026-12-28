@@ -68,7 +68,7 @@ interface Want {
   /** Where it is done. */
   open: TopicId;
 }
-const FARMS = ['wheat', 'maize', 'rice', 'livestock', 'fish', 'sugar', 'tea', 'coffee', 'cocoa', 'cotton'].map((r) => ORES[r].code), WORKS = ['IND-01', 'IND-02', 'IND-03', 'IND-04', 'IND-05', 'IND-06', 'IND-07', 'IND-08', 'MIL-06', 'PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'PWR-06'], HOMES = ['SOC-01', 'SOC-02', 'SOC-04'];
+const FARMS = ['wheat', 'maize', 'rice', 'livestock', 'fish', 'sugar', 'tea', 'coffee', 'cocoa', 'cotton'].map((r) => ORES[r].code), WORKS = ['IND-01', 'IND-02', 'IND-03', 'IND-04', 'IND-05', 'IND-06', 'IND-07', 'IND-08', 'MIL-06', 'PWR-01', 'PWR-07', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'PWR-06'], HOMES = ['SOC-01', 'SOC-02', 'SOC-04'];
 const def = <T extends Record<string, Want>>(x: T) => x;
 export const WANTS = def({
   welfare: { group: 'workers', asks: 'better welfare', short: 'Better welfare', points: 5, turns: 13, need: 1, count: (n) => dial(n, 'SUBSIDIES'), when: (n) => dial(n, 'SUBSIDIES') < 2, open: 'nation.policy' },

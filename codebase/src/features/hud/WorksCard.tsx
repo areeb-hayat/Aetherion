@@ -10,6 +10,9 @@ import { Mend } from '@/features/district/Broken';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
 import { Paused } from '@/features/money/Money';
 import { useSimStore } from '@/store/simStore';
+import { powerSays } from '@/sim/powerChannel';
+import { playerActor } from '@/store/diplomacyStore';
+import { earnerOf } from '@/store/zoneHold';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { CardFrame } from './CardFrame';
@@ -20,6 +23,7 @@ const STANDS = { intact: 'At work', building: 'Being built', repairing: 'Under r
 export function WorksCard({ pid, id, choose }: { pid: number; id: string; choose?: boolean }) {
   useBuildingStore((s) => s.sites); useBuildingStore((s) => s.hurt); useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState(''), d = developmentsAt(pid).find((x) => x.id === id), place = useWorldStore.getState().provinces.get(pid)?.name ?? '';
+  const slow = d?.code && d.state === 'intact' && earnerOf(pid, d.zone ?? undefined) === playerActor() ? powerSays(playerActor()!, d.code) : null;
   if (!d) return <CardFrame title={place} onClose={close}><p className="text-th-row">It no longer stands there.</p></CardFrame>;
   return (
     <CardFrame title={d.level ? `${d.kind}, level ${d.level}` : d.kind} onClose={close}>
@@ -28,7 +32,7 @@ export function WorksCard({ pid, id, choose }: { pid: number; id: string; choose
         <div className="min-w-0 text-th-row">
           <button data-noorder onClick={() => showPlace(pid)} className="bg-transparent p-0 font-semibold hover:underline">{place}</button>
           <p className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'pillaged' && d.gone ? 'Destroyed: it has to be built again' : d.state === 'pillaged' && (d.hits ?? 1) > 1 ? WORSE : STANDS[d.state]}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</p>
-          {d.state === 'building' && <><Meter value={d.progress} /><Paused id={d.id} /></>}{d.state === 'intact' && <Paused id={d.id} />}
+          {d.state === 'building' && <><Meter value={d.progress} /><Paused id={d.id} /></>}{d.state === 'intact' && <Paused id={d.id} />}{slow && <button data-noorder data-testid="works-power" onClick={() => useUIStore.getState().openSubject({ kind: 'grid', id: 'grid' })} className="bg-transparent p-0 text-left font-semibold text-th-war hover:underline">{slow}</button>}
         </div>
       </div>
       <Mend pid={pid} id={id} />

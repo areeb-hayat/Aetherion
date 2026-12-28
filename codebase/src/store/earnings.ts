@@ -12,6 +12,7 @@ import { playerActor } from '@/store/diplomacyStore';
 
 import { WORKS, WORKS_BY_CODE } from '@/config/armsDictionary';
 import { worksShare } from '@/store/arsenals';
+import { drawsGw, makesGw } from '@/config/grid';
 import { savesOf } from '@/store/groundHurt';
 import { askOf } from '@/store/stockTrade';
 import { compact } from '@/lib/format';
@@ -31,7 +32,7 @@ export interface Earnings {
 
 const EFFECT_WORDS: [keyof Effects, string, number][] = [
   ['living', 'Living standards', 1], ['legitimacy', 'Support for the government', 1], ['security', 'Security', 1],
-  ['research', 'Research', 1], ['power', 'Electricity (GW)', 1], ['pollution', 'Pollution', 1], ['defence', 'Defence here (%)', 100],
+  ['research', 'Research', 1], ['pollution', 'Pollution', 1], ['defence', 'Defence here (%)', 100],
 ];
 
 export const RIG = 'SEA-01';
@@ -76,6 +77,8 @@ export function earningsOf(code: string, pid: number, zone?: number, nation = pl
   if (makes) for (const id of Object.keys(WORKS[makes].burns) as StockId[]) lines.push({ label: `Uses ${STOCKS[id].label.toLowerCase()}`, value: -worksBurns(makes, id, nation), kind: 'stock', unit: STOCKS[id].label.toLowerCase(), res: id });
   const burns = DEV_BY_CODE.get(code)?.run; // a power station or a works burns something to give that
   if (!makes && burns) for (const [id, n] of Object.entries(burns) as [StockId, number][]) lines.push({ label: `Uses ${STOCKS[id].label.toLowerCase()}`, value: -n, kind: 'stock', unit: STOCKS[id].label.toLowerCase(), res: id });
+  if (makesGw(code) > 0) lines.push({ label: 'Power it makes, GW', value: makesGw(code), kind: 'effect' });
+  if (drawsGw(code) > 0) lines.push({ label: 'Power it needs, GW', value: -drawsGw(code), kind: 'effect' });
   for (const [k, label, scale] of EFFECT_WORDS) { const v = def.eff[k]; if (v) lines.push({ label: k === 'living' || k === 'legitimacy' || k === 'security' ? `${label}, for ${compact(def.covers ?? 1e6)} people` : label, value: v * scale, kind: 'effect' }); }
   // what it does to this province's people: jobs, mood, growth (config/developments), as it would stand beside what is already built here
   const d = previewAt(code, pid, 1);

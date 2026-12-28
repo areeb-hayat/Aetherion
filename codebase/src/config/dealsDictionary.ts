@@ -17,9 +17,9 @@ export const TIER = {
   fear: { from: 40, per: 0.25, most: 12 },
 } as const;
 
-/** The tier each thing can first be asked for at. */
-export const GOODS_TIER: Record<StockId, Tier> = { FOOD: 1, POWER: 1, OIL: 2, METAL: 2, RARE: 2, AMMO: 2, STEEL: 1, ALLOY: 2, CHIPS: 2, BLAST: 2, URANIUM: 3 };
-export const ITEM_TIER = { money: 1, loan: 2, vote: 2, stand: 2, forgive: 2, duty: 1, lift: 1, tech: 3, design: 3, joint: 4, NAP: 1, TRADE: 1, TRANSIT: 2, DEFENCE: 3, ALLIANCE: 3, lease: 3 } as const satisfies Record<string, Tier>;
+/** The tier each thing can first be asked for at. Goods: whoever does not dislike us sells and buys, as on the market page; uranium only a close one. */
+export const GOODS_TIER: Record<StockId, Tier> = { FOOD: 1, POWER: 1, OIL: 1, METAL: 1, RARE: 1, AMMO: 1, STEEL: 1, ALLOY: 1, CHIPS: 1, BLAST: 1, URANIUM: 3 };
+export const ITEM_TIER = { money: 1, loan: 2, vote: 2, stand: 2, forgive: 2, duty: 1, lift: 1, tech: 3, design: 3, joint: 4, NAP: 1, TRADE: 1, TRANSIT: 2, DEFENCE: 3, ALLIANCE: 3, lease: 3, power: 1 } as const satisfies Record<string, Tier>;
 /** A design is sold by its generation: up to each of these, at this tier. A technology that costs this much research, or opens this late, is top technology. */
 export const GEN_TIER: readonly [number, Tier][] = [[3, 2], [4, 3], [9, 4]];
 export const TOP_TECH = { cost: 1200, year: 2028 } as const;
@@ -27,7 +27,7 @@ export const TOP_TECH = { cost: 1200, year: 2028 } as const;
 /** The most a deal may hold at each tier (0 to 4). */
 export const SIZE = {
   /** Share of what they can spare of a good; share of their reserves paid at once; share of the largest loan; units in one order; turns a standing deal may run. */
-  goods: [0, 0.25, 0.5, 1, 1], money: [0, 0.05, 0.15, 0.3, 0.4], loan: [0, 0, 0.4, 0.75, 1], units: [0, 0, 2, 4, 8], turns: [0, 13, 26, 52, 104],
+  goods: [0, 1, 1, 1, 1], money: [0, 0.05, 0.15, 0.3, 0.4], loan: [0, 0, 0.4, 0.75, 1], units: [0, 0, 2, 4, 8], turns: [0, 52, 52, 104, 104],
 } as const;
 
 /** What moves the price a leader asks, as a share on top of an even trade. */
@@ -60,11 +60,10 @@ export const NEED = {
   favour: 0.3,
 } as const;
 
-/** Governments that must be asked: a deal that gives away this share of a year's output takes so many turns; a cautious leader one more. */
-export const CONSULT = { shares: [[0.004, 1], [0.01, 2], [0.03, 4]] as [number, number][], cautious: 1 } as const;
-
 /** What a poor offer, a broken deal and a promise broken cost. */
 export const HONOUR = {
+  /** Regard for ending a line of Power before its time. */
+  endPower: -4,
   /** Sent although it was worth less than this share of its price: the proud ones take it badly, once in so many turns. */
   insult: { below: 0.6, regard: -3, proud: 0.65, rest: 8 },
   /** Ending or failing a standing deal: trust and name, times the share of the term still to run. Regard is the market's own row. */
