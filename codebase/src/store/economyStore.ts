@@ -78,8 +78,8 @@ import { raisedUpkeepPerYear, manpowerDrag } from '@/store/recruit';
 import { OCCUPIED } from '@/config/hardWar';
 import { powerMult } from '@/sim/stockChannel';
 import { SLOT_KIND } from '@/config/buildings';
-import { GROWTH, TAX, TRADE, YEAR_HOURS, RATING_ORDER, devIndex, type CreditRating } from '@/config/economy';
-import { BOND, IMF, BILATERAL } from '@/config/finance';
+import { GROWTH, TAX, TRADE, YEAR_HOURS, RATING_ORDER, RATING_INTEREST, devIndex, type CreditRating } from '@/config/economy';
+import { BOND, IMF, BILATERAL, UNPAID } from '@/config/finance';
 import { LOAN } from '@/config/dealsDictionary';
 import { warm } from '@/store/bonds';
 import {
@@ -101,7 +101,9 @@ import { roadWorth } from '@/sim/roads';
 import { useRoadStore } from '@/store/roadStore';
 import { SLOT_CODE } from '@/config/developments';
 import { stockToBuild, outputScale } from '@/sim/developments';
-import { bagShort, spendBag } from '@/store/stockpiles';
+import { priceEach, priceSays, startWork, stopWork } from '@/store/works';
+import { jobKinds, officesSlow } from '@/sim/worksChannel';
+import { WORKS_RULES } from '@/config/works';
 
 export interface DevelopResult {
   ok: boolean;
@@ -150,13 +152,17 @@ export interface FinanceState {
   defaultUntil?: number;
   /** One-shot flag so the reserves-burning alarm fires once per crisis. */
   crisisNotified?: boolean;
-  /** gameHours the treasury ran dry (cleared when it recovers): after a quarter
-   *  of it the Fund steps in on its own (owner: no silent bankruptcy). */
-  brokeSince?: number;
+  /** Bonds sold a turn, until this hour: an order of ours like any other. `opened`: the real yearly borrowing a campaign begins with has been signed. */
+  order?: { perTurn: number; until: number };
+  opened?: boolean;
+  /** The turn we last sold an amount at once. */
+  soldAt?: number;
+  /** What we have stopped paying (config/finance UNPAID): the share of it that is not paid, and since when. */
+  stopped?: Partial<Record<Unpaid, { share: number; since: number }>>;
 }
 
-/** Days with an empty treasury before the Fund steps in unasked. */
-const BROKE_DAYS = 90;
+export type Unpaid = 'pay' | 'welfare' | 'offices' | 'interest';
+const TURN_H = 168;
 const FINANCE_ZERO: FinanceState = { debt: null, loans: [], imf: null, lastAccrual: 0 };
 
 /** Persisted growth state — the ONLY path-dependent part of the world economy.
@@ -201,6 +207,8 @@ interface EconomyState {
   /** Abandon a project underway: recover half the unbuilt share; the province
    *  resents the broken promise. */
   cancelProject: (provinceId: number, slotId: DevSlotId) => FinanceResult;
+  /** A site hit while it was being built: it is lost, and what was paid with it. */
+  loseProject: (provinceId: number, slotId: DevSlotId) => boolean;
   /** The project underway for a slot in a province, if any. */
   projectFor: (provinceId: number, slotId: DevSlotId) => ConstructionProject | undefined;
   /** Current (base + built) levels for a province. */
@@ -215,6 +223,11 @@ interface EconomyState {
   tickGrowth: (gameHours: number) => void;
   /* -- sovereign finance actions -- */
   repayBonds: () => FinanceResult;
+  /** Sell bonds: an amount at once, or so much a turn for a number of turns (0 ends the order). */
+  sellBonds: (amount: number) => FinanceResult;
+  orderBonds: (perTurn: number, turns: number) => FinanceResult;
+  /** Stop paying something, a share of it, or pay it again (0). */
+  stopPaying: (what: Unpaid, share: number) => void;
   takeImfProgram: () => FinanceResult;
   exitImfProgram: () => FinanceResult;
   /** Write a loan another country has agreed to (store/dealDesk) into the books, and take the money. */
@@ -249,7 +262,6 @@ const RAMP_HOURS = DEV_TIME.rampDays * 24;
 
 /** While ramps are active the ledger is refreshed once per game-day. */
 let lastRampRecomputeDay = -1;
-let lastBorrowNote = -1e9;
 
 function notifyEcon(severity: Severity, headline: string, detail?: string) {
   useNotificationStore.getState().push({
@@ -318,6 +330,18 @@ export function sanctionWeight(actor: string): number {
   return n;
 }
 
+/** The interest of a year that is not being paid; it is added to what we owe. */
+let owedInterest = 0;
+/** Why nobody buys our bonds, or null. */
+const bondBlock = (s: EconomyState): string | null => (!s.ledger ? 'Our books are not ready' : !marketAccess(s.ledger.creditRating, s.ledger.debtToGdp, !!s.finance.imf?.active) ? 'Nobody buys our bonds: they do not trust us to pay back' : null);
+
+const slotJob = (pid: number, slot: DevSlotId) => `slot:${pid}:${slot}`;
+jobKinds.slot = {
+  until: (id) => { const [, pid, slot] = id.split(':'); return useEconomyStore.getState().projectFor(Number(pid), slot as DevSlotId)?.completesAt ?? null; },
+  shift: (ids, h) => useEconomyStore.setState((s) => ({ projects: s.projects.map((c) => (ids.has(slotJob(c.provinceId, c.slotId)) ? { ...c, startedAt: c.startedAt + h, completesAt: c.completesAt + h } : c)) })),
+  name: (id) => { const [, pid, slot] = id.split(':'); return `${DEV_SLOTS[slot as DevSlotId].name} in ${getProvince(Number(pid))?.name ?? ''}`; }, pid: (id) => Number(id.split(':')[1]),
+};
+
 export const useEconomyStore = create<EconomyState>()(
   persist(
     (set, get) => ({
@@ -367,7 +391,8 @@ export const useEconomyStore = create<EconomyState>()(
           setNetPerHour(0);
           return;
         }
-        const fin = get().finance;
+        const had = get().finance; let fin = had;
+        const unpaid = (k: Unpaid) => had.stopped?.[k]?.share ?? 0;
         const now = useSimStore.getState().gameHours;
         const marketYears = yearsElapsed(now);
         const grown = growthMultiplier(pid, get().growth.scar), people = populationNow(pid); // those who live here today, as every other country's books count them
@@ -375,8 +400,11 @@ export const useEconomyStore = create<EconomyState>()(
         const imfActive = !!fin.imf?.active;
         // The Fund's conditionality is felt by the classes before the ledger
         // reads them (sim/pops); set it here, where the flag is decided.
-        setAusterity(imfActive ? [pid] : []);
+        setAusterity(imfActive || unpaid('welfare') > 0 ? [pid] : []);
         const defaulted = fin.defaultUntil != null && now < fin.defaultUntil;
+        const hole = Math.max(0, -useSimStore.getState().treasury);
+        const cut = (a: number | undefined, share: number) => (share > 0 ? (a ?? 1) * (1 - share) : a);
+        officesSlow.of = (n) => (n === pid && unpaid('offices') > 0 ? UNPAID.offices.slower : 0);
 
         // Live finance threaded into the ledger builder: real debt stock, loan
         // interest, IMF conditionality/anchor, default stigma, treaty trade.
@@ -384,15 +412,19 @@ export const useEconomyStore = create<EconomyState>()(
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
           // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
-          militarySpend: forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid) + securityCostPerYear(pid) + guardBill(pid) + settlingBill(pid) + afterWarPerYear(pid),
+          militarySpend: (forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid)) * (1 - UNPAID.pay.saves * unpaid('pay')) + securityCostPerYear(pid) + guardBill(pid) + settlingBill(pid) + afterWarPerYear(pid),
           debt: fin.debt ?? undefined,
-          extraInterest: fin.loans.length ? loanInterestPerYear(fin.loans) : undefined,
-          socialMult: imfActive ? IMF.austerity.socialMult : undefined,
-          adminMult: imfActive ? IMF.austerity.adminMult : undefined,
+          // ...and a treasury below zero costs interest at today's rate
+          extraInterest: fin.loans.length || hole ? loanInterestPerYear(fin.loans) + hole * RATING_INTEREST[fin.lastRating ?? 'B'] : undefined,
+          socialMult: cut(imfActive ? IMF.austerity.socialMult : undefined, unpaid('welfare')),
+          adminMult: cut(imfActive ? IMF.austerity.adminMult : undefined, UNPAID.offices.saves * unpaid('offices')),
+          taxMult: unpaid('offices') > 0 ? 1 - UNPAID.offices.tax : undefined,
           ratingFloor: imfActive ? IMF.ratingFloor : undefined,
           // A default caps the rating; so does GDD 17's "credit collapse" — a
           // nuclear test the world has answered with an embargo.
-          ratingCap: defaulted
+          ratingCap: unpaid('interest') > 0
+            ? UNPAID.interest.cap
+            : defaulted
             ? BILATERAL.repudiate.ratingCap
             : nuclearIsolated(pid)
               ? NUCLEAR.isolationRatingCap
@@ -500,42 +532,27 @@ export const useEconomyStore = create<EconomyState>()(
           },
           balance: 0,
         };
+        if (unpaid('interest') > 0) { owedInterest = ledger.spending.debtInterest; ledger.spending = { ...ledger.spending, debtInterest: 0, total: ledger.spending.total - owedInterest }; } else owedInterest = 0;
         ledger.balance = ledger.revenue.total - ledger.spending.total;
         bookParts = { ledger, base, taxRate: effTaxRate, places };
 
-        // The financing identity: who covers the gap decides what the treasury
-        // actually feels. Surpluses accumulate; bond-financed deficits grow the
-        // debt stock instead of draining cash; a locked-out state burns reserves.
-        const loanService = principalDuePerYear(fin.loans, now);
-        const need = -ledger.balance + loanService;
+        // What the treasury feels: the balance, what falls due on loans, and the bonds we have ordered sold. Nothing is borrowed that we did not order:
+        // a gap that no order covers comes out of the treasury, below zero if it must (docs/SPEC_CLEAR_PLAY.md 5b).
+        const loanService = unpaid('interest') > 0 ? 0 : principalDuePerYear(fin.loans, now);
+        const need = -ledger.balance + loanService, half = unpaid('welfare');
+        const due = {
+          pay: (forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid)) * UNPAID.pay.saves,
+          welfare: half >= 1 ? computeLedger({ id: pid, population: people, provinceCount: stat.provinceCount, resourceOutput: pricedResourceOutput(stat.resourceTotals, marketYears, pid) }, { ...mods, socialMult: imfActive ? IMF.austerity.socialMult : undefined }).spending.social : ledger.spending.social / (1 - half),
+          offices: (ledger.spending.admin / (1 - UNPAID.offices.saves * unpaid('offices'))) * UNPAID.offices.saves,
+          interest: owedInterest || ledger.spending.debtInterest,
+        };
         const access = marketAccess(ledger.creditRating, ledger.debtToGdp, imfActive);
-        const financing: FinancingSummary =
-          need <= 0
-            ? {
-                mode: 'surplus',
-                access,
-                needPerYear: 0,
-                bondIssuancePerYear: 0,
-                loanServicePerYear: loanService,
-                treasuryDriftPerYear: -need,
-              }
-            : access
-              ? {
-                  mode: 'bonds',
-                  access,
-                  needPerYear: need,
-                  bondIssuancePerYear: need,
-                  loanServicePerYear: loanService,
-                  treasuryDriftPerYear: 0,
-                }
-              : {
-                  mode: 'reserves',
-                  access,
-                  needPerYear: need,
-                  bondIssuancePerYear: 0,
-                  loanServicePerYear: loanService,
-                  treasuryDriftPerYear: -need,
-                };
+        // many countries live on borrowing every year: a campaign opens with that borrowing signed, as an order we may change or stop
+        if (!fin.opened) fin = { ...fin, opened: true, debt: fin.debt ?? ledger.debt, ...(need > 0 && access && !fin.order ? { order: { perTurn: (need * TURN_H) / YEAR_HOURS, until: now + BOND.turns * TURN_H } } : {}) };
+        const bonds = fin.order && access && now < fin.order.until ? (fin.order.perTurn * YEAR_HOURS) / TURN_H : 0;
+        const financing: FinancingSummary = {
+          due,          mode: need <= 0 ? 'surplus' : bonds > 0 ? 'bonds' : 'reserves', access, needPerYear: Math.max(0, need), bondIssuancePerYear: bonds, loanServicePerYear: loanService, treasuryDriftPerYear: bonds - need,
+        };
 
         // Rating-change + crisis alarms (one-shot, driven by state deltas).
         let nextFin = fin;
@@ -550,18 +567,18 @@ export const useEconomyStore = create<EconomyState>()(
           );
         }
         if (fin.lastRating !== ledger.creditRating) nextFin = { ...nextFin, lastRating: ledger.creditRating };
-        if (financing.mode === 'reserves' && !fin.crisisNotified) {
+        if (need > 0 && !access && !fin.crisisNotified) {
           notifyEcon(
             'CRITICAL',
             'Nobody will lend to us',
-            `The gap now eats ${money(need)} of our savings a year. Raise taxes, cut costs, or ask the world fund or a friend for a loan.`,
+            `Our bonds find no buyers. The gap eats ${money((need * TURN_H) / YEAR_HOURS)} a turn. Raise taxes, cut costs, or ask the world fund or a friend for a loan.`,
           );
           nextFin = { ...nextFin, crisisNotified: true };
-        } else if (financing.mode !== 'reserves' && fin.crisisNotified) {
+        } else if ((need <= 0 || access) && fin.crisisNotified) {
           nextFin = { ...nextFin, crisisNotified: false };
         }
 
-        set(nextFin === fin ? { ledger, financing } : { ledger, financing, finance: nextFin });
+        set(nextFin === had ? { ledger, financing } : { ledger, financing, finance: nextFin });
         setNetPerHour(financing.treasuryDriftPerYear / YEAR_HOURS);
       },
 
@@ -580,17 +597,13 @@ export const useEconomyStore = create<EconomyState>()(
         const block = buildBlock(p, slotId, tier);
         if (block) return { ok: false, reason: block };
 
-        const cost = buildCost(p, slotId, tier);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: 'Insufficient treasury', cost };
+        const cost = buildCost(p, slotId, tier), days = buildTimeDays(p, slotId, tier);
         // materials (and whatever else the row asks of the depot) to build it: config/developments
         const bag = stockToBuild(SLOT_CODE[slotId], tier + 1);
-        const lack = bagShort(pid, bag);
-        if (lack) return { ok: false, reason: lack, cost };
-        spendBag(pid, bag, 'Building');
+        const went = startWork({ id: slotJob(provinceId, slotId), kind: 'slot', nation: pid, cost, bag, days });
+        if (!went.ok) return { ok: false, reason: went.reason, cost };
 
         const now = useSimStore.getState().gameHours;
-        const days = buildTimeDays(p, slotId, tier);
-        spendTreasury(cost, 'build');
         set((s) => ({
           projects: [
             ...s.projects,
@@ -603,9 +616,17 @@ export const useEconomyStore = create<EconomyState>()(
           category: 'ECONOMIC', kind: 'said',
           severity: 'INFO',
           headline: `Works begin in ${p.name}: ${DEV_SLOTS[slotId].name.toLowerCase()}, step ${tier + 1}`,
-          detail: `Done in ${turnWord(days)} (${gameDate(now + days * 24)}). It pays in full ${turnWord(DEV_TIME.rampDays)} later.`,
+          detail: `${priceSays(priceEach(cost, bag, days))} It pays in full ${turnWord(DEV_TIME.rampDays)} later.`,
         });
         return { ok: true, cost };
+      },
+
+      loseProject: (provinceId, slotId) => {
+        const project = get().projectFor(provinceId, slotId);
+        if (!project) return false;
+        stopWork(slotJob(provinceId, slotId), 0);
+        set((s) => ({ projects: s.projects.filter((c) => c !== project) }));
+        return true;
       },
 
       cancelProject: (provinceId, slotId) => {
@@ -615,9 +636,7 @@ export const useEconomyStore = create<EconomyState>()(
         const now = useSimStore.getState().gameHours;
         const span = Math.max(1, project.completesAt - project.startedAt);
         const progress = Math.max(0, Math.min(1, (now - project.startedAt) / span));
-        // Half of the unbuilt share is salvageable; sunk works are sunk.
-        const refund = Math.round(project.cost * (1 - progress) * 0.5);
-        if (refund > 0) spendTreasury(-refund, 'build');
+        const refund = stopWork(slotJob(provinceId, slotId), WORKS_RULES.back);
         set((s) => ({ projects: s.projects.filter((c) => c !== project) }));
         usePoliticsStore.getState().addResentment(provinceId, POLITICS.unrest.cancelBacklash);
         notifyEcon(
@@ -817,24 +836,21 @@ export const useEconomyStore = create<EconomyState>()(
           }
         }
 
-        // 3) Bond-financed deficits accrue onto the live debt stock.
-        const financing = s.financing;
-        if (financing?.mode === 'bonds' && financing.needPerYear > 0) {
-          next.debt = (fin.debt ?? s.ledger.debt) + financing.needPerYear * (dt / YEAR_HOURS);
-        }
-
-        // 3b) Spending the treasury cannot cover (a purchase, a decision, a month's upkeep) is not free credit: while the markets lend,
-        //     what is missing becomes debt at today's rate and the treasury is back at nothing. Shut out, the treasury burns instead (step 6).
-        const cash = useSimStore.getState().treasury;
-        if (cash < 0 && financing?.access && s.ledger) {
-          next.debt = (next.debt ?? fin.debt ?? s.ledger.debt) + -cash;
-          spendTreasury(cash, 'borrowed');
-          if (gameHours < lastBorrowNote) lastBorrowNote = -1e9; // a new campaign's clock started over
-          if (-cash > 0.005 * s.ledger.gdp && gameHours - lastBorrowNote > 90 * 24) {
-            lastBorrowNote = gameHours;
-            notifyEcon('HIGH', `Borrowing ${money(-cash)} to cover spending`, `The treasury ran dry and the bond market covered it. Debt is now ${((next.debt / s.ledger.gdp) * 100).toFixed(0)}% of a year's output; interest will rise with it.`);
-          }
+        // 3) What we ordered sold is owed from now on; so is the interest we do not pay.
+        const sold = (s.financing?.bondIssuancePerYear ?? 0) * (dt / YEAR_HOURS), grows = sold + (fin.stopped?.interest ? owedInterest * (dt / YEAR_HOURS) : 0);
+        if (grows > 0) next.debt = (fin.debt ?? s.ledger.debt) + grows;
+        if (fin.order && gameHours >= fin.order.until) {
+          next.order = undefined;
           needRecompute = true;
+          notifyEcon('HIGH', 'Our bond order has run out', `It brought ${money(fin.order.perTurn)} a turn. Sign a new one under Get money, or do without.`);
+        }
+        const late = fin.stopped?.interest;
+        if (late && !fin.defaultUntil && gameHours - late.since >= UNPAID.interest.defaultAfter * TURN_H) {
+          next.defaultUntil = gameHours + BILATERAL.repudiate.ratingCapYears * YEAR_HOURS;
+          needRecompute = true;
+          losePrestige(PRESTIGE.loss.default, 'stopped paying our debts');
+          useDiplomacyStore.getState().worldReaction(pid, BILATERAL.repudiate.worldOpinion);
+          notifyEcon('CRITICAL', 'We are in default', `We have paid no interest for ${UNPAID.interest.defaultAfter} turns. The world likes us less, and for ${BILATERAL.repudiate.ratingCapYears} years nobody trusts us beyond ${BILATERAL.repudiate.ratingCap}.`);
         }
 
         // 4) Default stigma lapses.
@@ -847,22 +863,8 @@ export const useEconomyStore = create<EconomyState>()(
         // 5) Monthly repricing (rating follows the drifting debt stock).
         if (Math.floor(gameHours / 720) !== Math.floor(fin.lastAccrual / 720)) needRecompute = true;
 
-        // 6) No silent bankruptcy (owner, after an 8-year run in which an
-        // untouched India ran its treasury to −$1.3 trillion with nothing
-        // happening): a state whose reserves have been gone for a quarter, with
-        // the bond market shut, is not left to bleed. The Fund steps in with its
-        // programme and its conditions — the same one the player may sign early.
-        const dry = useSimStore.getState().treasury <= 0;
-        if (dry) next.brokeSince = fin.brokeSince ?? gameHours;
-        else next.brokeSince = undefined;
-        const fundSteps = dry && !next.imf?.active && next.brokeSince !== undefined && gameHours - next.brokeSince >= BROKE_DAYS * 24 && s.financing?.mode === 'reserves';
-
         set({ finance: next });
-        if (fundSteps) {
-          const r = get().takeImfProgram();
-          if (r.ok) notifyEcon('CRITICAL', 'The Fund steps in', 'The treasury has been empty for a quarter and no market will lend. An IMF programme is imposed: welfare and administration are cut until the books balance.');
-          else if (needRecompute) get().recompute();
-        } else if (needRecompute) get().recompute();
+        if (needRecompute) get().recompute();
       },
 
       /* ---- sovereign finance actions ---------------------------------- */
@@ -883,6 +885,37 @@ export const useEconomyStore = create<EconomyState>()(
           'We owe less, and lenders notice.',
         );
         return { ok: true };
+      },
+
+      sellBonds: (amount) => {
+        const s = get(), why = bondBlock(s);
+        if (why || !s.ledger) return { ok: false, reason: why ?? 'Our books are not ready' };
+        const most = BOND.mostAtOnce * s.ledger.gdp;
+        if (!(amount > 0)) return { ok: false, reason: 'Pick an amount' };
+        if (amount > most * 1.0001) return { ok: false, reason: `Buyers take ${money(most)} at once at the most` };
+        const now = useSimStore.getState().gameHours, week = Math.floor(now / TURN_H);
+        if (s.finance.soldAt === week) return { ok: false, reason: 'We sold bonds this turn already: again next turn' };
+        spendTreasury(-amount, 'loans');
+        set({ finance: { ...s.finance, soldAt: week, debt: (s.finance.debt ?? s.ledger.debt) + amount } });
+        get().recompute();
+        return { ok: true };
+      },
+      orderBonds: (perTurn, turns) => {
+        const s = get();
+        if (perTurn <= 0 || turns <= 0) { set({ finance: { ...s.finance, order: undefined } }); get().recompute(); return { ok: true }; }
+        const why = bondBlock(s);
+        if (why || !s.ledger) return { ok: false, reason: why ?? 'Our books are not ready' };
+        const most = Math.max(BOND.mostPerTurn * s.ledger.gdp, s.finance.order?.perTurn ?? 0);
+        if (perTurn > most * 1.0001) return { ok: false, reason: `Buyers take ${money(most)} a turn at the most` };
+        set({ finance: { ...s.finance, order: { perTurn, until: useSimStore.getState().gameHours + Math.min(BOND.longest, Math.round(turns)) * TURN_H } } });
+        get().recompute();
+        return { ok: true };
+      },
+      stopPaying: (what, share) => {
+        const f = get().finance, stopped = { ...f.stopped };
+        if (share > 0) stopped[what] = { share: Math.min(1, share), since: stopped[what]?.since ?? useSimStore.getState().gameHours }; else delete stopped[what];
+        set({ finance: { ...f, stopped } });
+        get().recompute();
       },
 
       takeImfProgram: () => {

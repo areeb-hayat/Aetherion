@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Factory card: three options</title><meta name="viewport" content="width=device-width">
+<style>
+:root{--page:#e2d8c1;--panel:#efe7d4;--header:#e2d7bd;--ink:#241f18;--muted:#594e3c;--hair:#cfc2a3;--line:#b9a982;--action:#d29a43;--on:#241704;--good:#2f6330;--war:#98341d;--photo:#f7f2e4;--felt:#454a35;--shade:0 1px 1px #0c0a0280,4px 8px 18px #0c0a0280}
+*{box-sizing:border-box;margin:0}
+body{height:100vh;min-height:720px;overflow:hidden;font:14px/1.35 Bahnschrift,Inter,system-ui,sans-serif;color:var(--ink);background:#6b8f8d url(map.jpg) 0 0/max(100vw,1280px) auto no-repeat}
+button{font:inherit;color:inherit;border:0;background:none;text-align:left;cursor:pointer;border-radius:0}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+h2{font-size:24px;line-height:1.1;font-weight:700}h3{font-size:18px;line-height:1.2;font-weight:700}
+.mut{color:var(--muted)}.sm{font-size:12px}.num{font-variant-numeric:tabular-nums}
+.sheet{position:absolute;background:var(--panel);box-shadow:var(--shade);display:none}
+body[data-o=a] #a,body[data-o=b] #b{display:flex}body[data-o=c] #c{display:flex}
+.shot{display:block;width:100%;object-fit:cover;border:4px solid var(--photo);background:var(--header)}
+.bar{height:12px;background:var(--header);box-shadow:inset 0 0 0 1px var(--ink)}.bar i{display:block;height:100%;background:var(--action);box-shadow:inset 0 0 0 1px var(--ink)}
+.go{min-height:44px;padding:0 16px;background:var(--action);color:var(--on);font-weight:700;font-size:16px;box-shadow:inset 0 0 0 1px var(--ink),2px 2px 0 var(--ink);text-align:center}
+.go:hover{filter:brightness(1.06)}.go:active{translate:2px 2px;box-shadow:inset 0 0 0 1px var(--ink)}
+.two{min-height:36px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line);font-weight:600;text-align:center}.two:hover{background:var(--header)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid var(--ink)}
+.tabs button{min-height:44px;text-align:center;font-weight:700;font-size:16px;color:var(--muted)}
+.tabs button:hover{background:var(--header)}.tabs [aria-selected=true]{background:var(--ink);color:var(--panel)}
+.x{width:36px;height:36px;font-size:20px;text-align:center}.x:hover{background:var(--header)}
+.lock .shot{filter:grayscale(.85) opacity(.6)}
+.row{display:flex;justify-content:space-between;gap:12px}
+#pick{position:absolute;left:50%;bottom:16px;translate:-50% 0;display:flex;background:#241f18;color:#efe7d4;box-shadow:var(--shade);z-index:9}
+#pick button{min-height:44px;padding:0 18px;font-weight:600;white-space:nowrap}#pick button:hover{background:#4a3f29}#pick [aria-pressed=true]{background:var(--action);color:var(--on)}
+/* A: drawer */
+#a{right:14px;top:150px;bottom:14px;width:400px;flex-direction:column}
+#a .top{position:relative}#a .top .shot{object-position:50% 38%;height:150px;border-width:0 0 4px}
+#a .now{padding:12px 16px 14px;display:grid;gap:8px;border-bottom:1px solid var(--line)}
+#a .list{overflow:auto;flex:1}
+#a .it{display:grid;grid-template-columns:104px 1fr;gap:12px;width:100%;padding:10px 16px;border-bottom:1px solid var(--hair);align-items:center}
+#a .it .shot{height:66px}#a .it:hover,#a .it[aria-pressed=true]{background:var(--header)}
+#a .it[aria-pressed=true]{box-shadow:inset 6px 0 0 var(--action)}
+#a .foot{padding:12px 16px;border-top:2px solid var(--ink);display:grid;gap:8px}
+/* B: photo wall */
+#b{left:50%;top:116px;translate:-50% 0;width:min(1120px,calc(100vw - 48px));height:min(660px,calc(100vh - 190px))}
+#b .side{width:340px;flex:none;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--header);border-right:1px solid var(--line)}
+#b .side .shot{height:200px}#b .main{flex:1;min-width:0;display:flex;flex-direction:column}
+#b .grid{padding:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px;overflow:auto;align-content:start}
+.card{background:var(--photo);box-shadow:0 1px 1px #0c0a0280,3px 6px 12px #0c0a0240;padding:0 0 10px;display:flex;flex-direction:column;width:100%}
+.card .shot{height:136px;border-width:4px 4px 0}.card>div{padding:8px 12px 0}.card:hover{translate:0 -3px}
+.card[aria-pressed=true]{outline:3px solid var(--action)}
+/* C: family tree */
+#c{left:24px;right:24px;top:116px;height:min(700px,calc(100vh - 190px));flex-direction:column}
+#c .hd{display:flex;align-items:stretch;border-bottom:2px solid var(--ink)}#c .hd .t{padding:10px 16px;flex:1}
+#c .hd .tabs{border:0;width:300px}#c .board{position:relative;flex:1;min-height:0}
+#c svg{position:absolute;inset:0;width:100%;height:100%}
+#c .nd{position:absolute;width:19%;background:var(--photo);box-shadow:0 1px 1px #0c0a0280,3px 6px 12px #0c0a0240;padding-bottom:8px}
+#c .nd .shot{height:min(12.5vh,118px);border-width:4px 4px 0}#c .nd>div{padding:6px 10px 0}#c .nd:hover{translate:0 -3px}
+#c .nd[aria-pressed=true]{outline:3px solid var(--action)}
+#c .ft{display:flex;gap:24px;align-items:center;padding:12px 16px;border-top:2px solid var(--ink);background:var(--header)}
+#c .ft>div{flex:1}
+@media (prefers-reduced-motion:no-preference){.card,#c .nd{transition:translate 140ms cubic-bezier(.2,.7,.3,1)}}
+</style></head><body data-o="a">
+<section class="sheet" id="a" aria-label="Option A"></section><section class="sheet" id="b" aria-label="Option B"></section><section class="sheet" id="c" aria-label="Option C"></section>
+<nav id="pick" aria-label="Options"><button data-p="a">A. Drawer</button><button data-p="b">B. Photo wall</button><button data-p="c">C. Family tree</button></nav>
+<script>
+const U={
+ attacker:{a:'$45M',n:'Ground attack jet',w:'Hits tanks and trenches',t:18,c:'$810M',ok:1},
+ heli:{a:'$53M',n:'Attack helicopter',w:'Hunts tanks from low down',t:12,c:'$630M',ok:1},
+ multirole:{a:'$80M',n:'Multirole fighter',w:'Fights in the air, strikes the ground',t:18,c:'$1.44B',ok:1},
+ stealth:{n:'Stealth fighter',w:'Radar sees it late',t:18,c:'$1.98B',r:43,p:'$698M',ready:1},
+ jetBomber:{n:'Jet strategic bomber',w:'Carries cruise missiles across a continent',t:45,c:'$6.3B',r:29,p:'$483M',ready:1},
+ wingman:{n:'Loyal wingman',w:'Uncrewed, flies beside a crewed jet',t:9,c:'$450M',r:31,p:'$516M',why:'Opens in 113 turns'},
+ flyingWing:{n:'Stealth flying wing',w:'A bomber that slips through defences',t:45,c:'$12.6B',r:55,p:'$909M',why:'Needs both: stealth fighter, bomber'},
+ sixth:{n:'Sixth-generation fighter',w:'Commands drones',t:30,c:'$4.5B',r:65,p:'$1.08B',why:'Needs the stealth fighter'}};
+const S={tab:'build',job:{k:'multirole',t:'build',done:11,all:18},sel:{build:'attacker',research:'stealth'}},B=['multirole','attacker','heli'],R=['stealth','jetBomber','wingman','flyingWing','sixth'];
+const img=(k,s='')=>`<img class="shot" style="${s}" src="${k}.webp" alt="${k==='aircraftPlant'?'The aircraft factory':U[k].n}">`;
+const tabs=()=>`<div class="tabs" role="tablist"><button role="tab" data-t="build" aria-selected="${S.tab==='build'}">Build</button><button role="tab" data-t="research" aria-selected="${S.tab==='research'}">Research</button></div>`;
+const bar=p=>`<div class="bar" role="img" aria-label="${p} percent done"><i style="width:${p}%"></i></div>`;
+const sub=k=>{const u=U[k];return S.tab==='build'?(u.ok?`${u.t} turns, ${u.c}`:`Research it first`):(u.ok?'Known':u.ready?`${u.r} turns, ${u.p} a turn`:u.why)};
+const at=k=>S.job.k===k&&S.job.t===S.tab,pct=()=>Math.round(100*S.job.done/S.job.all),left=()=>S.job.all-S.job.done;
+const act=()=>{const k=S.sel[S.tab],u=U[k];if(at(k))return[S.tab==='build'?'Being built now':'Being researched now',`${left()} turns left`,null];if(S.tab==='build'){return u.ok?[`Build a squadron`,`${u.n}: ${u.t} turns, ${u.c}. What is on now keeps its bar.`,1]:['Research it first','Open it in the Research tab',null]}
+ return u.ok?['Known already','Build it in the Build tab',null]:u.ready?['Start research',`${u.n}: ${u.r} turns, ${u.p} a turn. Building stops meanwhile.`,1]:[u.why,'Not yet possible',null]};
+const foot=()=>{const[a,b,c]=act();return`<p class="sm mut">${b}</p>${c?`<button class="go" data-go>${a}</button>`:`<b>${a}</b>`}`};
+const now=()=>{const j=S.job,u=U[j.k];return`<div class="row"><h3>${u.n}</h3><b class="num">${j.done} of ${j.all}</b></div>${bar(pct())}<div class="row sm mut"><span>${j.t==='build'?'Squadron ready':'Known'} in ${left()} turns</span><span class="num">${j.t==='build'?u.a+' a turn, 0.1 GW':u.p+' a turn'}</span></div>`};
+const state=()=>S.job.t==='build'?'Building':'Researching';
+function draw(){
+ const L=S.tab==='build'?B:R,sel=S.sel[S.tab];
+ a.innerHTML=`<div class="top">${img(S.job.k)}</div><div class="now"><div class="row sm mut"><span>Lahore aircraft factory</span><b style="color:var(--good)">${state()}</b></div>${now()}<div class="row"><button class="two" style="flex:1">Then: ${S.job.t==='build'?'another one':'build it'}</button><button class="two" style="flex:1">Pause</button></div></div>${tabs()}<div class="list">${L.map(k=>`<button class="it ${S.tab==='research'&&!U[k].ready?'lock':''}" data-k="${k}" aria-pressed="${k===sel}">${img(k)}<span><b>${U[k].n}</b><br><span class="sm mut">${U[k].w}</span><br><span class="sm num">${at(k)?S.tab==='build'?'Being built':'Being researched':sub(k)}</span></span></button>`).join('')}</div><div class="foot">${foot()}</div>`;
+ b.innerHTML=`<div class="side"><div><p class="sm mut">Aircraft factory</p><h2>Lahore</h2></div>${img(S.job.k)}${now()}<button class="two">Then: ${S.job.t==='build'?'another one':'build it'}</button><button class="two">Pause</button><div style="margin-top:auto;display:grid;gap:8px">${foot()}</div></div><div class="main"><div class="row"><div style="flex:1">${tabs()}</div><button class="x" aria-label="Close">×</button></div><div class="grid">${L.map(k=>`<button class="card ${S.tab==='research'&&!U[k].ready?'lock':''}" data-k="${k}" aria-pressed="${k===sel}">${img(k)}<div><b style="font-size:16px">${U[k].n}</b><p class="sm mut">${U[k].w}</p>${at(k)?`<div style="margin-top:6px">${bar(pct())}</div>`:`<p class="sm num" style="margin-top:4px">${sub(k)}</p>`}</div></button>`).join('')}</div></div>`;
+ const P={attacker:[2,4],multirole:[2,37],heli:[2,70],jetBomber:[28,4],stealth:[28,37],wingman:[28,70],flyingWing:[54,4],sixth:[54,37]},ln=[['multirole','jetBomber'],['multirole','stealth'],['multirole','wingman'],['jetBomber','flyingWing'],['stealth','flyingWing'],['stealth','sixth']];
+ const lines=ln.map(([f,t])=>{const x1=P[f][0]+19,y1=P[f][1]+14,x2=P[t][0],y2=P[t][1]+14,m=(x1+x2)/2;return`<polyline points="${x1},${y1} ${m},${y1} ${m},${y2} ${x2},${y2}" fill="none" stroke="${U[t].ready?'#241f18':'#b9a982'}" stroke-width="${U[t].ready?3:2}" vector-effect="non-scaling-stroke"/>`}).join('');
+ c.innerHTML=`<div class="hd"><div class="t"><h3>Lahore aircraft factory</h3><span class="mut">${state()}: ${U[S.job.k].n.toLowerCase()}</span></div><div style="flex:1.4;padding:12px 24px 0 0;display:grid;gap:4px;align-content:start"><div class="row sm mut"><span>${left()} turns left</span><b class="num">${S.job.done} of ${S.job.all}</b></div>${bar(pct())}</div>${tabs()}<button class="x" style="height:auto;width:48px" aria-label="Close">×</button></div><div class="board"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>${Object.keys(P).map(k=>{const u=U[k],off=S.tab==='build'?!u.ok:!u.ok&&!u.ready;return`<button class="nd ${off?'lock':''}" data-k="${k}" aria-pressed="${k===sel}" style="left:${P[k][0]}%;top:${P[k][1]}%">${img(k)}<div><b>${u.n}</b>${at(k)?`<div style="margin:5px 0 3px">${bar(pct())}</div>`:`<p class="sm mut num">${sub(k)}</p>`}</div></button>`}).join('')}<div style="position:absolute;right:16px;top:4%;width:22%;display:grid;gap:10px">${img(sel,'height:min(22vh,200px)')}<h3>${U[sel].n}</h3><p>${U[sel].w}.</p>${foot()}</div></div>`;
+ document.body.dataset.o=S.o;pick.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.p===S.o));
+}
+S.o=(location.hash.slice(1)||'a')[0];if(location.hash.includes('r'))S.tab='research';if(location.hash.includes('x'))S.job={k:'stealth',t:'research',done:19,all:43};
+const a=document.getElementById('a'),b=document.getElementById('b'),c=document.getElementById('c'),pick=document.getElementById('pick');
+document.addEventListener('click',e=>{const t=e.target.closest('[data-t],[data-k],[data-p],[data-go]');if(!t)return;const d=t.dataset;if('go' in d){const k=S.sel[S.tab],u=U[k];S.job={k,t:S.tab,done:0,all:S.tab==='build'?u.t:u.r}}if(d.t)S.tab=d.t;if(d.k)S.sel[S.tab]=d.k;if(d.p)S.o=d.p;const y=document.querySelector('#a .list')?.scrollTop;draw();const l=document.querySelector('#a .list');if(l&&d.k)l.scrollTop=y});
+draw();
+</script></body></html>

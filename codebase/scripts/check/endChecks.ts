@@ -28,7 +28,7 @@ export function endChecks({ run, ok, freshCampaign }: Kit) {
       ok(cities.length > 10 && city.name === 'Karachi' && cities.every((c) => c.people >= OUR_WONDER.people), `${cities.length} cities can carry one, ${city.name} first`);
       ok(WONDER_FORM_IDS.every((f) => [0, 1, 2, 3, 4].every((k) => LANDMARK_MODELS.includes(WONDER_FORMS[f].shape(k).piece) && existsSync(`src/features/living/pictures/lm-${WONDER_FORMS[f].shape(k).piece}.webp`))), 'each shape has a model and a photograph, for every faith');
       const r = beginWonder('tower', city, '', 0, 'safe'); ok(r.ok, `begun: ${r.reason ?? wonderName(city.name, 'tower', 0)}`);
-      const stage = cash - useSimStore.getState().treasury; ok(stage > 1e9, `the first stage costs $${(stage / 1e9).toFixed(2)}B, and is paid when it begins`);
+      const stage = cash - useSimStore.getState().treasury; ok(stage > 1e7 && stage < 1e9, `the first turn of the first stage costs $${(stage / 1e6).toFixed(0)}M, and is paid when it begins`);
       ok(!beginWonder('hall', city, '', 0, 'safe').ok && formTaken('tower') && LANDMARKS.length === many, 'one at a time, and a drawing brings nobody anything');
       const seen: string[] = []; let turns = 0;
       while (runsOf('PAK').length && turns < 400) { at(h() + WEEK); turns++; projectsWeek(h()); const run_ = runsOf('PAK')[0]; if (run_?.waits !== undefined) nextStage(run_.id, 'safe'); const m = [...standsIn(city.pid).values()].flatMap((s) => (s.marks ?? []).map((x) => x.piece)).find((x) => x.startsWith('lm:our')); if (m && !seen.includes(m)) seen.push(m); }

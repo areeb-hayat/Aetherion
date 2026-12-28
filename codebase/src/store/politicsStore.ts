@@ -272,7 +272,7 @@ export function nationPressure(id: string, gameHours: number, parts?: UnrestPart
   const war = warStandingOf(id, gameHours), eco = useEconomyStore.getState(), ours = useSessionStore.getState().playerNation === id;
   return nationShould({
     atWar: war.atWar, warWeariness: war.weariness, attacked: war.attacked, pride: prideOf(id), purge: purgeUnrestOf(id), popPressure: popPressureOf(id, gameHours),
-    austerity: ours && !!eco.finance.imf?.active, fiscalCrisis: ours && eco.financing?.mode === 'reserves' && useSimStore.getState().treasury < 0,
+    austerity: ours && (!!eco.finance.imf?.active || !!eco.finance.stopped?.welfare), fiscalCrisis: ours && useSimStore.getState().treasury < 0,
   }, parts);
 }
 let nationMemoDay = -1;

@@ -25,6 +25,7 @@ const flagOf = (id: string) => useWorldStore.getState().nations.get(id)?.flag ??
 /** The reasons of an order fill two columns: the first stands over both, the short ones come before the long ones, so nothing falls off the paper. */
 const packed = (all: string[]) => [...all.slice(0, 1), ...all.slice(1).sort((a, b) => a.length - b.length)];
 
+const refuse = () => { const c = useUIStore.getState().confirm; useUIStore.getState().setConfirm(null); c?.no?.go(); };
 export function OrderBar() {
   const confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
   useEffect(() => { document.body.classList.toggle('picking', !!pick); return () => document.body.classList.remove('picking'); }, [pick]);
@@ -33,7 +34,7 @@ export function OrderBar() {
     // before the game's own keys (end turn, menu)
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.('input,select,textarea')) return;
-      if (e.code === 'Escape') { e.stopImmediatePropagation(); if (confirm) useUIStore.getState().setConfirm(null); else useUIStore.getState().setPick(null); }
+      if (e.code === 'Escape') { e.stopImmediatePropagation(); if (confirm) refuse(); else useUIStore.getState().setPick(null); }
       else if (confirm && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.stopImmediatePropagation(); e.preventDefault(); if (!confirm.why) confirmNow(); }
     };
     window.addEventListener('keydown', key, true);
@@ -45,9 +46,9 @@ export function OrderBar() {
       {confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
       <div className="order-says"><h2>{confirm.title}</h2>{confirm.why && <p data-testid="confirm-why" className="!text-th-war font-semibold">{confirm.why}</p>}{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
       <div className="order-do">
-        <button data-noorder data-plain data-testid="confirm-go" className="gold" title={confirm.why ?? 'Enter'} disabled={!!confirm.why} onClick={confirmNow}>{confirm.why ? 'Not possible' : 'Confirm'}</button>
+        <button data-noorder data-plain data-testid="confirm-go" className="gold" title={confirm.why ?? 'Enter'} disabled={!!confirm.why} onClick={confirmNow}>{confirm.why ? 'Not possible' : confirm.yes ?? 'Confirm'}</button>
         {confirm.also && <button data-noorder data-plain data-testid="confirm-also" className="plain" onClick={confirm.also.go}>{confirm.also.label}</button>}
-        <button data-noorder data-plain className="plain" title="Esc" onClick={() => useUIStore.getState().setConfirm(null)}>Cancel</button>
+        <button data-noorder data-plain className="plain" title="Esc" onClick={refuse}>{confirm.no?.label ?? 'Cancel'}</button>
       </div>
     </div></Dealt>
   );

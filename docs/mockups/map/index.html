@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Map: work bars and movement</title><style>
+:root{--panel:#efe7d4;--header:#e2d7bd;--ink:#241f18;--muted:#594e3c;--action:#d29a43;--photo:#f7f2e4;--shade:0 1px 1px #0c0a0280,2px 3px 7px #0c0a0270}
+*{box-sizing:border-box;margin:0}body{width:1920px;height:1000px;background:#454a35;color:var(--ink);font:14px/1.25 Bahnschrift,Inter,system-ui,sans-serif;padding:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+section{background:var(--panel);box-shadow:var(--shade);display:flex;flex-direction:column}h2{font-size:22px;padding:10px 14px 0}p{padding:2px 14px 10px;font-size:15px;color:var(--muted);height:52px}
+.m{position:relative;overflow:hidden;background-repeat:no-repeat}.near{height:560px;background-image:url(near.jpg)}.far{height:290px;background-image:url(far.jpg);background-position:-640px -400px;border-top:4px solid var(--ink)}
+.bars .near{background-position:-560px -240px}.arr .near{background-position:-560px -370px}
+.at{position:absolute;translate:-50% -100%}.l{position:absolute;left:8px;top:8px;background:var(--ink);color:var(--panel);padding:4px 8px;font-weight:600}
+svg.i{width:20px;height:20px;display:block;flex:none;fill:var(--ink)}
+.tag{display:flex;align-items:center;gap:7px;background:var(--photo);box-shadow:inset 0 0 0 1px var(--ink),var(--shade);padding:5px 8px;font-weight:600;white-space:nowrap}
+.tag:after,.pin:after{content:"";position:absolute;left:50%;top:100%;width:2px;height:12px;background:var(--ink)}
+.b{display:block;width:66px;height:9px;background:var(--header);box-shadow:inset 0 0 0 1px var(--ink)}.b i{display:block;height:100%;background:var(--action);box-shadow:inset 0 0 0 1px var(--ink)}
+.stop .b i{background:#a9a08c}.stop{color:#98341d}
+.ring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 1.5px var(--ink),var(--shade)}.ring>span{width:38px;height:38px;border-radius:50%;background:var(--photo);display:grid;place-items:center;box-shadow:0 0 0 1.5px var(--ink)}
+.pin small{position:absolute;left:44px;top:34px;background:var(--ink);color:var(--panel);font-size:13px;font-weight:700;padding:1px 6px}
+.list{position:absolute;right:8px;top:8px;width:236px;background:var(--panel);box-shadow:var(--shade)}.list b{display:block;padding:7px 10px;border-bottom:2px solid var(--ink);font-size:16px}
+.list div{display:grid;grid-template-columns:20px 1fr auto;gap:3px 8px;align-items:center;padding:7px 10px;border-bottom:1px solid #cfc2a3}.list .b{grid-column:2/4;width:100%}
+svg.w{position:absolute;inset:0;width:100%;height:100%}.n{position:absolute;background:var(--photo);box-shadow:inset 0 0 0 1px var(--ink),var(--shade);font-weight:700;padding:3px 7px;white-space:nowrap}
+</style></head><body><script>
+const I={h:'<svg class=i viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12h-6v-7H9v7z"/></svg>',t:'<svg class=i viewBox="0 0 24 24"><path d="M7 7h8v2h8v2h-8v2h5l2 3-2 4H4l-2-4 2-3h3z"/></svg>',r:'<svg class=i viewBox="0 0 24 24"><path d="M8 2h8v2h-1v5l6 11v2H3v-2L9 9V4H8zm3 2v6l-3 6h8l-3-6V4z"/></svg>'};
+const S=[['h',150,235,70,'6 turns','Air base'],['t',375,425,45,'11 turns','Tank brigade'],['r',215,100,25,'19 turns','Stealth jet'],['h',505,505,50,'No steel','Dam',1]];
+const F=[[270,95,5,60],[215,215,3,35],[330,170,2,80]];
+const ring=(p,inner)=>`<div class=ring style="background:conic-gradient(var(--action) ${p}%,var(--header) 0)"><span>${inner}</span></div>`;
+const near={A:S.map(s=>`<div class="at tag ${s[6]?'stop':''}" style="left:${s[1]}px;top:${s[2]}px">${I[s[0]]}<span>${s[5]}<span class=b style="width:92px;margin-top:3px"><i style="width:${s[3]}%"></i></span></span><span>${s[4]}</span></div>`).join(''),
+B:S.map(s=>`<div class="at pin" style="left:${s[1]}px;top:${s[2]}px">${ring(s[3],I[s[0]])}<small style="${s[6]?'background:#98341d':''}">${s[6]?'!':parseInt(s[4])}</small></div>`).join(''),
+C:S.map(s=>`<div class="at ${s[6]?'stop':''}" style="left:${s[1]}px;top:${s[2]}px"><span class=b style="width:60px;height:10px;box-shadow:inset 0 0 0 1px var(--ink),var(--shade)"><i style="width:${s[3]}%"></i></span></div>`).join('')+`<div class=list><b>In the making: 4</b>${S.map(s=>`<div class="${s[6]?'stop':''}">${I[s[0]]}<span>${s[5]}</span><span>${s[4]}</span><span class=b><i style="width:${s[3]}%"></i></span></div>`).join('')}</div>`};
+const far={A:F.map(f=>`<div class="at tag" style="left:${f[0]}px;top:${f[1]}px">${f[2]}<span class=b style="width:44px"><i style="width:${f[3]}%"></i></span></div>`).join(''),B:F.map(f=>`<div class="at pin" style="left:${f[0]}px;top:${f[1]}px;scale:.75">${ring(f[3],`<strong style="font-size:18px">${f[2]}</strong>`)}</div>`).join(''),C:`<div class=list style="top:8px"><b>In the making: 10</b><div>${I.h}<span>Air base, Lahore</span><span>6 turns</span><span class=b><i style="width:70%"></i></span></div><div>${I.t}<span>Tank brigade, Kasur</span><span>11 turns</span><span class=b><i style="width:45%"></i></span></div></div>`};
+const P=[[[318,160],[355,235],[420,215],[505,250],[590,190]],[[60,330],[130,250],[215,300],[250,405],[330,380]]],FP=[[[95,235],[160,190],[235,170],[300,150]],[[90,90],[180,70],[270,95],[345,85]]];
+const d=p=>'M'+p.map(x=>x.join()).join('L');
+const head=(p,s,f,w)=>{const[a,b]=p.slice(-2),t=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;return`<path transform="translate(${b}) rotate(${t})" d="M${s} 0L${-s*.7} ${-s*.85}L${-s*.7} ${s*.85}Z" fill="${f}" stroke="#241f18" stroke-width="${w}" stroke-linejoin="round"/>`};
+const chev=(p,gap,s,f)=>{let o='',r=gap*.7;for(let i=1;i<p.length;i++){const[a,b]=[p[i-1],p[i]],L=Math.hypot(b[0]-a[0],b[1]-a[1]),t=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;for(;r<L-6;r+=gap)o+=`<path transform="translate(${a[0]+(b[0]-a[0])*r/L},${a[1]+(b[1]-a[1])*r/L}) rotate(${t})" d="M${-s} ${-s}L${s*.5} 0L${-s} ${s}" fill="none" stroke="#241f18" stroke-width="${s*.95}"/><path transform="translate(${a[0]+(b[0]-a[0])*r/L},${a[1]+(b[1]-a[1])*r/L}) rotate(${t})" d="M${-s} ${-s}L${s*.5} 0L${-s} ${s}" fill="none" stroke="${f}" stroke-width="${s*.5}"/>`;r-=L}return o};
+const ln=(p,w,c,e,x='')=>`<path d="${d(p)}" fill="none" stroke="#241f18" stroke-width="${w+e}" stroke-linejoin="round"/><path d="${d(p)}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" ${x}/>`;
+const am='#eab14c',rd='#cf5a3c';
+const way=(k,p,c,z)=>k=='A'?ln(p,4*z,c,3)+head(p,13*z,c,2):k=='B'?ln(p,11*z,c,3)+chev(p,34*z,5*z,'#f7f2e4')+head(p,21*z,c,2):chev(p,20*z,6.5*z,c)+head(p,15*z,c,2);
+const notes=[['2 turns',555,140],['3 turns',290,392]];
+const arr=k=>`<svg class=w>${way(k,P[0],rd,1)}${way(k,P[1],am,1)}</svg>`+notes.map(n=>`<span class=n style="left:${n[1]}px;top:${n[2]}px">${n[0]}</span>`).join('');
+const af=k=>`<svg class=w>${way(k,FP[0],rd,.7)}${way(k,FP[1],am,.7)}</svg>`;
+const T={bars:{A:['A: Paper tags','Name, bar and turns left on every site. Zoomed out: one tag for each province, with a count.'],B:['B: Rings','A sign with a ring that fills up, and the turns left. Zoomed out: one ring for each province.'],C:['C: Bare bars and a list','Only small bars on the map. Names and turns are in a list that takes you there.']},arr:{A:['A: Line with an arrowhead','The line we have now, stronger, with a clear head and the turns.'],B:['B: Ribbon','A broad ribbon through the zones with small arrows in it. The most visible.'],C:['C: Row of arrows','No line, only small arrows one after another. They run forward slowly.']}};
+const m=location.hash.slice(1)||'bars';document.body.className=m;
+document.body.innerHTML=['A','B','C'].map(k=>`<section><h2>${T[m][k][0]}</h2><p>${T[m][k][1]}</p><div class="m near">${m=='bars'?near[k]:arr(k)}<span class=l style="top:auto;bottom:8px">Close</span></div><div class="m far">${m=='bars'?far[k]:af(k)}<span class=l style="top:auto;bottom:8px">Zoomed out</span></div></section>`).join('');
+</script></body></html>

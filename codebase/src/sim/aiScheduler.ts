@@ -31,6 +31,7 @@ import { plansDay } from '@/store/aiPlans';
 import { greatMovesDay } from '@/store/greatMoves';
 import { happeningsWeek } from '@/store/placeEvents';
 import { frontPageWeek } from '@/store/frontPage';
+import { unpaidWeek } from '@/store/unpaid';
 import { homeWeek } from '@/store/home';
 import { projectsWeek } from '@/store/projects';
 import { pollVotes, victoriesWeek } from '@/store/victories';
@@ -382,7 +383,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
       const me = playerActor();
       if (!me) return;
       const atWar = Object.keys(useDiplomacyStore.getState().wars).some((pk) => pk.split('|').includes(me));
-      tickPrestige(gameHours, atWar, useSimStore.getState().treasury >= 0 && useEconomyStore.getState().financing?.mode !== 'reserves');
+      tickPrestige(gameHours, atWar, useSimStore.getState().treasury >= 0);
     });
     push(() => useUnitStore.getState().tickUnits(gameHours));
     // Roads and highways laid between districts open (slice 12b).
@@ -417,7 +418,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(bites(() => landWarSteps(gameHours)));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); });
-    push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); });
+    push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); unpaidWeek(gameHours); });
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });
     push(onWeekDay(dayNow, dayBefore, 3, bites(() => alliesSteps(gameHours))));

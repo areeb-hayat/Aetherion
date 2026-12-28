@@ -10,6 +10,7 @@ import { useDeals } from '@/store/dealState';
 import { MADE_NOTICE, readyMade, tellMade, usePlants } from '@/store/plants';
 import { tellWorn, WORN_NOTICE, wornOut } from '@/store/aging';
 import { playerActor } from '@/store/diplomacyStore';
+import { BELOW_ZERO, tellHole, useWorks } from '@/store/works';
 import { useDialogueStore, type Proposal } from '@/store/dialogueStore';
 import { openTopic, showPlace } from '@/store/askOrder';
 import { useWorldStore } from '@/store/worldStore';
@@ -51,6 +52,7 @@ const settle = () => useNotificationStore.getState().settle(waiting());
 
 function putBack(): void {
   const up = new Set(useNotificationStore.getState().toasts.flatMap((t) => t.items.map((x) => x.id)));
+  if (useWorks.getState().hole && !up.has(BELOW_ZERO)) tellHole();
   for (const p of useDialogueStore.getState().pending) if (!up.has(`offer:${p.id}`)) offerNotice(p);
   for (const d of dilemmas()) if (!up.has(`decide:${d.id}`)) dilemmaNotice(d);
   for (const o of offers()) if (!up.has(`trade:${o.id}`)) tellOffer(o);

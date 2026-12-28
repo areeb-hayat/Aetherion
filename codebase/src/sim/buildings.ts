@@ -8,6 +8,7 @@
 import type { Province } from '@/types';
 import { BUILDINGS, DAMAGE, BUILD_RULES, EARLY, BUILD_PACE, groundReason, type BuildingDef } from '@/config/buildings';
 import { useSimStore } from '@/store/simStore';
+import { oreOf } from '@/sim/oreChannel';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { groundOf, costOf } from '@/sim/terrain';
 import { provinceCoastal } from '@/sim/geography';
@@ -45,12 +46,17 @@ export function groundWhyNot(kind: string, p: Province): string | null {
 
 /** What research saves; the research store fills this in (1 = nothing). */
 export const perks = { of: (_nation: string, _what: 'buildCost' | 'buildDays'): number => 1 };
-export const buildingCost = (def: BuildingDef, p: Province): number => def.cost * localCostFactor(p) * costOf(p.id, 'building') * perks.of(p.nationId, 'buildCost');
+export const buildingCost = (def: BuildingDef, p: Province): number => def.cost * localCostFactor(p) * costOf(p.id, 'building') * perks.of(p.nationId, 'buildCost') * (CIVIL.has(def.group) ? 1 - oreOf(p.nationId, 'timber') : 1);
+/** What sawn timber makes cheaper. */
+const CIVIL: ReadonlySet<string> = new Set(['Society', 'Settlement', 'State', 'Public life']);
 /** Build time: the table's days, the province's cost factor, and the early-game speed-up (config EARLY). */
 export const earlyFactor = (hours: number): number => EARLY.mult + (1 - EARLY.mult) * Math.min(1, Math.max(0, hours) / (EARLY.years * 8766));
 export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(2, Math.ceil(def.days * BUILD_PACE * perks.of(p.nationId, 'buildDays') * costOf(p.id, 'building') * earlyFactor(useSimStore.getState().gameHours) / 7)) * 7; // whole turns (weeks)
-export const repairCost = (cost: number): number => Math.round(cost * DAMAGE.repairCost);
-export const repairDays = (days: number): number => Math.max(2, Math.ceil(days * DAMAGE.repairDays / 7)) * 7; // whole turns
+/** Damaged once, or again before it was put right: how many times the first repair it takes. */
+const worse = (hits: number) => DAMAGE.worse[Math.max(0, Math.min(DAMAGE.worse.length, hits) - 1)];
+export const repairShare = (hits = 1): number => Math.min(1, DAMAGE.repairCost * worse(hits));
+export const repairCost = (cost: number, hits = 1): number => Math.round(cost * repairShare(hits));
+export const repairDays = (days: number, hits = 1): number => Math.max(2, Math.ceil(days * Math.min(1, DAMAGE.repairDays * worse(hits)) / 7)) * 7; // whole turns
 
 /** Output of a damaged development: pillaged, or repair progress 0..1. */
 export const damagedOutput = (state: 'pillaged' | 'repairing', progress: number): number =>

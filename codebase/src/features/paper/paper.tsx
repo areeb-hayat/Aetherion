@@ -7,6 +7,7 @@
  * and stands up from the origin. Which side a unit is on shows as a thin strip under it in the legend colour.
  */
 import { mapArt, theme } from '@/config/tokens';
+import { LOOKS_LIKE } from '@/config/ores';
 import { PLACE_ART, UNIT_ART } from './mapIcons';
 import { GRAIN } from '@/features/theatre/PaperMaterialSystem';
 import { MODEL_ART, flatUrl } from './modelArt';
@@ -46,7 +47,7 @@ const BURNT = mix(INK, 0.45, T.panel);
 const P = mapArt.place;
 /** The material colour of a development, by what it is. */
 const COLOUR: [RegExp, string][] = [
-  [/wheat|rice|grain/i, P.food], [/ranch|plantation|vertical farm/i, P.livestock], [/saw|timber/i, P.timber],
+  [/wheat|rice|grain/i, P.food], [/ranch|plantation|maize|cotton|vertical farm/i, P.livestock], [/saw|timber/i, P.timber],
   [/mine/i, P.ore], [/oil|gas|refinery|rig|hydrogen/i, P.fuel], [/industry|factory/i, P.industry],
   [/power|solar|wind|dam|fusion/i, P.power], [/rail|road|highway|bridge|tunnel|depot|train|maglev|airport|airfield/i, P.transport],
   [/port|harbour|yard|barge/i, P.water], [/fort|barracks|silo|air defence|radar|cyber/i, P.military],
@@ -92,7 +93,7 @@ function Town({ tier, seed, size, stage }: { tier: number; seed: number; size: n
 /** A development by name, at a stage: the same icon throughout, so a place keeps its identity while it is built or burnt. */
 export function PlaceArt({ name, stage = '', size = 100, seed = 1, tier = 2 }: { name: string; stage?: Stage; size?: number; seed?: number; tier?: number }) {
   if (name === 'CITY') return <Town tier={tier} seed={seed} size={size} stage={stage} />;
-  const art = PLACE_ART[name === 'Rare metals mine' ? 'Gold mine' : name === 'Sea fishery' ? 'Fishing harbour' : name] ?? PLACE_ART.Industry;
+  const art = PLACE_ART[LOOKS_LIKE[name] ?? (name === 'Sea fishery' ? 'Fishing harbour' : name)] ?? PLACE_ART.Industry;
   const w = size * 0.6, ink = { color: stage === 'X' ? BURNT : INK, edge: T.panel, outline: 1.8 };
   if (stage === '1') {
     // site cleared: the footprint pegged out, a crane waiting

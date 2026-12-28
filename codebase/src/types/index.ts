@@ -218,6 +218,8 @@ export interface ImfProgram {
 /** How the current deficit/surplus is being financed — drives the HUD tint
  *  and the treasury drift. */
 export interface FinancingSummary {
+  /** What each cost that we may stop paying comes to in a year, as much of it as can be stopped. */
+  due: Record<'pay' | 'welfare' | 'offices' | 'interest', number>;
   mode: 'surplus' | 'bonds' | 'reserves';
   /** Whether bond markets are open to us at the current rating/debt. */
   access: boolean;

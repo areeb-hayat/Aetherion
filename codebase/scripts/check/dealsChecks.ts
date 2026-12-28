@@ -189,7 +189,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(r.ok, `borrowed with our depots pledged (${r.reason ?? 'signed'})`); if (r.waits) pass(r.waits);
     const id = useEconomyStore.getState().finance.loans[0].id, owed = () => useEconomyStore.getState().finance.loans.find((l) => l.id === id)?.outstanding ?? 0;
     const t0 = trustOf(o.lender, 'IND'), o0 = owed();
-    const broke = () => { useSimStore.setState({ treasury: -1e9 }); useEconomyStore.setState({ financing: { mode: 'reserves' } as never }); };
+    const broke = () => useEconomyStore.getState().stopPaying('interest', 1);
     broke(); pass(1);
     ok(dealsNow().owing[id].missed === 1 && owed() > o0 && trustOf(o.lender, 'IND') < t0 && said(/We miss a payment/), `a missed turn is added to the debt and costs trust (${t0.toFixed(0)} to ${trustOf(o.lender, 'IND').toFixed(0)})`);
     for (let i = 0; i < 2; i++) { broke(); pass(1); }

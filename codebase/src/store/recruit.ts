@@ -10,6 +10,7 @@ import { armySize } from '@/sim/unitChannel';
  * generation.
  */
 import { atHome } from '@/sim/homeChannel';
+import { oreOf } from '@/sim/oreChannel';
 import { newcomers, poolShort } from '@/store/manpower';
 import type { Province } from '@/types';
 import type { InstallationKind } from '@/config/installations';
@@ -67,7 +68,7 @@ export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getStat
 export function priceOf(nation: string, type: UnitType, code?: string): number {
   const x = code ? modelByCode.get(code) : undefined, dom = powerDomain(domainOfType(type));
   if (dom === 'naval' && !nationCoastal(nation)) return Infinity;
-  return UNIT_PRICE[type] * (x ? x.power * x.cost : 1) * (1 + WAGE_SPREAD[dom] * devIndex(perCapitaFor(nation))) / defenceRate(nation) * perkOf(nation, 'raiseCost');
+  return UNIT_PRICE[type] * (x ? x.power * x.cost : 1) * (1 + WAGE_SPREAD[dom] * devIndex(perCapitaFor(nation))) / defenceRate(nation) * perkOf(nation, 'raiseCost') * (type === 'INFANTRY' ? 1 - oreOf(nation, 'cotton') : 1);
 }
 
 /** The power one new unit joins with: the average of its own arm, or, where it is the first of its arm, what such a thing is worth in the world. */
@@ -277,7 +278,7 @@ export function manpowerDrag(me: string | null, population: number): number {
 }
 
 /** A year's upkeep of the bases built this campaign (the starting ones are already in the defence budget): the share of its price its row gives (config/developments). */
-export const baseUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().installations.reduce((n, i) => n + (i.nation === me && i.paid ? i.paid * upkeepShare(BASE_CODE[i.kind]) : 0), 0) : 0);
+export const baseUpkeepPerYear = (me: string | null): number => (me ? (1 - oreOf(me, 'zinc')) * useUnitStore.getState().installations.reduce((n, i) => n + (i.nation === me && i.paid ? i.paid * upkeepShare(BASE_CODE[i.kind]) : 0), 0) : 0);
 
 /** A year's upkeep of everything the player raised this campaign and that is standing: units, the bases built for them, and the bases leased abroad with their rent (S7b). */
 export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) + baseUpkeepPerYear(me) + leaseBill(me) : 0);

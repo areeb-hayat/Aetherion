@@ -109,7 +109,10 @@ import { asBooked, resetUsed } from '@/store/usedState';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
 import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
+import { oreOf } from '@/sim/oreChannel';
 import { legFuel, MARCH, needsFuel, pathFuel, type Way } from '@/sim/marchFuel';
+import { jobKinds } from '@/sim/worksChannel';
+import { priceEach, startWork, type Price } from '@/store/works';
 import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -731,7 +734,7 @@ function setOut(u: Unit, kind: 'MOVE' | 'SAIL', path: number[], first: number, z
   while (!held && go.length > 1 && left > 1e-6) {
     const foe = foesIn(u.nation, go[1]), need = foe && land ? Math.min(rest, Math.max(0, CONTACT_HOURS - (leg(go[0], go[1]) - rest))) : rest;
     if (need > left) { rest -= left; spent += left; left = 0; break; }
-    if (land) oil += legFuel(u.type, u.model, go[0], go[1], roads) * u.strength;
+    if (land) oil += legFuel(u.type, u.model, go[0], go[1], roads) * u.strength * tyres(u.nation);
     spent += rest; left = foe ? 0 : left - need; go = go.slice(1); met = foe;
     if (go.length > 1) rest = leg(go[0], go[1]);
     if (foe) break;
@@ -751,8 +754,10 @@ const restOf = (u: Unit, path: readonly number[], leg: number): number => ((u.or
 const firedNow = (u: Unit): boolean => u.type === 'ARTILLERY' && u.struckAt !== undefined && Math.floor(u.struckAt / 168) === Math.floor(now() / 168);
 /** What the way costs in oil, as hours, for the choice of a way. */
 const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK; };
+/** Good tyres: rubber of our own (config/ores). */
+const tyres = (nation: string): number => 1 - oreOf(nation, 'rubber');
 /** What a march along `path` takes from the depot, paid leg by leg as it is made. */
-export const marchFuel = (u: Unit, path: readonly number[]): { oil: number; way: Way } => { const f = pathFuel(u.type, u.model, path, builtRoads(u.nation)); return { ...f, oil: f.oil * u.strength }; };
+export const marchFuel = (u: Unit, path: readonly number[]): { oil: number; way: Way } => { const f = pathFuel(u.type, u.model, path, builtRoads(u.nation)); return { ...f, oil: f.oil * u.strength * tyres(u.nation) }; };
 /** Vehicles do not set out on a way they have no oil for; soldiers on foot always can. */
 const marchLack = (u: Unit, path: readonly number[]): string | null => (needsFuel(u.type, u.model) ? bagShort(u.nation, { OIL: marchFuel(u, path).oil }) : null);
 /** Has this brigade used up what it carried, past the reach of its supply? Then it goes back, not on: to ground of its own country, or nearer to its capital than it stands. */
@@ -791,7 +796,7 @@ export function marchOilDue(nation: string, until: number): number {
   for (const u of useUnitStore.getState().units) {
     if (u.nation !== nation || u.order?.kind !== 'MOVE') continue;
     const roads = builtRoads(nation); let at = u.order.legEnd;
-    for (let i = 1; i < u.order.path.length && at <= until; i++) { const [a, b, c] = [u.order.path[i - 1], u.order.path[i], u.order.path[i + 1]]; sum += legFuel(u.type, u.model, a, b, roads) * u.strength; if (c !== undefined) at += stageHours(u, b, c, at, roads); }
+    for (let i = 1; i < u.order.path.length && at <= until; i++) { const [a, b, c] = [u.order.path[i - 1], u.order.path[i], u.order.path[i + 1]]; sum += legFuel(u.type, u.model, a, b, roads) * u.strength * tyres(u.nation); if (c !== undefined) at += stageHours(u, b, c, at, roads); }
   }
   return sum;
 }
@@ -1358,12 +1363,10 @@ export const useUnitStore = create<UnitState>()(
         const level = homeBase(get().installations, province, 'ACADEMY')?.level ?? 0;
         if (level >= INSTALLATIONS.maxLevel) return { ok: false, reason: 'As large as an academy gets' };
         const cost = get().academyCost(province);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have` };
-        const bag = stockToBuild(BASE_CODE.ACADEMY, level + 1), lack = bagShort(me, bag);
-        if (lack) return { ok: false, reason: lack };
-        spendTreasury(cost, 'units');
-        spendBag(me, bag, 'Building');
-        set((s) => ({ building: { ...s.building, [province]: now() + buildTimeDays(p, 'fortification', level) * DAY }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
+        const days = buildTimeDays(p, 'fortification', level);
+        const went = startWork({ id: `base:${province}`, kind: 'base', nation: me, cost, bag: stockToBuild(BASE_CODE.ACADEMY, level + 1), days, cause: 'units' });
+        if (!went.ok) return went;
+        set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
       },
 
@@ -1388,12 +1391,9 @@ export const useUnitStore = create<UnitState>()(
         const level = homeBase(get().installations, province, kind)?.level ?? 0;
         if (level > 0) return { ok: false, reason: `Already here: it holds ${INSTALLATIONS.berths}. Build another one in a different province` };
         const cost = get().baseCost(province, kind);
-        if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have` };
-        const bag = stockToBuild(BASE_CODE[kind], level + 1), lack = bagShort(me, bag);
-        if (lack) return { ok: false, reason: lack };
-        spendTreasury(cost, 'units');
-        spendBag(me, bag, 'Building');
         const days = buildTimeDays(p, kind === 'AIR_BASE' ? 'airfield' : 'port', level);
+        const went = startWork({ id: `base:${province}`, kind: 'base', nation: me, cost, bag: stockToBuild(BASE_CODE[kind], level + 1), days, cause: 'units' });
+        if (!went.ok) return went;
         set((s) => ({ building: { ...s.building, [province]: now() + days * DAY }, makes: { ...s.makes, [province]: kind }, baseAt: zone === undefined ? s.baseAt : { ...s.baseAt, [province]: zone }, rev: s.rev + 1 }));
         return { ok: true };
       },
@@ -1618,7 +1618,7 @@ export const useUnitStore = create<UnitState>()(
                   path = [path[0]];
                   break;
                 }
-                burnt.set(u.nation, (burnt.get(u.nation) ?? 0) + legFuel(u.type, u.model, path[0], path[1], roads) * u.strength);
+                burnt.set(u.nation, (burnt.get(u.nation) ?? 0) + legFuel(u.type, u.model, path[0], path[1], roads) * u.strength * tyres(u.nation));
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
@@ -1790,3 +1790,12 @@ export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, stri
   const foe = (n: string | null | undefined) => !!n && mapEnemies(n, u.nation);
   return foe(controllerOf(target)) || units.some((x) => x.location === target && foe(x.nation)) || leasesAt(target).some((l) => foe(l.owner)) ? null : "Nothing of the enemy's there to strike";
 }
+
+jobKinds.base = {
+  until: (id) => useUnitStore.getState().building[Number(id.slice(5))] ?? null, pid: (id) => Number(id.slice(5)),
+  shift: (ids, h) => useUnitStore.setState((s) => { const building = { ...s.building }; for (const id of ids) { const pid = Number(id.slice(5)); if (building[pid] !== undefined) building[pid] += h; } return { building, rev: s.rev + 1 }; }),
+  name: (id) => { const s = useUnitStore.getState(), pid = Number(id.slice(5)); return `${INSTALLATION_LABEL[s.makes[pid] ?? 'ACADEMY']} in ${useWorldStore.getState().provinces.get(pid)?.name ?? ''}`; },
+};
+
+/** What raising a base (or enlarging it) costs, a turn at a time. */
+export const basePrice = (kind: InstallationKind, pid: number): Price => { const s = useUnitStore.getState(), p = useWorldStore.getState().provinces.get(pid)!, level = s.installations.find((i) => i.province === pid && i.kind === kind)?.level ?? 0; return priceEach(s.baseCost(pid, kind), stockToBuild(BASE_CODE[kind], level + 1), buildTimeDays(p, kind === 'ACADEMY' ? 'fortification' : kind === 'AIR_BASE' ? 'airfield' : 'port', level)); };

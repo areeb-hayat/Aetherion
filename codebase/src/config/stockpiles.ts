@@ -1,6 +1,6 @@
 /**
  * The resources a nation stocks, spends and trades. Each is a basket of the map's deposits (config/resourceCatalog.json).
- * Deposits in no basket (gold, gems, cotton) are money only. The raw ones and ammunition fit in one row of the top bar; the four made ones (config/armsDictionary)
+ * Deposits in no basket (gold, gems, cotton, phosphate) give money and the one thing only they do (config/ores). The raw ones and ammunition fit in one row of the top bar; the four made ones (config/armsDictionary)
  * are on the trade screen.
  */
 import { WORKS, WORK_MARKUP, type MadeStock } from './armsDictionary';
@@ -20,7 +20,7 @@ export const BAR_STOCKS: readonly StockId[] = STOCK_IDS.slice(0, 7);
 export const STOCKS: Record<StockId, { label: string; from: string[]; use: string }> = {
   OIL: { label: 'Oil', from: ['oil'], use: 'Moving armies, flying, sailing, industry' },
   POWER: { label: 'Gas and coal', from: ['gas', 'coal'], use: 'Power for provinces and factories' },
-  FOOD: { label: 'Food', from: ['wheat', 'rice', 'maize', 'livestock', 'fish', 'sugar', 'coffee', 'cocoa', 'tea', 'phosphate'], use: 'Feeding people and troops' },
+  FOOD: { label: 'Food', from: ['wheat', 'rice', 'maize', 'livestock', 'fish', 'sugar', 'coffee', 'cocoa', 'tea'], use: 'Feeding people and troops' },
   METAL: { label: 'Materials', from: ['iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'timber', 'rubber'], use: 'Building, equipment and spares' },
   RARE: { label: 'Rare materials', from: ['rare_earths', 'lithium', 'cobalt', 'titanium'], use: 'Electronics, aircraft and missiles' },
   URANIUM: { label: 'Uranium', from: ['uranium'], use: 'Nuclear power, carriers and warheads' },
@@ -93,8 +93,6 @@ export const STOCK_RULES = {
     slowFloor: 0.4,
     /** Sorties, sailing and new recruits are refused once more than this share of oil (for recruits: of metal or rare materials) is unmet. */
     refuseAbove: 0.5,
-    /** Builds and recruiting advance at 1 - buildSlow x unmet of metal or rare materials. */
-    buildSlow: 1,
   },
 };
 
@@ -182,8 +180,9 @@ export const UNIT_INTENSITY: Record<string, Burn> = {
   RECON_SAT: L(0.1, 0, 0.4, 3), SIGINT_AIRCRAFT: L(0.4, 1.5, 0.4, 1.5), RECON_TEAM: L(1, 0.2, 0.3, 0.3), COMSAT: L(0.1, 0, 0.4, 3), ASAT: L(0.1, 0, 0.6, 3),
 };
 /** Measured 2026-12-24 over the starting forces of every nation (weight x intensity summed: FOOD 3,462, OIL 6,429, METAL 4,512, RARE 2,787), in the real units of
- *  config/realGoods, a turn per unit of weight x intensity. RARE is not burnt by standing units, only spent in building them. */
-export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0983, OIL: 2.033, METAL: 0.1172, RARE: 0.454 };
+ *  config/realGoods, a turn per unit of weight x intensity. RARE is not burnt by standing units, only spent in building them.
+ *  FOOD measured again 2026-12-28, when phosphate stopped counting as food. */
+export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0952, OIL: 2.033, METAL: 0.1172, RARE: 0.454 };
 export const WAR_TEMPO = 1;
 /** Output the buildings add burns the stocks like any other: each 1% of a nation's output they add burns this much more (of 1%) of its baseline use. Our pick. */
 export const BOOM_USE = 0.3;

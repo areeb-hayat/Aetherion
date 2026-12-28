@@ -80,6 +80,8 @@ export interface PaperMessage {
   facts?: Fact[];
   /** A long report: titled parts of a few lines each. */
   sections?: ReportSection[];
+  /** A paper with figures and switches of its own under the words. */
+  sheet?: 'below-zero';
   /** Titles of enclosed papers, drawn as cards. */
   documents?: string[];
   /** Said as a small line by the stamp: "Answer within 12 days". */

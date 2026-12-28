@@ -37,7 +37,8 @@ function MoneyTip() {
     <span className="block w-64">
       <b className="mb-1 block text-th-row">Next turn should bring</b>
       {next.lines.map((l) => <span key={l.label} className="flex min-h-5 items-center justify-between gap-2"><span>{l.label}</span><b className={l.amount < 0 ? 'text-th-war' : 'text-th-good'}>{signedMoney(l.amount)}</b></span>)}
-      {next.bonds > 0 && <span className="mt-1 block text-th-muted">Without borrowing it would be {signedMoney(next.total - next.bonds)}.</span>}
+      {next.stops > 0 && <span className="mt-1 block text-th-war">{next.stops === 1 ? 'One thing' : `${next.stops} things`} will pause: there is not enough for all.</span>}
+      {next.bonds > 0 && <span className="mt-1 block text-th-muted">Without the bonds we ordered sold it would be {signedMoney(next.total - next.bonds)}.</span>}
     </span>
   );
 }

@@ -3,7 +3,7 @@ import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useAiTreasury, aiIncome, aiMoney, aiPay } from '@/store/aiTreasury';
-import { build, buildOptions, useBuildingStore, tickBuildings } from '@/store/buildings';
+import { build, priceOfBuild, buildOptions, useBuildingStore, tickBuildings } from '@/store/buildings';
 import { aiRecruitMonth } from '@/store/recruit';
 import { buildingCost } from '@/sim/buildings';
 import { BUILDING_BY_CODE, DAMAGE } from '@/config/buildings';
@@ -41,15 +41,16 @@ export function aiEconomyChecks({ run, ok, freshCampaign, playCampaign }: Harnes
     const cost = buildingCost(def, p);
     setMoney(n, cost * 3);
     const done = build(code, p.id, n);
-    ok(done.ok && Math.abs(aiMoney(n) - cost * 2) < cost * 1e-6, `with money it builds and pays the price ($${(cost / 1e6).toFixed(0)}M)`);
+    const first = priceOfBuild(code, p.id)!.money; ok(done.ok && Math.abs(aiMoney(n) - cost * 3 + first) < cost * 1e-6, `with money it builds and pays the first turn's share ($${(first / 1e6).toFixed(0)}M of ${(cost / 1e6).toFixed(0)}M)`);
     // repair is paid for too: a pillaged work of a nation with no money waits, and is put right once it can pay
     const t = useSimStore.getState().gameHours + 24 * 400;
-    useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [done.id!]: { state: 'pillaged', since: t - DAMAGE.aiRepairDays * 24 - 24, cause: 'strike', cost: cost, days: 10 } } }));
+    useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [done.id!]: { state: 'pillaged', since: t - DAMAGE.aiWaitDays * 24, cause: 'strike', cost: cost, days: 10 } } }));
     useSimStore.setState({ gameHours: t }); setMoney(n, 0);
     tickBuildings(t);
     ok(!!useBuildingStore.getState().hurt[done.id!], 'with no money a pillaged work of the AI is not put right');
-    setMoney(n, cost * 5); tickBuildings(t + 24);
-    ok(!useBuildingStore.getState().hurt[done.id!] && aiMoney(n) < cost * 5, 'once it can pay, the repair is made and charged');
+    setMoney(n, cost * 5); useSimStore.setState({ gameHours: t + 168 }); tickBuildings(t + 168);
+    const h = useBuildingStore.getState().hurt[done.id!]; ok(h?.state === 'repairing' && aiMoney(n) < cost * 5 && aiMoney(n) > cost * 4, 'once it can pay, the repair begins, and it pays the first turn of it');
+    useSimStore.setState({ gameHours: h!.until! }); tickBuildings(h!.until!); ok(!useBuildingStore.getState().hurt[done.id!], 'and in its time the work stands whole');
     useSimStore.setState({ gameHours: 0 });
     const armed = [...new Set(useUnitStore.getState().units.map((u) => u.nation))].filter((x) => x !== 'IND' && isSovereign(x));
     // a war has cost every army half its brigades: each is short and wants replacing

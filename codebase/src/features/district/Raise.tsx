@@ -2,21 +2,22 @@
 import { Button, Meter } from '@/ui/kit';
 import { raiseOf, upgrade, type DevelopmentView } from '@/store/buildings';
 import { order } from '@/store/undo';
-import { playerActor } from '@/store/diplomacyStore';
-import { realDays } from '@/sim/stockChannel';
+import { Paused } from '@/features/money/Money';
+import { afterSays, priceEach, priceSays } from '@/store/works';
 import { turnWord } from '@/lib/turnText';
 import { money } from '@/lib/format';
 import { BUNKER, lineOf } from '@/config/levels';
 
 export function Raise({ d, place, onSay }: { d: DevelopmentView; place: string; onSay: (why: string) => void }) {
   if (!d.level) return null;
-  if (d.raising) return <div className="mt-1 text-th-label">Being raised to {d.raising.name.toLowerCase()}, {turnWord(realDays(playerActor() ?? '', d.raising.daysLeft))} left <Meter value={d.raising.progress} /></div>;
+  if (d.raising) return <div className="mt-1 text-th-label">Being raised to {d.raising.name.toLowerCase()}, {turnWord(d.raising.daysLeft)} left <Meter value={d.raising.progress} /><Paused id={`up:${d.id}`} /></div>;
   const r = d.state === 'intact' ? raiseOf(d.id) : null;
   if (!r) return d.state === 'intact' ? <p className="mt-1 text-th-label text-th-muted">As high as it goes.</p> : null;
+  const p = priceEach(r.cost, {}, r.days);
   return (
     <div className="mt-1">
-      <Button className="w-full" disabled={!!r.reason} title={r.reason ?? r.says} onClick={() => { const x = order(`Raise ${d.kind.toLowerCase()} in ${place}`, () => upgrade(d.id)); onSay(x.ok ? '' : x.reason ?? 'Not possible'); }}>
-        Raise to {r.name.toLowerCase()}: {money(r.cost)}, {turnWord(realDays(playerActor() ?? '', r.days))}
+      <Button className="w-full" disabled={!!r.reason} title={r.reason ?? `${r.says} ${priceSays(p)} ${afterSays(p)}`} onClick={() => { const x = order(`Raise ${d.kind.toLowerCase()} in ${place}`, () => upgrade(d.id)); onSay(x.ok ? '' : x.reason ?? 'Not possible'); }}>
+        Raise to {r.name.toLowerCase()}: {money(p.money)} a turn, {turnWord(r.days)}
       </Button>
       {r.reason && <p className="text-th-label text-th-muted">{r.reason}</p>}
     </div>

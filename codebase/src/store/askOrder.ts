@@ -14,14 +14,22 @@ import { shiftHeld } from '@/store/queue';
 import { launcherById } from '@/store/silos';
 import { plotCourse } from '@/sim/naval';
 import { useBuildAsk } from '@/store/buildAsk';
-import { build, buildOptions } from '@/store/buildings';
+import { build, developmentsAt, freeZone, priceOfBuild, buildOptions } from '@/store/buildings';
+import { BUILDING_BY_NAME } from '@/config/buildings';
+import { lineOfKind } from '@/config/levels';
+import { onlyOf } from '@/config/ores';
+import { resourceById } from '@/config/resources';
+import { depositOn, worksFor } from '@/store/deposits';
+import { earningsOf } from '@/store/earnings';
 import type { Chance } from '@/store/sources';
-import { amountOf } from '@/lib/amount';
+import { amountGoods, amountOf } from '@/lib/amount';
 import { money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { bagShort, marchWay, orderCost } from '@/store/stockpiles';
 import { WAY_WORDS } from '@/sim/marchFuel';
 import { forgetOrders, order } from '@/store/undo';
+import { afterSays, priceSays } from '@/store/works';
+import type { HitResult } from '@/store/buildings';
 import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, foesIn, goWhyNot, hoursTo, mapEnemies, marchLeft, useUnitStore } from '@/store/unitStore';
@@ -73,8 +81,12 @@ export function strikeSays(p: Omit<StrikePlan, 'zone'>, sea = false): string {
   {
     for (const u of p.units.slice(0, 3)) parts.push(`${u.name}: ${pct(u.lo)} to ${pct(u.hi)}% of its strength${u.dug ? ', it is under cover' : ''}`);
     if (p.units.length > 3) parts.push(`and ${p.units.length - 3} more units`);
-    const flat = [p.base?.name, p.building?.name, ...(p.shares ?? [])].filter(Boolean);
-    if (flat.length) parts.push(`knocks out: ${flat.join(', ').toLowerCase()}`);
+    const flat = [p.base, p.building, ...(p.shares ?? []), ...(p.rising ? [{ name: p.rising, next: 'lost' as const }] : [])].filter((x) => !!x), of = (n: HitResult) => flat.filter((x) => x.next === n).map((x) => x.name.toLowerCase()).join(', ');
+    if (of('damaged')) parts.push(`knocks out: ${of('damaged')}`);
+    if (of('lost')) parts.push(`still being built, a hit ends it: ${of('lost')}`);
+    if (of('undone')) parts.push(`under repair, a hit undoes it: ${of('undone')}`);
+    if (of('worse')) parts.push(`damaged already, a hit makes it worse: ${of('worse')}`);
+    if (of('destroyed')) parts.push(`badly damaged, a hit leaves nothing of it: ${of('destroyed')}`);
     if (p.ground) parts.push(`the ground there stops giving (${p.ground})`);
     if (!p.units.length && !flat.length && !p.ground) parts.push(p.road ? 'Only a road stands there that we know of' : 'Nothing we know of stands there');
     if (p.aircraft) { const [lo, hi] = lostSpan(p.aircraft.lost, p.aircraft.of); parts.push(hi < 1 ? 'no aircraft lost' : `we lose ${lo === hi ? lo : `${lo} to ${hi}`} of ${p.aircraft.of} aircraft`); }
@@ -198,10 +210,24 @@ export function askWhere(code = '', name = 'a new building'): void {
 }
 
 /** An ochre ring on the map: the bar says what it costs and gives, and builds it on the word. */
+/** What lies unworked under the zone a building would take, if it is not the works for it; null when nothing is lost. `zone` left out: the one it would be given. */
+export function lostUnder(kind: string, pid: number, zone?: number): { res: string; zone: number } | null {
+  const at = zone ?? freeZone(kind, pid).zone?.id, d = at === undefined ? undefined : depositOn(pid, at), works = d && worksFor(d.res);
+  if (!d || !works || works === kind || !!lineOfKind(kind)) return null; // (air defence and bunkers share their zone with a mine)
+  return developmentsAt(pid).some((x) => x.zone === d.zone && x.kind === works) ? null : { res: d.res, zone: d.zone };
+}
+/** Building over something raw is asked about first, with what would be lost by it. `back`: the picking of a zone goes on. */
+export function sureOver(kind: string, pid: number, zone: number | undefined, go: () => void, back: () => void): void {
+  const lost = lostUnder(kind, pid, zone); if (!lost) return go();
+  const works = BUILDING_BY_NAME.get(worksFor(lost.res)!)!, name = resourceById.get(lost.res)!.name.toLowerCase(), e = earningsOf(works.code, pid, lost.zone), a = (s: string) => `${/^[aeiou]/i.test(s) ? 'An' : 'A'} ${s.toLowerCase()}`, year = Math.max(0, e.net * 52), goods = e.stock.filter((x) => x.from !== 'saved').map((x) => `${amountGoods(x.id, x.perTurn)} a turn`);
+  const gives = [year > 0 ? `${money(year)} a year` : '', ...goods].filter(Boolean).join(' and ');
+  useUIStore.getState().setConfirm({ title: `This ground holds ${name}`, code: works.code, zone: lost.zone, detail: `${a(works.name)} here would earn ${gives || 'nothing in money'}. ${onlyOf(lost.res)}. While ${a(kind).toLowerCase()} stands here, the ${name} cannot be worked.`, yes: 'Build here anyway', no: { label: 'Pick another zone', go: back }, go });
+}
+
 export function askBuild(c: Chance): void {
   const at = useWorldStore.getState().provinces.get(c.pid)?.centroid;
   if (at) mapControl.focus(at[0], at[1]);
-  useUIStore.getState().setConfirm({ title: `${c.name} in ${placeName(c.pid)}`, detail: `${money(c.cost)}, ready in ${turnWord(c.turns * 7)}, then +${amountOf(c.id, c.gain)} a turn`, code: c.code, go: () => { build(c.code, c.pid); } });
+  useUIStore.getState().setConfirm({ title: `${c.name} in ${placeName(c.pid)}`, detail: (() => { const p = priceOfBuild(c.code, c.pid); return `${p ? `${priceSays(p)} ${afterSays(p)}` : money(c.cost)} Then +${amountOf(c.id, c.gain)} a turn.`; })(), code: c.code, go: () => { build(c.code, c.pid); } });
 }
 
 export function follow(a: Advice): void {

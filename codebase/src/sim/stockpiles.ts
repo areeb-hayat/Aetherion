@@ -27,6 +27,8 @@ import { forcesOf } from '@/sim/military';
 import { growthFactor, populationFactor } from '@/sim/growth';
 import { useWorldStore } from '@/store/worldStore';
 import { SAVES_FUEL, WORKS_BONUS } from '@/config/buildings';
+import { goodOf } from '@/config/ores';
+import { oreOf } from '@/sim/oreChannel';
 import { REAL_KEYS, REAL_ROWS, RICH_GROUND, TO_TURN, WORLD } from '@/config/realGoods';
 import { isSovereign, sovereignOf } from '@/sim/sovereignty';
 
@@ -105,7 +107,8 @@ function realNow(): Real {
       if (k === undefined || !(pts > 0)) continue;
       let y = raw.get(p.id);
       if (!y) raw.set(p.id, (y = new Float64Array(N)));
-      y[k] += pts; sum[k] += pts; all[k] += pts;
+      const p1 = pts * goodOf(r); // a point of tea is worth less food than a point of wheat
+      y[k] += p1; sum[k] += p1; all[k] += p1;
     }
   });
   const point = new Map<string, Float64Array>(), used = new Map<string, Float64Array>(), world = new Float64Array(N), mean = new Float64Array(N), at = new Map<number, Float64Array>();
@@ -142,7 +145,7 @@ function realNow(): Real {
 /** What a deposit gives a turn as it lies, before any new works. */
 export function groundYield(pid: number, res: string): number {
   const p = useWorldStore.getState().provinces.get(pid), k = FEEDS.get(res), pts = p?.data.resources?.[res] ?? 0;
-  return p && k !== undefined && pts > 0 ? pts * (realNow().point.get(homeOf(pid, p.nationId))?.[k] ?? 0) : 0;
+  return p && k !== undefined && pts > 0 ? pts * goodOf(res) * (realNow().point.get(homeOf(pid, p.nationId))?.[k] ?? 0) : 0;
 }
 /** All a place gives of a good as it lies, by the good's number: what comes out of a country with no ground for it on the map is dug in its largest province. */
 export const groundOf = (pid: number, k: number): number => realNow().at.get(pid)?.[k] ?? 0;
@@ -151,7 +154,7 @@ export function worksYield(pid: number, res: string): number {
   const p = useWorldStore.getState().provinces.get(pid), k = FEEDS.get(res), pts = (p?.data.resources?.[res] ?? 0) + foundPoints(pid, res);
   if (!p || k === undefined || !(pts > 0)) return 0;
   const R = realNow(), here = R.point.get(homeOf(pid, p.nationId))?.[k] ?? 0;
-  return pts * WORKS_BONUS * Math.max(R.mean[k], Math.min(here, R.mean[k] * RICH_GROUND));
+  return pts * goodOf(res) * WORKS_BONUS * Math.max(R.mean[k], Math.min(here, R.mean[k] * RICH_GROUND));
 }
 
 /* ---- the baseline: who burns what -------------------------------------------------------------------------------- */
@@ -307,6 +310,8 @@ export interface Inputs {
   makers?: readonly { pid: number; holder: string; id: MadeStock; share: number }[];
   /** nation -> what the developments it built this campaign burn a turn (config/developments `run`). */
   built?: ReadonlyMap<string, Float64Array>;
+  /** nation -> what its works and factories ask a turn (store/works): wanted like the rest, but drawn from the depot only when the bill is paid whole. */
+  making?: ReadonlyMap<string, Float64Array>;
 }
 
 export interface Flow {
@@ -314,12 +319,19 @@ export interface Flow {
   /** The baseline and the extras it burns. */
   base: Float64Array;
   extra: Float64Array;
+  /** The part of the extras that building and making asks for. */
+  make: Float64Array;
   /** What the open market brings in. */
   bought: Float64Array;
   /** What its OWN ground makes at full yield: the market covers the peacetime gap to this, so ground lost falls on the depot and
    *  ground taken fills it. */
   home: Float64Array;
 }
+
+/** What one works of this kind makes a full turn, with the ores its country digs. */
+export const worksMakes = (id: MadeStock, nation: string): number => WORKS[id].makes * (1 + (id === 'ALLOY' ? oreOf(nation, 'bauxite') : id === 'CHIPS' ? oreOf(nation, 'tin') : 0));
+/** ...and the share it burns of each good for it. */
+export const worksBurns = (id: MadeStock, k: StockId, nation: string): number => (WORKS[id].burns[k] ?? 0) * (id === 'STEEL' && k === 'METAL' ? 1 - oreOf(nation, 'iron') : 1);
 
 export function computeFlows(inp: Inputs): Map<string, Flow> {
   const g = groundNow();
@@ -359,7 +371,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const owner = useWorldStore.getState().provinces.get(m.pid)?.nationId;
     if (!owner) continue;
     const { holder } = m;
-    rowOf(holder)[STOCK_AT[m.id]] += WORKS[m.id].makes * m.share * (holder === owner ? 1 : OCCUPIED.yield * angryYield(m.pid));
+    rowOf(holder)[STOCK_AT[m.id]] += worksMakes(m.id, holder) * m.share * (holder === owner ? 1 : OCCUPIED.yield * angryYield(m.pid));
   }
   const deviant = new Set<number>(Object.keys(inp.control).map(Number));
   for (const p of inp.blockaded.keys()) deviant.add(p);
@@ -404,6 +416,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
+    m[STOCK_AT.FOOD] *= 1 + oreOf(n, 'phosphate'); // fertiliser for all its farms
     const less = spared.get(n);
     const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day
     // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces
@@ -412,21 +425,21 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const raised = inp.raised?.get(n);
     const army = mil.get(n);
     const boom = inp.boom?.get(n) ?? 0;
-    const built = inp.built?.get(n);
-    for (let k = 0; k < N; k++) extra[k] = (built ? built[k] : 0) + (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0) + (boom > 0 && STOCK_USE[STOCK_IDS[k]] ? base[k] * boom * BOOM_USE : 0);
+    const built = inp.built?.get(n), make = Float64Array.from(inp.making?.get(n) ?? new Float64Array(N));
+    for (let k = 0; k < N; k++) extra[k] = (built ? built[k] : 0) + make[k] + (raised ? raised[k] * (1 + war) : 0) + (army ? army[k] * war : 0) + (boom > 0 && STOCK_USE[STOCK_IDS[k]] ? base[k] * boom * BOOM_USE : 0);
     // what the power stations and refineries save counts as made: it is that much less to dig or buy
     if (less) for (let k = 0; k < N; k++) if (less[k] > 0) m[k] += Math.min(less[k], (base[k] + extra[k]) * (SAVES_FUEL.most[STOCK_IDS[k] as 'OIL'] ?? 0));
     const home = new Float64Array(N);
     const owned = g.owned.get(n);
     if (owned) for (let k = 0; k < N; k++) home[k] = owned[k] * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    flows.set(n, { made: m, base, extra, bought: new Float64Array(N), home });
+    flows.set(n, { made: m, base, extra, make, bought: new Float64Array(N), home });
   }
   // a dependency's ground and people are its sovereign's: one depot, one market seat
   for (const [n, f] of flows) {
     if (isSovereign(n)) continue;
     const home = flows.get(sovereignOf(n));
     if (!home || home === f) continue;
-    for (let k = 0; k < N; k++) { home.made[k] += f.made[k]; home.base[k] += f.base[k]; home.extra[k] += f.extra[k]; home.home[k] += f.home[k]; }
+    for (let k = 0; k < N; k++) { home.made[k] += f.made[k]; home.base[k] += f.base[k]; home.extra[k] += f.extra[k]; home.make[k] += f.make[k]; home.home[k] += f.home[k]; }
     flows.delete(n);
   }
   return flows;
@@ -434,5 +447,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
 
 /** The most a depot holds of a stock, given what its nation makes and burns. */
 export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === 'AMMO' ? AMMO_RULES.depot : isMade(STOCK_IDS[k]) ? MADE_DEPOT.least : STOCK_RULES.least[STOCK_IDS[k]] ?? 0, STOCK_RULES.capTurns * Math.max(f.made[k], f.base[k]));
+/** Wheat keeps: how much more its food stores hold (config/ores). */
+export const keeps = (nation: string, id: StockId): number => (id === 'FOOD' ? 1 + oreOf(nation, 'wheat') : 1);
 /** What a nation's depot holds when the campaign opens. */
 export const openingOf = (f: Flow, k: number): number => Math.min(capOf(f, k), (isMade(STOCK_IDS[k]) ? MADE_DEPOT.opening : 0) + STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));

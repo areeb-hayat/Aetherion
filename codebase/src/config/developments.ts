@@ -46,6 +46,7 @@
  */
 import { STEEL_IN, WORKS } from './armsDictionary';
 import type { Bag } from '@/config/stockpiles';
+import { ORES } from '@/config/ores';
 import { POLITICS } from '@/config/autonomy';
 
 export type DevKind = 'building' | 'slot' | 'base' | 'overseas' | 'reserved';
@@ -159,18 +160,7 @@ export const DEVS: DevSpec[] = [
   B('TRN-04', 'decades',    30,  0.12,  -0.2),
   B('TRN-06', 'service',   250,  0.00,   0.2, { run: { OIL: 0.5 }, note: 'Lorries and fuel in the yard: a little noise, a few hundred jobs.' }),
   /* -- resources: only where the deposit is; the stock they add is not counted in the money payback ---------------------------- */
-  B('RES-01', 'service',   700,  0.03,   0.3, { run: { OIL: 0.5 } }),
-  B('RES-02', 'decades',   500,  0.03,   0.3),
-  B('RES-03', 'decades',  1400,  0.03,   0.6, { run: { OIL: 1 }, note: 'Coal dust and hard labour: the roughest neighbour of the resource works.' }),
-  B('RES-04', 'years',     900,  0.03,  -0.3),
-  B('RES-05', 'years',    1800,  0.03,  -0.5, { note: 'Rice is the labour-hungriest crop in the table.' }),
-  B('RES-06', 'years',     400,  0.03,  -0.3),
-  B('RES-07', 'years',     700,  0.03,  -0.2),
-  B('RES-08', 'years',    1500,  0.03,   0.3, { note: 'Plantation labour is cheap and resented.' }),
-  B('RES-09', 'years',     500,  0.03,   0.0),
-  B('RES-10', 'decades',  1100,  0.03,   0.4, { run: { OIL: 1 } }),
-  B('RES-11', 'service',   800,  0.03,   0.4, { run: { OIL: 0.5, POWER: 0.5 } }),
-  B('RES-12', 'service',   400,  0.03,   0.3),
+  ...Object.values(ORES).map((x) => B(x.code, x.pays ?? 'years', x.jobs, 0.03, x.mood, x.on === 'rock' ? { run: { OIL: 0.5 } } : {})),
   /* -- power and fuel ----------------------------------------------------------------------------------------------------- */
   B('SEA-01', 'years',     450,  0.00,   0.3, { note: 'A rig employs a few hundred and is out of sight of the people it enriches.' }),
   B('SEA-02', 'service',   120,  0.02,   0.0),

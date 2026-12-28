@@ -33,7 +33,7 @@ export const TOPICS = {
   'build.projects': { lens: 'economy', title: 'National projects', tab: 'Projects', says: 'Great works, stage by stage', icon: 'build', find: 'wonder landmark monument tower moon fusion rail port dam capital games space medicine energy great works' },
   'build.research': { lens: 'economy', title: 'Research', says: 'What our laboratories work on', icon: 'research', find: 'technology tech science' },
   'nation.industry': { lens: 'economy', title: 'Industry and markets', tab: 'Industry', says: 'Prices and what we make', icon: 'build', find: 'commodity factory price' },
-  'nation.debt': { lens: 'economy', title: 'Debt and lending', tab: 'Debt', says: 'Bonds, loans and our rating', icon: 'money', find: 'borrow loan bond credit' },
+  'nation.debt': { lens: 'economy', title: 'Get money', says: 'Bonds, loans, cuts, and what we owe', icon: 'money', find: 'borrow loan bond credit debt lending stop paying rating' },
 
   'army.war': { lens: 'military', title: 'Wars', says: 'Score, tiredness, peace terms', icon: 'war', find: 'peace ceasefire talks mediate' },
   'army.fronts': { lens: 'military', title: 'Who runs the fronts', tab: 'Fronts', says: 'Give a front to a general', icon: 'army', find: 'general front command' },

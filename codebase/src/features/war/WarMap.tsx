@@ -195,6 +195,12 @@ function Sign({ m }: { m: SignMark }) {
       <Round r={14} fill={WAR.trouble} edge={WAR.ink} n={m.count}><span style={{ color: WAR.light }}><Painted name="revolt" size={20} /></span></Round>
     </Btn>
   );
+  if (m.kind === 'broken') return (
+    <Btn data-testid="broken-marker" title={m.says} aria-label={m.says} onClick={() => useUIStore.getState().openThing({ kind: 'broken', pid: m.pid })}>
+      <Round r={14} fill={m.bad ? WAR.trouble : WAR.light} edge={WAR.ink} n={m.count}><Icon name="wrench" size={16} style={{ color: m.bad ? WAR.light : WAR.ink }} /></Round>
+      {m.part !== undefined && <span className="absolute -bottom-2 left-0 h-1.5 w-full border-th border-th-line bg-th-panel text-th-ink"><span className="block h-full bg-th-action" style={{ width: `${Math.round(m.part * 100)}%` }} /></span>}
+    </Btn>
+  );
   return <Btn data-testid="pulse" title={m.says} aria-label={m.says} onClick={() => m.need && goNeed(m.need)}><Round r={16} fill={m.bad ? WAR.trouble : WAR.calm} edge={WAR.ink}><Icon name={m.bad ? 'alert' : 'check'} size={17} style={{ color: m.bad ? WAR.light : WAR.ink }} /></Round></Btn>;
 }
 /** The square a sign stands on, with how many there are at its corner. */

@@ -18,7 +18,6 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useOverseasStore } from '@/store/overseas';
 import { baseTitle, endLease } from '@/store/leases';
 import { losePrestige } from '@/store/prestige';
-import { useSimStore } from '@/store/simStore';
 import { news } from '@/store/statecraft';
 import { shipNow, tradeFacts } from '@/store/stockTrade';
 import { money } from '@/lib/format';
@@ -100,19 +99,18 @@ function owedTurn(): void {
   const loans = books().finance.loans.filter((l) => l.kind === 'bilateral');
   let owing = { ...dealsNow().owing }, out = 0;
   for (const id of Object.keys(owing)) if (!loans.some((l) => l.id === id)) delete owing[id];
-  const broke = books().financing?.mode === 'reserves' && useSimStore.getState().treasury < 0;
+  const broke = !!books().finance.stopped?.interest; // (we chose to: it was not charged)
   for (const l of loans) {
     const o = owing[l.id] ?? { turns: l.termYears * TURNS_A_YEAR, missed: 0 }, p = loanPayment(l.principal, l.outstanding, l.rate, o.turns, TURNS_A_YEAR), due = p.part + p.interest;
     if (!broke) { out += due; if (o.missed) owing = { ...owing, [l.id]: { ...o, missed: 0, termsAsked: undefined } }; continue; }
-    // the week's payment was not there: it is added to what we owe, and they notice
-    spendTreasury(-due, 'loans');
+    // the week's payment did not come: it is added to what we owe, and they notice
     books().changeLoan(l.id, { outstanding: l.outstanding + due });
     const missed = o.missed + 1;
     owing = { ...owing, [l.id]: { ...o, missed } };
     moveTrust(l.lender, me(), -LOAN.missed.trust);
     D().applyDelta(l.lender, me(), -LOAN.missed.regard);
     losePrestige(LOAN.missed.prestige, `missed a payment to ${nm(l.lender)}`);
-    if (missed === 1) news('HIGH', `We miss a payment to ${nm(l.lender)}`, `The treasury is empty and nobody else will lend. After ${LOAN.missed.broken} turns like this they call the debt broken.`);
+    if (missed === 1) news('HIGH', `We miss a payment to ${nm(l.lender)}`, `We have stopped paying interest. After ${LOAN.missed.broken} turns like this they call the debt broken.`);
     if (missed >= LOAN.missed.ask && !o.termsAsked) {
       owing = { ...owing, [l.id]: { ...o, missed, termsAsked: true } };
       const id = nextId('O');

@@ -51,7 +51,7 @@ export function moneyLines(before: Snap): { opened: number; now: number; lines: 
   const steady = sim.treasury - opened - lines.reduce((n, l) => n + l.amount, 0);
   const { ledger, financing } = useEconomyStore.getState(), share = (sim.gameHours - before.hours) / YEAR_HOURS;
   const income = (ledger?.revenue.total ?? 0) * share, borrowed = (financing?.bondIssuancePerYear ?? 0) * share, spent = steady - income - borrowed;
-  if (income > 0 && spent < 0) lines.push({ label: 'Taxes, trade and royalties', amount: income }, { label: 'Running the country and its debts', amount: spent }, { label: 'Bonds sold to cover the gap', amount: borrowed });
+  if (income > 0 && spent < 0) lines.push({ label: 'Taxes, trade and royalties', amount: income }, { label: 'Running the country and its debts', amount: spent }, { label: 'Bonds sold', amount: borrowed });
   else lines.push({ label: 'The steady budget', amount: steady });
   return { opened, now: sim.treasury, lines: lines.filter((l) => Math.abs(l.amount) >= 1).sort((x, y) => Math.abs(y.amount) - Math.abs(x.amount)) };
 }

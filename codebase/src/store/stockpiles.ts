@@ -15,13 +15,18 @@ import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNI
 import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
-import { plantBurn, resetPlants, plantsTurn } from '@/store/plants';
+import { atomBurn, resetPlants } from '@/store/plants';
+import { goodsAsked, nextBills, resetWorks, warnMoney, lookAround, worksTurn } from '@/store/works';
+import { nextTurnHas } from '@/sim/worksChannel';
 import { distanceKm } from '@/sim/movement';
 import type { UnitType } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { shieldBurn } from '@/store/shields';
 import { work } from '@/sim/buildingChannel';
-import { computeFlows, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
+import { ORES } from '@/config/ores';
+import { neighbours } from '@/sim/graph';
+import { oreOf } from '@/sim/oreChannel';
+import { computeFlows, keeps, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
 import { depot, publishUnmet } from '@/sim/stockChannel';
@@ -38,12 +43,12 @@ import { useWorldStore } from '@/store/worldStore';
 import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf, marchFuel, marchOilDue } from '@/store/unitStore';
-import type { Way } from '@/sim/marchFuel';
+import { needsFuel, type Way } from '@/sim/marchFuel';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketSteps, resetMarket, useMarket, listedNow, lastTrade, nextBuys } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { useBuildingStore, developmentBurn, siteOutput } from '@/store/buildings';
+import { useBuildingStore, developmentBurn, siteOutput, sitesCoded } from '@/store/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { depositOn, depositsOf } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
@@ -114,6 +119,7 @@ export const resetStockpiles = () => {
   useStockpiles.getState().reset();
   resetMarket();
   resetPlants();
+  resetWorks();
   publishUnmet({});
   cache = null;
   warm = false;
@@ -163,7 +169,7 @@ function raisedBurn(): Map<string, Float64Array> {
     if (u.raised !== undefined) {
       // what the model burns just for standing (config/unitSpecs): fuel, ammunition, food, materials, spares; a type with no row burns by its type
       const sp = specOf(u)?.upkeep;
-      if (sp) { row[STOCK_AT.OIL] += sp.oil * u.strength; if (makers.has(u.nation)) row[STOCK_AT.AMMO] += sp.ammo * u.strength; row[STOCK_AT.FOOD] += sp.food * u.strength; row[STOCK_AT.METAL] += sp.metal * u.strength; row[STOCK_AT.RARE] += sp.rare * u.strength; }
+      if (sp) { row[STOCK_AT.OIL] += sp.oil * u.strength * (needsFuel(u.type, u.model) ? 1 - oreOf(u.nation, 'rubber') : 1); if (makers.has(u.nation)) row[STOCK_AT.AMMO] += sp.ammo * u.strength; row[STOCK_AT.FOOD] += sp.food * u.strength; row[STOCK_AT.METAL] += sp.metal * u.strength; row[STOCK_AT.RARE] += sp.rare * u.strength; }
       else for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
     }
     // a squadron or battery on a standing order spends only its munitions; the fuel is what it burns standing anyway
@@ -201,6 +207,7 @@ function inputs(): Inputs {
     arsenals: arsenalsAtWork(hours),
     makers: workingMakers(hours),
     built: withPlants(developmentBurn()),
+    making: goodsAsked(),
     boom: boomNow(),
   };
 }
@@ -219,10 +226,10 @@ function boomNow(): Map<string, number> {
   return out;
 }
 
-/** What the developments burn, and what the plants take for what they make (store/plants). */
+/** What the developments burn, and the uranium of the nuclear programmes (store/plants). */
 function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<string, Float64Array> {
   const out = new Map(built);
-  for (const [n, row] of plantBurn()) { const b = built.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
+  for (const [n, row] of atomBurn()) { const b = built.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
   return out;
 }
 
@@ -233,9 +240,15 @@ export function takenDeposits(): { pid: number; res: string; share: number; hold
   return out;
 }
 
+/** Where cattle have maize to eat: the provinces with a working maize farm and those next to them, by whoever it works for (config/ores). */
+export function maizeNear(hours: number): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const x of sitesCoded(ORES.maize.code)) if (hours >= x.doneAt && siteOutput(x) >= 1 && !stoppedBySiege(x.pid, x.zone)) { const who = earnerOf(x.pid, x.zone); for (const q of [x.pid, ...neighbours(x.pid)]) out.add(`${q}|${who}`); }
+  return out;
+}
 /** Every finished oil field, mine, farm and rig: what it draws, how much of a full turn's work it does today, and whoever it works for. */
 function finishedWorks(hours: number): { pid: number; holder: string; needs: readonly string[]; share: number }[] {
-  const out: { pid: number; holder: string; needs: readonly string[]; share: number }[] = [];
+  const out: { pid: number; holder: string; needs: readonly string[]; share: number }[] = [], fed = maizeNear(hours);
   for (const [pid, list] of Object.entries(useBuildingStore.getState().sites)) {
     for (const x of list) {
       const def = BUILDING_BY_CODE.get(x.code);
@@ -244,7 +257,7 @@ function finishedWorks(hours: number): { pid: number; holder: string; needs: rea
       if (at <= 0) continue;
       // a works stands on one deposit zone and draws that zone's share of the deposit: several zones, several works, each adds its part
       const on = x.zone === undefined ? undefined : depositOn(Number(pid), x.zone);
-      if (on && def.needs.includes(on.res)) out.push({ pid: Number(pid), holder, needs: [on.res], share: at / depositsOf(Number(pid)).filter((d) => d.res === on.res).length });
+      if (on && def.needs.includes(on.res)) out.push({ pid: Number(pid), holder, needs: [on.res], share: (at * (on.res === 'livestock' && fed.has(`${pid}|${holder}`) ? 1 + ORES.maize.each! : 1)) / depositsOf(Number(pid)).filter((d) => d.res === on.res).length });
       else out.push({ pid: Number(pid), holder, needs: def.needs, share: at });
     }
   }
@@ -277,7 +290,6 @@ export const tickStockpiles = (gameHours: number): void => whole(stockpilesDay(g
 export function* stockpilesDay(gameHours: number): Bits {
   const now = turnOf(gameHours);
   const st = useStockpiles.getState();
-  slowBuilds(gameHours);
   // the tables behind the flows cost about 60 ms to build: build them on the campaign's first day, which has its own budget
   if (!warm) { warm = true; flowsNow(); }
   if (st.turn === 0) ensureWorks();
@@ -299,11 +311,16 @@ export function* stockpilesDay(gameHours: number): Bits {
   cache = null;
   publishUnmet(unmet);
   yield;
-  yield* plantsTurn(now - from);
+  // the country has eaten and the deals are settled: now what is built and made, as far as money and goods go
+  const lack = yield* worksTurn(now - from);
+  for (const [n, bag] of lack) { const f = flows.get(n); if (!f) continue; const row = (unmet[n] = { ...unmet[n] }); for (const [id, v] of Object.entries(bag) as [StockId, number][]) { const use = f.base[STOCK_AT[id]] + f.extra[STOCK_AT[id]]; if (use > 0) row[id] = Math.min(1, (row[id] ?? 0) + v / use); } }
+  if (lack.size) { useStockpiles.setState((s) => ({ unmet, rev: s.rev + 1 })); publishUnmet(unmet); }
+  cache = null;
   yield;
   bite(unmet);
   yield;
   notices();
+  warnMoney(); lookAround();
 }
 
 depot.of = stockOf;
@@ -345,49 +362,25 @@ function notices() {
   useStockpiles.setState({ notice: next });
 }
 
-/** Daily: while metal or rare materials are short, what is being built, and every unit forming, is pushed back by the share of the day it lost. */
-export function slowBuilds(gameHours: number): void {
-  const unmet = useStockpiles.getState().unmet;
-  const late = new Map<string, number>();
-  for (const [n, d] of Object.entries(unmet)) {
-    const m = Math.max(d.METAL ?? 0, d.RARE ?? 0);
-    if (m > 1 - STOCK_RULES.shortBelow) late.set(n, Math.min(1, STOCK_RULES.bite.buildSlow * m) * 24);
-  }
-  if (!late.size) return;
-  const U = useUnitStore.getState();
-  if (U.units.some((u) => u.order?.kind === 'FORMING' && late.has(u.nation))) {
-    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.order?.kind === 'FORMING' && late.has(u.nation) ? { ...u, order: { ...u.order, until: u.order.until + late.get(u.nation)! } } : u)), rev: s.rev + 1 }));
-  }
-  const sites = useBuildingStore.getState().sites;
-  let moved = false;
-  const out: typeof sites = {};
-  for (const [pid, list] of Object.entries(sites)) {
-    out[Number(pid)] = list.map((x) => {
-      const h = late.get(x.nation);
-      if (h === undefined || gameHours >= x.doneAt) return x;
-      moved = true;
-      return { ...x, doneAt: x.doneAt + h };
-    });
-  }
-  if (moved) useBuildingStore.setState({ sites: out });
-  const me = playerActor();
-  const h = me ? late.get(me) : undefined;
-  if (h !== undefined && useEconomyStore.getState().projects.some((c) => gameHours < c.completesAt)) {
-    useEconomyStore.setState((s) => ({ projects: s.projects.map((c) => (gameHours < c.completesAt ? { ...c, completesAt: c.completesAt + h } : c)) }));
-  }
-}
-
 /* ---- views for the screens ----------------------------------------------------------------------------------------- */
+
+/** What lies in our depot when the bills of the coming turn are paid: what is there, what comes in, less what the country itself burns. */
+nextTurnHas.goods = (nation) => {
+  const f = flowsNow().get(nation), bag: Bag = {}; if (!f) return bag;
+  const next = nation === playerActor() && useMarket.getState().turn > 0 ? nextBuys() : null, contracts = nation === playerActor() ? useMarket.getState().contracts : [];
+  STOCK_IDS.forEach((id, k) => { const dealt = contracts.reduce((n, c) => n + (c.get.bag?.[id] ?? 0) * (c.arrives ?? 1) - (c.give.bag?.[id] ?? 0), 0); bag[id] = Math.max(0, stockOf(nation, id) + f.made[k] + (next ? next[k] : 0) + dealt - (f.base[k] + f.extra[k] - f.make[k])); });
+  return bag;
+};
 
 export function stockView(nation: string): StockRow[] {
   const f = flowsNow().get(nation);
   const unmet = useStockpiles.getState().unmet[nation];
   // ours looks ahead: the orders and deals as they stand now, so a change shows at once. Of the others we know what the last turn brought.
-  const ours = nation === playerActor() && useMarket.getState().turn > 0, next = ours ? nextBuys() : null;
+  const ours = nation === playerActor() && useMarket.getState().turn > 0, next = ours ? nextBuys() : null, paid = nation === playerActor() ? nextBills().bag : null; // (of what is built and made, only what can be paid whole is drawn)
   return STOCK_IDS.map((id, k) => {
     const stock = stockOf(nation, id);
     const mined = f?.made[k] ?? 0;
-    const used = (f ? f.base[k] + f.extra[k] : 0) + (ours && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0); // and the columns on the road
+    const used = (f ? f.base[k] + f.extra[k] - (paid ? f.make[k] - (paid[id] ?? 0) : 0) : 0) + (ours && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0); // and the columns on the road
     // by trade: what the last turn's market and contracts brought, and took
     // before the first market turn: what it expects to buy is the peacetime gap (war's extra burn comes out of the depot)
     const moved = lastTrade(nation, id, f ? f.base[k] - f.home[k] : 0);
@@ -404,7 +397,7 @@ export function stockView(nation: string): StockRow[] {
       listed: listedNow(nation, id),
       turnsLeft: net < -1e-3 * Math.max(1, used) && stock > 0 ? Math.ceil(stock / -net) : null,
       short: fill < STOCK_RULES.shortBelow || (stock <= 0 && net < -(1 - STOCK_RULES.shortBelow) * Math.max(1, used)),
-      cap: f ? capOf(f, k) + work.room(nation, id) : 0,
+      cap: f ? capOf(f, k) * keeps(nation, id) + work.room(nation, id) : 0,
     };
   });
 }
@@ -488,14 +481,21 @@ export function bagShort(nation: string, bag: Bag): string | null {
 export const bagText = (bag: Bag): string => bagGoods(bag);
 
 /** Take `bag` out of `nation`'s depot (what is not there is taken as far as it goes: call bagShort first). */
-export function spendBag(nation: string, bag: Bag, why: string): void {
+export const spendBag = (nation: string, bag: Bag, why: string): void => spendBags([[nation, bag]], why);
+/** The same for many countries in one go: every write copies the list of all depots. */
+export function spendBags(list: readonly (readonly [string, Bag])[], why: string): void {
+  const out: Record<string, Depot> = {};
+  for (const [nation, bag] of list) out[nation] = depotLess(nation, bag, why);
+  useStockpiles.setState((s) => ({ stock: { ...s.stock, ...out } }));
+}
+function depotLess(nation: string, bag: Bag, why: string): Depot {
   if (nation === playerActor()) noteGoods(Object.fromEntries(Object.entries(bag).map(([k, v]) => [k, -v!])), why);
   const held = useStockpiles.getState().stock[nation];
   const cur: Depot = {};
   // a depot that has never been written keeps its ammunition as the flows give it (ammunition arrives as a nation's factories open; frozen at the first spend it would stay what it was that day)
   for (const id of STOCK_IDS) if (held?.[id] !== undefined || id !== 'AMMO' || bag[id]) cur[id] = stockOf(nation, id);
   for (const id of STOCK_IDS) if (bag[id]) cur[id] = Math.max(0, cur[id]! - bag[id]!);
-  useStockpiles.setState((s) => ({ stock: { ...s.stock, [nation]: cur } }));
+  return cur;
 }
 
 /** Money, resources and turns to raise one unit of this type (and catalogue model). Money is Infinity where the nation has no such arm. */

@@ -4,10 +4,12 @@
  * Kept with the buildings (their store is what is saved); a save from before has none.
  */
 import { DAMAGE, SAVES_FUEL, BUILDING_BY_CODE } from '@/config/buildings';
+import { goodOf } from '@/config/ores';
 import { resourceById } from '@/config/resources';
 import { zoneProvince } from '@/config/zones';
-import { spendTreasury } from '@/engine/engineSingleton';
-import { gameDate, money } from '@/lib/format';
+import { jobKinds } from '@/sim/worksChannel';
+import { startWork } from '@/store/works';
+import { gameDate } from '@/lib/format';
 import type { PillageCause } from '@/sim/buildingChannel';
 import type { StockId } from '@/config/stockpiles';
 import { groundYield, STOCK_AT, stockFed, worksYield } from '@/sim/stockpiles';
@@ -24,10 +26,12 @@ import { stoppedBySiege } from '@/sim/siegeChannel';
 const TURN = 168;
 /** What a raw zone gives a turn: by itself as it lies, and what works on it add. Null where nothing we count lies there (gems and the like only add to output). */
 export function zoneGives(pid: number, zone: number): { id: StockId; itself: number; works: number } | null {
-  const d = depositOn(pid, zone), id = d && stockFed(d.res); if (!d || !id) return null;
+  const d = depositOn(pid, zone), id = d && stockFed(d.res); if (!d || !id || !(goodOf(d.res) > 0)) return null;
   const n = depositsOf(pid).filter((x) => x.res === d.res).length;
   return { id, itself: groundYield(pid, d.res) / n, works: worksYield(pid, d.res) / n };
 }
+/** Shoals swim on: nobody strikes the sea flat (config/ores). */
+export const UNSTRUCK = 'fish';
 export interface GroundHurt { since: number; until: number; cause: PillageCause; /** Its holder has paid to have it back sooner. */ mending?: true }
 const all = (): Record<number, GroundHurt> => useBuildingStore.getState().ground ?? {};
 const now = () => useSimStore.getState().gameHours;
@@ -40,7 +44,7 @@ export const groundBack = (h: GroundHurt): number => Math.max(1, Math.ceil((h.un
 
 /** A blow on the ground of a zone: what lies in it is out of reach for a season. False where nothing lies. */
 export function strikeGround(zone: number, cause: PillageCause, t = now()): boolean {
-  const pid = zoneProvince(zone), d = depositOn(pid, zone); if (!d) return false;
+  const pid = zoneProvince(zone), d = depositOn(pid, zone); if (!d || d.res === UNSTRUCK) return false;
   useBuildingStore.setState({ ground: { ...all(), [zone]: { since: t, until: t + DAMAGE.groundTurns * TURN, cause } } });
   if (cause !== 'strike' && controllerOf(pid) === playerActor() && earnerOf(pid, zone) === playerActor()) say('HIGH', `${resourceById.get(d.res)?.name ?? 'Raw ground'} zone hit in ${useWorldStore.getState().provinces.get(pid)?.name}`, `It gives nothing for ${DAMAGE.groundTurns} turns. Click the zone and pay to have it back in ${DAMAGE.groundFast}.`);
   return true;
@@ -50,9 +54,9 @@ export function repairGround(zone: number): { ok: boolean; reason?: string } {
   const h = groundHurt(zone), pid = zoneProvince(zone), t = now(); if (!h) return { ok: false, reason: 'Nothing to repair' };
   if (h.mending) return { ok: false, reason: 'Already being repaired' };
   if (controllerOf(pid) !== playerActor() || earnerOf(pid, zone) !== playerActor()) return { ok: false, reason: 'We do not hold it' };
-  const price = DAMAGE.groundPrice; if (useSimStore.getState().treasury < price) return { ok: false, reason: `It costs ${money(price)}, more than we have` };
-  spendTreasury(price, 'build');
-  useBuildingStore.setState({ ground: { ...all(), [zone]: { ...h, mending: true, until: Math.min(h.until, t + DAMAGE.groundFast * TURN) } } });
+  const until = Math.min(h.until, t + DAMAGE.groundFast * TURN), went = startWork({ id: `ground:${zone}`, kind: 'ground', nation: playerActor()!, cost: DAMAGE.groundPrice, days: (until - t) / 24 });
+  if (!went.ok) return went;
+  useBuildingStore.setState({ ground: { ...all(), [zone]: { ...h, mending: true, until } } });
   return { ok: true };
 }
 /** Daily: what is whole again is struck off, and we are told when it is ours. */
@@ -81,8 +85,8 @@ export function downNow(): { pid: number; res: string; share: number }[] {
 
 /** What one power station or refinery saves its holder a turn at full work, by the good's number: gas and coal, or oil. */
 export function savesOf(code: string): { k: number; amount: number }[] {
-  const gw = BUILDING_BY_CODE.get(code)?.eff.power ?? 0, oil = SAVES_FUEL.oil[code] ?? 0;
-  return [...(gw > 0 ? [{ k: STOCK_AT.POWER, amount: gw * SAVES_FUEL.perGw }] : []), ...(oil ? [{ k: STOCK_AT.OIL, amount: oil }] : [])];
+  const gw = BUILDING_BY_CODE.get(code)?.eff.power ?? 0, oil = SAVES_FUEL.oil[code] ?? 0, cane = SAVES_FUEL.power[code] ?? 0;
+  return [...(gw > 0 || cane ? [{ k: STOCK_AT.POWER, amount: Math.max(0, gw) * SAVES_FUEL.perGw + cane }] : []), ...(oil ? [{ k: STOCK_AT.OIL, amount: oil }] : [])];
 }
 /** ...and what every one of them that stands and works saves today. */
 export function savedNow(hours: number): { pid: number; holder: string; k: number; amount: number }[] {
@@ -94,3 +98,8 @@ export function savedNow(hours: number): { pid: number; holder: string; k: numbe
   }
   return out;
 }
+jobKinds.ground = {
+  until: (id) => { const h = groundHurt(Number(id.slice(7))); return h?.mending ? h.until : null; }, pid: (id) => zoneProvince(Number(id.slice(7))),
+  shift: (ids, by) => { const ground = { ...all() }; for (const id of ids) { const z = Number(id.slice(7)); if (ground[z]) ground[z] = { ...ground[z], until: ground[z].until + by }; } useBuildingStore.setState({ ground }); },
+  name: (id) => { const z = Number(id.slice(7)), pid = zoneProvince(z); return `Repair: ${resourceById.get(depositOn(pid, z)?.res ?? '')?.name.toLowerCase() ?? 'raw ground'} in ${useWorldStore.getState().provinces.get(pid)?.name ?? ''}`; },
+};

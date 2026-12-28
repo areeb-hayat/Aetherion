@@ -34,6 +34,7 @@ import { askOf } from '@/store/stockTrade';
 import { bagShort } from '@/store/stockpiles';
 import { incomeOf } from '@/store/townLife';
 import { order } from '@/store/undo';
+import { priceEach } from '@/store/works';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
@@ -112,7 +113,7 @@ export function stepsFor(pid: number, most = 3): Step[] {
   const eco = useEconomyStore.getState(), dev = devIndex(perCapitaFor(me)), lv = mergeLevels(baseInfra(p, dev), eco.built[pid]), g0 = provinceGdp(me, p.data.population, p.data.economy.resourceOutput, growthMultiplier(me, eco.growth.scar)), sc = outputScale(perCapitaFor(me));
   const tax = ledger.revenue.tax / ledger.gdp;
   for (const slot of ['industry', 'infrastructure', 'port'] as const) {
-    if (eco.projects.some((x) => x.provinceId === pid && x.slotId === slot) || buildBlock(p, slot, lv[slot]) || (slot === 'port' && !isCoastal(p)) || bagShort(me, stockToBuild(SLOT_CODE[slot], lv[slot] + 1))) continue;
+    if (eco.projects.some((x) => x.provinceId === pid && x.slotId === slot) || buildBlock(p, slot, lv[slot]) || (slot === 'port' && !isCoastal(p)) || bagShort(me, priceEach(0, stockToBuild(SLOT_CODE[slot], lv[slot] + 1), buildTimeDays(p, slot, lv[slot])).bag)) continue;
     const cost = buildCost(p, slot, lv[slot]), next = { ...lv, [slot]: lv[slot] + 1 }, keep = upkeepCost(p, next) - upkeepCost(p, lv), up = tierLift(p, lv, next, g0 * sc), gain = up.gdp * tax + up.trade * TRADE.baseShare - keep, worth = gain / cost;
     if (worth < 0.03) continue;
     out.push({

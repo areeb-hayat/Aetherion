@@ -51,7 +51,6 @@ export const MONEY = {
   goods: 'Goods bought and sold',
   deals: 'Deals with other countries',
   loans: 'Loans and bonds',
-  borrowed: 'Borrowed because the treasury was empty',
   bases: 'Bases abroad',
   invest: 'Investments abroad',
   diplomacy: 'Diplomacy and aid',

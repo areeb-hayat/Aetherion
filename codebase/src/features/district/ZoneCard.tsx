@@ -3,29 +3,29 @@ import { ZONE_CAP } from '@/config/combatDictionary';
 import { depositOn, worksFor } from '@/store/deposits';
 import { RawIcon } from '@/features/paper/RawIcon';
 import { resourceById } from '@/config/resources';
+import { Paused } from '@/features/money/Money';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Meter } from '@/ui/kit';
-import { canTake, developmentsAt, repair, townRoom, useBuildingStore } from '@/store/buildings';
+import { Mend, MendHere } from './Broken';
+import { canTake, developmentsAt, stateWord, townRoom, useBuildingStore } from '@/store/buildings';
 import { coBelligerents, useUnitStore } from '@/store/unitStore';
 import { Flag } from '@/ui/Flag';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
-import { realDays } from '@/sim/stockChannel';
 import { isLake, zonesOf } from '@/sim/zones';
 import { unitName } from '@/sim/units';
 import { TERRAIN_NAMES } from '@/config/terrain';
-import { money } from '@/lib/format';
 import { wonderOn } from '@/config/landmarks';
 import { landmarksSeen } from '@/features/living/world/stands';
 import { KnownBy, WonderRow } from './Landmarks';
 import { PlantCard } from './PlantCard';
 import { WhoEarns } from './WhoEarns';
-import { groundBack, groundHurt, repairGround, zoneGives } from '@/store/groundHurt';
+import { onlyOf } from '@/config/ores';
+import { groundBack, groundHurt, zoneGives } from '@/store/groundHurt';
 import { amountOf } from '@/lib/amount';
-import { DAMAGE } from '@/config/buildings';
 import { earnerOf } from '@/store/zoneHold';
 import { BunkerWords, Raise } from './Raise';
 import { useWorldStore } from '@/store/worldStore';
@@ -61,6 +61,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
           <span className="text-th-label text-th-muted">{here.some((d) => d.kind === worksFor(deposit.res)) ? 'being worked' : worksFor(deposit.res) ? `${worksFor(deposit.res)} can be built here` : 'adds to output as it is'}</span>
         </p>
       )}
+      {deposit && worksFor(deposit.res) && <p data-testid="zone-only" className="mt-1 text-th-label">{onlyOf(deposit.res)}.</p>}
       {(() => { // what this zone gives a turn, to the last tonne: nothing here grows by levels
         const g = zoneGives(pid, zone); if (!g) return null;
         const flat = groundHurt(zone), works = here.find((d) => deposit && d.kind === worksFor(deposit.res)), on = !!works && works.output > 0;
@@ -68,7 +69,6 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
           <div data-testid="zone-gives" className="mt-1 border-th border-th-hair bg-th-header p-2 text-th-label">
             <p className="flex justify-between gap-2"><span>It gives a turn</span><b className={flat ? 'text-th-war' : ''}>{amountOf(g.id, flat ? 0 : g.itself + (on ? g.works * works!.output : 0))}</b></p>
             {flat ? <p className="text-th-war">Struck flat. It gives again in {groundBack(flat)} turn{groundBack(flat) === 1 ? '' : 's'}.</p> : <p className="flex justify-between gap-2 text-th-muted"><span>{on ? `Of that, the ${works!.kind.toLowerCase()}` : `${worksFor(deposit!.res)} would add`}</span><b>+{amountOf(g.id, on ? g.works * works!.output : g.works)}</b></p>}
-            {flat && !flat.mending && !foreign && <Button className="mt-1 w-full" onClick={() => { const r = repairGround(zone); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Have it back in {DAMAGE.groundFast} turns, {money(DAMAGE.groundPrice)}</Button>}
           </div>
         );
       })()}
@@ -76,10 +76,10 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         <div key={d.id} className="mt-1">
           <div className="flex items-center gap-2 text-th-row">
             <span className="min-w-0 flex-1 truncate" title={d.says}>{d.kind}{d.level ? `, level ${d.level}` : ''}</span>
-            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))} left` : ''}</span>}
-            {d.state === 'pillaged' && <Button onClick={() => { const r = repair(d.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}</Button>}
+            {d.state !== 'intact' && <span className="text-th-label text-th-muted">{stateWord(d)}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</span>}
           </div>
-          {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
+          {d.state === 'building' && <><Meter value={d.progress} /><Paused id={d.id} /></>}
+          {!foreign && <Mend pid={pid} id={d.id} />}
           <BunkerWords d={d} />
           {(() => {
             const sh = d.state === 'intact' ? shields().find((x) => x.id === d.id) : undefined;
@@ -97,6 +97,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
           {!foreign && <Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={setMsg} />}
         </div>
       ))}
+      {!foreign && <MendHere pid={pid} zone={zone} skip={here.map((d) => d.id)} />}
       {!foreign && units.length > 0 && <p data-testid="zone-room" className="mt-2 text-th-label text-th-muted">{units.length} of {ZONE_CAP} places taken by units</p>}
       {/* every flag in it: ours to pick, a friend's and an enemy's to read */}
       {units.map((u) => (u.nation !== playerActor()

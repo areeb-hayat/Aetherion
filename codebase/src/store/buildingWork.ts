@@ -1,5 +1,6 @@
 /** What certain buildings do besides money and mood (config/buildingWork), and the room supply depots give the stores (config/stockpiles DEPOT_ROOM). */
 import { WORK } from '@/config/buildingWork';
+import { oreOf } from '@/sim/oreChannel';
 import { DEPOT_ROOM, type StockId } from '@/config/stockpiles';
 import { effectsOf, setBuildingWork } from '@/sim/buildingChannel';
 import { neighbours } from '@/sim/graph';
@@ -32,6 +33,6 @@ setBuildingWork({
   heal: (n, pid) => { const at = workingAt(n, WORK.hospital.code); return at.length && (at.includes(pid) || neighbours(pid).some((q) => at.includes(q))) ? WORK.hospital.heal : 1; },
   closer: (n, pid) => (near(n, WORK.depot.code, pid, WORK.depot.near) ? WORK.depot.further : 0),
   warned: (n, pid) => near(n, WORK.radar.code, pid, WORK.radar.km),
-  interest: (n) => (workingAt(n, WORK.bank.code).length ? 1 - WORK.bank.interest : 1),
+  interest: (n) => (workingAt(n, WORK.bank.code).length ? 1 - WORK.bank.interest : 1) * (1 - oreOf(n, 'gold')),
   guard: (n) => Math.max(0, Math.min(WORK.guard.most, effectsOf(n).security * WORK.guard.perPoint)),
 });

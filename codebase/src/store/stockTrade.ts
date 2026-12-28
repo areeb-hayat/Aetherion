@@ -14,7 +14,9 @@ import { isMade, MADE_DEPOT } from '@/config/armsDictionary';
 import { MARKET_RULES as R, type Markup } from '@/config/stockMarket';
 import { REAL } from '@/config/realGoods';
 import { standardPrice, wantedOf, spareOf, aiCeiling, aiMarkup, burn, match, deliveredPrice, type Link, type Fill, type Seller, type Buyer } from '@/sim/stockMarket';
-import { worldMaking, capOf, openingOf, type Flow } from '@/sim/stockpiles';
+import { addOpinionTerm } from '@/sim/fearChannel';
+import { oreOf } from '@/sim/oreChannel';
+import { keeps, worldMaking, capOf, openingOf, type Flow } from '@/sim/stockpiles';
 import { priceIndex } from '@/sim/market';
 import { nationLedger, openingLedger } from '@/sim/nationLedger';
 import { isSovereign, hasNoGovernment } from '@/sim/sovereignty';
@@ -128,7 +130,7 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
       const imp = Math.min(have, imported[id]?.[r] ?? 0);
       s.made[k] = f.made[k];
       s.use[k] = f.base[k] + f.extra[k];
-      s.cap[k] = capOf(f, k) + work.room(id, STOCK_IDS[k]);
+      s.cap[k] = capOf(f, k) * keeps(id, STOCK_IDS[k]) + work.room(id, STOCK_IDS[k]);
       s.imp[k] = imp;
       s.own[k] = have - imp;
     });
@@ -419,6 +421,9 @@ function ship(from: string, to: string, id: StockId, sent: number, arrived: numb
   touchStockpiles();
 }
 
+// cocoa of ours sweetens whoever we have a deal with (config/ores)
+addOpinionTerm((a, b) => { const k = b === playerActor() ? oreOf(b, 'cocoa') : 0; return k > 0 && useMarket.getState().contracts.some((c) => c.partner === a) ? Math.round(k) : 0; });
+
 /* ---- ending contracts ------------------------------------------------------------------------------------------------ */
 
 function dropContract(c: Contract, why: string): void {
@@ -593,7 +598,8 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
       const gone = out.get(s.id)![k];
       const fromOwn = Math.min(s.own[k], gone);
       const left = Math.max(0, made.get(s.id)![k] - (gone - fromOwn));
-      const b = burn(s.own[k] - fromOwn, s.imp[k], left, s.use[k], s.cap[k]);
+      // what is built and made is not burnt here: its goods stay in the depot until the bills are paid (store/works)
+      const b = burn(s.own[k] - fromOwn, s.imp[k], left, s.use[k] - s.flow.make[k], s.cap[k] + s.flow.make[k]);
       depot[id] = b.own + b.imported;
       if (b.imported > 0) imp[id] = b.imported;
       if (b.unmet > 1e-9 && s.use[k] > 0) (unmet[s.id] ??= {})[id] = Math.min(1, b.unmet / s.use[k]);

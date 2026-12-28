@@ -75,9 +75,9 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     const b = noticeChoices(c)[0], n0 = mine().length;
     ok(!!b && (b.label === 'Recruit a crew' || b.label === 'Build a naval base') && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`);
     if (b.label === 'Recruit a crew') { b.run(); ok(mine().length === n0 + 1 && madeOf('IND', 'NAV-04') === has, 'and it joins the fleet'); }
-    // short of money it does what it can pay for
+    // short of money it stands still, and pays nothing
     setKeep(yard.id, 5); useSimStore.setState({ treasury: price / 8 }); const m1 = cash(); tickPlants();
-    ok(cash() >= -1 && m1 - cash() <= price / 8 + 1 && /treasury/.test(plantView(yard.id)!.says), `never more than the treasury holds: ${plantView(yard.id)!.says}`);
+    ok(cash() === m1 && /no money/.test(plantView(yard.id)!.says), `it costs nothing while it waits: ${plantView(yard.id)!.says}`);
   });
 
   run('arms: 27. tanks and guns leave a tank and gun factory one by one and are raised by the brigade', () => {

@@ -1,21 +1,19 @@
 /** The units at one of our bases: go through them, see how far each strikes, what it is for and whether it can today, and take one (or all of a kind) to a target. And the base's own health. */
-import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { STRIKES } from '@/config/strikes';
 import { specOf } from '@/config/unitSpecs';
 import { bestAgainst, purposeOf } from '@/config/purpose';
-import { baseState, repairBase } from '@/store/baseHealth';
+import { Mend } from '@/features/district/Broken';
+import { baseState } from '@/store/baseHealth';
 import { provincesReached } from '@/store/shields';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
-import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { useUnitStore } from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { strikerOf, strikerWhyNot, zoneReach } from '@/store/zoneStrike';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
-import { money } from '@/lib/format';
 import { seaTargets } from '@/store/seaStrike';
-import { turnWord } from '@/lib/turnText';
 
 const PLACE: Record<InstallationKind, (u: Unit) => boolean> = {
   ACADEMY: (u) => domainOfType(u.type) === 'land',
@@ -62,7 +60,6 @@ export function Stationed({ pid, kind }: { pid: number; kind: InstallationKind }
 
 /** How a base of ours stands, and the repair. */
 export function BaseHealth({ pid, kind }: { pid: number; kind: InstallationKind }) {
-  const [msg, setMsg] = useState('');
   useUnitStore((s) => s.rev); useSimStore((s) => Math.floor(s.gameHours / 24));
   const s = baseState(pid, kind);
   if (s.health >= 1) return null;
@@ -71,9 +68,7 @@ export function BaseHealth({ pid, kind }: { pid: number; kind: InstallationKind 
     <div className="mb-2 space-y-1" data-testid="base-health">
       <Meter label={`${INSTALLATION_LABEL[kind]}, health`} value={s.health} tone={s.out ? 'war' : 'info'} />
       {s.out && <p className="text-th-label text-th-war">Out of work. {nothing} until it is repaired.</p>}
-      {s.turns !== null ? <p className="text-th-label">Being repaired: {turnWord(s.turns * 7)} left.</p>
-        : controllerOf(pid) === playerActor() && <Button className="w-full" onClick={() => { const r = repairBase(pid, kind); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Repair it: {money(s.cost)}, {turnWord(s.days)}</Button>}
-      {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+      <Mend pid={pid} id={`base:${pid}:${kind}`} />
     </div>
   );
 }

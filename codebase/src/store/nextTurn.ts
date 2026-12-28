@@ -5,24 +5,23 @@
  */
 import { MONEY, type MoneyCause } from '@/config/notices';
 import { TURN_DAYS } from '@/config/stockpiles';
+import { YEAR_HOURS } from '@/config/economy';
 import { nextArmsMoney } from '@/store/armsOrders';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { nextRents } from '@/store/leases';
 import { nextLent } from '@/store/loans';
-import { useNuclearStore } from '@/store/nuclearStore';
-import { NUCLEAR } from '@/config/nuclear';
-import { atomPace } from '@/store/atom';
 import { nextStakes } from '@/store/overseas';
-import { nextPlantMoney } from '@/store/plants';
+import { nextTurnHas } from '@/sim/worksChannel';
+import { nextBills } from '@/store/works';
 import { useSimStore } from '@/store/simStore';
 import { nextTribute } from '@/store/statecraft';
 import { nextGoodsMoney } from '@/store/stockTrade';
 import { imfTrancheSize, imfTranchesDue } from '@/sim/finance';
 
-const TURN_H = TURN_DAYS * 24, TURNS = 52;
+const TURN_H = TURN_DAYS * 24, TURNS = YEAR_HOURS / TURN_H;
 export interface NextLine { label: string; amount: number; /** Part of the yearly budget; the rest is paid beside it. */ budget?: true }
-export interface NextMoney { total: number; /** Borrowed each turn to cover the gap. */ bonds: number; lines: NextLine[] }
+export interface NextMoney { total: number; /** Things that will pause, because they cannot be paid whole. */ stops: number; /** Borrowed each turn to cover the gap. */ bonds: number; lines: NextLine[] }
 
 /** Instalments of a peace that fall due before `until`: what we are paid, less what we pay. */
 function instalments(me: string, until: number): number {
@@ -39,31 +38,30 @@ function rescuePart(until: number): number {
   const imf = useEconomyStore.getState().finance.imf;
   return imf?.active ? Math.max(0, imfTranchesDue(imf, until) - imf.released) * imfTrancheSize(imf) : 0;
 }
-function bombs(me: string): number {
-  const p = useNuclearStore.getState().programmes[me];
-  if (p && !p.halted && p.stage === 5) return ((NUCLEAR.arsenalGrowthPerYear * TURN_DAYS) / 360) * atomPace(me, 5) * NUCLEAR.warhead.cost;
-  return p && !p.halted && p.stage <= 4 ? (useNuclearStore.getState().costPerYear(me) * TURN_DAYS) / 360 : 0;
-}
-
-export function nextTurnMoney(): NextMoney {
+/** The same without what is built and made: that is paid out of what this leaves. */
+function running(): { bonds: number; lines: NextLine[] } {
   const { ledger, financing } = useEconomyStore.getState(), me = playerActor();
-  if (!ledger || !me) return { total: 0, bonds: 0, lines: [] };
+  if (!ledger || !me) return { bonds: 0, lines: [] };
   const now = useSimStore.getState().gameHours, until = (Math.floor(now / TURN_H + 1e-6) + 1) * TURN_H;
   const steady = financing?.treasuryDriftPerYear ?? ledger.balance, income = ledger.revenue.total, bonds = financing?.bondIssuancePerYear ?? 0;
   const by = (k: MoneyCause, amount: number): NextLine => ({ label: MONEY[k], amount });
   const all: NextLine[] = [
     { label: 'Taxes, trade and royalties', amount: income / TURNS, budget: true },
     { label: 'Running the country and its debts', amount: (steady - income - bonds) / TURNS, budget: true },
-    { label: 'Bonds sold to cover the gap', amount: bonds / TURNS, budget: true },
+    { label: 'Bonds sold', amount: bonds / TURNS, budget: true },
     by('goods', nextGoodsMoney()),
-    by('plants', -nextPlantMoney(me)),
     by('arms', nextArmsMoney()),
     by('bases', nextRents(me)),
     by('invest', nextStakes(me, now, until)),
     by('peace', instalments(me, until) + nextTribute(me)),
     by('loans', nextLent() + rescuePart(until)),
-    by('nuclear', -bombs(me)),
   ];
-  const lines = all.filter((l) => Math.abs(l.amount) >= 1);
-  return { total: lines.reduce((n, l) => n + l.amount, 0), bonds: bonds / TURNS, lines };
+  return { bonds: bonds / TURNS, lines: all.filter((l) => Math.abs(l.amount) >= 1) };
+}
+nextTurnHas.money = () => useSimStore.getState().treasury + running().lines.reduce((n, l) => n + l.amount, 0);
+
+export function nextTurnMoney(): NextMoney {
+  const { bonds, lines } = running(), bills = nextBills();
+  for (const [k, v] of Object.entries(bills.money) as [MoneyCause, number][]) if (v >= 1) lines.push({ label: MONEY[k], amount: -v });
+  return { total: lines.reduce((n, l) => n + l.amount, 0), stops: bills.stops, bonds, lines };
 }

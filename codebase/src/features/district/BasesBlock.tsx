@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Tile } from '@/ui/kit';
 import { DevGlyph } from '@/features/paper/paper';
-import { useUnitStore } from '@/store/unitStore';
+import { basePrice, useUnitStore } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
@@ -51,7 +51,7 @@ export function BasesBlock({ pid, at }: { pid: number; at?: number }) {
           const inland = kind === 'NAVAL_YARD' && !(province && isCoastal(province));
           return (
             <Tile key={kind} locked={inland ? 'Needs a coast' : undefined} name={level && kind === 'ACADEMY' ? `${name} (level ${level})` : name} art={<DevGlyph name={art} size={72} />}
-              meta={coming === kind ? 'Being built' : level && kind !== 'ACADEMY' ? `Here. Holds ${INSTALLATIONS.berths}` : `${money(store.baseCost(pid, kind))} · ${level ? 'enlarge' : says.toLowerCase()}`}
+              meta={coming === kind ? 'Being built' : level && kind !== 'ACADEMY' ? `Here. Holds ${INSTALLATIONS.berths}` : `${money(basePrice(kind, pid).money)} a turn · ${level ? 'enlarge' : says.toLowerCase()}`}
               onClick={() => {
                 // enlarging what stands already needs no new ground
                 if (level > 0) return build(kind, name, undefined);

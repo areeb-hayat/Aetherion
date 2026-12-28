@@ -184,6 +184,10 @@ import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
 import { homeChecks } from './homeChecks';
 import { playChecks } from './playChecks';
+import { worksChecks } from './worksChecks';
+import { mendChecks } from './mendChecks';
+import { oreChecks } from './oreChecks';
+import { jobOf, turnsFor } from '@/store/works';
 import { pathChecks } from './pathChecks';
 import { pathFair, sweepProbe } from './pathFair';
 import { strikeChecks } from './strikeChecks';
@@ -452,7 +456,6 @@ import { STOCK_IDS as STOCK_IDS_SP, STOCK_RULES as STOCK_RULES_SP } from '@/conf
 import { OCCUPIED as OCCUPIED_SP } from '@/config/hardWar';
 import { landmass as landmassFn } from '@/sim/graph';
 import { publishUnmet, unmetOf as unmetShare, oilRefusal as oilRefusalSP, oilPace as oilPaceSP } from '@/sim/stockChannel';
-import { slowBuilds as slowBuildsSP } from '@/store/stockpiles';
 import { UNIT_INTENSITY as UNIT_INTENSITY_SP, STOCK_USE as STOCK_USE_SP, BURN_PER_WEIGHT as BURN_PER_WEIGHT_SP, WAR_TEMPO as WAR_TEMPO_SP } from '@/config/stockpiles';
 import { UNIT_TYPES as UNIT_TYPES_SP } from '@/config/units';
 import { formingUnit as formingUnitSP } from '@/store/recruit';
@@ -3879,7 +3882,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const t0 = useSimStore.getState().treasury;
     const b = buildFn('CIV-01', site.id);
     ok(b.ok && b.cost! > 0 && b.days! >= 20, `a hospital is quoted and started (${((b.cost ?? 0) / 1e6).toFixed(0)}M, ${b.days} days)`);
-    ok(t0 - useSimStore.getState().treasury >= b.cost! - 1, 'and paid for');
+    ok(Math.abs(t0 - useSimStore.getState().treasury - b.cost! / turnsFor(b.days!)) < 1, 'and its first turn paid for');
     let dev = developmentsAtFn(site.id).find((d) => d.code === 'CIV-01')!;
     ok(dev.state === 'building' && dev.progress >= 0 && dev.progress < 1 && dev.output === 0, 'under construction it reads as building, with progress');
     advance(b.days! + 1);
@@ -4551,24 +4554,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     });
   }
 
-  /* -- 6c8. No silent bankruptcy (owner decision, 2026-12-15) ----------------------- */
-  run('economy: the Fund steps in on a state that has been broke for a quarter', () => {
-    freshCampaign('IND');
-    const eco = () => useEconomyStore.getState();
-    const h0 = 400 * 24;
-    useSimStore.setState({ gameHours: h0, treasury: -5e9 });
-    useEconomyStore.setState((s) => ({ finance: { ...s.finance, lastAccrual: h0 - 24, brokeSince: h0 - 100 * 24 }, financing: s.financing ? { ...s.financing, mode: 'reserves' } : s.financing }));
-    ok(!eco().finance.imf?.active, 'no programme yet');
-    eco().tickFinance(h0);
-    ok(!!eco().finance.imf?.active, 'a quarter with an empty treasury and the market shut: the Fund steps in and imposes a programme');
-    useEconomyStore.getState().reset();
-    freshCampaign('IND');
-    useSimStore.setState({ gameHours: h0, treasury: -5e9 });
-    useEconomyStore.setState((s) => ({ finance: { ...s.finance, lastAccrual: h0 - 24, brokeSince: h0 - 10 * 24 }, financing: s.financing ? { ...s.financing, mode: 'reserves' } : s.financing }));
-    eco().tickFinance(h0);
-    ok(!eco().finance.imf?.active, 'but not on the tenth day: a quarter is a quarter');
-  });
-
   /* -- 6d. The war model, slice 4: supply and encirclement -------------------- */
   run('war model: supply lines and encirclement', () => {
     const world = useWorldStore.getState();
@@ -4961,7 +4946,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(b1.ok && b1.zone === free.zone.id && sitesOf(gu.code).length === 1, `air defence is started on a chosen zone of ${world.provinces.get(home)?.name}`);
     ok(shieldsFn().length === 0 && developmentsAtFn(home).some((x) => x.code === gu.code && x.state === 'building' && x.zone === free.zone.id), 'while it is built it shows as under construction on that zone and shields nothing');
     ok(!buildFn(gu.code, home, 'PAK', free.zone.id).ok, 'a second one cannot go on the same zone');
-    ok(Math.abs((useSimStore.getState().treasury as number) - (1e11 - b1.cost!)) < 1, `it is paid for from the treasury (${b1.cost! / 1e6 >> 0} million)`);
+    ok(Math.abs((useSimStore.getState().treasury as number) - (1e11 - b1.cost! / turnsFor(b1.days!))) < 1, `its first turn is paid from the treasury (${b1.cost! / 1e6 >> 0} million in all)`);
     finish(b1.id!);
     publishBuildingsFn(useSimStore.getState().gameHours);
     const g0 = shieldsFn()[0];
@@ -7851,7 +7836,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- Part A2: closing what the bots found -------------------------------------------------------- */
-  run('interlock: units cost money in the ledger the player reads, and spending past the treasury is borrowed, not free', () => {
+  run('interlock: units cost money in the ledger the player reads, and spending past the treasury leaves a hole that nobody fills for us', () => {
     freshCampaign('USA');
     const l0 = useEconomyStore.getState().ledger!;
     const mine = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && domainOfType(u.type) === 'land' && isActiveFn(u));
@@ -7865,13 +7850,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const t0 = useSimStore.getState().treasury;
     payUpkeepMonthFn('USA');
     ok(useSimStore.getState().treasury === t0, 'the monthly pass no longer takes upkeep out of the treasury a second time');
-    // a treasury that goes below nothing while the bond market lends becomes debt
+    useEconomyStore.getState().orderBonds(0, 0);
     const debt0 = useEconomyStore.getState().finance.debt ?? l1.debt;
     useSimStore.setState({ treasury: -250e9 });
     playCampaign(0.01);
     const debt1 = useEconomyStore.getState().finance.debt ?? useEconomyStore.getState().ledger!.debt;
-    ok(useSimStore.getState().treasury >= -1 && debt1 - debt0 > 240e9, `a $250bn hole is borrowed: treasury ${Math.round(useSimStore.getState().treasury / 1e9)}bn, debt up $${((debt1 - debt0) / 1e9).toFixed(0)}bn`);
-    ok(useNotificationStore.getState().log.some((n) => /Borrowing/.test(n.headline)), 'and the player is told: "Borrowing ... to cover spending"');
+    ok(useSimStore.getState().treasury < -200e9 && Math.abs(debt1 - debt0) < 1, `a $250bn hole stays a hole: treasury ${Math.round(useSimStore.getState().treasury / 1e9)}bn, debt up $${((debt1 - debt0) / 1e9).toFixed(0)}bn`);
   });
 
   run('interlock: an army needs people, and the Nation drawer says what holds the state back and what carries it', () => {
@@ -8245,8 +8229,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const sped = speedUp(site.id);
       const after = (useBuildingStore.getState().sites[pid] ?? []).find((q) => q.id === site.id)!.doneAt;
       ok(sped.ok ? after < before : !!sped.reason, 'speed up shortens the build or says why not: ' + (sped.reason ?? 'ok'));
+      const j0 = jobOf(site.id)!, paidIn = j0.cost - j0.left;
       const t0 = useSimStore.getState().treasury;
-      ok(cancelSite(site.id).ok && Math.abs(useSimStore.getState().treasury - t0 - site.cost * 0.5) < 2 && !(useBuildingStore.getState().sites[pid] ?? []).some((q) => q.id === site.id), 'cancel removes the site and refunds half the price');
+      ok(cancelSite(site.id).ok && Math.abs(useSimStore.getState().treasury - t0 - paidIn * 0.5) < 2 && !(useBuildingStore.getState().sites[pid] ?? []).some((q) => q.id === site.id), 'cancel removes the site and refunds half of what was paid');
     }
     const keys = readFileSync('src/config/keybindings.ts', 'utf8');
     ok(/buildMode: 'KeyB'/.test(keys), 'B opens build mode');
@@ -8823,6 +8808,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   strikeChecks({ run, ok, freshCampaign });
   levelChecks({ run, ok, freshCampaign });
   playChecks({ run, ok, freshCampaign });
+  worksChecks({ run, ok, freshCampaign, play: playCampaign });
+  mendChecks({ run, ok, freshCampaign });
+  oreChecks({ run, ok, freshCampaign });
   pathChecks({ run, ok, freshCampaign });
   pathFair({ run, ok, freshCampaign });
   sweepProbe({ run, ok, freshCampaign });
@@ -9164,15 +9152,6 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     publishUnmet({ [me]: { METAL: 1 } });
     const raise = useUnitStore.getState().raise('INFANTRY', provincesOfFn(me)[0]);
     ok(!raise.ok && /materials/i.test(raise.reason ?? ''), `a raise is refused while there is no metal: "${raise.reason}"`);
-    useSimStore.setState({ gameHours: 1000 });
-    const forming = { ...formingUnitSP(me, 'INFANTRY', undefined, provincesOfFn(me)[0], 1, 1000, useUnitStore.getState().units) };
-    useUnitStore.setState((st) => ({ units: [...st.units, forming], rev: st.rev + 1 }));
-    const until0 = (forming.order as { until: number }).until;
-    publishUnmet({ [me]: { METAL: 0.5 } });
-    useStockpilesSP.setState({ unmet: { [me]: { METAL: 0.5 } } });
-    slowBuildsSP(1000);
-    const until1 = (useUnitStore.getState().units.find((u) => u.id === forming.id)!.order as { until: number }).until;
-    ok(Math.abs(until1 - until0 - 12) < 1e-9, `with half the metal missing a unit forming loses half a day each day (${until1 - until0} hours)`);
     useStockpilesSP.setState({ unmet: {} });
     publishUnmet({});
     useUnitStore.getState().reset();

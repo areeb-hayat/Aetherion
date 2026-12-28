@@ -9,6 +9,7 @@ import { STAGES as NUKE_STAGES } from '@/config/nuclear';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { atomPace, atomPlaces, atomWaits } from '@/store/atom';
 import { showPath } from '@/store/askOrder';
+import { Paused } from '@/features/money/Money';
 import { forcesOf } from '@/sim/military';
 import { yearsWord } from '@/lib/turnText';
 import { TURNS_A_YEAR } from '@/store/dealCase';
@@ -44,6 +45,7 @@ export function PlantCard({ id, choose = false }: { id: string; /** It opens on 
       <p className="text-th-row font-semibold">{v.name}</p>
       <p className="text-th-label">{purposeOf(v.design)}</p>
       <p role="status" className="text-th-muted">{v.says}</p>
+      <Paused id={`line:${id}`} />{v.growing && <Paused id={`grow:${id}`} />}<Paused id={`tool:${id}`} />
       {v.study && (
         <div className="mt-1 bg-th-header p-2" data-testid="plant-study">
           <p className="flex justify-between gap-2 text-th-row"><b>Working on: {v.study.name}</b><span className="shrink-0">{v.study.left} turn{v.study.left === 1 ? '' : 's'} left</span></p>
@@ -63,7 +65,7 @@ export function PlantCard({ id, choose = false }: { id: string; /** It opens on 
         <Row a="We hold" b={v.order ? v.held.toLocaleString('en-US') : `${v.held.toLocaleString('en-US')} of ${v.keep.toLocaleString('en-US')} wanted`} />
         {v.owed > 0 && <Row a="Owed on orders" b={v.owed.toLocaleString('en-US')} />}
         <Row a="Lines" b={v.growing ? `${v.level}, one more in ${v.growing}` : `${v.level} of ${v.most}`} />
-        <Row a="Cost a turn at full work" b={money(v.cost)} />
+        <Row a="Cost a turn" b={money(v.cost)} />
         {v.uses.map((x) => <Row key={x.label} a={x.label} b={`${amountOf(x.id, x.perTurn)} a turn`} />)}
       </ul>}
       {v.order && !v.study && !v.bomb?.on && (

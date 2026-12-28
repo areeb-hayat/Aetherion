@@ -8,6 +8,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Flag } from '@/ui/Flag';
+import { BelowZero } from '@/features/money/Money';
 import { Icon } from '@/ui/icons';
 import { CharacterRenderer } from './CharacterRenderer';
 import { departmentOf, type Department } from './DepartmentRegistry';
@@ -110,6 +111,7 @@ export function MessageStage({ message, onClose, scale, light: asked, next }: { 
           {message.body.filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
           {message.sections?.map((s) => <section key={s.title}><h3>{s.title}</h3>{s.lines.map((l, i) => <p key={i}>{l}</p>)}</section>)}
           {message.facts && <dl>{message.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={f.tone && f.tone !== 'neutral' ? TONE[f.tone] : ''}>{f.value}</dd></div>)}</dl>}
+          {message.sheet === 'below-zero' && <BelowZero />}
           {message.lines && <ul className="letter-lines">{message.lines.map((l) => <li key={l.id}><button data-noorder data-plain onClick={l.open}><span className="min-w-0 flex-1"><b className={l.tone ? TONE[l.tone] : ''}>{l.text}</b>{l.under && <span>{l.under}</span>}</span><Icon name="right" size={20} /></button></li>)}</ul>}
           {!message.body.length && !message.sections && !message.lines && !message.facts && !ask && <p>{one?.hint ?? 'Nothing more is known yet.'}</p>}
         </div>

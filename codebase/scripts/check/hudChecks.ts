@@ -55,7 +55,6 @@ import { wakeCampaign } from '@/store/wake';
 import tailwind from '../../tailwind.config';
 import { OddsBar, Stacks } from '@/ui/kit/pictures';
 import { useWeekCard, WEEK_LINES, weekLines } from '@/store/weekCard';
-import { publishUnmet, realDays, slowWhy } from '@/sim/stockChannel';
 import { autoSize, SIZES } from '@/lib/interfaceSize';
 
 type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void };
@@ -65,7 +64,7 @@ const clean = (s: string) => s.replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, 
 const words = (h: string): string[] => [...h.replace(/<style[\s\S]*?<\/style>/g, '').split(/<[^>]*>/), ...[...h.matchAll(/ (?:title|aria-label|placeholder)="([^"]*)"/g)].map((m) => m[1])].map((x) => clean(x).trim()).filter(Boolean);
 const heads = (h: string): string => /data-card-title="([^"]*)"/.exec(h)?.[1] ?? '';
 /** No code names, no units of the machine room, no days, no words only the makers use. */
-const BAD = /\b[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[object|casus belli|\bdays?\b|\bkm\b|\/yr\b|\bGDD\b|\bdistricts?\b|\([a-z]\)\b|\bpaused?\b/;
+const BAD = /\b[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[object|casus belli|\bdays?\b|\bkm\b|\/yr\b|\bGDD\b|\bdistricts?\b|\([a-z]\)\b/;
 const WEEK = 7 / 365;
 /** Relative luminance and contrast, as the web's accessibility rules count them. */
 const lum = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
@@ -300,14 +299,11 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
     useWeekCard.setState({ told: {}, sheet: null });
   });
 
-  run('hud: 18. a picture shows the figure under it, and a turn count is a promise the shortage is counted in', () => {
+  run('hud: 18. a picture shows the figure under it', () => {
     const w = (h: string) => [...h.matchAll(/width:([\d.]+)%/g)].map((m) => +m[1]);
     const odds = html(OddsBar, { share: 0.3, colors: ['#111111', '#222222'], says: 'x' }); ok(w(odds)[0] === 30, `three in ten fill ${w(odds)[0]}% of the bar`);
     const st = html(Stacks, { rows: [{ title: 'In', total: '4', parts: [{ label: 'a', value: 3, color: '#111' }, { label: 'b', value: 1, color: '#222' }] }, { title: 'Out', total: '2', parts: [{ label: 'c', value: 2, color: '#333' }] }], show: String });
     ok(w(st).join() === '75,25,50', `both bars on one scale: ${w(st).join(', ')}`);
-    start('IND'); ok(realDays('IND', 28) === 28 && slowWhy('IND') === null, 'nothing short: 28 is 28');
-    publishUnmet({ IND: { METAL: 0.5 } as never }); const why = slowWhy('IND');
-    ok(realDays('IND', 28) > 28 && !!why && /metal/.test(why) && !BAD.test(why), `short of metal: 4 turns of work take ${Math.ceil(realDays('IND', 28) / 7)}. "${why}"`); publishUnmet({});
   });
 
   run('hud: 19. every colour, corner and shadow the screens name exists, and the interface grows with the screen', () => {

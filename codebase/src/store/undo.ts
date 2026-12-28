@@ -16,6 +16,7 @@ import { holdBonds } from '@/store/bonds';
 import { CAMPAIGN } from '@/store/campaignStores';
 import { touchStockpiles } from '@/store/stockpiles';
 import { useTurns } from '@/store/turns';
+import { lookAround } from '@/store/works';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -62,7 +63,7 @@ export function aboutOf(b: Snap): OrderKind {
     if (now.length !== was.size) return 'recruit';
   }
   if (has('-research')) return 'research';
-  if (has('-buildings', '-plants', '-projects', '-roads', '-ports')) return 'build';
+  if (has('-works', '-buildings', '-plants', '-projects', '-roads', '-ports')) return 'build';
   if (has('-training', '-manpower')) return 'recruit';
   return useSimStore.getState().treasury - b.treasury > 1e6 ? 'coins' : 'deal';
 }
@@ -74,6 +75,7 @@ export function noteOrder(label: string, before: Snap): boolean {
   // the figures along the top follow the order at once: the budget and what the stocks will do are reckoned anew
   touchStockpiles();
   useEconomyStore.getState().recompute();
+  lookAround(); // (money or goods came in: something that waits may go on)
   return true;
 }
 let depth = 0;

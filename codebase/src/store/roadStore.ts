@@ -26,9 +26,10 @@ import { isKnockedOut } from '@/sim/damageChannel';
 import { neighbours } from '@/sim/graph';
 import { costOf } from '@/sim/terrain';
 import { distanceKm } from '@/sim/movement';
-import { spendTreasury } from '@/engine/engineSingleton';
+import { jobKinds } from '@/sim/worksChannel';
+import { startWork } from '@/store/works';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { gameDate, money } from '@/lib/format';
+import { gameDate } from '@/lib/format';
 import { controllerOf, mapEnemies } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -181,13 +182,11 @@ export const useRoadStore = create<RoadState>()(
         const who = nation ?? playerActor() ?? '';
         const q = get().quote(a, b, tier, who);
         if (!q.ok) return q;
-        if (who === playerActor()) {
-          if (useSimStore.getState().treasury < q.cost!) return { ok: false, reason: `It costs ${money(q.cost!)}, more than we have`, cost: q.cost };
-          spendTreasury(q.cost!, 'build');
-        }
+        const key = tier === 4 ? `${linkKey(a, b)}~` : linkKey(a, b);
+        if (who === playerActor()) { const went = startWork({ id: `road:${key}`, kind: 'road', nation: who, cost: q.cost!, days: q.days! }); if (!went.ok) return { ok: false, reason: went.reason, cost: q.cost }; }
         const at = now();
         set((s) => ({
-          projects: [...s.projects, { key: tier === 4 ? `${linkKey(a, b)}~` : linkKey(a, b), a, b, tier, nation: who, startedAt: at, completesAt: at + q.days! * DAY, cost: q.cost! }],
+          projects: [...s.projects, { key, a, b, tier, nation: who, startedAt: at, completesAt: at + q.days! * DAY, cost: q.cost! }],
           rev: s.rev + 1,
         }));
         return { ok: true, cost: q.cost, days: q.days };
@@ -248,3 +247,10 @@ export const useRoadStore = create<RoadState>()(
 );
 
 export const linkAt = (a: number, b: number): Link | undefined => useRoadStore.getState().links[linkKey(a, b)];
+
+const laid = (id: string) => useRoadStore.getState().projects.find((p) => p.key === id.slice(5));
+jobKinds.road = {
+  until: (id) => laid(id)?.completesAt ?? null, pid: (id) => laid(id)?.a,
+  shift: (ids, h) => useRoadStore.setState((s) => ({ projects: s.projects.map((p) => (ids.has(`road:${p.key}`) ? { ...p, startedAt: p.startedAt + h, completesAt: p.completesAt + h } : p)), rev: s.rev + 1 })),
+  name: (id) => { const p = laid(id), w = useWorldStore.getState().provinces; return p ? `${LINKS[p.tier].label}: ${w.get(p.a)?.name} to ${w.get(p.b)?.name}` : 'A road'; },
+};

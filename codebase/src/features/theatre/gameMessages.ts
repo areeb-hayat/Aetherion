@@ -16,6 +16,7 @@ import { placesIn } from '@/store/pings';
 import { openTopic } from '@/store/askOrder';
 import { aroundPhoto, capitalPhoto, landPhoto, photoOf, type Photo } from './photos';
 import { usePaperStore } from './paperStore';
+import { BELOW_ZERO } from '@/store/works';
 import { asPersonality, speakerFor } from './people';
 import { officeHolder, peopleEvents, personality } from '@/store/peopleViews';
 import { useDilemmas } from '@/store/dilemmas';
@@ -70,7 +71,8 @@ export function eventMessage(e: GameEvent, back?: () => void): PaperMessage {
     headline: saidBy(e.headline, speaker.role),
     body: e.detail && !e.report ? e.detail.split('\n') : [],
     sections: e.report,
-    actions: choices,
+    sheet: e.id === BELOW_ZERO ? 'below-zero' : undefined,
+    actions: e.id === BELOW_ZERO ? [{ id: 'get', label: 'Get money', run: () => { clear(); openTopic('nation.debt'); } }] : choices,
     photos: photosOf(e, them),
     country: them ?? undefined,
     back,

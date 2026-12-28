@@ -90,7 +90,8 @@ import { useDialogueStore } from '@/store/dialogueStore';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { spendTreasury } from '@/engine/engineSingleton';
+import { waitsOn } from '@/store/works';
+import { ATOM, atomBill } from '@/sim/worksChannel';
 import { compact, gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
@@ -304,7 +305,7 @@ export const useNuclearStore = create<NuclearState>()(
         let changed = false;
         for (const id of ids) {
           if (id !== me && !programmes[id].halted) aiAtom(id, programmes[id]);
-          const { next, entered } = advanceProgramme(programmes[id], days, gameHours, (stage) => atomPace(id, stage), id === me);
+          const { next, entered } = advanceProgramme(programmes[id], id === me && waitsOn(ATOM) ? 0 : days, gameHours, (stage) => atomPace(id, stage), id === me);
           if (next !== programmes[id]) {
             programmes[id] = next;
             changed = true;
@@ -312,14 +313,6 @@ export const useNuclearStore = create<NuclearState>()(
           for (const stage of entered) announce(id, stage, me);
           yield;
         }
-        // What it costs the player, while it runs.
-        const mine = me ? programmes[me] : undefined;
-        if (me && mine && !mine.halted && mine.stage <= 4 && days > 0) {
-          spendTreasury((get().costPerYear(me) * days) / 360, 'nuclear');
-        }
-        // each warhead past the deterrent is paid for as it is made
-        if (me && mine && !mine.halted && mine.stage === 5 && days > 0) spendTreasury(((NUCLEAR.arsenalGrowthPerYear * days) / 360) * atomPace(me, 5) * NUCLEAR.warhead.cost, 'nuclear');
-
         /* -- what the world has learned, and how it answers ------------------ */
         const d = useDiplomacyStore.getState();
         const ties = tiesFrom(d);
@@ -877,3 +870,11 @@ function reviewMotives(now: number): void {
     notify('HIGH', `${nationName(id)} abandons its weapons programme`, why);
   }
 }
+
+/** What the player's programme costs a turn while it runs, and each warhead past the deterrent as it is made: a bill like any other (store/works). */
+atomBill.next = (nation) => {
+  const p = nation === playerActor() ? useNuclearStore.getState().programmes[nation] : undefined;
+  if (!p || p.halted) return null;
+  const each = p.stage <= 4 ? (useNuclearStore.getState().costPerYear(nation) * 7) / 360 : ((NUCLEAR.arsenalGrowthPerYear * 7) / 360) * atomPace(nation, 5) * NUCLEAR.warhead.cost;
+  return each > 0 ? { id: ATOM, nation, since: p.began[1] ?? 0, money: each, bag: {}, cause: 'nuclear', paid: () => {} } : null;
+};

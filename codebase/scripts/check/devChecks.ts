@@ -24,7 +24,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useOverseasStore } from '@/store/overseas';
 import { useStockpiles, flowsNow, stockOf } from '@/store/stockpiles';
-import { useBuildingStore, build, buildOptions, tickBuildings, publish, pillageAt, repair, provinceDev, previewAt, developmentIndex, developmentBurn } from '@/store/buildings';
+import { useBuildingStore, build, priceOfBuild, buildOptions, tickBuildings, publish, pillageAt, repair, provinceDev, previewAt, developmentIndex, developmentBurn } from '@/store/buildings';
 import { worldTotals, type Totals } from './worldTotals';
 import { developmentSpecsMarkdown } from './devDoc';
 
@@ -349,7 +349,7 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     useStockpiles.setState((s) => ({ stock: { ...s.stock, IND: { ...s.stock.IND, METAL: m0 } }, rev: s.rev + 1 }));
     const before = stockOf('IND', 'METAL');
     const b = build('CIV-01', pid, 'IND');
-    ok(b.ok && Math.abs(before - stockOf('IND', 'METAL') - need.METAL!) < 1e-6, `built, it takes ${need.METAL} materials out of the depot (${before.toFixed(0)} to ${stockOf('IND', 'METAL').toFixed(0)})`);
+    ok(b.ok && Math.abs(before - stockOf('IND', 'METAL') - priceOfBuild('CIV-01', pid)!.bag.METAL!) < 1e-6 && Math.abs(priceOfBuild('CIV-01', pid)!.whole.METAL! - need.METAL!) < 1e-6, `built, it takes the first turn of its ${need.METAL} materials out of the depot (${before.toFixed(0)} to ${stockOf('IND', 'METAL').toFixed(0)})`);
     // uranium: a nation with none cannot raise a reactor
     useStockpiles.setState((s) => ({ stock: { ...s.stock, IND: { ...s.stock.IND, URANIUM: 0 } }, rev: s.rev + 1 }));
     const rp = provinceFor('IND', 3_000_000, ['PWR-02'].filter(() => false));

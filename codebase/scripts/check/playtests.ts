@@ -186,7 +186,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
     const r = K.sendDeal({ partner: o.lender, turns: 1, give: [], get: [{ kind: 'loan', amount: 5e9, rate: o.rate + 0.02, turns: 104, pledge: 'stock' }] }); ok(r.ok, `we borrow ${bn(5e9)} against our depots (${r.reason ?? 'signed'})`); if (r.waits) turns(r.waits);
     ok(cash() > c0, 'the money is here'); const id = useEconomyStore.getState().finance.loans[0].id, owed = () => useEconomyStore.getState().finance.loans.find((l) => l.id === id)?.outstanding ?? 0, t0 = trustOf(o.lender, us), o0 = owed();
     turns(3); ok(owed() < o0, `paid on time, it shrinks: ${bn(o0)} to ${bn(owed())}`);
-    for (let i = 1; i <= LOAN.missed.ask + 3; i++) { for (let d2 = 0; d2 < 7; d2++) { useSimStore.setState({ treasury: -5e10 }); day(); } }
+    useEconomyStore.getState().stopPaying('interest', 1); turns(LOAN.missed.ask + 3);
     ok(news(/We miss a payment/), 'a missed payment is news'); const terms = K.offers().find((x) => x.terms === id); ok(!!terms, `they offer new terms: ${terms?.says}`); say('We turn them down and stop paying for good'); ok(breakLoan(id).ok && !owed(), 'the debt is broken');
     ok(trustOf(o.lender, us) < t0 && (D().sanctions[dirKey(o.lender, us)] ?? []).length > 0, `${nm(o.lender)} trusts us less (${t0.toFixed(0)} to ${trustOf(o.lender, us).toFixed(0)}) and puts sanctions on us`);
   });

@@ -159,7 +159,7 @@ export const nextRents = (nation: string): number => useOverseasStore.getState()
 function rentTurn(b: Base): void {
   const due = (b.rent ?? 0) / TURNS_A_YEAR;
   if (due <= 0) return;
-  const mine = b.owner === me(), broke = mine ? books().financing?.mode === 'reserves' && useSimStore.getState().treasury < 0 : !aiPay(b.owner, due);
+  const mine = b.owner === me(), broke = mine ? useSimStore.getState().treasury < 0 : !aiPay(b.owner, due);
   if (!broke) {
     if (b.host === me()) spendTreasury(-due, 'bases'); else aiReceive(b.host, due);
     if (b.missed) change(b.id, { missed: undefined });

@@ -5,6 +5,7 @@ const PATHS = {
   nation: 'M5 21V3M5 4h14l-3 5 3 5H5',
   army: 'M12 3 20 6v6l-8 9-8-9V6z M8 11l4 3 4-3',
   build: 'M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6',
+  wrench: 'M16 4a5 5 0 0 0-6 7l-6 6v3h3l6-6a5 5 0 0 0 7-6l-3 3-3-1-1-3z',
   world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   people: 'M9 4h4v5H9zM5 20v-5l3-3h6l3 3v5M17 5h3v4h-3M19 13l2 2v5',
   history: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h3',

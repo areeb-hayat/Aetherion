@@ -291,7 +291,7 @@ export const useRegimeStore = create<RegimeState>()(
         const growth = ((isPlayer && eco.growth.lastTick > 0 ? eco.growth.felt ?? eco.growth.rate : growthRate(id, yearsElapsed(gameHours))) + boostRate(id, gameHours));
         const ledger = isPlayer && eco.ledger ? eco.ledger : nationLedger(id);
         const fiscalCrisis = isPlayer
-          ? useSimStore.getState().treasury <= 0
+          ? useSimStore.getState().treasury < 0 || !!eco.finance.stopped?.pay
           : (ledger?.balance ?? 0) < 0 && (ledger?.debtToGdp ?? 0) > 1;
 
         const sore = d.regimeEffects[id], still = sore && gameHours < sore.until ? sore.amount * (sore.span ? (sore.until - gameHours) / sore.span : 1) : 0;

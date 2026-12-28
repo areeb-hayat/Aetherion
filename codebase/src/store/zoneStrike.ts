@@ -34,11 +34,12 @@ import { neighbours } from '@/sim/graph';
 import { oilRefusal } from '@/sim/stockChannel';
 import { baseZones } from '@/store/baseZones';
 import { baseState, hitBase } from '@/store/baseHealth';
-import { developmentsAt, pillageAt } from '@/store/buildings';
-import { BUILDING_BY_CODE } from '@/config/buildings';
+import { developmentsAt, HIT_WORDS, hitBuilding, nextHit, slotLayout, type HitResult } from '@/store/buildings';
+import { BUILDING_BY_CODE, SLOT_KIND } from '@/config/buildings';
 import { canFly, defenceOver, missileShield, onNeutralGround, raidOver, trained } from '@/store/airWar';
 import { flyRaid, missileChance, raidOdds } from '@/sim/airRaid';
-import { groundHurt, strikeGround, zoneGives, zoneless } from '@/store/groundHurt';
+import { depositOn } from '@/store/deposits';
+import { groundHurt, strikeGround, UNSTRUCK, zoneGives, zoneless } from '@/store/groundHurt';
 import { noteStrike } from '@/store/strikeBook';
 import { amountOf } from '@/lib/amount';
 import { STOCKS as STOCK_ROWS } from '@/config/stockpiles';
@@ -47,6 +48,8 @@ import { score, seenBy } from '@/store/landWar';
 import { inView } from '@/store/sight';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useRoadStore } from '@/store/roadStore';
+import { baseSite, loseBaseSite, nextBaseHit } from '@/store/baseHealth';
+import { useEconomyStore } from '@/store/economyStore';
 import { shelterOf } from '@/store/bunkers';
 import { lineOf } from '@/config/levels';
 import { hitShield, isShieldCode, isShieldUnit, shieldUnits, SHIELD_ID } from '@/store/shields';
@@ -139,7 +142,7 @@ function knows(side: string, pid: number): (u: Unit) => boolean {
 /** Whether anything of theirs is known to be there: a unit we have seen, a base, a building that works. */
 export function knownOn(z: Zone, side: string): boolean {
   const on = whatIsOn(z, side);
-  return !!on.base || !!on.site?.intact || on.shares.some((x) => x.intact) || on.units.some(knows(side, z.p));
+  return !!on.base || !!on.rising || !!on.site?.next || on.shares.some((x) => x.next) || on.units.some(knows(side, z.p));
 }
 /** Every zone of a province this striker could be aimed at. */
 export function zonesFor(u: Unit, pid: number, r = zoneReach(u)): Zone[] {
@@ -149,9 +152,9 @@ export function zonesFor(u: Unit, pid: number, r = zoneReach(u)): Zone[] {
 
 /* -- what is on a zone ----------------------------------------------------------------------------------------------------------- */
 
-interface Site { id: string; name: string; code: string | null; intact: boolean }
+interface Site { id: string; name: string; code: string | null; intact: boolean; /** What a hit would do to it now. */ next: HitResult | null }
 /** `shares`: air defence and bunkers that share the zone with the building. */
-interface OnZone { units: Unit[]; site?: Site; shares: Site[]; base?: { kind: InstallationKind; nation: string }; road: boolean }
+interface OnZone { units: Unit[]; site?: Site; shares: Site[]; base?: { kind: InstallationKind; nation: string }; /** A base being built there. */ rising?: InstallationKind; road: boolean }
 function roadIn(z: Zone): boolean {
   for (const k of Object.keys(useRoadStore.getState().links)) { const [a, b] = k.split('|').map(Number); if ((a === z.p || b === z.p) && linkZones(a, b).includes(z.id)) return true; }
   return false;
@@ -159,10 +162,12 @@ function roadIn(z: Zone): boolean {
 /** What a building cost, to choose between several on one zone (a town holds more than one). */
 const worthOf = (code: string | null) => (code ? BUILDING_BY_CODE.get(code)?.cost ?? 0 : 1e9);
 function whatIsOn(z: Zone, side: string): OnZone {
-  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id && x.state !== 'building').map((x) => ({ id: x.id, name: x.kind, code: x.code, intact: x.state === 'intact' })) : [];
-  const shares = all.filter((x) => x.code && lineOf(x.code)), d = all.filter((x) => !shares.includes(x)).sort((a, b) => Number(b.intact) - Number(a.intact) || worthOf(b.code) - worthOf(a.code))[0];
+  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id).map((x) => ({ id: x.id, name: x.kind, code: x.code, intact: x.state === 'intact', next: nextHit(x) })) : [];
+  // the first level of a district's own works is a site like any other while it is being built
+  if (mapEnemies(controllerOf(z.p), side)) for (const x of useEconomyStore.getState().projects) if (x.provinceId === z.p && slotLayout(z.p)[SLOT_KIND[x.slotId]] === z.id && !all.some((y) => y.id === `${z.p}:${SLOT_KIND[x.slotId]}`)) all.push({ id: `${z.p}:${SLOT_KIND[x.slotId]}`, name: SLOT_KIND[x.slotId], code: null, intact: false, next: 'lost' });
+  const shares = all.filter((x) => x.code && lineOf(x.code)), d = all.filter((x) => !shares.includes(x)).sort((a, b) => Number(b.intact) - Number(a.intact) || Number(b.next !== null) - Number(a.next !== null) || worthOf(b.code) - worthOf(a.code))[0];
   const b = baseZones(z.p).find((x) => x.zone === z.id && mapEnemies(x.nation, side));
-  return { units: foesOn(z, side), site: d, shares, base: b && { kind: b.kind, nation: b.nation }, road: roadIn(z) };
+  return { units: foesOn(z, side), site: d, shares, base: b && { kind: b.kind, nation: b.nation }, rising: (mapEnemies(controllerOf(z.p), side) && baseSite(z.p, z.id)) || undefined, road: roadIn(z) };
 }
 /** "Amritsar", "the air base in Amritsar", "zone 3 of Amritsar". */
 export function zoneWords(z: Zone, side?: string): string {
@@ -219,7 +224,7 @@ export interface StrikePlan {
   /** The chance that it hits. A hit knocks out everything that is built there. */
   chance: number;
   /** What is built there and works: all of it is out of work after a hit, until it is repaired. */
-  building?: { name: string }; /** Air defence and bunkers there, hit along with the rest. */ shares?: string[]; base?: { name: string; health: number }; /** The raw ground there and what it gives a turn. */ ground?: string; road: boolean;
+  building?: { name: string; next: HitResult }; /** Air defence and bunkers there, hit along with the rest. */ shares?: { name: string; next: HitResult }[]; base?: { name: string; health: number; next: HitResult }; /** A base being built there: a hit ends it. */ rising?: string; /** The raw ground there and what it gives a turn. */ ground?: string; road: boolean;
   /** Aircraft we may lose, of how many; missiles stopped of those fired. */
   aircraft?: { lost: number; of: number }; missiles?: { fired: number; stopped: number };
   /** In the way. */
@@ -296,15 +301,15 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
   return {
     ok: !lack, reason: lack ? `Cannot supply it. ${lack}` : undefined, zone: z, where: zoneWords(z), foe: w.foe, strikers: w.who.map((u) => u.id), escorts: w.escorts.map((u) => u.id),
     units: lo.flatMap((x, i) => (!known(x.t) ? [] : [{ id: x.t.id, name: unitName(x.t), lo: x.loss, hi: hi[i].loss, dug: x.cover > 0.5 }])),
-    chance, stopped, building: w.on.site?.intact ? { name: w.on.site.name } : undefined, ground: gives ? `${gives}${zoneless(z.p).length ? ', and part of what else the province grows or digs' : ''}` : undefined,
-    shares: w.on.shares.filter((x) => x.intact).map((x) => x.name),
-    base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1 },
+    chance, stopped, building: w.on.site?.next ? { name: w.on.site.name, next: w.on.site.next } : undefined, rising: w.on.rising && INSTALLATION_LABEL[w.on.rising], ground: gives ? `${gives}${zoneless(z.p).length ? ', and part of what else the province grows or digs' : ''}` : undefined,
+    shares: w.on.shares.flatMap((x) => (x.next ? [{ name: x.name, next: x.next }] : [])),
+    base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1, next: nextBaseHit(z.p, w.on.base.kind) },
     road: w.on.road, aircraft, missiles, sites, fighters, through, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
   };
 }
 /** The raw ground of a zone, if it gives its holder something today: "Oil, 12 thousand barrels a turn". */
 function groundOn(z: Zone, side: string): string | null {
-  if (!mapEnemies(controllerOf(z.p), side) || groundHurt(z.id)) return null;
+  if (!mapEnemies(controllerOf(z.p), side) || groundHurt(z.id) || depositOn(z.p, z.id)?.res === UNSTRUCK) return null;
   const g = zoneGives(z.p, z.id); return g && g.itself + g.works > 0 ? `${STOCK_ROWS[g.id].label}, ${amountOf(g.id, g.itself + g.works)} a turn` : null;
 }
 /** Their guns that could answer ours: within reach of the battery, or next to the zone that is shelled. */
@@ -390,14 +395,14 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   const site = w.on.site;
   // a hit puts everything that is built there out of work, and the raw ground with it, until it is repaired
   if (hit) {
-    if (site?.intact && pillageAt(pid, 'strike', h, site.id)) { done.push(`${site.name} knocked out`); points++; }
-    for (const x of w.on.shares) if (x.intact && pillageAt(pid, 'strike', h, x.id)) { done.push(`${x.name} knocked out`); points++; }
+    for (const x of [site, ...w.on.shares]) { const did = x && hitBuilding(x.id, 'strike', h); if (x && did) { done.push(`${x.name} ${HIT_WORDS[did]}`); if (did !== 'worse') points++; } }
+    if (w.on.rising && loseBaseSite(pid)) { done.push(`${INSTALLATION_LABEL[w.on.rising]} ${HIT_WORDS.lost}`); points++; }
     const raw = groundOn(z, side); if (raw && strikeGround(zone, 'strike', h)) { done.push(`${raw.split(',')[0]} ground struck flat (${raw.split(', ')[1]})`); points++; }
   }
   if (w.on.base && hit) {
     const was = baseState(pid, w.on.base.kind), b = hitBase(pid, w.on.base.kind, was.health - flat(was.health)), what = INSTALLATION_LABEL[w.on.base.kind];
-    done.push(b.out ? `${what} knocked out` : `${what} is still out of work`);
-    if (b.out) points++;
+    done.push(`${what} ${HIT_WORDS[b.did]}`);
+    if (b.did !== 'worse') points++;
   }
   if (w.on.road && hit) {
     const infra = { ...useUnitStore.getState().infra }, k = `${pid}:RAIL`, cur = infra[k] ?? { health: 1 }, health = flat(cur.health), out = health <= 0.5 && cur.until === undefined;
@@ -462,7 +467,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
 export function bestZone(u: Unit, pid: number, aim?: 'AIR_DEFENCE' | 'AIRBASE' | 'UNITS', r = zoneReach(u)): Zone | null {
   const known = knows(u.nation, pid), h = now(), row = STRIKES[strikerOf(u) ?? 'strike'], held = mapEnemies(controllerOf(pid), u.nation);
   const works = new Map<number, number>();
-  if (held && aim !== 'UNITS') for (const d of developmentsAt(pid)) if (d.zone !== null && d.state === 'intact') works.set(d.zone, Math.max(works.get(d.zone) ?? 0, isShieldCode(d.code ?? '') ? (aim === 'AIR_DEFENCE' ? 5 : 0.6) : lineOf(d.code ?? '') ? 0.2 : 0.5));
+  if (held && aim !== 'UNITS') for (const d of developmentsAt(pid)) if (d.zone !== null && d.state !== 'pillaged') works.set(d.zone, Math.max(works.get(d.zone) ?? 0, d.state !== 'intact' ? 0.35 : isShieldCode(d.code ?? '') ? (aim === 'AIR_DEFENCE' ? 5 : 0.6) : lineOf(d.code ?? '') ? 0.2 : 0.5));
   if (aim !== 'UNITS') for (const b of baseZones(pid)) if (mapEnemies(b.nation, u.nation)) works.set(b.zone, (works.get(b.zone) ?? 0) + (b.kind === 'AIR_BASE' ? (aim === 'AIRBASE' ? 5 : 0.9) : 0.6));
   let best: Zone | null = null, top = 0;
   const there = foesIn(pid, u.nation), bases = baseZones(pid);

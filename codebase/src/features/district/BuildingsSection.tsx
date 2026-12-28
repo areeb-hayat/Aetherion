@@ -3,6 +3,7 @@
 import { earnerOf } from '@/store/zoneHold';
 import { amountOf } from '@/lib/amount';
 import { earningsOf, type Earning } from '@/store/earnings';
+import { Paused } from '@/features/money/Money';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button, Chip, Meter } from '@/ui/kit';
@@ -12,9 +13,9 @@ import { useWorldStore } from '@/store/worldStore';
 import { MORE } from '@/features/units3d/more';
 import { CIVIC } from '@/features/units3d/civic';
 import { BunkerWords, Raise } from './Raise';
-import { useBuildingStore, developmentsAt, repair, growthOf, type DevelopmentView } from '@/store/buildings';
+import { MendHere } from './Broken';
+import { useBuildingStore, developmentsAt, stateWord, growthOf, type DevelopmentView } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
-import { realDays } from '@/sim/stockChannel';
 import { useRiverPorts, riverPortView, buildRiverPort } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
 import { portView } from '@/store/tradeViews';
@@ -63,16 +64,15 @@ export function BuildingsSection({ pid }: { pid: number }) {
       {<People pid={pid} />}
       {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
       {msg && <p role="status" className="text-th-label text-th-war">{msg}</p>}
+      <MendHere pid={pid} />
       {standing.map((d) => (
         <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
           <div className="flex items-center gap-2 text-th-row">
             <button className="min-w-0 flex-1 truncate text-left hover:underline" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>{d.kind}{d.code ? <span className="text-th-muted">{openDev === d.id ? ' ▾' : ' ▸'}</span> : null}</button>
-            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${turnWord(realDays(playerActor() ?? '', d.daysLeft))}` : ''}</Chip>}
-            {d.state === 'pillaged' && (
-              <Button title={d.repairDays === undefined ? undefined : turnWord(d.repairDays)} onClick={() => report(repair(d.id))}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}</Button>
-            )}
+            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{stateWord(d)}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)}` : ''}</Chip>}
           </div>
-          {(d.state === 'building' || d.state === 'repairing') && <Meter value={d.progress} />}
+          {d.state === 'building' && <Meter value={d.progress} />}
+          {openDev !== d.id && d.state !== 'repairing' && <Paused id={d.id} />}
           {openDev === d.id && <Works d={d} pid={pid} onSay={setMsg} />}
         </div>
       ))}

@@ -1,9 +1,10 @@
 /**
- * Plants (A2, docs/SPEC_ARMS.md 4): a development that makes one design at a time, once a turn. Every line takes the design's money and goods for each one it makes; short of anything, it makes that much less and says so. Turning a
+ * Plants (A2, docs/SPEC_ARMS.md 4): a development that makes one design at a time, once a turn. Every line takes the design's money and goods for each one it makes; what it cannot pay in full it does not do: it pauses and says so (store/works). Turning a
  * plant over to another design takes turns and money, and so does another line. It rests when we hold as many as it was told to keep. The AI's plants run by the same rules. Persisted ('aetherion-plants').
  */
-import { whole, type Bits } from '@/sim/bits';
+import { whole } from '@/sim/bits';
 import { atHome } from '@/sim/homeChannel';
+import { oreOf } from '@/sim/oreChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -21,11 +22,10 @@ import { TECHS } from '@/config/research';
 import { forcesOf } from '@/sim/military';
 import { N, STOCK_AT } from '@/sim/stockpiles';
 import { stoppedBySiege } from '@/sim/siegeChannel';
-import { unmetOf } from '@/sim/stockChannel';
+import { factoryBills, jobKinds, type Due } from '@/sim/worksChannel';
 import { atomFuel } from '@/sim/nuclearChannel';
 import { gameDate, money } from '@/lib/format';
-import { spendTreasury } from '@/engine/engineSingleton';
-import { aiMoney, aiPay } from '@/store/aiTreasury';
+import { forgetWait, pausedSays, startWork, waitsOn, worksTurn } from '@/store/works';
 import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { earnerOf, takenShare } from '@/store/zoneHold';
@@ -64,8 +64,8 @@ interface Line {
   bomb?: boolean;
   /** Whose orders these are, where the factory works for somebody else than it was built for (captured, or its ground changed hands). */
   by?: string;
-  /** What it was last short of, so the player is told once. */
-  short?: string;
+  /** gameHours of the order it works on: the oldest is paid first (store/works). */
+  from?: number;
 }
 interface State {
   lines: Record<string, Line>;
@@ -90,7 +90,7 @@ const first = (kind: PlantKind, nation: string): string =>
   kind === 'MISSILE' ? 'CRUISE' : kind === 'ARMS' ? 'ANTI_TANK' : kind === 'SHIP' ? bestModel(nation, 'FRIGATE')?.code ?? 'NAV-04' : kind === 'VEHICLE' ? bestModel(nation, 'ARMOURED')?.code ?? 'ARM-01' : bestModel(nation, 'FIGHTER')?.code ?? 'ATK-01';
 const save = (id: string, next: Partial<Line>) => usePlants.setState((s) => ({ lines: { ...s.lines, [id]: { ...lineOf(id), ...next } } }));
 /** An order: what it burns changes today, so the flows are worked out again. */
-const put = (id: string, next: Partial<Line>) => { save(id, next); touchStockpiles(); };
+const put = (id: string, next: Partial<Line>) => { save(id, next); forgetWait(lineId(id)); touchStockpiles(); };
 /** Every site by its name, laid out again only when something was built or lost (the store hands out a new list then). */
 let known: { of: unknown; by: Map<string, Site> } = { of: null, by: new Map() };
 /** A factory as whoever holds it runs it: captured, it takes its orders from him and works for him. */
@@ -170,7 +170,7 @@ export function setBomb(id: string, on: boolean, nation = playerActor() ?? ''): 
   const s = siteById(id);
   if (!s || kindOf(s) !== 'MISSILE' || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working missile factory of ours' };
   if (on && programmeStage.of(nation) < 3) return { ok: false, reason: 'Our nuclear power stations have to work the warhead out first' };
-  put(id, { bomb: on || undefined, ...(on ? { study: undefined } : {}) });
+  put(id, { bomb: on || undefined, from: now(), ...(on ? { study: undefined } : {}) });
   return { ok: true };
 }
 
@@ -185,8 +185,8 @@ export const noHome = (nation: string, design: string): boolean => { const u = u
 const homeWord = (design: string) => INSTALLATION_LABEL[RAISED_AT[domainOfType(modelByCode.get(design)!.type)]].toLowerCase();
 const noHomeSays = (design: string) => `What it made waits here: no ${homeWord(design)} of ours has room. It can make no more until they have a home, but it can work on something new.`;
 
-/** Why a plant is not making anything today, or null. */
-function idle(s: Site): string | null {
+/** Why a plant has nothing to do today, or null. */
+function rests(s: Site): string | null {
   const l = lineOf(s.id), t = now();
   if (l.level === 0) return 'It makes ammunition only.';
   const halt = stopped(s);
@@ -202,54 +202,62 @@ function idle(s: Site): string | null {
   }
   return noHome(s.nation, l.design) ? noHomeSays(l.design) : null;
 }
+/** Why a plant is not making anything today, or null: it rests, or it has paused. */
+const idle = (s: Site): string | null => rests(s) ?? pausedFor(s);
+const pausedFor = (s: Site): string | null => (s.nation === playerActor() ? pausedSays(lineId(s.id)) : null);
 const turns = (until: number) => { const n = Math.max(1, Math.ceil((until - now()) / HOURS)); return `${n} turn${n === 1 ? '' : 's'}`; };
 
-/** Goods the plants at work take a turn, by nation: into the flows, so a shortage is seen, bought for and shared out like any other (store/stockpiles). */
-export function plantBurn(): Map<string, Float64Array> {
+/** Uranium the nuclear power stations burn for the programme a turn, by nation: into the flows (store/stockpiles). What the factories take is on their bills. */
+export function atomBurn(): Map<string, Float64Array> {
   const out = new Map<string, Float64Array>();
-  for (const s of plantsOf()) {
-    const l = lineOf(s.id), d = DESIGNS[l.design], bill = l.study && !stopped(s) ? studyBill(l.study) : null;
-    const bomb = onBomb(s.nation, l) && !stopped(s);
-    if (!bill && !bomb && idle(s)) continue;
-    let row = out.get(s.nation);
-    if (!row) out.set(s.nation, (row = new Float64Array(N)));
-    if (bomb) { for (const [r, v] of Object.entries(NUCLEAR.warhead.needs)) row[STOCK_AT[r]] += (v * NUCLEAR.arsenalGrowthPerYear * TURN_DAYS) / 360; continue; }
-    for (const [r, v] of Object.entries(bill ? bill.bag : d.needs)) row[STOCK_AT[r]] += v! * (bill ? studySpeed(s.nation, l.study!) : d.perTurn * l.level) * willing(s);
-  }
   for (const [n, t] of atomFuel.list()) { let row = out.get(n); if (!row) out.set(n, (row = new Float64Array(N))); row[STOCK_AT.URANIUM] += t; }
   return out;
 }
 
-/** The good this work is shortest of, and how much of a full turn is left. */
-function shortage(nation: string, needs: Bag): { share: number; of?: string } {
-  let worst = 0, of: string | undefined;
-  for (const r of Object.keys(needs) as StockId[]) { const m = unmetOf(nation, r); if (m > worst + 1e-9) { worst = m; of = STOCKS[r].label.toLowerCase(); } }
-  return { share: 1 - worst, of };
+/** What a country's own ores do in its factories (config/ores): nickel for tanks and guns, cobalt for aircraft, rare earths in missiles, titanium in aircraft and submarines. */
+const sooner = (n: string, kind: PlantKind): number => 1 + (kind === 'VEHICLE' ? oreOf(n, 'nickel') : kind === 'AIRCRAFT' ? oreOf(n, 'cobalt') : 0);
+const lessGoods = (n: string, kind: PlantKind): number => (kind === 'MISSILE' ? 1 - oreOf(n, 'rare_earths') : 1);
+export const costOf = (n: string, design: string): number => { const d = DESIGNS[design]; return d.cost * (d.kind === 'AIRCRAFT' || (d.kind === 'SHIP' && modelByCode.get(design)?.type === 'SUBMARINE') ? 1 - oreOf(n, 'titanium') : 1); };
+
+const times = (bag: Bag, by: number): Bag => Object.fromEntries(Object.entries(bag).map(([r, v]) => [r, v! * by]));
+const lineId = (id: string) => `line:${id}`;
+/** What a factory does in `turns` turns, and the money and goods it asks for that: a whole piece or part of one is paid for in the turn it is worked on. Null while it rests. `ready`: it will have been set up by then. */
+interface Work { study?: string; bomb?: true; work: number; money: number; bag: Bag }
+function workOf(s: Site, l: Line, turns: number, ready = false): Work | null {
+  if (stopped(s)) return null;
+  if (l.study) {
+    if (knows(s.nation, l.study)) return null;
+    const bill = studyBill(l.study), work = Math.max(0, Math.min(turns * studySpeed(s.nation, l.study) * willing(s), bill.turns - workedOn(s.nation, l.study)));
+    return work > 1e-9 ? { study: l.study, work, money: work * bill.money, bag: times(bill.bag, work) } : null;
+  }
+  if (onBomb(s.nation, l)) return { bomb: true, work: turns, money: 0, bag: times(NUCLEAR.warhead.needs, (turns * NUCLEAR.arsenalGrowthPerYear * TURN_DAYS) / 360) };
+  if (l.level === 0 || (!ready && rests(s))) return null;
+  const d = DESIGNS[l.design], work = Math.max(0, Math.min(d.perTurn * l.level * turns * atHome(s.nation).arms * willing(s) * sooner(s.nation, d.kind), toMake(s.nation, l) - l.part));
+  return work > 1e-9 ? { work, money: work * costOf(s.nation, l.design), bag: times(d.needs, work * lessGoods(s.nation, d.kind)) } : null;
 }
+const dueOf = (s: Site, l: Line, w: Work, paid: () => void): Due => ({ id: lineId(s.id), nation: s.nation, since: l.from ?? 0, money: w.money, bag: w.bag, cause: 'plants', paid });
+/** The bills the factories should bring at the end of the coming turn, with the designs and orders as they stand; '' for everybody's. */
+factoryBills.next = (nation) => {
+  const end = now() + HOURS;
+  return plantsOf(nation || undefined).flatMap((s) => { const l = lineOf(s.id), w = workOf(s, l, 1, l.toolUntil !== undefined && l.toolUntil > now() && l.toolUntil <= end); return w ? [dueOf(s, l, w, () => {})] : []; });
+};
+factoryBills.name = (id) => { const s = siteById(id.slice(5)), l = s && lineOf(s.id); return !s || !l ? 'A factory' : l.study ? `${techBy.get(l.study)!.name} in ${at(s)}` : onBomb(s.nation, l) ? `The warhead in ${at(s)}` : `${DESIGNS[l.design].name} in ${at(s)}`; };
+factoryBills.pid = (id) => siteById(id.slice(5))?.pid;
+/** Goods the factories at work ask a turn, by nation, and what the player's or another's cost: the same bills the till will be shown. */
+export function plantBurn(): Map<string, Float64Array> {
+  const out = new Map<string, Float64Array>();
+  for (const d of factoryBills.next('')) if (!waitsOn(d.id)) { let row = out.get(d.nation); if (!row) out.set(d.nation, (row = new Float64Array(N))); for (const [r, v] of Object.entries(d.bag)) row[STOCK_AT[r]] += v!; }
+  return out;
+}
+export const nextPlantMoney = (nation: string): number => factoryBills.next(nation).reduce((n, d) => n + (waitsOn(d.id) ? 0 : d.money), 0);
 
 const tell = (severity: 'INFO' | 'MEDIUM', headline: string, detail: string) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', kind: 'works', severity, headline, detail, quiet: severity === 'INFO' });
 const at = (s: Site) => useWorldStore.getState().provinces.get(s.pid)?.name ?? 'one of our provinces';
 
-/** What the plants of `nation` should cost next turn: the same sum tickPlants will pay, with the designs and orders as they stand. */
-export function nextPlantMoney(nation: string): number {
-  const end = now() + HOURS;
-  let sum = 0;
-  for (const s of plantsOf(nation)) {
-    const l = lineOf(s.id), set = l.toolUntil !== undefined && l.toolUntil <= end; // set up in time to start this week
-    if (l.study && !stopped(s)) { sum += willing(s) * studyBill(l.study).money * shortage(nation, studyBill(l.study).bag).share; continue; }
-    if (l.level === 0 || l.study || (!set && idle(s)) || (set && (useBuildingStore.getState().hurt[s.id] || earnerOf(s.pid, s.zone) !== s.nation || stoppedBySiege(s.pid, s.zone)))) continue;
-    const d = DESIGNS[l.design], full = d.perTurn * l.level * shortage(nation, d.needs).share * atHome(nation).arms * willing(s);
-    sum += Math.max(0, Math.min(full, toMake(nation, l) - l.part)) * d.cost;
-  }
-  return sum;
-}
-
-/** One turn's work of every plant (store/stockpiles, once the turn's goods have been shared out). */
-export const tickPlants = (count = 1): void => whole(plantsTurn(count));
-/** The factories' turn in small bites. */
-export function* plantsTurn(count = 1): Bits {
-  const me = playerActor(), t = now();
+/** The factories' turn, in small bites: what has been set up or grown is ready, and each brings its bill for the work of the turn (store/works pays them). */
+factoryBills.now = function* (count) {
+  const me = playerActor(), t = now(), out: Due[] = [];
   let seen = 0;
   for (const s of plantsOf()) {
     if (++seen % 40 === 0) yield;
@@ -259,28 +267,27 @@ export function* plantsTurn(count = 1): Bits {
     if (l.toolUntil !== undefined && t >= l.toolUntil) { l = { ...l, toolUntil: undefined }; save(s.id, l); if (s.nation === me) tell('INFO', `The factory in ${at(s)} is ready`, `It starts on the ${DESIGNS[l.design].name.toLowerCase()}.`); }
     if (s.nation !== me && isMissileId(l.design)) aiDesign(s, l);
     if (l.study && s.nation !== me && heldOf(s.nation, l.design) < goalOf(s.nation, l) && !noHome(s.nation, l.design)) { l = { ...l, study: undefined }; save(s.id, l); } // what is wanted now comes first; the work done so far is kept
-    if (l.study) { studyTurn(s, l, count); continue; }
-    if (onBomb(s.nation, l)) continue;
-    if (idle(s)) { if (s.nation !== me) aiStudy(s, l); continue; }
-    const d = DESIGNS[l.design], { share, of } = shortage(s.nation, d.needs);
-    const full = d.perTurn * l.level * share * count * atHome(s.nation).arms * willing(s), left = toMake(s.nation, l) - l.part;
-    const purse = s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation), cost = d.cost, can = Math.max(0, purse / cost);
-    // what it does this turn, a whole piece or part of one, is paid for this turn
-    let work = Math.max(0, Math.min(full, left));
-    const short = can < work - 1e-9 ? 'money' : share < 0.99 ? of : undefined;
-    work = Math.min(work, can);
-    if (work > 0) { if (s.nation === me) spendTreasury(work * cost, 'plants'); else if (!aiPay(s.nation, work * cost)) work = 0; }
-    const n = Math.floor(l.part + work + 1e-6), part = Math.max(0, l.part + work - n);
-    if (n > 0) {
-      const size = batchOf(l.design)?.size, had = heldOf(s.nation, l.design) - owedBy(s.nation, l.design); // what is owed is not ours to recruit
-      addMade(s.nation, l.design, n);
-      if (s.nation === me && size && Math.floor((had + n) / size) > Math.floor(had / size)) tellMade(l.design);
-    }
-    const order = l.order && byOrder(s.nation, l) ? { ...l.order, done: Math.min(l.order.n, l.order.done + n) } : l.order;
-    save(s.id, { part, short, order });
-    if (s.nation === me && order && l.order && order.n > 0 && order.done >= order.n && l.order.done < order.n) tell('MEDIUM', `${pieces(order.n, l.design)} made in ${at(s)}`, `The whole order is done, and we hold ${heldOf(s.nation, l.design)} of them now. The factory rests until you order more.`);
-    if (s.nation === me && short && short !== l.short) tell('MEDIUM', `The factory in ${at(s)} is short of ${short}`, short === 'money' ? 'The treasury cannot pay for a full turn\'s work.' : `It makes ${Math.round(share * 100)}% of a full turn's work. Buy ${short} or make more.`);
+    if (l.study && knows(s.nation, l.study)) { save(s.id, { study: undefined }); continue; }
+    if (s.nation === me && waitsOn(lineId(s.id))) continue; // it stands still until we say so
+    const w = workOf(s, l, count);
+    if (!w) { if (s.nation !== me && !l.study && !onBomb(s.nation, l) && rests(s)) aiStudy(s, l); continue; }
+    out.push(dueOf(s, l, w, () => (w.study ? studied(s, w.study, w.work) : w.bomb ? undefined : made(s, w.work))));
   }
+  return out;
+};
+/** One turn's work of every plant, with everything else that is built. */
+export const tickPlants = (count = 1): void => void whole(worksTurn(count));
+/** `work` pieces, or parts of one, have been made and paid for. */
+function made(s: Site, work: number): void {
+  const me = playerActor(), l = lineOf(s.id), n = Math.floor(l.part + work + 1e-6), part = Math.max(0, l.part + work - n);
+  if (n > 0) {
+    const size = batchOf(l.design)?.size, had = heldOf(s.nation, l.design) - owedBy(s.nation, l.design); // what is owed is not ours to recruit
+    addMade(s.nation, l.design, n);
+    if (s.nation === me && size && Math.floor((had + n) / size) > Math.floor(had / size)) tellMade(l.design);
+  }
+  const order = l.order && byOrder(s.nation, l) ? { ...l.order, done: Math.min(l.order.n, l.order.done + n) } : l.order;
+  save(s.id, { part, order });
+  if (s.nation === me && order && l.order && order.n > 0 && order.done >= order.n && l.order.done < order.n) tell('MEDIUM', `${pieces(order.n, l.design)} made in ${at(s)}`, `The whole order is done, and we hold ${heldOf(s.nation, l.design)} of them now. The factory rests until you order more.`);
 }
 
 /* ---- working something new out in a factory (owner, 2026-12-24) ---------------------------------------------------------- */
@@ -300,26 +307,17 @@ export const hasPlant = (nation: string, kind: PlantKind): boolean => plantsOf(n
 const studySpeed = (nation: string, tech: string, use = 1): number => (nation === playerActor() ? 1 : Math.min(1, ((forcesOf(nation).budget / 52) * STUDY.purse * use) / (studyBill(tech).money)));
 inFactory.of = (nation, id) => { const at = onIt(nation, id)[0], x = techBy.get(id); return { done: x ? Math.min(1, workedOn(nation, id) / studyTurns(x)) : 0, at: at ? useWorldStore.getState().provinces.get(at.pid)?.name ?? '' : null }; };
 
-/** One turn of it: paid for, and added to what all the nation's factories (and those of whoever works on it with us) have done. */
-function studyTurn(s: Site, l: Line, count: number): void {
-  const id = l.study!, me = playerActor(), bill = studyBill(id);
-  if (knows(s.nation, id)) { save(s.id, { study: undefined }); return; }
-  if (stopped(s)) return;
-  const { share, of } = shortage(s.nation, bill.bag), cost = bill.money, can = Math.max(0, (s.nation === me ? useSimStore.getState().treasury : aiMoney(s.nation)) / cost);
-  let work = count * share * studySpeed(s.nation, id) * willing(s);
-  const short = can < work - 1e-9 ? 'money' : share < 0.99 ? of : undefined;
-  work = Math.min(work, can);
-  if (work > 0) { if (s.nation === me) spendTreasury(work * cost, 'plants'); else if (!aiPay(s.nation, work * cost)) work = 0; }
+/** `work` turns of it are done and paid for: added to what all the nation's factories (and those of whoever works on it with us) have done. */
+function studied(s: Site, id: string, work: number): void {
+  if (knows(s.nation, id)) return;
   for (const [n, w] of [[s.nation, work], ...partnersOn(s.nation, id).map((p) => [p, work * TECH.joint] as const)] as const)
     usePlants.setState((st) => ({ studies: { ...st.studies, [n]: { ...st.studies[n], [id]: (st.studies[n]?.[id] ?? 0) + w } } }));
-  if (short !== l.short) save(s.id, { short });
-  if (s.nation === me && short && short !== l.short) tell('MEDIUM', `The engineers in ${at(s)} are short of ${short}`, short === 'money' ? 'The treasury cannot pay for a full turn of their work.' : `They do ${Math.round(share * 100)}% of a full turn's work. Buy ${short} or make more.`);
-  if (workedOn(s.nation, id) >= bill.turns - 1e-6) finishStudy(s.nation, id);
+  if (workedOn(s.nation, id) >= studyBill(id).turns - 1e-6) finishStudy(s.nation, id);
 }
 function finishStudy(nation: string, id: string): void {
   const x = techBy.get(id)!, where = onIt(nation, id);
   learn(nation, id);
-  usePlants.setState((st) => { const mine = { ...st.studies[nation] }, lines = { ...st.lines }; delete mine[id]; for (const s of where) lines[s.id] = { ...lineOf(s.id), study: undefined, short: undefined }; return { lines, studies: { ...st.studies, [nation]: mine } }; });
+  usePlants.setState((st) => { const mine = { ...st.studies[nation] }, lines = { ...st.lines }; delete mine[id]; for (const s of where) lines[s.id] = { ...lineOf(s.id), study: undefined }; return { lines, studies: { ...st.studies, [nation]: mine } }; });
   if (nation === playerActor()) tell('MEDIUM', `We have worked it out: ${x.name.toLowerCase()}`, `${x.says} Every ${BUILDING_BY_CODE.get(PLANTS[STUDIED_AT[id]].code)!.name.toLowerCase()} of ours can use it now.`);
 }
 export function studyWhyNot(site: Site, tech: string): string | null {
@@ -333,7 +331,7 @@ export function setStudy(id: string, tech: string | null, nation = playerActor()
   if (!s || !kindOf(s) || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
   const why = tech === null ? null : studyWhyNot(s, tech);
   if (why) return { ok: false, reason: why };
-  put(id, { study: tech ?? undefined, short: undefined, bomb: undefined });
+  put(id, { study: tech ?? undefined, bomb: undefined, from: now() });
   return { ok: true };
 }
 /** The factory that can best be spared for it: one that rests, else the first. */
@@ -444,12 +442,11 @@ export function madeButton(design: string): { label: string; hint: string; run: 
 /* ---- orders ---------------------------------------------------------------------------------------------------------- */
 
 type Result = { ok: boolean; reason?: string };
-const pay = (nation: string, cost: number): boolean => {
-  if (nation !== playerActor()) return aiPay(nation, cost);
-  if (useSimStore.getState().treasury < cost) return false;
-  spendTreasury(cost, 'plants');
-  return true;
-};
+/** Setting one up for a new design, and building another line, are works like any other: paid a turn at a time. */
+const shiftLine = (at: 'toolUntil' | 'growUntil') => (ids: ReadonlySet<string>, h: number) => usePlants.setState((s) => { const lines = { ...s.lines }; for (const id of ids) { const l = lines[id.slice(5)]; if (l?.[at] !== undefined) lines[id.slice(5)] = { ...l, [at]: l[at]! + h }; } return { lines }; });
+const pidOfLine = (id: string) => siteById(id.slice(5))?.pid, inWhere = (id: string) => { const s = siteById(id.slice(5)); return s ? at(s) : 'one of our provinces'; };
+jobKinds.tool = { until: (id) => usePlants.getState().lines[id.slice(5)]?.toolUntil ?? null, shift: shiftLine('toolUntil'), name: (id) => `Setting up the factory in ${inWhere(id)}`, pid: pidOfLine };
+jobKinds.grow = { until: (id) => usePlants.getState().lines[id.slice(5)]?.growUntil ?? null, shift: shiftLine('growUntil'), name: (id) => `A new line for the factory in ${inWhere(id)}`, pid: pidOfLine };
 
 /** Why a ship cannot be built at a place, or null: it must fit the river it lies on, and in a sea with no way out nothing bigger than a frigate is built. */
 export function canBuildShipAt(type: UnitType, pid: number, model?: string): string | null {
@@ -469,11 +466,12 @@ export function setDesign(id: string, design: string, nation = playerActor() ?? 
   const s = siteById(id), kind = s && kindOf(s);
   if (!s || !kind || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
   const l = lineOf(id), why = designWhyNot(s, design);
-  if (l.design === design) { if (l.study) put(id, { study: undefined, short: undefined }); return { ok: true }; }
+  if (l.design === design) { if (l.study) put(id, { study: undefined }); return { ok: true }; }
   if (why) return { ok: false, reason: why };
   const { tool } = PLANTS[kind];
-  if (!pay(nation, tool.cost)) return { ok: false, reason: `Setting it up costs ${money(tool.cost)}` };
-  put(id, { design, part: 0, keep: undefined, order: l.order ? { n: l.order.n - l.order.done, done: 0 } : undefined, short: undefined, study: undefined, toolUntil: now() + tool.turns * HOURS });
+  const went = startWork({ id: `tool:${id}`, kind: 'tool', nation, cost: tool.cost, days: tool.turns * TURN_DAYS, cause: 'plants' });
+  if (!went.ok) return { ok: false, reason: `Setting it up costs ${money(tool.cost)}. ${went.reason}` };
+  put(id, { from: now(), design, part: 0, keep: undefined, order: l.order ? { n: l.order.n - l.order.done, done: 0 } : undefined, study: undefined, toolUntil: now() + tool.turns * HOURS });
   return { ok: true };
 }
 export const growCost = (s: Site): number => { const k = kindOf(s); return k ? BUILDING_BY_CODE.get(s.code)!.cost * PLANTS[k].grow.share : 0; };
@@ -483,14 +481,15 @@ export function addLine(id: string, nation = playerActor() ?? ''): Result {
   const l = lineOf(id), p = PLANTS[kind];
   if (l.growUntil !== undefined) return { ok: false, reason: 'A new line is being built already' };
   if (l.level >= p.most) return { ok: false, reason: `A factory has at most ${p.most} lines` };
-  if (!pay(nation, growCost(s))) return { ok: false, reason: `A new line costs ${money(growCost(s))}` };
+  const went = startWork({ id: `grow:${id}`, kind: 'grow', nation, cost: growCost(s), days: p.grow.turns * TURN_DAYS, cause: 'plants' });
+  if (!went.ok) return { ok: false, reason: `A new line costs ${money(growCost(s))}. ${went.reason}` };
   put(id, { growUntil: now() + p.grow.turns * HOURS });
   return { ok: true };
 }
 /** Order `n` more missiles of what it makes, on top of what is still to do; null: go on without end; 0: stop. */
 export function orderMissiles(id: string, n: number | null): void {
   const l = lineOf(id), left = l.order ? l.order.n - l.order.done : 0;
-  put(id, { order: n === null ? undefined : n === 0 ? { n: 0, done: 0 } : left > 0 ? { n: l.order!.n + n, done: l.order!.done } : { n, done: 0 } });
+  put(id, { from: left > 0 ? l.from : now(), order: n === null ? undefined : n === 0 ? { n: 0, done: 0 } : left > 0 ? { n: l.order!.n + n, done: l.order!.done } : { n, done: 0 } });
 }
 export const setKeep = (id: string, keep: number | undefined): void => put(id, { keep });
 
@@ -498,7 +497,7 @@ export const setKeep = (id: string, keep: number | undefined): void => put(id, {
 export function plantView(id: string) {
   const s = siteById(id), kind = s && kindOf(s);
   if (!s || !kind || now() < s.doneAt) return null;
-  const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), { share, of } = shortage(s.nation, l.study ? studyBill(l.study).bag : d.needs), full = d.perTurn * l.level * atHome(s.nation).arms * willing(s);
+  const l = lineOf(id), d = DESIGNS[l.design], why = idle(s), full = d.perTurn * l.level * atHome(s.nation).arms * willing(s) * sooner(s.nation, d.kind);
   const mine = l.study ? studyBill(l.study) : null, bagRows = (b: Bag) => (Object.entries(b) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v }));
   /** Turns until it is set up for a new design: it makes the first ones in the last of them. */
   const setting = l.toolUntil !== undefined && l.toolUntil > now() ? Math.ceil((l.toolUntil - now()) / HOURS - 1e-6) : 0;
@@ -510,12 +509,12 @@ export function plantView(id: string) {
     study: mine && l.study ? { name: techBy.get(l.study)!.name, done: Math.min(1, workedOn(s.nation, l.study) / mine.turns), left: turnsLeft(l.study, onIt(s.nation, l.study).length), others: onIt(s.nation, l.study).length - 1, cost: mine.money, uses: bagRows(mine.bag) } : null,
     studies: TECHS.filter((x) => STUDIED_AT[x.id] === kind && !knows(s.nation, x.id) && x.id !== l.study).map((x) => ({ id: x.id, name: x.name, says: x.says, why: studyWhyNot(s, x.id), left: turnsLeft(x.id, onIt(s.nation, x.id).length + 1), cost: studyBill(x.id).money })),
     homes: homesFor(l.design), waiting: unitOf(l.design) ? Math.floor((madeOf(s.nation, l.design) - owedBy(s.nation, l.design)) / unitOf(l.design)!.size) : 0,
-    kind, design: l.design, name: l.level ? d.name : 'Ammunition', level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), owed: owedBy(s.nation, l.design), perTurn: why ? 0 : full * share, full,
-    cost: d.cost * full, each: d.cost, unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v * full })),
+    kind, design: l.design, name: l.level ? d.name : 'Ammunition', level: l.level, most: PLANTS[kind].most, held: heldOf(s.nation, l.design), keep: keepOf(s.nation, l), owed: owedBy(s.nation, l.design), perTurn: why ? 0 : full, full, /** Paused, and for want of what. */ paused: pausedFor(s),
+    cost: costOf(s.nation, l.design) * full, each: costOf(s.nation, l.design), unit: batchOf(l.design), uses: (Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => ({ id: r, label: STOCKS[r].label, perTurn: v * full * lessGoods(s.nation, d.kind) })),
     /** A missile factory of ours: its order, how much of the next one is done, and the turns the rest take. */
-    order: byOrder(s.nation, l) ? { n: l.order?.n ?? null, done: l.order?.done ?? 0, turns: l.order && (!why || setting > 0) && full * share > 0 ? Math.max(0, setting - 1) + Math.max(1, Math.ceil((toMake(s.nation, l) - l.part) / (full * share) - 1e-6)) : null } : null,
-    says: why ?? (l.short === 'money' ? 'The treasury cannot pay for a full turn\'s work.' : share < 0.99 ? `Short of ${of}: it makes ${Math.round(share * 100)}% of a full turn's work.` : 'At work.'),
+    order: byOrder(s.nation, l) ? { n: l.order?.n ?? null, done: l.order?.done ?? 0, turns: l.order && (!why || setting > 0) && full > 0 ? Math.max(0, setting - 1) + Math.max(1, Math.ceil((toMake(s.nation, l) - l.part) / full - 1e-6)) : null } : null,
+    says: why ?? 'At work.',
     growing: l.growUntil !== undefined ? turns(l.growUntil) : null, growCost: growCost(s), tool: PLANTS[kind].tool,
-    designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x), perTurn: DESIGNS[x].perTurn * l.level, cost: DESIGNS[x].cost, held: heldOf(s.nation, x) })),
+    designs: Object.keys(DESIGNS).filter((x) => DESIGNS[x].kind === kind).map((x) => ({ id: x, name: DESIGNS[x].name, why: designWhyNot(s, x), perTurn: DESIGNS[x].perTurn * l.level * sooner(s.nation, kind), cost: costOf(s.nation, x), held: heldOf(s.nation, x) })),
   };
 }

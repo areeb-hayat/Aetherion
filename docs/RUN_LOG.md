@@ -819,3 +819,13 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - With the real list, an opened save forecasts the use of gas and coal 5 parts in a million differently from the running game, which can turn the last digit shown (−506.9K, −506.8K). Not touched.
 
 **Final run:** the whole suite 8,163 of 8,163, timing 103 of 103 on mains power. The built 0.11.0 was then opened twice: a new game as India, six turns, and a copy of the owner's save (Pakistan, turn 147), four turns on into the war with India; about 1.1 to 1.3 seconds a turn. The missile card and the map filters opened in it.
+
+---
+
+# Clear play (docs/SPEC_CLEAR_PLAY.md), branch `clear-play`, from 2026-12-28
+
+## Slices 1 to 3: paid by the turn, repair, resources
+
+- Whole quick suite after slice 1: 8,211 of 8,212. The one red (`hud: 15`, a sign with no ink on it) is mended and green. Slices 2 and 3 were checked by their own checks and everything near them, not yet by a whole run.
+- **Speed: 102 of 103, one red still open.** `campaign: USA, 8 years`: the slow game-days take about 100 ms, the limit is 83. Compared with 0.11.0 on the same machine: the first three years take the same time (31.9 s against 31.5 s). In the fourth year this game's war goes on where the old one ended, and it has 2,200 units at the end against 1,500. So it is the longer war and not a dearer turn, but the limit stays, and slice 8 (zone battles) has to bring it under.
+- Made faster on the way: the works on raw ground are counted from the list by kind and not by going through all buildings, and all countries' goods are drawn in one write.

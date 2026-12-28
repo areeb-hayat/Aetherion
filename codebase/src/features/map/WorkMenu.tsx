@@ -1,10 +1,13 @@
 /** A development clicked on the map: what it is, and what can be done with it
  *  here — put right when looted or bombed, or raised a level. */
+import { Paused } from '@/features/money/Money';
+import { afterSays, priceEach, priceSays, turnsFor } from '@/store/works';
 import { turnWord } from '@/lib/turnText';
 import { order } from '@/store/undo';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
-import { developmentsAt, repair, speedUp, cancelSite, useBuildingStore } from '@/store/buildings';
+import { Mend } from '@/features/district/Broken';
+import { developmentsAt, stateWord, speedUp, cancelSite, useBuildingStore } from '@/store/buildings';
 import { useEconomyStore } from '@/store/economyStore';
 import { controllerOf } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -66,17 +69,16 @@ export function WorkMenu() {
         return (
           <div key={d.id} className="space-y-1">
             <p className="text-th-row font-semibold">{d.kind}{slot || d.level ? `, level ${d.level ?? level}` : ''}</p>
-            <p className="text-th-label text-th-muted">{p.name}: {d.state === 'intact' ? 'working' : d.gone && d.state === 'pillaged' ? 'destroyed' : d.state}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
+            <p className="text-th-label text-th-muted">{p.name}: {stateWord(d)}{d.daysLeft !== undefined ? `, ${Math.max(1, Math.ceil(d.daysLeft / 7))} turn${Math.ceil(d.daysLeft / 7) <= 1 ? '' : 's'} left` : ''}</p>
             {ours && d.state === 'building' && (
               <div className="flex gap-1">
                 <Button kind="primary" className="flex-1" onClick={() => report(order(`Speed up ${d.kind.toLowerCase()} in ${p.name}`, () => speedUp(d.id)))}>Speed up</Button>
-                <Button className="flex-1" onClick={() => { report(order(`Stop ${d.kind.toLowerCase()} in ${p.name}`, () => cancelSite(d.id))); }}>Cancel, 50% back</Button>
+                <Button className="flex-1" onClick={() => { report(order(`Stop ${d.kind.toLowerCase()} in ${p.name}`, () => cancelSite(d.id))); }}>Cancel, half back</Button>
               </div>
             )}
             {!ours && <p className="text-th-label text-th-muted">Not in our hands: nothing to do here.</p>}
-            {ours && d.state === 'pillaged' && (
-              <Button kind="primary" className="w-full" onClick={() => report(order(`${d.gone ? 'Build again' : 'Repair'} ${d.kind.toLowerCase()} in ${p.name}`, () => repair(d.id)))}>{d.gone ? 'Build it again' : 'Repair'} {money(d.repairCost ?? 0)}, {turnWord(d.repairDays ?? 0)}</Button>
-            )}
+            {d.state === 'building' && <Paused id={d.id} />}
+            {ours && <Mend pid={at.pid} id={d.id} />}
             <BunkerWords d={d} />
             {ours && <Raise d={d} place={p.name} onSay={setMsg} />}
             {ours && slot && d.state === 'intact' && (project
@@ -84,8 +86,8 @@ export function WorkMenu() {
               : level >= DEV_SLOTS[slot].maxTier ? <p className="text-th-label text-th-muted">As high as it goes.</p>
                 : blocked ? <p className="text-th-label text-th-muted">{blocked}</p>
                   : (
-                    <Button kind="primary" className="w-full" disabled={treasury < buildCost(p, slot, level)} onClick={() => report(order(`${d.kind} in ${p.name}, level ${level + 1}`, () => eco.develop(at.pid, slot)))}>
-                      Level {level + 1}: {money(buildCost(p, slot, level))}, {turnWord(buildTimeDays(p, slot, level))}
+                    <Button kind="primary" className="w-full" disabled={treasury < buildCost(p, slot, level) / turnsFor(buildTimeDays(p, slot, level))} title={(() => { const x = priceEach(buildCost(p, slot, level), {}, buildTimeDays(p, slot, level)); return `${priceSays(x)} ${afterSays(x)}`; })()} onClick={() => report(order(`${d.kind} in ${p.name}, level ${level + 1}`, () => eco.develop(at.pid, slot)))}>
+                      Level {level + 1}: {money(buildCost(p, slot, level) / turnsFor(buildTimeDays(p, slot, level)))} a turn, {turnWord(buildTimeDays(p, slot, level))}
                     </Button>
                   ))}
           </div>

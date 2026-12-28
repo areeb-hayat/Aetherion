@@ -25,6 +25,25 @@ export const BOND = {
   /** "Repay bonds" retires this fraction of outstanding debt per click (a
    *  buyback tender, paid from treasury). */
   repayChunkFrac: 0.05,
+  /** What buyers take of us: at once, and every turn, as shares of a year of output. */
+  mostAtOnce: 0.05,
+  mostPerTurn: 0.004,
+  /** The order a campaign opens with, and the longest we can give, in turns. */
+  turns: 52,
+  longest: 260,
+} as const;
+
+/* ---- What we may stop paying (docs/SPEC_CLEAR_PLAY.md 5b) ------------------ */
+
+export const UNPAID = {
+  /** Half of what the forces cost is pay. Unpaid, a unit loses morale each turn; after some turns men begin to leave. */
+  pay: { saves: 0.5, morale: 6, leaveAfter: 4, leave: 0.02 },
+  /** Half of the welfare, or all of it. Anger a turn: in the poorest third of our provinces, and in the others. */
+  welfare: { half: 0.5, all: 1, anger: [1.2, 0.3] },
+  /** Offices cost half; fewer taxes come in and everything takes longer to build. */
+  offices: { saves: 0.5, tax: 0.03, slower: 0.25 },
+  /** What we owe interest on keeps growing by it. The rating falls at once, and after these turns it is a default. */
+  interest: { cap: 'CC' as CreditRating, defaultAfter: 13 },
 } as const;
 
 /* ---- IMF stabilisation program -------------------------------------------- */

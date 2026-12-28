@@ -151,7 +151,8 @@ function isFull(pid: number): boolean {
   return zs.length > 1 && n >= zs.length;
 }
 /** Income a head of a place beside the others, in its own country's money. */
-const headOf = (p: Province): number => { const s = wholeOf(p.nationId); return s && p.data.population > 0 ? (perCapitaFor(p.nationId) * townPull(p) * Math.exp(out[p.id] - people[p.id]) * s.people) / s.earn : 0; };
+/** What one of its people makes a year. */
+export const headOf = (p: Province): number => { const s = wholeOf(p.nationId); return s && p.data.population > 0 ? (perCapitaFor(p.nationId) * townPull(p) * Math.exp(out[p.id] - people[p.id]) * s.people) / s.earn : 0; };
 
 /** Everything that pushes a province ahead or holds it back today, in points a year. */
 export function enginesOf(pid: number): Push[] {

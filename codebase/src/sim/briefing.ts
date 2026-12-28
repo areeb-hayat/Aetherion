@@ -197,7 +197,7 @@ export function composeBriefing(
       }
     }
     if (eco.financing && !eco.financing.access && eco.financing.needPerYear > 0) {
-      add('NATION', 'CRITICAL', 'Bond markets are closed to us. The deficit is being met out of reserves.');
+      add('NATION', 'CRITICAL', 'Bond markets are closed to us. The gap comes out of our savings.');
     }
   }
 

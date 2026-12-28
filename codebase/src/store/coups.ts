@@ -26,6 +26,8 @@ import { commandOf } from '@/store/command';
 import { useUnitStore } from '@/store/unitStore';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
+import { playerActor } from '@/store/diplomacyStore';
+import { useEconomyStore } from '@/store/economyStore';
 
 export interface Plotter { view: PersonView; slot: SlotId; score: number; why: string[] }
 
@@ -90,7 +92,7 @@ export function coupView(nation: string): CoupView {
   const drivers: string[] = [];
   if (loy < 50) drivers.push(`The army's loyalty to the government is ${Math.round(loy)} out of 100`);
   if (facts.growth < 0) drivers.push(`The economy is shrinking (${(facts.growth * 100).toFixed(1)}% a year)`);
-  if (facts.fiscalCrisis) drivers.push('The treasury is empty: officers go unpaid');
+  if (facts.fiscalCrisis) drivers.push(nation === playerActor() && !useEconomyStore.getState().finance.stopped?.pay ? 'The treasury is below zero' : 'The treasury is empty: officers go unpaid');
   if (facts.atWar && facts.front < 0) drivers.push('The war is being lost');
   if (facts.provincesLost > 0) drivers.push('Ground has been lost at a peace table');
   if (pl[0] && pl[0].why.length) drivers.push(`${pl[0].view.name} (${pl[0].view.role}) is ${pl[0].why.join(', ')}`);

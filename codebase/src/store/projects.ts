@@ -12,12 +12,13 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { TECHS } from '@/config/research';
 import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
-import { spendTreasury } from '@/engine/engineSingleton';
 import { neighbours } from '@/sim/graph';
 import { isCoastal } from '@/sim/infrastructure';
 import { nationLedger } from '@/sim/nationLedger';
 import { unit } from '@/sim/people';
-import { aiPay, aiReceive } from '@/store/aiTreasury';
+import { WORKS_RULES } from '@/config/works';
+import { jobKinds } from '@/sim/worksChannel';
+import { askMore, startWork, stopWork } from '@/store/works';
 import { addBoost } from '@/store/boosts';
 import { freeZone, useBuildingStore } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
@@ -118,10 +119,11 @@ export function projectsOnMap(): { what: ProjectId; nation: string; pid: number;
 /* ---- orders -------------------------------------------------------------------------------------------------------------- */
 
 type Result = { ok: boolean; reason?: string };
-const pay = (n: string, cost: number): boolean => {
-  if (n !== playerActor()) return aiPay(n, cost);
-  if (useSimStore.getState().treasury < cost) return false;
-  spendTreasury(cost, 'build'); return true;
+const begin = (id: string, n: string, cost: number, turns: number): Result => startWork({ id, kind: 'project', nation: n, cost, days: turns * 7 });
+jobKinds.project = {
+  until: (id) => { const r = S().runs.find((x) => x.id === id); return r && r.waits === undefined ? r.until : null; }, pid: (id) => S().runs.find((x) => x.id === id)?.pid,
+  shift: (ids, h) => useProjects.setState((s) => ({ runs: s.runs.map((r) => (ids.has(r.id) ? { ...r, from: r.from + h, until: r.until + h } : r)) })),
+  name: (id) => { const r = S().runs.find((x) => x.id === id); return r ? `${headOf(r)}: ${lower(PROJECTS[r.what].stages[r.stage])}` : 'A great project'; },
 };
 export function startProject(what: ProjectId, way: Way, nation?: string, own?: OwnPlan & { pid: number }): Result {
   const n = nation ?? playerActor() ?? '', why = whyNotProject(n, what), at = own ? useWorldStore.getState().provinces.get(own.pid) : siteFor(n, PROJECTS[what].ground);
@@ -129,7 +131,8 @@ export function startProject(what: ProjectId, way: Way, nation?: string, own?: O
   if (why) return { ok: false, reason: why };
   if (!at) return { ok: false, reason: 'We have no ground for it' };
   const { cost, turns } = stageOf(n, what, way), t = now();
-  if (!pay(n, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
+  const went = begin(`project:${S().seq + 1}`, n, cost, turns);
+  if (!went.ok) return went;
   useProjects.setState((s) => ({ seq: s.seq + 1, runs: [...s.runs, { id: `project:${s.seq + 1}`, what, nation: n, pid: at.id, stage: 0, way, from: t, until: t + turns * WEEK, paid: cost, spent: cost, ...(own ? { own: { form: own.form, piece: own.piece, name: own.name, city: own.city, says: own.says } } : {}) }] }));
   return { ok: true };
 }
@@ -138,7 +141,8 @@ export function nextStage(id: string, way: Way): Result {
   const r = S().runs.find((x) => x.id === id);
   if (!r || r.waits === undefined) return { ok: false, reason: 'Nothing waits for a word' };
   const { cost, turns } = stageOf(r.nation, r.what, way), t = now();
-  if (!pay(r.nation, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
+  const went = begin(id, r.nation, cost, turns);
+  if (!went.ok) return went;
   patch(id, { way, from: t, until: t + turns * WEEK, paid: cost, spent: r.spent + cost, waits: undefined, hitch: undefined });
   return { ok: true };
 }
@@ -146,9 +150,9 @@ export function dropProject(id: string): Result {
   const r = S().runs.find((x) => x.id === id);
   if (!r) return { ok: false, reason: 'It is gone' };
   useProjects.setState((s) => ({ runs: s.runs.filter((x) => x.id !== id) }));
-  // what this stage has not used yet comes back
-  const back = r.waits !== undefined ? 0 : r.paid * (1 - partOf(r)) * 0.5;
-  if (r.nation === playerActor()) { if (back > 0) spendTreasury(-back, 'build'); deed(PROJECT.dropped, `We gave up ${nameOf(r)}`); } else if (back > 0) aiReceive(r.nation, back);
+  // of what was paid for this stage, half comes back
+  if (r.waits === undefined) stopWork(id, WORKS_RULES.back);
+  if (r.nation === playerActor()) deed(PROJECT.dropped, `We gave up ${nameOf(r)}`);
   return { ok: true };
 }
 /** What it is called in a sentence. */
@@ -200,7 +204,7 @@ export function projectsWeek(h: number): void {
   useProjects.setState({ week });
   const us = playerActor();
   for (const r of [...S().runs]) {
-    if (controllerOf(r.pid) !== r.nation) { if (r.waits === undefined) patch(r.id, { until: r.until + WEEK, from: r.from + WEEK }); continue; } // the enemy holds the ground: work stands still
+    if (controllerOf(r.pid) !== r.nation) continue; // the enemy holds the ground: work stands still (store/works puts it back)
     if (r.waits !== undefined) {
       if (r.nation !== us) nextStage(r.id, unit(`${r.id}:${r.stage}`) < 0.4 ? 'fast' : 'safe');
       else if (h - r.waits >= PROJECT.waits * WEEK) nextStage(r.id, 'safe');
@@ -209,7 +213,7 @@ export function projectsWeek(h: number): void {
     const risk = WAYS[r.way].risk;
     if (!r.hitch && risk > 0 && partOf(r) >= 0.5 && unit(`${r.id}:${r.stage}:hitch`) < risk) {
       const more = Math.max(1, Math.round(((r.until - r.from) / WEEK) * PROJECT.setback.turns)), cost = r.paid * PROJECT.setback.cost;
-      if (r.nation === us) { spendTreasury(cost, 'build'); say(h, `${headOf(r)}: a setback`, `Corners were cut on ${lower(PROJECTS[r.what].stages[r.stage])}. It takes ${turnsText(more)} longer and costs ${money(cost)} more.`, 'MEDIUM', r.pid); }
+      askMore(r.id, cost); if (r.nation === us) { say(h, `${headOf(r)}: a setback`, `Corners were cut on ${lower(PROJECTS[r.what].stages[r.stage])}. It takes ${turnsText(more)} longer and costs ${money(cost)} more.`, 'MEDIUM', r.pid); }
       patch(r.id, { hitch: true, until: r.until + more * WEEK, spent: r.spent + cost });
       continue;
     }

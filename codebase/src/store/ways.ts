@@ -19,7 +19,8 @@ import { setSeaLaw, summerWay, type SeaLaw } from '@/sim/seaways';
 import { allWaterZones, isWaterZone, waterZone } from '@/sim/waterZones';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
-import { spendTreasury } from '@/engine/engineSingleton';
+import { jobKinds } from '@/sim/worksChannel';
+import { startWork } from '@/store/works';
 import { aiPay } from '@/store/aiTreasury';
 import { SIM } from '@/config/gameConfig';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -208,8 +209,10 @@ export function crossingsDay(gameHours: number): void {
     }
     if (hostile) { if (d.until) useWays.setState((s) => ({ down: { ...s.down, [c.id]: { ...d, until: 0 } } })); continue; }
     if (!d.until) {
+      const share = REBUILD.cost / (a === b ? 1 : 2);
+      if (me && (a === me || b === me) && !startWork({ id: `way:${c.id}`, kind: 'way', nation: me, cost: share, days: REBUILD.weeks * 7 }).ok) continue; // it begins when we can pay the first turn
       useWays.setState((s) => ({ down: { ...s.down, [c.id]: { ...d, until: gameHours + REBUILD.weeks * WEEK } } }));
-      for (const n of new Set([a, b])) { const share = REBUILD.cost / (a === b ? 1 : 2); if (n === me) spendTreasury(share, 'build'); else if (n) aiPay(n, share); }
+      for (const n of new Set([a, b])) if (n && n !== me) aiPay(n, share);
     } else if (gameHours >= d.until) {
       useWays.setState((s) => { const next = { ...s.down }; delete next[c.id]; return { down: next }; });
       if (me && (a === me || b === me)) tell('INFO', `${c.name[0].toUpperCase()}${c.name.slice(1)} is open again`);
@@ -218,3 +221,9 @@ export function crossingsDay(gameHours: number): void {
   publishCrossings();
 }
 queueMicrotask(publishCrossings); // (once every store stands)
+const crossingOf = (id: string) => CROSSINGS.find((c) => c.id === id.slice(4));
+jobKinds.way = {
+  until: (id) => useWays.getState().down[id.slice(4)]?.until || null, pid: () => undefined,
+  shift: (ids, h) => useWays.setState((s) => { const down = { ...s.down }; for (const id of ids) { const k = id.slice(4); if (down[k]?.until) down[k] = { ...down[k], until: down[k].until + h }; } return { down }; }),
+  name: (id) => { const c = crossingOf(id); return c ? `Building again: ${c.name}` : 'A bridge'; },
+};

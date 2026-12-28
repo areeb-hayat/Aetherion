@@ -36,6 +36,7 @@
  *  power ratio when it draws power the grid cannot supply.
  */
 import { TERRAINS, type TerrainId } from '@/config/terrain';
+import { CANE, GROUND, onlyOf, ORE_MONEY, ORES } from '@/config/ores';
 
 export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Settlement' | 'State' | 'Public life' | 'Future' | 'Resources' | 'Industry';
 
@@ -128,19 +129,8 @@ export const BUILDINGS: BuildingDef[] = [
   D('TRN-03', 'Bridge', 'Transport', 0.3 * bn, 240, 0.02, [], { gdp: 0.021, trade: 0.03, defence: -0.1 }, 'Carries a road or rail over a river; armies cross it at full pace, and it can be bombed.', { water: 'river', max: 2 }),
   D('TRN-04', 'Tunnel', 'Transport', 1.5 * bn, 720, 0.015, [], { gdp: 0.009, trade: 0.04 }, 'Takes a road or rail through a mountain or ridge that has no pass.', { only: ['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS'], max: 2 }),
   D('TRN-06', 'Supply depot', 'Transport', 0.15 * bn, 120, 0.03, BASE, { defence: 0.05 }, 'Holds 2M more barrels of oil, 200K t of food and 2K t of ammunition. Feeds troops further into enemy land.', { max: 2 }),
-  // ---- Resources: only where the deposit is (`needs`); each adds WORKS_BONUS of it (sim/stockpiles) -----------------
-  D('RES-01', 'Oil field', 'Resources', 1.2 * bn, 480, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the oil in this province, every turn.', { needs: ['oil'] }),
-  D('RES-02', 'Gas works', 'Resources', 1.1 * bn, 420, 0.03, [...SOFT], { gdp: 0.015 }, 'Half as much again of the gas in this province, every turn.', { needs: ['gas'] }),
-  D('RES-03', 'Coal mine', 'Resources', 0.7 * bn, 360, 0.03, [...SOFT], { gdp: 0.009 }, 'Half as much again of the coal in this province, every turn.', { needs: ['coal'] }),
-  D('RES-04', 'Wheat farm', 'Resources', 0.3 * bn, 240, 0.03, LEGACY['Wheat farm'], { gdp: 0.024 }, 'Half as much again of the wheat, maize in this province, every turn.', { needs: ['wheat', 'maize'] }),
-  D('RES-05', 'Rice paddies', 'Resources', 0.3 * bn, 240, 0.03, LEGACY['Rice paddies'], { gdp: 0.024 }, 'Half as much again of the rice in this province, every turn.', { needs: ['rice'] }),
-  D('RES-06', 'Ranch', 'Resources', 0.3 * bn, 240, 0.03, LEGACY.Ranch, { gdp: 0.024 }, 'Half as much again of the livestock in this province, every turn.', { needs: ['livestock'] }),
-  D('RES-07', 'Fishing harbour', 'Resources', 0.3 * bn, 240, 0.03, [], { gdp: 0.024 }, 'Half as much again of the fish in this province, every turn.', { needs: ['fish'], water: 'coast' }),
-  D('RES-08', 'Plantation', 'Resources', 0.3 * bn, 300, 0.03, LEGACY.Plantation, { gdp: 0.024 }, 'Half as much again of the sugar, coffee, cocoa, tea, rubber in this province, every turn.', { needs: ['sugar', 'coffee', 'cocoa', 'tea', 'rubber'] }),
-  D('RES-09', 'Sawmill', 'Resources', 0.25 * bn, 240, 0.03, LEGACY.Sawmill, { gdp: 0.02 }, 'Half as much again of the timber in this province, every turn.', { needs: ['timber'] }),
-  D('RES-10', 'Iron mine', 'Resources', 0.8 * bn, 420, 0.03, [...SOFT], { gdp: 0.011 }, 'Half as much again of the iron, copper, bauxite, nickel, zinc, tin, phosphate in this province, every turn.', { needs: ['iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'phosphate'] }),
-  D('RES-11', 'Rare metals mine', 'Resources', 1.4 * bn, 540, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the rare earths, lithium, cobalt, titanium in this province, every turn.', { needs: ['rare_earths', 'lithium', 'cobalt', 'titanium'] }),
-  D('RES-12', 'Uranium mine', 'Resources', 1.5 * bn, 600, 0.03, [...SOFT], { gdp: 0.01 }, 'Half as much again of the uranium in this province, every turn.', { needs: ['uranium'] }),
+  // ---- Resources: only where the deposit is (`needs`), one works for each (config/ores); each adds WORKS_BONUS of it (sim/stockpiles) ----
+  ...Object.entries(ORES).map(([res, x]) => D(x.code, x.works, 'Resources', x.cost * bn, x.days, 0.03, GROUND[x.on]({ broken: BROKEN, steep: STEEP, soft: SOFT, frozen: FROZEN }), { gdp: ORE_MONEY[x.money], ...(x.trade ? { trade: x.trade } : {}), ...(x.living ? { living: x.living } : {}), ...(x.pollution ? { pollution: x.pollution } : {}) }, `${onlyOf(res)}.`, { needs: [res], ...(x.coast ? { water: 'coast' as const } : {}) })),
   // ---- Power and fuel ------------------------------------------------------
   // At sea: on a sea province in our own waters, one of each. Figures are the owner-approved kinds at our own pick of cost.
   D('SEA-01', 'Offshore rig', 'Power', 3 * bn, 900, 0.04, [], { gdp: 1.0, trade: 0.5, pollution: 4 }, 'Drills the oil or gas under this water.', { atSea: true, needs: ['oil', 'gas'] }),
@@ -239,17 +229,19 @@ export const DAMAGE = {
   /** Repair price and time, as a share of building it new. */
   repairCost: 0.35,
   repairDays: 0.4,
+  /** Hit again before it is repaired: what repair costs and takes, in parts of the first repair, by the number of hits. The last one leaves nothing to repair. */
+  worse: [1, 2], destroyedAt: 3,
   /** Share of a province's developments looted when it is taken; a raid or a strike hits one. */
   captureShare: 0.6,
   /** A pillaged building left alone this many days falls to ruin and is lost. */
   ruinAfterDays: 1500,
-  /** An AI nation repairs for free after this many days (no AI treasury is modelled). */
-  aiRepairDays: 120,
+  /** An AI nation orders a repair after this many days, and pays for it by the turn as we do; it asks again every week while it cannot. */
+  aiWaitDays: 28,
 };
 
 /** What a power station saves: a gigawatt made is so many units of gas and coal (1,000 t) the old stations need not burn; a refinery stretches the oil. A country cannot save more than it uses
  *  (`most`: the share of its use that can be saved this way). */
-export const SAVES_FUEL = { perGw: 40, most: { POWER: 0.9, OIL: 0.1 }, oil: { 'PWR-06': 100 } as Readonly<Record<string, number>> } as const;
+export const SAVES_FUEL = { perGw: 40, most: { POWER: 0.9, OIL: 0.1 }, oil: { 'PWR-06': 100 } as Readonly<Record<string, number>>, power: { [ORES.sugar.code]: CANE } as Readonly<Record<string, number>> } as const;
 
 export const BUILD_RULES_OF = {
   /** Output ramps in over this many days after completion (traffic and trust). */

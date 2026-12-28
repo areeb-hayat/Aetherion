@@ -1,4 +1,5 @@
 /** docs/SPEC_REALISM.md held to the real rules: small countries and prices (4). Each section would fail again if the old nonsense came back. */
+import { freePurse, owed } from '@/store/works';
 import { armyShare } from '@/store/aiPlans';
 import { unitOf } from '@/config/armsDictionary';
 import { modelByCode, PLAIN, UNIT_PRICE } from '@/config/models';
@@ -139,7 +140,7 @@ export function realismChecks({ run, ok, freshCampaign, play }: Tools) {
     freshCampaign('PAK'); useEconomyStore.getState().recompute(); while (!lookFurther(1e3)); const begun = () => Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === 'PAK' && s.cost > 0 && !s.seed).length + useRoadStore.getState().projects.length + useEconomyStore.getState().projects.length;
     const had = begun(), purse = useSimStore.getState().treasury; for (let d = 1; d < 30; d++) useSimStore.setState({ gameHours: d * DAY }); ok(begun() === had && useSimStore.getState().treasury === purse, 'read, left alone, and a month later nothing has been begun');
     useSimStore.setState({ gameHours: 0 }); const pick = within(useAllSteps.getState().steps, purse / 4), sum = pick.reduce((a, s) => a + s.cost, 0), r = sayYes(pick);
-    ok(pick.length > 5 && sum <= purse / 4 && r.done >= pick.length * 0.8 && Math.abs(purse - useSimStore.getState().treasury - r.spent) < 1 + r.spent * 1e-6, `one yes to ${pick.length} steps begins ${r.done} for ${bn(r.spent)}, within the quarter of the purse it was given`);
+    ok(pick.length > 5 && sum <= purse / 4 && r.done >= pick.length * 0.8 && Math.abs(purse - useSimStore.getState().treasury + owed('PAK') - r.spent) < 1 + r.spent * 1e-6 && purse - useSimStore.getState().treasury < r.spent / 2, `one yes to ${pick.length} steps begins ${r.done} for ${bn(r.spent)}, within the quarter of the purse it was given`);
     ok(begun() - had === r.done, 'each is a work of ours like any other'); ok(useAllSteps.getState().steps.every((s) => !pick.some((q) => q.id === s.id)), 'and they are not asked for again');
   });
 
@@ -156,7 +157,7 @@ export function realismChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   /* ---- the country is the difficulty (16), aims (18.2), glory (18.3) ---- */
-  const support = (n: string) => legitimacyOf(useRegimeStore.getState().factsFor(n, useSimStore.getState().gameHours)), spare = () => { const l = useEconomyStore.getState().ledger; return Math.max(0, useSimStore.getState().treasury - (l?.spending.total ?? 0) / 12); };
+  const support = (n: string) => legitimacyOf(useRegimeStore.getState().factsFor(n, useSimStore.getState().gameHours)), spare = () => { const l = useEconomyStore.getState().ledger; return Math.max(0, freePurse() - (l?.spending.total ?? 0) / 12); };
   run('real: start 1. ten countries played the same simple way are as hard as their cards say, and each has a way forward in its first ten turns', () => {
     const seen = ['USA', 'BRA', 'DEU', 'CHN', 'FRA', 'IND', 'EST', 'EGY', 'PAK', 'RWA'].map((n) => {
       freshCampaign(n); const card = startCard(n)!; let spent = 0, done = 0, low = 100;

@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-81 developments, one row each: 69 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+98 developments, one row each: 86 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -29,18 +29,35 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | TRN-03 | Bridge | Transport | $300M | 2% | 14 | 900 | 15 | +0.1 | -0.2 | none | 50% | 2.1% | 3% | 12 materials | – | years | 3.0 | 1,000,000 | 2 | navigable river | defence -10% |
 | TRN-04 | Tunnel | Transport | $1.5bn | 1.5% | 42 | 1,500 | 30 | +0.12 | -0.2 | none | 50% | 0.9% | 4% | 60 materials | – | decades | 24.7 | 1,000,000 | 2 | only mountains, alpine peaks, highlands, hills | – |
 | TRN-06 | Supply depot | Transport | $150M | 3% | 7 | 900 | 250 | – | +0.2 | none | – | – | – | 6 materials | 0.5 oil | service | never | 1,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | defence +5% |
-| RES-01 | Oil field | Resources | $1.2bn | 3% | 28 | 1,800 | 700 | +0.03 | +0.3 | none | – | 1% | – | 48 materials | 0.5 oil | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: oil | – |
-| RES-02 | Gas works | Resources | $1.1bn | 3% | 24 | 1,886 | 500 | +0.03 | +0.3 | none | – | 1.5% | – | 44 materials | – | decades | 25.9 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: gas | – |
-| RES-03 | Coal mine | Resources | $700M | 3% | 21 | 1,400 | 1,400 | +0.03 | +0.6 | none | – | 0.9% | – | 28 materials | 1 oil | decades | 25.2 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: coal | – |
-| RES-04 | Wheat farm | Resources | $300M | 3% | 14 | 900 | 900 | +0.03 | -0.3 | none | 50% | 2.4% | – | 12 materials | – | years | 3.0 | 1,000,000 | 1 | not mountains, alpine peaks, highlands, wetland, swamp, mangrove, tundra, polar ice, desert, rainforest, taiga; deposit: wheat/maize | – |
-| RES-05 | Rice paddies | Resources | $300M | 3% | 14 | 900 | 1,800 | +0.03 | -0.5 | none | 50% | 2.4% | – | 12 materials | – | years | 3.0 | 1,000,000 | 1 | not mountains, alpine peaks, highlands, tundra, polar ice, desert; deposit: rice | – |
-| RES-06 | Ranch | Resources | $300M | 3% | 14 | 900 | 400 | +0.03 | -0.3 | none | 50% | 2.4% | – | 12 materials | – | years | 3.0 | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice, desert, rainforest; deposit: livestock | – |
-| RES-07 | Fishing harbour | Resources | $300M | 3% | 14 | 900 | 700 | +0.03 | -0.2 | none | 50% | 2.4% | – | 12 materials | – | years | 3.0 | 1,000,000 | 1 | coast; deposit: fish | – |
-| RES-08 | Plantation | Resources | $300M | 3% | 18 | 720 | 1,500 | +0.03 | +0.3 | none | – | 2.4% | – | 12 materials | – | years | 3.0 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: sugar/coffee/cocoa/tea/rubber | – |
-| RES-09 | Sawmill | Resources | $250M | 3% | 14 | 750 | 500 | +0.03 | – | none | – | 2% | – | 10 materials | – | years | 3.0 | 1,000,000 | 1 | not desert, polar ice, tundra; deposit: timber | – |
-| RES-10 | Iron mine | Resources | $800M | 3% | 24 | 1,371 | 1,100 | +0.03 | +0.4 | none | – | 1.1% | – | 32 materials | 1 oil | decades | 23.8 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: iron/copper/bauxite/nickel/zinc/tin/phosphate | – |
-| RES-11 | Rare metals mine | Resources | $1.4bn | 3% | 31 | 1,867 | 800 | +0.03 | +0.4 | none | – | 1% | – | 56 materials | 0.5 oil, 0.5 gas+coal | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: rare_earths/lithium/cobalt/titanium | – |
-| RES-12 | Uranium mine | Resources | $1.5bn | 3% | 35 | 1,800 | 400 | +0.03 | +0.3 | none | – | 1% | – | 60 materials | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: uranium | – |
+| RES-04 | Wheat farm | Resources | $300M | 3% | 14 | 900 | 900 | +0.03 | -0.3 | none | 50% | 1.2% | – | 12 materials | – | years | 6.2 | 1,000,000 | 1 | not mountains, alpine peaks, highlands, wetland, swamp, mangrove, tundra, polar ice, desert, rainforest, taiga; deposit: wheat | – |
+| RES-05 | Rice paddies | Resources | $300M | 3% | 14 | 900 | 2,400 | +0.03 | -0.5 | none | 50% | 1.2% | – | 12 materials | – | years | 6.2 | 1,000,000 | 1 | not mountains, alpine peaks, highlands, tundra, polar ice, desert; deposit: rice | – |
+| RES-13 | Maize farm | Resources | $300M | 3% | 14 | 900 | 900 | +0.03 | -0.3 | none | 50% | 1.2% | – | 12 materials | – | years | 6.2 | 1,000,000 | 1 | not mountains, alpine peaks, highlands, wetland, swamp, mangrove, tundra, polar ice, desert, rainforest, taiga; deposit: maize | – |
+| RES-06 | Ranch | Resources | $300M | 3% | 14 | 900 | 400 | +0.03 | -0.3 | none | 50% | 1.8% | – | 12 materials | – | years | 4.1 | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice, desert, rainforest; deposit: livestock | living +0.5 |
+| RES-07 | Fishing harbour | Resources | $300M | 3% | 14 | 900 | 700 | +0.03 | -0.2 | none | 50% | 1.8% | – | 12 materials | – | years | 4.1 | 1,000,000 | 1 | coast; deposit: fish | – |
+| RES-08 | Sugar plantation | Resources | $300M | 3% | 18 | 720 | 1,500 | +0.03 | +0.2 | none | – | 1.2% | – | 12 materials | – | years | 6.2 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: sugar | – |
+| RES-14 | Phosphate mine | Resources | $500M | 3% | 21 | 1,000 | 700 | +0.03 | +0.3 | none | – | 1.8% | – | 20 materials | 0.5 oil | years | 7.2 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: phosphate | – |
+| RES-15 | Tea plantation | Resources | $300M | 3% | 18 | 720 | 1,200 | +0.03 | -1.2 | none | 50% | 2.6% | – | 12 materials | – | years | 2.8 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: tea | – |
+| RES-16 | Coffee plantation | Resources | $350M | 3% | 18 | 840 | 1,500 | +0.03 | +0.2 | none | – | 3.4% | 5% | 14 materials | – | years | 2.3 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: coffee | – |
+| RES-17 | Cocoa plantation | Resources | $300M | 3% | 18 | 720 | 1,500 | +0.03 | +0.2 | none | – | 2.6% | – | 12 materials | – | years | 2.8 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: cocoa | – |
+| RES-18 | Cotton farm | Resources | $300M | 3% | 14 | 900 | 1,900 | +0.03 | – | none | – | 2.6% | – | 12 materials | – | years | 2.8 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: cotton | – |
+| RES-10 | Iron mine | Resources | $800M | 3% | 24 | 1,371 | 1,100 | +0.03 | +0.4 | none | – | 1.8% | – | 32 materials | 0.5 oil | years | 12.7 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: iron | – |
+| RES-19 | Copper mine | Resources | $900M | 3% | 24 | 1,543 | 1,100 | +0.03 | +0.4 | none | – | 3.4% | – | 36 materials | 0.5 oil | years | 7.0 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: copper | – |
+| RES-20 | Bauxite mine | Resources | $700M | 3% | 24 | 1,200 | 1,100 | +0.03 | +0.4 | none | – | 1.2% | – | 28 materials | 0.5 oil | decades | 17.4 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: bauxite | – |
+| RES-21 | Nickel mine | Resources | $900M | 3% | 24 | 1,543 | 900 | +0.03 | +0.4 | none | – | 2.6% | – | 36 materials | 0.5 oil | years | 9.5 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: nickel | – |
+| RES-22 | Zinc mine | Resources | $700M | 3% | 24 | 1,200 | 900 | +0.03 | +0.4 | none | – | 1.8% | – | 28 materials | 0.5 oil | years | 10.7 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: zinc | – |
+| RES-23 | Tin mine | Resources | $700M | 3% | 24 | 1,200 | 900 | +0.03 | +0.4 | none | – | 2.6% | – | 28 materials | 0.5 oil | years | 7.1 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: tin | – |
+| RES-09 | Sawmill | Resources | $250M | 3% | 14 | 750 | 500 | +0.03 | – | none | – | 1.2% | – | 10 materials | – | years | 5.1 | 1,000,000 | 1 | not desert, polar ice, tundra; deposit: timber | – |
+| RES-24 | Rubber plantation | Resources | $350M | 3% | 18 | 840 | 1,500 | +0.03 | +0.2 | none | – | 2.6% | – | 14 materials | – | years | 3.3 | 1,000,000 | 1 | not mountains, alpine peaks, tundra, polar ice, desert; deposit: rubber | – |
+| RES-11 | Rare earths mine | Resources | $1.6bn | 3% | 31 | 2,133 | 800 | +0.03 | +0.4 | none | – | 3.4% | – | 64 materials | 0.5 oil | years | 14.5 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: rare_earths | – |
+| RES-25 | Lithium mine | Resources | $1.4bn | 3% | 31 | 1,867 | 600 | +0.03 | +0.4 | none | – | 3.4% | – | 56 materials | 0.5 oil | years | 12.1 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: lithium | – |
+| RES-26 | Cobalt mine | Resources | $1.4bn | 3% | 31 | 1,867 | 800 | +0.03 | +0.4 | none | – | 3.4% | – | 56 materials | 0.5 oil | years | 12.1 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: cobalt | – |
+| RES-27 | Titanium mine | Resources | $1.2bn | 3% | 31 | 1,600 | 800 | +0.03 | +0.4 | none | – | 3.4% | – | 48 materials | 0.5 oil | years | 9.9 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: titanium | – |
+| RES-01 | Oil field | Resources | $1.2bn | 3% | 28 | 1,800 | 700 | +0.03 | +0.3 | none | – | 3.4% | – | 48 materials | 0.5 oil | years | 9.9 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: oil | – |
+| RES-02 | Gas works | Resources | $1.1bn | 3% | 24 | 1,886 | 500 | +0.03 | +0.3 | none | – | 3.4% | – | 44 materials | 0.5 oil | years | 8.9 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: gas | – |
+| RES-03 | Coal mine | Resources | $450M | 3% | 21 | 900 | 1,400 | +0.03 | +0.6 | none | – | 1.2% | – | 18 materials | 0.5 oil | years | 9.8 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: coal | pollution +4 |
+| RES-12 | Uranium mine | Resources | $1.5bn | 3% | 35 | 1,800 | 400 | +0.03 | +0.3 | none | – | 3.4% | – | 60 materials | 0.5 oil | years | 13.3 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: uranium | – |
+| RES-28 | Gold mine | Resources | $1.3bn | 3% | 28 | 1,950 | 900 | +0.03 | +0.4 | none | – | 6% | – | 52 materials | 0.5 oil | years | 5.6 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: gold | – |
+| RES-29 | Gem mine | Resources | $1bn | 3% | 24 | 1,714 | 700 | +0.03 | +1.6 | none | – | 6% | – | 40 materials | 0.5 oil | years | 4.2 | 1,000,000 | 1 | not wetland, swamp, mangrove; deposit: gems | – |
 | SEA-01 | Offshore rig (sea) | Power | $3bn | 4% | 52 | 2,400 | 450 | – | +0.3 | none | – | 100% | 50% | 120 materials | – | years | 4.7 | 1,000,000 | 1 | at sea; deposit: oil/gas | pollution +4 |
 | SEA-02 | Offshore wind farm (sea) | Power | $1.6bn | 3% | 29 | 2,304 | 120 | +0.02 | – | none | – | – | – | 64 materials | – | service | never | 1,000,000 | 1 | at sea | power +0.4 GW |
 | SEA-03 | Sea fishery (sea) | Power | $350M | 3% | 14 | 1,050 | 900 | – | -0.1 | none | 50% | 12% | 5% | 14 materials | – | years | 4.4 | 1,000,000 | 1 | at sea; deposit: fish | – |
@@ -102,9 +119,6 @@ Notes on the rows:
 
 - **Bridge** (TRN-03): A bridge is a few hundred crew while it is built and almost nobody once it stands.
 - **Supply depot** (TRN-06): Lorries and fuel in the yard: a little noise, a few hundred jobs.
-- **Coal mine** (RES-03): Coal dust and hard labour: the roughest neighbour of the resource works.
-- **Rice paddies** (RES-05): Rice is the labour-hungriest crop in the table.
-- **Plantation** (RES-08): Plantation labour is cheap and resented.
 - **Offshore rig** (SEA-01): A rig employs a few hundred and is out of sight of the people it enriches.
 - **Sea fishery** (SEA-03): Crews, boats and cages: honest work on the water.
 - **Coal power station** (PWR-01): Burns about 25,000 tonnes of coal, or gas of the same heat, a turn for each gigawatt; the old stations it stands in for burn 40,000.
@@ -187,18 +201,35 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Bridge**: Gives work to about 15 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Tunnel**: Gives work to about 30 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.2 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Supply depot**: Gives work to about 250 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Uses 500 barrels of oil a turn.
-- **Oil field**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
-- **Gas works**: Gives work to about 500 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years.
-- **Coal mine**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.6 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 1.0K barrels of oil a turn.
 - **Wheat farm**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
-- **Rice paddies**: Gives work to about 1,800 people (0.4% of the workforce of 1,000,000 people). Calms the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Rice paddies**: Gives work to about 2,400 people (0.6% of the workforce of 1,000,000 people). Calms the province by about 0.5 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Maize farm**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Ranch**: Gives work to about 400 people (0.1% of the workforce of 1,000,000 people). Calms the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Fishing harbour**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
-- **Plantation**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Sugar plantation**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Phosphate mine**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Tea plantation**: Gives work to about 1,200 people (0.3% of the workforce of 1,000,000 people). Calms the province by about 1.2 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
+- **Coffee plantation**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Cocoa plantation**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Cotton farm**: Gives work to about 1,900 people (0.5% of the workforce of 1,000,000 people). Quickens the province's growth by 0 points a year, for 8 years.
+- **Iron mine**: Gives work to about 1,100 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Copper mine**: Gives work to about 1,100 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Bauxite mine**: Gives work to about 1,100 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Nickel mine**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Zinc mine**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Tin mine**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
 - **Sawmill**: Gives work to about 500 people (0.1% of the workforce of 1,000,000 people). Quickens the province's growth by 0 points a year, for 8 years.
-- **Iron mine**: Gives work to about 1,100 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 1.0K barrels of oil a turn.
-- **Rare metals mine**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil and 500 t of gas and coal a turn.
-- **Uranium mine**: Gives work to about 400 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Rubber plantation**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Rare earths mine**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Lithium mine**: Gives work to about 600 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Cobalt mine**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Titanium mine**: Gives work to about 800 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Oil field**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Gas works**: Gives work to about 500 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Coal mine**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.6 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Uranium mine**: Gives work to about 400 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Gold mine**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Gem mine**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 1.6 points. Quickens the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
 - **Offshore rig**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points.
 - **Offshore wind farm**: Gives work to about 120 people (0% of the workforce of 1,000,000 people). Quickens the province's growth by 0 points a year, for 8 years.
 - **Sea fishery**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. If it is bombed or closed the district turns angry.

@@ -19,6 +19,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { battlePids, battleAt } from '@/store/landWar';
 import { comingFights, fightAt, seaFights } from '@/store/battles';
 import { needs, type Need } from '@/store/needs';
+import { brokenIn, brokenPlaces } from '@/store/damage';
 import { baseZones } from '@/store/baseZones';
 import { zoneById, zonesOf } from '@/sim/zones';
 import { portCell } from '@/sim/naval';
@@ -42,7 +43,7 @@ interface Base { key: string; at: Place; pid: number; w: number; h: number; rank
 export interface UnitMark extends Base { kind: 'units'; side: 'own' | 'enemy' | 'ally'; nation: string; ids: string[]; icon: string; strength: number; short: boolean; label: string; picked: boolean }
 export interface StretchMark extends Base { kind: 'stretch'; us: string; them: string; ours: number; theirs: number; share: number; sure: boolean; ids: string[] }
 export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number; /** They have only just met: it is fought when the turn ends. */ coming: boolean }
-export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base'; says: string; bad: boolean; need?: Need; bases?: InstallationKind[]; count: number }
+export interface SignMark extends Base { kind: 'need' | 'rebels' | 'base' | 'broken'; says: string; bad: boolean; /** How far the repairs are, when all of it is being put right. */ part?: number; need?: Need; bases?: InstallationKind[]; count: number }
 /** A national project where it stands: growing stage by stage, then there for good. */
 export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; says: string }
 /** A flood, a strike, a find, a fair: at its own place on the map. */
@@ -50,7 +51,7 @@ export interface HappeningMark extends Base { kind: 'happening'; says: string; i
 export type Mark = HappeningMark | UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
 
 /** Size on the screen, px. */
-export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], rebels: [28, 28] } as const;
+export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], base: [26, 26], broken: [28, 28], rebels: [28, 28] } as const;
 /** Map units in one px of the screen, at this height of the camera. */
 export const mapPerPx = (alt: number, h: number) => (alt * 0.6886) / Math.max(1, h);
 /** Rounded to steps of half as much again, so groups do not change with every turn of the wheel. */
@@ -209,6 +210,12 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   }
   // what needs us
   if (v.alt < 0.7) for (const [pid, list] of group(needs().filter((n) => !n.battle), (n) => n.pid)) { const at = centre(pid); if (at) add({ kind: 'need', key: `need${pid}`, at, pid, ...size('need'), rank: list.some((n) => n.bad) ? 3 : 8, says: list.map((n) => n.why).join('. '), bad: list.some((n) => n.bad), need: list[0], count: list.length }); }
+  // what is damaged, where it stands: one mark for a province, and a bar on it while it is put right
+  if (!far) for (const pid of brokenPlaces()) {
+    const list = brokenIn(pid), at = (list[0]?.zone != null && zoneById(list[0].zone)?.c) || centre(pid); if (!list.length || !at) continue;
+    const mending = list.every((b) => b.mending);
+    add({ kind: 'broken', key: `broken${pid}`, at: at as Place, pid, ...size('broken'), rank: mending ? 8.5 : 4.2, says: `${list.slice(0, 3).map((b) => `${b.name}: ${b.mending ? `under repair, ${b.mending.turns} turn${b.mending.turns === 1 ? '' : 's'} left` : b.state}`).join('. ')}${list.length > 3 ? `. And ${list.length - 3} more` : ''}. Click to repair`, bad: !mending, count: list.length, part: mending ? Math.min(...list.map((b) => b.mending!.part)) : undefined });
+  }
   // what happens in one place: ours, and what goes on elsewhere
   if (v.alt < 0.7) for (const x of useHappenings.getState().list) { if (hours >= x.until || (x.nation !== me && far)) continue; const at = centre(x.pid); if (at) add({ kind: 'happening', key: `hap${x.id}`, at, pid: x.pid, ...size('need'), rank: x.nation === me ? 6 : 9, says: titleOf(x), icon: PLACE_ICON[x.kind], bad: !x.done && (x.kind === 'flood' || x.kind === 'strike') }); }
   // land that rose against us: one torn flag for ground that lies together

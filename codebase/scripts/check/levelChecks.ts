@@ -1,4 +1,5 @@
 /** Towns that hold several buildings, defences that share a zone, and their levels (docs/SPEC_LIVING_MAP.md 5). */
+import { turnsFor } from '@/store/works';
 import { BUNKER, LINES, levelOf, lineOf, nextOf } from '@/config/levels';
 import { TOWN } from '@/config/zones';
 import { BUILDING_BY_CODE } from '@/config/buildings';
@@ -67,7 +68,7 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: s.sites[pid].map((x) => (x.id === id ? { ...x, doneAt: 0 } : x)) } }));
     for (const lv of [2, 3]) {
       const was = fortTierOf(pid), r = raiseOf(id, 'PAK')!, purse = useSimStore.getState().treasury as number, u = upgrade(id, 'PAK');
-      ok(u.ok && r.level === lv && Math.abs(purse - (useSimStore.getState().treasury as number) - r.cost) < 1 && fortTierOf(pid) === was && !!developmentsAt(pid).find((d) => d.id === id)?.raising, `to level ${lv}: paid, under way, and the old works still count (${u.reason ?? r.name})`);
+      ok(u.ok && r.level === lv && Math.abs(purse - (useSimStore.getState().treasury as number) - r.cost / turnsFor(r.days)) < 1 && fortTierOf(pid) === was && !!developmentsAt(pid).find((d) => d.id === id)?.raising, `to level ${lv}: paid, under way, and the old works still count (${u.reason ?? r.name})`);
       useSimStore.setState({ gameHours: hours() + (r.days + 1) * 24 }); tickBuildings(hours());
       ok(developmentsAt(pid).find((d) => d.id === id)?.level === lv && fortTierOf(pid) > was, 'then it stands, and the province holds better');
     }

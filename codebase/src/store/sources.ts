@@ -5,7 +5,7 @@
 import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { WORKS } from '@/config/armsDictionary';
 import { AMMO_RULES, STOCK_IDS, type StockId } from '@/config/stockpiles';
-import { groundOf, groundYield, stockFed, worksYield } from '@/sim/stockpiles';
+import { groundOf, groundYield, stockFed, worksMakes, worksYield } from '@/sim/stockpiles';
 import { domainOfType, isActive } from '@/sim/units';
 import { arsenalsAtWork, workingMakers, FACTORY } from '@/store/arsenals';
 import type { ValueId } from '@/store/barFacts';
@@ -59,7 +59,7 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
   for (const code of SEA_WORKS) for (const x of sitesCoded(code)) if (x.doneAt <= h && earnerOf(x.pid) === me) add(x.pid, rigGives(x.pid, id, code) * takenShare(x.pid, me), true);
   for (const x of savedNow(h)) if (x.holder === me && STOCK_IDS[x.k] === id) add(x.pid, x.amount, true);
   if (id === 'AMMO') for (const x of arsenalsAtWork(h)) if (x.holder === me) add(x.pid, AMMO_RULES.perFactory, true);
-  if (id in WORKS) for (const m of workingMakers(h)) if (m.id === id && m.holder === me) add(m.pid, WORKS[m.id].makes * m.share, true);
+  if (id in WORKS) for (const m of workingMakers(h)) if (m.id === id && m.holder === me) add(m.pid, worksMakes(m.id, m.holder) * m.share, true);
   const list = [...by.values()], sum = list.reduce((n, s) => n + s.amount, 0), made = flowsNow().get(me)?.made[STOCK_IDS.indexOf(id)] ?? 0;
   if (sum > 0 && made > 0) for (const s of list) s.amount *= made / sum; // new mines, blockades and damage, spread over the places
   return list.sort((a, b) => b.amount - a.amount || a.pid - b.pid);
