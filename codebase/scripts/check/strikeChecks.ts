@@ -61,7 +61,7 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     ok(litZones([g], w.home).length === 0, 'our own ground is not');
     const before = unit(w.t).strength, plan = planStrike([g], w.field.id);
     ok(askOrder(w.at), 'a click on it asks'); const c = useUIStore.getState().confirm!;
-    ok(c?.zone === w.field.id && c.final === true && /strikes/.test(c.title) && /strength/.test(c.detail ?? '') && /Cannot be taken back/.test(c.detail ?? '') && !WORDS.test(`${c.title} ${c.detail}`), `"${c?.title}: ${c?.detail}"`);
+    ok(c?.zone === w.field.id && c.final === true && /^Attack a zone of/.test(c.title) && /% lost/.test(c.detail ?? '') && !WORDS.test(`${c.title} ${c.detail}`), `"${c?.title}: ${c?.detail}"`);
     ok(unit(w.t).strength === before, 'nothing has happened yet');
     ok(plan.chance > 0.5 && /% chance to hit/.test(c.detail ?? ''), `it says how likely it is to hit: ${pct(plan.chance)}`);
     confirmNow(); const lost = 1 - unit(w.t).strength / before, p = plan.units[0], went = useStrikeStore.getState().events.at(-1)!;
@@ -128,7 +128,7 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     useUnitMarkerStore.getState().setGroup(ids); useZoneSelect.setState({ pid: w.at, zone: w.field.id });
     const each = waves(ids).map((x) => planStrike(x, w.field.id)); ok(each.every((x) => x.ok), `both can: ${each.map((x) => x.reason ?? 'yes').join(', ')}`);
     askOrder(w.at); const c = useUIStore.getState().confirm!;
-    ok(/^2 units strike/.test(c?.title ?? '') && /First the missiles/.test(c.detail ?? '') && /Then the aircraft/.test(c.detail ?? '') && !WORDS.test(`${c.title} ${c.detail}`), `"${c?.title}: ${c?.detail}"`);
+    ok(/^Attack a zone of/.test(c?.title ?? '') && /First the missiles/.test(c.detail ?? '') && /Then the aircraft/.test(c.detail ?? '') && !WORDS.test(`${c.title} ${c.detail}`), `"${c?.title}: ${c?.detail}"`);
     const n = useStrikeStore.getState().events.length; confirmNow();
     ok(useStrikeStore.getState().events.length === n + 2 && ids.every((id) => /struck this turn|fired this turn/.test(strikerWhyNot(unit(id)) ?? '')), `both have struck: ${ids.map((id) => strikerWhyNot(unit(id))).join(', ')}`);
     useZoneSelect.setState({ pid: null, zone: null }); useUnitMarkerStore.getState().setGroup([]);

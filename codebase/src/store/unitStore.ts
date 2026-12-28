@@ -50,6 +50,7 @@ import { isRetired, specOf } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
 import { agingMonth } from '@/store/aging';
 import { unitOf } from '@/config/armsDictionary';
+import { onAnyZone, placeWhyNot } from '@/store/placing';
 import { crewOf, joinPower, keepPerYear, NO_SEA, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -199,7 +200,7 @@ interface UnitState {
   raiseCost: (type: UnitType, model?: string) => number;
   /** Raise a unit of `type` at our installation in `province`. */
   /** `model` = a catalogue code of that type (config/models); absent = the plain one. */
-  raise: (type: UnitType, province: number, model?: string) => { ok: boolean; reason?: string };
+  raise: (type: UnitType, province: number, model?: string, /** Where it stands from the first day: on this zone, not at a base (soldiers, guns and launchers; store/placing). */ zone?: number) => { ok: boolean; reason?: string };
   /** Move a squadron or ship to another of our bases with room for it. */
   rebase: (id: string, province: number, asAI?: boolean) => { ok: boolean; reason?: string; days?: number };
   /** Name one of our naval bases as a ship's home port. */
@@ -950,7 +951,7 @@ export const useUnitStore = create<UnitState>()(
         return me ? priceOf(me, type, model) : 0;
       },
 
-      raise: (type, province, model) => {
+      raise: (type, province, model, zone) => {
         const me = playerActor();
         if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (RAISE_TURNS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
@@ -963,21 +964,23 @@ export const useUnitStore = create<UnitState>()(
         const why = made ? (madeOf(me, made) >= unitOf(made)!.size ? null : modelWhyNot(me, modelByCode.get(made)!) ?? notMade(me, made)) : x ? modelWhyNot(me, x) : null;
         const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
-        const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        const free = zone !== undefined && onAnyZone(type), inst = free ? undefined : get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
         if (inst && isKnockedOut(province, WORKS_AS[kind])) return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is out of work: repair it first` };
         if (inst?.lease) return { ok: false, reason: `We may station units at our base in ${nationName(inst.lease)}, not raise them there` };
         if (why) return { ok: false, reason: why };
         const people = poolShort(me, type); // somebody has to serve in it (S12)
         if (people) return { ok: false, reason: people };
         if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
-        if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
-        if ((domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
+        const no = free ? placeWhyNot(me, type, zone) : null;
+        if (no) return { ok: false, reason: no };
+        if (!inst && !free) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
+        if (inst && (domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
           return { ok: false, reason: domain === 'air' ? `${INSTALLATIONS.berths} squadrons already call this base home. Move one to another base, or build another`
             : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval base`
               : 'The army base is busy training. Wait, or build it up' };
         }
         if (!roomLeft(me, type)) { const p = landPlaces(me); return { ok: false, reason: `Our army bases are full: ${p.used} units live in ${p.all} places. Build another base, or enlarge one` }; }
-        if (domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
+        if (!free && domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: NO_SEA };
         const crew = made ? crewOf(me, made) : undefined, charge = crew ? crew.money : cost;
@@ -991,10 +994,10 @@ export const useUnitStore = create<UnitState>()(
         spendBag(me, bag, 'Raising units');
         // ...and whole turns, more where the defence industry is idle
         const turns = made ? unitOf(made)!.turns : turnsFor(me, type, model);
-        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(domain === 'land' && inst.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone its army base stands on
+        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(free ? { zone } : domain === 'land' && inst?.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone picked for it, or the one its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
-        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ready in ${turns} turn${turns === 1 ? '' : 's'}.${charge > 0 ? ` ${money(charge)}` : ''}${Object.keys(bag).length ? ` and ${bagText(bag)}` : ''}.`, true);
+        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${free ? 'In' : `${INSTALLATION_LABEL[kind]} in`} ${useWorldStore.getState().provinces.get(province)?.name}; ${turns === 1 ? 'it stands there next turn' : `ready in ${turns} turns`}.${charge > 0 || Object.keys(bag).length ? ` It took ${[charge > 0 ? money(charge) : '', Object.keys(bag).length ? bagText(bag) : ''].filter(Boolean).join(' and ')}.` : ''}`, true);
         return { ok: true };
       },
 

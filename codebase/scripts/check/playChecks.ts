@@ -26,7 +26,7 @@ import { FIND_GROUPS, foundPlaces, tick, tickAll, useFind } from '@/store/mapFin
 import { navalWarDay, seaOdds } from '@/store/navalWar';
 import { nextTurnMoney } from '@/store/nextTurn';
 import { useNotificationStore } from '@/store/notificationStore';
-import { orderMissiles, plantsOf, plantView, setDesign, tickPlants } from '@/store/plants';
+import { orderMade, plantsOf, plantView, setDesign, tickPlants } from '@/store/plants';
 import { planSea, strikeSea } from '@/store/seaStrike';
 import { useSimStore } from '@/store/simStore';
 import { flowsNow, stockOf, useStockpiles } from '@/store/stockpiles';
@@ -62,19 +62,18 @@ export function playChecks({ run, ok, freshCampaign }: Kit) {
     freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 }); hold('IND', 1e6);
     const s = plantsOf('IND').find((x) => plantView(x.id)?.kind === 'MISSILE')!, v = () => plantView(s.id)!, count = () => forceCounts('IND').find((f) => f.id === 'MISSILES')!;
     useWarfare.setState((w) => ({ stocks: { ...w.stocks, IND: Object.fromEntries([...Object.keys(MISSILES), 'interceptor'].map((k) => [k, 0])) as never } }));
-    orderMissiles(s.id, 20); const per = v().perTurn, type = v().design;
+    orderMade(s.id, 20); const per = v().perTurn, type = v().design;
     ok(v().order!.n === 20 && v().order!.done === 0 && v().order!.turns === Math.ceil(20 / per), `20 ordered: ${per} a turn, done in ${v().order!.turns} turns`);
-    ok(count().n === 0 && count().coming === per && missilesComing('IND').get(type) === per, `the bar says none, and +${count().coming} next turn`);
-    for (let t = 1; t <= 2; t++) { set(hours() + 168); tickPlants(); ok(count().n === per * t && v().order!.done === per * t, `after turn ${t} the bar says ${count().n}, the order ${v().order!.done} of 20`); }
-    orderMissiles(s.id, 5); ok(v().order!.n === 25, 'five more go on top of the order');
-    for (let t = 0; t < 6; t++) { set(hours() + 168); tickPlants(); }
-    ok(count().n === 25 && v().order!.done === 25 && v().perTurn === 0 && count().coming === 0, `it stops at ${count().n}, no more and no less`);
+    const day = () => { set(hours() + 168); tickPlants(); };
+    for (let t = 1; t <= 4; t++) { const said = count().coming, was = count().n; day(); const now = Math.min(20, Math.floor((per * t + 1e-6) / 10) * 10); ok(count().n === now && now - was === said && v().order!.done === now, `turn ${t}: the bar said +${said} and has ${count().n}, whole salvos of ten`); }
+    orderMade(s.id, 5); ok(v().order!.n - v().order!.done === 10, 'five more are ordered as a salvo of ten');
+    for (let t = 0; t < 4; t++) day();
+    ok(count().n === 30 && v().perTurn === 0 && count().coming === 0, `it stops at ${count().n}, no more and no less`);
     // another type: set up first, and the time told holds that too
-    orderMissiles(s.id, 20); const before = v().order!.turns!; ok(setDesign(s.id, 'SRBM').ok, 'set to the short ballistic missile');
-    const told = v().order!.turns!; ok(told > before && v().order!.n === 20, `set up first: ${told} turns in all instead of ${before}`);
-    let took = 0; while (v().order!.done < 20 && took < 40) { set(hours() + 168); tickPlants(); took++; }
-    ok(took === told, `it said ${told} turns and took ${took}`);
-    orderMissiles(s.id, 0); ok(v().order!.n === 0 && missilesComing('IND').size === 0, 'and it can be stopped');
+    ok(setDesign(s.id, 'SRBM').ok, 'set to the short ballistic missile'); orderMade(s.id, 20);
+    const told = v().order!.turns!; let took = 0; while (v().order!.done < 20 && took < 40) { day(); took++; }
+    ok(took === told, `it said ${told} turns with the setting up, and took ${took}`);
+    orderMade(s.id, 0); ok(v().order!.n === 0 && missilesComing('IND').size === 0, 'and it can be stopped'); void type;
     for (const t of [v().says, count().says]) ok(!WORDS.test(t), t);
   });
 

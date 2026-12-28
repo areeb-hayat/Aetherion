@@ -20,12 +20,18 @@ import { money } from '@/lib/format';
 import { z } from '@/config/tokens';
 import { Button } from '@/ui/kit';
 import { BunkerWords, Raise } from '@/features/district/Raise';
+import { openFactory } from '@/store/factoryOpen';
+import { plantView } from '@/store/plants';
+import { earnerOf } from '@/store/zoneHold';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 
 const useMenu = create<{ at: { pid: number; zone: number; x: number; y: number } | null }>(() => ({ at: null }));
 
 /** A zone clicked at (x, y): if something stands on it, offer what can be done. */
 export function openWork(pid: number, zone: number, x: number, y: number) {
+  const plant = developmentsAt(pid).find((d) => d.zone === zone && d.state === 'intact' && plantView(d.id));
+  // a factory of ours opens on its board
+  if (plant && earnerOf(pid, zone) === playerActor()) { setTimeout(() => openFactory(plant.id), 0); return; }
   if (developmentsAt(pid).some((d) => d.zone === zone)) useMenu.setState({ at: { pid, zone, x, y } });
 }
 

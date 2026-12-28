@@ -87,9 +87,9 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Towed howitzer | $2.5M | 0.4 steel, 0.01 electronics, 0.1 explosives | 8 | 54 | open to all | all |
 | Self-propelled gun | $8M | 0.8 steel, 0.1 aluminium, 0.1 electronics, 0.2 explosives | 5 | 54 | Self-propelled guns, 2026 | generation 2.5 and newer |
 | Rocket artillery | $9M | 0.5 steel, 0.2 aluminium, 0.2 electronics, 0.4 explosives | 5 | 54 | Rocket artillery, 2026 | generation 2.5 and newer |
-| Missile launcher | $6M | 0.4 steel, 0.2 aluminium, 0.4 electronics | 3 | 18 | Missile launchers, 2026 | generation 2.5 and newer |
-| Ballistic missile launcher | $8M | 0.6 steel, 0.2 aluminium, 0.3 electronics | 3 | 18 | Missile launchers, 2026 | generation 2.5 and newer |
-| Coastal anti-ship battery | $6M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | Missile launchers, 2026 | generation 2.5 and newer |
+| Missile launcher | $6M | 0.4 steel, 0.2 aluminium, 0.4 electronics | 3 | 18 | open to all | all |
+| Ballistic missile launcher | $8M | 0.6 steel, 0.2 aluminium, 0.3 electronics | 3 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
+| Coastal anti-ship battery | $6M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
 | Modern rifles | $0.4M | 0.1 steel, 0.05 aluminium | 10 | 40 | Modern rifles, 2026 | generation 3 and newer |
 | Smart-sight rifles | $1.5M | 0.1 steel, 0.05 aluminium, 0.2 electronics | 8 | 40 | Smart-sight rifles, 2030 | none |
 | Anti-tank weapons | $3M | 0.05 steel, 0.1 aluminium, 0.15 electronics, 0.3 explosives | 8 | 40 | open to all | all |
@@ -100,7 +100,7 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Special forces kit | $5M | 0.1 aluminium, 0.3 electronics, 0.05 explosives, 0.1 rare materials | 4 | 20 | open to all | all |
 | Powered armour | $25M | 0.2 steel, 0.6 aluminium, 1.2 electronics, 0.4 rare materials | 2 | 40 | Directed energy and railguns, 2032 | none |
 
-18 aircraft of a kind are recruited as one squadron, with one button; it stands 2 turns later. It costs nothing more: each was paid for as it was made. The plants a country opens with rest until they are asked for something; any other rests with one squadron in store unless told otherwise. A finished hull is one ship. What one costs is paid as it is made, so a big ship is paid for turn by turn. A brigade of tanks or guns also needs its soldiers, trucks and shells: they cost what an infantry brigade costs. A country with works opens with one aircraft factory at 100 combat aircraft, one more at 700 and one more at 2000.
+18 aircraft of a kind are recruited as one squadron, with one button; it stands 1 turns later. It costs nothing more: each was paid for as it was made. The plants a country opens with rest until they are asked for something; any other rests with one squadron in store unless told otherwise. A finished hull is one ship. What one costs is paid as it is made, so a big ship is paid for turn by turn. A brigade of tanks or guns also needs its soldiers, trucks and shells: they cost what an infantry brigade costs. A country with works opens with one aircraft factory at 100 combat aircraft, one more at 700 and one more at 2000.
 
 Naval shipyards at the start: one for 8, another at 45, another at 130 warships and submarines. A new one stands only where we have a naval base. Tank and gun factories: one for 12, another at 60, another at 160 brigades. An ammunition factory grows into a weapons factory with its first line of weapons; its ammunition goes on. Only militia and rifle brigades are raised for money alone: every other unit is made or bought.
 

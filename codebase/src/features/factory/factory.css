@@ -1,0 +1,60 @@
+/* The factory's board (docs/SPEC_CLEAR_PLAY.md 8; the picture the owner picked: docs/mockups/factory/C-family-tree.jpg). Colours: config/tokens `theme`. */
+.fac { position: fixed; left: 24px; right: 24px; top: 146px; z-index: 40; height: min(760px, calc(100vh - 164px)); min-height: 420px; display: flex; flex-direction: column; color: var(--th-ink); outline: none; }
+.fac-top { position: relative; display: flex; align-items: stretch; flex: none; flex-wrap: wrap; border-bottom: 2px solid var(--th-ink); }
+.fac-name { flex: 1 1 300px; min-width: 0; padding: 12px 18px; }
+.fac-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; line-height: 1.15; font-weight: 700; }
+.fac-name p { font-size: 15px; color: var(--th-muted); }
+.fac-now { flex: 1.7 1 480px; min-width: 0; padding: 10px 26px 8px 0; font-size: 14px; }
+.fac-now > p, .fac-costs { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .fac-now b { font-variant-numeric: tabular-nums; }
+.fac-none { padding-top: 4px; font-size: 15px; font-weight: 600; }
+.fac-costs { min-height: 30px; padding-top: 4px; color: var(--th-muted); font-size: 13px; }
+.fac-bar { display: block; height: 14px; margin-top: 3px; background: var(--th-header); box-shadow: inset 0 0 0 1px var(--th-ink); }
+.fac-bar i { display: block; height: 100%; min-width: 1px; background: var(--th-action); box-shadow: inset 0 0 0 1px var(--th-ink); transition: width 320ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+.fac-thin { height: 11px; }
+.fac-then { display: flex; align-items: center; gap: 4px; color: var(--th-ink); } .fac-then > span:first-child { color: var(--th-muted); padding-right: 4px; }
+.fac-then button { min-height: 26px; padding: 0 9px; background: transparent; color: var(--th-ink); font-size: 13px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--th-line); }
+.fac-then button:hover:not(:disabled) { background: rgb(from var(--th-action) r g b / 0.24); } .fac-then button[aria-pressed='true'], .fac-count-on { background: rgb(from var(--th-action) r g b / 0.4); box-shadow: inset 0 0 0 1px var(--th-ink); }
+.fac-then button:disabled { opacity: 0.4; }
+.fac-count { display: inline-flex; align-items: center; box-shadow: inset 0 0 0 1px var(--th-line); } .fac-count button { box-shadow: none; font-size: 16px; } .fac-count b { min-width: 52px; text-align: center; font-weight: 600; }
+.fac-tabs { display: grid; flex: none; grid-template-columns: 1fr 1fr; width: 296px; }
+.fac-tabs button { font-size: 17px; font-weight: 700; color: var(--th-muted); background: transparent; transition: background-color 120ms; } .fac-tabs button:hover { background: var(--th-header); }
+.fac-tabs [aria-selected='true'], .fac-tabs [aria-selected='true']:hover { background: var(--th-ink); color: var(--th-panel); }
+.fac-all { flex: none; padding: 0 16px; background: transparent; color: var(--th-ink); font-size: 14px; font-weight: 600; border-left: 1px solid var(--th-hair); } .fac-all:hover, .fac-x:hover { background: var(--th-header); }
+.fac-x { flex: none; width: 52px; background: transparent; color: var(--th-ink); font-size: 24px; line-height: 1; }
+.fac-rest { display: flex; flex: 1 0 100%; align-items: center; gap: 14px; padding: 7px 18px; font-size: 15px; font-weight: 600; background: rgb(from var(--th-war) r g b / 0.12); color: var(--th-war); }
+.fac-body { display: flex; flex: 1; min-height: 0; }
+.fac-tree { flex: 1; min-width: 0; overflow: auto; } .fac-tree svg { position: absolute; inset: 0; }
+.fac-line { fill: none; stroke: var(--th-line); stroke-width: 2; } .fac-line-open { stroke: var(--th-ink); stroke-width: 3; }
+.fac-node { position: absolute; display: flex; flex-direction: column; padding: 5px 5px 7px; text-align: left; background: var(--th-photo); color: var(--th-ink); box-shadow: 0 1px 1px var(--th-shadow), 3px 6px 12px rgb(from var(--th-shadow) r g b / 0.3); transition: translate 140ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+.fac-node:hover { translate: 0 -3px; } .fac-node:active { translate: 0 0; } .fac-node[aria-pressed='true'] { outline: 3px solid var(--th-action); }
+.fac-shot { flex: 1; min-height: 0; width: 100%; border: 0; transition: filter 200ms; }
+.fac-node b, .fac-node > span:not(.fac-bar) { overflow: hidden; flex: none; padding: 0 7px; text-overflow: ellipsis; white-space: nowrap; }
+.fac-node b { padding-top: 5px; font-size: 15px; line-height: 1.25; font-weight: 700; } .fac-node > span:not(.fac-bar) { font-size: 13px; line-height: 1.35; color: var(--th-muted); } .fac-node .fac-bar { flex: none; margin: 4px 7px 3px; }
+.fac-dark .fac-shot { filter: grayscale(0.9) opacity(0.55); }
+.fac-side { display: flex; flex: none; flex-direction: column; gap: 8px; width: 344px; padding: 22px 20px 16px 8px; font-size: 15px; line-height: 1.3; }
+.fac-large { flex: none; width: 100%; height: clamp(104px, 16vh, 190px); border-width: 4px; }
+.fac-mid { display: flex; flex: 0 1 auto; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.fac-side h3, .fac-grow h3 { font-size: 20px; line-height: 1.2; font-weight: 700; }
+.fac-side dl { display: grid; } .fac-side dl div { display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; border-top: 1px solid var(--th-hair); font-size: 14px; } .fac-side dt { flex: none; color: var(--th-muted); } .fac-side dd { text-align: right; font-weight: 600; }
+.fac-note { font-size: 13px; line-height: 1.35; color: var(--th-muted); } .fac-state { font-weight: 700; } .fac-bad { color: var(--th-war); font-weight: 600; }
+.fac-go { flex: none; min-height: 48px; padding: 4px 16px; background: var(--th-action); color: var(--th-on-action); font-size: 17px; font-weight: 700; text-align: center; box-shadow: inset 0 0 0 1px var(--th-ink), 3px 3px 0 var(--th-ink); transition: translate 90ms, box-shadow 90ms, filter 120ms; }
+.fac-go small { display: block; font-size: 13px; font-weight: 500; } .fac-go:hover { filter: brightness(1.06); } .fac-go:active { translate: 2px 2px; box-shadow: inset 0 0 0 1px var(--th-ink), 1px 1px 0 var(--th-ink); }
+.fac-two { min-height: 34px; padding: 0 12px; background: transparent; color: var(--th-ink); font-size: 14px; font-weight: 600; text-align: center; box-shadow: inset 0 0 0 1px var(--th-line); } .fac-two:hover { background: rgb(from var(--th-action) r g b / 0.24); }
+.fac-more { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; font-size: 13px; }
+.fac-grow { display: grid; grid-template-columns: 420px minmax(0, 460px); gap: 28px; padding: 28px; font-size: 16px; } .fac-grow > div { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; } .fac-grow .fac-large { height: 260px; }
+.fac-list { flex: 1; min-height: 0; overflow-y: auto; }
+.fac-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 210px; align-items: center; gap: 24px; padding: 0 20px 0 0; border-bottom: 1px solid var(--th-hair); }
+.fac-row-open { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 7px 18px; background: transparent; color: var(--th-ink); text-align: left; } .fac-row-open:hover { background: rgb(from var(--th-action) r g b / 0.18); }
+.fac-row-shot { flex: none; width: 104px; height: 58px; } .fac-row-name { min-width: 0; } .fac-row-name b { display: block; font-size: 17px; font-weight: 700; } .fac-row small { font-size: 14px; } .fac-row-name small { color: var(--th-muted); }
+.fac-row-bar .fac-bar { margin-top: 2px; }
+@media (max-width: 1180px) { .fac-side { width: 284px; } .fac-tabs { width: 210px; } .fac-now { flex-basis: 340px; } }
+@media (prefers-reduced-motion: reduce) { .fac-node, .fac-bar i { transition: none; } .fac-node:hover { translate: none; } }
+
+/* what waits for us on the edge of the table */
+.edge { position: absolute; left: 12px; bottom: 100%; display: flex; gap: 6px; padding-bottom: 0; }
+.edge button { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px; font-size: 14px; font-weight: 600; box-shadow: var(--th-shadow-card); transition: translate 140ms cubic-bezier(0.2, 0.7, 0.3, 1); }
+.edge button:hover { translate: 0 -2px; }
+.edge .edge-ready { background: var(--th-action); color: var(--th-on-action); }
+.ready { display: flex; width: 312px; height: 163px; gap: 12px; padding: 10px; }
+.ready .ready-shot { flex: none; width: 128px; height: 143px; }
+.ready > div { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.25; } .ready b { font-size: 16px; line-height: 1.15; } .ready .ready-do { display: flex; flex-direction: column; gap: 5px; margin-top: auto; } .ready .gold { min-height: 38px; font-size: 16px; } .ready .plain { min-height: 30px; }

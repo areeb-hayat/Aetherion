@@ -19,7 +19,7 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { earningsOf, RIG } from '@/store/earnings';
 import { landmarkEffects, landmarkGives, landmarkZone, watchLandmarks, wonderGives, forgetLandmarks } from '@/store/landmarks';
 import { marketWatchDay, resetMarketWatch } from '@/store/marketWatch';
-import { lineOf, nextPlantMoney, orderMissiles, plantsOf, setDesign, stopped, tickPlants } from '@/store/plants';
+import { lineOf, nextPlantMoney, orderMade, plantsOf, setDesign, stopped, tickPlants } from '@/store/plants';
 import { usePrestige } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
 import { sourcesOf } from '@/store/sources';
@@ -95,7 +95,7 @@ export function holdChecks({ run, ok, freshCampaign, play }: Tools) {
     take(plant.pid, 'IND');
     const mine = plantsOf('IND').find((x) => x.id === plant.id);
     ok(!!mine && plantsOf('IND').length > n && !plantsOf('PAK').some((x) => x.id === plant.id) && stopped(mine!) === null, 'a missile factory is one of ours now, and it stands ready');
-    ok(!setDesign(plant.id, 'CRUISE', 'PAK').ok, 'its old owner has nothing to say there'); orderMissiles(plant.id, 500);
+    ok(!setDesign(plant.id, 'CRUISE', 'PAK').ok, 'its old owner has nothing to say there'); orderMade(plant.id, 500);
     ok(lineOf(plant.id).level === theirs.level && nextPlantMoney('IND') > 0, 'it keeps its lines and we pay for what it makes'); tickPlants(1);
     take(plant.pid, null); ok(plantsOf('PAK').some((x) => x.id === plant.id) && lineOf(plant.id).order?.n !== 500, 'taken back, it takes no more orders from us');
     useWorldStore.getState().transfer([plant.pid], 'IND'); try { tickBuildings(hours() + 48); ok(useBuildingStore.getState().sites[plant.pid].every((x) => x.nation === 'IND') && takenShare(plant.pid, 'IND') === 1, 'ground won for good brings what stands on it, whole'); } finally { useWorldStore.getState().transfer([plant.pid], 'PAK'); }

@@ -329,7 +329,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     }
     ok(out > 0 && gone > 0 && stay === 0, `beaten and cut off, some give up (${gone}) and some cut their way out to our ground (${out})`);
     // guns left alone with the enemy do not hold a province by themselves
-    useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.id !== 'guard' && u.id !== 'trap'), { ...guard, id: 'guns', type: 'ARTILLERY' as const, model: undefined, location: pid, zone: undefined, order: undefined, strength: 1, morale: undefined, posture: undefined }, { ...s.units.find((u) => u.nation === a && u.type === 'INFANTRY')!, id: 'taker', location: pid, zone: undefined, order: undefined, strength: 1, morale: undefined, cutDays: 0, posture: undefined }], rev: s.rev + 1 }));
+    useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.id !== 'guard' && u.id !== 'trap' && !(u.nation === d && u.location === pid)), { ...guard, id: 'guns', type: 'ARTILLERY' as const, model: undefined, location: pid, zone: undefined, order: undefined, strength: 1, morale: undefined, posture: undefined }, { ...s.units.find((u) => u.nation === a && u.type === 'INFANTRY')!, id: 'taker', location: pid, zone: undefined, aim: mainZone(pid), order: undefined, strength: 1, morale: undefined, cutDays: 0, posture: undefined }], rev: s.rev + 1 }));
     let left = 0; while (left < 20 && get('guns')?.location === pid) { day(); left++; }
     ok(left < 20, `guns whose infantry is gone do not hold a province alone (${left} days)`);
     // a beaten defender with no road back goes into its city

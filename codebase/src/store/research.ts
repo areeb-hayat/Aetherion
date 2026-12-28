@@ -11,7 +11,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { AI_RESEARCH, TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/research';
-import { MISSILES, PLANTS, STUDIED_AT, STUDY, type PlantKind } from '@/config/armsDictionary';
+import { MISSILES, PLANTS, STUDIED_AT, STUDY, STUDY_PACE, type PlantKind } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { modelByCode } from '@/config/models';
 import { MISSILE_FORCES, UNIT_TYPES } from '@/config/units';
@@ -87,7 +87,7 @@ export function techTree(nation: string, t = useSimStore.getState().gameHours): 
   const rate = researchRate(nation);
   const cur = s.current[nation];
   return TECHS.map((x): TechView => {
-    const at = STUDIED_AT[x.id], base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0, ...(at ? { at, turns: studyTurns(x) } : {}) };
+    const at = STUDIED_AT[x.id], base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0, ...(at ? { at, turns: turnsToStudy(nation, x) } : {}) };
     if (knows(nation, x.id)) return { ...base, state: 'known', progress: 1 };
     if (cur?.id === x.id) return { ...base, state: 'researching', progress: cur.points / x.cost, years: Math.max(0, (x.cost - cur.points) / rate) };
     const why = lockedBecause(nation, x, t);
@@ -98,6 +98,14 @@ export function techTree(nation: string, t = useSimStore.getState().gameHours): 
 
 /** Turns one factory needs to work a design out. */
 export const studyTurns = (x: Tech): number => Math.max(STUDY.least, Math.round(Math.sqrt(x.cost) * STUDY.turns));
+/** What a turn of a country's own work on it takes of what it takes in, and how much of a usual turn's work that is (config/armsDictionary STUDY_PACE). */
+export function studyPace(nation: string, x: Tech): { pace: number; money: number } {
+  const full = (x.cost * STUDY.point) / studyTurns(x), share = Math.max(1, (STUDY_PACE.share * (nationLedger(nation)?.revenue.total ?? 0)) / 52);
+  const pace = 1 / Math.max(STUDY_PACE.quick, Math.min(STUDY_PACE.slow, Math.pow(full / share, STUDY_PACE.bend)));
+  return { pace, money: Math.min(full * pace, share) };
+}
+/** Turns one factory of this country needs from the start. */
+export const turnsToStudy = (nation: string, x: Tech): number => Math.max(1, Math.ceil(studyTurns(x) / studyPace(nation, x).pace - 1e-6));
 /** What the right to use somebody else's work costs: a share of doing it oneself. */
 export const licencePrice = (x: Tech): number => (STUDIED_AT[x.id] ? x.cost * STUDY.point * STUDY.licence : x.cost * TECH.point * TECH.licence);
 /** How far a nation's factories are with a design, and in which province one is at it (store/plants fills it in). */

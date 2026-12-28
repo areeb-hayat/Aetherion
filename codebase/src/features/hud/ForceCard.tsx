@@ -3,14 +3,14 @@ import { seen, useHurt } from '@/store/hurt';
 import { UNIT_STATE } from '@/config/combatDictionary';
 import { INTERCEPTOR, MISSILES, MISSILE_IDS } from '@/config/armsDictionary';
 import { purposeOf } from '@/config/purpose';
-import { openTopic, showPlace, showWorks } from '@/store/askOrder';
+import { openTopic, showPlace } from '@/store/askOrder';
 import { pathPage, type PathGroup } from '@/store/weaponPath';
 import { money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 import { playerActor } from '@/store/diplomacyStore';
 import { FORCES, forceCounts, forcePlaces, forceTypes, missilesComing, unitsIn, type ForceId } from '@/store/forceBook';
 import { build, buildOptions } from '@/store/buildings';
-import { orderMissiles, plantsOf, plantView, usePlants } from '@/store/plants';
+import { plantsOf, plantView, usePlants } from '@/store/plants';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
@@ -21,6 +21,9 @@ import { useEffect, useState } from 'react';
 import { mapControl } from '@/map/mapControl';
 import { Button, Meter } from '@/ui/kit';
 import { Painted } from '@/ui/icons/Painted';
+import { doing } from '@/store/factoryBoard';
+import { openFactory } from '@/store/factoryOpen';
+import { turnsText } from '@/lib/turnText';
 import { CardFrame } from './CardFrame';
 
 const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
@@ -28,16 +31,15 @@ const Head = ({ children }: { children: string }) => <h3 className="mb-1 mt-4 bo
 const PATH_OF: Record<ForceId, PathGroup> = { LAND: 'LAND', AIR: 'AIR', NAVAL: 'SEA', MISSILES: 'MISSILES' };
 const close = () => useUIStore.getState().openSubject(null);
 
-/** One missile factory: what it makes, how far it is, and more to order without leaving the card. */
+/** One missile factory: what it does, how far it is, and the way to its board. */
 function Factory({ id, pid }: { id: string; pid: number }) {
-  const v = plantView(id); if (!v || !v.order) return null;
+  const v = plantView(id), now = doing(id); if (!v) return null;
   return (
-    <div className="border-b border-th-hair py-2 last:border-b-0" data-testid="force-factory">
-      <button data-noorder onClick={() => showWorks(pid, id)} className="flex w-full items-baseline justify-between gap-2 bg-transparent text-left text-th-row hover:underline"><b className="min-w-0 truncate">{place(pid)}</b><span className="shrink-0 text-th-label">{v.order.n === null ? 'without end' : v.order.n ? `${v.order.done} of ${v.order.n}` : 'nothing ordered'}</span></button>
-      <p className="text-th-label text-th-muted">{v.name}{v.perTurn > 0 ? `, ${Math.round(v.perTurn * 10) / 10} a turn` : ''}{v.order.turns !== null && v.order.n ? `, done in ${v.order.turns} turn${v.order.turns === 1 ? '' : 's'}` : ''}. {v.says}</p>
-      {!!v.order.n && <Meter value={v.order.done / v.order.n} />}
-      <div className="mt-1 flex gap-1">{[5, 20].map((n) => <Button key={n} onClick={() => orderMissiles(id, n)}>{v.order!.n ? `${n} more` : `Make ${n}`}</Button>)}<Button onClick={() => showWorks(pid, id, true)}>Another type</Button></div>
-    </div>
+    <button data-noorder data-testid="force-factory" onClick={() => openFactory(id)} className="block w-full border-b border-th-hair bg-transparent py-2 text-left last:border-b-0 hover:bg-th-header">
+      <span className="flex items-baseline justify-between gap-2 text-th-row"><b className="min-w-0 truncate">{place(pid)}</b>{v.bar && <span className="shrink-0 text-th-label">{turnsText(v.bar.left)} left</span>}</span>
+      <span className="block text-th-label text-th-muted">{now.word}{now.what ? `: ${now.what}` : ''}</span>
+      {v.bar && <Meter value={v.bar.share} />}
+    </button>
   );
 }
 

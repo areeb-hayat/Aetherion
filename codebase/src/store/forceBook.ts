@@ -1,5 +1,5 @@
 /** What we can fight with, counted for the top bar and lit on the map (owner, 2026-12-27: "a separate count for how many land, air and naval units i have and then upon click i get to see the highlighted bases or factories"; and missiles). It reads and changes nothing. */
-import { DESIGNS, MISSILES, MISSILE_IDS, type PlantKind } from '@/config/armsDictionary';
+import { DESIGNS, loadOf, MISSILES, MISSILE_IDS, type PlantKind } from '@/config/armsDictionary';
 import { INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
@@ -23,10 +23,10 @@ const armOf = (u: Unit): ForceId => { const d = domainOfType(u.type); return d =
 const all = (me: string): Unit[] => useUnitStore.getState().units.filter((u) => u.nation === me && (u.strength > 0 || !isActive(u)));
 export const unitsIn = (id: ForceId, me = playerActor() ?? ''): Unit[] => all(me).filter((u) => armOf(u) === id);
 
-/** What our missile factories add next turn, by type. */
+/** What our missile factories hand over next turn, by type: they leave by the salvo. */
 export function missilesComing(me = playerActor() ?? ''): Map<string, number> {
   const out = new Map<string, number>();
-  for (const s of plantsOf(me)) { const v = plantView(s.id); if (v?.kind !== 'MISSILE' || !v.perTurn || v.study || v.bomb?.on) continue; const n = Math.floor(Math.min(v.perTurn, v.order?.n != null ? v.order.n - v.order.done : Infinity) + lineOf(s.id).part + 1e-6); if (n > 0) out.set(v.design, (out.get(v.design) ?? 0) + n); }
+  for (const s of plantsOf(me)) { const v = plantView(s.id); if (v?.kind !== 'MISSILE' || !v.perTurn || v.study || v.bomb?.on) continue; const load = loadOf(v.design), n = Math.floor(Math.min(v.perTurn + lineOf(s.id).part, v.order?.n != null ? v.order.n - v.order.done : Infinity) / load + 1e-6) * load; if (n > 0) out.set(v.design, (out.get(v.design) ?? 0) + n); }
   return out;
 }
 export interface ForceCount { id: ForceId; n: number; coming: number; says: string }

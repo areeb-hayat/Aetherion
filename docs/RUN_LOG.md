@@ -878,3 +878,14 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
   - Of a group of the others' brigades only the first went to attack; now they go together.
 - **Speed.** A heavy week of a world war: about 2.1 s to watch and 1.3 s of work (0.11.0: 2.0 and 1.1). The armies at the start are larger, which is most of the difference.
 - Pictures: `docs/img/clear-play/08-*.jpg`, `09-*.jpg`.
+
+## Slice 10: the factory's board, and recruiting
+
+- **Each factory opens one wide board** (the family tree the owner picked): Build and Research, a photo of every design, lines from what leads to what, and the picked one large with its turns, money and goods.
+- **A bar fills by whole units.** Whatever is taken off keeps its bar and goes on where it stopped. "Then" says what comes next: rest, so many more, or without end.
+- **What is finished waits under Ready,** at the edge of the table. Recruit, then click one of the lit places, then Confirm: three clicks. If there is no base for it, the button says what to build.
+- **An empty launcher has two buttons:** load it, or make missiles for it.
+- **Research is done in the factory** and shown on the same board; three factories on one subject are faster, by the owner's own table.
+- Checks: `factory: 1` and on, and the older arms and plant checks brought to the new rules. Whole suite: 8,784 checks, 2 red, both of them checks that still asked for the old rules; both put right.
+- **Found on the way:** a unit bought abroad arrived without a word; orders promised a delivery reckoned by the piece; a factory that was being set up with no order had an empty line on the list.
+- Pictures: `docs/img/clear-play/10-*.jpg`.

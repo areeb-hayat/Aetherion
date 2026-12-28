@@ -92,7 +92,7 @@ export function pathChecks({ run, ok, freshCampaign }: Kit) {
     open('PAK'); for (const id of ['AIR-02', 'CRUISE', 'NUKE', 'NAV-05']) followPath(id, true);
     ok(followed().length === MOST_FOLLOWED, `${followed().length} at most`);
     pathOf('AIR-02').next!.act!.run(); let heard = 0;
-    for (let t = 0; t < 24 && !heard; t++) { for (let d = 0; d < 7; d++) oneDay(); tellPaths(); if (useNotificationStore.getState().log.some((x) => /Multirole fighter: recruit/i.test(x.headline))) heard = t + 1; }
+    for (let t = 0; t < 24 && !heard; t++) { for (let d = 0; d < 7; d++) oneDay(); tellPaths(); if (useNotificationStore.getState().log.some((x) => /Multirole fighter: place it/i.test(x.headline))) heard = t + 1; }
     ok(heard > 0, `the word that the squadron can be recruited comes after ${heard} turns`);
     followPath('AIR-02', false); ok(!('AIR-02' in (usePlants.getState().follow ?? {})), 'and it can be left again');
   });

@@ -12,6 +12,7 @@ import { Shot, shotOfBuilding, shotOfUnit } from '@/features/living/Shot';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { Dealt } from './rows';
+import { pathShot } from './PathCard';
 import { AttackRow } from './AttackRow';
 import { useAttack } from '@/store/attackOpen';
 import { colorsOf } from './sides';
@@ -46,7 +47,7 @@ export function OrderBar() {
   if (confirm?.attack && attack) return <AttackRow f={attack} refuse={refuse} />;
   if (confirm) return (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
-      {confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
+      {confirm.unit ? <Shot src={pathShot(confirm.unit)} className="order-shot" /> : confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
       <div className="order-says"><h2>{confirm.title}</h2>{confirm.why && <p data-testid="confirm-why" className="!text-th-war font-semibold">{confirm.why}</p>}{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
       <div className="order-do">
         <button data-noorder data-plain data-testid="confirm-go" className="gold" title={confirm.why ?? 'Enter'} disabled={!!confirm.why} onClick={confirmNow}>{confirm.why ? 'Not possible' : confirm.yes ?? 'Confirm'}</button>
@@ -57,7 +58,7 @@ export function OrderBar() {
   );
   if (pick) return (
     <Dealt><div role="status" data-testid="pick-bar" className="paper order order-pick">
-      <Painted name="aim" size={32} /><div className="order-says"><h2>{pick.label}</h2><p>The places that can be picked are lit on the map.</p></div>
+      {pick.placing ? <Shot src={pathShot(pick.placing)} className="order-shot" /> : <Painted name="aim" size={32} />}<div className="order-says"><h2>{pick.label}</h2><p>The places that can be picked are lit on the map.</p></div>
       <div className="order-do"><button data-noorder data-plain className="plain" title="Esc" onClick={() => useUIStore.getState().setPick(null)}>Cancel</button></div>
     </div></Dealt>
   );

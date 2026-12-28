@@ -396,6 +396,13 @@ function hubs(n: string, ok: (pid: number) => boolean): number[] {
   const mass = landmass(capital), near = held.filter((pid) => landmass(pid) === mass);
   return [capital, ...cutOffCentres(capital, near), ...held.filter((pid) => landmass(pid) !== mass), ...abroad];
 }
+/** Whether a province is joined to a country's supply, over its own ground and its friends'. */
+export function supplyReach(n: string): (pid: number) => boolean {
+  const d = useDiplomacyStore.getState(), friends = new Map<string, boolean>(), owners = useWorldStore.getState().provinces;
+  const pass = (pid: number) => { const h = controllerOf(pid); if (h === n) return true; let v = friends.get(h); if (v === undefined) friends.set(h, (v = !!h && (inDefencePact(n, h) || givesPassage(d.pairMods(n, h).treaties) || coBelligerents(n, h)))); return v; };
+  const f = supplyField(hubs(n, () => true), pass, (pid) => owners.get(pid)?.nationId === n && controllerOf(pid) === n, hubHead(n));
+  return (pid) => supplyLevel(f.get(pid)) > 0;
+}
 /** A garrison and logistics hub feeds further than an ordinary depot. */
 const hubHead = (n: string) => (pid: number): number => (leaseAt(pid, n, 'ACADEMY') ? OUT.reach.leased - OUT.reach.depot : 0);
 

@@ -26,6 +26,8 @@ import { useOpenCard } from './Dock';
 import { MapTools } from './MapTools';
 import { BaseRow, TheirBaseRow, GroupRow, Note, Pile, PlaceRow, UnitRow, waitingNotices, WeekSheet } from './rows';
 import { OrderBar } from './Shell';
+import { Edge, ReadyRow } from '@/features/factory/Recruit';
+import { useFactory } from '@/store/factoryOpen';
 
 /** The four views: each colours the map its own way and opens its panel; pressed again it puts the panel away. */
 export function Views() {
@@ -52,6 +54,8 @@ function useLaid(width: number): { key: string; row: ReactNode } | null {
   const sheet = useWeekCard((s) => s.sheet), running = useTurns((s) => s.running), toasts = useNotificationStore((s) => s.toasts), guide = useFirstSteps((s) => s.at);
   const paused = useWorks((s) => Object.keys(s.waits).length > 0);
   useUnitStore((s) => s.rev);
+  const ready = useFactory((s) => s.ready);
+  if (ready && !ask && !pick) return { key: 'ready', row: <ReadyRow /> };
   if (ask || pick) return { key: attack ? 'attack' : ask ? 'ask' : 'pick', row: <OrderBar /> };
   // beside a very wide card there is room for the notices only
   const tight = width - 470 < 420;
@@ -90,6 +94,7 @@ export function Table() {
   return (
     <div data-hud data-hud-name="table" className="desk pointer-events-auto z-10">
       <div className="desk-felt felt">
+        <Edge />
         <div className="brass"><Minimap /><MapTools /></div>
         <Views />
         <motion.div className="lay-room" initial={false} animate={{ width: Math.min(wide, most - 470) }} transition={M.spring.soft} data-testid="laid">

@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 9 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 10 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -753,3 +753,12 @@ The owner was not asked about these.
 59. No peace of ours is signed without our own signature, also when all our allies have agreed.
 60. A shot from afar lands at once and cannot be undone; an attack by land or a sailing can be taken back until the turn ends.
 61. A heavy week of war may use half of each picture's time (it was four tenths), so that it does not take longer to watch.
+62. A missile factory makes missiles by the salvo of 10 (interceptors too), so that a bar always ends in something you can fire.
+63. Soldiers, guns and launchers may be placed on any free zone of ours that our supply reaches; ships and squadrons go to their bases.
+64. Research in a factory costs 8% of what the country earns, at a pace of 0.6 to 1.8. Pakistan's longest is 96 turns, stealth bombers and supercarriers, about $101M a turn.
+65. The board shows goods and bases as steps only while one is missing; what is there needs no words.
+66. The crew of a new unit takes one turn: it stands the turn after it is placed. A unit waiting in the store costs a tenth of its upkeep.
+67. "Then" on the board has a third choice, Without end, for missiles and ammunition.
+68. Orders are for whole units: nobody makes one tank.
+69. Naval reactors have a card of their own on the shipyard's board, so that the way to submarines can be seen.
+70. The small bars over the factories on the map come with slice 12, with the rest of the tags.

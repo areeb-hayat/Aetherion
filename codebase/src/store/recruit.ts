@@ -17,7 +17,7 @@ import type { InstallationKind } from '@/config/installations';
 import type { Installation } from '@/sim/orbat';
 import { useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
-import { FIRST_POWER, KEEP_MOST, MODELS, modelByCode, UNIT_PRICE, WAGE_SPREAD, weightOf, PLAIN, UPKEEP_SHARE, supportRole, type ModelDef } from '@/config/models';
+import { FIRST_POWER, KEEP_MOST, MODELS, modelByCode, UNIT_PRICE, WAGE_SPREAD, weightOf, PLAIN, UPKEEP_SHARE, STORAGE_SHARE, supportRole, type ModelDef } from '@/config/models';
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import type { Bag } from '@/config/stockpiles';
 import { INSTALLATIONS, RAISE_TURNS, RAISED_AT } from '@/config/installations';
@@ -280,8 +280,12 @@ export function manpowerDrag(me: string | null, population: number): number {
 /** A year's upkeep of the bases built this campaign (the starting ones are already in the defence budget): the share of its price its row gives (config/developments). */
 export const baseUpkeepPerYear = (me: string | null): number => (me ? (1 - oreOf(me, 'zinc')) * useUnitStore.getState().installations.reduce((n, i) => n + (i.nation === me && i.paid ? i.paid * upkeepShare(BASE_CODE[i.kind]) : 0), 0) : 0);
 
+/** A year's keep of one finished unit in store; and of all that wait. */
+export const storagePerYear = (nation: string, code: string): number => { const x = modelByCode.get(code); return x ? keepPerYear(nation, x.type, code) * STORAGE_SHARE : 0; };
+const allStored = (nation: string): number => readyMade(nation).reduce((n, d) => n + (isKit(d) ? 0 : storagePerYear(nation, d) * Math.floor(madeOf(nation, d) / unitOf(d)!.size)), 0);
+
 /** A year's upkeep of everything the player raised this campaign and that is standing: units, the bases built for them, and the bases leased abroad with their rent (S7b). */
-export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) + baseUpkeepPerYear(me) + leaseBill(me) : 0);
+export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) + baseUpkeepPerYear(me) + leaseBill(me) + allStored(me) : 0);
 
 /** Monthly: what was raised this campaign costs money. It is a line in the ledger now (spending.military, so the balance, the bond need and the credit rating all see it); the monthly pass only makes the ledger take the units standing today. Returns what a month costs. */
 export function payUpkeepMonth(me: string | null): number {

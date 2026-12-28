@@ -20,7 +20,7 @@ import { CardFrame } from './CardFrame';
 const close = () => useUIStore.setState({ thing: null });
 const STANDS = { intact: 'At work', building: 'Being built', repairing: 'Under repair', pillaged: 'Damaged: it gives nothing until it is repaired' } as const, WORSE = 'Badly damaged: another hit leaves nothing of it';
 
-export function WorksCard({ pid, id, choose }: { pid: number; id: string; choose?: boolean }) {
+export function WorksCard({ pid, id }: { pid: number; id: string }) {
   useBuildingStore((s) => s.sites); useBuildingStore((s) => s.hurt); useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState(''), d = developmentsAt(pid).find((x) => x.id === id), place = useWorldStore.getState().provinces.get(pid)?.name ?? '';
   const slow = d?.code && d.state === 'intact' && earnerOf(pid, d.zone ?? undefined) === playerActor() ? powerSays(playerActor()!, d.code) : null;
@@ -37,7 +37,7 @@ export function WorksCard({ pid, id, choose }: { pid: number; id: string; choose
       </div>
       <Mend pid={pid} id={id} />
       {msg && <p role="status" className="mt-1 text-th-label text-th-war">{msg}</p>}
-      <Works d={d} pid={pid} onSay={setMsg} choose={choose} />
+      <Works d={d} pid={pid} onSay={setMsg} />
     </CardFrame>
   );
 }

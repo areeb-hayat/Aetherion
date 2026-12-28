@@ -216,7 +216,7 @@
 .laid { animation: laid 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes laid { from { opacity: 0; transform: translateY(10px); } }
 /* what came of an order, over the table */
-.reply { position: absolute; left: 18px; bottom: 224px; z-index: 30; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100vw - 36px)); padding: 10px 16px; font-size: 14px; line-height: 1.35; cursor: pointer; border-left: 5px solid var(--th-good); pointer-events: auto; animation: reply-in 180ms ease-out; }
+.reply { position: absolute; left: 18px; bottom: 264px; z-index: 45; display: flex; align-items: center; gap: 12px; max-width: min(760px, calc(100vw - 36px)); padding: 10px 16px; font-size: 14px; line-height: 1.35; cursor: pointer; border-left: 5px solid var(--th-good); pointer-events: auto; animation: reply-in 180ms ease-out; }
 .reply-bad { border-left-color: var(--th-war); }
 .reply b { display: block; font-size: 15px; font-weight: 600; } .reply span { color: var(--th-muted); }
 @keyframes reply-in { from { opacity: 0; translate: 0 8px; } }

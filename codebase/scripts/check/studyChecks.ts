@@ -9,9 +9,10 @@ import { domainOfType } from '@/sim/units';
 import { bombFactories, stationsOf } from '@/store/atom';
 import { useBuildingStore } from '@/store/buildings';
 import { useNuclearStore } from '@/store/nuclearStore';
-import { addMade, lineOf, madeOf, mayMake, plantBurn, plantsOf, plantView, setDesign, setKeep, setStudy, studyInFactory, tickPlants, usePlants, workedOn } from '@/store/plants';
+import { addMade, lineOf, madeOf, mayMake, plantBurn, plantsOf, plantView, orderMade, setDesign, setStudy, startMaking, studyBill, studyInFactory, tickPlants, usePlants, workedOn } from '@/store/plants';
 import { aiRecruitMonth, landPlaces } from '@/store/recruit';
 import { knows, startResearch, techTree } from '@/store/research';
+import { noPlace, placeBest } from '@/store/placing';
 import { useSimStore } from '@/store/simStore';
 import { tickStockpiles, useStockpiles } from '@/store/stockpiles';
 import { useUnitStore } from '@/store/unitStore';
@@ -40,14 +41,14 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
     const [a, b] = jets(); ok(!!a && !!b, 'India has two aircraft factories');
     const tech = 'stealthFighter', jet = 'AIR-03', old = 'AIR-02';
     ok(!knows('IND', tech) && !mayMake('IND', jet) && !setDesign(a.id, jet).ok, 'the stealth fighter cannot be made yet');
-    setDesign(b.id, old); setKeep(b.id, 5000); work(PLANTS.AIRCRAFT.tool.turns + 1); addMade('IND', old, -madeOf('IND', old));
+    setDesign(b.id, old); orderMade(b.id, 5000); work(PLANTS.AIRCRAFT.tool.turns + 1); addMade('IND', old, -madeOf('IND', old));
     ok(setStudy(a.id, tech).ok, 'one factory is set to it');
     const v = plantView(a.id)!, m0 = cash();
     ok(!!v.study && v.study.left >= 6 && v.study.cost > 50e6 && v.study.uses.length > 0 && v.perTurn === 0, `it says ${v.study?.left} turns, $${Math.round((v.study?.cost ?? 0) / 1e6)}M a turn, and makes nothing`);
     ok((plantBurn().get('IND')?.some((n) => n > 0)) ?? false, 'the prototypes take goods');
-    work(3); ok(madeOf('IND', old) >= 1 && workedOn('IND', tech) > 2.9 && cash() < m0 - 3 * v.study!.cost * 0.9, `meanwhile the other made ${madeOf('IND', old)}`);
+    work(3); ok(lineOf(b.id).part >= 1 && workedOn('IND', tech) > 2.9 && cash() < m0 - 3 * v.study!.cost * 0.9, `meanwhile the other got ${lineOf(b.id).part.toFixed(0)} of a squadron done`);
     setStudy(a.id, null); const had = workedOn('IND', tech); work(2); ok(workedOn('IND', tech) === had, 'stopped, the work done so far is kept');
-    setStudy(a.id, tech); setStudy(b.id, tech); const w0 = workedOn('IND', tech); work(1); ok(Math.abs(workedOn('IND', tech) - w0 - 2) < 0.05, 'two at it are twice as fast');
+    setStudy(a.id, tech); setStudy(b.id, tech); const w0 = workedOn('IND', tech); work(1); ok(Math.abs(workedOn('IND', tech) - w0 - 2 * studyBill(tech, 'IND').pace) < 0.05, 'two at it are twice as fast');
     work(Math.ceil(v.study!.left / 2) + 1);
     ok(knows('IND', tech) && !lineOf(a.id).study && !lineOf(b.id).study, 'then it is known and both are free again');
     ok(setDesign(a.id, jet).ok && setDesign(b.id, jet).ok, 'and both may make it');
@@ -57,18 +58,15 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
     const none = studyInFactory('newTanks', 'IND'); ok(!none.ok && /first/.test(none.reason ?? ''), `without such a factory: ${none.reason}`);
   });
 
-  run('homes: finished units with no room anywhere block their factory, which can still work on something new', () => {
+  run('homes: finished units wait as long as we like; with no base for them, the button builds one', () => {
     start();
-    const [a] = jets(), jet = 'AIR-02';
-    setDesign(a.id, jet); setKeep(a.id, 200); work(PLANTS.AIRCRAFT.tool.turns);
-    const air = U().installations;
-    useUnitStore.setState({ installations: air.filter((i) => !(i.nation === 'IND' && i.kind === 'AIR_BASE')) });
-    addMade('IND', jet, 18 - madeOf('IND', jet)); const n = madeOf('IND', jet); work(3);
-    const v = plantView(a.id)!; ok(madeOf('IND', jet) === n && /home/.test(v.says) && v.waiting === 1 && v.homes.length === 0, v.says);
-    ok(setStudy(a.id, v.studies.find((s) => !s.why)!.id).ok, 'its engineers can work on something new');
-    setStudy(a.id, null); useUnitStore.setState({ installations: air }); const free = plantView(a.id)!; ok(free.homes.length > 0, `with bases again there are ${free.homes.length} to choose from`);
-    const before = U().units.length; ok(free.homes[0].run().ok && U().units.length === before + 1 && madeOf('IND', jet) === n - 18, 'and the squadron moves in');
-    work(2); ok(madeOf('IND', jet) > n - 18, 'so the factory makes more');
+    const [a] = jets(), jet = 'AIR-02', air = U().installations;
+    startMaking(a.id, jet, null); work(20); ok(madeOf('IND', jet) === 18, 'a squadron is ready');
+    useUnitStore.setState({ installations: air.filter((i) => !(i.nation === 'IND' && i.kind === 'AIR_BASE')) }); work(18);
+    ok(madeOf('IND', jet) === 36 && plantView(a.id)!.waiting === 2, 'without a base the factory still goes on: both wait in store');
+    const none = noPlace(jet)!; ok(!!none && /full/.test(none.says) && none.build?.label === 'Build an air base' && !placeBest(jet).ok, `${none?.says}: ${none?.build?.label}`);
+    useUnitStore.setState({ installations: air }); const before = U().units.length;
+    ok(noPlace(jet) === null && placeBest(jet).ok && U().units.length === before + 1 && madeOf('IND', jet) === 18, 'with bases again one of them moves in');
   });
 
   run('homes: army bases hold only so many brigades, for the others as well', () => {

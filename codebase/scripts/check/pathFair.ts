@@ -10,6 +10,8 @@ import { sendDeal } from '@/store/dealDesk';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
+import { placeBest } from '@/store/placing';
+import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { pathOf } from '@/store/weaponPath';
 import { sellersOf, teachersOf } from '@/store/weaponSellers';
@@ -32,7 +34,7 @@ export function followWay(nation: string, id: string, most: number, how: 'make' 
       for (const r of press ? [] : p.steps.flatMap((s) => s.lacks ?? [])) { const l = listingsFor(nation, r).find((x) => x.ok); if (l) { let n = Math.min(l.units, Math.floor((cash() * 0.2) / Math.max(1, l.delivered))); while (n >= 1) { if (buyNow(l.id, n).ok) { clicks++; bought = true; break; } n = Math.floor(n / 2); } } }
       const a = p.next?.act;
       if (!a) { const why = p.next ? `${p.next.id}: ${p.next.says}` : ''; if (why && why !== last) said.push(`${turn}: ${(last = why)}`); if (!bought) break; continue; }
-      const r = a.run(), now = pathOf(id).next; clicks++;
+      const r = a.run(); if (useUIStore.getState().pick?.placing) { useUIStore.setState({ pick: null }); placeBest(id); clicks++; } const now = pathOf(id).next; clicks++;
       const line = `${turn}: [${a.label}] ${typeof r === 'string' ? r : ''}`;
       if (line.slice(line.indexOf('[')) !== last) said.push(line); last = line.slice(line.indexOf('['));
       if (now?.id === p.next?.id && now?.act?.label === a.label) break; // the same button again: it did nothing we can see

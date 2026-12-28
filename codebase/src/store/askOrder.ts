@@ -152,9 +152,9 @@ export function showPlace(pid: number): void {
   if (c) mapControl.focus(c[0], c[1]);
 }
 /** The card of one building, with its province picked on the map. */
-export function showWorks(pid: number, id: string, choose?: true): void {
+export function showWorks(pid: number, id: string): void {
   if (useUIStore.getState().selectedProvinceId !== pid) showPlace(pid);
-  useUIStore.setState({ thing: { kind: 'works', pid, id, ...(choose ? { choose } : {}) }, topic: null, subject: null, confirm: null, pick: null });
+  useUIStore.setState({ thing: { kind: 'works', pid, id }, topic: null, subject: null, confirm: null, pick: null });
 }
 export function showUnit(id: string): void {
   const u = useUnitStore.getState().units.find((x) => x.id === id), c = u && useWorldStore.getState().provinces.get(u.location)?.centroid;

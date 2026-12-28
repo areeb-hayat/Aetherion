@@ -96,7 +96,7 @@ export const MODELS: ModelDef[] = [
   // fires and air defence
   m('FIR-01', 'Towed howitzer', 'ARTILLERY', 2026, 2, 0.6, 0.6, 70, 40),
   m('FIR-02', 'Self-propelled gun', 'ARTILLERY', 2026, 3, 1, 1, 80, 60, { tech: 'mobileGuns' }),
-  m('FIR-03', 'Missile launcher', 'CRUISE', 2026, 3.5, 1, 1, 70, 1000, { tech: 'launchers', ...cm }),
+  m('FIR-03', 'Missile launcher', 'CRUISE', 2026, 3.5, 1, 1, 70, 1000, { ...cm }),
   m('ADA-01', 'Rocket artillery', 'ARTILLERY', 2026, 3, 1.2, 1.2, 80, 90, { tech: 'rocketGuns' }),
   m('ADA-02', 'Anti-aircraft gun', 'SAM_SHORT', 2026, 2, 1, 1, 70, 30, sam),
   m('ADA-03', 'Long-range air defence', 'SAM_LONG', 2026, 3.5, 1, 1, 60, 150, sam),
@@ -208,6 +208,8 @@ export const LIFTED = 0.8;
 /** Running cost of a unit raised in the campaign, share of its price a year
  *  (the starting order of battle is paid for by the defence budget). */
 export const UPKEEP_SHARE = 0.08;
+/** A finished unit that waits to be placed costs this share of its keep: guards and a dry shed (docs/SPEC_CLEAR_PLAY.md 8). */
+export const STORAGE_SHARE = 0.1;
 
 /** What one plain unit of a kind costs to stand up in a country that pays its people least, US dollars: weapons, vehicles, first shells and training (our reading of
  *  public programme prices, rounded). A model's own worth and premium come on top (docs/SPEC_REALISM.md 4.3). */

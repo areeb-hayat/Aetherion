@@ -2,7 +2,7 @@
  *  so a step never promises what the game then refuses. The nuclear weapon has its own steps (store/nuclearPath). The card: features/hud/PathCard. */
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { CARRIERS } from '@/config/carriers';
-import { batchOf, DESIGNS, INTERCEPTOR, isKit, isMissileId, MISSILES, PLANTS, STUDIED_AT, designWord, unitOf, type PlantKind } from '@/config/armsDictionary';
+import { batchOf, DESIGNS, INTERCEPTOR, isKit, isMissileId, loadOf, MISSILES, PLANTS, STUDIED_AT, designWord, unitOf, type PlantKind } from '@/config/armsDictionary';
 import { INSTALLATION_LABEL, RAISED_AT } from '@/config/installations';
 import { codeOf, MODELS, modelByCode } from '@/config/models';
 import { purposeOf } from '@/config/purpose';
@@ -25,9 +25,10 @@ import { build, priceHere, sitesCoded, startBlock, useBuildingStore, type Site }
 import { TURN_H, TURNS_A_YEAR } from '@/store/dealCase';
 import { dealsNow, mayBuild } from '@/store/dealState';
 import { playerActor } from '@/store/diplomacyStore';
-import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, keepOf, lineOf, madeButton, orderMissiles, plantsOf, plantView, setDesign, setKeep, stopped, studyBill, studyInFactory, workedOn } from '@/store/plants';
+import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, plantsOf, plantView, startMaking, stopped, studyBill, studyInFactory, workedOn } from '@/store/plants';
 import { poolShort } from '@/store/manpower';
 import { baseFor, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
+import { askPlace, madeButton, noPlace, onAnyZone } from '@/store/placing';
 import { knows, researchRate, startResearch, studyTurns, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { stockOf } from '@/store/stockpiles';
@@ -167,8 +168,9 @@ const has = (id: string): { have: number; coming: number } => {
 };
 const formingOf = (id: string): number => { const t = useUnitStore.getState().units.flatMap((u) => (u.nation === me() && codeOf(u) === id && u.order?.kind === 'FORMING' ? [u.order.until] : [])); return t.length ? turnsTo(Math.min(...t)) : 0; };
 
-/** A base of the right kind with room. */
+/** Room for it: at a base of its kind, or, for soldiers, in the army. */
 function baseStep(type: UnitType, code: string): PathStep {
+  if (onAnyZone(type) && roomLeft(me(), type)) return { id: 'base', title: 'Have room for it', state: 'done', says: 'Any free zone of ours takes it.', turns: 0, cost: 0 };
   const kind = RAISED_AT[domainOfType(type)], label = INSTALLATION_LABEL[kind].toLowerCase(), title = `Have room for it at ${an(label)}`, u = useUnitStore.getState(), at = unitOf(code) ? homeFor(code) : { base: baseFor(me(), type), build: undefined as number | undefined };
   if (at.base !== undefined && roomLeft(me(), type)) return { id: 'base', title, state: 'done', says: `The one in ${nameOf(at.base)} has room.`, turns: 0, cost: 0 };
   if (kind === 'NAVAL_YARD' && !nationCoastal(me())) return { id: 'base', title, state: 'never', says: 'We have no coast: a ship of ours would have nowhere to live.', turns: 0, cost: 0 };
@@ -214,17 +216,12 @@ function factoryStep(id: string, kind: PlantKind): PathStep {
 /** Making them: which factory, how many of how many, how long. */
 function makeStep(id: string, need: number): PathStep {
   const d = DESIGNS[id], word = need === 1 ? an(designWord(1, id)) : `${need} ${designWord(need, id)}`, title = `Make ${word}`, held = heldOf(me(), id), count = isMissileId(id) || id === INTERCEPTOR, left = count ? need : Math.max(0, need - held);
-  // set up for it, and told to make as many as it takes (a factory that was never asked rests)
-  const on = plantsOf(me()).filter((s) => { const l = lineOf(s.id); return l.design === id && l.level > 0 && !l.study && !stopped(s) && (count || keepOf(me(), l) >= need); });
+  // set up for it, and at work on one
+  const on = plantsOf(me()).filter((s) => { const l = lineOf(s.id); return l.design === id && l.level > 0 && !l.study && !stopped(s) && !!plantView(s.id)?.bar; });
   if (!count && held >= need) return { id: 'make', title, state: 'done', says: need === 1 ? 'One stands finished.' : `${held} stand finished.`, turns: 0, cost: 0 };
   const abroad = dealsNow().arms.find((o) => o.buyer === me() && o.design === id);
-  if (count) {
-    const v = on.map((s) => plantView(s.id)!).find((x) => x.order && x.order.n !== 0);
-    if (v?.order) return { id: 'make', title, state: 'going', says: v.order.n === null ? `The factory makes them without end: ${Math.round(v.perTurn * 10) / 10} a turn. We hold ${held}.` : `${v.order.done} of ${v.order.n} made. We hold ${held}.`, turns: v.order.turns ?? 0, cost: 0, bar: v.order.n ? v.order.done / v.order.n : undefined };
-  } else if (on.length) {
-    const rate = on.reduce((n, s) => n + plantView(s.id)!.perTurn, 0), set = Math.max(0, ...on.map((s) => lineOf(s.id).toolUntil ?? 0)), wait = set > now() ? turnsTo(set) : 0, full = on.reduce((n, s) => n + d.perTurn * lineOf(s.id).level, 0);
-    return { id: 'make', title, state: 'going', says: wait ? `The factory in ${nameOf(on[0].pid)} is being set up for it, ${turnsText(wait)}.` : `${need === 1 ? 'It is being built' : `${held} of ${need} made`} in ${nameOf(on[0].pid)}.${rate <= 0 ? ` ${plantView(on[0].id)!.says}` : ''}`, turns: wait + Math.ceil(left / (rate || full)), cost: left * d.cost, bar: need > 1 ? held / need : lineOf(on[0].id).part };
-  }
+  const v = on.map((s) => plantView(s.id)!).sort((a, b) => a.bar!.left - b.bar!.left)[0];
+  if (v) return { id: 'make', title, state: 'going', says: v.rest === 'setting' ? `The factory in ${nameOf(v.pid)} is being set up for it.${count ? ` We hold ${held}.` : ''}` : v.perTurn <= 0 ? v.says : `${v.bar!.done} of ${v.bar!.all} turns done in ${nameOf(v.pid)}.${count ? ` We hold ${held}.` : ''}`, turns: v.bar!.left, cost: Math.max(0, left - lineOf(on.find((s) => s.pid === v.pid)!.id).part) * d.cost, bar: v.bar!.share };
   if (abroad) return { id: 'make', title, state: 'going', says: `${abroad.left} of ${abroad.total} still to come from ${useWorldStore.getState().nations.get(abroad.seller)?.name ?? 'abroad'}.`, turns: turnsTo(abroad.due), cost: abroad.left * abroad.price };
   const tool = PLANTS[d.kind].tool, turns = Math.ceil(left / d.perTurn), able = plantsOf(me()).filter((s) => !stopped(s) && designWhyNot(s, id) === null && lineOf(s.id).level > 0);
   const same = able.find((s) => lineOf(s.id).design === id && !lineOf(s.id).study), rests = (s: Site) => { const v = plantView(s.id); return !!v && !v.study && !v.bomb?.on && v.perTurn <= 0; }, best = same ?? able.find(rests) ?? able.find((s) => !lineOf(s.id).study) ?? able[0];
@@ -233,17 +230,17 @@ function makeStep(id: string, need: number): PathStep {
   if (!best) return { ...base, state: 'later', says: `One factory makes ${d.perTurn >= 1 ? `${d.perTurn} a turn` : `one in ${Math.round(1 / d.perTurn)} turns`}: ${turnsText(all)}, ${money(cost)}.` };
   const busy = lineOf(best.id).study ? ' It leaves what it works out for now.' : !rests(best) && !same ? ` It stops making ${designWord(2, lineOf(best.id).design)}.` : '';
   return { ...base, state: 'now', says: `${count ? `We hold ${held}. ` : ''}The factory in ${nameOf(best.pid)} can: ${turnsText(all)}, ${money(cost)} in all.${busy}`,
-    act: { label: count ? `Make ${need}` : 'Set it to work', hint: setup.cost ? `${money(setup.cost)} to set it up now, the rest as they are made` : 'Paid as they are made', run: () => { const r = setDesign(best.id, id); if (r.ok) { if (count) orderMissiles(best.id, need); else if (keepOf(me(), lineOf(best.id)) < need) setKeep(best.id, undefined); } return r.ok ? `The factory in ${nameOf(best.pid)} is on it.` : r.reason ?? 'Not possible'; } } };
+    act: { label: count ? `Make ${need}` : 'Build it', hint: setup.cost ? `${money(setup.cost)} to set it up now, the rest as they are made` : 'Paid as they are made', run: () => { const r = startMaking(best.id, id, Math.ceil(need / loadOf(id))); return r.ok ? `The factory in ${nameOf(best.pid)} is on it.` : r.reason ?? 'Not possible'; } } };
 }
 
 /** The last step: people take it over, and it stands on the map. */
 function recruitStep(id: string, ready: boolean): PathStep {
   if (isKit(id)) { const b = madeButton(id); return { id: 'recruit', title: 'Give them to a brigade', state: b ? 'now' : 'later', says: b ? `${b.hint}.` : ready ? 'No brigade of ours can carry them now.' : 'A brigade carries them from then on.', turns: 0, cost: 0, act: b ? { label: b.label, hint: b.hint, run: b.run } : undefined }; }
-  const x = modelByCode.get(id)!, unit = unitOf(id), title = unit?.size === 1 ? 'Give it a crew' : unit ? `Recruit the ${unit.word}` : 'Recruit it', forming = formingOf(id);
+  const x = modelByCode.get(id)!, unit = unitOf(id), title = 'Place it on the map', forming = formingOf(id);
   const crew = unit ? crewOf(me(), id) : { money: priceOf(me(), x.type, id), bag: {} }, turns = unit?.turns ?? turnsFor(me(), x.type, id), people = poolShort(me(), x.type);
   if (!ready) return forming ? { id: 'recruit', title, state: 'going', says: `One is forming.`, turns: forming, cost: 0 } : { id: 'recruit', title, state: 'later', says: `It forms in ${turnsText(turns)}${crew.money ? ` and costs ${money(crew.money)}` : ''}.`, turns, cost: crew.money };
   if (people) return { id: 'recruit', title, state: 'now', says: `${people}.`, turns, cost: crew.money };
-  const b = unit ? madeButton(id) : null, at = baseFor(me(), x.type), go = b ? { label: b.label, hint: b.hint, run: b.run } : at === undefined ? undefined : { label: 'Recruit it', hint: `In ${nameOf(at)}, for ${money(crew.money)}`, run: () => { const r = useUnitStore.getState().raise(x.type, at, id); return r.ok ? 'It is forming.' : r.reason ?? 'Not possible'; } };
+  const b = unit ? madeButton(id) : null, go = b ? { label: b.label, hint: b.hint, run: b.run } : unit || noPlace(id) ? undefined : { label: 'Choose where', hint: crew.money ? `It costs ${money(crew.money)}` : 'It costs nothing more', run: () => { const r = askPlace(id); return r.ok ? undefined : r.reason ?? 'Not possible'; } };
   return { id: 'recruit', title, state: 'now', says: `Everything is ready: it forms in ${turnsText(turns)}${crew.money ? `, for ${money(crew.money)}` : ''}.${afford(crew.money)}${forming ? ' One more is forming already.' : ''}`, turns, cost: crew.money, act: go };
 }
 
@@ -300,6 +297,8 @@ export function pathOf(id: string): WeaponPath {
     else if (isKit(id)) steps.push(recruitStep(id, enough));
     else { const x = modelByCode.get(id)!, base = baseStep(x.type, id); steps.push(base, recruitStep(id, enough && base.state === 'done')); }
   }
+  // goods and room are steps only while they are missing: factory, research, make, place
+  steps = steps.filter((s) => s.state !== 'done' || (s.id !== 'goods' && s.id !== 'base'));
   // what we can never make leaves only what buying it takes: nobody should lay in steel for it
   if (id !== 'NUKE' && steps.some((s) => s.state === 'never')) steps = steps.some((s) => s.id === 'base' && s.state === 'never') ? steps.filter((s) => s.id === 'base') : steps.filter((s) => s.state === 'never' || (['base', 'recruit', 'launcher'].includes(s.id)));
   const { have, coming } = id === 'NUKE' ? { have: nuclear.have(), coming: 0 } : has(id), open = steps.filter((s) => s.state !== 'done' && !s.free), never = [...steps].reverse().find((s) => s.state === 'never');

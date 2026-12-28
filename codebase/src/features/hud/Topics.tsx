@@ -79,6 +79,8 @@ import { DamagedList } from '@/features/district/Broken';
 import { Construction } from '@/features/drawers/construction';
 import { TerritoryList, goTo } from '@/features/war/Territory';
 import { BaseList } from '@/features/district/RecruitHere';
+import { ArmyRoom, RecruitPlain } from '@/features/factory/Recruit';
+import { openFactories } from '@/store/factoryOpen';
 
 function useLedger() {
   const me = useSessionStore((s) => s.playerNation), stored = useEconomyStore((s) => s.ledger);
@@ -246,7 +248,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'army.ground': return <><OccupiedLand me={me} /><LandToWin me={me} /><TerritoryList onOpen={goTo} /></>;
     case 'army.forces': return <OrderOfBattle />;
     case 'army.paths': return <PathList />;
-    case 'army.recruit': return <><BaseList onOpen={showPlace} /><Button icon="recruit" className="mt-3 w-full" onClick={() => useUIStore.getState().openTopic('army.paths')}>How to get each weapon</Button><Button icon="gun" className="mt-3 w-full" onClick={() => { useTrade.setState({ tab: 'arms' }); useUIStore.getState().openTopic('trade'); }}>Buy weapons abroad</Button></>;
+    case 'army.recruit': return <><ArmyRoom /><Section id="recruit.plain" title="Without a factory" defaultOpen><RecruitPlain /></Section><Button icon="build" className="mt-3 w-full" onClick={openFactories}>All factories</Button><Section id="recruit.bases" title="Our bases"><BaseList onOpen={showPlace} /></Section><Button icon="recruit" className="mt-3 w-full" onClick={() => useUIStore.getState().openTopic('army.paths')}>How to get each weapon</Button><Button icon="gun" className="mt-3 w-full" onClick={() => { useTrade.setState({ tab: 'arms' }); useUIStore.getState().openTopic('trade'); }}>Buy weapons abroad</Button></>;
     case 'army.people': return <PeopleForWar me={me} />;
     case 'army.standing': return <StandingOrders />;
     case 'army.doctrine': return <DoctrinePicker />;

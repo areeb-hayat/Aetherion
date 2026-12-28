@@ -34,11 +34,11 @@ export const art = (code: string, _pid: number) => {
 };
 
 /** What one building brings and what can be done with it: raised, set to other work, aimed. */
-export function Works({ d, pid, onSay, choose }: { d: DevelopmentView; pid: number; onSay: (s: string) => void; /** A factory opens on what else it could make. */ choose?: boolean }) {
+export function Works({ d, pid, onSay }: { d: DevelopmentView; pid: number; onSay: (s: string) => void }) {
   const mine = controllerOf(pid) === (playerActor() ?? ''), runs = !!d.code && earnerOf(pid, d.zone ?? undefined) === (playerActor() ?? '');
   return (
     <>
-      {runs && <PlantCard id={d.id} choose={choose} />}
+      {runs && <PlantCard id={d.id} />}
       {d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
       {mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={onSay} /></>}
       {d.code === STATION && mine && d.state === 'intact' && <StationCard />}

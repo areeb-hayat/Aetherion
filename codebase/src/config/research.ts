@@ -80,7 +80,7 @@ export const TECHS: Tech[] = [
   { id: 'newTanks', name: 'Unmanned-turret tanks', branch: 'Arms', year: 2028, cost: 700, needs: ['battleTanks'], says: 'The crew sits low in the hull; the turret is a machine.', unlocks: ['ARM-03'] },
   { id: 'mobileGuns', name: 'Self-propelled guns', branch: 'Arms', year: 2026, cost: 200, needs: [], gen: 2.5, says: 'A heavy gun that moves off before the answer lands.', unlocks: ['FIR-02'] },
   { id: 'rocketGuns', name: 'Rocket artillery', branch: 'Arms', year: 2026, cost: 250, needs: ['mobileGuns'], gen: 2.5, says: 'A battery that empties itself in a minute.', unlocks: ['ADA-01'] },
-  { id: 'launchers', name: 'Missile launchers', branch: 'Arms', year: 2026, cost: 200, needs: [], gen: 2.5, says: 'Trucks that raise a missile, fire it and drive off.', unlocks: ['FIR-03', 'ADA-04', 'ADA-05'] },
+  { id: 'launchers', name: 'Heavy missile launchers', branch: 'Arms', year: 2026, cost: 200, needs: [], gen: 2.5, says: 'Launchers for ballistic missiles, and for missiles that guard a coast.', unlocks: ['ADA-04', 'ADA-05'] },
   { id: 'modernRifles', name: 'Modern rifles', branch: 'Arms', year: 2026, cost: 80, needs: [], gen: 3, says: 'Lighter rifles with good sights for every soldier.', unlocks: [] },
   { id: 'bodyArmour', name: 'Body armour', branch: 'Arms', year: 2026, cost: 100, needs: [], gen: 3.5, says: 'Plates that bring more of a brigade home.', unlocks: [] },
   { id: 'squadDrones', name: 'Squad drones', branch: 'Arms', year: 2027, cost: 250, needs: ['drones'], says: 'Every squad sees over the next hill, and hits what is behind it.', unlocks: [] },

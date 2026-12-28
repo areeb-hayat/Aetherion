@@ -54,11 +54,14 @@ export const STUDIED_AT: Readonly<Record<string, PlantKind>> = {
   antiShip: 'MISSILE', mediumMissiles: 'MISSILE', fastCruise: 'MISSILE', longMissiles: 'MISSILE', gliders: 'MISSILE',
   multirole: 'AIRCRAFT', bombers: 'AIRCRAFT', stealthFighter: 'AIRCRAFT', stealthBomber: 'AIRCRAFT', wingmen: 'AIRCRAFT', sixthGen: 'AIRCRAFT',
   frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', superCarriers: 'SHIP', missileSubs: 'SHIP',
-  battleTanks: 'VEHICLE', newTanks: 'VEHICLE', mobileGuns: 'VEHICLE', rocketGuns: 'VEHICLE', launchers: 'VEHICLE',
+  battleTanks: 'VEHICLE', newTanks: 'VEHICLE', mobileGuns: 'VEHICLE', rocketGuns: 'VEHICLE', launchers: 'MISSILE',
   modernRifles: 'ARMS', bodyArmour: 'ARMS', squadDrones: 'ARMS', smartRifles: 'ARMS',
 };
 /** Working a design out, in one factory: dollars for each point of its size (config/research `cost`); turns that go with the root of it (a rifle ten, a stealth fighter forty-three); the prototypes built and broken on the way, in the goods of the first design it opens. A licence costs `licence` of doing it ourselves and takes `learn` of the time. What the others put into it is `purse` of a week's defence money. */
 export const STUDY = { point: 20e6, turns: 1.1, least: 6, prototypes: { MISSILE: 10, AIRCRAFT: 6, SHIP: 0.5, VEHICLE: 20, ARMS: 10 } as Record<PlantKind, number>, licence: 0.6, learn: 0.4, purse: 0.12, slowest: 0.2 };
+/** Working something out costs every country the same share of what it takes in, at most, and never more than the work is worth. The poorer a country is beside the price of the work, the longer it takes: from `quick` of the usual turns to `slow`
+ *  of them, so that the poorest need three times as long as the richest. `bend`: how fast that grows (measured: a middling country needs about the usual turns). */
+export const STUDY_PACE = { share: 0.08, quick: 0.6, slow: 1.8, bend: 0.25 };
 /** The one word for each kind of factory. */
 export const PLANT_BY_CODE = new Map((Object.keys(PLANTS) as PlantKind[]).map((k) => [PLANTS[k].code, k]));
 
@@ -132,10 +135,13 @@ export const VEHICLES: Readonly<Record<string, Design>> = {
   'FIR-01': V('Towed howitzer',       2.5e6, 8, { STEEL: 0.4, CHIPS: 0.01, BLAST: 0.1 }, undefined, 54),
   'FIR-02': V('Self-propelled gun',   8e6,   5, { STEEL: 0.8, ALLOY: 0.1, CHIPS: 0.1, BLAST: 0.2 }, 'mobileGuns', 54),
   'ADA-01': V('Rocket artillery',     9e6,   5, { STEEL: 0.5, ALLOY: 0.2, CHIPS: 0.2, BLAST: 0.4 }, 'rocketGuns', 54),
-  // the launchers of a missile battery: what they fire is made in a missile plant
-  'FIR-03': V('Missile launcher',           6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.4 }, 'launchers', 18),
-  'ADA-04': V('Ballistic missile launcher', 8e6,  3, { STEEL: 0.6, ALLOY: 0.2, CHIPS: 0.3 }, 'launchers', 18),
-  'ADA-05': V('Coastal anti-ship battery',  6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }, 'launchers', 18),
+};
+/** The launchers of a missile battery, made where their missiles are made. The first needs nothing found out. */
+const L = (name: string, cost: number, perTurn: number, needs: Bag, tech?: string): Design => ({ name, kind: 'MISSILE', tech, cost, needs, perTurn, size: 18 });
+export const LAUNCHERS: Readonly<Record<string, Design>> = {
+  'FIR-03': L('Missile launcher',           6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.4 }),
+  'ADA-04': L('Ballistic missile launcher', 8e6,  3, { STEEL: 0.6, ALLOY: 0.2, CHIPS: 0.3 }, 'launchers'),
+  'ADA-05': L('Coastal anti-ship battery',  6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }, 'launchers'),
 };
 /** What the infantry carries, made by the company's worth (a hundred soldiers): forty give a brigade its new weapons. In a battle on land `fire` adds to all a brigade does, `armour` to what it does to tanks, `guard` comes
  *  off what it loses. `over`: it takes the place of an older one. Our picks. */
@@ -167,18 +173,32 @@ export const kitOf = (kit: readonly string[] | undefined): { fire: number; armou
 };
 
 /** Everything a plant can make, by its id. */
-export const DESIGNS: Readonly<Record<string, Design>> = { ...MISSILES, [INTERCEPTOR]: INTERCEPT, ...AIRCRAFT, ...SHIPS, ...VEHICLES, ...KITS, ...GEAR };
+export const DESIGNS: Readonly<Record<string, Design>> = { ...MISSILES, [INTERCEPTOR]: INTERCEPT, ...AIRCRAFT, ...SHIPS, ...VEHICLES, ...LAUNCHERS, ...KITS, ...GEAR };
 /** Whole units are recruited out of what was made: how many go into one (a squadron of eighteen), and the turns its people need before it stands. A resting plant has one unit's worth in store. */
 export interface Batch { size: number; turns: number; word: string; ask: string }
 export const UNIT_OF: Record<Exclude<PlantKind, 'MISSILE'>, Batch> = {
-  AIRCRAFT: { size: 18, turns: 2, word: 'squadron', ask: 'Recruit a squadron' }, SHIP: { size: 1, turns: 2, word: 'crew', ask: 'Recruit a crew' },
-  VEHICLE: { size: 90, turns: 2, word: 'brigade', ask: 'Recruit a brigade' }, ARMS: { size: 40, turns: 0, word: 'brigade', ask: 'Give them to a brigade' },
+  AIRCRAFT: { size: 18, turns: 1, word: 'squadron', ask: 'Recruit a squadron' }, SHIP: { size: 1, turns: 1, word: 'crew', ask: 'Recruit a crew' },
+  VEHICLE: { size: 90, turns: 1, word: 'brigade', ask: 'Recruit a brigade' }, ARMS: { size: 40, turns: 0, word: 'brigade', ask: 'Give them to a brigade' },
 };
+const BATTERY: Batch = { size: 18, turns: 1, word: 'battery', ask: 'Recruit a battery' };
 /** How a design is counted into units: by its kind, unless its own row says otherwise. Missiles are only ever counted. */
-const BATCH = new Map(Object.entries(DESIGNS).flatMap(([id, d]): [string, Batch][] => (d.kind === 'MISSILE' ? [] : [[id, { ...UNIT_OF[id in GEAR ? 'VEHICLE' : d.kind], ...(d.size ? { size: d.size } : {}) }]])));
+const BATCH = new Map(Object.entries(DESIGNS).flatMap(([id, d]): [string, Batch][] => (d.kind === 'MISSILE' && !(id in LAUNCHERS) ? [] : [[id, { ...(id in LAUNCHERS ? BATTERY : UNIT_OF[id in GEAR || d.kind === 'MISSILE' ? 'VEHICLE' : d.kind]), ...(d.size ? { size: d.size } : {}) }]])));
 export const batchOf = (design: string | undefined): Batch | undefined => (design === undefined ? undefined : BATCH.get(design));
+/** Missiles leave the factory by the salvo. */
+export const SALVO = 10;
+/** What leaves a factory at once: a whole unit's worth, or a salvo. */
+export const loadOf = (design: string): number => BATCH.get(design)?.size ?? SALVO;
 /** The design a model is, if it is made in a plant; and how many of it make one unit. */
 export const unitOf = (code: string | undefined): Batch | undefined => (code === undefined || isKit(code) ? undefined : BATCH.get(code));
+
+/** The factory board (docs/SPEC_CLEAR_PLAY.md 8): where each design hangs, column and row. What leads to what is drawn from config/research. `tech`: a thing to find out that is no weapon itself. */
+export const BOARD: Readonly<Record<PlantKind, Readonly<Record<string, readonly [number, number]>>>> = {
+  AIRCRAFT: { 'ATK-01': [0, 0], 'AIR-02': [0, 1], 'HEL-01': [0, 2], 'BMB-02': [1, 0], 'AIR-03': [1, 1], 'DRN-02': [1, 2], 'BMB-04': [2, 0], 'ATK-02': [2, 1] },
+  VEHICLE: { 'ARM-01': [0, 0], 'ARM-02': [1, 0], 'ARM-03': [2, 0], 'FUT-01': [3, 0], 'VEH-02': [0, 1], 'FUT-03': [1, 1], 'FIR-01': [0, 2], 'FIR-02': [1, 2], 'ADA-01': [2, 2] },
+  SHIP: { 'NAV-04': [0, 0], 'NAV-05': [1, 0], 'NAV-02': [2, 0], 'NAV-10': [3, 0], 'NAV-11': [4, 0], 'NAV-01': [0, 1], 'NAV-06': [2, 1], 'NAV-03': [3, 1], 'FUT-05': [0, 2], navalReactors: [2, 2], 'SUB-01': [3, 2], 'SUB-02': [4, 2], 'FUT-06': [0, 3], 'NAV-09': [2, 3] },
+  MISSILE: { 'FIR-03': [0, 0], CRUISE: [1, 0], FAST_CRUISE: [2, 0], GLIDER: [3, 0], 'ADA-04': [0, 1], SRBM: [1, 1], MRBM: [2, 1], IRBM: [3, 1], 'ADA-05': [0, 2], ANTI_SHIP: [1, 2], INTERCEPTOR: [2, 2] },
+  ARMS: { ANTI_TANK: [0, 0], SQUAD_DRONES: [1, 0], 'INF-02': [2, 0], 'FUT-04': [3, 0], RIFLES: [0, 1], SMART_RIFLES: [1, 1], 'INF-03': [2, 1], BODY_ARMOUR: [0, 2], 'INF-04': [1, 2] },
+};
 
 /** "multirole fighters", "a company's worth of rifles", and "18 multirole fighters". */
 export const designWord = (n: number, design: string): string => {

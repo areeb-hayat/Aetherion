@@ -64,7 +64,7 @@ export function qaChecks({ run, ok, freshCampaign, play }: Tools) {
     const deal = nextTurnMoney().total; ok(Math.abs(deal - before - 5e7) < 1, `a deal that pays 50m a turn shows at once (${m(deal - before)})`);
     const p = plantsOf('PAK').find((x) => lineOf(x.id).level > 0 && lineOf(x.id).keep === 0);
     ok(!!p, 'there is a plant at rest');
-    if (p) { usePlants.setState((s) => ({ lines: { ...s.lines, [p.id]: { ...lineOf(p.id), keep: 999, toolUntil: undefined } } })); ok(nextTurnMoney().total < deal - 1e6, `a plant put to work shows at once (${m(nextTurnMoney().total - deal)})`); }
+    if (p) { usePlants.setState((s) => ({ lines: { ...s.lines, [p.id]: { ...lineOf(p.id), keep: 999, order: undefined, study: undefined, toolUntil: undefined } } })); ok(nextTurnMoney().total < deal - 1e6, `a plant put to work shows at once (${m(nextTurnMoney().total - deal)})`); }
   });
 
   run('qa: the goods on the header look ahead too: a deal shows at once', () => {

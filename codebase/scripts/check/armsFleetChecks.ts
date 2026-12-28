@@ -17,9 +17,10 @@ import { ourPrice as usedPriceOf } from '@/store/usedMarket';
 import { newPrice } from '@/store/dealItems';
 import { dealsNow } from '@/store/dealState';
 import { useNotificationStore } from '@/store/notificationStore';
-import { addLine, addMade, giveKit, kitsFor, kitWhyNot, lineOf, MADE_NOTICE, madeOf, mayMake, plantBurn, plantsOf, plantView, setDesign, setKeep, tellMade, tickPlants } from '@/store/plants';
+import { addLine, addMade, giveKit, kitsFor, kitWhyNot, lineOf, MADE_NOTICE, madeOf, mayMake, plantBurn, plantsOf, plantView, orderMade, setDesign, tellMade, tickPlants } from '@/store/plants';
 import { aiRecruitMonth, crewOf, modelWhyNot, notMade, wanted } from '@/store/recruit';
 import { knows } from '@/store/research';
+import { placeBest } from '@/store/placing';
 import { useSimStore } from '@/store/simStore';
 import { tickStockpiles, useStockpiles } from '@/store/stockpiles';
 import { useUnitStore } from '@/store/unitStore';
@@ -63,32 +64,32 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     ok(plantsOf('IND').filter((s) => s.code === PLANTS.SHIP.code).every((s) => ports.has(s.pid)), 'each stands where a naval base does');
     const w = useWorldStore.getState().provinces, coast = [...w.values()].filter((p) => p.nationId === 'IND' && !p.isSea).map((p) => ({ p, o: buildOptions(p.id, 'IND').find((x) => x.code === PLANTS.SHIP.code) }));
     ok(coast.filter((x) => x.o?.ok).every((x) => ports.has(x.p.id)) && coast.some((x) => /naval base/.test(x.o?.reason ?? '')), 'and a new one can be built nowhere else');
-    setDesign(yard.id, 'NAV-04'); work(PLANTS.SHIP.tool.turns - 1);
+    setDesign(yard.id, 'NAV-04'); orderMade(yard.id, 1); work(PLANTS.SHIP.tool.turns - 1);
     useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((s) => s.nation !== 'IND' || !['IND-05', 'IND-06', 'IND-08'].includes(s.code) && (s.code !== 'IND-07' || s.id === yard.id))])) }));
     const has = madeOf('IND', 'NAV-04'), m0 = cash(); ok(lineOf(yard.id).part < 1e-6, 'nothing is on the slip yet');
     work(2); const paid = m0 - cash(), price = SHIPS['NAV-04'].cost;
     ok(madeOf('IND', 'NAV-04') === has && Math.abs(paid - price / 2) < price * 0.02, 'half way through a corvette half of it is paid for, and none is there');
     work(2);
     ok(madeOf('IND', 'NAV-04') === has + 1 && Math.abs(m0 - cash() - price) < price * 0.02, 'after four turns it is there, and paid for once');
-    work(3); ok(madeOf('IND', 'NAV-04') === has + 1 && /waits for its crew/.test(plantView(yard.id)!.says) && !plantBurn().has('IND'), plantView(yard.id)!.says);
-    const c = card('NAV-04')!; ok(/Corvette built: a crew/.test(c?.headline ?? '') && !WORDS.test(c.headline + c.detail), `${c?.headline}. ${c?.detail}`);
+    work(3); ok(madeOf('IND', 'NAV-04') === has + 1 && /what we ordered is made/.test(plantView(yard.id)!.says) && !plantBurn().has('IND'), plantView(yard.id)!.says);
+    const c = card('NAV-04')!; ok(/Corvette built: a /.test(c?.headline ?? '') && !WORDS.test(c.headline + c.detail), `${c?.headline}. ${c?.detail}`);
     const b = noticeChoices(c)[0], n0 = mine().length;
     ok(!!b && (b.label === 'Recruit a crew' || b.label === 'Build a naval base') && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`);
-    if (b.label === 'Recruit a crew') { b.run(); ok(mine().length === n0 + 1 && madeOf('IND', 'NAV-04') === has, 'and it joins the fleet'); }
+    if (b.label === 'Recruit a crew') { ok(placeBest('NAV-04').ok && mine().length === n0 + 1 && madeOf('IND', 'NAV-04') === has, 'and it joins the fleet'); }
     // short of money it stands still, and pays nothing
-    setKeep(yard.id, 5); useSimStore.setState({ treasury: price / 8 }); const m1 = cash(); tickPlants();
+    orderMade(yard.id, 5); useSimStore.setState({ treasury: price / 8 }); const m1 = cash(); tickPlants();
     ok(cash() === m1 && /no money/.test(plantView(yard.id)!.says), `it costs nothing while it waits: ${plantView(yard.id)!.says}`);
   });
 
   run('arms: 27. tanks and guns leave a tank and gun factory one by one and are raised by the brigade', () => {
     start();
     const p = plant('IND', 'VEHICLE'), at = U().installations.find((i) => i.nation === 'IND' && i.kind === 'ACADEMY')!.province;
-    ok(!!p && !!plant('PAK', 'VEHICLE') && !plant('CHE', 'VEHICLE') && lineOf(p.id).design === 'ARM-02' && /nobody has asked/.test(plantView(p.id)!.says), 'the big armies open with vehicle plants, at rest');
+    ok(!!p && !!plant('PAK', 'VEHICLE') && !plant('CHE', 'VEHICLE') && lineOf(p.id).design === 'ARM-02' && /has no order/.test(plantView(p.id)!.says), 'the big armies open with vehicle plants, at rest');
     ok(MODELS.filter((m) => !isRetired(m.code) && !batchOf(m.code)).map((m) => m.code).sort().join() === 'INF-01,INF-05', 'only militia and rifle brigades are raised for money alone; everything else is made or bought');
     ok(/Takes 90/.test(U().raise('ARMOURED', at).reason ?? '') && !WORDS.test(`${notMade('IND', 'ARM-02')} ${notMade('IND', 'NAV-05')}`), `none in store (${U().raise('ARMOURED', at).reason}): ${notMade('IND', 'ARM-02')}. ${notMade('IND', 'NAV-05')}`);
     ok(U().raise('INFANTRY', at).ok, 'infantry needs no plant');
-    setKeep(p.id, 90); const m0 = cash(); work(1);
-    ok(madeOf('IND', 'ARM-02') === 4 && Math.abs(m0 - cash() - 4 * VEHICLES['ARM-02'].cost) < 1e5, 'four tanks a turn, paid for');
+    orderMade(p.id, 90); const m0 = cash(); work(1);
+    ok(lineOf(p.id).part === 4 && madeOf('IND', 'ARM-02') === 0 && Math.abs(m0 - cash() - 4 * VEHICLES['ARM-02'].cost) < 1e5, 'four tanks a turn, paid for');
     work(22); ok(madeOf('IND', 'ARM-02') === 90 && /a brigade can be recruited/.test(card('ARM-02')?.headline ?? ''), `after twenty-three turns: ${card('ARM-02')?.headline}. ${card('ARM-02')?.detail}`);
     const busy = U().units.filter((u) => u.nation === 'IND' && !isActive(u)); useUnitStore.setState((s) => ({ units: s.units.filter((u) => !busy.includes(u)) }));
     fill('IND'); const crew = crewOf('IND', 'ARM-02'), m1 = cash(), r = U().raise('ARMOURED', at); ok(r.ok && madeOf('IND', 'ARM-02') === 0 && Math.abs(m1 - cash() - crew.money) < 1 && crew.money > 0 && (crew.bag.FOOD ?? 0) > 0, `a brigade forms out of them; its soldiers and trucks cost what infantry does ($${(crew.money / 1e9).toFixed(2)}B), and the tanks are not paid for twice`);
@@ -104,8 +105,8 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     const m0 = cash(); ok(addLine(site.id).ok && cash() < m0 && v().growing !== null, `it is ordered for ${v().growCost}`);
     work(PLANTS.ARMS.grow.turns + 1); ok(v().level === 1 && workingArsenals(hours()).length === ammo, 'it has a line for weapons, and makes its ammunition as before');
     ok(v().design === 'ANTI_TANK' && v().designs.length === 9 && v().designs.some((d) => /research/i.test(d.why ?? '')), 'it starts on anti-tank weapons; the newest things need research');
-    work(5); ok(madeOf('IND', 'ANTI_TANK') === 40 && /enough for a brigade/.test(card('ANTI_TANK')?.headline ?? ''), `forty sets: ${card('ANTI_TANK')?.headline}. ${card('ANTI_TANK')?.detail}`);
-    const b = noticeChoices(card('ANTI_TANK')!)[0]; ok(b?.label === 'Give them to a brigade' && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`); b.run();
+    orderMade(site.id, 40); work(5); ok(madeOf('IND', 'ANTI_TANK') === 40 && /enough for a brigade/.test(card('ANTI_TANK')?.headline ?? ''), `forty sets: ${card('ANTI_TANK')?.headline}. ${card('ANTI_TANK')?.detail}`);
+    const b = noticeChoices(card('ANTI_TANK')!)[0]; ok(b?.label === 'Give them to a brigade' && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`); ok(giveKit('ANTI_TANK').ok, 'they are given');
     const with1 = mine().filter((u) => u.kit?.includes('ANTI_TANK')); ok(with1.length === 1 && CARRIES_KIT.includes(with1[0].type) && madeOf('IND', 'ANTI_TANK') === 0, 'one infantry brigade carries them');
     ok(!giveKit('ANTI_TANK').ok && !!kitWhyNot(with1[0], 'ANTI_TANK') && !!kitWhyNot(mine().find((u) => u.type === 'ARMOURED')!, 'ANTI_TANK'), 'nobody gets them twice, and tanks do not take them');
     addMade('IND', 'RIFLES', 40); addMade('IND', 'SMART_RIFLES', 40); ok(kitsFor(with1[0]).length === 2 && giveKit('RIFLES', with1[0].id).ok && giveKit('SMART_RIFLES', with1[0].id).ok, 'a brigade can be named for them');

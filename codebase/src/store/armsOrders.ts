@@ -3,7 +3,7 @@
  * What a country owes comes before its own stock (store/plants), so its plants work until the order is filled. Late, or called off, it costs the seller its good name.
  * Orders are saved with the deals (store/dealState). The talking is done at the deal desk (store/dealItems `made`, store/dealDesk).
  */
-import { ARMS_TRADE, batchOf, DESIGNS, isKit, INTERCEPTOR, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
+import { ARMS_TRADE, batchOf, DESIGNS, loadOf, isKit, INTERCEPTOR, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
 import { DRILL_FRIENDS, UNIT_STATE } from '@/config/combatDictionary';
 import { ORDER, type Tier } from '@/config/dealsDictionary';
 import { modelByCode } from '@/config/models';
@@ -61,8 +61,10 @@ export function turnsToFill(seller: string, design: string, count: number): numb
   // a plant that owes something else is not free to turn over
   const free = all.find((s) => !owedBy(seller, lineOf(s.id).design)), lines = on.reduce((n, s) => n + lineOf(s.id).level, 0) || (free ? lineOf(free.id).level : 0);
   if (!lines) return Infinity;
-  const toMake = Math.max(0, count + owedBy(seller, design) - heldOf(seller, design)), d = DESIGNS[design];
-  return (on.length || !toMake ? 0 : PLANTS[d.kind].tool.turns) + Math.ceil((toMake / (d.perTurn * lines)) * ARMS_TRADE.slack) + ORDER.ship + (seller !== me() && atWar(seller) ? ORDER.warDelay : 0);
+  const load = loadOf(design), loads = Math.ceil(Math.max(0, count + owedBy(seller, design) - heldOf(seller, design)) / load - 1e-9), d = DESIGNS[design], at = on.length ? on.map((s) => lineOf(s.id).level) : [lines];
+  // whole units leave a factory: two factories make two sooner, but never one
+  let turns = 0; if (loads) { const one = load / d.perTurn; turns = Math.ceil(one / Math.max(...at)); while (at.reduce((n, l) => n + Math.floor((turns * l) / one + 1e-9), 0) < loads) turns++; }
+  return (on.length || !loads ? 0 : PLANTS[d.kind].tool.turns) + Math.ceil(turns * ARMS_TRADE.slack) + ORDER.ship + (seller !== me() && atWar(seller) ? ORDER.warDelay : 0);
 }
 
 /** Why trade in arms between two countries is off altogether, or null. */

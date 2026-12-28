@@ -29,7 +29,7 @@ export function isOurs(e: GameEvent): boolean {
   if (!me) return true;
   if (e.about) return e.about.includes(me);
   const kind = kindOf(e);
-  if (kind === 'answer' || kind === 'offers') return true; // put to us, whoever it names
+  if (kind === 'answer' || kind === 'offers' || kind === 'made') return true; // put to us, whoever it names
   let text = `${e.headline} ${e.detail ?? ''}`;
   if (WE.test(text)) return true;
   let other = false;

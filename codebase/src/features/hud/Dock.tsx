@@ -67,7 +67,7 @@ function useWhat(): What {
   useUnitStore((s) => s.rev);
   if (topic) return { key: 'panel', wide: PANELS[panelOf(topic)].wide ?? 'panel', card: <PanelCard topic={topic} /> };
   if (subject) return { key: 'subject', wide: 'card', card: <SubjectCard key={subject.id} subject={subject} /> };
-  if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'works' ? <WorksCard key={thing.id} pid={thing.pid} id={thing.id} choose={thing.choose} /> : thing.kind === 'broken' ? <BrokenCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'path' ? <PathCard key={thing.id} id={thing.id} /> : <NationCard key={thing.id} id={thing.id} /> };
+  if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'works' ? <WorksCard key={thing.id} pid={thing.pid} id={thing.id} /> : thing.kind === 'broken' ? <BrokenCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'path' ? <PathCard key={thing.id} id={thing.id} /> : <NationCard key={thing.id} id={thing.id} /> };
   // what is picked on the map lies on the table (Table); its full sheet stands here when it is asked for
   if (!full) return null;
   if (base !== null) return { key: 'base', wide: 'panel', card: <BaseCard /> };
