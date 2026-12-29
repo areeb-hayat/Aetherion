@@ -1,74 +1,41 @@
 /** WHERE A NEW UNIT STANDS (docs/SPEC_CLEAR_PLAY.md 8): what our factories finished waits as long as we like; the player picks a zone that is lit, and it stands there next turn.
- *  Soldiers, guns and missile launchers go on any free zone of ours that our supply reaches; aircraft on an air base with room, ships in a naval base with room. */
+ *  A unit forms on a base of its kind with room: brigades at an army base, aircraft and batteries at an air base, ships at a naval base (docs/SPEC_DOMINATION.md 7.1). */
 import { CARRIES_KIT, DESIGNS, isKit, unitOf } from '@/config/armsDictionary';
-import { ZONE_CAP } from '@/config/combatDictionary';
-import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/installations';
-import { modelByCode } from '@/config/models';
+import { INSTALLATION_LABEL, INSTALLATIONS, RAISED_AT, WORKS_AS, type InstallationKind } from '@/config/installations';
+import { modelByCode, PLAIN } from '@/config/models';
 import { UNIT_TYPES, type UnitType } from '@/config/units';
 import { money } from '@/lib/format';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { mapControl } from '@/map/mapControl';
 import { neighbours } from '@/sim/graph';
-import { domainOfType, genericName, takesGround, unitName, type Unit } from '@/sim/units';
+import { isKnockedOut } from '@/sim/damageChannel';
+import { domainOfType, drives, genericName, unitName, type Unit } from '@/sim/units';
 import { freeTitle, fullName, titlesIn } from '@/config/unitNames';
-import { isLake, landZones, zoneById, zoneProvince, zonesOf, type Zone } from '@/sim/zones';
+import { isLake, zoneById, zoneProvince, zonesOf, type Zone } from '@/sim/zones';
 import { playerActor } from '@/store/diplomacyStore';
-import { supplyReach } from '@/store/landWar';
 import { giveKit, homeFor, kitWhyNot, madeOf, readyMade, tellMade } from '@/store/plants';
 import { owedBy } from '@/store/dealState';
 import { batteryBill, crewOf, landPlaces, priceOf, roomLeft, storagePerYear, turnsFor } from '@/store/recruit';
 import { useUIStore, type MapPick } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
-import { controllerOf, mapEnemies, stackFull, useUnitStore } from '@/store/unitStore';
-import { provincesOf, useWorldStore } from '@/store/worldStore';
-import { earnerOf } from '@/store/zoneHold';
+import { placesFor, zoneOfBase } from '@/store/baseRoom';
+import { openBase } from '@/store/basePanel';
+import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
+import { useWorldStore } from '@/store/worldStore';
 import { mainZone } from '@/store/zonePlace';
 
 type Did = { ok: boolean; reason?: string };
 const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
-/** Soldiers, guns and launchers stand on any ground of ours; the rest needs a base of its kind. */
-export const onAnyZone = (type: UnitType): boolean => domainOfType(type) === 'land' || domainOfType(type) === 'missile';
-
-/** Units of a country that take up a zone: standing there, forming there, or on their way to stand there. */
-export const crowdOn = (units: readonly Unit[], nation: string, zone: number): number => { const pid = zoneProvince(zone), main = mainZone(pid); let n = 0; for (const u of units) if (u.nation === nation && u.location === pid && takesGround(u) && u.order?.kind !== 'MOVE' && (u.zone ?? main) === zone) n++; return n; };
-
-/** Why a new unit of ours cannot be put on this zone, or null. `joined`: the provinces our supply reaches (asked once for many zones). */
-export function placeWhyNot(nation: string, type: UnitType, zone: number, joined: (pid: number) => boolean = supplyReach(nation)): string | null {
-  const z = zoneById(zone), pid = zoneProvince(zone), units = useUnitStore.getState().units;
-  if (!z || isLake(z)) return 'Nothing can stand on water';
-  if (controllerOf(pid) !== nation) return 'This is not our ground';
-  if (earnerOf(pid, zone) !== nation || units.some((u) => u.location === pid && u.strength > 0 && (u.zone === zone || u.aim === zone) && mapEnemies(u.nation, nation))) return 'The enemy is on this zone';
-  if (!joined(pid)) return 'Our supply does not reach it';
-  if (crowdOn(units, nation, zone) >= ZONE_CAP) return `${ZONE_CAP} units stand here already: that is the most a zone takes`;
-  if (!roomLeft(nation, type)) return armyFull(nation);
-  return null;
-}
 const armyFull = (nation: string) => { const p = landPlaces(nation); return `Our army is full: ${p.used} of ${p.all} places`; };
 /** Our bases that can take one more of these, each with its free places. */
 export function basesFor(nation: string, type: UnitType): { pid: number; zone: number; free: number }[] {
+  if (!roomLeft(nation, type)) return [];
   const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
-  return s.installations.filter((i) => i.nation === nation && i.kind === kind && !i.lease && controllerOf(i.province) === nation && (kind === 'NAVAL_YARD' || !stackFull(s.units, nation, i.province, '')))
-    .map((i) => ({ pid: i.province, zone: i.zone ?? mainZone(i.province), free: s.capacity(i) - s.occupancy(i) })).filter((b) => b.free > 0);
+  return s.installations.filter((i) => i.nation === nation && i.kind === kind && !i.lease && controllerOf(i.province) === nation && !isKnockedOut(i.province, WORKS_AS[kind]))
+    .map((i) => ({ pid: i.province, zone: zoneOfBase(i), free: s.capacity(i) - s.occupancy(i, placesFor(type)) })).filter((b) => b.free > 0);
 }
-/** Every zone that can take a new unit of this kind, by province. */
-export function zonesFor(nation: string, type: UnitType): Map<number, number[]> {
-  const out = new Map<number, number[]>();
-  if (!onAnyZone(type)) { for (const b of basesFor(nation, type)) out.set(b.pid, [b.zone]); return out; }
-  if (!roomLeft(nation, type)) return out;
-  const joined = supplyReach(nation), units = useUnitStore.getState().units, crowd = new Map<number, number>(), foes = new Set<number>();
-  for (const u of units) {
-    if (u.nation === nation) { if (takesGround(u) && u.order?.kind !== 'MOVE') { const z = u.zone ?? mainZone(u.location); crowd.set(z, (crowd.get(z) ?? 0) + 1); } }
-    else if (u.strength > 0 && (u.zone !== undefined || u.aim !== undefined) && mapEnemies(u.nation, nation)) { if (u.zone !== undefined) foes.add(u.zone); if (u.aim !== undefined) foes.add(u.aim); }
-  }
-  for (const pid of groundOf(nation)) {
-    if (!joined(pid)) continue;
-    const free = landZones(pid).filter((z) => (crowd.get(z.id) ?? 0) < ZONE_CAP && !foes.has(z.id) && earnerOf(pid, z.id) === nation).map((z) => z.id);
-    if (free.length) out.set(pid, free);
-  }
-  return out;
-}
-/** What it holds: its own provinces and those it took. */
-const groundOf = (nation: string): number[] => [...new Set([...provincesOf(nation), ...Object.keys(useUnitStore.getState().control).map(Number)])].filter((p) => controllerOf(p) === nation);
+/** The zone of every base that can take a new unit of this kind, by province. */
+export const zonesFor = (nation: string, type: UnitType): Map<number, number[]> => new Map(basesFor(nation, type).map((b) => [b.pid, [b.zone]]));
 
 /** Zones from here to ground that is not ours, up to `far`; 0: it touches it. */
 export function toBorder(zone: number, nation: string, far = 9): number | null {
@@ -80,11 +47,11 @@ export function toBorder(zone: number, nation: string, far = 9): number | null {
   }
   return null;
 }
-/** "Room for 2 more. 3 zones from the border." */
+/** "Room for 2 more at this army base. 3 zones from the border." */
 export function zoneSays(type: UnitType, zone: number, nation = playerActor() ?? ''): string {
-  if (!onAnyZone(type)) { const b = basesFor(nation, type).find((x) => x.pid === zoneProvince(zone)); return b ? `Room for ${b.free} more at this ${INSTALLATION_LABEL[RAISED_AT[domainOfType(type)]].toLowerCase()}` : 'No room here'; }
-  const free = ZONE_CAP - crowdOn(useUnitStore.getState().units, nation, zone), far = toBorder(zone, nation);
-  return `Room for ${free} more. ${far === null ? 'Far from the border' : far === 0 ? 'On the border' : `${far} zone${far === 1 ? '' : 's'} from the border`}`;
+  const b = basesFor(nation, type).find((x) => x.pid === zoneProvince(zone)); if (!b) return 'No room here';
+  const far = drives(type) ? toBorder(zone, nation) : null, word = INSTALLATION_LABEL[RAISED_AT[domainOfType(type)]].toLowerCase();
+  return `Room for ${b.free} more at this ${word}${far === null ? '' : `. ${far === 0 ? 'On the border' : `${far} zone${far === 1 ? '' : 's'} from the border`}`}`;
 }
 
 /* ---- what is ready ---------------------------------------------------------------------------------------------------- */
@@ -98,11 +65,17 @@ export function readyList(nation = playerActor() ?? ''): Ready[] {
 export const storageOf = (code: string): number => (isKit(code) ? 0 : storagePerYear(playerActor() ?? '', code) / 52);
 const KIND_WORD: Record<InstallationKind, string> = { ACADEMY: 'army base', AIR_BASE: 'air base', NAVAL_YARD: 'naval base' };
 /** Why none of these can be placed anywhere now, and the base that would help. Null: there is room. */
+/** A full base of ours, opened to see who could move away. */
+export function clearPlace(code: string): { label: string; hint: string; run: () => undefined } | null {
+  const me = playerActor() ?? '', x = modelByCode.get(code); if (!x) return null;
+  const kind = RAISED_AT[domainOfType(x.type)], i = useUnitStore.getState().installations.find((b) => b.nation === me && b.kind === kind && !b.lease && controllerOf(b.province) === me);
+  return i ? { label: 'Move a unit away', hint: `See who stands on the ${KIND_WORD[kind]} in ${provinceName(i.province)}`, run: () => { openBase(i.province, kind); return undefined; } } : null;
+}
 export function noPlace(code: string): { says: string; build?: { label: string; hint: string; run: () => string } } | null {
   const me = playerActor() ?? '', x = modelByCode.get(code);
   if (!x || zonesFor(me, x.type).size) return null;
-  const kind = RAISED_AT[domainOfType(x.type)] , land = domainOfType(x.type) === 'land', says = land ? armyFull(me) : onAnyZone(x.type) ? 'No zone of ours is free' : `Every ${KIND_WORD[kind]} is full`;
-  return { says, build: buildBase(land ? 'ACADEMY' : kind, code) };
+  const kind = RAISED_AT[domainOfType(x.type)] , land = domainOfType(x.type) === 'land', says = land && !roomLeft(me, x.type) ? armyFull(me) : `Every ${KIND_WORD[kind]} is full`;
+  return { says, build: buildBase(kind, code) };
 }
 /** One more base of a kind, where it would do most. */
 export function buildBase(kind: InstallationKind, code: string): { label: string; hint: string; run: () => string } | undefined {
@@ -114,15 +87,22 @@ export function buildBase(kind: InstallationKind, code: string): { label: string
 
 /* ---- the picking ------------------------------------------------------------------------------------------------------ */
 
+/** One more place at a full base: an army base is enlarged; for aircraft and ships another one has room, or is built. */
+export function moreRoom(pid: number, kind: InstallationKind): { label: string; hint: string; run: () => { ok: boolean; reason?: string } } | null {
+  const u = useUnitStore.getState(), i = u.installations.find((b) => b.province === pid && b.kind === kind && !b.lease); if (!i) return null;
+  if (kind === 'ACADEMY') return i.level >= INSTALLATIONS.maxLevel ? null : { label: 'Enlarge the base', hint: `One more place, and room for ${INSTALLATIONS.brigadesPerAcademy} more units in the army, for ${money(u.baseCost(pid, kind))}`, run: () => u.buildAcademy(pid) };
+  const type: UnitType = kind === 'AIR_BASE' ? 'FIGHTER' : 'FRIGATE', free = basesFor(playerActor() ?? '', type).find((x) => x.pid !== pid);
+  if (free) return { label: `Go to ${provinceName(free.pid)}`, hint: `The ${KIND_WORD[kind]} there has room for ${free.free}`, run: () => { openBase(free.pid, kind); return { ok: true }; } };
+  const b = buildBase(kind, PLAIN[type]!); return b ? { label: b.label, hint: b.hint, run: () => { const r = b.run(); return { ok: r.startsWith('Going up'), reason: r }; } } : null;
+}
+
 /** Lit for the unit that is being placed: by province. */
 let lit = new Map<number, number[]>();
 /** The zone the click fell on. */
 const pickedZone = { of: (pid: number): number | null => { const z = useZoneSelect.getState(); return z.pid === pid ? z.zone : null; } };
 
-function meant(pid: number, type: UnitType): number | null {
-  const zones = lit.get(pid), z = pickedZone.of(pid);
-  if (!onAnyZone(type)) return zones?.[0] ?? null; // the whole province answers for its base
-  return z ?? null;
+function meant(pid: number): number | null {
+  return lit.get(pid)?.[0] ?? null; // the whole province answers for its base
 }
 /** What it takes to stand one up: nothing but its people, where a factory made it. */
 export function priceToStand(code: string): { money: number; turns: number } {
@@ -146,16 +126,16 @@ export function askPlace(code: string): Did {
   const none = noPlace(code); if (none) return { ok: false, reason: none.says };
   naming.turn = 0; naming.typed = '';
   const name = { of: () => naming.typed || nextName(code).whole, shuffle: () => { naming.turn++; naming.typed = ''; }, set: (v: string) => { naming.typed = v.trim().slice(0, 60); } };
-  const p = priceToStand(code), word = label(code), cost = p.money > 0 ? ` ${batteryBill(me, code) ? 'Its launchers' : 'Its people and trucks'} cost ${money(p.money)}.` : '', when = p.turns <= 1 ? 'It stands there next turn.' : `It stands there in ${p.turns} turns.`;
+  const p = priceToStand(code), word = label(code), cost = p.money > 0 ? ` ${batteryBill(me, code) ? 'Its launchers' : 'Its people and trucks'} cost ${money(p.money)}.` : '', when = p.turns <= 1 ? 'It is ready next turn.' : `It is ready in ${p.turns} turns.`;
   begin({
-    label: `Where shall the new ${word} stand?`, placing: code, valid: new Set(lit.keys()), zones: litZones,
-    hint: (pid, zone) => { const z = onAnyZone(x.type) ? zone : lit.get(pid)?.[0]; return z == null || !lit.get(pid)?.includes(z) ? null : zoneSays(x.type, z, me); },
+    label: `At which base shall the new ${word} form?`, placing: code, valid: new Set(lit.keys()), zones: litZones,
+    hint: (pid) => { const z = meant(pid); return z === null ? null : zoneSays(x.type, z, me); },
     says: (pid) => {
-      const z = meant(pid, x.type), ok = z !== null && !!lit.get(pid)?.includes(z), at = provinceName(pid);
-      if (!ok) return { title: `Not here: ${at}`, why: z === null ? (onAnyZone(x.type) ? 'Pick one of the lit zones' : `We have no ${KIND_WORD[RAISED_AT[domainOfType(x.type)]]} with room here`) : placeWhyNot(me, x.type, z) ?? 'Pick one of the lit zones' };
-      return { title: `Place the ${word} in ${at}`, unit: code, detail: `${zoneSays(x.type, z!, me)}. ${when}${cost}`, zones: [z!], name, yes: 'Place it here' };
+      const z = meant(pid), ok = z !== null && !!lit.get(pid)?.includes(z), at = provinceName(pid);
+      if (!ok) return { title: `Not here: ${at}`, why: `We have no ${KIND_WORD[RAISED_AT[domainOfType(x.type)]]} with room here` };
+      return { title: `Recruit the ${word} in ${at}`, unit: code, detail: `${zoneSays(x.type, z!, me)}. ${when}${cost}`, zones: [z!], name, yes: 'Recruit it here' };
     },
-    go: (pid) => { const z = meant(pid, x.type); if (z === null) return; const r = placeUnit(code, pid, z); done(code, r); },
+    go: (pid) => { const z = meant(pid); if (z === null) return; const r = placeUnit(code, pid); done(code, r); },
   });
   look([...lit.keys()], me);
   return { ok: true };
@@ -179,9 +159,9 @@ function done(code: string, r: Did): void {
   if ((unitOf(code) || isKit(code)) && readyList().some((x) => x.design === code)) askPlace(code);
 }
 /** Do it: the unit is taken out of what was made, or paid for, and stands on this zone when its people are there. */
-export function placeUnit(code: string, pid: number, zone?: number): Did {
+export function placeUnit(code: string, pid: number): Did {
   const x = modelByCode.get(code); if (!x) return { ok: false, reason: 'Nobody makes that' };
-  const r = useUnitStore.getState().raise(x.type, pid, code, onAnyZone(x.type) ? zone ?? mainZone(pid) : undefined);
+  const r = useUnitStore.getState().raise(x.type, pid, code);
   if (r.ok) { const u = useUnitStore.getState().units.at(-1)!, n = nameFor(code, u); if (n) useUnitStore.setState((s) => ({ units: s.units.map((v) => (v.id === u.id ? { ...v, ...n } : v)), rev: s.rev + 1 })); naming.turn = 0; naming.typed = ''; }
   if (r.ok && unitOf(code)) tellMade(code);
   return r;
@@ -198,14 +178,14 @@ export function placeBest(code: string): Did {
   if (!x) return { ok: false, reason: 'Nobody makes that' };
   const at = zonesFor(me, x.type), W = useWorldStore.getState().provinces, front = (p: number) => Number([...neighbours(p)].some((n) => mapEnemies(controllerOf(n), me)));
   const best = [...at.keys()].sort((a, b) => front(b) - front(a) || (W.get(b)?.data.population ?? 0) - (W.get(a)?.data.population ?? 0) || a - b)[0];
-  return best === undefined ? { ok: false, reason: noPlace(code)?.says ?? 'No room' } : placeUnit(code, best, at.get(best)!.includes(mainZone(best)) ? mainZone(best) : at.get(best)![0]);
+  return best === undefined ? { ok: false, reason: noPlace(code)?.says ?? 'No room' } : placeUnit(code, best);
 }
 /** The one button for what was made, on its notice and wherever it is named: choose where it stands, or build the base it needs. Null when no whole unit waits. */
 export function madeButton(design: string): { label: string; hint: string; run: () => string | undefined } | null {
   if (!readyList().some((r) => r.design === design)) return null;
   const none = isKit(design) ? null : noPlace(design), ask = isKit(design) ? 'Give them to a brigade' : unitOf(design)!.ask;
   if (none) return none.build ? { ...none.build, hint: `${none.says}. ${none.build.hint}` } : null;
-  return { label: ask, hint: isKit(design) ? 'Choose which one' : 'Choose where it stands', run: () => { const r = askPlace(design); return r.ok ? undefined : r.reason ?? 'Not possible'; } };
+  return { label: ask, hint: isKit(design) ? 'Choose which one' : 'Choose the base it forms at', run: () => { const r = askPlace(design); return r.ok ? undefined : r.reason ?? 'Not possible'; } };
 }
 
 /* ---- what the infantry carries goes to a brigade ------------------------------------------------------------------------ */

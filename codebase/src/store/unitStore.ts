@@ -53,7 +53,7 @@ import { isRetired, specOf } from '@/config/unitSpecs';
 import { madeOf, takeMade } from '@/store/plants';
 import { agingMonth } from '@/store/aging';
 import { unitOf } from '@/config/armsDictionary';
-import { onAnyZone, placeWhyNot } from '@/store/placing';
+import { airports, capOn, placesFor, zoneOfBase, standsAtBase, type BasePlaces } from '@/store/baseRoom';
 import { batteryBill, crewOf, joinPower, keepPerYear, NO_SEA, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -150,7 +150,7 @@ import { seaLift } from '@/sim/seaFight';
 import { inDefencePact, pairKey } from '@/sim/diplomacy';
 import { provinceCoastal } from '@/sim/geography';
 import { fullName } from '@/config/unitNames';
-import { CLOCK, earnedAwards, genericName, unitName, domainOfType, takesGround, powerDomain, isActive, type Unit } from '@/sim/units';
+import { CLOCK, drives, earnedAwards, flies, genericName, unitName, domainOfType, takesGround, powerDomain, isActive, type Unit } from '@/sim/units';
 import { stance } from '@/sim/diplomacy';
 import { isSovereign } from '@/sim/sovereignty';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -200,12 +200,13 @@ interface UnitState {
    *  tiers built there. */
   capacity: (inst: Installation) => number;
   /** How many it holds (or is training) now. */
-  occupancy: (inst: Installation) => number;
+  /** Places taken; of an air base those of its squadrons, or of its batteries. */
+  occupancy: (inst: Installation, of?: BasePlaces) => number;
   /** What raising one more unit of `type` costs us. */
   raiseCost: (type: UnitType, model?: string) => number;
   /** Raise a unit of `type` at our installation in `province`. */
   /** `model` = a catalogue code of that type (config/models); absent = the plain one. */
-  raise: (type: UnitType, province: number, model?: string, /** Where it stands from the first day: on this zone, not at a base (soldiers, guns and launchers; store/placing). */ zone?: number) => { ok: boolean; reason?: string };
+  raise: (type: UnitType, province: number, model?: string) => { ok: boolean; reason?: string };
   /** Move a squadron or ship to another of our bases with room for it. */
   rebase: (id: string, province: number, asAI?: boolean) => { ok: boolean; reason?: string; days?: number };
   /** Name one of our naval bases as a ship's home port. */
@@ -327,7 +328,7 @@ export function controllerOf(pid: number): string {
 }
 
 /** The bases of a kind `nation` can use: any standing on ground it holds, its own or captured, and those it leases while the host still holds the ground (S7b). */
-export const usableBases = (nation: string, kind: InstallationKind): Installation[] => useUnitStore.getState().installations.filter((i) => i.kind === kind && usable(i, nation));
+export const usableBases = (nation: string, kind: InstallationKind): Installation[] => { const s = useUnitStore.getState().installations, own = s.filter((i) => i.kind === kind && usable(i, nation)), more = kind === 'AIR_BASE' ? airports().filter((i) => usable(i, nation)) : []; return more.length ? own.concat(more) : own; };
 const usable = (i: Installation, nation: string): boolean => { const by = controllerOf(i.province); return i.lease ? i.nation === nation && by === i.lease : by === nation || leaveOf(by, nation, i.kind) !== undefined; };
 /** The country whose base it is, when an ally only lends us places there. */
 export const hostOf = (i: Installation, nation: string): string | undefined => { const by = i.lease ?? controllerOf(i.province); return by === nation ? undefined : by; };
@@ -359,7 +360,7 @@ export const unitsIn = (pid: number): readonly Unit[] => placesOf(useUnitStore.g
 /** Units on their way to this base: their berths are taken. */
 const inbound = (units: readonly Unit[], inst: Installation, nation: string): number => {
   const dom = inst.kind === 'AIR_BASE' ? 'air' : inst.kind === 'NAVAL_YARD' ? 'naval' : 'land';
-  return (placesOf(units).coming.get(inst.province) ?? NOBODY).filter((x) => domainOfType(x.type) === dom && (x.nation === nation || (!inst.lease && leaveOf(controllerOf(inst.province), x.nation, inst.kind) !== undefined))).length;
+  return (placesOf(units).coming.get(inst.province) ?? NOBODY).filter((x) => (dom === 'air' ? flies(x.type) : domainOfType(x.type) === dom) && (x.nation === nation || (!inst.lease && leaveOf(controllerOf(inst.province), x.nation, inst.kind) !== undefined))).length;
 };
 /** Places left at a base for `nation`, those on the way counted in. */
 export const berthsFree = (inst: Installation, nation: string): number => { const s = useUnitStore.getState(); return s.capacity(inst) - s.occupancy(inst) - inbound(s.units, inst, nation); };
@@ -384,7 +385,7 @@ const hopDays = (hops: number) => REBASE.pack + REBASE.hop * hops;
 export function movesFor(id: string): Move[] {
   const s = useUnitStore.getState(), u = s.units.find((x) => x.id === id);
   if (!u) return [];
-  const dom = domainOfType(u.type), kind = RAISED_AT[dom], hops = dom === 'land' || dom === 'naval' ? null : hopsFrom(u);
+  const dom = domainOfType(u.type), kind = RAISED_AT[dom], hops = drives(u.type) || dom === 'naval' ? null : hopsFrom(u);
   return usableBases(u.nation, kind).filter((i) => i.province !== u.location).map((i): Move => {
     const free = berthsFree(i, u.nation), base = { province: i.province, name: useWorldStore.getState().provinces.get(i.province)?.name ?? '', host: hostOf(i, u.nation), free, places: s.capacity(i) };
     const plan = planMove(u, i, hops);
@@ -403,8 +404,8 @@ export function soonestBase(u: Unit): { province: number; days: number } | null 
 function planMove(u: Unit, i: Installation, hops: ReadonlyMap<number, number> | null): { days: number } | { reason: string } {
   const s = useUnitStore.getState(), dom = domainOfType(u.type), places = s.capacity(i);
   if (u.order) return { reason: 'Already under orders' };
-  if ((i.lease || dom === 'naval' || dom === 'air') && berthsFree(i, u.nation) <= 0) return { reason: `No free berth: ${places === 1 ? 'its one place is' : `all ${places} places are`} taken` };
-  if (dom === 'land') {
+  if ((i.lease || dom === 'naval' || flies(u.type)) && berthsFree(i, u.nation) <= 0) return { reason: `No free berth: ${places === 1 ? 'its one place is' : `all ${places} places are`} taken` };
+  if (drives(u.type)) {
     const r = s.routeTo(u.id, i.province);
     if (r.route) return { days: r.route.hours / 24 };
     const ship = shipping(u, i.province);
@@ -705,6 +706,8 @@ function marchable(nation: string): (pid: number) => boolean {
 
 /** The road tiers the player has built, for its own marches. */
 /** Why nothing more can go to a province. */
+/** Where it may go by road: a battery only over ground no enemy holds. */
+const mayDrive = (u: Unit): ((pid: number) => boolean) => { const may = marchable(u.nation); return domainOfType(u.type) === 'missile' ? (pid) => may(pid) && !mapEnemies(controllerOf(pid), u.nation) : may; };
 const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
 export const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
@@ -750,7 +753,7 @@ function setOut(u: Unit, kind: 'MOVE' | 'SAIL', path: number[], first: number, z
     if (foe) break;
   }
   const moved = { w: turnOf(at), left }, there = go.length < 2;
-  const post = land && (there || met) ? arrive(useUnitStore.getState().units, u, go[0], there ? zone : undefined, ZONE_CAP) : { zone: undefined, aim: undefined };
+  const post = land && (there || met) ? arrive(useUnitStore.getState().units, u, go[0], there ? zone : undefined, capOn) : { zone: undefined, aim: undefined };
   const after: Unit = { ...u, ...(land && spent > 0 ? { stoodSince: at } : {}), location: go[0], zone: there ? post.zone : undefined, aim: post.aim, moved, order: there ? undefined : ({ ...order, path: go, legEnd: at + rest, arrive: at + whole(go, rest) } as Unit['order']) };
   useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === u.id ? after : x)), rev: s.rev + 1 }));
   if (oil > 0) spendBag(u.nation, { OIL: oil }, 'Moving our units');
@@ -781,7 +784,7 @@ export function tooFarOut(u: Unit, dest: number, h = now()): boolean {
 export function goWhyNot(id: string, dest: number): string | null {
   const st = useUnitStore.getState(), u = st.units.find((x) => x.id === id); if (!u) return 'No such unit';
   if (domainOfType(u.type) === 'naval') return sailWhyNot(u, dest);
-  if (domainOfType(u.type) !== 'land') return null;
+  if (!drives(u.type)) return null;
   const r = st.routeTo(id, dest); if (!r.route) return r.reason ?? 'No way there by land';
   if (r.route.path.length < 2) return null;
   if (tooFarOut(u, dest)) return refusal('outOfSupply');
@@ -939,19 +942,19 @@ export const useUnitStore = create<UnitState>()(
         const I = INSTALLATIONS;
         const leased = inst.lease ? leaseAt(inst.province, inst.nation, inst.kind) : undefined;
         if (leased) return BASES.lease.berths[inst.kind][leased.tier - 1];
-        const full = inst.kind === 'ACADEMY' ? inst.level * I.brigadesPerLevel : I.berths;
+        const full = inst.civil ? 1 : inst.kind === 'ACADEMY' ? ZONE_CAP + inst.level - 1 : I.berths;
         // A captured base takes fewer: the occupier never gets all of it.
         return controllerOf(inst.province) === inst.nation ? full : Math.max(1, Math.floor(full * OCCUPIED.yield)); // (its anger does not close it: soldiers live there)
       },
 
-      occupancy: (inst) => {
+      occupancy: (inst, of = 'squadrons') => {
         const holder = inst.lease ? inst.nation : controllerOf(inst.province);
         // an ally's guests take places like anybody else
         const here = (placesOf(get().units).here.get(inst.province) ?? NOBODY).filter((x) => !x.carrier && (x.nation === holder || (!inst.lease && leaveOf(holder, x.nation, inst.kind) !== undefined)));
         if (inst.lease && inst.kind === 'ACADEMY') return here.filter((x) => domainOfType(x.type) === 'land').length;
-        if (inst.kind === 'AIR_BASE') return here.filter((x) => domainOfType(x.type) === 'air').length;
+        if (inst.kind === 'AIR_BASE') return here.filter((x) => (of === 'batteries' ? domainOfType(x.type) === 'missile' && standsAtBase(x, inst) : flies(x.type))).length;
         if (inst.kind === 'NAVAL_YARD') return here.filter((x) => domainOfType(x.type) === 'naval').length;
-        return here.filter((x) => domainOfType(x.type) === 'land' && !isActive(x)).length;
+        return here.filter((x) => domainOfType(x.type) === 'land' && standsAtBase(x, inst)).length;
       },
 
       raiseCost: (type, model) => {
@@ -959,7 +962,7 @@ export const useUnitStore = create<UnitState>()(
         return me ? priceOf(me, type, model) : 0;
       },
 
-      raise: (type, province, model, zone) => {
+      raise: (type, province, model) => {
         const me = playerActor();
         if (!me || !isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
         if (RAISE_TURNS[type] === undefined) return { ok: false, reason: 'Not yet raised in this model' };
@@ -973,24 +976,22 @@ export const useUnitStore = create<UnitState>()(
         const why = made ? (madeOf(me, made) >= unitOf(made)!.size ? null : modelWhyNot(me, modelByCode.get(made)!) ?? (battery ? battery.why : notMade(me, made))) : x ? modelWhyNot(me, x) : null;
         const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
-        const free = zone !== undefined && onAnyZone(type), inst = free ? undefined : get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
+        const inst = get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
         if (inst && isKnockedOut(province, WORKS_AS[kind])) return { ok: false, reason: `The ${INSTALLATION_LABEL[kind].toLowerCase()} is out of work: repair it first` };
         if (inst?.lease) return { ok: false, reason: `We may station units at our base in ${nationName(inst.lease)}, not raise them there` };
         if (why) return { ok: false, reason: why };
         const people = poolShort(me, type); // somebody has to serve in it (S12)
         if (people) return { ok: false, reason: people };
         if (controllerOf(province) !== me) return { ok: false, reason: 'The enemy holds it' };
-        const no = free ? placeWhyNot(me, type, zone) : null;
-        if (no) return { ok: false, reason: no };
-        if (!inst && !free) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
-        if (inst && (domain === 'land' || domain === 'air' || domain === 'naval') && get().occupancy(inst) >= get().capacity(inst)) {
-          return { ok: false, reason: domain === 'air' ? `${INSTALLATIONS.berths} squadrons already call this base home. Move one to another base, or build another`
+        if (!inst) return { ok: false, reason: `Needs a ${INSTALLATION_LABEL[kind].toLowerCase()} there` };
+        if (get().occupancy(inst, placesFor(type)) >= get().capacity(inst)) {
+          return { ok: false, reason: domain === 'missile' ? `The air base is full: ${INSTALLATIONS.berths} batteries stand on it. Move one away, or build another base`
+            : flies(type) ? `The air base is full: ${INSTALLATIONS.berths} squadrons live there. Move one to another base, or build another`
             : domain === 'naval' ? `${INSTALLATIONS.berths} ships are berthed here. Send one to sea, or build another naval base`
-              : 'The army base is busy training. Wait, or build it up' };
+              : `The army base is full: ${get().capacity(inst)} units stand on it. Move one away, or enlarge the base` };
         }
         if (!roomLeft(me, type)) { const p = landPlaces(me); return { ok: false, reason: `Our army bases are full: ${p.used} units live in ${p.all} places. Build another base, or enlarge one` }; }
-        if (!free && domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
-        const cost = get().raiseCost(type, model);
+                const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: NO_SEA };
         const crew = battery ?? (made ? crewOf(me, made) : undefined), charge = crew ? crew.money : cost;
         if (useSimStore.getState().treasury < charge) return { ok: false, reason: `It costs ${money(charge)}, more than we have` };
@@ -1003,10 +1004,10 @@ export const useUnitStore = create<UnitState>()(
         spendBag(me, bag, 'Raising units');
         // ...and whole turns, more where the defence industry is idle
         const turns = made && !battery ? unitOf(made)!.turns : turnsFor(me, type, model);
-        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(free ? { zone } : domain === 'land' && inst?.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone picked for it, or the one its army base stands on
+        const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(drives(type) ? { zone: zoneOfBase(inst) } : {}) }; // a brigade forms on the zone picked for it, or the one its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
-        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${free ? 'In' : `${INSTALLATION_LABEL[kind]} in`} ${useWorldStore.getState().provinces.get(province)?.name}; ${turns === 1 ? 'it stands there next turn' : `ready in ${turns} turns`}.${charge > 0 || Object.keys(bag).length ? ` It took ${[charge > 0 ? money(charge) : '', Object.keys(bag).length ? bagText(bag) : ''].filter(Boolean).join(' and ')}.` : ''}`, true);
+        notify('INFO', `${unitName(unit)} begins forming`, `${x ? `${x.name}. ` : ''}${INSTALLATION_LABEL[kind]} in ${useWorldStore.getState().provinces.get(province)?.name}; ${turns === 1 ? 'it stands there next turn' : `ready in ${turns} turns`}.${charge > 0 || Object.keys(bag).length ? ` It took ${[charge > 0 ? money(charge) : '', Object.keys(bag).length ? bagText(bag) : ''].filter(Boolean).join(' and ')}.` : ''}`, true);
         return { ok: true };
       },
 
@@ -1021,7 +1022,7 @@ export const useUnitStore = create<UnitState>()(
         const plan = planMove(u, inst, null);
         if ('reason' in plan) return { ok: false, reason: plan.reason };
         if (domain === 'naval') return get().sail(id, province);
-        if (domain === 'land') return get().routeTo(id, province).route ? get().move(id, province, inst.zone) : get().land(id, province);
+        if (drives(u.type)) return get().routeTo(id, province).route ? get().move(id, province, inst.zone) : get().land(id, province);
         if (stackFull(get().units, me, province, id)) return { ok: false, reason: NO_ROOM };
         const paid = payOrder(u, province, { turns: plan.days / TURN_DAYS, standing: false });
         if (!paid.ok) return { ok: false, reason: paid.reason };
@@ -1046,7 +1047,7 @@ export const useUnitStore = create<UnitState>()(
 
       order: (id, dest) => {
         const u = unitById(get().units, id);
-        if (!u || domainOfType(u.type) !== 'land' || (u.order && u.order.kind !== 'MOVE') || isShutIn(id)) return false;
+        if (!u || !drives(u.type) || (u.order && u.order.kind !== 'MOVE') || isShutIn(id)) return false;
         if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return false;
         // The player's brigade must be told to stand up; the AI's simply does.
         const rises = !!u.posture && !POSTURES[u.posture].mobile;
@@ -1068,7 +1069,7 @@ export const useUnitStore = create<UnitState>()(
         if (u.nation !== playerActor() && !payOrder(u, dest, { ask: true }).ok) return false;
         const ran = new Set<number>();
         const work = { n: 0 }, ours = u.nation === playerActor();
-        const search = () => findRoute(u.type, from, dest, marchable(u.nation), builtRoads(u.nation), undefined, ran, work, ours, u.model, ours ? dearFor(u) : undefined);
+        const search = () => findRoute(u.type, from, dest, mayDrive(u), builtRoads(u.nation), undefined, ran, work, ours, u.model, ours ? dearFor(u) : undefined);
         const route = ours ? search() : sameWay(`${u.nation}|${u.type}|${u.model ?? ''}|${from}|${dest}`, today, search);
         routed.n += work.n;
         if (!route && ran.size) rememberImpossible(u.nation, ran);
@@ -1242,13 +1243,14 @@ export const useUnitStore = create<UnitState>()(
         const u = get().units.find((x) => x.id === id);
         const me = playerActor();
         if (!u || u.nation !== me) return { reason: 'Not one of ours' };
-        if (domainOfType(u.type) !== 'land') return { reason: 'Only land units march; squadrons and ships rebase' };
+        if (!drives(u.type)) return { reason: 'Only land units march; squadrons and ships rebase' };
         if (u.order && u.order.kind !== 'MOVE') return { reason: 'Already under orders' };
         if (isShutIn(id)) return { reason: 'Surrounded: every road out of the city is watched. It can hold, break out, or wait for relief.' };
         if (u.posture && !POSTURES[u.posture].mobile) return { reason: 'It is dug in: lift the order to march' };
         if (u.location !== dest && stackFull(get().units, u.nation, dest, id)) return { reason: NO_ROOM };
-        const access = marchable(u.nation);
+        const access = mayDrive(u);
         if (u.location !== dest && garrisonFull(u.nation, dest) && controllerOf(dest) !== u.nation) return { reason: 'No free berth: every place at that base is taken' };
+        if (!access(dest) && marchable(u.nation)(dest)) return { reason: 'A battery drives behind our own lines, not onto the enemy\'s ground' };
         if (!access(dest)) return { reason: "We may not march there: only on our own ground, an ally's, or an enemy's at war" };
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
         const find = (may: (pid: number) => boolean) => findRoute(u.type, from, dest, may, builtRoads(u.nation), undefined, undefined, undefined, true, u.model, dearFor(u));
@@ -1445,15 +1447,15 @@ export const useUnitStore = create<UnitState>()(
           const z = zoneById(zone);
           if (!z) return { ok: false, reason: 'No such zone' };
           if (z.p !== u.location) return { ok: false, reason: 'That zone is not in the province it stands in' };
-          if (isLake(z) && domainOfType(u.type) === 'land') return { ok: false, reason: 'A lake: nobody can stand there' };
+          if (isLake(z) && drives(u.type)) return { ok: false, reason: 'A lake: nobody can stand there' };
           if (isShutIn(id) && zone !== u.zone) return { ok: false, reason: 'Surrounded: it cannot leave the city' };
-          if (domainOfType(u.type) !== 'land') return { ok: false, reason: 'Only land units stand on a zone' };
+          if (!drives(u.type)) return { ok: false, reason: 'Only land units stand on a zone' };
           if (foesOn(get().units, u.nation, u.location, zone).length) {
             if (!ROLES[u.type]?.holds) return { ok: false, reason: 'It does not storm a zone: it fires from behind the others' };
             set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, aim: zone } : x)), rev: s.rev + 1 }));
             return { ok: true };
           }
-          if (onZone(get().units, u.nation, zone, u.id) >= ZONE_CAP) return { ok: false, reason: `Full: a zone holds ${ZONE_CAP} units` };
+          if (onZone(get().units, u.nation, zone, u.id) >= capOn(zone)) return { ok: false, reason: `Full: this zone holds ${capOn(zone)} units` };
         }
         set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, zone: zone ?? undefined, aim: undefined } : x)), rev: s.rev + 1 }));
         return { ok: true };
@@ -1564,7 +1566,7 @@ export const useUnitStore = create<UnitState>()(
           const deck = u.order?.kind === 'TRANSFER' ? u.order.deck : undefined;
           if (deck) { const next = landOnDeck(u, deck); set((s) => ({ units: s.units.map((x) => (x.id === u.id ? next : x)), rev: s.rev + 1 })); continue; }
           const o = u.order as { dest: number; must?: true }, kind = RAISED_AT[domainOfType(u.type)], inst = usableBases(u.nation, kind).find((i) => i.province === o.dest);
-          const in_ = inst ? !!o.must || domainOfType(u.type) !== 'air' || get().occupancy(inst) < get().capacity(inst) : domainOfType(u.type) === 'land' && controllerOf(o.dest) === u.nation;
+          const in_ = inst ? !!o.must || !flies(u.type) || get().occupancy(inst) < get().capacity(inst) : domainOfType(u.type) === 'land' && controllerOf(o.dest) === u.nation;
           // turned back: it never left the base it stood at, unless that is gone too
           const next = in_ ? { ...u, location: o.dest, order: undefined } : usableBases(u.nation, kind).some((i) => i.province === u.location) || controllerOf(u.location) === u.nation ? { ...u, order: undefined } : leaveBase({ ...u, order: undefined }, false) ?? u;
           set((s) => ({ units: s.units.map((x) => (x.id === u.id ? next : x)), rev: s.rev + 1 }));
@@ -1587,7 +1589,7 @@ export const useUnitStore = create<UnitState>()(
             rev: s.rev + 1,
           }));
           publishRaisedOf(get().units);
-          for (const u of formed) if (u.nation === me && !(u.order?.kind === 'FORMING' && u.order.back)) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? 'Back from the workshops and in service.' : 'Formed, equipped and in service.', undefined, signOfUnit(u.type));
+          for (const u of formed) if (u.nation === me && !(u.order?.kind === 'FORMING' && u.order.back && !u.order.refit)) notify('MEDIUM', `${unitName(u)} is ready`, u.order?.kind === 'FORMING' && u.order.refit ? (u.order.back ? 'Called up out of the reserve and in service.' : 'Back from the workshops and in service.') : 'Formed, equipped and in service.', undefined, signOfUnit(u.type));
         }
 
         /* -- marches ----------------------------------------------------------- */
@@ -1595,7 +1597,7 @@ export const useUnitStore = create<UnitState>()(
         const held = new Map<number, Set<string>>();
         if (get().units.some((u) => u.order?.kind === 'MOVE')) for (const x of get().units) if (standsOn(x, mainZone(x.location))) (held.get(x.location) ?? held.set(x.location, new Set()).get(x.location)!).add(x.nation);
         const meets = (u: Unit): boolean => {
-          if (u.order?.kind !== 'MOVE' || u.order.path.length < 2 || domainOfType(u.type) !== 'land') return false;
+          if (u.order?.kind !== 'MOVE' || u.order.path.length < 2 || !drives(u.type)) return false;
           const [from, to] = u.order.path, there = held.get(to);
           if (!there || ![...there].some((n) => mapEnemies(n, u.nation))) return false;
           const at = u.order.legEnd - stageHours(u, from, to, gameHours);
@@ -1631,8 +1633,8 @@ export const useUnitStore = create<UnitState>()(
               // Every leg whose end has passed: step into it — taking it if
               // the enemy holds it and nobody is there to stop us, halting if
               // somebody is.
-              const may = access.get(u.nation) ?? marchable(u.nation);
-              access.set(u.nation, may);
+              const may = access.get(`${u.nation}${domainOfType(u.type)}`) ?? mayDrive(u);
+              access.set(`${u.nation}${domainOfType(u.type)}`, may);
               while (path.length > 1 && gameHours >= legEnd) {
                 if (contact(u, path[0]) && !((u.nation === me || u.lost === path[0]) && ourSide(u.nation, path[1]))) break;
                 // The world may have changed since the order: a peace, a
@@ -1648,14 +1650,14 @@ export const useUnitStore = create<UnitState>()(
                 if (path.length > 1) legEnd += stageHours(u, path[0], path[1], legEnd, roads);
               }
               if (path.length === 1) {
-                const done: Unit = { ...u, location: path[0], order: undefined, ...arrive(s.units, u, path[0], u.order.zone, ZONE_CAP), ...(u.nation === me ? { moved: { w: turnOf(gameHours), left: contact(u, path[0]) ? 0 : Math.max(0, Math.min(WEEK, gameHours - legEnd)) } } : {}) };
+                const done: Unit = { ...u, location: path[0], order: undefined, ...arrive(s.units, u, path[0], u.order.zone, capOn), ...(u.nation === me ? { moved: { w: turnOf(gameHours), left: contact(u, path[0]) ? 0 : Math.max(0, Math.min(WEEK, gameHours - legEnd)) } } : {}) };
                 arrived.push(done);
                 return done;
               }
               // In contact: the march waits on the battle; the next leg starts
               // when it is over.
               if (contact(u, path[0])) legEnd = gameHours + stageHours(u, path[0], path[1], gameHours, roads);
-              return { ...u, location: path[0], zone: undefined, aim: contact(u, path[0]) ? arrive(s.units, u, path[0], undefined, ZONE_CAP).aim : undefined, order: { ...u.order, path, legEnd, ...(u.nation === me ? { arrive: legEnd + marchHours(u, path.slice(1), legEnd) } : {}) }, ...(u.nation === me ? { moved: { w: turnOf(gameHours), left: 0 } } : {}) };
+              return { ...u, location: path[0], zone: undefined, aim: contact(u, path[0]) ? arrive(s.units, u, path[0], undefined, capOn).aim : undefined, order: { ...u.order, path, legEnd, ...(u.nation === me ? { arrive: legEnd + marchHours(u, path.slice(1), legEnd) } : {}) }, ...(u.nation === me ? { moved: { w: turnOf(gameHours), left: 0 } } : {}) };
             }),
             rev: s.rev + 1,
           }));
@@ -1789,7 +1791,7 @@ export function takePosts(nations: ReadonlySet<string>, whose?: string): number 
 
 // however a brigade got there (raised, marched, relieved, loaded), it ends up standing on a zone
 export function settleUnits(where: ReadonlySet<number> | 'all' = 'all'): void {
-  const s = useUnitStore.getState(), placed = settleOnZones(s.units, ZONE_CAP, where, fightsNow);
+  const s = useUnitStore.getState(), placed = settleOnZones(s.units, capOn, where, fightsNow);
   if (placed) useUnitStore.setState({ units: placed, rev: s.rev + 1 });
 }
 useUnitStore.subscribe((s, p) => {

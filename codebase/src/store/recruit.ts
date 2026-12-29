@@ -39,10 +39,13 @@ import { nationCoastal } from '@/sim/geography';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { countsOf } from '@/sim/orbat';
-import { domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
+import { drives, domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
 import { knows, perkOf } from '@/store/research';
-import { controllerOf, defenceRate, stackFull, useUnitStore } from '@/store/unitStore';
+import { UNIT_STATE } from '@/config/combatDictionary';
+import { capOn, placesFor, zoneOfBase } from '@/store/baseRoom';
+import { landZones } from '@/sim/zones';
+import { controllerOf, defenceRate, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { recruitRefusal } from '@/sim/stockChannel';
@@ -211,9 +214,24 @@ function foundBase(nation: string, kind: InstallationKind, founded: Installation
   return inst;
 }
 
+/** The others keep a place free where they recruit: from a full base an idle unit walks to a zone beside it, as ours would. */
+function clearBases(me: string | null): void {
+  const s = useUnitStore.getState(), to = new Map<string, number>(), at = new Map<number, Unit[]>();
+  for (const u of s.units) if (u.nation !== me && drives(u.type)) { const l = at.get(u.location); if (l) l.push(u); else at.set(u.location, [u]); }
+  for (const i of s.installations) {
+    if (i.nation === me || i.lease || i.kind === 'NAVAL_YARD' || controllerOf(i.province) !== i.nation) continue;
+    const zone = zoneOfBase(i), here = (at.get(i.province) ?? []).filter((u) => u.nation === i.nation), on = here.filter((u) => u.zone === zone);
+    if (on.length < (i.kind === 'ACADEMY' ? s.capacity(i) : INSTALLATIONS.berths)) continue;
+    const free = landZones(i.province).find((z) => z.id !== zone && here.filter((u) => u.zone === z.id).length + [...to.values()].filter((x) => x === z.id).length < capOn(z.id) && !(at.get(i.province) ?? []).some((u) => u.zone === z.id && mapEnemies(u.nation, i.nation))), u = on.find((x) => isActive(x) && !x.order && !x.posture);
+    if (free && u) to.set(u.id, free.id);
+  }
+  if (to.size) useUnitStore.setState((x) => ({ units: x.units.map((u) => (to.has(u.id) ? { ...u, zone: to.get(u.id) } : u)), rev: x.rev + 1 }));
+}
+
 /** Monthly: each AI nation with forces on the map orders one unit it is short of. */
 export function aiRecruitMonth(t: number, me: string | null): void {
   aiWorksMonth(me);
+  clearBases(me);
   const store = useUnitStore.getState();
   const byNation = new Map<string, Unit[]>();
   for (const u of store.units) {
@@ -223,8 +241,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
   }
   const added: Unit[] = [];
   const founded: Installation[] = [];
-  const forming = new Map<string, number>(), gone = new Set<string>();
-  for (const u of store.units) if (!isActive(u)) forming.set(`${u.nation}|${u.location}`, (forming.get(`${u.nation}|${u.location}`) ?? 0) + 1);
+  const gone = new Set<string>();
   for (const [nation, mine] of byNation) {
     if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS || recruitRefusal(nation)) continue;
     const atWar = Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === nation || w.defender === nation);
@@ -246,9 +263,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       const kind = RAISED_AT[domain], places = domain === 'land' ? landPlaces(nation) : null, full = !!places && places.used + added.filter((a) => a.nation === nation && domainOfType(a.type) === 'land').length >= places.all;
       const inst = store.installations.find((i) => {
         if (i.nation !== nation || i.kind !== kind || controllerOf(i.province) !== nation) return false;
-        if (kind === 'ACADEMY') return !full && (forming.get(`${nation}|${i.province}`) ?? 0) < store.capacity(i);
-        if (domain !== 'air' && domain !== 'naval') return true;
-        return store.occupancy(i) + added.filter((a) => a.location === i.province && domainOfType(a.type) === domain).length < store.capacity(i);
+        return !full && store.occupancy(i, placesFor(type)) + added.filter((a) => a.location === i.province && RAISED_AT[domainOfType(a.type)] === kind && placesFor(a.type) === placesFor(type)).length < store.capacity(i);
       }) ?? (kind !== 'ACADEMY' || full ? foundBase(nation, kind, founded) : undefined);
       if (!inst) continue;
       const plain = x.code === PLAIN[type];
@@ -258,8 +273,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
       if (bagShort(nation, crew.bag) || (crew.money > 0 && !aiPay(nation, crew.money))) continue;
       spendBag(nation, crew.bag, 'Raising units');
       if (ready) takeMade(nation, x.code);
-      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: keepPerYear(nation, type, x.code, mine) });
-      forming.set(`${nation}|${inst.province}`, (forming.get(`${nation}|${inst.province}`) ?? 0) + 1);
+      added.push({ ...formingUnit(nation, type, plain ? undefined : x.code, inst.province, ready ? unitOf(x.code)!.turns : turnsFor(nation, type, x.code), t, mine), upkeep: keepPerYear(nation, type, x.code, mine), ...(drives(type) ? { zone: zoneOfBase(inst) } : {}) });
       orders--;
     }
   }
@@ -290,8 +304,11 @@ export const baseUpkeepPerYear = (me: string | null): number => (me ? (1 - oreOf
 export const storagePerYear = (nation: string, code: string): number => { const x = modelByCode.get(code); return x ? keepPerYear(nation, x.type, code) * STORAGE_SHARE : 0; };
 const allStored = (nation: string): number => readyMade(nation).reduce((n, d) => n + (isKit(d) ? 0 : storagePerYear(nation, d) * Math.floor(madeOf(nation, d) / unitOf(d)!.size)), 0);
 
+const rested = (u: Unit): boolean => u.order?.kind === 'FORMING' && !!u.order.rest;
+/** What a unit costs a year while it lies in reserve. */
+export const reserveUpkeep = (u: Unit): number => (u.upkeep ?? 0) * UNIT_STATE.reserve.upkeep;
 /** A year's upkeep of everything the player raised this campaign and that is standing: units, the bases built for them, and the bases leased abroad with their rent (S7b). */
-export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation === me && isActive(u) ? u.upkeep ?? 0 : 0), 0) + baseUpkeepPerYear(me) + leaseBill(me) + allStored(me) : 0);
+export const raisedUpkeepPerYear = (me: string | null): number => (me ? useUnitStore.getState().units.reduce((n, u) => n + (u.nation !== me ? 0 : isActive(u) ? u.upkeep ?? 0 : rested(u) ? reserveUpkeep(u) : 0), 0) + baseUpkeepPerYear(me) + leaseBill(me) + allStored(me) : 0);
 
 /** Monthly: what was raised this campaign costs money. It is a line in the ledger now (spending.military, so the balance, the bond need and the credit rating all see it); the monthly pass only makes the ledger take the units standing today. Returns what a month costs. */
 export function payUpkeepMonth(me: string | null): number {
@@ -313,6 +330,5 @@ export const roomLeft = (nation: string, type: Unit['type']): boolean => { if (d
 export function baseFor(nation: string, type: Unit['type']): number | undefined {
   const s = useUnitStore.getState(), kind = RAISED_AT[domainOfType(type)];
   if (!roomLeft(nation, type)) return undefined;
-  // a base whose every zone is taken has no room either, whatever it says of itself (a squadron needs ground to stand on)
-  return s.installations.find((n) => n.nation === nation && n.kind === kind && controllerOf(n.province) === nation && s.occupancy(n) < s.capacity(n) && (kind === 'NAVAL_YARD' || !stackFull(s.units, nation, n.province, '')))?.province;
+  return s.installations.find((n) => n.nation === nation && n.kind === kind && !n.lease && controllerOf(n.province) === nation && s.occupancy(n, placesFor(type)) < s.capacity(n))?.province;
 }

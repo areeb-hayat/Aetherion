@@ -29,6 +29,7 @@ import { ringCloses, siegeAt } from '@/store/siegeWar';
 import { commandSteadies } from '@/sim/commandChannel';
 import { ZONE_WAR } from '@/config/zoneWar';
 import { MORALE, ZONE_CAP } from '@/config/combatDictionary';
+import { capOn } from '@/store/baseRoom';
 import { genQuality } from '@/config/military';
 import { fireFactor } from '@/sim/competence';
 import { digIn, fatigueNow, stoodDays, tiredness } from '@/sim/hold';
@@ -188,7 +189,7 @@ export function assaultPlan(ids: string[], target: number, /** They come over th
     const nowhere = !neighbours(target).some((q) => controllerOf(q) === foe && !useWorldStore.getState().provinces.get(q)?.isSea);
     const into = new Set(mine.map((u) => u.id)), came = st.units.map((u) => (into.has(u.id) && u.location !== target ? { ...u, location: target, order: undefined, zone: undefined, aim: zone } : u));
     // how it will be once we are there: the stance their staff takes, and whether we stand on every road into the town
-    const placed = settleOnZones(came, ZONE_CAP, new Set([target]), (n) => n === me || n === foe) ?? came, stances = stancesAhead(placed, there, line, day.at, me);
+    const placed = settleOnZones(came, capOn, new Set([target]), (n) => n === me || n === foe) ?? came, stances = stancesAhead(placed, there, line, day.at, me);
     const shut = !siegeAt(target) && ringCloses(target, placed), inIt = shut ? there.map((u) => ({ ...u, supply: SUPPLY.partialFloor, morale: Math.max(0, day.b.heart(u) - MORALE.loss.encircled * (1 - commandSteadies(u.id))), moraleAt: day.at })) : there;
     const whole = f; if (shut) f = fieldAt(true);
     const stuck = nowhere || shut || (siegeAt(target)?.zone === zone && !siegeAt(target)!.road);

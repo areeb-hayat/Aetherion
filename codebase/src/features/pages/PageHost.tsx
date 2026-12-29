@@ -4,6 +4,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
 import { closePage, usePages } from '@/store/pages';
 import { useSheet } from '@/ui/sheet';
+import { CarrierPage } from './CarrierPage';
+import { LetGoPage } from './LetGoPage';
 import { SiloPage } from './SiloPage';
 import '@/features/meeting/meeting.css';
 import './pages.css';
@@ -27,7 +29,7 @@ export function PageHost() {
       {now && (
         <motion.div ref={box} tabIndex={-1} data-hud data-testid={`page-${now.kind}`} className="meet pointer-events-auto fixed inset-0 z-[54]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: M.duration.fast }}
           onPointerDown={(e) => { if (e.target === e.currentTarget) closePage(); }}>
-          {now.kind === 'silo' && <SiloPage site={now.site} />}
+          {now.kind === 'silo' && <SiloPage site={now.site} />}{now.kind === 'carrier' && <CarrierPage id={now.id} />}{now.kind === 'letgo' && <LetGoPage key={now.ids.join()} ids={now.ids} />}
         </motion.div>
       )}
     </AnimatePresence>

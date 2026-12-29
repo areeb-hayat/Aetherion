@@ -102,7 +102,7 @@ export function developmentSpecsMarkdown(): string {
   L.push('| Code | Base | Levels | Price level 1 → top | Upkeep | Turns level 1 → top | Crew | Jobs a level | Growth a level | Unrest a level | Local trade a level | Stock to build | Stock a turn a level | National effects | What it gives |');
   L.push('|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   const gives: Record<string, string> = {
-    ACADEMY: `trains ${INSTALLATIONS.brigadesPerLevel} brigade a level at once; units heal ${RECOVERY.onBase}× as fast here`,
+    ACADEMY: `its zone holds 3 units, one more a level; units heal ${RECOVERY.onBase}× as fast here`,
     AIR_BASE: `${INSTALLATIONS.berths} squadron berths; squadrons heal ${RECOVERY.onBase}× as fast; raises air units and drones`,
     NAVAL_YARD: `${INSTALLATIONS.berths} hull berths; ships heal ${RECOVERY.onBase}× as fast; raises ships; a harbour that grows`,
   };

@@ -6,7 +6,7 @@ import { previewOrder } from '@/store/clickStrike';
 import { wayAhead } from '@/store/wayAhead';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { stockOf } from '@/store/stockpiles';
-import { domainOfType, type Unit, type UnitType } from '@/sim/units';
+import { domainOfType, isActive, type Unit, type UnitType } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
 import { zoneById, zonesOf } from '@/sim/zones';
 import { zoneProvince } from '@/config/zones';
@@ -23,6 +23,10 @@ import { besiegedZones, standingOn, wearZones, zoneHealth } from '@/store/zoneSi
 import { heldZones } from '@/store/zoneHold';
 import { planStrike, strikeZone } from '@/store/zoneStrike';
 import { distanceKm } from '@/sim/movement';
+import { retire, scrapGoods } from '@/store/aging';
+import { landPlaces, raisedUpkeepPerYear } from '@/store/recruit';
+import { callUp, reservesOf, rests, toReserve } from '@/store/reserve';
+import { wantedBy, wontSell } from '@/store/usedMarket';
 import { kmApart } from '@/sim/reach';
 import { covering, covers, coverZones, samKm } from '@/store/shields';
 import { showCover, useCoverShown } from '@/store/coverShown';
@@ -119,6 +123,17 @@ export function groundChecks(run: (n: string, f: () => void) => void, ok: (c: bo
     ok(lone.had.length === 0 && lone.fresh.length === all.length && twice.fresh.length === 0, 'covered by one of ours already: shown fainter');
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === 'g' ? { ...u, order: { kind: 'MOVE', path: [P], legEnd: 1e9, arrive: 1e9 } as never } : u)), rev: s.rev + 1 }));
     ok(!covering(gun()) && !meets().length, 'on the road it covers nothing');
+  });
+
+  run('ground: 9. letting a unit go: the scrap gives metal and money, the reserve costs a tenth and is back in four turns as it was', () => {
+    freshCampaign('IND'); U().ensureOrbat('IND'); const me = () => U().units.filter((u) => u.nation === 'IND'), tank = me().find((u) => u.type === 'ARMOURED' && !u.order && !u.carrier && controllerOf(u.location) === 'IND')!;
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === tank.id ? { ...u, upkeep: 52e6, strength: 0.8 } : u)), rev: s.rev + 1 })); const u = () => U().units.find((x) => x.id === tank.id);
+    const keep0 = raisedUpkeepPerYear('IND'), land0 = landPlaces('IND').used, r = toReserve(tank.id); ok(r.ok && rests(u()!) && !isActive(u()!) && Math.abs(keep0 - raisedUpkeepPerYear('IND') - 52e6 * 0.9) < 1, `in reserve it costs a tenth (${r.reason ?? 'done'})`);
+    ok(reservesOf('IND').length === 1 && landPlaces('IND').used === land0 && !U().move(tank.id, provincesOf('IND')[1]).ok, 'it is on the list of the reserve and takes no orders');
+    const step = (n: number) => { for (let i = 0; i < n; i++) { const h = hours() + 24; useSimStore.setState({ gameHours: h }); U().tickUnits(h); } };
+    step(35); ok(rests(u()!), 'it stays there till it is called'); ok(callUp(tank.id).ok, 'called up'); step(27); ok(!isActive(u()!), 'not yet after 27 days'); step(2); ok(isActive(u()!) && Math.abs(u()!.strength - 0.8) < 0.01, `back after four turns at ${pct(u()!.strength)}`);
+    const metal = scrapGoods(u()!), s0 = stockOf('IND', 'STEEL'), m0 = useSimStore.getState().treasury, gone = retire(tank.id); ok(gone.ok && !u() && (metal.STEEL ?? 0) > 0 && Math.abs(stockOf('IND', 'STEEL') - s0 - metal.STEEL!) < 1 && useSimStore.getState().treasury > m0, `scrapped: ${Math.round(metal.STEEL ?? 0)} t of steel and money come back`);
+    const jet = me().find((x) => x.type === 'FIGHTER' && !x.order && !x.carrier)!, who = wantedBy(jet); ok(who.length > 0 && !who.includes('IND') && who.every((n) => !wontSell('IND', n)), `${who.length} countries lack fighters and could pay, first ${who.slice(0, 3).join(', ')}`);
   });
 
   run('ground: 8. a strike says who may die and what it costs, every known target has its sign, and the far ones say why not', () => {

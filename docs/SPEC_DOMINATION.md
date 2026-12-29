@@ -740,6 +740,9 @@ From the third message, also mine:
 - (Slice 5) A brigade on the march can be struck and shelled where it stands at the end of the turn, on our ground too.
 - (Slice 5) Of a fighter squadron without radar over its base, half is up in time; with radar all of it, and up to two squadrons more.
 - (Slices 1 to 6) Old power stations show as one line and rest when new ones stand. A beaten unit without a free zone to go to surrenders. Turn numbers on a way count presses of End turn. Enemy railways count as highways for us. Moving the map by the edge of the screen is on, with a switch in Settings.
+- (Slice 7) An army base's own zone holds three units, one more for each level; every level also makes room for ten more in the army as a whole. "Full" means its own zone is full.
+- (Slice 7) Batteries drive by road behind our own lines, never onto ground an enemy holds. Aircraft no longer take up places on a zone.
+- (Slice 7) A unit in reserve costs a tenth of its upkeep, takes no place on a base and comes back as strong as it went. Scrapping gives back 30% of its steel and aluminium.
 
 ---
 

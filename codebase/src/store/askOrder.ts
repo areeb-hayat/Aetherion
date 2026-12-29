@@ -3,7 +3,7 @@ import { bagWords } from '@/features/hud/bagWords';
 import { useTrade } from '@/features/trade/common';
 import type { TopicId } from '@/config/hud';
 import type { StockId } from '@/config/stockpiles';
-import { domainOfType, unitName } from '@/sim/units';
+import { domainOfType, drives, unitName } from '@/sim/units';
 import { assaultPlan, lossWords, oddsWords } from '@/store/assault';
 import { planSea } from '@/store/seaStrike';
 import { attackZone, aimedZone, clickStrike, mapClick, previewOrder, strikersPicked } from '@/store/clickStrike';
@@ -36,7 +36,7 @@ import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, foesIn, goWhyNot, hoursTo, mapEnemies, marchLeft, onZone, useUnitStore } from '@/store/unitStore';
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
-import { ZONE_CAP } from '@/config/combatDictionary';
+import { capOn } from '@/store/baseRoom';
 import { seaOdds } from '@/store/navalWar';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { mapControl } from '@/map/mapControl';
@@ -56,10 +56,10 @@ export function orderSays(pid: number): { title: string; detail: string; why?: s
   if (!u) return null;
   const [verb, extra] = what.split(' · ');
   const who = ids.length > 1 ? `${ids.length} units` : unitName(u), parts: string[] = [];
-  if (verb === 'Move to this zone') return { title: `${who} moves to this zone of ${placeName(pid)}`, detail: 'It is there at once', why: onZone(units, u.nation, useZoneSelect.getState().zone ?? -1, u.id) >= ZONE_CAP ? `Full: a zone holds ${ZONE_CAP} units` : undefined };
+  if (verb === 'Move to this zone') return { title: `${who} moves to this zone of ${placeName(pid)}`, detail: 'It is there at once', why: onZone(units, u.nation, useZoneSelect.getState().zone ?? -1, u.id) >= capOn(useZoneSelect.getState().zone ?? -1) ? `Full: this zone holds ${capOn(useZoneSelect.getState().zone ?? -1)} units` : undefined };
   if (/^Assault/.test(verb)) { const p = assaultPlan([...ids], pid, undefined, attackZone(pid, u.nation) ?? undefined); { parts.push(p.ok ? lossWords(p) : oddsWords(p)); if (p.ok) odds = { us: u.nation, them: p.foe ?? controllerOf(pid), share: p.win, says: lossWords(p) }; } if (p.facing && !p.empty) parts.push(`Facing ${p.facing}`); if (p.forUs.length) parts.push(`For us: ${p.forUs.join(', ').toLowerCase()}`); if (p.against.length) parts.push(`Against us: ${p.against.join(', ').toLowerCase()}`); parts.push(p.says); if (p.etaDays) parts.push(`They arrive together in ${turnWord(p.etaDays)}`); }
   else if (extra) parts.push(`There ${extra}`);
-  else if (domainOfType(u.type) === 'land' && verb.startsWith('March')) { const late = ids.map((id) => { const x = units.find((q) => q.id === id), r = x && useUnitStore.getState().routeTo(id, pid)?.route; return r ? Math.max(0, hoursTo(x!, r.path) - marchLeft(x!)) / 24 : 0; }); parts.push(`There ${whenWord(Math.max(...late))}`); }
+  else if (drives(u.type) && verb.startsWith('March')) { const late = ids.map((id) => { const x = units.find((q) => q.id === id), r = x && useUnitStore.getState().routeTo(id, pid)?.route; return r ? Math.max(0, hoursTo(x!, r.path) - marchLeft(x!)) / 24 : 0; }); parts.push(`There ${whenWord(Math.max(...late))}`); }
   else if (verb === 'Sail') { const c = plotCourse(u, pid); if (!c) return null; parts.push(`There ${whenWord(Math.max(0, c.hours - marchLeft(u)) / 24)}`); if (foesIn(u.nation, pid)) {
       const at = units.filter((x) => x.location === pid && x.strength > 0 && domainOfType(x.type) === 'naval'), theirs = at.filter((x) => mapEnemies(x.nation, u.nation)), ours = [...units.filter((x) => ids.includes(x.id)), ...at.filter((x) => x.nation === u.nation && !ids.includes(x.id))], k = seaOdds(ours, theirs);
       odds = { us: u.nation, them: theirs[0]?.nation ?? '', share: k / (1 + k), says: k >= 1.5 ? 'We are much the stronger' : k >= 1.1 ? 'We are the stronger' : k > 0.9 ? 'An even fight' : k > 0.65 ? 'They are the stronger' : 'They are much the stronger' };
@@ -71,7 +71,7 @@ export function orderSays(pid: number): { title: string; detail: string; why?: s
   const poor = /^(Assault|March|Sail)/.test(verb) ? mine.flatMap((id) => { const lack = goWhyNot(id, pid); return lack ? [lack] : []; }) : [], all = poor.length > 0 && poor.length === mine.length, short = !all && (poor.length > 0 || (mine.length > 1 && !!bagShort(u.nation, sum)));
   const why = all ? poor[0] : undefined;
   if (short) parts.push(poor.length ? `${poor.length} of them cannot go: ${poor[0].replace(/^./, (c) => c.toLowerCase())}` : 'Not enough for all of them: some will stay behind');
-  const bag = bagWords(sum), way = bag && domainOfType(u.type) === 'land' ? marchWay(u, pid) : null;
+  const bag = bagWords(sum), way = bag && drives(u.type) ? marchWay(u, pid) : null;
   if (bag) parts.push(`Uses ${bag}${way && way.oil > 0 ? `, mostly ${WAY_WORDS[way.way]}` : ''}`);
   const word = verb.startsWith('Assault') ? 'attacks' : verb.startsWith('March') ? 'marches to' : verb === 'Sail' ? 'sails to' : verb === 'Shell' ? 'shells' : verb === 'Strike' ? 'strikes' : verb === 'Land on carrier' ? 'lands on the carrier at' : 'moves to';
   return { title: `${who} ${ids.length > 1 ? word.replace(/^attacks/, 'attack').replace(/^marches/, 'march') : word} ${placeName(pid)}`, detail: parts.map((x) => x.replace(/\.$/, '')).join(' · '), why, odds };
@@ -112,7 +112,7 @@ export function askOrder(pid: number): boolean {
   if (!shiftHeld && !sea && /^Assault/.test(previewOrder(pid) ?? '')) { const { group, selectedUnit } = useUnitMarkerStore.getState(); return openAttack(pid, { ids: group.length > 1 ? group : [selectedUnit!] }); }
   if (strikers.length && sea && previewOrder(pid) === 'Strike') { askSeaStrike(strikers, pid); return true; }
   const says = orderSays(pid), first = useUnitStore.getState().units.find((x) => x.id === (useUnitMarkerStore.getState().group[0] ?? useUnitMarkerStore.getState().selectedUnit));
-  if (first && !sea && !shiftHeld && domainOfType(first.type) === 'land' && controllerOf(pid) === playerActor() && (!says || /march/.test(says.title))) {
+  if (first && !sea && !shiftHeld && drives(first.type) && controllerOf(pid) === playerActor() && (!says || /march/.test(says.title))) {
     const march = (useUnitStore.getState().routeTo(first.id, pid)?.route?.hours ?? Infinity) / 24, by = seaWay(pid, march);
     if (by) {
       const go = () => by.ids.forEach((id) => useUnitStore.getState().land(id, pid)), words = `by sea: ${turnWord(by.days)}, ${money(by.cost)} for the ships`;

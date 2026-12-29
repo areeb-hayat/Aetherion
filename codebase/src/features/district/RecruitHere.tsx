@@ -44,7 +44,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
         const forming = store.units.filter((u) => u.nation === me && u.location === pid && u.order?.kind === 'FORMING' && options.some((o) => o.type === u.type));
         return (
           <div key={b.id}>
-            <p className="text-th-row"><b>{INSTALLATION_LABEL[b.kind]}</b> <span className="text-th-muted">{b.kind === 'ACADEMY' ? `training ${store.occupancy(b)} of ${store.capacity(b)} at once. All our army bases: ${landPlaces(me).used} of ${landPlaces(me).all} places used` : `${store.occupancy(b)} of ${store.capacity(b)} places used`}</span></p>
+            <p className="text-th-row"><b>{INSTALLATION_LABEL[b.kind]}</b> <span className="text-th-muted">{b.kind === 'ACADEMY' ? `${store.occupancy(b)} of ${store.capacity(b)} places taken. All our army bases: ${landPlaces(me).used} of ${landPlaces(me).all} places used` : `${store.occupancy(b)} of ${store.capacity(b)} places used`}</span></p>
             {b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) && <p className="text-th-label text-th-war">Full. {b.kind === 'AIR_BASE' ? 'Move a squadron to another air base' : 'Send a ship to sea'}, or build another base.</p>}
             {forming.length > 0 && <p className="text-th-label text-th-muted">Forming now: {forming.length}. See Economy, Being built.</p>}
             <p className="text-th-label text-th-muted">Click a locked one to see how to get it.</p>

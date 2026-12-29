@@ -25,7 +25,7 @@ import { TERRAIN_NAMES } from '@/config/terrain';
 import { bookOf, wouldEarn } from '@/store/provinceBooks';
 import { growthOfProvince, peopleOf } from '@/store/provinceLife';
 import { outputOfProvince } from '@/store/townLife';
-import { domainOfType, unitName, type Unit } from '@/sim/units';
+import { domainOfType, drives, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
 import { zonesOf, type Zone } from '@/sim/zones';
 import { mainZone } from '@/store/zonePlace';
@@ -44,7 +44,10 @@ import { plantView } from '@/store/plants';
 import { earnerOf, zoneHolder } from '@/store/zoneHold';
 import { openAttack, targetAt } from '@/store/attackFlow';
 import { baseState, basesTitle } from '@/store/baseHealth';
-import { useBasePanel } from '@/store/basePanel';
+import { openBase, useBasePanel } from '@/store/basePanel';
+import { airports, placesFor, standsAtBase, type BasePlaces } from '@/store/baseRoom';
+import { moreRoom } from '@/store/placing';
+import type { Installation } from '@/sim/orbat';
 import { baseSays, HOW, scout, scoutPlan, seenOn, seenTurns, typeWords, useBaseSight } from '@/store/baseSight';
 import { basesIn, holderOf, type WorldBase } from '@/store/worldBases';
 import { forgetOrders } from '@/store/undo';
@@ -176,20 +179,25 @@ export function GroupRow({ ids }: { ids: string[] }) {
 
 /* ---- a base ---------------------------------------------------------------------------------------------------------------------------------------- */
 
+const PLACES: Record<InstallationKind, readonly BasePlaces[]> = { ACADEMY: ['squadrons'], AIR_BASE: ['squadrons', 'batteries'], NAVAL_YARD: ['squadrons'] };
+/** "2 of 3 squadrons, 1 of 3 batteries" */
+const placesSays = (b: Installation): string => { const s = useUnitStore.getState(), n = s.capacity(b); return b.kind === 'AIR_BASE' ? (b.civil ? 'One squadron may live here' : `${s.occupancy(b)} of ${n} squadrons, ${s.occupancy(b, 'batteries')} of ${n} batteries`) : `${s.occupancy(b)} of ${n} places taken`; };
+/** Who stands on a base: brigades and batteries on its own zone, squadrons and ships that live there. */
+const livesAt = (u: Unit, pid: number, kind: InstallationKind): boolean => { if (!LIVES[kind](u)) return false; const b = drives(u.type) ? useUnitStore.getState().installations.find((i) => i.province === pid && i.kind === kind && !i.lease) : undefined; return !b || standsAtBase(u, b); };
 const LIVES: Record<InstallationKind, (u: Unit) => boolean> = { ACADEMY: (u) => domainOfType(u.type) === 'land', AIR_BASE: (u) => !['land', 'naval'].includes(domainOfType(u.type)), NAVAL_YARD: (u) => domainOfType(u.type) === 'naval' };
 
 /** Everything that can be raised here, a tile for each: what it is for, what it costs, how long. */
-function RecruitRun({ pid, only }: { pid: number; only?: InstallationKind | null }) {
+function RecruitRun({ pid, only, onAway }: { pid: number; only?: InstallationKind | null; onAway: () => void }) {
   useUnitStore((s) => s.rev); useSimStore((s) => Math.floor(s.gameHours / 24));
   const [msg, setMsg] = useState(''), store = useUnitStore.getState(), me = playerActor() ?? '', bases = store.installations.filter((i) => i.nation === me && i.province === pid && (!only || i.kind === only)), have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
   const all = bases.length ? recruitOptions(me) : [], forming = store.units.filter((u) => u.nation === me && u.location === pid && u.order?.kind === 'FORMING').length;
   if (!bases.length) return <p className="felt-none">No base of ours stands here. An army base raises brigades, an air base aircraft, a naval base ships: build one first.</p>;
   return (
     <div className="lay-col">
-      <div className="felt-line">{bases.map((b) => <span key={b.id}><b>{INSTALLATION_LABEL[b.kind]}</b> {b.kind === 'ACADEMY' ? `trains ${store.occupancy(b)} of ${store.capacity(b)} at once` : `${store.occupancy(b)} of ${store.capacity(b)} places used`}</span>)}{forming > 0 && <span>{forming} forming now</span>}{msg && <span role="alert" className="bad">{msg}</span>}</div>
+      <div className="felt-line">{bases.map((b) => <span key={b.id}><b>{INSTALLATION_LABEL[b.kind]}</b> {placesSays(b)}</span>)}{bases.map((b) => { const more = [...new Set(PLACES[b.kind])].every((x) => store.occupancy(b, x) >= store.capacity(b)) ? moreRoom(pid, b.kind) : null; return more && <span key={`${b.id}more`} className="flex items-center gap-2"><b className="bad">Full</b><button data-noorder data-plain className="felt-link" onClick={onAway}>Move a unit away</button><button data-noorder data-plain className="felt-link" title={more.hint} onClick={() => { const r = more.run(); setMsg(r.ok ? (more.label.startsWith('Go') ? '' : 'It is being built') : r.reason ?? 'Not possible'); }}>{more.label}</button></span>; })}{forming > 0 && <span>{forming} forming now</span>}{msg && <span role="alert" className="bad">{msg}</span>}</div>
       <div className="felt-run hud-run">
         {bases.flatMap((b) => all.filter((o) => RAISED_AT[o.domain as Domain] === b.kind).sort((x, y) => Number(y.ok) - Number(x.ok)).map((o) => {
-          const q = recruitPrice(me, o.type, o.code), price = o.made ? { money: o.cost, bag: o.bag, turns: o.turns } : q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) }, full = b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b);
+          const q = recruitPrice(me, o.type, o.code), price = o.made ? { money: o.cost, bag: o.bag, turns: o.turns } : q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) }, full = store.occupancy(b, placesFor(o.type)) >= store.capacity(b);
           return <Tile key={`${b.id}${o.code}`} wide src={shotOfUnit({ type: o.type, model: o.code })} name={o.name} order={`Recruit ${o.name.toLowerCase()}`} why={full ? 'The base is full' : o.ok ? undefined : o.reason}
             sub={`${o.made ? (o.made.held < o.made.size ? `${o.made.held} of ${o.made.size} made` : `${o.made.held} ready${o.cost > 0 ? `, ${money(o.cost)}` : ''}`) : money(price.money)}, ${price.turns} turn${price.turns === 1 ? '' : 's'}`} gain={<BagChips bag={price.bag} have={have} />}
             onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} />;
@@ -201,18 +209,19 @@ function RecruitRun({ pid, only }: { pid: number; only?: InstallationKind | null
 
 export function BaseRow({ pid, kind }: { pid: number; kind: InstallationKind | null }) {
   useUnitStore((s) => s.rev);
-  const me = playerActor(), here = useUnitStore.getState().units.filter((u) => u.nation === me && u.location === pid && u.strength > 0 && !u.carrier && (kind ? LIVES[kind](u) : true)), ready = here.filter((u) => strikerOf(u) && !strikerWhyNot(u)), [tab, setTab] = useState<'here' | 'new'>(here.length ? 'here' : 'new');
+  const me = playerActor(), here = useUnitStore.getState().units.filter((u) => u.nation === me && u.location === pid && u.strength > 0 && !u.carrier && (kind ? livesAt(u, pid, kind) : true)), ready = here.filter((u) => strikerOf(u) && !strikerWhyNot(u)), [tab, setTab] = useState<'here' | 'new'>(here.length ? 'here' : 'new');
+  const own = kind ? useUnitStore.getState().installations.find((i) => i.province === pid && i.kind === kind && i.nation === me && !i.lease) ?? airports().find((i) => kind === 'AIR_BASE' && i.province === pid) : undefined;
   const s = kind ? baseState(pid, kind) : null, pick = (ids: string[]) => { const m = useUnitMarkerStore.getState(); if (ids.length > 1) m.setGroup(ids); else { m.setStack(here.map((u) => u.id)); m.selectUnit(ids[0]); } };
   return (
     <>
       <Dealt><Head title={basesTitle(pid, kind)} src={kind ? shotOfBase(kind) : undefined} wide={!!kind} close={() => useBasePanel.setState({ pid: null })}>
-        <p className="font-semibold">{placeName(pid)}</p>{s && s.health >= 1 && <p className="dim">In good order. {ready.length ? `${ready.length} of ${here.length} can strike now.` : here.length ? `${here.length} stationed here.` : 'Nobody is stationed here.'}</p>}{kind && <BaseHealth pid={pid} kind={kind} />}
+        <p className="font-semibold">{placeName(pid)}</p>{s && s.health >= 1 && <p className="dim">In good order. {ready.length ? `${ready.length} of ${here.length} can strike now.` : here.length ? `${here.length} stationed here.` : 'Nobody is stationed here.'}</p>}{own && <p className="dim" data-testid="base-places">{placesSays(own)}</p>}{kind && <BaseHealth pid={pid} kind={kind} />}
         <button data-noorder data-plain className="line-link" onClick={() => showPlace(pid)}>See the province</button>
       </Head></Dealt>
       <div className="lay-col" data-testid="base-panel">
         <div className="felt-line"><div className="felt-tabs" role="tablist" aria-label="The base">{([['here', kind === 'NAVAL_YARD' ? `In port, ${here.length}` : `Stationed here, ${here.length}`], ['new', kind === 'NAVAL_YARD' ? 'Build a ship' : 'Recruit']] as const).map(([id, says]) => <button key={id} role="tab" data-noorder data-plain aria-selected={tab === id} onClick={() => setTab(id)}>{says}</button>)}</div>
           {tab === 'here' && <span>{here.length ? 'Pick one to give it a target' : ''}</span>}{tab === 'here' && ready.length > 1 && kind === 'AIR_BASE' && <button data-noorder data-plain className="felt-link" onClick={() => pick(ready.map((u) => u.id))}>Strike with all {ready.length}</button>}</div>
-        {tab === 'here' ? <div className="felt-run hud-run" data-testid="stationed">{here.map((u) => <UnitSheet key={u.id} u={u} onClick={() => pick([u.id])} />)}{!here.length && <p className="felt-none">Nobody is stationed here yet.</p>}</div> : <RecruitTiles pid={pid} only={kind} />}
+        {tab === 'here' ? <div className="felt-run hud-run" data-testid="stationed">{here.map((u) => <UnitSheet key={u.id} u={u} onClick={() => pick([u.id])} />)}{!here.length && <p className="felt-none">Nobody is stationed here yet.</p>}</div> : <RecruitTiles pid={pid} only={kind} onAway={() => setTab('here')} />}
       </div>
     </>
   );
@@ -243,7 +252,7 @@ export function TheirBaseRow({ pid, kind, of }: { pid: number; kind: Installatio
   );
 }
 const seenLine = (b: WorldBase): string => { const s = seenOn(b); return `${baseSays(b)}${s && s.n.length ? `, ${HOW[s.how]}` : ''}.`; };
-const RecruitTiles = ({ pid, only }: { pid: number; only: InstallationKind | null }) => <div className="nested"><RecruitRun pid={pid} only={only} /></div>;
+const RecruitTiles = (p: { pid: number; only: InstallationKind | null; onAway: () => void }) => <div className="nested"><RecruitRun {...p} /></div>;
 
 /* ---- a place --------------------------------------------------------------------------------------------------------------------------------------- */
 
@@ -315,7 +324,7 @@ export function PlaceRow({ pid }: { pid: number }) {
       </Head></Dealt>
       {target !== undefined && <AttackSheet pid={pid} zone={target} />}
       {jobs.length > 0 && <Dealt i={1} className="views jobs">{jobs.map(([id, label, icon]) => <button key={id} data-noorder data-plain data-tour={id} aria-pressed={job === id} onClick={() => setJob(job === id ? null : id)}>{job === id && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name={icon} size={24} /><span>{label}</span></button>)}</Dealt>}
-      {buildable && job === 'build' ? <BuildRow pid={pid} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />
+      {buildable && job === 'build' ? <BuildRow pid={pid} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} onAway={() => openBase(pid)} />
         : (stands.length > 0 || units.length > 0 || famous.length > 0) && (
           <div className="felt-run hud-run felt-tall">
             {famous.map((x, i) => <Dealt key={x.id} i={i + 2}><button data-noorder data-plain data-testid="famous" title={x.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={shot(x.id)} className="unit-shot" /><b>{x.name}</b><span className={x.ours ? 'text-th-good font-semibold' : ''}>{x.gain}</span></button></Dealt>)}

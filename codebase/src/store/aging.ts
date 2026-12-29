@@ -6,6 +6,7 @@ import { DESIGNS, MISSILE_IDS, PLANTS, unitOf } from '@/config/armsDictionary';
 import { UNIT_STATE } from '@/config/combatDictionary';
 import { modelByCode, MODELS, PLAIN, type ModelDef } from '@/config/models';
 import { isRetired } from '@/config/unitSpecs';
+import type { Bag } from '@/config/stockpiles';
 import { UNIT_TYPES } from '@/config/units';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { gameDate, money } from '@/lib/format';
@@ -37,7 +38,7 @@ const plural = (n: number, type: Unit['type']) => { const l = UNIT_TYPES[type].l
 
 const atWarWith = (a: string, b: string) => Object.values(useDiplomacyStore.getState().wars).some((w) => (w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a));
 /** Why a unit cannot go into the workshops now, or null. */
-function busy(u: Unit): string | null {
+export function busy(u: Unit): string | null {
   if (!isActive(u)) return 'It is not ready for service yet';
   if (u.order) return 'It is under orders';
   if (u.carrier) return 'It is aboard a carrier';
@@ -97,10 +98,16 @@ export function upgrade(id: string): Result {
 }
 /** What the scrap metal brings. */
 export const scrapOf = (u: Unit): number => { const p = newPrice(u.nation, u.type, codeFor(u)) * S.scrap * u.strength; return Number.isFinite(p) ? p : 0; };
+/** The steel and aluminium that come back out of it. */
+export function scrapGoods(u: Unit): Bag {
+  const d = DESIGNS[codeFor(u)], n = (unitOf(codeFor(u))?.size ?? 0) * u.strength * S.metal, out: Bag = {}; if (d) for (const id of ['STEEL', 'ALLOY'] as const) if (d.needs[id]) out[id] = d.needs[id]! * n;
+  return out;
+}
 export function retire(id: string): Result {
   const u = units().find((x) => x.id === id), why = u ? busy(u) : 'It is gone';
   if (!u || why) return { ok: false, reason: why! };
-  const scrap = scrapOf(u);
+  const scrap = scrapOf(u), metal = scrapGoods(u);
+  if (Object.keys(metal).length) spendBag(u.nation, Object.fromEntries(Object.entries(metal).map(([k, v]) => [k, -v!])), 'Out of scrapped units');
   if (scrap > 0) { if (u.nation === playerActor()) spendTreasury(-scrap, 'units'); else aiReceive(u.nation, scrap); }
   if (u.nation === playerActor()) peopleHome(u.nation, u);
   disband(new Set([id]), u.nation);

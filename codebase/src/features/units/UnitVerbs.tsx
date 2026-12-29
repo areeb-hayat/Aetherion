@@ -11,6 +11,7 @@ import { Verbs, type Verb } from '@/features/hud/CardFrame';
 import { Button } from '@/ui/kit';
 import { domainOfType, type Unit } from '@/sim/units';
 import { BLOCKADE } from '@/config/combatDictionary';
+import { openPage } from '@/store/pages';
 import { Painted } from '@/ui/icons/Painted';
 import { span, tell } from './orderMove';
 import { MISSION_LABEL } from '@/config/air';
@@ -43,6 +44,8 @@ export function UnitVerbs({ unit: u, row }: { unit: Unit; row?: boolean }) {
   if (fight !== null) list.unshift({ icon: 'war', label: 'See the battle', sub: 'Who is winning, who can help', main: true, run: () => showBattle(fight) });
   if (land && (fight !== null || u.strength < 0.6)) list.push({ icon: 'expel', label: 'Withdraw', sub: 'To the next province of ours', why: back === null ? 'Nowhere to fall back to' : null, run: () => { const r = useUnitStore.getState().move(u.id, back!); tell(r.ok ? `Falling back to ${useWorldStore.getState().provinces.get(back!)?.name}` : r.reason ?? 'Not possible', '', r.ok ? 'INFO' : 'HIGH'); } });
   if (BLOCKADE.worth[u.type]) list.push({ icon: 'borderShut', label: 'Blockade', sub: 'Shut a port or a strait', run: () => (useWorldStore.getState().provinces.get(u.location)?.isSea ? showPlace(u.location) : useUIStore.getState().openTopic('army.sea')) });
+  if (u.type === 'CARRIER') list.unshift({ icon: 'carrier', label: 'Its deck', sub: 'Who is aboard, who could come', main: true, run: () => openPage({ kind: 'carrier', id: u.id }) });
+  list.push({ icon: 'money', label: 'Let it go', sub: 'Sell, scrap or reserve', run: () => openPage({ kind: 'letgo', ids: [u.id] }) });
   if (row) return (
     <div data-testid="unit-verbs" className="felt-run hud-run">
       {fan ? <>

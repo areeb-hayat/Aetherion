@@ -17,7 +17,7 @@ import { dropGroup, keepGroup, useStanding } from '@/store/standing';
 import { order } from '@/store/undo';
 import { tell } from './orderMove';
 import { ArmsMix } from './ArmsMix';
-import { LetGo } from './LetGo';
+import { openPage } from '@/store/pages';
 
 export function GroupCard({ ids }: { ids: string[] }) {
   const [name, setName] = useState('');
@@ -52,7 +52,7 @@ export function GroupCard({ ids }: { ids: string[] }) {
             <Button title="Find it again under Military, My forces" onClick={keep}>Keep it</Button>
           </div>
         )}
-        <Section id="group.go" picture="money" title="Sell or disband"><LetGo units={units} /></Section>
+        <Button className="w-full" onClick={() => openPage({ kind: 'letgo', ids: units.map((u) => u.id) })}>Sell, scrap or keep in reserve</Button>
         <Section id="group.list" picture="soldiers" title="Units" summary={String(n)} defaultOpen>
           {units.map((u) => <button key={u.id} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row last:border-b-0 hover:bg-th-header" onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)}><span className="min-w-0 truncate">{unitName(u)}</span><span className="shrink-0 text-th-label text-th-muted">{Math.round(u.strength * 100)}% strong</span></button>)}
         </Section>

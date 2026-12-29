@@ -17,7 +17,7 @@ import { useWarfare } from '@/store/warfare';
 import { strikesByClick } from '@/store/clickStrike';
 import { strikerOf, strikerWhyNot, zonesFor } from '@/store/zoneStrike';
 
-import { domainOfType, type Unit } from '@/sim/units';
+import { domainOfType, drives, type Unit } from '@/sim/units';
 import { plotCourse } from '@/sim/naval';
 import { distanceKm } from '@/sim/movement';
 import { neighbours } from '@/sim/graph';
@@ -47,8 +47,8 @@ export function placesFor(unitId: string): Set<number> {
   }
   // guns: the enemy's ground in their reach, and marching as any brigade
   if (u.type === 'ARTILLERY' && !strikerWhyNot(u)) for (const pid of [u.location, ...neighbours(u.location), ...(reach(unitId)?.provinces ?? [])]) if (hasFoe(pid, me) && zonesFor(u, pid).length) out.add(pid);
-  if (dom === 'land') {
-    if (hasFoe(u.location, me)) out.add(u.location); // the enemy is in the same province: he can be attacked where he stands
+  if (drives(u.type)) {
+    if (dom === 'land' && hasFoe(u.location, me)) out.add(u.location); // the enemy is in the same province: he can be attacked where he stands
     const seen = new Set<number>([u.location]);
     let ring = [u.location];
     for (let hop = 0; hop < 8 && ring.length; hop++) {
@@ -58,7 +58,7 @@ export function placesFor(unitId: string): Set<number> {
         seen.add(b);
         const p = world.get(b);
         if (!p || p.isSea) continue;
-        if (controllerOf(b) === me) { next.push(b); if (st.routeTo(u.id, b).route) out.add(b); } else if (hop === 0 && hasFoe(b, me) && canGo(u, b)) out.add(b);
+        if (controllerOf(b) === me) { next.push(b); if (st.routeTo(u.id, b).route) out.add(b); } else if (dom === 'land' && hop === 0 && hasFoe(b, me) && canGo(u, b)) out.add(b);
       }
       ring = next;
     }

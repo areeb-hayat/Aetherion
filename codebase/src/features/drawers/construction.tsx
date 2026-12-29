@@ -45,7 +45,7 @@ export function useOurWorks(): { now: number; going: Work[]; done: Work[] } {
     const [a, b] = key.split('|').map(Number);
     all.push({ key: `link:${key}`, name: `${LINKS[l.tier].label} to ${name(b)}`, pid: a, to: l.since });
   }
-  for (const u of useUnitStore.getState().units) if (u.nation === me && u.order?.kind === 'FORMING') all.push({ key: u.id, name: unitName(u), pid: u.location, to: u.order.until });
+  for (const u of useUnitStore.getState().units) if (u.nation === me && u.order?.kind === 'FORMING' && !u.order.rest) all.push({ key: u.id, name: unitName(u), pid: u.location, to: u.order.until });
   const hours = useSimStore.getState().gameHours;
   return {
     now,

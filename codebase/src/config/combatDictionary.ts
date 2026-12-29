@@ -260,6 +260,10 @@ export const UNIT_STATE = {
   upgradeCost: 0.1,
   /** Retired and scrapped: what the metal brings, as a share of its price new. */
   scrap: 0.02,
+  /** ...and the share of its steel and aluminium that can be melted down. */
+  metal: 0.3,
+  /** Kept in reserve (store/reserve): the share of its upkeep, and the turns until it is back. */
+  reserve: { upkeep: 0.1, turns: 4 },
   /** Kept as it is: asked again after so many turns. */
   askAgain: 52,
   /** New weapons asked of a plant: asked again after so many. */

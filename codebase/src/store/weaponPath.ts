@@ -27,7 +27,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, plantsOf, plantView, startMaking, stopped, studyBill, studyInFactory, workedOn } from '@/store/plants';
 import { poolShort } from '@/store/manpower';
 import { baseFor, batteryBill, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
-import { askPlace, madeButton, noPlace, onAnyZone } from '@/store/placing';
+import { askPlace, madeButton, noPlace } from '@/store/placing';
 import { knows, researchRate, startResearch, studyTurns, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { stockOf } from '@/store/stockpiles';
@@ -163,11 +163,10 @@ const has = (id: string): { have: number; coming: number } => {
   for (const u of useUnitStore.getState().units) if (u.nation === me() && u.strength > 0 && codeOf(u) === id) { if (isActive(u)) have++; else coming++; }
   return { have, coming };
 };
-const formingOf = (id: string): number => { const t = useUnitStore.getState().units.flatMap((u) => (u.nation === me() && codeOf(u) === id && u.order?.kind === 'FORMING' ? [u.order.until] : [])); return t.length ? turnsTo(Math.min(...t)) : 0; };
+const formingOf = (id: string): number => { const t = useUnitStore.getState().units.flatMap((u) => (u.nation === me() && codeOf(u) === id && u.order?.kind === 'FORMING' && !u.order.rest ? [u.order.until] : [])); return t.length ? turnsTo(Math.min(...t)) : 0; };
 
 /** Room for it: at a base of its kind, or, for soldiers, in the army. */
 function baseStep(type: UnitType, code: string): PathStep {
-  if (onAnyZone(type) && roomLeft(me(), type)) return { id: 'base', title: 'Have room for it', state: 'done', says: 'Any free zone of ours takes it.', turns: 0, cost: 0 };
   const kind = RAISED_AT[domainOfType(type)], label = INSTALLATION_LABEL[kind].toLowerCase(), title = `Have room for it at ${an(label)}`, u = useUnitStore.getState(), at = unitOf(code) ? homeFor(code) : { base: baseFor(me(), type), build: undefined as number | undefined };
   if (at.base !== undefined && roomLeft(me(), type)) return { id: 'base', title, state: 'done', says: `The one in ${nameOf(at.base)} has room.`, turns: 0, cost: 0 };
   if (kind === 'NAVAL_YARD' && !nationCoastal(me())) return { id: 'base', title, state: 'never', says: 'We have no coast: a ship of ours would have nowhere to live.', turns: 0, cost: 0 };

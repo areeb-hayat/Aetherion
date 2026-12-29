@@ -106,6 +106,12 @@ function short(n: string, type: UnitType, army: readonly Unit[]): 'none' | 'few'
   return has >= want ? null : any ? 'few' : 'none';
 }
 
+/** The countries that lack this kind and would take it from us, those with the most money first. */
+export function wantedBy(u: Unit): string[] {
+  const W = useWorldStore.getState().nations;
+  return [...W.values()].filter((n) => n.id !== u.nation && isSovereign(n.id) && !wontSell(u.nation, n.id) && short(n.id, u.type, armyOf(n.id).units) && aiMoney(n.id) * USED.purse >= ourPrice(u)).sort((a, b) => aiMoney(b.id) - aiMoney(a.id)).map((n) => n.id);
+}
+
 /* ---- handing over --------------------------------------------------------------------------------------------------------------------- */
 
 const onMap = (n: string): boolean => useUnitStore.getState().units.some((u) => u.nation === n);

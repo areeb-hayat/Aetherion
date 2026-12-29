@@ -16,7 +16,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { idleFactories } from '@/store/factoryBoard';
 import { sellThis } from '@/store/marketOpen';
 import { openFactories, openReady, useFactory } from '@/store/factoryOpen';
-import { askPlace, buildBase, madeButton, noPlace, readyList, storageOf, type Ready } from '@/store/placing';
+import { askPlace, buildBase, clearPlace, madeButton, noPlace, readyList, storageOf, type Ready } from '@/store/placing';
 import { plantsOf, usePlants } from '@/store/plants';
 import { batteryBill, landPlaces, recruitOptions } from '@/store/recruit';
 import { useSimStore } from '@/store/simStore';
@@ -42,12 +42,12 @@ export function Edge() {
 }
 
 function ReadySheet({ r }: { r: Ready }) {
-  const [msg, setMsg] = useState(''), b = madeButton(r.design), none = r.kit ? null : noPlace(r.design), keep = storageOf(r.design);
+  const [msg, setMsg] = useState(''), b = madeButton(r.design), none = r.kit ? null : noPlace(r.design), away = none && clearPlace(r.design), keep = storageOf(r.design);
   return (
     <section className="paper ready" data-ready={r.design} data-card-title={r.name}>
       <Shot src={pathShot(r.design)} className="ready-shot" />
       <div><b>{r.n > 1 ? `${r.n} × ${r.name.toLowerCase()}` : r.name}</b><span title={purposeOf(r.design)}>{msg || (none ? `${none.says}.` : r.kit ? 'For a brigade of infantry' : keep > 0 ? `Storage costs ${money(keep)} a turn` : 'Waits for its place')}</span>
-        <div className="ready-do">{b && <button data-noorder data-plain className="gold" title={b.hint} onClick={() => { const s = b.run(); setMsg(s ?? ''); if (!s) useFactory.setState({ ready: false }); }}>{none ? b.label : r.kit ? 'Give them' : 'Recruit'}</button>}<button data-noorder data-plain className="plain" title="Put it on the arms market, at our price" onClick={() => { useFactory.setState({ ready: false }); sellThis({ design: r.design, count: unitOf(r.design)?.size ?? loadOf(r.design) }); }}>Sell</button></div></div>
+        <div className="ready-do">{none && away && <button data-noorder data-plain className="gold" title={away.hint} onClick={() => { useFactory.setState({ ready: false }); away.run(); }}>{away.label}</button>}{b && <button data-noorder data-plain className={none ? 'plain' : 'gold'} title={b.hint} onClick={() => { const s = b.run(); setMsg(s ?? ''); if (!s) useFactory.setState({ ready: false }); }}>{none ? b.label : r.kit ? 'Give them' : 'Recruit'}</button>}<button data-noorder data-plain className="plain" title="Put it on the arms market, at our price" onClick={() => { useFactory.setState({ ready: false }); sellThis({ design: r.design, count: unitOf(r.design)?.size ?? loadOf(r.design) }); }}>Sell</button></div></div>
     </section>
   );
 }
@@ -64,7 +64,7 @@ export function ArmyRoom() {
   return (
     <div className="border-b border-th-hair pb-3 text-th-row" data-testid="army-room">
       <p className="flex items-baseline justify-between gap-2"><b>Land army</b><b className={p.used >= p.all ? 'text-th-war' : ''}>{p.used} of {p.all}</b></p>
-      <p className="text-th-label text-th-muted">{msg || `An army base adds ${INSTALLATIONS.brigadesPerAcademy} places. Aircraft and ships live at their own bases.`}</p>
+      <p className="text-th-label text-th-muted">{msg || `Every level of an army base makes room for ${INSTALLATIONS.brigadesPerAcademy} more. Aircraft and ships live at their own bases.`}</p>
       {b && <button data-plain className="fac-two mt-1" title={b.hint} onClick={() => setMsg(b.run())}>{b.label}</button>}
     </div>
   );

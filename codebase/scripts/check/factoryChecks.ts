@@ -10,9 +10,13 @@ import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { domainOfType } from '@/sim/units';
 import { landZones, zoneProvince } from '@/sim/zones';
 import { allFactories, boardOf, doing, idleFactories, pickedOf, restOf, techOf, thenOf } from '@/store/factoryBoard';
-import { basesFor, crowdOn, onAnyZone, placeBest, placeUnit, placeWhyNot, readyList, storageOf, zonesFor, zoneSays, askPlace, madeButton } from '@/store/placing';
+import { basesFor, moreRoom, noPlace, placeBest, placeUnit, readyList, storageOf, zonesFor, zoneSays, askPlace, madeButton } from '@/store/placing';
+import { capOn, zoneOfBase } from '@/store/baseRoom';
+import { neighbours } from '@/sim/graph';
 import { addMade, lineOf, MADE_NOTICE, madeOf, orderMade, plantsOf, plantView, setDesign, setMore, setStudy, setThen, startMaking, studyBill, studyLeft, studyWhyNot, tellMade, tickPlants, workedOn } from '@/store/plants';
-import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { controllerOf, movesFor, usableBases, useUnitStore } from '@/store/unitStore';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
+import { useBuildingStore } from '@/store/buildings';
 import { batteryBill, landPlaces, raisedUpkeepPerYear, recruitOptions } from '@/store/recruit';
 import { knows, turnsToStudy } from '@/store/research';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -82,30 +86,38 @@ export function factoryChecks({ run, ok, freshCampaign }: Tools) {
     ok(workedOn('IND', 'stealthFighter') === 0, 'nothing of it is counted twice');
   });
 
-  const useZoneOf = (n: string): Set<number> => { const out = new Set<number>(); for (const i of U().installations) if (i.nation === n && controllerOf(i.province) === n) out.add(i.province); return out; };
-  run('placing: soldiers, guns and launchers on any free zone of ours that our supply reaches; aircraft and ships at their bases', () => {
+  run('placing: a unit forms on a base of its kind with room, on the base\'s own zone; a full base takes nobody until one moves away or it is enlarged', () => {
     start('PAK'); fill('PAK');
-    const land = MODELS.filter((m) => !isRetired(m.code) && onAnyZone(m.type)), at = zonesFor('PAK', 'INFANTRY'); ok(at.size > 20, `${at.size} provinces are lit for a brigade, not only the ${U().installations.filter((i) => i.nation === 'PAK' && i.kind === 'ACADEMY').length} with an army base`);
-    const pids = [...at.keys()], pid = pids.find((p) => !U().installations.some((i) => i.province === p && i.kind === 'ACADEMY') && at.get(p)!.length > 2)!, z = at.get(pid)![1];
-    ok(placeWhyNot('PAK', 'INFANTRY', z) === null && !WORDS.test(zoneSays('INFANTRY', z)), zoneSays('INFANTRY', z));
-    const n0 = landPlaces('PAK').used, m0 = cash(), r = placeUnit('INF-01', pid, z); const u = U().units.find((x) => x.nation === 'PAK' && x.location === pid && x.zone === z && x.order?.kind === 'FORMING');
-    ok(r.ok && !!u && cash() < m0 && landPlaces('PAK').used === n0 + 1, `infantry stands up on that very zone, with no army base there (${r.reason ?? 'placed'})`);
-    useStockpiles.setState((s) => ({ rev: s.rev + 1 })); for (let i = 1; i < ZONE_CAP; i++) { fill('PAK'); placeUnit('INF-01', pid, z); }
-    ok(crowdOn(U().units, 'PAK', z) === ZONE_CAP && /most a zone takes/.test(placeWhyNot('PAK', 'INFANTRY', z) ?? '') && !placeUnit('INF-01', pid, z).ok && !(zonesFor('PAK', 'INFANTRY').get(pid) ?? []).includes(z), `${ZONE_CAP} is the most, and it goes dark`);
-    const theirs = [...useZoneOf('IND')].filter((p) => controllerOf(p) !== 'PAK').flatMap((p) => landZones(p))[0]; ok(/not our ground/.test(placeWhyNot('PAK', 'INFANTRY', theirs.id) ?? ''), 'never on the ground of others');
-    const air = zonesFor('PAK', 'FIGHTER'), bases = basesFor('PAK', 'FIGHTER'); ok(air.size === bases.length && [...air].every(([p, l]) => l.length === 1 && U().installations.some((i) => i.province === p && i.kind === 'AIR_BASE')), `${air.size} air bases with room are lit for a squadron, and nothing else`);
-    ok(land.every((m) => domainOfType(m.type) === 'land' || domainOfType(m.type) === 'missile'), 'and launchers go where soldiers go');
-    const have = landPlaces('PAK'), some = U().units.find((x) => x.nation === 'PAK' && x.type === 'INFANTRY')!; useUnitStore.setState((s) => ({ units: [...s.units, ...Array.from({ length: have.all - have.used }, (_, i) => ({ ...some, id: `full${i}`, zone: undefined }))] }));
-    ok(/Our army is full/.test(placeWhyNot('PAK', 'INFANTRY', at.get(pids[3])![0]) ?? '') && zonesFor('PAK', 'INFANTRY').size === 0, `${landPlaces('PAK').used} of ${landPlaces('PAK').all}: ${placeWhyNot('PAK', 'INFANTRY', at.get(pids[3])![0])}`);
-    ok(zonesFor('PAK', 'CRUISE').size > 0, 'a launcher takes no place of the land army');
+    const camps = U().installations.filter((i) => i.nation === 'PAK' && i.kind === 'ACADEMY'), at = zonesFor('PAK', 'INFANTRY'); ok(at.size > 0 && [...at].every(([p, l]) => l.length === 1 && camps.some((i) => i.province === p && zoneOfBase(i) === l[0])), `${at.size} of our ${camps.length} army bases have room, and nothing else is lit`);
+    const [pid, [z]] = [...at][0], base = camps.find((i) => i.province === pid)!; ok(!WORDS.test(zoneSays('INFANTRY', z)), zoneSays('INFANTRY', z));
+    const free = U().capacity(base) - U().occupancy(base), n0 = landPlaces('PAK').used, m0 = cash(), r = placeUnit('INF-01', pid), u = U().units.at(-1)!;
+    ok(r.ok && u.zone === z && u.order?.kind === 'FORMING' && cash() < m0 && landPlaces('PAK').used === n0 + 1 && U().occupancy(base) === U().capacity(base) - free + 1, `it forms on the base (${r.reason ?? 'placed'})`);
+    for (let k = 1; k < free; k++) { fill('PAK'); placeUnit('INF-01', pid); } fill('PAK'); const no = placeUnit('INF-01', pid);
+    ok(!no.ok && /full: \d+ units stand on it/.test(no.reason ?? '') && !zonesFor('PAK', 'INFANTRY').has(pid), `${no.reason}`);
+    const other = landZones(pid).find((x) => x.id !== z && !U().units.some((v) => v.zone === x.id))!; useUnitStore.setState((s) => ({ units: s.units.map((v) => (v.id === u.id ? { ...v, strength: 1, order: undefined } : v)), rev: s.rev + 1 }));
+    ok(U().placeOnZone(u.id, other.id).ok && zonesFor('PAK', 'INFANTRY').has(pid) && placeUnit('INF-01', pid).ok, 'one steps over to the next zone: there is room again');
+    ok(capOn(z) === ZONE_CAP + base.level - 1 && capOn(other.id) === ZONE_CAP && /Enlarge/.test(moreRoom(pid, 'ACADEMY')?.label ?? '') && /^Go to/.test(moreRoom([...zonesFor('PAK', 'FIGHTER').keys()][0] ?? U().installations.find((i) => i.nation === 'PAK' && i.kind === 'AIR_BASE')!.province, 'AIR_BASE')?.label ?? ''), 'an army base is enlarged, for aircraft it names one with room');
+    const air = basesFor('PAK', 'FIGHTER'), guns = basesFor('PAK', 'CRUISE'); ok([...air, ...guns].every((b) => U().installations.some((i) => i.province === b.pid && i.kind === 'AIR_BASE')) && guns.length > 0, `${air.length} air bases have room for a squadron, ${guns.length} for a battery`);
+    const b = guns[0], inst = U().installations.find((i) => i.province === b.pid && i.kind === 'AIR_BASE')!, was = U().occupancy(inst); fill('PAK'); const some = U().units.find((x) => x.nation === 'PAK' && x.type === 'INFANTRY')!;
+    useUnitStore.setState((s) => ({ units: [...s.units, ...Array.from({ length: b.free }, (_, k) => ({ ...some, id: `gun${k}`, type: 'CRUISE' as const, model: undefined, location: b.pid, zone: b.zone }))], rev: s.rev + 1 }));
+    ok(U().occupancy(inst) === was && U().occupancy(inst, 'batteries') === U().capacity(inst) && !basesFor('PAK', 'CRUISE').some((x) => x.pid === b.pid), 'batteries fill their own three places, not those of the squadrons');
+    const next = [...neighbours(b.pid)].find((p) => controllerOf(p) === 'PAK' && !useWorldStore.getState().provinces.get(p)!.isSea)!, go = U().move('gun0', next); ok(go.ok && basesFor('PAK', 'CRUISE').some((x) => x.pid === b.pid), `a battery drives off by road (${go.reason ?? 'on its way'})`);
+    const have = landPlaces('PAK'); useUnitStore.setState((s) => ({ units: [...s.units, ...Array.from({ length: have.all - have.used }, (_, k) => ({ ...some, id: `full${k}`, zone: undefined }))], rev: s.rev + 1 }));
+    ok(/Our army is full/.test(noPlace('INF-01')?.says ?? '') && zonesFor('PAK', 'INFANTRY').size === 0 && zonesFor('PAK', 'CRUISE').size > 0, `${noPlace('INF-01')?.says}; a launcher takes no place of it`);
+  });
+  run('placing: a civil airport is a home for one squadron, and raises none', () => {
+    start('PAK'); const has = new Set(U().installations.filter((i) => i.kind === 'AIR_BASE').map((i) => i.province)), pid = provincesOf('PAK').find((p) => !has.has(p) && landZones(p).length > 2)!, z = landZones(pid)[1], jets = () => U().units.filter((u) => u.nation === 'PAK' && u.type === 'FIGHTER' && !u.order && !u.carrier);
+    ok(!usableBases('PAK', 'AIR_BASE').some((i) => i.province === pid), 'no airfield there'); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: 'port1', code: 'LIF-05', pid, nation: 'PAK', since: 0, doneAt: 0, zone: z.id, cost: 1 }] } }));
+    const field = usableBases('PAK', 'AIR_BASE').find((i) => i.province === pid)!; ok(!!field && U().capacity(field) === 1 && !basesFor('PAK', 'FIGHTER').some((b) => b.pid === pid) && !U().raise('FIGHTER', pid).ok, 'one place, nobody is recruited there');
+    const [a, b] = jets(), go = U().rebase(a.id, pid); ok(go.ok && !U().rebase(b.id, pid).ok, `one flies in (${go.reason ?? 'on its way'}), the second is refused: ${movesFor(b.id).find((m) => m.province === pid)?.reason}`);
   });
   run('placing: from what is ready to the zone by clicks, and it costs storage until then', () => {
     start('PAK'); addMade('PAK', 'ARM-02', batchOf('ARM-02')!.size * 2); tellMade('ARM-02');
     const list = readyList(); ok(list.length === 1 && list[0].n === 2 && storageOf('ARM-02') > 0, `two tank brigades wait, $${Math.round(storageOf('ARM-02') / 1e3)}K a turn each`);
     const y0 = raisedUpkeepPerYear('PAK'); addMade('PAK', 'ARM-02', batchOf('ARM-02')!.size); ok(Math.abs(raisedUpkeepPerYear('PAK') - y0 - storageOf('ARM-02') * 52) < 1, 'each one more costs just that much'); addMade('PAK', 'ARM-02', -batchOf('ARM-02')!.size);
     const c = useNotificationStore.getState().toasts.find((t) => t.id === MADE_NOTICE + 'ARM-02')!, b = noticeChoices(c)[0]; ok(b.label === madeButton('ARM-02')!.label && !WORDS.test(`${c.headline} ${c.detail} ${b.label} ${b.hint}`), `${c.headline}. ${c.detail} [${b.label}]`);
-    b.run(); const pick = useUIStore.getState().pick!; ok(!!pick && pick.valid.size > 20, `${pick?.label} ${pick?.valid.size} provinces are lit`);
-    const pid = [...pick.valid][5], z = zonesFor('PAK', 'ARMOURED').get(pid)![0]; useZoneSelect.setState({ pid, zone: z }); const ask = pick.says!(pid)!;
+    b.run(); const pick = useUIStore.getState().pick!; ok(!!pick && pick.valid.size > 0, `${pick?.label} ${pick?.valid.size} provinces are lit`);
+    const pid = [...pick.valid][0], z = zonesFor('PAK', 'ARMOURED').get(pid)![0]; useZoneSelect.setState({ pid, zone: z }); const ask = pick.says!(pid)!;
     ok(!ask.why && !WORDS.test(`${ask.title} ${ask.detail}`), `${ask.title}: ${ask.detail}`); pick.go(pid);
     const u = U().units.find((x) => x.nation === 'PAK' && x.type === 'ARMOURED' && x.order?.kind === 'FORMING')!; ok(u?.zone === z && zoneProvince(z) === pid && madeOf('PAK', 'ARM-02') === batchOf('ARM-02')!.size, 'one brigade of the two forms on that zone');
     ok(useUIStore.getState().pick !== null, 'and the next one is asked for at once'); useUIStore.setState({ pick: null, confirm: null });

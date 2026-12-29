@@ -1,7 +1,7 @@
 /** The way a unit would take to the place under the cursor, before the word is given: every zone it crosses, a number where each turn ends, and what slows it. Drawn by features/war/OrderWays. */
 import { create } from 'zustand';
 import type { Unit } from '@/sim/units';
-import { domainOfType } from '@/sim/units';
+import { domainOfType, drives } from '@/sim/units';
 import { zoneById } from '@/sim/zones';
 import { plotCourse, legHoursAtSea } from '@/sim/naval';
 import { latitudeOf, seasonLeg } from '@/sim/movement';
@@ -42,10 +42,10 @@ function slowed(u: Unit, path: readonly number[]): string[] {
 export function wayAhead(u: Unit, pid: number, zone?: number | null): WayAhead | null {
   const own = u.zone === undefined ? undefined : zoneById(u.zone), to = zone == null ? undefined : zoneById(zone), dom = domainOfType(u.type);
   if (pid === u.location) {
-    const a = own ?? homeZone(pid), pts = dom === 'land' && a && to && a.id !== to.id ? zoneRoute(a, to) : null;
+    const a = own ?? homeZone(pid), pts = drives(u.type) && a && to && a.id !== to.id ? zoneRoute(a, to) : null;
     return pts && { pts, cut: pts.length - 1, stops: [], turns: 0, slow: [], attack: false };
   }
-  const h = standsAt(u), sea = dom === 'naval', path = sea ? plotCourse(u, pid)?.path : dom === 'land' ? useUnitStore.getState().routeTo(u.id, pid).route?.path : undefined;
+  const h = standsAt(u), sea = dom === 'naval', path = sea ? plotCourse(u, pid)?.path : drives(u.type) ? useUnitStore.getState().routeTo(u.id, pid).route?.path : undefined;
   if (!path || path.length < 2) return null;
   const first = sea ? legHoursAtSea(u, path[0], path[1]) : stageHours(u, path[0], path[1], h), all = sea ? path.slice(1).reduce((n, b, i) => n + legHoursAtSea(u, path[i], b), 0) : marchHours(u, path);
   // the way of the order as it would stand the moment it is given

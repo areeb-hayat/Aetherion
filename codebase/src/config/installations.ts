@@ -41,8 +41,6 @@ export const INSTALLATIONS = {
   squadronsPerLevel: 3,
   /** Hulls per naval-yard level (how starting forces are laid out). */
   hullsPerLevel: 3,
-  /** Brigades an academy level trains at once. */
-  brigadesPerLevel: 1,
   /** Brigades one starting academy serves: the US Army's ~10 main
    *  training centres against its ~93 brigades in this model. */
   brigadesPerAcademy: 10,

@@ -30,7 +30,7 @@ import { turnWord } from '@/lib/turnText';
 import { phaseOf, pursuitLoss, retreatMorale, formClusters, clusterCap, stalemate, type Phase } from '@/sim/battle';
 import { seasonOf, supplyState, refusal, type SupplyMob } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
-import { SEASON_MOVE, WEATHER, SUPPLY as OUT, ZONE_CAP, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
+import { SEASON_MOVE, WEATHER, SUPPLY as OUT, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
 import { BATTLE, MORALE, COMPETENCE, UNIT_STATE } from '@/config/combatDictionary';
 import { SCORE } from '@/config/diplomacyDictionary';
 import { engagementSeed } from '@/sim/luck';
@@ -107,6 +107,7 @@ import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { ALLIES } from '@/config/allies';
 import { wishOf } from '@/store/allyState';
+import { capOn } from '@/store/baseRoom';
 import { warOwnerOf, resetRouteMemo, tooFarOut, unitsOf, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
@@ -850,7 +851,7 @@ export function* landWarSteps(gameHours: number): Bits {
         const u = units[i];
         if (!outcome.has(u.id)) continue;
         const to = outcome.get(u.id);
-        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, ...(leaseAt(to!, u.nation, 'ACADEMY') ? { zone: leaseAt(to!, u.nation, 'ACADEMY')?.zone, aim: undefined } : arrive(units, u, to!, undefined, ZONE_CAP)), ...(dropped.has(u.id) ? { cutDays: -7 * SEA_WAR.drop.carries } : {}) };
+        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, ...(leaseAt(to!, u.nation, 'ACADEMY') ? { zone: leaseAt(to!, u.nation, 'ACADEMY')?.zone, aim: undefined } : arrive(units, u, to!, undefined, capOn)), ...(dropped.has(u.id) ? { cutDays: -7 * SEA_WAR.drop.carries } : {}) };
       }
     }
   }
@@ -893,7 +894,7 @@ export function* landWarSteps(gameHours: number): Bits {
         if (theirs && gunsQuiet(u.nation, holder)) continue;
         const against = there.filter((x) => mapEnemies(x.nation, u.nation)), group = (to: number) => here.filter((x) => friends(x.nation, u.nation) && holdsLand(x) && !standsOn(x, main) && (aimOf(x) ?? to) === to && !x.order);
         if (against.length) { if (u.lost !== pid || power(group(main), 'attack') >= power(against, 'defence')) u = put(u, { aim: main }); }
-        else if (there.filter((x) => x.nation === u.nation).length < ZONE_CAP) u = put(u, { aim: main });
+        else if (there.filter((x) => x.nation === u.nation).length < capOn(main)) u = put(u, { aim: main });
         else if (!theirs) {
           // the town is held: those in the fields go for the enemy beside it, the weakest first, when they are the stronger
           const zones = weakest(u);
@@ -901,7 +902,7 @@ export function* landWarSteps(gameHours: number): Bits {
         }
       }
       const goes = aimOf(u);
-      if (goes !== undefined && !u.order && !foes(u, goes).length) put(u, { aim: undefined, ...(goes >= 0 && here.filter((x) => x.nation === u.nation && x.zone === goes && x.id !== u.id).length < ZONE_CAP ? { zone: goes } : {}) });
+      if (goes !== undefined && !u.order && !foes(u, goes).length) put(u, { aim: undefined, ...(goes >= 0 && here.filter((x) => x.nation === u.nation && x.zone === goes && x.id !== u.id).length < capOn(goes) ? { zone: goes } : {}) });
     }
   }
   const bf = battlefield(units, gameHours);
@@ -1099,7 +1100,7 @@ export function* landWarSteps(gameHours: number): Bits {
     const free = (n: ReturnType<typeof zoneById>): n is NonNullable<typeof n> => {
       if (!n || isLake(n) || !ours(controllerOf(n.p))) return false;
       const there = (at.get(n.p) ?? []).filter((x) => standsOn(x, n.id) && !surrendered.has(x.id));
-      return !there.some((x) => mapEnemies(x.nation, u.nation)) && ![...battles.keys()].includes(n.id) && there.filter((x) => x.nation === u.nation).length + [...backTo.values()].filter((q) => q === n.id).length < ZONE_CAP;
+      return !there.some((x) => mapEnemies(x.nation, u.nation)) && ![...battles.keys()].includes(n.id) && there.filter((x) => x.nation === u.nation).length + [...backTo.values()].filter((q) => q === n.id).length < capOn(n.id);
     };
     const next1 = z.nb.map((id) => zoneById(id)).filter(free).sort((a, b) => Number(b.p === u.location) - Number(a.p === u.location) || a.id - b.id)[0];
     if (next1 || aimOf(u) === undefined) return next1?.id;

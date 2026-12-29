@@ -1,6 +1,6 @@
 /** The zone picked on the map: what stands there and what can be done with it. */
 import { shownKind } from '@/config/buildings';
-import { ZONE_CAP } from '@/config/combatDictionary';
+import { capOn } from '@/store/baseRoom';
 import { depositOn, worksFor } from '@/store/deposits';
 import { RawIcon } from '@/features/paper/RawIcon';
 import { resourceById } from '@/config/resources';
@@ -99,7 +99,7 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
         </div>
       ))}
       {!foreign && <MendHere pid={pid} zone={zone} skip={here.map((d) => d.id)} />}
-      {!foreign && units.length > 0 && <p data-testid="zone-room" className="mt-2 text-th-label text-th-muted">{units.length} of {ZONE_CAP} places taken by units</p>}
+      {!foreign && units.length > 0 && <p data-testid="zone-room" className="mt-2 text-th-label text-th-muted">{units.length} of {capOn(zone)} places taken by units</p>}
       {/* every flag in it: ours to pick, a friend's and an enemy's to read */}
       {units.map((u) => (u.nation !== playerActor()
         ? <p key={u.id} className={`mt-1 flex items-center gap-2 text-th-row ${coBelligerents(u.nation, playerActor() ?? '') ? '' : 'text-th-war'}`}><Flag iso2={useWorldStore.getState().nations.get(u.nation)?.flag ?? null} className="h-4 w-6 shrink-0" />{unitName(u)}, of {useWorldStore.getState().nations.get(u.nation)?.name}</p>

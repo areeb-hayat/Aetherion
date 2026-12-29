@@ -2,7 +2,7 @@
 import { isLake, landZones, zoneById, zoneProvince, type Zone } from '@/sim/zones';
 import { centreOf } from '@/sim/centre';
 import { ROLES } from '@/config/combat';
-import { domainOfType, isActive, takesGround, type Unit } from '@/sim/units';
+import { domainOfType, drives, isActive, takesGround, type Unit } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 import { controllerOf, mapEnemies } from '@/store/unitStore';
 
@@ -21,11 +21,11 @@ export const standsOn = (u: Unit, zone: number): boolean => u.strength > 0 && (u
 /** The enemy's brigades on a zone. */
 export const foesOn = (units: readonly Unit[], nation: string, pid: number, zone: number): Unit[] => units.filter((x) => x.location === pid && x.nation !== nation && standsOn(x, zone) && mapEnemies(x.nation, nation));
 /** Where a unit that comes into a province ends up: on the zone it was sent to if nobody holds it and there is room, or beside it, to attack it. On the enemy's ground it goes for the main zone if it was sent nowhere else. */
-export function arrive(units: readonly Unit[], u: Unit, pid: number, want: number | undefined, cap: number): { zone: number | undefined; aim: number | undefined } {
+export function arrive(units: readonly Unit[], u: Unit, pid: number, want: number | undefined, cap: (zone: number) => number): { zone: number | undefined; aim: number | undefined } {
   const theirs = mapEnemies(controllerOf(pid), u.nation), zone = want !== undefined && zoneProvince(want) === pid ? want : theirs ? mainZone(pid) : undefined;
-  if (zone === undefined || domainOfType(u.type) !== 'land' || (theirs && !ROLES[u.type]?.holds)) return { zone: undefined, aim: undefined };
+  if (zone === undefined || !drives(u.type) || (theirs && !ROLES[u.type]?.holds)) return { zone: undefined, aim: undefined };
   if (foesOn(units, u.nation, pid, zone).length) return { zone: undefined, aim: zone };
-  return { zone: zone >= 0 && units.filter((x) => x.id !== u.id && x.nation === u.nation && x.strength > 0 && x.zone === zone && x.order?.kind !== 'MOVE').length < cap ? zone : undefined, aim: undefined };
+  return { zone: zone >= 0 && units.filter((x) => x.id !== u.id && x.nation === u.nation && x.strength > 0 && x.zone === zone && x.order?.kind !== 'MOVE').length < cap(zone) ? zone : undefined, aim: undefined };
 }
 
 /** The province's zones in the order they fill: in peace the biggest first and the town last; in a war the town first, for whoever holds it holds the province. */
@@ -49,7 +49,7 @@ export function changedGround(a: readonly Unit[], b: readonly Unit[]): Set<numbe
 }
 
 /** The units with every standing brigade on a zone with room, or null when nothing had to change. */
-export function settleOnZones(units: readonly Unit[], cap: number, where: ReadonlySet<number> | 'all' = 'all', /** Who is at war: they hold the towns, and keep clear of the enemy's zones. */ war: (nation: string) => boolean = () => false): Unit[] | null {
+export function settleOnZones(units: readonly Unit[], cap: (zone: number) => number, where: ReadonlySet<number> | 'all' = 'all', /** Who is at war: they hold the towns, and keep clear of the enemy's zones. */ war: (nation: string) => boolean = () => false): Unit[] | null {
   // counted by zone and country as one number: this runs on every change to any unit
   const taken = new Map<number, number>(), countries = new Map<string, number>();
   const at = (nation: string, zone: number) => { let n = countries.get(nation); if (n === undefined) countries.set(nation, (n = countries.size)); return zone * 1024 + n; };
@@ -60,7 +60,7 @@ export function settleOnZones(units: readonly Unit[], cap: number, where: Readon
     const z = u.zone === undefined ? undefined : zoneById(u.zone);
     if (!z || z.p !== u.location || isLake(z)) { loose.push(u); continue; }
     const key = at(u.nation, u.zone!), n = taken.get(key) ?? 0;
-    if (n < cap) taken.set(key, n + 1); else loose.push(u);
+    if (n < cap(u.zone!)) taken.set(key, n + 1); else loose.push(u);
   }
   if (!loose.length) return null;
   // brigades choose first, and the city is theirs to hold: the rest stands there only when nothing else is left
@@ -72,7 +72,7 @@ export function settleOnZones(units: readonly Unit[], cap: number, where: Readon
     const fights = war(u.nation), ours = fights && !mapEnemies(controllerOf(u.location), u.nation), k = `${u.location}${ours ? '!' : ''}`;
     let zones = orders.get(k);
     if (!zones) orders.set(k, (zones = inOrder(u.location, ours)));
-    const room = (x: Zone) => (taken.get(at(u.nation, x.id)) ?? 0) < cap, near = fights ? foes.get(u.location)!.filter((x) => mapEnemies(x.nation, u.nation)) : [];
+    const room = (x: Zone) => (taken.get(at(u.nation, x.id)) ?? 0) < cap(x.id), near = fights ? foes.get(u.location)!.filter((x) => mapEnemies(x.nation, u.nation)) : [];
     const z = (near.length ? zones.find((x) => room(x) && !near.some((f) => standsOn(f, x.id))) : undefined) ?? zones.find(room);
     if (z) taken.set(at(u.nation, z.id), (taken.get(at(u.nation, z.id)) ?? 0) + 1);
     if (z?.id !== u.zone) to.set(u.id, z?.id);

@@ -22,7 +22,7 @@ import { AIR_ROLE, MISSILE_RANGE_KM, RADIUS_KM } from '@/config/air';
 import { gameDate } from '@/lib/format';
 import { assaultPlan, launchAssault, oddsWords } from '@/store/assault';
 import { moveGroup } from '@/store/groupOrders';
-import { domainOfType } from '@/sim/units';
+import { domainOfType, drives } from '@/sim/units';
 import { GUN_SHIPS } from '@/config/naval';
 import { deckWhyNot, deploy, withWings } from '@/store/carriers';
 import { launcherById } from '@/store/silos';
@@ -144,7 +144,7 @@ export function mapClick(pid: number): boolean {
   const u = store.units.find((x) => x.id === sel);
   if (!u || u.nation !== me) return false;
   const dom = domainOfType(u.type);
-  if (dom === 'land') {
+  if (drives(u.type)) {
     if (p.isSea) return false;
     if (enemy) {
       const plan = assaultPlan([u.id], pid, undefined, at);
@@ -213,8 +213,8 @@ function preview(pid: number): string | null {
     if (p.isSea) { if (planSea([u.id], pid).ok) return 'Strike'; }
     else if (aimedZone([u.id], pid)) return 'Strike';
   }
-  if (pid === u.location && !enemy) return domainOfType(u.type) === 'land' && stepZone(u) !== null ? 'Move to this zone' : null;
-  if (dom === 'land' && !p.isSea) {
+  if (pid === u.location && !enemy) return drives(u.type) && stepZone(u) !== null ? 'Move to this zone' : null;
+  if (drives(u.type) && !p.isSea) {
     if (at !== null) { const plan = assaultPlan([u.id], pid, undefined, at); return plan.ok ? `Assault · ${plan.verdict}` : null; }
     if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return null;
     const d = store.routeTo(u.id, pid)?.route;

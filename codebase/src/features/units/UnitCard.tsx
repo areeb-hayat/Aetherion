@@ -35,13 +35,12 @@ import { KITS } from '@/config/armsDictionary';
 import { giveKit, kitsFor, usePlants } from '@/store/plants';
 import { ageView, refit, upgrade } from '@/store/aging';
 import { UNIT_STATE } from '@/config/combatDictionary';
-import { LetGo } from './LetGo';
+import { openPage } from '@/store/pages';
 import { gameYear, money } from '@/lib/format';
 import { MissilePicker } from './MissilePicker';
 import { shotsOf } from '@/sim/airFight';
 import { shotsUsed } from '@/store/warfare';
 import { TURN_DAYS } from '@/config/stockpiles';
-import { Deck } from './Deck';
 import { HULL_WORDS } from '@/config/seaways';
 import { hullOf } from '@/sim/seaways';
 import { weeksOut } from '@/store/ways';
@@ -129,7 +128,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {ours && <MissilePicker u={u} />}
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
-        {u.type === 'CARRIER' && <Deck ship={u} ours={ours} />}
+        {u.type === 'CARRIER' && ours && <Button className="w-full" onClick={() => openPage({ kind: 'carrier', id: u.id })}>Open its deck</Button>}
         <Section id="unit.about" picture="aim" title="What it can do" defaultOpen><div className="space-y-2">
         <Abilities u={u} />
         {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
@@ -150,7 +149,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
           </div>
         )}
         {u.once && <p className="text-th-label" data-testid="unit-once">{u.once.nation === playerActor() && !ours ? 'Once ours' : `Once of ${useWorldStore.getState().nations.get(u.once.nation)?.name}`}: {u.once.name}, sold in {gameYear(u.once.at)}.</p>}
-        {ours && isActive(u) && <LetGo key={`let${u.id}`} units={[u]} />}
+        {ours && isActive(u) && <Button className="w-full" onClick={() => openPage({ kind: 'letgo', ids: [u.id] })}>Sell, scrap or keep in reserve</Button>}
         {ours && <KeepApart id={u.id} />}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         </div></Section>}

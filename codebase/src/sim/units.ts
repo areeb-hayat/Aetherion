@@ -28,7 +28,7 @@ import {
 export type UnitOrder =
   | { kind: 'EXERCISE'; until: number; partner?: string; /** The one skill drilled (S9). */ skill?: Skill }
   /** Being raised at an installation; strength 0 until `until`. `refit`: a unit of ours in the workshops (A6), whose worth is counted already. */
-  | { kind: 'FORMING'; until: number; /** When it was sent there, if that was not when the unit was raised. */ since?: number; refit?: true; /** Bought used: the strength it comes with, not a whole one. */ back?: number }
+  | { kind: 'FORMING'; until: number; /** When it was sent there, if that was not when the unit was raised. */ since?: number; refit?: true; /** Bought used: the strength it comes with, not a whole one. */ back?: number; /** Laid up in reserve until it is called (store/reserve). */ rest?: true }
   /** Marching: `path[0]` is where it stands, `path[1]` where it arrives at
    *  `legEnd`; `arrive` is when it reaches the end. */
   /** `zone`: the zone of the last province it is bound for. */
@@ -185,9 +185,13 @@ export const freshRecord = (formed = 0): ServiceRecord => ({
   replaced: 0,
 });
 
+/** Goes by road, on its own wheels or tracks: brigades and batteries. */
+export const drives = (t: UnitType): boolean => UNIT_TYPES[t].domain === 'land' || UNIT_TYPES[t].domain === 'missile';
+/** Lives on an airfield or a deck: aircraft and drones. */
+export const flies = (t: UnitType): boolean => UNIT_TYPES[t].domain === 'air' || UNIT_TYPES[t].domain === 'drone';
 export const domainOfType = (t: UnitType): Domain => UNIT_TYPES[t].domain;
 /** Takes up room on a zone: everything but ships, what they carry, and satellites. */
-export const takesGround = (u: Pick<Unit, 'type' | 'carrier'>): boolean => domainOfType(u.type) !== 'naval' && !u.carrier && !u.type.endsWith('SAT');
+export const takesGround = (u: Pick<Unit, 'type' | 'carrier'>): boolean => drives(u.type);
 
 const ordinal = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'];
