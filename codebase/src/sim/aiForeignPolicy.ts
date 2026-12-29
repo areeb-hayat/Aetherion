@@ -38,7 +38,8 @@ import { FEAR } from '@/config/fear';
 import { wwpiNow } from '@/sim/wwpiChannel';
 import { declareBlock } from '@/sim/escalationChannel';
 import '@/sim/escalationNow'; // registers the gate
-import { ACTIONS, WAR, type ActionDef } from '@/config/diplomacy';
+import { ACTIONS, WAR, bindsToFight, type ActionDef } from '@/config/diplomacy';
+import { pactsOf } from '@/sim/pairIndex';
 import { greatRestraint, safeFrom, warMood } from '@/store/aiTemper';
 import { judges, planAct, planWar, prone, told } from '@/store/aiPlans';
 import BLOCS_JSON from '@/config/blocs.json';
@@ -289,7 +290,9 @@ function appetite(def: ActionDef, actor: string, them: string, s: Store): { scor
     case 'alliance':
       // Only outside an existing military bloc — NATO members are already allied.
       if (sharesBlocKind(actor, them, 'military')) return { score: -1, motive: '' };
-      { const fr = fearOf(actor, them); const bandwagon = fr >= FEAR.bandwagonAt ? FEAR.allianceBandwagon : 0; return { score: my - 70 + bandwagon, motive: bandwagon ? 'bandwagoning with the power it cannot beat' : 'binding a close partner into mutual defence' }; }
+      { const fr = fearOf(actor, them); const bandwagon = fr >= FEAR.bandwagonAt ? FEAR.allianceBandwagon : 0; const over = my - QUARREL.ally.from + bandwagon; if (over <= 0) return { score: -1, motive: '' };
+        const bound = [actor, them].reduce((k, x) => k + pactsOf(s.treaties, x).filter(([, l]) => bindsToFight(l)).length, 0);
+        return { score: over - QUARREL.ally.each * bound, motive: bandwagon ? 'bandwagoning with the power it cannot beat' : 'binding a close partner into mutual defence' }; }
     case 'denounce':
       // Appeasement: nobody provokes a power they are afraid of.
       if (fearOf(actor, them) >= FEAR.appeaseAt) return { score: -1, motive: '' };

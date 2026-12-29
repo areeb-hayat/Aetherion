@@ -2,6 +2,7 @@
  * Agents abroad (docs/SPEC_CLEAR_PLAY.md 9d): a level from 0 to 5 in each country, paid for by the turn. It climbs with money and slips without; what stands in its way
  * and what helps is shown; every turn there is a chance to be caught, said before we pay. The others have theirs, among us too, by the same rules.
  */
+import { useQuarrels } from '@/store/quarrelState';
 import { AGENTS, LEVEL_OF_US, LEVEL_SHOWS, type AgentLevel } from '@/config/agents';
 import { DESIGNS } from '@/config/armsDictionary';
 import { bindsToFight } from '@/config/diplomacy';
@@ -174,9 +175,11 @@ function grow(who: string, whom: string, n: Net, paid: boolean): void {
   if (who === us() && Math.floor(at + 1e-9) > l) say('MEDIUM', `Our agents in ${nm(whom)}: level ${l + 1}`, `We now know ${LEVEL_SHOWS[l + 1].replace(/^./, (c) => c.toLowerCase())}.`, undefined, true);
 }
 /** Whom another country watches, and how closely. */
-export function aiNets(n: string): [string, number][] {
+export function aiNets(n: string, all: readonly string[] = speakers()): [string, number][] {
   const A = AGENTS.ai, plan = useAiPlans.getState().plans[n], want = new Map<string, number>(), put = (x: string, l: number) => { if (x !== n) want.set(x, Math.max(want.get(x) ?? 0, l)); };
-  for (const x of speakers()) { const m = D().pairMods(n, x); if (x === n || bindsToFight(m.treaties) || sharesAnyBloc(n, x)) continue; if (m.atWar || stepOf(n, x) >= 1) put(x, A.plan); else if (sharesBorder(n, x) && D().opinionOf(n, x) < A.under) put(x, A.dislikes); }
+  // only a neighbour, or one with whom there is a war or a quarrel, can be worth watching for its own sake
+  const hot = new Set([...Object.keys(D().wars), ...Object.keys(useQuarrels.getState().quarrels)].flatMap((k) => { const [a, b] = k.split('|'); return a === n ? [b] : b === n ? [a] : []; }));
+  for (const x of all) { if (x === n || (!hot.has(x) && !sharesBorder(n, x))) continue; const m = D().pairMods(n, x); if ( bindsToFight(m.treaties) || sharesAnyBloc(n, x)) continue; if (m.atWar || stepOf(n, x) >= 1) put(x, A.plan); else if (sharesBorder(n, x) && D().opinionOf(n, x) < A.under) put(x, A.dislikes); }
   for (const x of rivalsOf(n)) put(x, A.rival); if (plan?.foe) put(plan.foe, A.plan);
   const purse = (A.purse * (nationLedger(n)?.gdp ?? 0)) / 52, out: [string, number][] = []; let left = purse;
   for (const [x, l] of [...want].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, A.most)) { let k = l; while (k > 0 && costOfLevel(x, k) > left) k--; if (k) { left -= costOfLevel(x, k); out.push([x, k]); } }
@@ -209,7 +212,7 @@ export function* agentsTurn(h: number): Bits {
   const me = us(); if (!me) return; if (S().turn < 0) seedAgents();
   const turn = Math.floor(h / 168 + 1e-6); if (S().turn >= turn) return;
   const all = speakers(), live = new Set(all), of = new Map<string, [string, Net][]>();
-  for (const [i, n] of all.entries()) if (n !== me && (i + turn) % AGENTS.ai.looks === 0) { const want = new Map(aiNets(n)); for (const k of Object.keys(S().nets)) if (k.startsWith(`${n}>`)) { const x = k.slice(n.length + 1); if (!want.has(x)) setNet(n, x, { at: netOf(n, x)!.at, pay: 0 }); } for (const [x, l] of want) setNet(n, x, { at: netOf(n, x)?.at ?? 0, pay: l }); if (i % 24 === 23) yield; }
+  for (const [i, n] of all.entries()) if (n !== me && (i + turn) % AGENTS.ai.looks === 0) { const want = new Map(aiNets(n, all)); for (const k of Object.keys(S().nets)) if (k.startsWith(`${n}>`)) { const x = k.slice(n.length + 1); if (!want.has(x)) setNet(n, x, { at: netOf(n, x)!.at, pay: 0 }); } for (const [x, l] of want) setNet(n, x, { at: netOf(n, x)?.at ?? 0, pay: l }); if (i % 24 === 23) yield; }
   for (const [k, v] of Object.entries(S().nets)) { const [a, b] = k.split('>'); if (!live.has(a) || !live.has(b)) { setNet(a, b, null); continue; } (of.get(a) ?? of.set(a, []).get(a)!).push([b, v]); }
   yield;
   let k = 0;

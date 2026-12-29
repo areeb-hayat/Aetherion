@@ -15,6 +15,8 @@ export const QUARREL = {
   crisisOdds: 0.8, reason: 0.25, bold: 0.35,
   /** What the trade it would lose takes from its appetite for a war (its odds, times this for each part of its trade that goes to them). */
   tradeInWar: 3,
+  /** An alliance is a promise to fight for somebody: a government wants this much regard before it offers one, and so much more for each country either of the two is bound to already. Our picks. */
+  ally: { from: 70, each: 6 },
   /** Standing it costs us for each step we skip, and what every other country thinks of it. */
   skip: { standing: 4, world: -2 },
   /** Acts that calm it, and at which steps. */

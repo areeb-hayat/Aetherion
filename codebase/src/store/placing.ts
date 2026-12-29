@@ -101,7 +101,7 @@ const KIND_WORD: Record<InstallationKind, string> = { ACADEMY: 'army base', AIR_
 export function noPlace(code: string): { says: string; build?: { label: string; hint: string; run: () => string } } | null {
   const me = playerActor() ?? '', x = modelByCode.get(code);
   if (!x || zonesFor(me, x.type).size) return null;
-  const kind = RAISED_AT[domainOfType(x.type)] , land = domainOfType(x.type) === 'land', says = land ? `${armyFull(me)}. An army base adds more.` : onAnyZone(x.type) ? 'No zone of ours is free' : `Every ${KIND_WORD[kind]} is full`;
+  const kind = RAISED_AT[domainOfType(x.type)] , land = domainOfType(x.type) === 'land', says = land ? armyFull(me) : onAnyZone(x.type) ? 'No zone of ours is free' : `Every ${KIND_WORD[kind]} is full`;
   return { says, build: buildBase(land ? 'ACADEMY' : kind, code) };
 }
 /** One more base of a kind, where it would do most. */

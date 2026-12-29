@@ -37,7 +37,8 @@ export function tradeBondTurn(turn: number, agreed: readonly string[]): void {
       bonds[k] = { v: Math.round(100 * Math.min(TRADE_BOND.most, (was ? fade(was, h) : 0) + add)) / 100, at: h, ...(f.a === us || f.b === us ? { good: f.good, ...(sells ? { sells: true as const } : {}) } : {}) };
     }
   }
-  for (const [k, b] of Object.entries(bonds)) if (b.at < h && fade(b, h) < 0.2) delete bonds[k];
+  // (what has faded is put away once a month: there are thousands of them)
+  if (turn % 4 === 0) for (const [k, b] of Object.entries(bonds)) if (b.at < h && fade(b, h) < 0.2) delete bonds[k];
   for (const k of on) { const t = trades[k]; trades[k] = { turns: t && turn - t.last <= 2 ? t.turns + 1 : 1, last: turn }; }
   for (const [k, t] of Object.entries(trades)) if (turn - t.last > 2) delete trades[k];
   flows = new Map();

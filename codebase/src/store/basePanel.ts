@@ -4,6 +4,7 @@ import type { InstallationKind } from '@/config/installations';
 import { useUIStore } from '@/store/uiStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { useFactory } from '@/store/factoryOpen';
 
 export const useBasePanel = create<{ pid: number | null; kind: InstallationKind | null; /** Whose it is, when it is not ours. */ of: string | null }>(() => ({ pid: null, kind: null, of: null }));
 
@@ -26,6 +27,7 @@ export function stepBack(): boolean {
   else if (ui.topic) ui.openTopic(null);
   else if (ui.subject) ui.openSubject(null);
   else if (ui.thing) { if (ui.thing.kind === 'works') useUIStore.setState({ thing: null }); else ui.openThing(null); }
+  else if (useFactory.getState().ready) useFactory.setState({ ready: false });
   else if (useBasePanel.getState().pid !== null) shut();
   else if (m.group.length > 1) m.setGroup([]);
   else if (m.selectedUnit) m.selectUnit(null);

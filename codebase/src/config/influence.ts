@@ -12,7 +12,7 @@ export const INFLUENCE = {
   /** However the world treats it, a country earns this much a turn. */
   least: 1,
   /** A turn, each of the others counts its friends anew once in so many. */
-  recount: 4,
+  recount: 12,
 } as const;
 export const SOURCES: Record<SourceId, Source> = {
   base: { label: 'Every country has', each: 2, most: 2 },
@@ -44,5 +44,5 @@ export const priceOf = (act: string): number => ACT_PRICE[act] ?? 0;
 
 /** How the other countries spend what they have to spare: they keep some back, and court a circle of countries while an act still brings enough warmth for its price. */
 export const COURTING = {
-  keep: 40, most: 4, circle: 24, least: -15, worth: 0.4, acts: ['improve', 'exchange', 'envoy', 'summit'],
+  every: 2, keep: 40, most: 4, circle: 24, least: -15, worth: 0.4, acts: ['improve', 'exchange', 'envoy', 'summit'],
 } as const;

@@ -26,7 +26,7 @@ const TURN_H = 168;
 export const speakers = (): string[] => [...useWorldStore.getState().nations.keys()].filter((n) => isSovereign(n) && !hasNoGovernment(n) && effectiveForeignPolicyNation(n) === n).sort();
 
 /** The countries that think well of `n`. */
-export const friendsOf = (n: string): string[] => speakers().filter((x) => x !== n && D().opinionAbove(x, n, INFLUENCE.friendOver));
+export const friendsOf = (n: string, all: readonly string[] = speakers()): string[] => all.filter((x) => x !== n && D().opinionAbove(x, n, INFLUENCE.friendOver));
 
 /** What is asked of the whole world at once: exercises under way, landmarks held, and who sits on the Council. */
 interface World { drills: Map<string, Set<string>>; sights: Map<string, number>; council: readonly string[]; bad: Set<string> }
@@ -81,7 +81,7 @@ export function* influenceSteps(h: number): Bits {
   const w = lookRound(), us = playerActor(), all = speakers(), income: Record<string, number> = {}, friends: Record<string, number> = {};
   for (const [i, n] of all.entries()) {
     const old = was.friends[n];
-    friends[n] = n === us || old === undefined || i % INFLUENCE.recount === turn % INFLUENCE.recount ? friendsOf(n).length : old;
+    friends[n] = n === us || old === undefined || i % INFLUENCE.recount === turn % INFLUENCE.recount ? friendsOf(n, all).length : old;
     income[n] = total(rowsOf(n, w, friends[n]));
     if (i % 8 === 7) yield;
   }
