@@ -281,11 +281,11 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     launch(w.silo, w.target, 'AUTO'); ok(u().order?.kind === 'MISSION', 'it can be aimed'); callOff(w.silo); ok(!u().order, 'and called off');
     for (const b of useUnitStore.getState().units.filter((x) => x.nation === 'IND' && x.order?.kind === 'MISSION')) useUnitStore.getState().ground(b.id);
     useSimStore.setState({ gameHours: 24 }); ok(clickStrike(w.silo, w.target).ok === true && !u().order, 'one click on an enemy province fires it at once');
-    ok(roundsOf('IND').SRBM === 30 - MISSILE.salvo && !u().order && reloadTurns(w.silo) === SILO.reload, `it fired ${MISSILE.salvo}, and needs ${SILO.reload} turn to reload`);
+    ok(roundsOf('IND').SRBM === 30 - 2 * MISSILE.salvo && u().loaded === MISSILE.salvo && !u().order && reloadTurns(w.silo) === SILO.reload, `it fired ${MISSILE.salvo}, as many again stand in it, and it needs ${SILO.reload} turn to reload`);
     ok(useStrikeStore.getState().events.some((e) => e.kind === 'missile' && e.targetPid === w.target && e.side === 'IND'), 'the strike is on record and on the map');
     ok(!launch(w.silo, w.target, 'AUTO').ok && readySilos('IND').length === 0, 'not twice in a turn');
     useSimStore.setState({ gameHours: 24 + 168 }); ok(readySilos('IND').length === 1, 'and a turn later it is ready');
-    rounds('IND', { SRBM: 5 }); launch(w.silo, w.target, 'AUTO'); useSimStore.setState({ gameHours: 216 }); airWarDay(216);
+    loadSilo(w.silo, 'SRBM', 0); rounds('IND', { SRBM: 5 }); loadSilo(w.silo, 'SRBM'); ok(u().loaded === 5 && roundsOf('IND').SRBM === 0, 'five in the depot: five go in'); loadSilo(w.silo, 'IRBM'); ok(roundsOf('IND').SRBM === 5 && u().loaded === 0, 'another type goes in, these go back to the depot'); loadSilo(w.silo, 'SRBM'); launch(w.silo, w.target, 'AUTO'); useSimStore.setState({ gameHours: 216 }); airWarDay(216);
     ok(roundsOf('IND').SRBM === 0, 'with five left it fires five, never more than there are');
     useSimStore.setState({ gameHours: 500 }); useBuildingStore.setState({ hurt: { 'test-silo': { at: 0, until: null, cause: 'strike' } as never } });
     ok(!launcherById(w.silo) && !launch(w.silo, w.target, 'AUTO').ok, 'a silo that was hit is out of action');

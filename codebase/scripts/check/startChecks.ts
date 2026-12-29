@@ -85,7 +85,7 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
     const begin = () => { useSimStore.setState({ gameHours: 0 }); startCampaign('GBR'); useSimStore.setState({ gameHours: 0 }); initAiScheduler(0); return saved(); }; // (the engine starts the world's clockwork)
     begin(); const first = begin();
     useDiplomacyStore.getState().aiAct('GBR', 'FRA', 'declare_war', 'test'); useDiplomacyStore.getState().aiAct('RUS', 'UKR', 'declare_war', 'test'); blowUp('channel', 'GBR'); play(0.4);
-    const moved = saved().filter((x, i) => x[1] !== first[i][1]).length, again = begin(), left = again.filter((x, i) => x[1] !== first[i][1]).map((x) => x[0]);
+    const moved = saved().filter((x, i) => x[1] !== first[i][1]).length, again = begin(), left = again.flatMap((x, i) => { const f = first[i][1], y = x[1]; if (y === f) return []; let k = 0; while (y[k] === f[k]) k++; return [`${x[0]} (${f.slice(Math.max(0, k - 30), k + 30)} -> ${y.slice(Math.max(0, k - 30), k + 30)})`]; });
     ok(moved > 40 && left.length === 0, `${moved} of ${first.length} books were written in, ${left.length ? `and these were not cleared: ${left.join(', ')}` : 'and every one is clean again'}`);
     freshCampaign('IND');
   });

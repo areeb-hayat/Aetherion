@@ -735,6 +735,11 @@ From the third message, also mine:
 28. The religion and culture of each province are set from what is generally known of the regions of the world (real majorities, no census figures by district). Mistakes in single provinces are possible; one table holds them all.
 29. Sizes and prices of the three nuclear weapons, and the three marks of nuclear winter (10, 25, 50).
 30. The country founded by a people uses the real name of a known movement where there is one, else the name of the people.
+- (Slice 5) An air defence covers its own zone, every zone beside it, and every zone whose middle is inside its reach. A raid on a zone meets exactly the sites the map shows for it.
+- (Slice 5) The silo's missiles are real: loading takes them out of the depot, taking them out gives them back. It holds one kind at a time, twelve, and fires them all at one target. By itself it is filled again after firing; that can be switched off.
+- (Slice 5) A brigade on the march can be struck and shelled where it stands at the end of the turn, on our ground too.
+- (Slice 5) Of a fighter squadron without radar over its base, half is up in time; with radar all of it, and up to two squadrons more.
+- (Slices 1 to 6) Old power stations show as one line and rest when new ones stand. A beaten unit without a free zone to go to surrenders. Turn numbers on a way count presses of End turn. Enemy railways count as highways for us. Moving the map by the edge of the screen is on, with a switch in Settings.
 
 ---
 

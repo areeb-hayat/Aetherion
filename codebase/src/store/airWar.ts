@@ -27,7 +27,7 @@ import { STOCK_RULES } from '@/config/stockpiles';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { RAID } from '@/config/strikes';
 import type { Fighters, Raid, Site, Wing } from '@/sim/airRaid';
-import { airDefenceFactor, civilianHarm, radarNear, shotsUsed, roundsOf, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
+import { airDefenceFactor, civilianHarm, radarNear, shotsUsed, spendStock, stockOf, useShots, useWarfare } from '@/store/warfare';
 import { recordStrike } from '@/store/strikeStore';
 import { syncCarriers, withWings } from '@/store/carriers';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, WEATHER, type Skill } from '@/config/combatDictionary';
@@ -43,12 +43,12 @@ import { AIR, AIR_ROLE, RADIUS_KM, SAM_RANGE_KM, MISSILE_RANGE_KM, MISSILE, SHIE
 import { isKnockedOut } from '@/sim/damageChannel';
 import { leasesAt } from '@/sim/leaseChannel';
 import { useOverseasStore } from '@/store/overseas';
-import { doneFiring, launcherById, loadSilo, missileFor, readySilos, siloUnits } from '@/store/silos';
+import { doneFiring, fireSalvo, launcherById, loadSilo, salvoOf, missileFor, readySilos, siloUnits } from '@/store/silos';
 import { bestZone, strikerWhyNot, strikeZone } from '@/store/zoneStrike';
 import { seaHunt } from '@/store/seaStrike';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
-import { samKm, resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
+import { covering, covers, samKm, resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
@@ -197,7 +197,7 @@ export function onNeutralGround(side: string, pid: number): void {
 }
 
 /** The defence `defender` puts up over `target`, and the target itself. */
-export function defenceOver(all: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string) {
+export function defenceOver(all: readonly Unit[], defender: string, target: number, strike: StrikeTarget, observer?: string, /** The zone that is struck, where one is meant: cover is counted in zones. */ zone?: number) {
   // Only what the striking side has seen can be hit in the field (slice 7b);
   // installations are always known.
   const view = observer ? seenBy(observer) : undefined;
@@ -205,10 +205,9 @@ export function defenceOver(all: readonly Unit[], defender: string, target: numb
   // in the air already: whoever stands near it, and whoever flies cover over it; the rest of those in reach get up when they are warned
   const patrol = units.filter((u) => onGuard(u) && canFly(u) && distanceKm(stationOf(u), target) <= AIR.patrolRadiusKm);
   const scramble = units.filter((u) => onGuard(u) && !u.order && canFly(u) && !patrol.includes(u) && inReach(u, target));
-  const radar = radarNear(defender, target) || units.some((u) => u.nation === defender && u.type === 'SAM_LONG' && isActive(u) && distanceKm(u.location, target) <= (samKm(u) ?? 0));
+  const radar = radarNear(defender, target) || units.some((u) => u.nation === defender && u.type === 'SAM_LONG' && covers(u, target, zone));
   // A battery whose province's power grid is down is dark (GDD 18.3).
-  const sams: Unit[] = units.filter((u) => isActive(u) && u.strength > 0 && samKm(u) !== undefined
-    && distanceKm(u.location, target) <= samKm(u)! && !isKnockedOut(u.location, 'POWER'));
+  const sams: Unit[] = units.filter((u) => covers(u, target, zone) && !isKnockedOut(u.location, 'POWER'));
   // At sea (slice 7c): the fleet's own air defence fires like a SAM belt.
   const fleet = units.filter((u) => u.location === target && domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE' && isActive(u) && u.strength > 0);
   if (fleet.length) sams.push(...fleet);
@@ -234,7 +233,7 @@ function onTheWay(units: readonly Unit[], pkg: Package, atTarget: readonly Unit[
   const out: { u: Unit; share: number }[] = [];
   for (const u of units) {
     const km = samKm(u);
-    if (km === undefined || already.has(u.id) || !isActive(u) || u.strength <= 0 || !mapEnemies(u.nation, pkg.side) || isKnockedOut(u.location, 'POWER')) continue;
+    if (km === undefined || already.has(u.id) || !covering(u) || !mapEnemies(u.nation, pkg.side) || isKnockedOut(u.location, 'POWER')) continue;
     const at = provinces.get(u.location)?.centroid;
     if (!at) continue;
     const pass = pkg.strikers.reduce((n, x) => { const from = provinces.get(x.location)?.centroid; return n + (from && crosses(from, to, at, km / KM_PER_UNIT, MAP.worldPeriod) ? x.strength : 0); }, 0);
@@ -245,8 +244,8 @@ function onTheWay(units: readonly Unit[], pkg: Package, atTarget: readonly Unit[
 
 /** What meets a raid on a place, for the raid engine (sim/airRaid): the fighters that can be there, nearest first, and every site on the way and over the target with the shots it has left this turn.
  *  `seed`: with it the raid may come as a surprise; without it (the question before the word) it is the fair expectation. */
-export function raidOver(units: readonly Unit[], pkg: { side: string; target: number; strikers: Unit[]; escorts: Unit[]; aim: (u: Unit) => number }, defender: string, gameHours: number, seed?: string) {
-  const worth = worthOf(units), turn = Math.floor(gameHours / (7 * DAY)), full: Package = { ...pkg, strike: 'AUTO' }, d = defenceOver(units, defender, pkg.target, 'AUTO', pkg.side), route = onTheWay(units, full, d.sams), notes: string[] = [];
+export function raidOver(units: readonly Unit[], pkg: { side: string; target: number; zone?: number; strikers: Unit[]; escorts: Unit[]; aim: (u: Unit) => number }, defender: string, gameHours: number, seed?: string) {
+  const worth = worthOf(units), turn = Math.floor(gameHours / (7 * DAY)), full: Package = { ...pkg, strike: 'AUTO' }, d = defenceOver(units, defender, pkg.target, 'AUTO', pkg.side, pkg.zone), route = onTheWay(units, full, d.sams), notes: string[] = [];
   const watched = d.radar, stealth = pkg.strikers.some(isStealthy);
   const surprised = seed !== undefined && !watched && d.scramble.length > 0 && roll(`${seed}|surprise`) < (stealth ? AIR_WAR.surprise.stealth : AIR_WAR.surprise.chance);
   if (surprised) notes.push(pkg.side === playerActor() ? 'They did not see us coming.' : 'It was not seen coming.');
@@ -561,7 +560,7 @@ export function* airWarSteps(gameHours: number): Bits {
     if ((u.salvos ?? MISSILE.stock) < 1 || !isActive(u) || u.strength <= 0 || distanceKm(u.location, u.order.target) > reachKm(u)) continue;
     // Nothing to fire once the national stock of that type is gone.
     const type = missileOf(u);
-    if (roundsOf(u.nation)[type] <= 0) continue;
+    if (salvoOf([u], type) <= 0) continue;
     const k = `${u.nation}|${u.order.target}|${u.order.strike ?? 'UNITS'}|${type}`;
     const list = salvos.get(k);
     if (list) list.push(u);
@@ -578,7 +577,7 @@ export function* airWarSteps(gameHours: number): Bits {
     const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
     // each missile is shot at on its own, by the sites with shots left this turn (sim/airFight): past what they can shoot at, the salvo leaks
-    const missiles = spendStock(side, id as MissileId, batteries.length * MISSILE.salvo);
+    const missiles = fireSalvo(batteries, id as MissileId);
     if (missiles <= 0) continue; // another salvo of the same day fired the last of them
     const full = missiles / (batteries.length * MISSILE.salvo) * (strike === 'SHIPS' ? type.ships : type.land);
     const shooters2 = missileShield(defender, target, d.sams, type, turn, gameHours);
@@ -808,7 +807,7 @@ function openers(side: string, foes: ReadonlySet<string>, target: number): { pid
   for (const u of [...theirUnits, ...shieldUnits()]) {
     const km = samKm(u);
     // (batteries are no secret: our own forecast of a strike counts them too, whether or not anybody stands near)
-    if (km === undefined || !foes.has(u.nation) || u.strength <= 0 || !isActive(u) || isKnockedOut(u.location, 'POWER')) continue;
+    if (km === undefined || !foes.has(u.nation) || !covering(u) || isKnockedOut(u.location, 'POWER')) continue;
     if (distanceKm(u.location, target) <= km) cover.set(u.location, (cover.get(u.location) ?? 0) + u.strength);
   }
   const guns = [...cover].sort((a, b) => b[1] - a[1] || a[0] - b[0]);

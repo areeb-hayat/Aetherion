@@ -43,8 +43,8 @@ import { neighbours } from '@/sim/graph';
 import { Network, type NetKind, type NetLink } from './Network';
 import { WATERSIDE, type Seat } from './water';
 import { BUILDING_BY_CODE } from '@/config/buildings';
-import { coverOf, shieldOnZone } from '@/store/shields';
-import { useLit } from '@/store/lit';
+import { shieldOnZone, SHIELD_ID } from '@/store/shields';
+import { showCover } from '@/store/coverShown';
 import { workBoxes } from '@/store/warMap';
 import { placesNear, windowOnMap } from '@/map/nearby';
 import { CITY_TIERS } from './cities';
@@ -63,7 +63,7 @@ const TINY = 4;
 /** The district whose zone edges are showing (the build menu sets it). */
 /** `reasons` marks which zones may be picked (null) and why the others may not;
  *  `pick` makes the zone numbers clickable. */
-export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; pick?: (zone: number) => void }>()(() => ({ pid: null }));
+export const useZoneOutline = create<{ pid: number | null; reasons?: Record<number, string | null>; /** Air defence is being placed: how far it covers, km, and for whom. */ cover?: { km: number; nation: string }; pick?: (zone: number) => void }>()(() => ({ pid: null }));
 /** Strategic places keep their full drawing at any size; the rest become small icons in a small zone. */
 const KEEP_FULL = new Set(['Port', 'Naval base', 'Airfield', 'Fortification', 'Dam', 'River port']);
 /** What a sprite kind ("Name|stage|turn", "CITY|tier|state", "UNIT|...") draws as: cut paper, cached. */
@@ -91,20 +91,16 @@ const TINT: Record<string, string> = {
 const tintOf = (zn: Zone) => (isLake(zn) ? undefined : zn.g.includes('urban') ? '#b8aea0' : TINT[zn.t]);
 /** The zones drawn right now, in screen pixels: what a click can land on. */
 export const zonesOnScreen: ZoneHit[] = [];
-/** Hovering a shield site lights the provinces inside its radius (the rest of the map goes grey, as when a unit is picked). */
+/** Pointing at an air defence site shows the zones it covers. */
 let shieldLit: string | null = null;
-/** The provinces a hovered shield site covers: their zones are washed gold on the map. */
-const useShieldCover = create<{ cover: ReadonlySet<number> | null }>(() => ({ cover: null }));
 function lightShield(e: PointerEvent) {
   const mk = useUnitMarkerStore.getState();
   const hit = e.target instanceof HTMLCanvasElement && !mk.selectedUnit && !mk.group.length ? zonesOnScreen.find((h) => h.loops.some((l) => inLoop(l, e.clientX, e.clientY))) : undefined;
   const site = hit ? shieldOnZone(hit.pid, hit.id) : undefined;
-  if (!site) { if (shieldLit) { shieldLit = null; useShieldCover.setState({ cover: null }); useLit.setState((s) => ({ ok: null, rev: s.rev + 1 })); } return; }
+  if (!site) { if (shieldLit) { shieldLit = null; showCover(null); } return; }
   if (shieldLit === site.id) return;
   shieldLit = site.id;
-  const cover = new Set(coverOf(site.pid, site.km));
-  useShieldCover.setState({ cover });
-  useLit.setState((s) => ({ ok: cover, rev: s.rev + 1 }));
+  showCover(site.zone!, site.km, site.nation, SHIELD_ID + site.id);
 }
 const pathOf = (h: ZoneHit) => h.loops.map((l) => (l.length < 6 ? '' : `M${l.map((v) => v.toFixed(1)).join(' ')}Z`)).join('');
 const inLoop = (l: number[], x: number, y: number) => {
@@ -147,13 +143,14 @@ export function WorksLayer() {
   const sites_ = useBuildingStore((s) => s.sites);
   const hurt = useBuildingStore((s) => s.hurt);
   const units = useUnitStore((s) => s.rev);
-  const { pid: outline, reasons, pick } = useZoneOutline();
+  const { pid: outline, reasons, pick, cover } = useZoneOutline();
   const seats = useRef(new Map<string, Seat | null>());
   const [over, setOver] = useState<number | null>(null);
+  const km = cover?.km, who = cover?.nation;
+  useEffect(() => { if (km === undefined || over === null) return; showCover(over, km, who); return () => showCover(null); }, [over, km, who]);
   const selected = useUnitMarkerStore((s) => s.selectedUnit);
   const peek = useRef(new Set<string>()); // places where the player asked to see the building, not the unit
   const [chosen, setChosen] = useState<number | null>(null);
-  const shieldCover = useShieldCover((s) => s.cover);
   // the living map shows everything built, and the forces, itself: here only the zones that are asked about are left
   const living = useShown((s) => s.on);
   const zonePicked = useZoneSelect((s) => s.zone);
@@ -188,7 +185,7 @@ export function WorksLayer() {
     window.addEventListener('pointerup', up, true);
     return () => { window.removeEventListener('pointermove', lightShield, true); window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); };
   }, []);
-  useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); document.body.classList.toggle('zoning', outline !== null); }, [outline, pick]);
+  useEffect(() => { setOver(null); setChosen(null); document.body.classList.toggle('picking', !!pick); document.body.classList.toggle('zoning', outline !== null); }, [outline, !!pick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { cache.current.clear(); seats.current.clear(); shown.current.sig = ''; }, [living, built, projects, ports, links, day, sites_, hurt, units]);
   useEffect(() => {
@@ -431,7 +428,6 @@ export function WorksLayer() {
       {scale > 0 && washes.map((w) => <path key={`w${w.id}`} d={w.d} fill={w.c} fillOpacity={0.3 * fade} stroke={PAPER_INK} strokeOpacity={0.6 * fade} strokeWidth={1} strokeLinejoin="miter" />)}
       {view.zones && !living && scale > 0 && zonesOnScreen.map((h) => h.tint && <path key={`t${h.id}`} d={pathOf(h)} fill={h.tint} fillOpacity={0.2 * fade} />)}
       {view.zones && !living && ground && <path d={ground} fill="none" stroke="#231d18" strokeWidth={0.8} opacity={0.55 * fade} />}
-      {shieldCover && zonesOnScreen.filter((h) => shieldCover.has(h.pid)).map((h) => <path key={`s${h.id}`} data-testid="shield-cover" d={pathOf(h)} fill="#d9a23b" fillOpacity={0.3} stroke="#231d18" strokeOpacity={0.45} strokeWidth={1} />)}
       {zonesOnScreen.filter((h) => h.id === zoneSel).map((h) => <path key={h.id} d={pathOf(h)} fill="#f6f0e1" fillOpacity={living ? 0 : 0.35} stroke="#231d18" strokeWidth={3} />)}
       <g opacity={scale ? fade : 0}>
       <Network links={view.links ? net : []} node={node} scale={(scale || 0.6) / 0.6} />

@@ -97,7 +97,7 @@ export interface Unit {
   /** gameHours of its last strike on a zone (store/zoneStrike): one a turn. */
   struckAt?: number;
   /** The type of missile loaded (A2, config/armsDictionary); absent = the plain one of its launcher. */
-  missile?: MissileId;
+  missile?: MissileId; /** Of a silo: how many stand in its tubes. */ loaded?: number;
   /** The general who commands it (a person id from store/peopleStore); absent = a default junior officer, or the AI's own assignment. */
   commanderId?: string;
   /** Insignia design id (flags maker); free to change, absent = the type's default. */

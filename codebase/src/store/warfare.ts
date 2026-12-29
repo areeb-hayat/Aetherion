@@ -270,9 +270,9 @@ export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: bo
 /* -- civilian harm ------------------------------------------------------------ */
 
 /** Record the civilians a strike killed, and what the world makes of it. */
+export const harmOf = (pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number => Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * HARM[how] * Math.min(1, targetLoss));
 export function civilianHarm(by: string, victim: string, pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number {
-  const people = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
-  return civiliansKilled(by, victim, Math.round(people * HARM[how] * Math.min(1, targetLoss)));
+  return civiliansKilled(by, victim, harmOf(pid, how, targetLoss));
 }
 
 /** `dead` civilians of `victim` laid at `by`'s door (strikes and sieges alike), and the condemnation each round number of them brings. */

@@ -321,9 +321,9 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
       if (theirs.FIGHTER) useUnitStore.setState((s) => ({ installations: [...s.installations.filter((x) => x.province !== t), { ...s.installations.find((x) => x.kind === 'AIR_BASE')!, province: t, nation: 'IND', zone: undefined, lease: undefined }], rev: s.rev + 1 }));
       // a week: each strikes once, on a day of its own; what stood on the zone it chose says what it went for
       const from = useStrikeStore.getState().events.at(-1)?.id ?? -1, start = (Math.floor(hours() / 168) + 1) * 168, batteries = () => new Set(U().units.filter((u) => u.nation === 'IND' && /^SAM/.test(u.type)).map((u) => u.zone));
-      const went: string[] = [], before = batteries();
+      const went: string[] = [], before = batteries(), fields = new Set(baseZones(t).filter((b) => b.kind === 'AIR_BASE').map((b) => b.zone)); // (as they stood before: a base that is hit twice is gone)
       for (let d = 0; d < 7; d++) { useSimStore.setState({ gameHours: start + d * 24 }); airWarDay(hours()); }
-      for (const e of useStrikeStore.getState().events) if (e.id > from && e.side === 'PAK' && e.unitType === 'STRIKE') went.push(`STRIKE ${before.has(e.targetZone) ? 'batteries' : baseZones(e.targetPid).some((b) => b.zone === e.targetZone && b.kind === 'AIR_BASE') ? 'air base' : 'troops'}`);
+      for (const e of useStrikeStore.getState().events) if (e.id > from && e.side === 'PAK' && e.unitType === 'STRIKE') went.push(`STRIKE ${before.has(e.targetZone) ? 'batteries' : fields.has(e.targetZone) ? 'air base' : 'troops'}`);
       return [...went, ...U().units.filter((u) => u.nation === 'PAK' && u.type === 'FIGHTER' && u.struckAt !== undefined && u.struckAt >= start).map(() => 'FIGHTER along')];
     };
 

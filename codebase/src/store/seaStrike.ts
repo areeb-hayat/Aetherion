@@ -24,13 +24,13 @@ import { defenceOver, missileShield, raidOver } from '@/store/airWar';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { score } from '@/store/landWar';
 import { limpHome } from '@/store/navalWar';
-import { doneFiring, launcherById, loads } from '@/store/silos';
+import { doneFiring, fireSalvo, isSilo, launcherById, loads, salvoOf } from '@/store/silos';
 import { useSimStore } from '@/store/simStore';
 import { bagShort, spendBag } from '@/store/stockpiles';
 import { noteStrike } from '@/store/strikeBook';
 import { recordStrike } from '@/store/strikeStore';
 import { gunsQuiet, mapEnemies, useUnitStore } from '@/store/unitStore';
-import { overflightBlocker, roundsOf, spendStock, useShots } from '@/store/warfare';
+import { overflightBlocker, spendStock, useShots } from '@/store/warfare';
 import { useWorldStore } from '@/store/worldStore';
 import { straitAt } from '@/config/straits';
 import { afterStrike, airborne, aimOf, between, everyone, party, priceOf, strikerOf, strikerWhyNot, tell, turnAt, weightOf, type StrikePlan, type StrikeResult } from '@/store/zoneStrike';
@@ -42,7 +42,7 @@ const cellName = (pid: number) => straitAt(pid)?.name ?? useWorldStore.getState(
 /** What a strike on a sea cell can hit: their warships but for submarines, and their troops on the water. */
 const prey = (units: readonly Unit[], cell: number, side: string): Unit[] => units.filter((u) => u.location === cell && u.strength > 0 && isActive(u) && u.type !== 'SUBMARINE' && domainOfType(u.type) !== 'air' && domainOfType(u.type) !== 'drone' && mapEnemies(u.nation, side) && !gunsQuiet(u.nation, side));
 /** The missile a launcher sends at ships that far off: the hardest hitting it holds. */
-const shipMissile = (u: Unit, km: number): MissileId | undefined => loads(u).filter((x) => x.held > 0 && x.km >= km && MISSILES[x.id].ships > 0).sort((a, b) => MISSILES[b.id].ships - MISSILES[a.id].ships || MISSILES[a.id].cost - MISSILES[b.id].cost)[0]?.id;
+const shipMissile = (u: Unit, km: number): MissileId | undefined => loads(u).filter((x) => x.held > 0 && (!isSilo(u) || x.on) && x.km >= km && MISSILES[x.id].ships > 0).sort((a, b) => MISSILES[b.id].ships - MISSILES[a.id].ships || MISSILES[a.id].cost - MISSILES[b.id].cost)[0]?.id;
 const reaches = (u: Unit, cell: number): boolean => { const km = distanceKm(u.location, cell); return strikerOf(u) === 'missile' ? !!shipMissile(u, km) : km <= reachKm(u); };
 
 interface Work { row: Striker; who: Unit[]; escorts: Unit[]; foe: string; ships: Unit[]; missile?: MissileId }
@@ -77,7 +77,7 @@ export function planSea(ids: readonly string[], cell: number): SeaPlan {
     through = o.craft > 0 ? o.arrive / o.craft : 0; chance = o.chance;
     rest = { sites: r.raid.sites.length, fighters: r.met.length, stopped: { fighters: o.byFighters, sites: o.bySites }, aircraft: { lost: crewOf(w).reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: crewOf(w).reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) } };
   } else {
-    const type = MISSILES[w.missile!], d = defenceOver(units, w.foe, cell, 'AUTO', side), fired = Math.min(roundsOf(side)[w.missile!], w.who.length * MISSILE.salvo);
+    const type = MISSILES[w.missile!], d = defenceOver(units, w.foe, cell, 'AUTO', side), fired = salvoOf(w.who, w.missile!);
     let left = fired; for (const x of missileShield(w.foe, cell, d.sams, type, turnAt(h), h)) left -= Math.min(left, Math.max(0, Math.floor(x.shots))) * Math.min(1, x.chance) * AIR_WAR.slips.plain;
     const shot = Math.min(fired * MISSILE.interceptCap, fired - left);
     through = fired > 0 ? (fired - shot) / fired : 0; chance = missileChance(fired - shot, aimOf(w.who[0], h));
@@ -109,7 +109,7 @@ export function strikeSea(ids: readonly string[], cell: number, h = now()): Stri
     if (o.bySites >= 0.1) notes.push(`The guns of the fleet stopped ${Math.round((1 - o.byFighters) * o.bySites * 100)}% of it.`);
     outcome = hit ? 'hit' : through < 0.35 ? 'repelled' : 'miss';
   } else {
-    const type = MISSILES[w.missile!], d = defenceOver(units, foe, cell, 'AUTO', side), fired = spendStock(side, w.missile!, w.who.length * MISSILE.salvo);
+    const type = MISSILES[w.missile!], d = defenceOver(units, foe, cell, 'AUTO', side), fired = fireSalvo(w.who, w.missile!);
     if (fired <= 0) return { ok: false, reason: `We have none left: ${type.name.toLowerCase()}s` };
     const met = meetSalvo(fired, missileShield(foe, cell, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
     useShots(turnAt(h), met.spent); if (met.spent.size) spendStock(foe, 'interceptor', met.spent.size * STOCKS.perEngagement);

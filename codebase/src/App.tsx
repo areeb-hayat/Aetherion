@@ -25,11 +25,13 @@ import { FactoryHost } from '@/features/factory/FactoryBoard';
 import { ArmsMarketHost } from '@/features/market/ArmsMarket';
 import { OrderAsk } from '@/features/market/OrderAsk';
 import { MeetingHost } from '@/features/meeting/MeetingHost';
+import { PageHost } from '@/features/pages/PageHost';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
 import { HeldZones } from '@/features/map/HeldZones';
 import { StrikeZones } from '@/features/map/StrikeZones';
+import { CoverLayer } from '@/features/map/CoverLayer';
 import { RangeRings } from '@/features/map/RangeRings';
 import { UnitGallery } from '@/features/units3d/Gallery';
 import { Travellers } from '@/features/units3d/Travellers';
@@ -269,6 +271,7 @@ export default function App() {
       {playing && <Travellers />}
       {playing && <RangeRings />}
       {playing && <HeldZones />}
+      {playing && <CoverLayer />}
       {playing && <StrikeZones />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
       {playing && !asked && <WarMap signs={hudVisible} />}
@@ -326,6 +329,7 @@ export default function App() {
           <ArmsMarketHost />
           <OrderAsk />
           <MeetingHost />
+          <PageHost />
           <TheatreHost />
           <PeopleScreens />
         </>

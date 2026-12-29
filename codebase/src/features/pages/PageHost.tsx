@@ -1,0 +1,35 @@
+/** The full pages over the dimmed map, in the look of the contract: one paper, a title, and what belongs to it. */
+import { useRef, type ReactNode } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { motion as M } from '@/config/tokens';
+import { closePage, usePages } from '@/store/pages';
+import { useSheet } from '@/ui/sheet';
+import { SiloPage } from './SiloPage';
+import '@/features/meeting/meeting.css';
+import './pages.css';
+
+export function Sheet({ title, sub, children, foot }: { title: ReactNode; sub?: ReactNode; children: ReactNode; foot?: ReactNode }) {
+  return (
+    <section className="paper page">
+      <button data-plain type="button" className="meet-leave" aria-label="Close" title="Close (Esc)" onClick={closePage}>×</button>
+      <header className="page-head"><h1>{title}</h1>{sub && <p>{sub}</p>}</header>
+      <div className="page-body">{children}</div>
+      {foot && <footer className="page-foot">{foot}</footer>}
+    </section>
+  );
+}
+
+export function PageHost() {
+  const now = usePages((s) => s.now), box = useRef<HTMLDivElement>(null);
+  useSheet(!!now, box, closePage);
+  return (
+    <AnimatePresence>
+      {now && (
+        <motion.div ref={box} tabIndex={-1} data-hud data-testid={`page-${now.kind}`} className="meet pointer-events-auto fixed inset-0 z-[54]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: M.duration.fast }}
+          onPointerDown={(e) => { if (e.target === e.currentTarget) closePage(); }}>
+          {now.kind === 'silo' && <SiloPage site={now.site} />}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

@@ -10,12 +10,11 @@ import { wellAimed } from '@/store/agentState';
 import { AIR, AIR_ROLE, MISSILE, MISSILE_RANGE_KM } from '@/config/air';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, type Skill } from '@/config/combatDictionary';
 import { MISSILES } from '@/config/armsDictionary';
-import { roundAt } from '@/map/data/sphere';
 import { INSTALLATION_LABEL, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { NAVAL, GUN_SHIPS } from '@/config/naval';
 import { RAID, STRIKE, STRIKES, STRIKER_OF, type Striker, type StrikeRow } from '@/config/strikes';
 import { TURN_DAYS, type Bag } from '@/config/stockpiles';
-import { KM_PER_UNIT, ORBAT, UNIT_TYPES } from '@/config/units';
+import { ORBAT, UNIT_TYPES } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { DIG } from '@/config/hardWar';
@@ -27,7 +26,7 @@ import { learn } from '@/sim/competence';
 import { roll } from '@/sim/luck';
 import { distanceKm } from '@/sim/movement';
 import { isSea, portCell } from '@/sim/naval';
-import { missileOf, reachKm } from '@/sim/reach';
+import { kmApart as apart, missileOf, reachKm } from '@/sim/reach';
 import { groundOf } from '@/sim/terrain';
 import { domainOfType, effectiveness, isActive, unitName, type Unit } from '@/sim/units';
 import { isLake, landZones, linkZones, zoneById, zonesOf, type Zone } from '@/sim/zones';
@@ -54,16 +53,17 @@ import { baseSite, loseBaseSite, nextBaseHit } from '@/store/baseHealth';
 import { useEconomyStore } from '@/store/economyStore';
 import { shelterOf } from '@/store/bunkers';
 import { lineOf } from '@/config/levels';
-import { hitShield, isShieldCode, isShieldUnit, shieldUnits, SHIELD_ID } from '@/store/shields';
+import { hitShield, isShieldCode, isShieldUnit, shields, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { cityShelled } from '@/store/siegeWar';
-import { doneFiring, isSilo, launcherById, loads } from '@/store/silos';
+import { doneFiring, fireSalvo, isSilo, launcherById, loads, salvoOf } from '@/store/silos';
 import { useSimStore } from '@/store/simStore';
 import { bagShort, spendBag, strikeBag } from '@/store/stockpiles';
 import { useStatsStore } from '@/store/statsStore';
 import { recordStrike } from '@/store/strikeStore';
 import { controllerOf, gunsQuiet, mapEnemies, publishInfra, strikeWhyNot, unitsIn, useUnitStore, QUIET } from '@/store/unitStore';
-import { civilianHarm, roundsOf, spendStock, useShots } from '@/store/warfare';
+import { civilianHarm, harmOf, roundsOf, spendStock, useShots } from '@/store/warfare';
 import { useWorldStore } from '@/store/worldStore';
+import { mainZone } from '@/store/zonePlace';
 import { ZONE_WAR } from '@/config/zoneWar';
 import { hurtTown, isTown } from '@/store/townHealth';
 import { gameDate } from '@/lib/format';
@@ -87,7 +87,7 @@ export function strikerWhyNot(u: Unit, sea = false): string | null {
   const k = strikerOf(u);
   if (!k) return 'It carries nothing to strike with';
   if (struckThisTurn(u)) return 'It has struck this turn. It can again next turn';
-  if (isSilo(u)) return (u.salvos ?? 0) < 1 ? 'Still reloading' : null;
+  if (isSilo(u)) return (u.salvos ?? 0) < 1 ? 'Still reloading' : !u.loaded ? 'It is empty: open it and load missiles' : null;
   if (!isActive(u) || u.strength <= 0) return 'Not ready yet';
   if (u.order?.kind === 'MISSION') return 'It is flying another task. Call it off first';
   if (u.order) return k === 'guns' ? 'Guns cannot fire in the turn they march' : 'Already under orders';
@@ -103,11 +103,10 @@ export function strikerWhyNot(u: Unit, sea = false): string | null {
 /* -- where it reaches ---------------------------------------------------------------------------------------------------------- */
 
 /** Where a striker stands: the middle of its zone, or of its province or sea cell. */
-function placeOf(u: Unit): readonly [number, number] | undefined {
+export function placeOf(u: Unit): readonly [number, number] | undefined {
   const z = u.zone === undefined ? undefined : zoneById(u.zone);
   return z && z.p === u.location ? z.c : useWorldStore.getState().provinces.get(u.location)?.centroid;
 }
-const apart = (a: readonly [number, number], b: readonly [number, number]) => { const dx = Math.abs(a[0] - b[0]); return Math.hypot(Math.min(dx, Math.abs(roundAt((a[1] + b[1]) / 2) - dx)), a[1] - b[1]) * KM_PER_UNIT; };
 export interface ZoneReach { km: number; has: (z: Zone) => boolean }
 export function zoneReach(u: Unit): ZoneReach {
   const at = placeOf(u), k = strikerOf(u), own = u.zone === undefined ? undefined : zoneById(u.zone);
@@ -123,13 +122,14 @@ const foesOn = (z: Zone, side: string, there = foesIn(z.p, side), bases = there.
 /** Whether a unit is on this zone: brigades on theirs, aircraft at their air base, ships in the port. */
 export function standsOn(u: Unit, z: Zone, bases?: ReturnType<typeof baseZones>): boolean {
   const d = domainOfType(u.type);
-  if (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL' || u.carrier) return false;
+  // (brigades on the march stand where the last turn left them, and can be hit there; aircraft and ships under way are not at home)
+  if (u.carrier || u.order?.kind === 'SAIL' || (u.order?.kind === 'MOVE' && d !== 'land')) return false;
   if (d === 'naval' || (d === 'air' && u.type !== 'HELICOPTER')) {
     if (u.order?.kind === 'MISSION' && u.order.mission !== 'STRIKE') return false;
     const home = (bases ?? baseZones(z.p)).find((b) => b.kind === (d === 'naval' ? 'NAVAL_YARD' : 'AIR_BASE'));
     return home ? home.zone === z.id : u.zone === z.id;
   }
-  return u.zone === z.id;
+  return (u.zone ?? mainZone(u.location)) === z.id; // (on the way through a province a brigade is by its main zone, as in a fight)
 }
 /** Whose the zone is in the eyes of a striker: the enemy that holds it or stands on it; null when there is nothing of an enemy's there. */
 export function enemyAt(z: Zone, side: string): string | null {
@@ -220,6 +220,11 @@ function hits(s: Omit<Sums, 'units'>, h: number, x: (id: string) => number): Sum
   });
 }
 
+export interface Meet { id: string; name: string; what: 'fighter' | 'site' | 'ship'; pid: number; zone?: number }
+/** What stands in the way of a raid or a salvo, as the plan and the map show it. */
+export const meetOf = (u: Unit): Meet => ({ id: u.id, what: u.type === 'FIGHTER' ? 'fighter' : domainOfType(u.type) === 'naval' ? 'ship' : 'site', name: isShieldUnit(u) ? shields(u.nation).find((x) => SHIELD_ID + x.id === u.id)?.name ?? 'Air defence site' : unitName(u), pid: u.location, zone: u.zone });
+/** Civilians a strike on this zone kills, by what it does to the target. */
+const civiliansAt = (z: Zone, kind: Striker, loss: number): number => harmOf(z.p, kind === 'missile' ? 'missile' : 'air', loss * 0.25 * (z.g.includes('urban') ? STRIKE.people.city : STRIKE.people.land));
 export interface StrikePlan {
   ok: boolean; reason?: string;
   zone: Zone; where: string; foe?: string; strikers: string[]; escorts: string[];
@@ -230,6 +235,7 @@ export interface StrikePlan {
   /** What is built there and works: all of it is out of work after a hit, until it is repaired. */
   building?: { name: string; next: HitResult }; /** Air defence and bunkers there, hit along with the rest. */ shares?: { name: string; next: HitResult }[]; base?: { name: string; health: number; next: HitResult }; /** A base being built there: a hit ends it. */ rising?: string; /** The raw ground there and what it gives a turn. */ ground?: string; road: boolean;
   /** Aircraft we may lose, of how many; missiles stopped of those fired. */
+  /** Civilians who may die, least and most. */ civilians?: [number, number]; /** What rises or shoots on the way, by unit or site. */ meets?: Meet[];
   aircraft?: { lost: number; of: number }; missiles?: { fired: number; stopped: number };
   /** In the way. */
   sites: number; fighters: number; through: number; /** Share of the raid their fighters stop, and share of the rest their sites do. */ stopped?: { fighters: number; sites: number }; bag: Bag; answer: boolean;
@@ -289,17 +295,17 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
   if (w.fail !== undefined) return { ok: false, reason: w.fail, ...none };
   const side = w.who[0].nation, bag = priceOf([...w.who, ...w.escorts]), lack = bagShort(side, bag);
   const units = everyone(), known = knows(side, z.p);
-  let through = 1, chance = w.row === 'guns' ? gunChance(w.who, h) : 0, sites = 0, fighters = 0, aircraft: StrikePlan['aircraft'], missiles: StrikePlan['missiles'], stopped: StrikePlan['stopped'];
+  let through = 1, chance = w.row === 'guns' ? gunChance(w.who, h) : 0, sites = 0, fighters = 0, aircraft: StrikePlan['aircraft'], missiles: StrikePlan['missiles'], stopped: StrikePlan['stopped'], meets: Meet[] = [];
   if (airborne(w.row)) {
-    const r = raidOver(units, { side, target: z.p, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, w.foe, h), o = raidOdds(r.raid);
-    through = o.craft > 0 ? o.arrive / o.craft : 0; chance = o.chance; sites = r.raid.sites.length; fighters = r.met.length; stopped = { fighters: o.byFighters, sites: o.bySites };
+    const r = raidOver(units, { side, target: z.p, zone: z.id, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, w.foe, h), o = raidOdds(r.raid);
+    through = o.craft > 0 ? o.arrive / o.craft : 0; chance = o.chance; sites = r.raid.sites.length; fighters = r.met.length; const inWay = new Set(r.raid.sites.map((x) => x.id)); meets = [...r.met, ...[...r.route.map((x) => x.u), ...r.sams].filter((u, i, l) => inWay.has(u.id) && l.findIndex((q) => q.id === u.id) === i)].map(meetOf); stopped = { fighters: o.byFighters, sites: o.bySites };
     aircraft = { lost: [...w.who, ...w.escorts].reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: [...w.who, ...w.escorts].reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) };
   } else if (w.row === 'missile') {
-    const type = MISSILES[missileOf(w.who[0])], d = defenceOver(units, w.foe, z.p, 'AUTO', side), fired = Math.min(roundsOf(side)[missileOf(w.who[0])], w.who.length * MISSILE.salvo);
+    const type = MISSILES[missileOf(w.who[0])], d = defenceOver(units, w.foe, z.p, 'AUTO', side, z.id), fired = salvoOf(w.who, missileOf(w.who[0]));
     const line = missileShield(w.foe, z.p, d.sams, type, turnAt(h), h);
     let left = fired; for (const x of line) left -= Math.min(left, Math.max(0, Math.floor(x.shots))) * Math.min(1, x.chance) * AIR_WAR.slips.plain;
     const shot = Math.min(fired * MISSILE.interceptCap, fired - left);
-    through = fired > 0 ? (fired - shot) / fired : 0; chance = missileChance(fired - shot, aimOf(w.who[0], h)); sites = d.sams.length; missiles = { fired, stopped: Math.round(shot) };
+    through = fired > 0 ? (fired - shot) / fired : 0; chance = missileChance(fired - shot, aimOf(w.who[0], h)); sites = d.sams.length; meets = d.sams.map(meetOf); missiles = { fired, stopped: Math.round(shot) };
   }
   const s = { ...w, through }, lo = hits(s, h, () => 0), hi = hits(s, h, () => 1), gives = groundOn(z, side);
   return {
@@ -308,7 +314,7 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
     chance, stopped, building: w.on.site?.next ? { name: w.on.site.name, next: w.on.site.next } : undefined, rising: w.on.rising && INSTALLATION_LABEL[w.on.rising], ground: gives ? `${gives}${zoneless(z.p).length ? ', and part of what else the province grows or digs' : ''}` : undefined,
     shares: w.on.shares.flatMap((x) => (x.next ? [{ name: x.name, next: x.next }] : [])),
     base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1, next: nextBaseHit(z.p, w.on.base.kind, STRIKES[w.row].wears) },
-    road: w.on.road, aircraft, missiles, sites, fighters, through, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
+    civilians: [civiliansAt(z, w.row, lo[0]?.loss ?? 0.02), civiliansAt(z, w.row, hi[0]?.loss ?? 0.1)], meets, road: w.on.road, aircraft, missiles, sites, fighters, through, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
   };
 }
 /** The raw ground of a zone, if it gives its holder something today: "Oil, 12 thousand barrels a turn". */
@@ -357,7 +363,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
 
   /* what the defences stop */
   if (airborne(kind)) {
-    const r = raidOver(units, { side, target: pid, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, foe, h, seed), o = flyRaid(r.raid, seed);
+    const r = raidOver(units, { side, target: pid, zone: z.id, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, foe, h, seed), o = flyRaid(r.raid, seed);
     through = o.craft > 0 ? o.arrive / o.craft : 0; hit = o.hit; notes.push(...r.notes);
     const wing = new Map([...crew, ...r.met].map((u) => [u.id, u]));
     for (const [id, n] of o.lost) { const u = wing.get(id); if (u) add(id, n / (u.strength * ORBAT.squadron)); }
@@ -370,7 +376,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
     if (r.met.length && o.byFighters >= 0.15) notes.push(`Their fighters stopped ${Math.round(o.byFighters * 100)}% of the raid.`); if (o.bySites >= 0.1) notes.push(`Air defence on the ground stopped ${Math.round((1 - o.byFighters) * o.bySites * 100)}% of it.`);
     outcome = hit ? 'hit' : through < 0.35 ? 'repelled' : 'miss';
   } else if (kind === 'missile') {
-    const id = missileOf(w.who[0]), type = MISSILES[id], d = defenceOver(units, foe, pid, 'AUTO', side), fired = spendStock(side, id, w.who.length * MISSILE.salvo);
+    const id = missileOf(w.who[0]), type = MISSILES[id], d = defenceOver(units, foe, pid, 'AUTO', side, z.id), fired = fireSalvo(w.who, id);
     if (fired <= 0) return { ok: false, reason: `We have none left: ${type.name.toLowerCase()}s` };
     const met = meetSalvo(fired, missileShield(foe, pid, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
     useShots(turnAt(h), met.spent);
@@ -467,7 +473,7 @@ export function bestZone(u: Unit, pid: number, aim?: 'AIR_DEFENCE' | 'AIRBASE' |
   const there = foesIn(pid, u.nation), bases = baseZones(pid);
   for (const z of zonesFor(u, pid, r)) {
     let v = works.get(z.id) ?? 0;
-    foesOn(z, u.nation, there, bases).forEach((t, i) => { if (known(t)) v += UNIT_TYPES[t.type].weight * t.strength * shareOf(row, coverOf(t, z, h), 0.5) * (i ? row.others : 1) * fitOf(u, t) * (aim === 'AIR_DEFENCE' && /^SAM/.test(t.type) ? 8 : 4); });
+    foesOn(z, u.nation, there, bases).forEach((t, i) => { if (known(t)) v += UNIT_TYPES[t.type].weight * t.strength * shareOf(row, coverOf(t, z, h), 0.5) * (i ? row.others : 1) * fitOf(u, t) * (aim === 'AIR_DEFENCE' && /^SAM/.test(t.type) ? 8 : aim === 'AIRBASE' && domainOfType(t.type) !== 'air' ? 1 : 4); });
     if (v > top || (v === top && best && z.id < best.id)) { top = v; best = z; }
   }
   return best;

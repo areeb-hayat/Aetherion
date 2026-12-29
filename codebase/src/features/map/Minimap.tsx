@@ -10,6 +10,8 @@ import { useSimStore } from '@/store/simStore';
 import { useTurns } from '@/store/turns';
 import { playerActor } from '@/store/diplomacyStore';
 import { idleUnits } from '@/store/idle';
+import { useCoverShown } from '@/store/coverShown';
+import { ringsOfZone, zoneById } from '@/sim/zones';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { equalEarth } from '@/map/data/sphere';
 import { placeAt } from '@/map/nearby';
@@ -176,6 +178,15 @@ export function Minimap() {
       const on2 = (x: number, y: number): [number, number] => [(x - win.x) * win.zoom, (y - win.y) * win.zoom];
       g.setTransform(RES, 0, 0, RES, 0, 0);
       g.drawImage(world, win.x * SHEET, win.y * SHEET, (W / win.zoom) * SHEET, (b.h / win.zoom) * SHEET, 0, 0, W, b.h);
+      // what an air defence covers, zone by zone; covered already is fainter
+      const cover = useCoverShown.getState().now;
+      if (cover) {
+        for (const [zones, how] of [[cover.had, 0.5], [cover.fresh, 1]] as const) {
+          const path = new Path2D();
+          for (const id of zones) { const zn = zoneById(id); for (const r of zn ? ringsOfZone(zn) : []) { for (let i = 0; i < r.length; i += 2) { const [x, y] = on2(PAD + (r[i] - b.x0) * b.k, b.h - PAD - (r[i + 1] - b.y0) * b.k); if (i) path.lineTo(x, y); else path.moveTo(x, y); } path.closePath(); } }
+          g.globalAlpha = how; g.fillStyle = GOLD; g.fill(path); g.globalAlpha = 1;
+        }
+      }
       g.fillStyle = GOLD; g.strokeStyle = INK; g.lineWidth = 0.8;
       for (const [ix, iy] of idle.current) {
         const [x, y] = on2(ix, iy);
@@ -215,7 +226,8 @@ export function Minimap() {
     draw(true);
     let at = 0, later = 0;
     const off = onMapFrame(() => { const now = performance.now(); if (now - at < 125) { later ||= window.setTimeout(() => { later = 0; at = performance.now(); draw(); }, 125); return; } at = now; draw(); });
-    return () => { off(); window.clearTimeout(later); };
+    const lit = useCoverShown.subscribe(() => draw(true));
+    return () => { off(); lit(); window.clearTimeout(later); };
   }, [on]);
 
   if (!on) return null;

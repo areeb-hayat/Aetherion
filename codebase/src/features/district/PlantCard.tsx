@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { Button, Meter } from '@/ui/kit';
 import { money } from '@/lib/format';
-import { MissilePicker } from '@/features/units/MissilePicker';
 import { STAGES as NUKE_STAGES } from '@/config/nuclear';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { atomPace, atomPlaces, atomWaits } from '@/store/atom';
@@ -16,11 +15,10 @@ import { plantView, usePlants } from '@/store/plants';
 import { doing, restOf } from '@/store/factoryBoard';
 import { openFactory } from '@/store/factoryOpen';
 import '@/features/factory/factory.css';
-import { callOff, launcherById, reloadTurns } from '@/store/silos';
+import { launcherById, reloadTurns, TUBES } from '@/store/silos';
+import { openPage } from '@/store/pages';
 import { useStockpiles } from '@/store/stockpiles';
-import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useWarfare } from '@/store/warfare';
-import { useWorldStore } from '@/store/worldStore';
 
 /** A factory on its building's card: what it does now, and the way to its board (features/factory). */
 export function PlantCard({ id }: { id: string }) {
@@ -64,18 +62,12 @@ export function StationCard() {
 
 export function SiloCard({ site }: { site: string }) {
   useWarfare((s) => s.silos);
-  const id = `silo:${site}`, u = launcherById(id), aimed = useUnitMarkerStore((s) => s.selectedUnit) === id;
+  const u = launcherById(`silo:${site}`), wait = reloadTurns(`silo:${site}`);
   if (!u) return <p className="mt-1 text-th-label text-th-war">Out of action.</p>;
-  const target = u.order?.kind === 'MISSION' ? useWorldStore.getState().provinces.get(u.order.target)?.name : undefined, wait = reloadTurns(id);
   return (
     <div className="mt-1 border-b border-th-hair py-3 text-th-label" data-testid="silo-card">
-      <p role="status" className="text-th-row font-semibold">{target ? `Aimed at ${target}` : wait > 0 ? `Reloading: ${wait} turn${wait === 1 ? '' : 's'}` : 'Ready to fire'}</p>
-      {!target && <MissilePicker u={u} />}
-      <div className="mt-1">
-        {target ? <Button onClick={() => callOff(id)}>Call it off</Button>
-          : <Button disabled={wait > 0} onClick={() => useUnitMarkerStore.getState().selectUnit(aimed ? null : id)}>{aimed ? 'Stop aiming' : 'Aim'}</Button>}
-      </div>
-      {aimed && !target && <p>Click a gold zone: the bar says what would happen before it fires.</p>}
+      <p role="status" className="text-th-row font-semibold">{wait > 0 ? `Reloading: ${wait} turn${wait === 1 ? '' : 's'}` : `${u.loaded ?? 0} of ${TUBES} missiles in it`}</p>
+      <Button className="mt-1" onClick={() => openPage({ kind: 'silo', site })}>Open the silo</Button>
     </div>
   );
 }

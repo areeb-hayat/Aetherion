@@ -25,7 +25,9 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { SPEC_BY_CODE } from '@/config/unitSpecs';
 import { gameDate } from '@/lib/format';
 import { BUILD_RULES_OF } from '@/config/buildings';
-import { freshRecord, type Unit } from '@/sim/units';
+import { freshRecord, isActive, type Unit } from '@/sim/units';
+import { kmApart } from '@/sim/reach';
+import { isLake, landZones, zoneById } from '@/sim/zones';
 import { distanceKm } from '@/sim/movement';
 import { nationLedger } from '@/sim/nationLedger';
 import { isSovereign } from '@/sim/sovereignty';
@@ -67,6 +69,8 @@ export interface Shield {
 const TIERS = [['guns', SHIELD.guns], ['small', SHIELD.small], ['large', SHIELD.large]] as const;
 const tierOfCode = (code: string): ShieldTier | null => TIERS.find(([, t]) => t.code === code)?.[0] ?? null;
 export const isShieldCode = (code: string) => tierOfCode(code) !== null;
+/** How far a building of this code covers, km; undefined when it is no air defence. */
+export const shieldKm = (code: string): number | undefined => TIERS.find(([, t]) => t.code === code)?.[1].km;
 
 /** Effectiveness of a site of this health, `hours` after it was last hit (null: never). */
 export function effectivenessOf(health: number, hitAt: number | null, t: number): number {
@@ -127,6 +131,30 @@ export function coverOf(pid: number, km: number): number[] {
 
 /** How many other provinces lie inside a radius: how a reach is told to the player. */
 export const provincesReached = (pid: number, km: number): number => coverOf(pid, Math.round(km)).length - 1;
+
+const zoneCache = new Map<string, number[]>();
+/** The zones an air defence standing on a zone covers: its own, those beside it, and every one whose middle is inside its reach. Counted in zones, never a circle. */
+export function coverZones(zone: number, km: number): readonly number[] {
+  const k = `${zone}:${Math.round(km)}`; let out = zoneCache.get(k);
+  if (!out) {
+    const at = zoneById(zone); if (!at) return [];
+    const beside = new Set([zone, ...at.nb]); out = [...beside].filter((z) => { const x = zoneById(z); return !!x && !isLake(x) && !useWorldStore.getState().provinces.get(x.p)?.isSea; });
+    // (a province's middle may lie farther off than its nearest zone: 300 km is more than any province is wide but the emptiest)
+    for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && distanceKm(at.p, p.id) <= km + 300) for (const z of landZones(p.id)) if (!beside.has(z.id) && kmApart(at.c, z.c) <= km) out.push(z.id);
+    zoneCache.set(k, out);
+  }
+  return out;
+}
+const coverSets = new WeakMap<readonly number[], Set<number>>();
+/** Is it able to cover anything now: standing, whole enough, and not on the march. */
+export const covering = (u: Unit): boolean => samKm(u) !== undefined && isActive(u) && u.strength > 0 && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL';
+/** Does this battery or site cover a zone (or, where no zone is meant, a province)? */
+export function covers(u: Unit, pid: number, zone?: number): boolean {
+  if (!covering(u)) return false;
+  if (zone === undefined || u.zone === undefined) return distanceKm(u.location, pid) <= samKm(u)!;
+  const l = coverZones(u.zone, samKm(u)!); let set = coverSets.get(l); if (!set) coverSets.set(l, (set = new Set(l)));
+  return set.has(zone);
+}
 
 /** A site as the air war sees it; `km` is how far it reaches, which its kind of battery alone does not say. */
 type StandIn = Unit & { km: number };

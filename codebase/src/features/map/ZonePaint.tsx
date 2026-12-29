@@ -14,7 +14,7 @@ export function zonePath(id: number): string {
   for (const ring of ringsOfZone(zone)) { let run = ''; for (let i = 0; i < ring.length; i += 2) { if (!mapControl.project(ring[i], ring[i + 1], q, id)) { run = ''; break; } run += `${run ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`; } if (run) out += `${run}Z`; }
   return out;
 }
-export function ZonePaint({ layers, id, always }: { layers: readonly ZoneLayer[]; id: string; /** Also from far away, where zones are not drawn. */ always?: boolean }) {
+export function ZonePaint({ layers, id, always, over }: { layers: readonly ZoneLayer[]; id: string; /** Also from far away, where zones are not drawn. */ always?: boolean; /** Over the shade that lies on the rest while something is being placed. */ over?: boolean }) {
   const paths = useRef(new Map<string, SVGPathElement>()), sig = layers.map((l) => `${l.key}:${[...l.zones].join()}`).join('|');
   useEffect(() => {
     if (!layers.length) return; let last = '';
@@ -29,7 +29,7 @@ export function ZonePaint({ layers, id, always }: { layers: readonly ZoneLayer[]
   }, [sig, always]);
   if (!layers.length) return null;
   return (
-    <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.globe }} aria-hidden data-testid={id}>
+    <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: over ? z.globe + 1 : z.globe }} aria-hidden data-testid={id}>
       {layers.map((l) => <path key={l.key} data-layer={l.key} ref={(el) => { if (el) paths.current.set(l.key, el); else paths.current.delete(l.key); }} fill={l.fill} fillOpacity={l.opacity} stroke={l.line ?? 'none'} strokeWidth={l.width ?? 1.5} strokeDasharray={l.dash} strokeLinejoin="miter" />)}
     </svg>
   );

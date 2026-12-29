@@ -87,7 +87,7 @@ export function mapLookChecks({ run, ok, freshCampaign }: Tools) {
     ok(!existsSync('public/data/ground') && !/uTiles|GroundTiles/.test(land), 'and no photograph lies over them');
   });
 
-  run('map stripes: held land shows both colours, land being taken shows how far, and a peace clears it', () => {
+  run('map stripes: held land shows both colours, land only fought over does not, and a peace clears it', () => {
     freshCampaign('IND');
     const w = useWorldStore.getState(), provinces = [...w.provinces.values()], nations = [...w.nations.values()], sides = new Sides(provinces, nations);
     const theirs = provinces.find((p) => p.nationId === 'PAK' && !p.isSea)!, other = provinces.find((p) => p.nationId === 'PAK' && !p.isSea && p.id !== theirs.id)!;
@@ -97,7 +97,7 @@ export function mapLookChecks({ run, ok, freshCampaign }: Tools) {
     useUnitStore.setState((s) => ({ control: { ...s.control, [theirs.id]: 'IND' }, contest: { ...s.contest, [other.id]: { by: 'IND', p: 0.4 } } as never }));
     const c = sides.sync();
     ok(c.any && c.held && at(theirs.id)[1] !== at(theirs.id)[0], 'held by us: two colours');
-    ok(at(other.id)[2] === at(theirs.id)[1] && Math.abs(at(other.id)[3] - 0.4) < 1e-6, 'being taken by us: our colour, 40% of the way');
+    ok(at(other.id)[1] === at(other.id)[0] && at(other.id)[2] === 0, 'fought over but not held: no stripes, the ring round the town tells it');
     ok(!sides.sync().any, 'nothing is painted again when nothing changed');
     useUnitStore.setState((s) => { const control = { ...s.control }, contest = { ...s.contest }; delete control[theirs.id]; delete contest[other.id]; return { control, contest }; });
     sides.sync();

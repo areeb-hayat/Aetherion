@@ -7,6 +7,8 @@ import { onlyOf, ORE_OF_CODE } from '@/config/ores';
 import { INSTALLATION_LABEL, INSTALLATIONS, type InstallationKind } from '@/config/installations';
 import { RawIcon } from '@/features/paper/RawIcon';
 import { useZoneOutline } from '@/features/units3d/WorksLayer';
+import { showCover } from '@/store/coverShown';
+import { shieldKm } from '@/store/shields';
 import { Shot, shotOfBase, shotOfBuilding } from '@/features/living/Shot';
 import { baseChoices, useBasePick } from '@/features/district/BasesBlock';
 import { amountGoods } from '@/lib/amount';
@@ -60,8 +62,8 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
   const asking = !!code || !!base;
   // the zones light on the map only while there is something to place
   useEffect(() => {
-    useZoneOutline.setState({ pid, reasons: asking ? Object.fromEntries(zones.map((c) => [c.zone.id, c.reason ?? null])) : undefined, pick: asking ? place : undefined });
-    return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined });
+    useZoneOutline.setState({ pid, reasons: asking ? Object.fromEntries(zones.map((c) => [c.zone.id, c.reason ?? null])) : undefined, pick: asking ? place : undefined, cover: code && shieldKm(code) ? { km: shieldKm(code)!, nation: me } : undefined });
+    return () => useZoneOutline.setState({ pid: null, reasons: undefined, pick: undefined, cover: undefined });
   });
   // come close enough that the zones and what lies on them can be read
   useEffect(() => { const c = province?.centroid; if (c && mapControl.altitude() > 0.07) mapControl.focus(c[0], c[1], 'close'); }, [pid]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -81,7 +83,7 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
         <div className="felt-run hud-run">
           <Shot src={code ? shotOfBuilding(code) : shotOfBase(base!)} className="where-shot" />
           {[...free, ...shut].map(({ zone: z, reason }) => { const raw = depositOn(pid, z.id); return (
-            <button key={z.id} data-plain data-order={`Build ${name.toLowerCase()}`} aria-disabled={!!reason} onClick={() => place(z.id)} className={`paper sheet-press zone ${reason ? 'tile-off' : ''}`}>
+            <button key={z.id} data-plain data-order={`Build ${name.toLowerCase()}`} aria-disabled={!!reason} onMouseEnter={() => { if (code && shieldKm(code)) showCover(z.id, shieldKm(code)!, me); }} onMouseLeave={() => showCover(null)} onClick={() => place(z.id)} className={`paper sheet-press zone ${reason ? 'tile-off' : ''}`}>
               <b>Zone {all.findIndex((x) => x.id === z.id) + 1}</b><span>{(z.n ?? z.t.toLowerCase().replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase())}{z.g.length ? `, ${z.g.join(', ')}` : ''}</span>
               {raw && <span className="flex items-center gap-1"><RawIcon res={raw.res} size={16} />{reason === 'Already built on' ? '' : worksFor(raw.res) ?? ''}</span>}<span className={reason ? 'tile-why' : 'tile-gain'}>{reason ?? ((g) => (g ? `+${amountGoods(g.id, g.perTurn)} a turn` : 'Free'))(code ? earningsOf(code, pid, z.id).stock.find((x) => x.from !== 'factory' && x.from !== 'saved') : undefined)}</span>
             </button>); })}

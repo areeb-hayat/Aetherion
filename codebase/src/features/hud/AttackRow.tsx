@@ -13,6 +13,9 @@ import { forgetOrders } from '@/store/undo';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
+import { lostSpan } from '@/store/strikeWords';
+import type { StrikePlan } from '@/store/zoneStrike';
+import { bagWords } from './bagWords';
 import { OddsBar } from '@/ui/kit/pictures';
 import { Flag } from '@/ui/Flag';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
@@ -31,6 +34,25 @@ function Unseen({ f }: { f: Attack }) {
   return <button data-noorder data-plain data-testid="attack-scout" className="plain" disabled={!p.ok} title={p.why ?? 'It looks at once. What it finds changes the odds.'} onClick={() => { const r = scout(f.pid); forgetOrders(); setMsg(r.says ?? r.reason ?? ''); }}>Send a scout flight</button>;
 }
 
+/** What a strike does, costs and meets, in four short columns. */
+function StrikeSums({ plans, sea }: { plans: readonly Omit<StrikePlan, 'zone'>[]; sea: boolean }) {
+  const pct = (x: number) => Math.round(x * 100), list = (l: readonly string[], none: string) => (l.length ? [...l.slice(0, 2), ...(l.length > 2 ? [`and ${l.length - 2} more`] : [])] : [none]);
+  const hit = plans.flatMap((p) => [...p.units.map((u) => `${u.name}: ${pct(u.lo)} to ${pct(u.hi)}%`), ...[p.base, p.building, ...(p.shares ?? [])].filter((x) => !!x).map((x) => `${cap(x.name)}: ${x.next === 'destroyed' || x.next === 'lost' ? 'gone' : 'out of work'}`), ...(p.ground ? [`The ground stops giving ${p.ground}`] : [])]).filter((x, i, l) => l.indexOf(x) === i);
+  const ours = plans.flatMap((p) => { const [lo, hi] = p.aircraft ? lostSpan(p.aircraft.lost, p.aircraft.of) : [0, 0]; return [...(p.aircraft ? [hi < 1 ? 'No aircraft' : `${lo === hi ? lo : `${lo} to ${hi}`} of ${p.aircraft.of} aircraft`] : []), ...(p.missiles ? [`${p.missiles.stopped} of ${p.missiles.fired} missiles are stopped`] : []), ...(p.answer ? ['Their guns will answer'] : [])]; });
+  const meets = plans.flatMap((p) => p.meets ?? []).filter((m, i, l) => l.findIndex((x) => x.id === m.id) === i), of = (w: string) => meets.filter((m) => m.what === w).length, word = (n: number, a: string, b: string) => (n ? [`${n} ${n === 1 ? a : b}`] : []);
+  const people = [Math.max(0, ...plans.map((p) => p.civilians?.[0] ?? 0)), Math.max(0, ...plans.map((p) => p.civilians?.[1] ?? 0))], uses = plans.map((p) => bagWords(p.bag)).filter(Boolean);
+  const cell = (icon: PaintedName, title: string, rows: readonly string[], war?: boolean) => <div><h3><Painted name={icon} size={16} />{title}</h3>{rows.map((r) => <p key={r} title={r} className={war ? 'text-th-war' : ''}>{r}</p>)}</div>;
+  return (
+    <div className="strike-sums" data-testid="strike-sums">
+      {cell('aim', 'They lose', list(hit, sea ? 'No ship we know of' : 'Nothing we know of stands there'))}
+      {cell(plans.some((p) => p.missiles) ? 'missile' : plans.some((p) => p.aircraft) ? 'jet' : 'gun', 'We lose', list(ours, 'Nothing'))}
+      {cell('airdef', 'In the way', list([...word(of('fighter'), 'fighter squadron', 'fighter squadrons'), ...word(of('site'), 'air defence site', 'air defence sites'), ...word(of('ship'), 'ship', 'ships')], 'Nothing we know of'), meets.length > 0)}
+      {!sea && cell('people', 'Civilians at risk', [people[1] ? `${people[0].toLocaleString('en-US')} to ${people[1].toLocaleString('en-US')} may die` : 'Hardly any'])}
+      {uses.length > 0 && <p className="strike-uses">It uses {uses.join(', ')}</p>}
+    </div>
+  );
+}
+
 export function AttackRow({ f, refuse }: { f: Attack; refuse: () => void }) {
   useUnitStore((s) => s.rev);
   const c = useUIStore((s) => s.confirm); if (!c) return null;
@@ -46,7 +68,7 @@ export function AttackRow({ f, refuse }: { f: Attack; refuse: () => void }) {
       <Dealt i={1}><div role="status" data-testid="attack-bar" className="paper order attack">
         <div className="order-says"><h2>{c.title}{(c.who ?? chance) && <small className={chance ? 'chance' : ''}>{c.who ?? chance}</small>}</h2>{c.why && <p data-testid="confirm-why" className={f.arm ? '!text-th-war font-semibold' : ''}>{c.why}</p>}
           {c.odds && <OddsBar share={c.odds.share} colors={colorsOf(c.odds.us, c.odds.them)} says={c.odds.says} left={<Flag iso2={flagOf(c.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(c.odds.them)} className="h-4" />} />}
-          {lines.length > 0 && <ul data-testid="attack-says" className={f.arm === 'land' ? 'one' : chance ? 'even' : ''}>{lines.map((x, i) => <li key={i} title={cap(x)}>{cap(x)}</li>)}</ul>}</div>
+          {c.strikes?.length ? <StrikeSums plans={c.strikes} sea={f.zone === null} /> : lines.length > 0 && <ul data-testid="attack-says" className={f.arm === 'land' ? 'one' : chance ? 'even' : ''}>{lines.map((x, i) => <li key={i} title={cap(x)}>{cap(x)}</li>)}</ul>}</div>
         <div className="order-do">
           <button data-noorder data-plain data-testid="confirm-go" className="gold" title={c.why ?? 'Enter'} disabled={!!c.why} onClick={confirmNow}>{c.why ? 'Not yet' : c.yes}</button>
           {c.why && f.arm && <Cure plain="plain" why={c.why} at={{ pid: f.pid, unit: f.picked[0] ?? null }} />}

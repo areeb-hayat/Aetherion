@@ -1823,7 +1823,7 @@ export const raisedAs = (nation: string, facing: readonly string[]): Unit[] => s
 export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, strike?: StrikeTarget): string | null {
   const units = useUnitStore.getState().units, world = useWorldStore.getState();
   const type = MISSILE_RANGE_KM[u.type] === undefined ? undefined : MISSILES[missileOf(u)];
-  if (type && roundsOf(u.nation)[missileOf(u)] <= 0) return `We have none left: ${type.name.toLowerCase()}s. Load another type`;
+  if (type && !u.loaded && roundsOf(u.nation)[missileOf(u)] <= 0) return `We have none left: ${type.name.toLowerCase()}s. Load another type`;
   if (type && !type[strike === 'SHIPS' ? 'ships' : 'land']) return strike === 'SHIPS' ? 'It cannot be aimed at ships. Load another type' : 'It is made to hit ships. Load another type';
   if (distanceKm(u.location, target) > reachKm(u)) return type ? 'Out of range. Load a type that goes further, or move closer' : 'Out of range of its base. Pick a closer base or base it nearer first.';
   if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(world.provinces.get(target)!)) return 'No port there: it is inland';

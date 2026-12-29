@@ -3,7 +3,7 @@ import { levelOf } from '@/store/agentState';
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
-import { setSimSpeed } from '@/engine/engineSingleton';
+import { useSheet } from '@/ui/sheet';
 import { pairKey, stance } from '@/sim/diplomacy';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
 import { money } from '@/lib/format';
@@ -19,7 +19,6 @@ import { coalitionAgainst, infamyOf, worldOpinionOf, worldWord } from '@/store/s
 import { FlagRow } from '@/ui/Country';
 import { useSimStore } from '@/store/simStore';
 import { speakerFor } from '@/features/theatre/people';
-import { usePaperStore } from '@/features/theatre/paperStore';
 import { Painted } from '@/ui/icons/Painted';
 import { Acts, type Heard } from './Acts';
 import { Chips } from './Chips';
@@ -93,22 +92,7 @@ function Meeting({ target }: { target: string }) {
 
 export function MeetingHost() {
   const target = useMeeting((s) => s.them), me = playerActor(), up = target !== null && !!me && effectiveForeignPolicyNation(target) !== me, box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!up) return;
-    const before = useSimStore.getState().speed, focusBack = document.activeElement as HTMLElement | null;
-    if (before > 0) setSimSpeed(0);
-    box.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (usePaperStore.getState().message) return; // a letter lies over it
-      e.stopPropagation();
-      if (e.code === 'Escape') { e.preventDefault(); if (useMeeting.getState().act) useMeeting.setState({ act: null }); else closeMeeting(); return; }
-      if (e.code !== 'Tab') return;
-      const all = [...(box.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input, select') ?? [])]; if (!all.length) return;
-      e.preventDefault(); const i = all.indexOf(document.activeElement as HTMLElement); all[(i + (e.shiftKey ? -1 : 1) + all.length) % all.length].focus();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => { window.removeEventListener('keydown', onKey, true); if (before > 0 && useSimStore.getState().speed === 0) setSimSpeed(before); focusBack?.focus?.({ preventScroll: true }); closeMeeting(); };
-  }, [up]);
+  useSheet(up, box, () => { if (useMeeting.getState().act) useMeeting.setState({ act: null }); else closeMeeting(); }, closeMeeting);
   return (
     <AnimatePresence>
       {up && (

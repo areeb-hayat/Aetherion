@@ -21,7 +21,12 @@ import { provincesOf } from '@/store/worldStore';
 import { mainZone } from '@/store/zonePlace';
 import { besiegedZones, standingOn, wearZones, zoneHealth } from '@/store/zoneSiege';
 import { heldZones } from '@/store/zoneHold';
-import { planStrike } from '@/store/zoneStrike';
+import { planStrike, strikeZone } from '@/store/zoneStrike';
+import { distanceKm } from '@/sim/movement';
+import { kmApart } from '@/sim/reach';
+import { covering, covers, coverZones, samKm } from '@/store/shields';
+import { showCover, useCoverShown } from '@/store/coverShown';
+import { partyPicked, targetsIn } from '@/store/strikeSight';
 
 interface Kit { freshCampaign: (id: string) => void }
 export function groundChecks(run: (n: string, f: () => void) => void, ok: (c: boolean, m: string) => void, { freshCampaign }: Kit) {
@@ -99,6 +104,32 @@ export function groundChecks(run: (n: string, f: () => void) => void, ok: (c: bo
     useUnitMarkerStore.getState().selectUnit('a');
     const open = assaultPlan(['a'], P, undefined, z.id), held = assaultPlan(['a'], P, undefined, main);
     ok(open.win > held.win && previewOrder(P, z.id) === `Assault · ${open.verdict}` && previewOrder(P, main) === `Assault · ${held.verdict}`, `the odds are those of the zone: empty ground ${pct(open.win)}, the town with two brigades ${pct(held.win)}`);
+    useUnitMarkerStore.getState().selectUnit(null);
+  });
+  run('ground: 7. air defence covers zones, not circles: beside it always, none while it drives, and what the map shows is what meets the raid', () => {
+    freshCampaign('IND'); const P = line(), main = mainZone(P), base = provincesOf('IND').filter((p) => !isSea(p)).sort((a, b) => distanceKm(a, P) - distanceKm(b, P))[0];
+    war([{ nation: 'IND', type: 'STRIKE', at: base, zone: mainZone(base), id: 's' }, { nation: 'PAK', type: 'SAM_MEDIUM', at: P, zone: main, id: 'g' }]);
+    useBuildingStore.setState({ sites: {}, shieldHp: {} } as never);
+    const gun = () => U().units.find((u) => u.id === 'g')!, km = samKm(gun())!, all = coverZones(main, km), home = zoneById(main)!;
+    ok(all.includes(main) && home.nb.filter((z) => !zoneById(z)!.g.includes('lake')).every((z) => all.includes(z) || isSea(zoneById(z)!.p)) && all.every((z) => home.nb.includes(z) || z === main || kmApart(home.c, zoneById(z)!.c) <= km), `${all.length} zones: its own, those beside it, and the ones within ${Math.round(km)} km`);
+    const far = zonesOf(P).concat([...neighbours(P)].filter((p) => !isSea(p)).flatMap((p) => zonesOf(p))).find((z) => !all.includes(z.id));
+    ok(covers(gun(), P, main) && (!far || !covers(gun(), far.p, far.id)), 'inside is covered, outside is not');
+    const meets = () => planStrike(['s'], main).meets ?? []; ok(meets().some((m) => m.id === 'g' && m.what === 'site'), `the plan names it: ${meets().map((m) => m.name).join(', ')}`);
+    showCover(main, km, 'IND'); const lone = useCoverShown.getState().now!; showCover(main, km, 'PAK'); const twice = useCoverShown.getState().now!; showCover(null);
+    ok(lone.had.length === 0 && lone.fresh.length === all.length && twice.fresh.length === 0, 'covered by one of ours already: shown fainter');
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === 'g' ? { ...u, order: { kind: 'MOVE', path: [P], legEnd: 1e9, arrive: 1e9 } as never } : u)), rev: s.rev + 1 }));
+    ok(!covering(gun()) && !meets().length, 'on the road it covers nothing');
+  });
+
+  run('ground: 8. a strike says who may die and what it costs, every known target has its sign, and the far ones say why not', () => {
+    freshCampaign('IND'); const P = line(), main = mainZone(P), base = provincesOf('IND').filter((p) => !isSea(p)).sort((a, b) => distanceKm(a, P) - distanceKm(b, P))[0];
+    war([{ nation: 'IND', type: 'STRIKE', at: base, zone: mainZone(base), id: 's' }, { nation: 'PAK', type: 'INFANTRY', at: P, zone: main, id: 'i' }, { nation: 'PAK', type: 'INFANTRY', at: base, zone: bare(base)!.id, id: 'j' }, { nation: 'PAK', type: 'FIGHTER', at: P, zone: main, id: 'f' }]);
+    const p = planStrike(['s'], main); ok(!!p.civilians && p.civilians[1] >= p.civilians[0] && p.civilians[1] > 0, `in the city ${p.civilians?.join(' to ')} may die`);
+    useUnitMarkerStore.getState().selectUnit('s'); const party = partyPicked()!, near = targetsIn(party, P), own = targetsIn(party, base);
+    ok(near.some((t) => t.zone.id === main && !t.why), 'the town with the brigade can be hit'); ok(own.length === 1 && !own[0].why, 'and so can their brigade on our own ground');
+    const farthest = provincesOf('PAK').filter((q) => !isSea(q)).sort((a, b) => distanceKm(base, b) - distanceKm(base, a))[0], short = { ...party, us: party.us.map((x) => ({ ...x, r: { km: 50, has: () => false } })) };
+    ok(targetsIn(short, farthest).every((t) => /Out of reach: [\d,]+ km away, it reaches 50 km/.test(t.why ?? '')) && targetsIn(short, farthest).length > 0, `${targetsIn(short, farthest)[0]?.why}`);
+    ok(strikeZone(['s'], main).ok && partyPicked()!.idle !== null && targetsIn(partyPicked()!, P).every((t) => /struck this turn/.test(t.why ?? '')), 'after its strike every sign is grey and says so');
     useUnitMarkerStore.getState().selectUnit(null);
   });
 }

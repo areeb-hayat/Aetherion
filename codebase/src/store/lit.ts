@@ -8,14 +8,14 @@ import { leasesAt } from '@/sim/leaseChannel';
 import { useUnitStore, mapEnemies, controllerOf, usableBases, movesFor, gunsQuiet } from '@/store/unitStore';
 import { weSee } from '@/store/sight';
 import { useWorldStore } from '@/store/worldStore';
-import { useAttack } from '@/store/attackOpen';
+import { useAttack, type Attack } from '@/store/attackOpen';
 import { useUIStore } from '@/store/uiStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { reach } from '@/store/reach';
 import { launcherById } from '@/store/silos';
 import { useWarfare } from '@/store/warfare';
 import { strikesByClick } from '@/store/clickStrike';
-import { strikerWhyNot, zonesFor } from '@/store/zoneStrike';
+import { strikerOf, strikerWhyNot, zonesFor } from '@/store/zoneStrike';
 
 import { domainOfType, type Unit } from '@/sim/units';
 import { plotCourse } from '@/sim/naval';
@@ -76,6 +76,9 @@ export function placesFor(unitId: string): Set<number> {
   return out;
 }
 
+/** Strikers have their signs and their line on the map (features/map/StrikeZones): the land keeps its colours. */
+const strikesHere = (id: string | undefined, attack: Attack | null): boolean => { const u = id ? launcherById(id) : undefined; return !!u && !!strikerOf(u) && (domainOfType(u.type) !== 'land' || strikesByClick(u.type)) && !(attack && attack.zone === null); };
+
 let last = '';
 /** Keep `useLit` in step with the picked unit (call once). */
 export function startLit(): () => void {
@@ -88,7 +91,7 @@ export function startLit(): () => void {
     last = sig;
     // an attack: the target, and where those stand who can go
     const units = attack?.arm ? new Map(useUnitStore.getState().units.map((u) => [u.id, u.location])) : null;
-    const ok = pick?.valid ?? (attack ? new Set([attack.pid, ...(attack.arm ? attack.choices[attack.arm].goers.flatMap((g) => units!.get(g.id) ?? launcherById(g.id)?.location ?? []) : [])]) : sel ? placesFor(sel) : null);
+    const ok = pick?.valid ?? (attack && !strikesHere(attack.picked[0], attack) ? new Set([attack.pid, ...(attack.arm ? attack.choices[attack.arm].goers.flatMap((g) => units!.get(g.id) ?? launcherById(g.id)?.location ?? []) : [])]) : sel && !strikesHere(sel, attack) ? placesFor(sel) : null);
     if (!ok && !useLit.getState().ok) return; // nothing picked before or now: the map keeps its colours
     useLit.setState((s) => ({ ok, rev: s.rev + 1 }));
   };

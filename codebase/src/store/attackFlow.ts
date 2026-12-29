@@ -105,12 +105,12 @@ export function landSays(p: AssaultPlan): string {
   return parts.join(' · ');
 }
 /** An order that lands at once: which of them go, and what it does. */
-function shots(f: Attack, ids: readonly string[]): Pick<Confirm, 'detail' | 'why' | 'go' | 'final' | 'zone' | 'also'> {
+function shots(f: Attack, ids: readonly string[]): Pick<Confirm, 'detail' | 'why' | 'go' | 'final' | 'zone' | 'also' | 'strikes'> {
   const zone = f.zone, plans: { p: Omit<StrikePlan, 'zone'>; }[] = waves(ids).map((w) => ({ p: zone === null ? planSea(w, f.pid) : planStrike(w, zone) })), ok = plans.filter((x) => x.p.ok);
   const says = ok.map(({ p }, i) => `${ok.length > 1 ? `${i ? 'Then the' : 'First the'} ${p.missiles ? 'missiles' : p.aircraft ? 'aircraft' : 'guns'}. ` : ''}${strikeSays(p, zone === null)}`).join(' · ');
   // fighters to go with it, when some of theirs are in the way and we have some to spare
   const guard = zone !== null && ok.some(({ p }) => p.aircraft && p.fighters > 0 && !p.escorts.length) ? escortFor(ids, planStrike(ids, zone).zone).filter((id) => f.choices.air.goers.some((g) => g.id === id)) : [];
-  return { also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => lay({ ...f, picked: [...f.picked, ...guard] }) } : undefined, detail: ok.length ? `${says} · It lands at once and cannot be taken back` : undefined, why: ok.length ? undefined : plans[0]?.p.reason ?? 'They cannot strike there', final: true, zone: zone ?? undefined, go: () => { clickStrike(ids, f.pid, zone ?? undefined); } };
+  return { also: guard.length ? { label: `Take ${guard.length === 1 ? 'a fighter squadron' : `${guard.length} fighter squadrons`} along`, go: () => lay({ ...f, picked: [...f.picked, ...guard] }) } : undefined, strikes: ok.map((x) => x.p), detail: ok.length ? `${says} · It lands at once and cannot be taken back` : undefined, why: ok.length ? undefined : plans[0]?.p.reason ?? 'They cannot strike there', final: true, zone: zone ?? undefined, go: () => { clickStrike(ids, f.pid, zone ?? undefined); } };
 }
 function orderOf(f: Attack, me: string): Confirm {
   const title = `Attack ${nameOf(f)}`, none = { title, go: () => {}, zone: f.zone ?? undefined };

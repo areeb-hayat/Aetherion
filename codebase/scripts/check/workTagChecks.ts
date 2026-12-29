@@ -114,9 +114,9 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('map work: 6. the works of others only where we look upon their ground', () => {
-    for (const p of [...W().values()].filter((q) => !q.isSea && q.nationId === 'IND').slice(0, 400)) build('LIF-01', p.id, 'IND');
+    const all = [...W().values()].filter((q) => !q.isSea && q.nationId === 'IND'), near = all.filter((q) => inView(q.id, 'PAK')); for (const p of [...near.slice(0, 60), ...all.filter((q) => !near.includes(q)).slice(0, 340)]) build('LIF-01', p.id, 'IND');
     const them = workTags().filter((t) => !t.own); ok(them.every((t) => inView(t.pid, 'PAK')), `${them.length} of theirs in sight`);
-    const hidden = Object.values(X().jobs).filter((j) => j.nation !== 'PAK'); ok(them.length > 0 && hidden.length > them.length * 2, `of ${hidden.length} that go on`);
+    if (process.env.DBG) console.log('near', near.length, 'jobs', Object.values(X().jobs).filter((j) => j.nation === 'IND').length); const hidden = Object.values(X().jobs).filter((j) => j.nation !== 'PAK'); ok(them.length > 0 && hidden.length > them.length * 2, `${them.length} of ${hidden.length} that go on`);
   });
 
   run('map work: 7. two hundred jobs do not slow the map', () => {

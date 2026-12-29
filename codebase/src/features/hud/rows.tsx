@@ -10,7 +10,7 @@ import { INSTALLATION_LABEL, RAISED_AT, type InstallationKind } from '@/config/i
 import { NOTICES, type NoticeKind } from '@/config/notices';
 import { purposeOf } from '@/config/purpose';
 import type { Bag } from '@/config/stockpiles';
-import { UNIT_TYPES, type Domain } from '@/config/units';
+import { ORBAT, UNIT_TYPES, type Domain } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { BaseHealth } from '@/features/units/Stationed';
 import { Shot, shot, shotOfBase, shotOfBuilding, shotOfNamed, shotOfUnit } from '@/features/living/Shot';
@@ -34,6 +34,10 @@ import { townHealth } from '@/store/townHealth';
 import { depositOn, worksFor } from '@/store/deposits';
 import { resourceById } from '@/config/resources';
 import { HealthBar } from '@/ui/HealthBar';
+import { openPage } from '@/store/pages';
+import { launcherById, TUBES } from '@/store/silos';
+import { MISSILES, SILO } from '@/config/armsDictionary';
+import { missileOf } from '@/sim/reach';
 import { openTopic, showNation, showPlace, showWorks } from '@/store/askOrder';
 import { openFactory } from '@/store/factoryOpen';
 import { plantView } from '@/store/plants';
@@ -52,6 +56,8 @@ import { useNotificationStore, type Notice } from '@/store/notificationStore';
 import { toastLine } from '@/store/pings';
 import { recruitOptions } from '@/store/recruit';
 import { provincesReached } from '@/store/shields';
+import { radarNear, useWarfare } from '@/store/warfare';
+import { RAID } from '@/config/strikes';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useSimStore } from '@/store/simStore';
 import { recruitPrice, stockView } from '@/store/stockpiles';
@@ -98,6 +104,8 @@ function Head({ title, flag, src, close, more = true, children, wide }: { title:
 /* ---- units ----------------------------------------------------------------------------------------------------------------------------------------- */
 
 const reach = (u: Unit): string => { const km = zoneReach(u).km; return km > 0 ? `${provincesReached(u.location, km).toLocaleString('en-US')} places in reach` : 'It shells the coast it lies off'; };
+/** Fighters meet enemy aircraft by themselves: how many of its own are up in time, with radar over their base and without. */
+const risesSays = (u: Unit): string => { const n = Math.round(u.strength * ORBAT.squadron); return `Meets enemy aircraft by itself: ${n} of ${n} are up in time with radar, ${Math.round(n * RAID.scramble)} without. ${radarNear(u.nation, u.location) ? 'There is radar here.' : 'There is no radar here.'}`; };
 /** Whether it can strike today, in three words. */
 const readyOf = (u: Unit): { text: string; ok: boolean } | null => { if (!strikerOf(u)) return null; const why = strikerWhyNot(u); return { text: why ?? 'Ready to strike', ok: !why }; };
 
@@ -115,7 +123,7 @@ export function UnitSheet({ u, on, says, onClick }: { u: Unit; on?: boolean; /**
 /** What a click on the map does with what is picked. */
 function guide(ids: string[]): string {
   const me = playerActor(), foes = !!me && [...useWorldStore.getState().nations.keys()].some((n) => mapEnemies(n, me));
-  return strikersPicked().length && !foes ? 'We are at war with nobody: there is nothing to strike.' : strikersPicked().length ? 'Click a lit place to strike it. Closer in, a click chooses the zone.' : allSpent(ids) ? (ids.length > 1 ? 'They have struck this turn.' : 'It has struck this turn.') : `Click a lit place to send ${ids.length > 1 ? 'them' : 'it'} there.`;
+  return strikersPicked().length && !foes ? 'We are at war with nobody: there is nothing to strike.' : strikersPicked().length ? 'Click a red sign to strike there. The line shows how far it reaches.' : allSpent(ids) ? (ids.length > 1 ? 'They have struck this turn.' : 'It has struck this turn.') : `Click a lit place to send ${ids.length > 1 ? 'them' : 'it'} there.`;
 }
 
 export function UnitRow({ u }: { u: Unit }) {
@@ -127,13 +135,29 @@ export function UnitRow({ u }: { u: Unit }) {
     <>
       <Dealt><Head wide title={unitName(u)} flag={nation?.flag ?? null} src={shotOfUnit(u)} close={() => useUnitMarkerStore.getState().selectUnit(null)}>
         <p className="font-semibold">{unitDoing(u)}</p><Meter label="Strength" value={seen(u)} tone={seen(u) > 0.5 ? 'good' : 'war'} />
-        <p className="dim">{(purposeOf(specOf(u)?.code ?? '') || UNIT_TYPES[u.type].label).replace(/\.?$/, '.')}{k && ours ? ` ${reach(u)}.` : ''}</p>
+        <p className="dim">{(purposeOf(specOf(u)?.code ?? '') || UNIT_TYPES[u.type].label).replace(/\.?$/, '.')}{k && ours ? ` ${reach(u)}.` : ''}</p>{ours && u.type === 'FIGHTER' && <p className="dim" data-testid="fighter-radar">{risesSays(u)}</p>}
       </Head></Dealt>
       {ours && <div className="lay-col lay-orders">
         <div className="felt-line" data-testid="order-guide"><b>{k && !strikerWhyNot(u) ? 'Ready to strike' : 'Orders'}</b><span>{k && strikerWhyNot(u) ? strikerWhyNot(u) : guide([u.id])}</span>
           {stack.length > 1 && <span className="felt-step" data-testid="unit-stack"><button data-noorder data-plain aria-label="Previous unit" title="Previous unit" onClick={() => go(-1)}><Icon name="right" size={16} className="rotate-180" /></button>{i + 1} of {stack.length} here<button data-noorder data-plain aria-label="Next unit" title="Next unit" onClick={() => go(1)}><Icon name="right" size={16} /></button></span>}</div>
         <UnitVerbs unit={u} row />
       </div>}
+    </>
+  );
+}
+
+/** A silo that is being aimed. */
+export function SiloRow({ id }: { id: string }) {
+  useWarfare((s) => s.silos);
+  const u = launcherById(id); if (!u) return null;
+  const why = strikerWhyNot(u);
+  return (
+    <>
+      <Dealt><Head wide title="Missile silo" src={shotOfBuilding(SILO.code)} close={() => useUnitMarkerStore.getState().selectUnit(null)} more={false}>
+        <p className="font-semibold">{u.loaded ?? 0} of {TUBES} loaded: {MISSILES[missileOf(u)].short.toLowerCase()}</p><p className="dim">It fires them all at one target.</p>
+        <button data-noorder data-plain className="head-more" onClick={() => openPage({ kind: 'silo', site: id.slice(5) })}>Open the silo<Icon name="right" size={16} /></button>
+      </Head></Dealt>
+      <div className="lay-col lay-orders"><div className="felt-line" data-testid="order-guide"><b>{why ? 'It cannot fire' : 'Pick a target'}</b><span>{why ?? guide([id])}</span></div></div>
     </>
   );
 }
@@ -242,7 +266,7 @@ function Standing({ pid, units, stands, from }: { pid: number; units: Unit[]; st
   return (
     <>
       {units.map((u, i) => <Dealt key={u.id} i={i + from}>{u.nation === me ? <UnitSheet u={u} onClick={() => { const m = useUnitMarkerStore.getState(); m.setStack(units.filter((x) => x.nation === me).map((x) => x.id)); m.selectUnit(u.id); }} /> : <span className="paper unit"><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span className={mapEnemies(u.nation, me ?? '') ? 'text-th-war' : 'text-th-muted'}>{useWorldStore.getState().nations.get(u.nation)?.name}</span></span>}</Dealt>)}
-      {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + from}><button data-noorder data-plain title={d.says} onClick={() => { if (plantView(d.id) && earnerOf(pid, d.zone ?? undefined) === me) openFactory(d.id); else showWorks(pid, d.id); }} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b>{(d.health ?? 1) < 1 && !d.gone && <HealthBar value={d.health ?? 0} label="" />}<span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
+      {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + from}><button data-noorder data-plain title={d.says} onClick={() => { if (plantView(d.id) && earnerOf(pid, d.zone ?? undefined) === me) openFactory(d.id); else if (launcherById(`silo:${d.id}`)?.nation === me) openPage({ kind: 'silo', site: d.id }); else showWorks(pid, d.id); }} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b>{(d.health ?? 1) < 1 && !d.gone && <HealthBar value={d.health ?? 0} label="" />}<span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
     </>
   );
 }

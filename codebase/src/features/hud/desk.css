@@ -226,3 +226,5 @@
 .gold:disabled { filter: grayscale(0.7) opacity(0.6); cursor: not-allowed; }
 /* the sign a thing has on the map, on the corner of its picture */
 .tile { position: relative; } .tile-sign { position: absolute; left: 5px; top: 5px; display: grid; width: 22px; height: 22px; place-items: center; background: var(--th-panel); color: var(--th-ink); } .tile-off .tile-sign { opacity: 0.7; }
+.strike-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 13px; line-height: 1.2; } .strike-sums h3 { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; } .strike-sums p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strike-uses { grid-column: 1 / -1; }

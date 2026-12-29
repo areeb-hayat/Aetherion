@@ -2,7 +2,12 @@
 import { rangeFactor } from '@/config/models';
 import { COASTAL_KM, MISSILE_RANGE_KM, RADIUS_KM, SAM_RANGE_KM } from '@/config/air';
 import { HOP_KM, MISSILES, type MissileId } from '@/config/armsDictionary';
+import { roundAt } from '@/map/data/sphere';
+import { KM_PER_UNIT } from '@/config/units';
 import type { Unit } from '@/sim/units';
+
+/** Km between two points of the flat map, round the back of it when that is shorter. */
+export const kmApart = (a: readonly [number, number], b: readonly [number, number]): number => { const dx = Math.abs(a[0] - b[0]); return Math.hypot(Math.min(dx, Math.abs(roundAt((a[1] + b[1]) / 2) - dx)), a[1] - b[1]) * KM_PER_UNIT; };
 
 /** A gun brigade reaches the ground next to it. */
 export const ARTILLERY_KM = 60;
