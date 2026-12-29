@@ -996,7 +996,7 @@ function makePeace(
  *  Only on a CROSSING — the front passing a threshold between yesterday and
  *  today. A war that sits at +76 for two years files once, not seven hundred
  *  times, and the check on the notification log would catch it if it did. */
-function reportProgress(before: War, after: War, now: number) {
+export function reportProgress(before: War, after: War, now: number) {
   const player = playerActor();
   const involved = player === after.attacker || player === after.defender;
   const { breakthrough, decisive } = WAR_RULES.milestones;
@@ -1024,10 +1024,12 @@ function reportProgress(before: War, after: War, now: number) {
     if (!involved && level !== decisive) continue;
     const gaining = after.front > before.front ? after.attacker : after.defender;
     const losing = gaining === after.attacker ? after.defender : after.attacker;
+    // the side that is losing hears plainly what is at stake: beaten in a war it did not start, the reign is over (makePeace)
+    const last = level === decisive && player === losing;
     pushWarDispatch(
-      involved ? 'HIGH' : 'LOW',
-      `${name(gaining)} ${headline} against ${name(losing)}`,
-      detail,
+      last ? 'CRITICAL' : involved ? 'HIGH' : 'LOW',
+      last ? `We are close to losing the war with ${name(gaining)}` : `${name(gaining)} ${headline} against ${name(losing)}`,
+      last ? `${losing === after.defender ? 'If they get much further we are beaten, and our time in office is over.' : 'If they get much further they set the terms.'} Drive them back, or talk of peace: a treaty we sign ourselves lets us go on.` : detail,
       now,
     );
   }

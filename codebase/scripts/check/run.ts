@@ -33,7 +33,7 @@ import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { propose as proposeFn } from '@/store/peaceTable';
-import { useDiplomacyStore, warPrice as warPriceFn, warSize as warSizeFn } from '@/store/diplomacyStore';
+import { reportProgress, useDiplomacyStore, warPrice as warPriceFn, warSize as warSizeFn } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useBriefingStore } from '@/store/briefingStore';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -4488,6 +4488,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(!useReign.getState().end && useReign.getState().past.length === 2, 'a lost election does not end it either, and files a second reign');
     endReign('CHE', 'conquest', 'z', 300);
     ok(useReign.getState().end?.cause === 'conquest', 'only conquest ends the game');
+    ok(useReign.getState().end!.view.wars.lost >= 1, 'and the card counts the war that ended it');
+    // nobody is beaten without having been told, in plain words, that the reign is at stake
+    const w = { attacker: 'FRA', defender: 'CHE', front: 74, since: 0, attackerAllies: [], defenderAllies: [], attackerExhaustion: 0, defenderExhaustion: 0 } as never as Parameters<typeof reportProgress>[0];
+    reportProgress(w, { ...w, front: 76 }, 300);
+    const told = useNotificationStore.getState().log.find((n) => /close to losing the war/.test(n.headline));
+    ok(!!told && told.severity === 'CRITICAL' && /time in office is over/.test(told.detail ?? '') && /talk of peace/.test(told.detail ?? ''), `the losing side is told what is at stake: ${told?.headline}`);
     endReign('CHE', 'conquest', 'again', 400);
     ok(useReign.getState().end?.why === 'z', 'the first end is the end');
     flushDeferred();

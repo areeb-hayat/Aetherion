@@ -809,3 +809,5 @@ The owner was not asked about these.
 112. A refusal stands beside one button. Where only time or another unit helps, the button says so ("See how far it is", "Pick another unit").
 113. Five first steps instead of three: a figure, a place, a factory, a neighbour, End turn. Two short lessons more, each once: the first finished unit and the first war. All of it can be turned off in Settings.
 114. Everything that makes fuel or electricity stands under the tab Energy.
+115. An alliance is a promise to fight for somebody: each one a country has makes its next one harder to give. Without it, 149 pairs were allied after eight years; now 36.
+116. The other countries court each other every other turn, and count anew who likes them once in twelve turns. That is a saving of time; nobody will see it.

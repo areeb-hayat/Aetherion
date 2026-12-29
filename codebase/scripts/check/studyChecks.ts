@@ -66,7 +66,7 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
     startMaking(a.id, jet, null); work(20); ok(madeOf('IND', jet) === 18, 'a squadron is ready');
     useUnitStore.setState({ installations: air.filter((i) => !(i.nation === 'IND' && i.kind === 'AIR_BASE')) }); work(18);
     ok(madeOf('IND', jet) === 36 && plantView(a.id)!.waiting === 2, 'without a base the factory still goes on: both wait in store');
-    const none = noPlace(jet)!; ok(!!none && /full/.test(none.says) && none.build?.label === 'Build an air base' && !placeBest(jet).ok, `${none?.says}: ${none?.build?.label}`); useFactory.setState({ ready: true }); ok(stepBack() && !useFactory.getState().ready && !stepBack(), 'Escape puts what is ready away, and only then comes the menu');
+    const none = noPlace(jet)!; ok(!!none && /full/.test(none.says) && none.build?.label === 'Build an air base' && !placeBest(jet).ok, `${none?.says}: ${none?.build?.label}`); for (let i = 0; i < 20 && stepBack(); i++); useFactory.setState({ ready: true }); ok(stepBack() && !useFactory.getState().ready && !stepBack(), 'Escape puts what is ready away, and only then comes the menu');
     useUnitStore.setState({ installations: air }); const before = U().units.length;
     ok(noPlace(jet) === null && placeBest(jet).ok && U().units.length === before + 1 && madeOf('IND', jet) === 18, 'with bases again one of them moves in');
   });

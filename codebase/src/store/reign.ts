@@ -26,7 +26,7 @@ export const useReign = create<ReignState>()(
 /** Conquest is the end: a conquered government is not also voted out. */
 export function endReign(nation: string, cause: ReignCause, why: string, at: number) {
   if (useReign.getState().end || nation !== useSessionStore.getState().playerNation) return;
-  useReign.setState({ end: { cause, why, date: gameDate(at), view: legacyView(nation) } });
+  useReign.setState({ end: { cause, why, date: gameDate(at), view: legacyView(nation, cause === 'conquest' ? 1 : 0) } });
 }
 
 /** The player's government fell (coup) or was voted out: file the reign, start a new one, tell the player. */

@@ -89,7 +89,7 @@ const letters = async () => {
       const many = await has(`${id('answers')} button`); if (many) { const a = await click(`${id('answers')} button`, null, (turn + k) % many); done('letter', !!a, 'no answer could be clicked'); await sleep(450); }
       if (!(await click('.letter-do')) && !(await click('.letter-lines button')) && !many) { await click('.room-out [data-close]'); await sleep(300); } await sleep(350);
     }
-    if (await has(id('ending'))) return 'end';
+    if (await has(id('ending')) || await js(`(async()=>!!(await import('/src/store/reign.ts')).useReign.getState().end)()`)) return 'end';
     if (await has('.week-close, [data-testid=front-page] button', null)) { await click('[data-testid=front-page] button', /Close|×|Go on|Continue/); }
     if (await has(`${id('meeting')} button`)) { const y = await click('.meet-go') ?? await click(`${id('meeting')} button`, /^(Refuse|No|Not now)/); done('their paper', !!y, `neither yes nor no: ${(await say(id('meeting'))).slice(0, 200)}`); await sleep(400); }
     await clean(); if (!(await click(id('notice')))) return null; await sleep(500);
