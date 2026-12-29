@@ -50,13 +50,13 @@ export class Sides {
 
   /** Read the world again. Returns what changed: who owns or holds something, or only how far a taking has come. */
   sync(): { held: boolean; any: boolean } {
-    const { control, contest } = useUnitStore.getState(), revolt = usePoliticsStore.getState().breakaways, me = playerActor();
+    const { control } = useUnitStore.getState(), revolt = usePoliticsStore.getState().breakaways, me = playerActor();
     let held = false, any = false;
     for (const p of this.provinces) {
       if (p.isSea) continue;
       const own = this.number.get(p.nationId) ?? 0;
       const by = control[p.id] !== undefined ? this.number.get(control[p.id]) ?? own : revolt[p.id] && p.nationId === me ? this.rebels : own;
-      const c = contest[p.id], taker = c && c.p > 0 ? this.number.get(c.by) ?? 0 : 0, far = taker ? c.p : 0, o = p.id * 4;
+      const taker = 0, far = 0, o = p.id * 4; // stripes mean held by another, and nothing else: how a town stands is the ring round it
       if (this.owner[p.id] !== own || this.holder[p.id] !== by) { this.owner[p.id] = own; this.holder[p.id] = by; held = true; }
       if (this.data[o] !== own || this.data[o + 1] !== by || this.data[o + 2] !== taker || Math.abs(this.data[o + 3] - far) > 0.004) { this.data[o] = own; this.data[o + 1] = by; this.data[o + 2] = taker; this.data[o + 3] = far; any = true; }
     }

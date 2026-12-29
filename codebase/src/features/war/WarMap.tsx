@@ -209,14 +209,25 @@ function Sign({ m }: { m: SignMark }) {
       <Round r={14} fill={WAR.trouble} edge={WAR.ink} n={m.count}><span style={{ color: WAR.light }}><Painted name="revolt" size={20} /></span></Round>
     </Btn>
   );
+  if (m.kind === 'town') return (
+    <Btn data-testid="town-health" data-health={Math.round((m.health ?? 1) * 100)} title={m.says} aria-label={m.says} onClick={() => useUIStore.getState().select(m.pid)}>
+      <svg viewBox="-22 -22 44 44" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden><circle r={18} fill="none" stroke={WAR.ink} strokeWidth={9} /><circle r={18} fill="none" stroke={WAR.light} strokeWidth={5} opacity={0.35} /><circle r={18} fill="none" stroke={(m.health ?? 1) >= 0.5 ? WAR.calm : WAR.trouble} strokeWidth={5} strokeDasharray={`${113.1 * (m.health ?? 1)} 113.1`} transform="rotate(-90)" /></svg>
+    </Btn>
+  );
+  if (m.kind === 'beat') return (
+    <Btn data-testid="beat-down" title={m.says} aria-label={m.says} onClick={() => useUIStore.getState().select(m.pid)}><Left v={m.health ?? 1} className="absolute inset-0" /></Btn>
+  );
   if (m.kind === 'broken') return (
     <Btn data-testid="broken-marker" title={m.says} aria-label={m.says} onClick={() => useUIStore.getState().openThing({ kind: 'broken', pid: m.pid })}>
       <Round r={14} fill={m.bad ? WAR.trouble : WAR.light} edge={WAR.ink} n={m.count}><Icon name="wrench" size={16} style={{ color: m.bad ? WAR.light : WAR.ink }} /></Round>
+      {m.health !== undefined && <Left v={m.health} className="absolute -bottom-2 left-0 h-1.5 w-full" />}
       {m.part !== undefined && <span className="absolute -bottom-2 left-0 h-1.5 w-full border-th border-th-line bg-th-panel text-th-ink"><span className="block h-full bg-th-action" style={{ width: `${Math.round(m.part * 100)}%` }} /></span>}
     </Btn>
   );
   return <Btn data-testid="pulse" title={m.says} aria-label={m.says} onClick={() => m.need && goNeed(m.need)}><Round r={16} fill={m.bad ? WAR.trouble : WAR.calm} edge={WAR.ink}><Icon name={m.bad ? 'alert' : 'check'} size={17} style={{ color: m.bad ? WAR.light : WAR.ink }} /></Round></Btn>;
 }
+/** What is left of it, as a bar. */
+const Left = ({ v, className }: { v: number; className: string }) => <span className={className} style={{ background: WAR.ink, padding: 1 }}><span className="block h-full" style={{ width: `${Math.max(4, Math.round(v * 100))}%`, background: v >= 0.5 ? WAR.calm : WAR.trouble }} /></span>;
 /** The square a sign stands on, with how many there are at its corner. */
 function Round({ r, fill, edge, n = 1, children }: { r: number; fill: string; edge: string; n?: number; children: ReactNode }) {
   return (

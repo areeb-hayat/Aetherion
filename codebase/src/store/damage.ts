@@ -28,6 +28,8 @@ export interface Broken {
   mending: { part: number; turns: number } | null;
   /** The name the till knows the repair by. */
   job: string;
+  /** What is left of it, 0 to 1. */
+  health: number;
   /** What it takes, and why it cannot be begun now (null: it can). */
   price: Price; reason: string | null;
   /** Built again rather than repaired. */
@@ -45,7 +47,7 @@ export function brokenIn(pid: number): Broken[] {
   for (const d of developmentsAt(pid)) {
     if (d.state !== 'pillaged' && d.state !== 'repairing') continue;
     const price = priceEach(d.repairCost ?? 0, d.repairBag ?? {}, d.repairDays ?? 7);
-    out.push({ key: d.id, pid, zone: d.zone, name: d.level ? `${shownKind(d.kind)}, level ${d.level}` : shownKind(d.kind), place, state: stateWord(d), job: `fix:${d.id}`, price, anew: !!d.gone,
+    out.push({ key: d.id, health: d.gone ? 0 : d.health ?? 1, pid, zone: d.zone, name: d.level ? `${shownKind(d.kind)}, level ${d.level}` : shownKind(d.kind), place, state: stateWord(d), job: `fix:${d.id}`, price, anew: !!d.gone,
       mending: d.state === 'repairing' ? { part: d.progress, turns: Math.max(1, Math.ceil((d.daysLeft ?? 7) / 7)) } : null, reason: d.state === 'repairing' ? null : held(pid) ?? repairWhyNot(d.id), rank: (d.gone ? 2 : 2 - (d.health ?? 0)) * 1e12 + (d.repairCost ?? 0) });
   }
   const infra = useUnitStore.getState().infra, bases = useUnitStore.getState().installations.filter((i) => i.province === pid && i.nation === me && !i.lease);
@@ -53,14 +55,14 @@ export function brokenIn(pid: number): Broken[] {
     if (!infra[`${pid}:${WORKS_AS[b.kind]}`]) continue;
     const s = baseState(pid, b.kind); if (s.health >= 1) continue;
     const e = infra[`${pid}:${WORKS_AS[b.kind]}`] as { mend?: number }, price = priceEach(s.cost, s.bag, s.days);
-    out.push({ key: `base:${pid}:${b.kind}`, pid, zone: baseZones(pid).find((z) => z.kind === b.kind)?.zone ?? null, name: INSTALLATION_LABEL[b.kind], place, state: s.out ? 'out of work' : `damaged, ${Math.round(s.health * 100)}% sound`, job: `mend:${pid}:${WORKS_AS[b.kind]}`, price, anew: false,
+    out.push({ key: `base:${pid}:${b.kind}`, health: s.health, pid, zone: baseZones(pid).find((z) => z.kind === b.kind)?.zone ?? null, name: INSTALLATION_LABEL[b.kind], place, state: s.out ? 'out of work' : `damaged, ${Math.round(s.health * 100)}% sound`, job: `mend:${pid}:${WORKS_AS[b.kind]}`, price, anew: false,
       mending: s.turns === null ? null : { part: Math.max(0, Math.min(1, 1 - ((e.mend ?? now()) - now()) / DAY / Math.max(1, s.days))), turns: s.turns }, reason: s.turns !== null ? null : held(pid) ?? cannotStart(me, s.cost, s.bag, s.days), rank: (s.out ? 4 : 1) * 1e12 + s.cost });
   }
   for (const k of Object.keys(useBuildingStore.getState().ground ?? {})) {
     const zone = Number(k); if (zoneProvince(zone) !== pid) continue;
     const g = groundHurt(zone); if (!g) continue;
     const turns = groundBack(g), days = Math.min(g.until - now(), DAMAGE.groundFast * 7 * DAY) / DAY;
-    out.push({ key: `ground:${zone}`, pid, zone, name: `${resourceById.get(depositOn(pid, zone)?.res ?? '')?.name ?? 'Raw'} ground`, place, state: `struck flat, gives again in ${turns} turn${turns === 1 ? '' : 's'}`, job: `ground:${zone}`, price: priceEach(DAMAGE.groundPrice, {}, days), anew: false,
+    out.push({ key: `ground:${zone}`, health: 0, pid, zone, name: `${resourceById.get(depositOn(pid, zone)?.res ?? '')?.name ?? 'Raw'} ground`, place, state: `struck flat, gives again in ${turns} turn${turns === 1 ? '' : 's'}`, job: `ground:${zone}`, price: priceEach(DAMAGE.groundPrice, {}, days), anew: false,
       mending: g.mending ? { part: Math.max(0, Math.min(1, 1 - turns / DAMAGE.groundFast)), turns } : null, reason: g.mending ? null : held(pid) ?? (turns <= DAMAGE.groundFast ? 'It is back as soon without our money' : cannotStart(me, DAMAGE.groundPrice, {}, days)), rank: 0.5e12 });
   }
   return out.sort((a, b) => Number(!!a.mending) - Number(!!b.mending) || b.rank - a.rank);

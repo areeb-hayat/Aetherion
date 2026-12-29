@@ -209,6 +209,7 @@ import { strikeChecks } from './strikeChecks';
 import { zonesFor as zonesForFn } from '@/store/zoneStrike';
 import { winChecks } from './winChecks';
 import { goodsChecks } from './goodsChecks';
+import { groundChecks } from './groundChecks';
 import { storyChecks } from './storyChecks';
 import { draw as drawEvents } from '@/store/worldEvents';
 import { ageChecks } from './ageChecks';
@@ -8866,6 +8867,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   sweepProbe({ run, ok, freshCampaign });
   winChecks(run, ok, { freshCampaign, play: playCampaign });
   goodsChecks(run, ok, { freshCampaign, play: playCampaign });
+  groundChecks(run, ok, { freshCampaign });
   storyChecks({ run, ok, freshCampaign, play: playCampaign });
   ageChecks(run, ok, { freshCampaign });
   soundChecks({ run, ok, freshCampaign });

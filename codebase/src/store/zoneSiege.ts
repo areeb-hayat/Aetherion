@@ -39,8 +39,16 @@ export function besiegedZones(): { pid: number; zone: number; by: string; force:
   }
   return out;
 }
+/** What stands in a town shares its fate: with every part of its health that goes, one more of its buildings is out of work (docs/SPEC_DOMINATION.md 4.1). */
+function wearTowns(h: number): void {
+  for (const [key, c] of Object.entries(useUnitStore.getState().contest)) {
+    const pid = Number(key), town = mainZone(pid), all = developmentsAt(pid).filter((d) => d.zone === town && !d.gone && d.state !== 'building').sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (const d of all.slice(0, Math.floor(Math.max(0, c.p) * (all.length + 1)))) if ((d.health ?? 1) >= HEALTH.stops) hitBuilding(d.id, 'raid', h, 0.6);
+  }
+}
 /** Once a turn. */
 export function wearZones(h: number): void {
+  wearTowns(h);
   const me = playerActor();
   for (const { pid, zone, by, force } of besiegedZones()) {
     const list = standingOn(pid, zone), loss = HEALTH.troops * Math.min(2, force), holder = controllerOf(pid), done: string[] = [];

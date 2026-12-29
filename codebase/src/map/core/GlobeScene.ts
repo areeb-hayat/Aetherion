@@ -223,7 +223,7 @@ export class GlobeScene {
         if (active === 'diplomatic' || active === 'coalition' || active === 'sides') repaint();
       }),
       useUnitStore.subscribe((s, prev) => {
-        if (s.control === prev.control && s.contest === prev.contest) return;
+        if (s.control === prev.control) return;
         this.syncLand();
         if (s.control !== prev.control && useUIStore.getState().activeOverlay === 'sides') repaint();
       }),

@@ -6,6 +6,8 @@
  *   closer    brigades, standing in groups where they crowd; bases; what needs us
  *   close     single units stand on the ground itself (features/units3d/WorksLayer)
  */
+import { besiegedZones, standingOn, zoneHealth } from '@/store/zoneSiege';
+import { townHealth } from '@/store/townHealth';
 import { UNIT_TYPES } from '@/config/units';
 import { LOD, DRAWINGS, TAGS_NEAR } from '@/config/mapArt';
 import { spread, type Rect, type Spot, type Thing } from '@/lib/spread';
@@ -18,7 +20,7 @@ import { useAssaults, assaultPlan, oddsWords, worth, type Verdict } from '@/stor
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { battleAt, battleList } from '@/store/landWar';
 import { lastSeen, seen as seenStrength, waiting } from '@/store/hurt';
-import { aimOf, standsOn } from '@/store/zonePlace';
+import { aimOf, mainZone, standsOn } from '@/store/zonePlace';
 import { siegeAt } from '@/store/siegeWar';
 import { ROLES } from '@/config/combat';
 import { comingFights, fightAt, seaFights } from '@/store/battles';
@@ -51,7 +53,7 @@ interface Base { key: string; at: Place; pid: number; w: number; h: number; rank
 export interface UnitMark extends Base { kind: 'units'; side: 'own' | 'enemy' | 'ally'; nation: string; ids: string[]; icon: string; strength: number; short: boolean; label: string; picked: boolean }
 export interface StretchMark extends Base { kind: 'stretch'; us: string; them: string; ours: number; theirs: number; share: number; sure: boolean; ids: string[] }
 export interface BattleMark extends Base { kind: 'battle'; attacker: string; defender: string; share: number; /** They have only just met: it is fought when the turn ends. */ coming: boolean }
-export interface SignMark extends Base { kind: 'need' | 'rebels' | 'broken'; says: string; bad: boolean; /** How far the repairs are, when all of it is being put right. */ part?: number; need?: Need; count: number }
+export interface SignMark extends Base { kind: 'need' | 'rebels' | 'broken' | 'town' | 'beat'; says: string; bad: boolean; /** What is left of a town, of a works or of what an army beats down there: 0 to 1. */ health?: number; /** How far the repairs are, when all of it is being put right. */ part?: number; need?: Need; count: number }
 /** The bases of a province, in the colours of whoever has them: which kinds, and how many units stood on each when we last saw it (store/baseSight). */
 export interface PostMark extends Base { kind: 'post'; nation: string; own: boolean; kinds: { kind: InstallationKind; n: number | null; /** A memory: seen some turns ago. */ old: boolean }[]; says: string; count: number }
 /** A national project where it stands: growing stage by stage, then there for good. */
@@ -69,7 +71,7 @@ const tagWide = (x: WorkTag) => Math.round(8 + TAG.icon + 6 + Math.max(TAG.least
 /** The tag of a base, px. */
 export const POST = { h: 24, pad: 12, icon: 20, digit: 8 } as const;
 /** Size on the screen, px. */
-export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], broken: [28, 28], rebels: [28, 28] } as const;
+export const SIZE = { units: [58, 46], stretch: [116, 30], battle: [40, 40], need: [32, 32], broken: [28, 28], town: [44, 44], beat: [44, 10], rebels: [28, 28] } as const;
 /** Map units in one px of the screen, at this height of the camera. */
 export const mapPerPx = (alt: number, h: number) => (alt * 0.6886) / Math.max(1, h);
 /** Rounded to steps of half as much again, so groups do not change with every turn of the wheel. */
@@ -235,7 +237,16 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
   if (!far) for (const pid of brokenPlaces()) {
     const list = v.works ? brokenIn(pid).filter((b) => !b.mending) : brokenIn(pid), at = (list[0]?.zone != null && zoneById(list[0].zone)?.c) || centre(pid); if (!list.length || !at) continue;
     const mending = list.every((b) => b.mending);
-    add({ kind: 'broken', key: `broken${pid}`, at: at as Place, pid, ...size('broken'), rank: mending ? 8.5 : 4.2, says: `${list.slice(0, 3).map((b) => `${b.name}: ${b.mending ? `under repair, ${b.mending.turns} turn${b.mending.turns === 1 ? '' : 's'} left` : b.state}`).join('. ')}${list.length > 3 ? `. And ${list.length - 3} more` : ''}. Click to repair`, bad: !mending, count: list.length, part: mending ? Math.min(...list.map((b) => b.mending!.part)) : undefined });
+    add({ kind: 'broken', key: `broken${pid}`, at: at as Place, pid, ...size('broken'), rank: mending ? 8.5 : 4.2, says: `${list.slice(0, 3).map((b) => `${b.name}: ${b.mending ? `under repair, ${b.mending.turns} turn${b.mending.turns === 1 ? '' : 's'} left` : b.state}`).join('. ')}${list.length > 3 ? `. And ${list.length - 3} more` : ''}. Click to repair`, bad: !mending, count: list.length, part: mending ? Math.min(...list.map((b) => b.mending!.part)) : undefined, health: mending ? undefined : Math.min(...list.map((b) => b.health)) });
+  }
+  // what is left of a town that is fought for, and of what an army beats down zone by zone
+  if (v.alt < LOD.mid) for (const key of Object.keys(useUnitStore.getState().contest)) {
+    const pid = Number(key), h = townHealth(pid), z = zoneById(mainZone(pid)), at = (z?.c as Place | undefined) ?? centre(pid), holder = controllerOf(pid); if (h > 0.98 || !at || !(holder === me || mapEnemies(holder, me) || coBelligerents(holder, me))) continue;
+    add({ kind: 'town', key: `town${pid}`, at, pid, ...size('town'), rank: 3.9, says: `${z?.n ?? nameOf(pid)}: ${Math.round(h * 100)}% of its health is left. It falls at nothing, once nobody defends it`, bad: holder === me, count: 1, health: h });
+  }
+  if (!far) for (const x of besiegedZones()) {
+    const z = zoneById(x.zone), holder = controllerOf(x.pid); if (!z || (x.by !== me && holder !== me)) continue; const what = standingOn(x.pid, x.zone), h = zoneHealth(x.pid, x.zone);
+    add({ kind: 'beat', key: `beat${x.zone}`, at: z.c as unknown as Place, pid: x.pid, ...size('beat'), dy: 26, rank: 4, says: `${what.map((w) => w.name).join(', ')}: ${Math.round(h * 100)}% left. The zone is ${x.by === me ? 'ours' : 'theirs'} when it is gone`, bad: holder === me, count: 1, health: h });
   }
   // what happens in one place: ours, and what goes on elsewhere
   if (v.alt < 0.7) for (const x of useHappenings.getState().list) { if (hours >= x.until || (x.nation !== me && far)) continue; const at = centre(x.pid); if (at) add({ kind: 'happening', key: `hap${x.id}`, at, pid: x.pid, ...size('need'), rank: x.nation === me ? 6 : 9, says: titleOf(x), icon: PLACE_ICON[x.kind], bad: !x.done && (x.kind === 'flood' || x.kind === 'strike') }); }
