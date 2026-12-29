@@ -776,7 +776,7 @@ The owner was not asked about these.
 79. The market is not empty on the first day. At most four things of one kind are on it at once.
 80. A buyer's letter, and an order for our factories, lie open on the table like any question. Other offers lie together in the pile.
 81. A country whose list of names runs out goes on with its towns, then with "Barak II". Militia and satellites have no name of their own.
-82. The new icons are in the game (in `main` with the rest) only, so that they can be judged in the game. The sheet is `docs/img/clear-play/12-icons.jpg`: strike any and it is drawn anew before `main`.
+82. The new icons are in the game, so that they can be judged there. The sheet is `docs/img/clear-play/12-icons.jpg`: strike any and it is drawn anew.
 83. A great project keeps the mark it had; its ring turns grey with a "!" when it waits.
 84. A factory that is being set up for something new shows that on its own tag. What the universities study hangs at the capital.
 85. An enemy's march is a dark line with a red edge, so it is never taken for ours. The odds of our attack are a strip of colour on its tag.
