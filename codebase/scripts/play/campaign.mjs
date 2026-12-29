@@ -47,7 +47,7 @@ const jobs = {
   async recruit() { // what is finished is placed
     if (!(await has(id('ready')))) return null; if (!(await has(`${id('laid')} button`, /^Recruit/))) await click(id('ready')); if (!(await click('button', /^Recruit$/))) { const why = await say(id('laid')); await clean(); return done('recruit', false, `no Recruit button: ${why.slice(0, 140)}`); }
     const pid = await state(`const u=(await I('store/uiStore')).useUIStore.getState();return u.pick?[...u.pick.valid][0]??null:null`); if (pid === null || typeof pid !== 'number') { const why = await say(id('reply')) || await say(id('laid')); await clean(); return done('recruit', false, `nothing lit: ${why.slice(0, 120)}`); }
-    await place(pid); if (await has(id('confirm-go'))) await click(id('confirm-go')); const r = await say(id('reply')); await clean(); return done('recruit', !!r, 'no answer');
+    await place(pid); const seen = `${await say(id('confirm-bar'))} | ${await say(id('pick-bar'))}`; if (await has(id('confirm-go'))) await click(id('confirm-go')); await sleep(400); const r = await say(id('reply')) || (/Not here|full/.test(seen) ? seen : ''); await clean(); return done('recruit', !!r, `no answer: ${seen.slice(0, 160)}`);
   },
   async buy() { // what runs out soonest
     const low = await state(`const {stockView}=await I('store/stockpiles'),me=(await I('store/diplomacyStore')).playerActor();const r=[...stockView(me)].filter(x=>x.turnsLeft!==null&&x.turnsLeft<40).sort((a,b)=>a.turnsLeft-b.turnsLeft)[0];return r?.id??null`); if (!low || typeof low !== 'string') return null;
