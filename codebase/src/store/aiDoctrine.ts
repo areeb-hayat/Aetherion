@@ -242,7 +242,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
         // A raid where its own arithmetic says it pays.
         if (comp >= COMPETENCE.raids) {
           const raiders = units.filter((u) => u.nation === side && !u.order && isActive(u) && u.strength >= 0.7 && RAID_TYPES[u.type] && ['SPECIAL_FORCES', 'AIRBORNE'].includes(u.type)).sort((a, b) => (a.id < b.id ? -1 : 1));
-          const softOf = (pid: number) => here(pid).filter((e) => mapEnemies(e.nation, side) && ['ARTILLERY', 'SAM_LONG', 'SAM_SHORT'].includes(e.type) && seen.has(e.id));
+          const softOf = (pid: number) => here(pid).filter((e) => mapEnemies(e.nation, side) && ['ARTILLERY', 'SAM_LONG', 'SAM_MEDIUM'].includes(e.type) && seen.has(e.id));
           if (raiders.length) {
             const r = raiders[0];
             const reach = RAID_TYPES[r.type]!.reachKm;
@@ -250,7 +250,7 @@ export function aiDoctrineDay(gameHours: number, commanded: readonly [string, st
             const cands = new Set<number>();
             for (const id of seen) {
               const e = byId.get(id);
-              if (e && ['ARTILLERY', 'SAM_LONG', 'SAM_SHORT'].includes(e.type) && distanceKm(r.location, e.location) <= reach) cands.add(e.location);
+              if (e && ['ARTILLERY', 'SAM_LONG', 'SAM_MEDIUM'].includes(e.type) && distanceKm(r.location, e.location) <= reach) cands.add(e.location);
             }
             for (const pid of [...cands].sort((a, b) => a - b)) {
               if (!mapEnemies(controllerOf(pid), side) || !softOf(pid).length) continue;

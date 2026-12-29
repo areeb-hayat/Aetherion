@@ -52,7 +52,7 @@ import { madeOf, takeMade } from '@/store/plants';
 import { agingMonth } from '@/store/aging';
 import { unitOf } from '@/config/armsDictionary';
 import { onAnyZone, placeWhyNot } from '@/store/placing';
-import { crewOf, joinPower, keepPerYear, NO_SEA, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth, supportAt } from '@/store/recruit';
+import { batteryBill, crewOf, joinPower, keepPerYear, NO_SEA, landPlaces, roomLeft, priceOf, turnsFor, modelWhyNot, notMade, formingUnit, aiRecruitMonth, payUpkeepMonth } from '@/store/recruit';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { outputOf } from '@/sim/industry';
@@ -109,10 +109,11 @@ import { resetStatecraft } from '@/store/statecraft';
 import { resetBaseSight } from '@/store/baseSight';
 import { resetDeals } from '@/store/dealState';
 import { asBooked, resetUsed } from '@/store/usedState';
+import { resetProducers } from '@/store/producers';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
 import { aiDrillMonth, beginDrill, drillCost, finishDrills, resetTraining } from '@/store/training';
-import { oreOf } from '@/sim/oreChannel';
+import { oreOf, stepGain } from '@/sim/oreChannel';
 import { legFuel, MARCH, needsFuel, pathFuel, type Way } from '@/sim/marchFuel';
 import { jobKinds } from '@/sim/worksChannel';
 import { priceEach, startWork, type Price } from '@/store/works';
@@ -176,7 +177,7 @@ interface UnitState {
   building: Record<number, number>;
   /** Districts being taken (slice 12a): province -> who is taking it and how
    *  far they have got, 0..1. The district changes hands at 1. */
-  contest: Record<number, { by: string; p: number }>;
+  contest: Record<number, { by: string; p: number; /** When fire last fell on it (store/townHealth). */ at?: number }>;
   /** Obstacles laid in a district (slice 12a), 0..3 tiers (fractional while
    *  being cleared), and works under way: province -> { tier it will reach,
    *  gameHours done }. */
@@ -762,7 +763,7 @@ const firedNow = (u: Unit): boolean => u.type === 'ARTILLERY' && u.struckAt !== 
 /** What the way costs in oil, as hours, for the choice of a way. */
 const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK; };
 /** Good tyres: rubber of our own (config/ores). */
-const tyres = (nation: string): number => 1 - oreOf(nation, 'rubber');
+const tyres = (nation: string): number => Math.max(0.4, 1 - oreOf(nation, 'rubber')) * (1 - stepGain(nation, 'fuel'));
 /** What a march along `path` takes from the depot, paid leg by leg as it is made. */
 export const marchFuel = (u: Unit, path: readonly number[]): { oil: number; way: Way } => { const f = pathFuel(u.type, u.model, path, builtRoads(u.nation)); return { ...f, oil: f.oil * u.strength * tyres(u.nation) }; };
 /** Vehicles do not set out on a way they have no oil for; soldiers on foot always can. */
@@ -831,7 +832,7 @@ export function stackFull(units: readonly Unit[], nation: string, dest: number, 
 export function relieveOverflow(units: readonly Unit[]): Unit[] | null {
   const here = new Map<string, Unit[]>(), counts = new Map<string, number>();
   for (const u of units) if (u.strength > 0 && takesGround(u)) counts.set(`${u.nation}|${u.location}`, (counts.get(`${u.nation}|${u.location}`) ?? 0) + 1);
-  for (const u of units) if (u.strength > 0 && domainOfType(u.type) === 'land' && !u.order && u.type !== 'SUPPORT') { const k = `${u.nation}|${u.location}`; (here.get(k) ?? here.set(k, []).get(k)!).push(u); }
+  for (const u of units) if (u.strength > 0 && domainOfType(u.type) === 'land' && !u.order) { const k = `${u.nation}|${u.location}`; (here.get(k) ?? here.set(k, []).get(k)!).push(u); }
   let out: Unit[] | null = null;
   for (const [k, list] of here) {
     const n = counts.get(k) ?? 0;
@@ -966,7 +967,8 @@ export const useUnitStore = create<UnitState>()(
         const x = model ? modelByCode.get(model) : undefined;
         if (isRetired(model ?? PLAIN[type] ?? '')) return { ok: false, reason: 'Retired from service' };
         if (model && x?.type !== type) return { ok: false, reason: 'No such model of that kind' };
-        const why = made ? (madeOf(me, made) >= unitOf(made)!.size ? null : modelWhyNot(me, modelByCode.get(made)!) ?? notMade(me, made)) : x ? modelWhyNot(me, x) : null;
+        const battery = made ? batteryBill(me, made) : null; // its launchers are bought with it
+        const why = made ? (madeOf(me, made) >= unitOf(made)!.size ? null : modelWhyNot(me, modelByCode.get(made)!) ?? (battery ? battery.why : notMade(me, made))) : x ? modelWhyNot(me, x) : null;
         const domain = domainOfType(type);
         const kind = RAISED_AT[domain];
         const free = zone !== undefined && onAnyZone(type), inst = free ? undefined : get().installations.find((i) => i.nation === me && i.province === province && i.kind === kind);
@@ -988,17 +990,17 @@ export const useUnitStore = create<UnitState>()(
         if (!free && domain !== 'naval' && stackFull(get().units, me, province, '')) return { ok: false, reason: NO_ROOM };
         const cost = get().raiseCost(type, model);
         if (!Number.isFinite(cost)) return { ok: false, reason: NO_SEA };
-        const crew = made ? crewOf(me, made) : undefined, charge = crew ? crew.money : cost;
+        const crew = battery ?? (made ? crewOf(me, made) : undefined), charge = crew ? crew.money : cost;
         if (useSimStore.getState().treasury < charge) return { ok: false, reason: `It costs ${money(charge)}, more than we have` };
         // ...and stock: its recipe (config/stockpiles), out of the depot; what a plant made was paid for as it was made, and only its soldiers and trucks are still to find
         const bag = crew ? crew.bag : recipeOf(type);
         const lack = bagShort(me, bag);
         if (lack) return { ok: false, reason: lack };
-        if (made) takeMade(me, made);
+        if (made && !battery) takeMade(me, made);
         if (charge > 0) spendTreasury(charge, 'units');
         spendBag(me, bag, 'Raising units');
         // ...and whole turns, more where the defence industry is idle
-        const turns = made ? unitOf(made)!.turns : turnsFor(me, type, model);
+        const turns = made && !battery ? unitOf(made)!.turns : turnsFor(me, type, model);
         const unit: Unit = { ...formingUnit(me, type, model, province, turns, now(), get().units), upkeep: keepPerYear(me, type, model), ...(domain === 'naval' ? { home: province } : {}), ...(free ? { zone } : domain === 'land' && inst?.zone !== undefined ? { zone: inst.zone } : {}) }; // a brigade forms on the zone picked for it, or the one its army base stands on
         set((s) => ({ units: [...s.units, unit], rev: s.rev + 1 }));
         touchStockpiles();
@@ -1099,7 +1101,7 @@ export const useUnitStore = create<UnitState>()(
           return all.find((r) => r.ok) ?? all[0] ?? { ok: false, reason: 'There is no squadron aboard' };
         }
         const missile = MISSILE_RANGE_KM[u.type] !== undefined;
-        const radius = RADIUS_KM[u.type] === undefined && !missile ? undefined : reachKm(get().units, u);
+        const radius = RADIUS_KM[u.type] === undefined && !missile ? undefined : reachKm(u);
         if (radius === undefined) return { ok: false, reason: 'Only aircraft and missile batteries fly missions' };
         if (missile && mission !== 'STRIKE') return { ok: false, reason: 'A missile battery only strikes' };
         if (u.order && u.order.kind !== 'MISSION') return { ok: false, reason: 'Already under orders' };
@@ -1107,6 +1109,7 @@ export const useUnitStore = create<UnitState>()(
         const dry = oilRefusal(u.nation);
         if (dry) return { ok: false, reason: dry };
         if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
+        if (mission === 'WATCH' && u.type !== 'DRONE_STRIKE') return { ok: false, reason: 'Fighters guard what is in their reach by themselves' };
         if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
         const why = strikeWhyNot(u, mission, target, strike);
         if (why) return { ok: false, reason: why };
@@ -1309,7 +1312,7 @@ export const useUnitStore = create<UnitState>()(
           if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
           spendTreasury(cost, 'units');
         }
-        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + (MINES.days * DAY) / (supportAt(get().units, who, 'engineer').has(province) ? 2 : 1) } }, rev: s.rev + 1 }));
+        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + MINES.days * DAY } }, rev: s.rev + 1 }));
         return { ok: true, cost };
       },
 
@@ -1706,7 +1709,7 @@ export const useUnitStore = create<UnitState>()(
         resetStatecraft();
         resetBaseSight();
         resetDeals(); resetUsed();
-        resetTradeState();
+        resetTradeState(); resetProducers();
         resetTraining();
         resetAccount();
         resetPretexts();
@@ -1820,7 +1823,7 @@ export function strikeWhyNot(u: Unit, mission: MissionKind, target: number, stri
   const type = MISSILE_RANGE_KM[u.type] === undefined ? undefined : MISSILES[missileOf(u)];
   if (type && roundsOf(u.nation)[missileOf(u)] <= 0) return `We have none left: ${type.name.toLowerCase()}s. Load another type`;
   if (type && !type[strike === 'SHIPS' ? 'ships' : 'land']) return strike === 'SHIPS' ? 'It cannot be aimed at ships. Load another type' : 'It is made to hit ships. Load another type';
-  if (distanceKm(u.location, target) > reachKm(units, u)) return type ? 'Out of range. Load a type that goes further, or move closer' : 'Out of range of its base. Pick a closer base or base it nearer first.';
+  if (distanceKm(u.location, target) > reachKm(u)) return type ? 'Out of range. Load a type that goes further, or move closer' : 'Out of range of its base. Pick a closer base or base it nearer first.';
   if (mission === 'STRIKE' && strike === 'PORT' && !provinceCoastal(world.provinces.get(target)!)) return 'No port there: it is inland';
   // Aircraft and cruise missiles need the air of every neutral on the way (a ballistic missile goes over it).
   const blocker = type?.as === 'BALLISTIC' ? null : overflightBlocker(u.nation, u.location, target);

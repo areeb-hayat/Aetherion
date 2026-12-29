@@ -25,13 +25,13 @@ export interface Flyer {
 export interface StrikeSide {
   strikers: readonly Flyer[];
   escorts: readonly Flyer[];
-  aew: boolean;
 }
 export interface DefenceSide {
   patrol: readonly Flyer[];
   scramble: readonly Flyer[];
   sams: readonly Flyer[];
-  aew: boolean;
+  /** A radar station or a long-range site watches the place. */
+  radar: boolean;
   /** What is left of the scrambled fighters when the strike was not seen coming, 1 when absent. */
   ready?: number;
 }
@@ -55,14 +55,13 @@ export function resolveStrike(pkg: StrikeSide, def: DefenceSide, targetPower: nu
   const losses = new Map<string, number>();
   const downedBy = new Map<string, number>();
   const L = AIR.dailyLoss;
-  const pkgBonus = 1 + (pkg.aew ? AIR.aewBonus : 0);
-  const defBonus = 1 + (def.aew ? AIR.aewBonus : 0);
+  const defBonus = 1 + (def.radar ? AIR.radarBonus : 0);
 
   /* -- 1–2. the fight for the air -------------------------------------------- */
   const interceptors = [...def.patrol, ...def.scramble];
   const intFire = (sum(def.patrol, aa) + sum(def.scramble, aa) * AIR.scrambleEffect * (def.ready ?? 1)) * defBonus;
-  const escFire = sum(pkg.escorts, aa) * pkgBonus;
-  const strikeAA = sum(pkg.strikers, aa) * pkgBonus;
+  const escFire = sum(pkg.escorts, aa);
+  const strikeAA = sum(pkg.strikers, aa);
   // Escorts tie up the interceptors in proportion to their own weight;
   // whatever is not tied up reaches the strike aircraft.
   const tied = intFire > 0 ? Math.min(1, escFire / intFire) : 0;
@@ -112,21 +111,21 @@ export function airSelfCheck(): boolean {
     if (!c) throw new Error(`air self-check failed: ${w}`);
   };
   const f = (id: string, type: UnitType, power = 1): Flyer => ({ id, type, power });
-  const none: DefenceSide = { patrol: [], scramble: [], sams: [], aew: false };
-  const free = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [], aew: false }, none, 1);
+  const none: DefenceSide = { patrol: [], scramble: [], sams: [], radar: false };
+  const free = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [] }, none, 1);
   ok(free.losses.get('s') === 0 && free.targetLoss > 0, 'an undefended target is hit for nothing');
-  const bare = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [], aew: false }, { ...none, patrol: [f('i', 'FIGHTER')] }, 1);
-  const escorted = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [f('e', 'FIGHTER')], aew: false }, { ...none, patrol: [f('i', 'FIGHTER')] }, 1);
+  const bare = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [] }, { ...none, patrol: [f('i', 'FIGHTER')] }, 1);
+  const escorted = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [f('e', 'FIGHTER')] }, { ...none, patrol: [f('i', 'FIGHTER')] }, 1);
   ok(bare.losses.get('s')! > escorted.losses.get('s')!, 'an escort saves the strike aircraft');
   ok(escorted.targetLoss > bare.targetLoss, 'and more of the strike gets through');
-  const scrambled = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [], aew: false }, { ...none, scramble: [f('i', 'FIGHTER')] }, 1);
+  const scrambled = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [] }, { ...none, scramble: [f('i', 'FIGHTER')] }, 1);
   ok(scrambled.losses.get('s')! < bare.losses.get('s')!, 'fighters scrambled from the ground arrive late');
-  const sam = resolveStrike({ strikers: [f('s', 'BOMBER')], escorts: [], aew: false }, { ...none, sams: [f('p', 'SAM_LONG')] }, 1);
+  const sam = resolveStrike({ strikers: [f('s', 'BOMBER')], escorts: [] }, { ...none, sams: [f('p', 'SAM_LONG')] }, 1);
   ok(sam.losses.get('s')! > 0 && (sam.downedBy.get('p') ?? 0) > 0, 'a SAM belt takes its toll, and the battery gets the credit');
-  const blind = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [], aew: false }, { ...none, patrol: [f('i', 'FIGHTER')] }, 1);
-  const seen = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [], aew: false }, { ...none, patrol: [f('i', 'FIGHTER')], aew: true }, 1);
-  ok(seen.losses.get('s')! > blind.losses.get('s')!, 'an AEW aircraft makes the defending fighters deadlier');
-  const fighterStrike = resolveStrike({ strikers: [f('x', 'FIGHTER')], escorts: [], aew: false }, none, 1);
+  const blind = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [] }, { ...none, patrol: [f('i', 'FIGHTER')] }, 1);
+  const seen = resolveStrike({ strikers: [f('s', 'STRIKE')], escorts: [] }, { ...none, patrol: [f('i', 'FIGHTER')], radar: true }, 1);
+  ok(seen.losses.get('s')! > blind.losses.get('s')!, 'radar makes the defending fighters deadlier');
+  const fighterStrike = resolveStrike({ strikers: [f('x', 'FIGHTER')], escorts: [] }, none, 1);
   ok(fighterStrike.targetLoss < free.targetLoss, 'and a fighter is a poor bomber');
   return true;
 }

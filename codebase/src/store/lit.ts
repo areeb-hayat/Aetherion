@@ -41,14 +41,13 @@ export function placesFor(unitId: string): Set<number> {
     const r = reach(unitId);
     if (r && !strikerWhyNot(u)) {
       for (const pid of r.provinces) if (hasFoe(pid, me)) out.add(pid);
-      for (const e of st.units) if (e.strength > 0 && mapEnemies(me, e.nation) && weSee(e, me) && world.get(e.location)?.isSea && distanceKm(u.location, e.location) <= r.extendedKm) out.add(e.location);
+      for (const e of st.units) if (e.strength > 0 && mapEnemies(me, e.nation) && weSee(e, me) && world.get(e.location)?.isSea && distanceKm(u.location, e.location) <= r.km) out.add(e.location);
     }
     return out;
   }
   // guns: the enemy's ground in their reach, and marching as any brigade
   if (u.type === 'ARTILLERY' && !strikerWhyNot(u)) for (const pid of [u.location, ...neighbours(u.location), ...(reach(unitId)?.provinces ?? [])]) if (hasFoe(pid, me) && zonesFor(u, pid).length) out.add(pid);
   if (dom === 'land') {
-    if (u.type === 'SUPPORT') return out;
     if (hasFoe(u.location, me)) out.add(u.location); // the enemy is in the same province: he can be attacked where he stands
     const seen = new Set<number>([u.location]);
     let ring = [u.location];

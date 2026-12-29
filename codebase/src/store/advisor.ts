@@ -8,7 +8,6 @@ import { wishViews } from '@/store/home';
 import { aimsNow } from '@/store/aims';
 import { PROJECTS } from '@/config/projects';
 import { offered, runsOf, stageOf } from '@/store/projects';
-import { lanes, raceSays, useVictories } from '@/store/victories';
 import { buildOptions, useBuildingStore } from '@/store/buildings';
 import { dealIdea } from '@/store/dealDesk';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -100,8 +99,6 @@ export function advice(): Advice[] {
   const deal = dealTip(us, h);
   if (deal) say('deal', 'Sign a deal', `${deal}.`, { go: 'trade' });
   if (h > 0 && !runsOf(us).length) { const o = offered(us).find((x) => !x.why && stageOf(us, x.what, 'safe').cost < useSimStore.getState().treasury * 0.4); if (o) say('project', `Begin a great work: ${PROJECTS[o.what].label.toLowerCase()}`, `${PROJECTS[o.what].says} Two can be built at once, and we build none.`, { go: 'build.projects' }); }
-  const race = useVictories.getState().races.find((r) => { const l = lanes(r); return l.them > l.us; });
-  if (race) say('race', `Do not let ${useWorldStore.getState().nations.get(race.rival)?.name ?? 'them'} win`, `${raceSays(race)}: they are ahead of us.`, { go: 'world.rivals' });
   const aim = aimsNow().filter((a) => !a.done && a.kind !== 'safe' && a.kind !== 'first').sort((a, b) => a.progress - b.progress)[0];
   if (aim) say('goal', aim.says, `${aim.stands}. It is one of the aims we began with.`, { go: aim.go });
   if (!out.length) say('quiet', 'All is well: look for a friend', 'A treaty or a trade deal in a quiet year is worth most later.', { go: 'world.countries' });

@@ -26,7 +26,7 @@ import { inView, resetSightings } from '@/store/sight';
 import { useSimStore } from '@/store/simStore';
 import { onStatecraftTurn } from '@/store/statecraft';
 import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
-import { overflightBlocker, satelliteSeen } from '@/store/warfare';
+import { overflightBlocker } from '@/store/warfare';
 import { basesIn, holderOf, plannedUnits, resetWorldBases, unitsOn, worldBases, type WorldBase } from '@/store/worldBases';
 import { useWorldStore } from '@/store/worldStore';
 
@@ -41,16 +41,16 @@ export const baseKey = (b: Pick<WorldBase, 'province' | 'kind'>): string => `${b
 
 /** Everything of ours that looks beyond our own ground today. */
 function eyes(me: string) {
-  const { units } = useUnitStore.getState(), h = now(), radar: { at: number; km: number }[] = [], drones: number[] = [], years = yearsElapsed(h), ties = liveTies(), sat = satelliteSeen(units, me), per = new Map<string, { orbit: number; agents: number }>();
+  const { units } = useUnitStore.getState(), h = now(), radar: { at: number; km: number }[] = [], drones: number[] = [], years = yearsElapsed(h), ties = liveTies(), per = new Map<string, { orbit: number; agents: number }>();
   for (const u of units) {
     if (u.nation !== me || u.strength <= 0 || !isActive(u)) continue;
     if (domainOfType(u.type) === 'naval' && u.type !== 'SUBMARINE') radar.push({ at: u.location, km: DETECTION.shipRadiusKm }); else if (SAM_RANGE_KM[u.type]) radar.push({ at: u.location, km: DETECTION.radarRadiusKm });
-    if (u.type === 'DRONE_ISR' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL') drones.push(u.order.target);
+    if (u.order?.kind === 'MISSION' && u.order.mission === 'WATCH') drones.push(u.order.target);
   }
   for (const s of workingShields(me)) if (s.effectiveness > 0.3) radar.push({ at: s.pid, km: DETECTION.radarRadiusKm });
   for (const o of useBaseSight.getState().over) if (turnOf(o.at) === turnOf(h)) drones.push(o.pid);
   const one = [...new Map(radar.map((r) => [`${r.at}|${r.km}`, r])).values()]; // (ships that lie together see the same)
-  const of = (n: string) => { let v = per.get(n); if (!v) per.set(n, (v = { orbit: Math.min(SPACE.seenCap, coverage(me, n, 'GEOINT', years, ties) + sat), agents: agentsSee(me, n) ?? coverage(me, n, 'HUMINT', years, ties) * DETECTION.spyShare })); return v; };
+  const of = (n: string) => { let v = per.get(n); if (!v) per.set(n, (v = { orbit: Math.min(SPACE.seenCap, coverage(me, n, 'GEOINT', years, ties)), agents: agentsSee(me, n) ?? coverage(me, n, 'HUMINT', years, ties) * DETECTION.spyShare })); return v; };
   return { radar: one.map((r) => ({ ...r, lat: latOf(r.at) })), drones: drones.map((at) => ({ at, km: DETECTION.isrRadiusKm, lat: latOf(at) })), of };
 }
 /** Is any of these within its reach of a place? The difference in latitude alone rules most of them out. */
@@ -107,7 +107,7 @@ export function scoutPlan(pid: number): ScoutPlan {
   if (!near.length) return no('None of our drones and jets reaches it');
   if (!free.length) return no('Those that reach it have flown this turn');
   const open = free.filter((u) => !overflightBlocker(me, u.location, pid)); if (!open.length) return no(`${nm(overflightBlocker(me, free[0].location, pid)!)} will not let us fly over it`);
-  const unit = open.sort((a, b) => SCOUT.types.indexOf(a.type) - SCOUT.types.indexOf(b.type) || b.strength - a.strength || (a.id < b.id ? -1 : 1))[0], g = guns(foe, pid), risk = Math.min(SCOUT.most, 1 - g.reduce((q, x) => q * (1 - SCOUT.each * x), 1)) * (unit.type === 'DRONE_ISR' ? 1 : SCOUT.jet);
+  const unit = open.sort((a, b) => SCOUT.types.indexOf(a.type) - SCOUT.types.indexOf(b.type) || b.strength - a.strength || (a.id < b.id ? -1 : 1))[0], g = guns(foe, pid), risk = Math.min(SCOUT.most, 1 - g.reduce((q, x) => q * (1 - SCOUT.each * x), 1)) * (unit.type === 'DRONE_STRIKE' ? 1 : SCOUT.jet);
   return { ok: true, unit, risk, noticed: g.length > 0, peace: !mapEnemies(foe, me) };
 }
 /** It flies at once, and cannot be taken back: what is seen is seen. */

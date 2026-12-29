@@ -154,6 +154,11 @@ export async function buildCoast() {
   log.info(`${shrunk.length} provinces keep under half their land: ${shrunk.slice(0, 12).map(([p, a]) => `${p}(${(((after.get(p) ?? 0) / a) * 100).toFixed(0)}%)`).join(' ')}`);
   if (process.env.COAST_REPORT) fs.writeFileSync(process.env.COAST_REPORT, JSON.stringify(shrunk.map(([p, a]) => [p, a, after.get(p) ?? 0])));
 
+  writeLand(whole);
+}
+
+/** A clean topology of provinces (GeoJSON in metres, property p) becomes the fill mesh and every line on it. */
+export function writeLand(whole) {
   const xy = [], ids = [], tris = [];
   let specks = 0;
   const bad = []; // polygons earcut could not cover exactly

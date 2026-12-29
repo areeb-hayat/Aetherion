@@ -2,7 +2,7 @@
 import type { UnitType } from '@/config/units';
 export const SCOUT = {
   /** Who can be sent to look, the best first. A squadron flies one such flight a turn. */
-  types: ['DRONE_ISR', 'FIGHTER', 'STRIKE'] as readonly UnitType[],
+  types: ['DRONE_STRIKE', 'FIGHTER', 'STRIKE'] as readonly UnitType[],
   /** Chance that one air-defence site or battery at full work brings the flight down, the most all of them have together, and what a fast jet makes of it. */
   each: 0.2, most: 0.6, jet: 0.6,
   /** Strength a squadron loses with one aircraft. */

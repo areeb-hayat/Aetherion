@@ -205,7 +205,7 @@ export function TheirBaseRow({ pid, kind, of }: { pid: number; kind: Installatio
       <div className="lay-col" data-testid="their-base">
         <div className="felt-line"><span role="status">{msg || (list.length === 1 ? seenLine(list[0]) : 'What stood there when we last saw it')}</span></div>
         <div className="felt-run hud-run">
-          <Dealt i={1}><button data-noorder data-plain data-testid="scout" disabled={!p.ok} title={p.why} onClick={() => { const r = scout(pid); forgetOrders(); setMsg(r.says ?? r.reason ?? ''); }} className="paper sheet-press unit"><Shot src={shotOfUnit({ type: p.unit?.type ?? 'DRONE_ISR', model: p.unit?.model })} className="unit-shot" /><b>Send a flight to look</b><span>{p.why ?? (odds >= 1 ? `${odds} in 10 that it is shot down` : p.noticed ? 'They will see it' : 'Nothing there can touch it')}{p.ok && p.peace && p.noticed ? '. They will not like it' : ''}</span></button></Dealt>
+          <Dealt i={1}><button data-noorder data-plain data-testid="scout" disabled={!p.ok} title={p.why} onClick={() => { const r = scout(pid); forgetOrders(); setMsg(r.says ?? r.reason ?? ''); }} className="paper sheet-press unit"><Shot src={shotOfUnit({ type: p.unit?.type ?? 'DRONE_STRIKE', model: p.unit?.model })} className="unit-shot" /><b>Send a flight to look</b><span>{p.why ?? (odds >= 1 ? `${odds} in 10 that it is shot down` : p.noticed ? 'They will see it' : 'Nothing there can touch it')}{p.ok && p.peace && p.noticed ? '. They will not like it' : ''}</span></button></Dealt>
           {list.flatMap((b, k) => { const s = seenOn(b); return s ? s.n.map(([t, n], i) => <Dealt key={`${b.kind}${t}`} i={k + i + 2}><span className="paper unit" data-seen={t} title={typeWords(t, n)}><Shot src={shotOfUnit({ type: t })} className="unit-shot" /><b>{typeWords(t, n).replace(/^./, (c) => c.toUpperCase())}</b><span>{seenTurns(s) === 0 ? 'Seen this turn' : seenTurns(s) === 1 ? 'Seen last turn' : `Seen ${seenTurns(s)} turns ago`}</span></span></Dealt>) : []; })}
         </div>
       </div>
@@ -285,7 +285,7 @@ export function WeekSheet() {
 export const NOTICE_FACE: Record<NoticeKind, { icon: PaintedName; label: string }> = {
   answer: { icon: 'waiting', label: 'Waiting for our answer' }, offers: { icon: 'trade', label: 'Offers' }, battle: { icon: 'attack', label: 'Battles' }, strikes: { icon: 'strike', label: 'Strikes' }, war: { icon: 'war', label: 'The war' }, made: { icon: 'recruit', label: 'Units ready' },
   home: { icon: 'country', label: 'At home' }, supplies: { icon: 'stocks', label: 'Our stocks' }, power: { icon: 'blackout', label: 'Our Power' }, money: { icon: 'money', label: 'Our money' }, abroad: { icon: 'world', label: 'The world' }, secret: { icon: 'spy', label: 'Secret service' },
-  race: { icon: 'goal', label: 'Rivals and races' }, works: { icon: 'build', label: 'Works finished' }, forces: { icon: 'forces', label: 'Our units' }, trade: { icon: 'trade', label: 'Trade' }, said: { icon: 'talk', label: 'What was said' }, account: { icon: 'chronicle', label: 'The week' },
+  race: { icon: 'goal', label: 'The world' }, works: { icon: 'build', label: 'Works finished' }, forces: { icon: 'forces', label: 'Our units' }, trade: { icon: 'trade', label: 'Trade' }, said: { icon: 'talk', label: 'What was said' }, account: { icon: 'chronicle', label: 'The week' },
 };
 const read = (n: Notice) => { const e = n.items[0]; if (e.topic && n.items.every((x) => x.topic === e.topic)) { useNotificationStore.getState().dismiss(n.id); openTopic(e.topic); } else usePaperStore.getState().open(noticeMessage(n)); };
 

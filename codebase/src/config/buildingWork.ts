@@ -13,6 +13,6 @@ export const WORK = {
   radar: { code: 'MIL-05', km: 300 },
   /** A central bank takes this share off what the state pays on its debt. A second one does nothing more. */
   bank: { code: 'GOV-05', interest: 0.1 },
-  /** Police, prisons and cyber commands catch foreign agents: this much of the chance to a point of security, up to `most`. */
+  /** Police and cyber commands catch foreign agents: this much of the chance to a point of security, up to `most`. */
   guard: { perPoint: 0.04, most: 0.2 },
 } as const;

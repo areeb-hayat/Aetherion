@@ -1,0 +1,4 @@
+/** Everything that is made from the land, in order: node scripts/etl/relay.mjs   (after build-land.mjs; about two minutes) */
+import { execFileSync } from 'node:child_process';
+const run = (f, ...a) => { const t = Date.now(); const out = execFileSync(process.execPath, ['--max-old-space-size=6144', f, ...a], { encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'inherit'] }); console.log(`${f}: ${((Date.now() - t) / 1000).toFixed(0)}s | ${out.trim().split('\n').slice(-1)[0].slice(0, 260)}`); };
+for (const f of ['scripts/etl/build-adjacency.mjs', 'scripts/etl/build-terrain.mjs', 'scripts/etl/build-zones.mjs', 'scripts/etl/build-reaches.mjs', 'scripts/etl/build-river-zones.mjs', 'scripts/etl/build-harbours.mjs', 'scripts/etl/build-dams.mjs', 'scripts/art/build-lakes.mjs', 'scripts/art/build-steps.mjs', 'scripts/art/bake-ground.mjs', 'scripts/etl/place-landmarks.mjs']) run(f);

@@ -29,9 +29,9 @@ import { work } from '@/sim/buildingChannel';
 import { isMade, MADE_DEPOT, WORKS, type MadeStock } from '@/config/armsDictionary';
 import { ORES } from '@/config/ores';
 import { neighbours } from '@/sim/graph';
-import { oreOf } from '@/sim/oreChannel';
+import { oreOf, stepGain } from '@/sim/oreChannel';
 import { worksBurns, worksMakes, computeFlows, keeps, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
-import { turnsFor, priceOf } from '@/store/recruit';
+import { batteryBill, turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
 import { depot, publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
@@ -44,15 +44,13 @@ import { downNow, groundHurt, savedNow } from '@/store/groundHurt';
 import { zoneProvince } from '@/config/zones';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { useWorldStore } from '@/store/worldStore';
-import { effectsOf } from '@/sim/buildingChannel';
-import { nationLedger } from '@/sim/nationLedger';
 import { useUnitStore, mapSides, mapEnemies, controllerOf, marchFuel, marchOilDue } from '@/store/unitStore';
 import { needsFuel, type Way } from '@/sim/marchFuel';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketSteps, resetMarket, useMarket, listedNow, lastTrade, dealFlows } from '@/store/stockTrade';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { useBuildingStore, developmentBurn, siteOutput, sitesCoded } from '@/store/buildings';
+import { useBuildingStore, burnByCode, developmentBurn, siteOutput, sitesCoded } from '@/store/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { depositOn, depositsOf } from '@/store/deposits';
 import { playerActor } from '@/store/diplomacyStore';
@@ -106,16 +104,18 @@ interface State {
   notice: Partial<Record<StockId, number>>;
   /** The stores that were full at the last look. */
   full?: StockId[];
+  /** The weight of the forces each country began with. */
+  began: Record<string, number>;
   /** Counts changes that flows depend on, for the cache. Not saved. */
   rev: number;
   reset: () => void;
 }
 
-const FRESH = { stock: {}, turn: 0, unmet: {}, notice: {}, full: [] as StockId[] };
+const FRESH = { stock: {}, turn: 0, unmet: {}, notice: {}, full: [] as StockId[], began: {} as Record<string, number> };
 export const useStockpiles = create<State>()(
   persist(
     (set) => ({ ...FRESH, rev: 0, reset: () => set({ ...FRESH, rev: 0 }) }),
-    { name: 'aetherion-stockpiles', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stock: s.stock, turn: s.turn, unmet: s.unmet, notice: s.notice, full: s.full }),
+    { name: 'aetherion-stockpiles', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ stock: s.stock, turn: s.turn, unmet: s.unmet, notice: s.notice, full: s.full, began: s.began }),
       onRehydrateStorage: () => (state) => publishUnmet(state?.unmet ?? {}) },
   ),
 );
@@ -177,7 +177,7 @@ function raisedBurn(): Map<string, Float64Array> {
     if (u.raised !== undefined) {
       // what the model burns just for standing (config/unitSpecs): fuel, ammunition, food, materials, spares; a type with no row burns by its type
       const sp = specOf(u)?.upkeep;
-      if (sp) { row[STOCK_AT.OIL] += sp.oil * u.strength * (needsFuel(u.type, u.model) ? 1 - oreOf(u.nation, 'rubber') : 1); if (makers.has(u.nation)) row[STOCK_AT.AMMO] += sp.ammo * u.strength; row[STOCK_AT.FOOD] += sp.food * u.strength; row[STOCK_AT.METAL] += sp.metal * u.strength; row[STOCK_AT.RARE] += sp.rare * u.strength; }
+      if (sp) { row[STOCK_AT.OIL] += sp.oil * u.strength * (needsFuel(u.type, u.model) ? Math.max(0.4, 1 - oreOf(u.nation, 'rubber')) : 1) * (1 - stepGain(u.nation, 'fuel')); if (makers.has(u.nation)) row[STOCK_AT.AMMO] += sp.ammo * u.strength; row[STOCK_AT.FOOD] += sp.food * u.strength; row[STOCK_AT.METAL] += sp.metal * u.strength; row[STOCK_AT.RARE] += sp.rare * u.strength; }
       else for (let k = 0; k < N; k++) row[k] += b[k] * u.strength;
     }
     // a squadron or battery on a standing order spends only its munitions; the fuel is what it burns standing anyway
@@ -211,10 +211,11 @@ function inputs(): Inputs {
     works: finishedWorks(hours),
     taken: takenDeposits(),
     down: downNow(),
-    saved: [...savedNow(hours), ...[...allGrids()].filter(([, g]) => g.burn < -1e-9).map(([holder, g]) => ({ holder, k: STOCK_AT.POWER, amount: -g.burn }))],
+    saved: savedNow(hours),
     arsenals: arsenalsAtWork(hours),
     ...withRest(hours),
-    boom: boomNow(),
+    fires: new Map([...allGrids()].map(([n, g]) => [n, g.burn])),
+    alive: aliveNow(),
   };
 }
 
@@ -237,24 +238,15 @@ function withRest(hours: number): Pick<Inputs, 'makers' | 'built' | 'making'> {
   }) };
 }
 
-/** The share of its output each nation's buildings add: more output burns more oil, food and metal. */
-function boomNow(): Map<string, number> {
-  const out = new Map<string, number>();
-  const who = new Set<string>();
-  for (const list of Object.values(useBuildingStore.getState().sites)) for (const x of list) if (!x.seed) who.add(x.nation);
-  for (const n of who) {
-    const e = effectsOf(n), more = e.gdp + e.trade;
-    if (more <= 0) continue; // most add nothing yet: their books need not be opened
-    const gdp = nationLedger(n)?.gdp ?? 0;
-    if (gdp > 0) out.set(n, more / gdp);
-  }
-  return out;
-}
+/** The share of the forces each country began with that still stands: what is left of them against the heaviest they were seen. */
+const standingNow = (): Map<string, number> => { const now = new Map<string, number>(); for (const u of useUnitStore.getState().units) if (u.raised === undefined) now.set(u.nation, (now.get(u.nation) ?? 0) + UNIT_TYPES[u.type].weight * u.strength); return now; };
+function aliveNow(): Map<string, number> { const now = standingNow(); return new Map(Object.entries(useStockpiles.getState().began).map(([n, w]) => [n, w > 0 ? Math.min(1, (now.get(n) ?? 0) / w) : 1])); }
+/** Once a turn: whoever's forces stand heavier than ever before begins from there. */
+function noteForces(): void { const began = { ...useStockpiles.getState().began }; let more = false; for (const [n, w] of standingNow()) if (w > (began[n] ?? 0) + 1e-6) { began[n] = w; more = true; } if (more) useStockpiles.setState({ began }); }
 
 /** What the developments burn, and the uranium of the nuclear programmes (store/plants). */
 function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<string, Float64Array> {
   const out = new Map(built);
-  for (const [n, g] of allGrids()) if (g.burn > 1e-9) { const row = Float64Array.from(out.get(n) ?? new Float64Array(N)); row[STOCK_AT.POWER] += g.burn; out.set(n, row); }
   for (const [n, row] of atomBurn()) { const b = out.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
   return out;
 }
@@ -323,6 +315,7 @@ export function* stockpilesDay(gameHours: number): Bits {
   // a save from before depots existed, or a long stall, makes up at most eight turns
   const from = Math.max(st.turn, now - 8);
   cache = null;
+  noteForces();
   gridWork.again(); // what each station makes this turn, by the fuel that was there last turn
   const given = inputs();
   yield;
@@ -436,6 +429,24 @@ export function stockView(nation: string): StockRow[] {
   });
 }
 
+export interface UseLine { id: 'people' | 'old' | 'fires' | 'built' | 'make' | 'forces' | 'march' | 'sold'; label: string; amount: number; /** What of ours takes it, by kind of building. */ of?: { code: string; name: string; many: number; amount: number }[] }
+/** Where a good of a country goes, a turn: the lines add up to what stockView says it uses. */
+export function whoUses(nation: string, id: StockId): UseLine[] {
+  const f = flowsNow().get(nation), k = STOCK_AT[id]; if (!f) return [];
+  const paid = nation === playerActor() ? nextBills().bag : null, make = paid ? paid[id] ?? 0 : f.make[k], used = stockView(nation)[k].used, sum = f.base[k] + f.extra[k] - f.make[k] + make;
+  const of = burnByCode(nation, id), raw = of.reduce((n, x) => n + x.amount, 0), over = raw - f.who.built[k];
+  // works that rest burn nothing: what they do not take is left off their line
+  if (over > 1e-9) { const makers = of.filter((x) => WORK_CODES.has(x.code)), all = makers.reduce((n, x) => n + x.amount, 0); if (all > 0) for (const x of makers) x.amount = Math.max(0, x.amount - (over * x.amount) / all); }
+  const lines: UseLine[] = [
+    { id: 'people', label: id === 'FOOD' ? 'Our people eat' : 'Our people, at home and on the road', amount: f.who.people[k] },
+    { id: 'old', label: 'Works that always stood', amount: f.who.old[k] }, { id: 'fires', label: 'Power stations', amount: f.who.fires[k] },
+    { id: 'built', label: 'What we built', amount: f.who.built[k], of: of.filter((x) => x.amount > 1e-9).sort((a, b) => b.amount - a.amount) },
+    { id: 'make', label: 'Building sites and factories', amount: make }, { id: 'forces', label: 'The forces', amount: f.who.forces[k] }, { id: 'march', label: 'Columns on the march', amount: used - sum },
+  ];
+  return lines.filter((l) => l.amount > 1e-6).sort((a, b) => b.amount - a.amount);
+}
+const WORK_CODES = new Set(Object.values(WORKS).map((w) => w.code));
+
 /** The granaries are running down: only then can less food from abroad end in hunger. While they hold, it means dearer bread and no more. */
 export function hungerNear(nation: string): boolean {
   const r = stockView(nation).find((x) => x.id === 'FOOD');
@@ -533,7 +544,7 @@ function depotLess(nation: string, bag: Bag, why: string): Depot {
 }
 
 /** Money, resources and turns to raise one unit of this type (and catalogue model). Money is Infinity where the nation has no such arm. */
-export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => ({ money: priceOf(nation, type, model), bag: recipeOf(type), turns: turnsFor(nation, type, model) });
+export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => { const b = model ? batteryBill(nation, model) : null; return { money: b?.money ?? priceOf(nation, type, model), bag: b?.bag ?? recipeOf(type), turns: turnsFor(nation, type, model) }; };
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
 export { deals, cancelDeal, renewDeal, marketView, listingsFor, posts, post, reprice, withdraw, sellTo, askOf, canPost, buy, sellersOf, buyATurn, tradeReport } from '@/store/stockTrade';

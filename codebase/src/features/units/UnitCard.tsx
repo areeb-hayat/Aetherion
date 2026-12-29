@@ -131,7 +131,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {ours && domain === 'land' && <ArmsMix units={store.units.filter((x) => x.nation === u.nation && x.location === u.location && isActive(x))} />}
         {u.type === 'CARRIER' && <Deck ship={u} ours={ours} />}
         <Section id="unit.about" picture="aim" title="What it can do" defaultOpen><div className="space-y-2">
-        <Abilities u={u} units={store.units} />
+        <Abilities u={u} />
         {!!u.kit?.length && <p className="text-th-label" data-testid="unit-kit">Carries {u.kit.map((k) => KITS[k]?.name.toLowerCase()).join(', ')}</p>}
         {ours && kitsFor(u).map((k) => <Button key={k} className="w-full" onClick={() => { const r = giveKit(k, u.id); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Give it {KITS[k].name.toLowerCase()}</Button>)}
         </div></Section>

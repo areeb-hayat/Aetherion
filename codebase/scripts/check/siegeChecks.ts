@@ -2,7 +2,7 @@
 import { mainZone } from '@/store/zonePlace';
 import { SIEGE, CALIBRATION, SUPPLY as OUT, MORALE, WEATHER, WAR_SCORE } from '@/config/combatDictionary';
 import { SUPPLY } from '@/config/combat';
-import { surrounded, shut, ringPlan, storesFor, dayOfSiege, givesUp, turnsToFall, siegeUnrest, cityShare, breakoutOdds, assaultFire, airliftShare, foodWords, siegeSelfCheck, type Approach, type SiegeState } from '@/sim/siege';
+import { surrounded, shut, ringPlan, storesFor, dayOfSiege, givesUp, turnsToFall, siegeUnrest, cityShare, breakoutOdds, assaultFire, foodWords, siegeSelfCheck, type Approach, type SiegeState } from '@/sim/siege';
 import { siegeEffects, isShutIn, siegeLegitimacy, siegeUnrestAt, stoppedBySiege } from '@/sim/siegeChannel';
 import { occupiedShare } from '@/sim/occupationChannel';
 import { useSieges, siegeAt, cityZone, stormedToday, surroundCity, assaultCity, offerCorridor, surrenderCity, breakOut, siegeWords } from '@/store/siegeWar';
@@ -109,7 +109,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     ok(turnsToFall(typical, 85, { ...base, shelled: true }) <= turnsToFall(typical, 85, base), 'shelling never makes it last longer');
     ok(turnsToFall(typical, 85, { ...base, corridor: true }) > turnsToFall(typical, 85, base), 'letting civilians out makes it last longer: fewer mouths');
     ok(turnsToFall(typical, 85, { ...base, sea: true }) === Infinity && turnsToFall(typical, 85, { ...base, air: 1 }) === Infinity, 'a city fed by sea or wholly by air does not starve');
-    ok(turnsToFall(typical, 85, { ...base, air: 0.5 }) > turnsToFall(typical, 85, base) && airliftShare(1, 1e6) < airliftShare(3, 1e6) && airliftShare(99, 1e6) === 1, 'half its needs flown in buys time');
+    ok(turnsToFall(typical, 85, { ...base, air: 0.5 }) > turnsToFall(typical, 85, base), 'half its needs flown in buys time');
 
     const play = (o: Partial<typeof base>, turns: number) => { let s = typical, m = 0, by = 0; for (let i = 0; i < turns * 7; i++) { const r = dayOfSiege(s, { ...base, ...o, road: false }); s = r; m += r.morale; by += r.shame.besieger; } return { s, m, by }; };
     const plain = play({}, 9), cor = play({ corridor: true }, 9);
@@ -202,24 +202,16 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
       day();
       ok(!!siegeAt(pid) && !battlePids().includes(pid), 'dug in all round it, they wait for hunger instead');
     }
-    // flown in, patched, and when an AI storms
+    // patched, and when an AI storms
     {
       const { pid, far } = stage();
       surroundCity(pid); day();
-      const s = siegeAt(pid)!;
-      const n = Math.ceil(s.people / SIEGE.airliftFeeds);
-      const plane = U().units.find((u) => u.nation === 'PAK')!;
-      const fly = (k: number) => useUnitStore.setState((st) => ({ units: [...st.units.filter((u) => !u.id.startsWith('PAK-lift')), ...Array.from({ length: k }, (_, i) => ({ ...plane, id: `PAK-lift-${i}`, type: 'TRANSPORT', model: undefined, location: far, zone: undefined, order: undefined, strength: 1 }) as Unit)], rev: st.rev + 1 }));
-      fly(n); day(7);
-      const fedAt = siegeAt(pid)!.stores;
-      fly(0); day(7);
-      ok(fedAt >= s.stores - 1e-6 && siegeAt(pid)!.stores < fedAt - 0.5, `${n} transport squadrons keep it fed; when they stop its food runs down (${s.stores.toFixed(1)}, ${fedAt.toFixed(1)}, ${siegeAt(pid)!.stores.toFixed(1)})`);
       const h = hours(), free = provincesOf('PAK').find((p) => p !== pid && p !== far)!;
       hitZone(pid, 40, h); hitZone(free, 40, h);
       const a0 = wearOf(pid), b0 = wearOf(free);
       mendZones(h + 48);
       ok(a0 > 0 && b0 > 0 && a0 - wearOf(pid) > 0 && a0 - wearOf(pid) < (b0 - wearOf(free)) * 0.5, 'what the guns break in a besieged city is hardly patched');
-      const ai = { ...s, by: 'PAK' };
+      const s = siegeAt(pid)!, ai = { ...s, by: 'PAK' };
       ok(stormedToday(ai, SIEGE.assault.aiRatio, 1, 'IND') && !stormedToday(ai, SIEGE.assault.aiRatio - 0.1, 1, 'IND') && !stormedToday({ ...s, assault: undefined }, 99, 1, 'IND'), 'an AI storms a city at four to one and starves it otherwise; ours is not stormed for us');
     }
     // a besieger's corridor
@@ -311,7 +303,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     ok(short[2] === long[2] && short[3] === long[3], 'and the armies and what nations think of each other');
   });
 
-  run('trapped brigades: a healthy one stands, a beaten one falls into its city, gives up or cuts its way to friendly ground (S3 rules put right)', () => {
+  run('trapped brigades: a healthy one stands, a beaten one goes back one zone, and with no free zone behind it surrenders', () => {
     const { pid, foot, a, d } = stage({ attack: 3, hold: 1 });
     // three of ours alone in the enemy's province, no friendly neighbour: all round it is his
     const land = [...neighbours(pid)].filter((q) => !useWorldStore.getState().provinces.get(q)?.isSea);
@@ -327,18 +319,18 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
       const u = get('trap');
       if (!u) gone++; else if (u.location !== pid) { out++; if (controllerOf(u.location) !== a) stay = 99; } else stay++;
     }
-    ok(out > 0 && gone > 0 && stay === 0, `beaten and cut off, some give up (${gone}) and some cut their way out to our ground (${out})`);
+    ok(gone === 12 && out === 0 && stay === 0, `beaten with no ground of ours behind it, it surrenders (${gone} of 12)`);
     // guns left alone with the enemy do not hold a province by themselves
     useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.id !== 'guard' && u.id !== 'trap' && !(u.nation === d && u.location === pid)), { ...guard, id: 'guns', type: 'ARTILLERY' as const, model: undefined, location: pid, zone: undefined, order: undefined, strength: 1, morale: undefined, posture: undefined }, { ...s.units.find((u) => u.nation === a && u.type === 'INFANTRY')!, id: 'taker', location: pid, zone: undefined, aim: mainZone(pid), order: undefined, strength: 1, morale: undefined, cutDays: 0, posture: undefined }], rev: s.rev + 1 }));
     let left = 0; while (left < 20 && get('guns')?.location === pid) { day(); left++; }
     ok(left < 20, `guns whose infantry is gone do not hold a province alone (${left} days)`);
-    // a beaten defender with no road back goes into its city
+    // a beaten defender goes back one zone of its own ground
     const t = stage({ attack: 6, hold: 1 });
     const round = [...neighbours(t.pid)].filter((q) => !useWorldStore.getState().provinces.get(q)?.isSea);
     const field = t.z.nb.find((n) => zoneProvince(n) === t.pid)!;
     useUnitStore.setState((s) => ({ control: { ...s.control, ...Object.fromEntries(round.map((q) => [q, 'IND'])) }, units: s.units.map((u) => (t.inside.includes(u.id) ? { ...u, zone: field } : u)), rev: s.rev + 1 }));
-    let n = 0; while (n < 40 && get(t.inside[0])?.zone !== t.z.id && get(t.inside[0])) { day(); n++; }
-    ok(get(t.inside[0])?.zone === t.z.id, `beaten in the field with every road cut, it shuts itself up in ${t.z.n ?? 'the city'} (day ${n})`);
+    let n = 0; while (n < 40 && get(t.inside[0])?.zone === field) { day(); n++; }
+    ok(!get(t.inside[0]) || (zoneById(field)!.nb.includes(get(t.inside[0])!.zone!) && get(t.inside[0])!.location === t.pid), `beaten in the field it goes back one zone (day ${n})`);
   });
 
   run('war score and weather: real battles write the ledger; bad days come with the season, the same on every load (S1 and S3 gaps)', () => {

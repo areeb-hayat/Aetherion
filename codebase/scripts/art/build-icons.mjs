@@ -21,7 +21,7 @@ b_NXT01 mdi:white-balance-sunny@mdi:atom|b_NXT02 gi:habitat-dome|b_NXT03 mdi:tra
 b_NXT07 mdi:quadcopter@mdi:map-marker|b_NXT08 mdi:hydrogen-station|b_NXT09 mdi:molecule-co2|b_NXT10 mdi:satellite-uplink|b_AIR_BASE mdi:airplane-takeoff|b_NAVAL_YARD mdi:anchor_mdi:waves
 b_ACADEMY gi:barracks-tent|r_wheat gi:wheat|r_rice gi:bowl-of-rice|r_maize gi:corn|r_livestock mdi:cow|r_fish gi:fishing-net
 r_sugar gi:sugar-cane|r_phosphate cart:P|r_tea mdi:tea|r_coffee gi:coffee-beans|r_cocoa gi:chocolate-bar|r_cotton gi:cotton-flower
-r_iron cart:Fe|r_copper cart:Cu|r_bauxite cart:Al|r_nickel cart:Ni|r_zinc cart:Zn|r_tin cart:Sn
+r_iron cart:Fe|r_bauxite cart:Al|r_nickel cart:Ni|r_zinc cart:Zn|r_tin cart:Sn
 r_timber gi:circular-sawblade|r_rubber mdi:tire|r_rare_earths cart:Nd|r_lithium cart:Li|r_cobalt cart:Co|r_titanium cart:Ti
 r_oil gi:oil-pump|r_gas mdi:gas-cylinder|r_coal gi:coal-wagon|r_uranium cart:U|r_gold gi:gold-nuggets|r_gems gi:gems
 u_INFANTRY gi:ak47|u_MECHANISED gi:apc|u_ARMOURED gi:battle-tank|u_ARTILLERY gi:field-gun|u_AIRBORNE gi:parachute|u_SPECIAL_FORCES gi:night-vision

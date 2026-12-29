@@ -18,7 +18,7 @@ import { sellThis } from '@/store/marketOpen';
 import { openFactories, openReady, useFactory } from '@/store/factoryOpen';
 import { askPlace, buildBase, madeButton, noPlace, readyList, storageOf, type Ready } from '@/store/placing';
 import { plantsOf, usePlants } from '@/store/plants';
-import { landPlaces, recruitOptions } from '@/store/recruit';
+import { batteryBill, landPlaces, recruitOptions } from '@/store/recruit';
 import { useSimStore } from '@/store/simStore';
 import { recruitPrice, stockView, useStockpiles } from '@/store/stockpiles';
 import { useUIStore } from '@/store/uiStore';
@@ -73,7 +73,7 @@ export function ArmyRoom() {
 /** What stands up without a factory: its price, its turns, then the same placing. */
 export function RecruitPlain() {
   useFresh(); const me = playerActor() ?? '', [msg, setMsg] = useState(''), have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
-  const list = recruitOptions(me).filter((o) => !unitOf(o.code)).sort((a, b) => Number(b.ok) - Number(a.ok));
+  const list = recruitOptions(me).filter((o) => !unitOf(o.code) || batteryBill(me, o.code)).sort((a, b) => Number(b.ok) - Number(a.ok));
   return (
     <div data-testid="recruit-plain">
       {msg && <p role="alert" className="text-th-row text-th-war">{msg} <Cure plain="fac-two" why={msg} /></p>}

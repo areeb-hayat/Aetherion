@@ -247,12 +247,12 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
     war('CHL', 'IND', 'PAK'); battleDays(3); const plans = planOffensive('IND', 'PAK'); ok(plans.length > 0, `${plans.length} thrusts planned`);
     ok(plans.every((p) => p.fire >= p.defence * OFFENSIVE.ratio - 1e-6), 'none it would more likely lose than win');
     war(); battleDays(3);
-    const near = land('PAK').slice(0, 6), t = frontierWith('IND', 'PAK').find((p) => [...neighbours(p)].filter((q) => controllerOf(q) === 'PAK').length >= 2)!, sides = [...neighbours(t)].filter((q) => controllerOf(q) === 'PAK').slice(0, 2);
+    const near = land('PAK').slice(0, 6), byUs = (p: number) => land('PAK').filter((u) => distanceKm(u.location, p) <= OFFENSIVE.reachKm).length, t = frontierWith('IND', 'PAK').filter((p) => [...neighbours(p)].filter((q) => controllerOf(q) === 'PAK').length >= 2).sort((a, b) => byUs(b) - byUs(a))[0], sides = [...neighbours(t)].filter((q) => controllerOf(q) === 'PAK').slice(0, 2);
     const list = near.map((u, i) => ({ ...u, location: sides[i < 4 ? 0 : 1] })); ok(new Set(C.fromAllSides(list, t).slice(0, 2).map((u) => u.location)).size === 2, 'the first two brigades come from two sides');
     // fog: the same three brigades in the same place, first a few it has seen, then a few it has not
     const view = seenBy('PAK')!, known = land('IND').filter((u) => view.has(u.id)).slice(0, 3), hidden = land('IND').filter((u) => !view.has(u.id)).slice(0, 3);
-    const guess = (l: Unit[]) => { const kept = U().units; useUnitStore.setState((s) => ({ units: s.units.filter((u) => !(u.nation === 'IND' && domainOfType(u.type) === 'land')).concat(l.map((u) => ({ ...u, location: t, order: undefined, strength: 1 }))), rev: s.rev + 1 })); const w: { target: number; short: Unit[] }[] = [], p = planOffensive('PAK', 'IND', w).find((x) => x.target === t); useUnitStore.setState((s) => ({ units: kept, rev: s.rev + 1 })); return p?.defence ?? (w.some((x) => x.target === t) ? Infinity : -1); };
-    ok(known.length === 3 && hidden.length === 3 && guess(known) !== 0 && guess(hidden) === 0, 'troops it has not found do not change its plan');
+    const guess = (l: Unit[]) => { const kept = U().units; useUnitStore.setState((s) => ({ units: s.units.filter((u) => !(u.nation === 'IND' && domainOfType(u.type) === 'land')).concat(l.map((u) => ({ ...u, location: t, order: undefined, strength: 1 }))), rev: s.rev + 1 })); const w: { target: number; short: Unit[] }[] = [], all = planOffensive('PAK', 'IND', w); useUnitStore.setState((s) => ({ units: kept, rev: s.rev + 1 })); return JSON.stringify([all, w.map((x) => x.target)]); };
+    ok(known.length === 3 && hidden.length === 3 && guess(known) !== guess([]) && guess(hidden) === guess([]), 'troops it has not found do not change its plan, those it has found do');
     // a target too strong for now: mass next to it
     for (const u of land('IND')) put(u.id, { location: t, order: undefined, strength: 1, posture: 'ENTRENCH' });
     const inland = provincesOf('PAK').filter((p) => ![...neighbours(p)].some((q) => controllerOf(q) === 'IND') && landmass(p) === landmass(t)).sort((a, b) => distanceKm(a, t) - distanceKm(b, t))[3];
@@ -293,12 +293,6 @@ export function aiMindChecks({ run, ok, freshCampaign, play }: Tools) {
     war(); s = siege('PAK', 'IND', 1, 9); for (const u of land('PAK')) if (!s.g.some((x) => x.id === u.id)) put(u.id, { strength: 0.01 }); C.siegeWeek('CHL'); ok(!siegeAt(s.pid)?.breakout, 'weak inside and food left: it holds');
     war(); s = siege('PAK', 'IND', 2, 2); const spare = land('PAK').filter((u) => !s.g.some((x) => x.id === u.id)); for (const u of spare) put(u.id, { strength: 0.01 }); ok(!C.reliefReady('PAK', siegeAt(s.pid)!), 'no army near: nobody marches in alone');
     const out = [...neighbours(s.pid)].find((p) => controllerOf(p) === 'PAK')!; spare.slice(0, 10).forEach((u) => put(u.id, { strength: 1, location: out, order: undefined })); ok(C.reliefReady('PAK', siegeAt(s.pid)!), 'ten brigades beside it: the relief is ready');
-    // by air
-    war('CHL', 'CHN', 'RUS'); s = siege('RUS', 'CHN', 3, 9);
-    const fields = usableBases('RUS', 'AIR_BASE').map((b) => b.province).filter((p) => distanceKm(p, s.pid) > AIRLIFT_KM).sort((a, b) => distanceKm(a, s.pid) - distanceKm(b, s.pid)), base = U().units[0];
-    useUnitStore.setState((x) => ({ units: [...x.units.filter((u) => u.nation !== 'RUS' || domainOfType(u.type) !== 'air'), ...[1, 2].map((i) => ({ ...base, id: `RUS:TRANSPORT:t${i}`, nation: 'RUS', type: 'TRANSPORT' as UnitType, model: undefined, zone: undefined, location: fields[0], strength: 1, order: undefined }))], rev: x.rev + 1 }));
-    ok(distanceKm(fields[0], s.pid) > AIRLIFT_KM, 'the transports stand out of reach of the city'); C.siegeWeek('CHL');
-    const went = U().units.filter((u) => u.id.startsWith('RUS:TRANSPORT:t') && u.order?.kind === 'TRANSFER').map((u) => distanceKm((u.order as { dest: number }).dest, s.pid)); ok(went.length > 0 && went.every((km) => km <= AIRLIFT_KM), `${went.length} fly to a field from where they can feed it`);
     const warm = ACTING_POWERS.filter((n) => temperOf(n).warm >= 0.55).length; ok(warm > 0 && warm < ACTING_POWERS.length, `${warm} governments would let civilians out of a ring`);
   });
 

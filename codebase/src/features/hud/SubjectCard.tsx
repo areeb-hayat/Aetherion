@@ -1,15 +1,17 @@
 /** The card beside the map when something of the top bar is asked for (docs/SPEC_SHIP.md 5): what comes in, what goes out, how long it lasts. The map shows where. */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { DESIGNS } from '@/config/armsDictionary';
 import { amountNumber, amountOf } from '@/lib/amount';
+import { givers } from '@/sim/stockpiles';
 import { REAL } from '@/config/realGoods';
-import { STOCKS, SHORT_BITES, type StockId } from '@/config/stockpiles';
+import { BAR_STOCKS, STOCKS, SHORT_BITES, type StockId } from '@/config/stockpiles';
 import { compact, money, signedMoney } from '@/lib/format';
 import { forTurns } from '@/lib/turnText';
 import { MAP_LIGHT } from '@/config/mapLook';
 import { askedOf } from '@/store/asked';
 import { useSettingsStore } from '@/store/settingsStore';
 import { whyOf } from '@/store/whyMoved';
-import { isFull, isNatural, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
+import { isFull, netOf, valuesNow, VALUES, type ValueId } from '@/store/barFacts';
 import { askBuild, openTopic, showPlace } from '@/store/askOrder';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { legitimacyParts } from '@/sim/regime';
@@ -17,10 +19,9 @@ import { nextTurnMoney } from '@/store/nextTurn';
 import { popFactsFor, popsFor } from '@/sim/popsView';
 import { angerCauses } from '@/sim/pops';
 import { POP_LABEL } from '@/config/pops';
-import { deals, flowsNow, posts, stockView, type StockRow } from '@/store/stockpiles';
+import { deals, posts, stockView, whoUses, type StockRow, type UseLine } from '@/store/stockpiles';
 import { Choice, useTrade } from '@/features/trade/common';
 import { BuyGood, Running, SellGood } from '@/features/trade/Good';
-import { STOCK_IDS } from '@/config/stockpiles';
 import { chancesFor, noChanceWhy, placesOf, sourcesOf } from '@/store/sources';
 import { useRegimeStore } from '@/store/regimeStore';
 import { usePrestige } from '@/store/prestige';
@@ -60,7 +61,7 @@ export function BarRow({ icon, label, value, of, text, tone }: { icon: PaintedNa
 function Key({ id }: { id: StockId }) {
   const { made, could } = askedOf({ kind: 'stock', id }), A = MAP_LIGHT[useSettingsStore((s) => s.light)].asked;
   const line = (color: string, n: number, text: string) => <p className="flex min-h-6 items-center gap-2 text-th-row"><span aria-hidden className="h-4 w-4 shrink-0 border-th border-th-line" style={{ background: color }} /><b>{n}</b>{text}</p>;
-  return <div data-testid="map-key" className="mb-3 border-b border-th-hair pb-3">{line(A.made, made.size, isNatural(id) ? ' places with works on it' : ' places make it')}{isNatural(id) && line(A.could, could.size, ' have it and give little: no works yet')}</div>;
+  return <div data-testid="map-key" className="mb-3 border-b border-th-hair pb-3">{line(A.made, made.size, givers(id).length ? ' places with works on it' : ' places make it')}{givers(id).length > 0 && line(A.could, could.size, ' have it and give little: no works yet')}</div>;
 }
 const Head = ({ children }: { children: string }) => <h3 className="mb-1 mt-4 border-t border-th-hair pt-3 text-th-row font-semibold">{children}</h3>;
 function PlaceRow({ pid, text, onClick }: { pid: number; text: string; onClick?: () => void }) {
@@ -69,16 +70,16 @@ function PlaceRow({ pid, text, onClick }: { pid: number; text: string; onClick?:
 
 /** One page for one good: what comes and goes, and the three ways to change it. */
 function Stock({ id }: { id: StockId }) {
-  const me = playerActor() ?? '', r = stockView(me).find((x) => x.id === id)!, f = flowsNow().get(me), k = STOCK_IDS.indexOf(id), home = f?.base[k] ?? 0, forces = Math.max(0, r.used - home), net = netOf(r), side = useTrade((s) => s.side);
-  const top = Math.max(r.mined, r.bought, home, forces, r.sold, 0.1), still = Math.abs(net) < 0.005 * Math.max(r.used, 1), name = STOCKS[id].label.toLowerCase(), bill = deals().filter((d) => d.get.bag?.[id] && d.give.money && !d.waited).reduce((n, d) => n + d.give.money! * d.arrives, 0), asked = posts().filter((p) => p.res === id && p.bids?.length).length;
+  const me = playerActor() ?? '', r = stockView(me).find((x) => x.id === id)!, lines = whoUses(me, id), net = netOf(r), side = useTrade((s) => s.side);
+  const top = Math.max(r.mined, r.bought, r.sold, 0.1, ...lines.map((l) => l.amount)), still = Math.abs(net) < 0.005 * Math.max(r.used, 1), name = STOCKS[id].label.toLowerCase(), bill = deals().filter((d) => d.get.bag?.[id] && d.give.money && !d.waited).reduce((n, d) => n + d.give.money! * d.arrives, 0), asked = posts().filter((p) => p.res === id && p.bids?.length).length;
   return (
     <CardFrame title={STOCKS[id].label} icon={<Painted name={id} size={32} />} onClose={close}>
       <LastTurn id={id} />
+      {!isBar(id) && <p data-testid="good-for" className="mb-2 border-l-4 border-th-line pl-3 text-th-row">{STOCKS[id].use}{id === 'BLAST' ? enoughFor(r.stock) : ''}</p>}
       <p className="mb-2 text-th-row"><b className="text-th-title">{amountOf(id, r.stock)}</b> held{r.short ? <b className="text-th-war">, only {Math.round(r.fill * 100)}% of the need is met</b> : r.turnsLeft !== null && !still ? <span className={r.turnsLeft < 6 ? 'font-semibold text-th-war' : ''}>, lasts {forTurns(r.turnsLeft)}</span> : isFull(r) && (net > 0 || r.rested > 0) ? r.rested > 0 ? ', and the store is full: the works rest' : ', and the store is full: what we make on top is lost' : still ? ', and steady' : ', and growing'}</p>
       <BarRow icon="build" label="We make" value={r.mined} of={top} text={`+${amountNumber(id, r.mined)}`} tone="good" />
       <BarRow icon="trade" label="From abroad" value={r.bought} of={top} text={`+${amountNumber(id, r.bought)}`} tone="info" />
-      <BarRow icon="people" label="The country uses" value={home} of={top} text={less(id, home)} tone="muted" />
-      <BarRow icon="soldiers" label="Forces, works and growth" value={forces} of={top} text={less(id, forces)} tone="war" />
+      {lines.map((l) => <UseRow key={l.id} l={l} id={id} top={top} />)}
       {r.sold > 0 && <BarRow icon="money" label="Sold abroad" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
       <p data-testid="good-net" className="mt-2 flex items-baseline justify-between gap-2 border-t border-th-ink pt-2 text-th-row"><span>A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}{bill > 0 && <span className="text-th-muted">, for {money(bill)}</span>}</span><b className={`text-th-title ${still ? '' : net < 0 ? 'text-th-war' : 'text-th-good'}`}>{still ? '0' : `${net < 0 ? '−' : '+'}${amountNumber(id, Math.abs(net))}`}</b></p>
       <div className="mb-3 mt-3"><Choice label={`What to do about ${name}`} value={side} onChange={(v) => useTrade.setState({ side: v })} options={[{ v: 'buy' as const, text: 'Buy' }, { v: 'sell' as const, text: asked ? 'Sell: answered' : 'Sell' }, { v: 'make' as const, text: 'Make more' }]} /></div>
@@ -86,6 +87,19 @@ function Stock({ id }: { id: StockId }) {
       {side === 'buy' ? <BuyGood key={id} me={me} id={id} row={r} /> : side === 'sell' ? <SellGood key={id} id={id} row={r} /> : <MakeMore id={id} r={r} />}
     </CardFrame>
   );
+}
+const isBar = (id: StockId) => BAR_STOCKS.includes(id);
+/** How many of the missiles we can make the explosives in store would fill. */
+const enoughFor = (have: number): string => { const m = Object.values(DESIGNS).filter((d) => d.kind === 'MISSILE' && (d.needs.BLAST ?? 0) > 0 && d.name === 'Cruise missile')[0]; return m ? `. What we hold fills ${Math.floor(have / m.needs.BLAST!).toLocaleString('en-US')} cruise missiles.` : ''; };
+const USE_ICON: Record<UseLine['id'], PaintedName> = { people: 'people', old: 'build', fires: 'volt', built: 'build', make: 'build', forces: 'soldiers', march: 'soldiers', sold: 'money' };
+const USE_GO: Partial<Record<UseLine['id'], () => void>> = { people: () => openTopic('nation.living'), fires: () => useUIStore.getState().openSubject({ kind: 'grid', id: 'grid' }), make: () => openTopic('build.now'), forces: () => openTopic('army.strength'), march: () => openTopic('army.strength') };
+/** One line of what is used: a click opens who it is, or the list of our buildings that take it. */
+function UseRow({ l, id, top }: { l: UseLine; id: StockId; top: number }) {
+  const [open, setOpen] = useState(false), go = l.of?.length ? () => setOpen(!open) : USE_GO[l.id];
+  return (<div data-use={l.id}>
+    <button data-noorder data-plain disabled={!go} aria-expanded={l.of?.length ? open : undefined} onClick={go} className="block w-full text-left hover:bg-th-header disabled:hover:bg-transparent"><BarRow icon={USE_ICON[l.id]} label={`${l.label}${go ? ' ›' : ''}`} value={l.amount} of={top} text={less(id, l.amount)} tone={l.id === 'forces' || l.id === 'march' ? 'war' : 'muted'} /></button>
+    {open && l.of!.map((x) => <p key={x.code} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair pl-8 text-th-row"><span>{x.name}{x.many >= 1.5 ? `, ${Math.round(x.many)}` : ''}</span><b>{less(id, x.amount)}</b></p>)}
+  </div>);
 }
 function MakeMore({ id, r }: { id: StockId; r: StockRow }) {
   const chances = chancesFor(id), sources = sourcesOf(id);

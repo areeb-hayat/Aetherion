@@ -1,22 +1,15 @@
-/** Slice 13: three lengths of campaign, three ages, and the great events of the world. */
-import { AGES, EVENTS, EVENT_IDS, PROJECT_AGE, STORY_AGE } from '@/config/ages';
-import { GAME } from '@/config/victories';
-import { PROJECTS } from '@/config/projects';
-import { opensIn } from '@/features/winning/Ages';
+/** The great events of the world. */
+import { EVENTS, EVENT_IDS } from '@/config/worldEvents';
 import { priceIndex } from '@/sim/market';
 import { growthFactor, growthRate } from '@/sim/growth';
 import { nationLedger } from '@/sim/nationLedger';
 import { unrestImpulseOf } from './unrestOf';
-import { ageAt, ageStart, techNotYet } from '@/store/age';
 import { boostRate } from '@/store/boosts';
-import { buildOptions } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { offered, stageOf, useProjects, whyNotProject } from '@/store/projects';
-import { researchRate, startResearch, techTree, useResearchStore } from '@/store/research';
-import { useSessionStore } from '@/store/sessionStore';
+import { useProjects } from '@/store/projects';
+import { useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
-import { ripe } from '@/store/stories';
 import { dueIn, eventTurn, publishEvents, running, strike, useWorldEvents, wordsOf, worldEventsWeek } from '@/store/worldEvents';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
@@ -26,28 +19,9 @@ export function ageChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
   const set = (h: number) => { useSimStore.setState({ gameHours: h }); useEconomyStore.getState().recompute(); };
   const begin = (id: string) => { k.freshCampaign(id); set(0); return playerActor()!; };
   const gdp = (n: string) => nationLedger(n)?.gdp ?? 0;
-  run('ages: 1. one length for every game: nothing is left that makes a campaign faster or slower, or the world gentler or harder', () => {
-    begin('IND'); const left = Object.keys(useSessionStore.getState().options).filter((x) => /pace|difficulty|length|level/i.test(x)); ok(!left.length, 'the options of a campaign hold no level and no length');
-    ok(GAME.turns === 780 && GAME.rivals === 4, `${GAME.turns} turns to the end year, ${GAME.rivals} rivals`);
-    const some = ['IND', 'USA', 'CHN', 'EST', 'BRA', 'NGA'], g0 = some.map(gdp); set(260 * WEEK); const growth = some.reduce((t, n, i) => t + Math.log(gdp(n) / g0[i]), 0) / some.length / 5; ok(growth > 0.01 && growth < 0.07, `output grows ${(growth * 100).toFixed(1)}% a year in six countries, as in the real world`);
-  });
-  run('ages: 2. rise, rivalry, reckoning: each opens its own', () => {
-    {
-      begin('IND'); const at = [0, 1, 2].map(ageStart); ok(at[0] === 0 && at[1] < at[2] && at[2] < GAME.turns * 0.75, `the ages begin in turns 1, ${at[1]} and ${at[2]} of ${GAME.turns}`);
-      set(at[1] * WEEK - 1); const before = ageAt(); set(at[1] * WEEK); ok(before === 0 && ageAt() === 1, 'to the turn');
-    }
-    const me = begin('IND'); useResearchStore.setState({ done: { [me]: ['satellites', 'hydrogen', 'datacentres', 'drones', 'mediumMissiles'] } });
-    for (const i of [0, 1, 2] as const) {
-      set(ageStart(i) * WEEK); const o = opensIn(i); if (i) ok(o.projects.length > 1 && o.weapons.length > 2 && o.crises.length > 1, `${AGES[i].label}: ${o.projects.join(', ')}; ${o.weapons.join(', ')}; ${o.crises.join(', ')}`);
-      for (const [w, a] of Object.entries(PROJECT_AGE)) ok(/Opens with/.test(whyNotProject(me, w as 'space') ?? '') === a > i, `${PROJECTS[w as 'space'].label} ${a > i ? 'waits' : 'is open'}: ${whyNotProject(me, w as 'space') ?? 'yes'}`);
-      for (const [s, a] of Object.entries(STORY_AGE)) if (a > i) ok(!ripe(s as 'bank', me, ageStart(i) * WEEK), 'its crises too');
-    }
-    ok(offered(me).length > 10, 'and all of them are offered from the start, with the reason');
-    set(0); const late = techTree(me).filter((t) => t.why?.startsWith('Opens with')); ok(late.length > 8 && late.every((t) => !startResearch(t.id).ok && !TEXT.test(t.why!)), `${late.length} studies wait: ${late[0].name}: ${late[0].why}`); set(ageStart(2) * WEEK); ok(!techTree(me).some((t) => t.why?.startsWith('Opens with')) && !techNotYet(2038), 'none in the last age');
-  });
-  run('ages: 3. the great events: each changes the board, ends, and is told', () => {
+  run('events: 1. the great events: each changes the board, ends, and is told', () => {
     for (const id of EVENT_IDS) {
-      const me = begin('IND'), h = eventTurn(EVENTS[id].age) * WEEK; set(h); const fuel = priceIndex('oil', 1), all = [...useWorldStore.getState().nations.keys()], calm = unrestImpulseOf(me);
+      const me = begin('IND'), h = eventTurn(0) * WEEK; set(h); const fuel = priceIndex('oil', 1), all = [...useWorldStore.getState().nations.keys()], calm = unrestImpulseOf(me);
       if (id === 'machine') useResearchStore.setState({ done: { USA: ['datacentres'], CHN: ['datacentres'], EST: ['datacentres'], KOR: ['datacentres'], DEU: ['datacentres'], FRA: ['datacentres'] } });
       const e = strike(id, h), D = EVENTS[id]; set(h + 20 * WEEK); const up = all.filter((n) => boostRate(n, h + 20 * WEEK) > 0).length, down = all.filter((n) => boostRate(n, h + 20 * WEEK) < 0).length;
       const says = [D.says, ...D.does, D.advice].map((x) => wordsOf(e, x)); ok(!says.some((x) => TEXT.test(x)) && running(h + WEEK).length === 1 && !running(e.until + 1).length, `${D.label}: ${says.slice(1, 3).join('; ')} (${up} grow, ${down} shrink)`);
@@ -57,9 +31,9 @@ export function ageChecks(run: Run, ok: Ok, k: { freshCampaign: (id: string) => 
       publishEvents(e.until + 1);
     }
   });
-  run('ages: 4. one in each age, by itself, and different campaigns bring different ones', () => {
-    begin('IND'); for (let t = 1; t <= GAME.turns; t++) { useSimStore.setState({ gameHours: t * WEEK }); worldEventsWeek(t * WEEK); }
-    const past = useWorldEvents.getState().past; ok(past.length === 3 && past.every((e, i) => e.age === i), past.map((e) => `${EVENTS[e.id].label} in turn ${e.from / WEEK}`).join(', '));
-    const seen = new Set<string>(); for (let i = 0; i < 40; i++) { useWorldEvents.setState({ luck: i * 7919 }); seen.add(([0, 1, 2] as const).map(dueIn).join()); } ok(seen.size >= 6, `${seen.size} different courses in 40 campaigns`);
+  run('events: 2. they come by themselves, each once before any comes again, and never the same way twice', () => {
+    begin('IND'); const last = eventTurn(6); for (let t = 1; t <= last; t++) { useSimStore.setState({ gameHours: t * WEEK }); worldEventsWeek(t * WEEK); }
+    const past = useWorldEvents.getState().past; ok(past.length === 7 && new Set(past.slice(0, 6).map((e) => e.id)).size === 6, past.map((e) => `${EVENTS[e.id].label} in turn ${e.from / WEEK}`).join(', '));
+    const seen = new Set<string>(); for (let i = 0; i < 40; i++) { useWorldEvents.setState({ luck: i * 7919 }); seen.add([0, 1, 2].map(dueIn).join()); } ok(seen.size >= 20, `${seen.size} different courses in 40 campaigns`);
   });
 }

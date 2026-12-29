@@ -7,7 +7,6 @@ import { gloryOf } from '@/store/aims';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useVictories } from '@/store/victories';
-import { VICTORIES } from '@/config/victories';
 import { useWorldStore } from '@/store/worldStore';
 import { Button } from '@/ui/kit';
 import { worldPainter } from './worldCanvas';
@@ -25,7 +24,7 @@ export async function paintPicture(): Promise<HTMLCanvasElement> {
   const write = (s: string, px: number, py: number, size: number, weight = 600, align: CanvasTextAlign = 'left', colour = INK, most?: number) => { g.font = `${weight} ${size}px ${FONT}`; g.textAlign = align; g.fillStyle = colour; g.fillText(s, px, py, most); };
   write(nation?.name ?? '', x, 86, 58, 800, 'left', INK, 900); write(`${gameDate(was?.at ?? 0)} to ${gameDate(h)}`, W - 40, 82, 32, 600, 'right');
   const facts: [string, string][] = [['Glory', `${glory.total} of 100`], ['Our land', `${((now?.land ?? 0) * 100).toFixed(1)}% of the world`], ['Output a year', money(now?.gdp ?? 0)], ['Since we began', was?.gdp ? `${now && now.gdp >= was.gdp ? '+' : '−'}${Math.abs(Math.round(((now?.gdp ?? was.gdp) / was.gdp - 1) * 100))}%` : '']];
-  if (v.won) facts.push([v.won.nation === me ? 'Won' : `${useWorldStore.getState().nations.get(v.won.nation)?.name} won`, VICTORIES[v.won.victory].won.replace(v.won.nation === me ? ' its ' : '\n', ' our ')]);
+  if (v.won) facts.push([v.won.nation === me ? 'Won' : `${useWorldStore.getState().nations.get(v.won.nation)?.name} won`, 'half of the world']);
   const each = (W - 80) / facts.length; facts.forEach(([a, b], i) => { write(a, 40 + i * each, 786, 24, 500, 'left', '#6b6152', each - 20); write(b, 40 + i * each, 826, 38, 800, 'left', INK, each - 20); });
   write('Daisy Doctrine', W - 40, 872, 24, 700, 'right', '#6b6152'); return c;
 }

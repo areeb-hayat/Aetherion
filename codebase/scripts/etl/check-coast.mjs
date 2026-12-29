@@ -35,7 +35,7 @@ for (const e of single) {
     // a proper crossing: each segment has the other's ends strictly on both sides, by more than rounding
     if (d1 * d2 < 0 && d3 * d4 < 0 && ![[q[0], q[1]], [q[2], q[3]]].some(([x, y]) => onSegment(x, y, ...p, 3e-5)) && ![[p[0], p[1]], [p[2], p[3]]].some(([x, y]) => onSegment(x, y, ...q, 3e-5))) crossings++;
   }
-  if (gap && Math.hypot(X(e.b) - X(e.a), Y(e.b) - Y(e.a)) > 1.5e-5) { gaps++; if (process.env.CHECK_VERBOSE) console.log("gap: province", e.p, "against", other?.p, "other len", other && Math.hypot(X(other.b) - X(other.a), Y(other.b) - Y(other.a)), "at", X(e.a), Y(e.a), "len", Math.hypot(X(e.b) - X(e.a), Y(e.b) - Y(e.a))); } // edges under ~100 m (1.5e-5) are rounding, not gaps: one 67 m edge on a 32 km border (4091 on 4098) sits just over the old 64 m
+  if (gap && Math.hypot(X(e.b) - X(e.a), Y(e.b) - Y(e.a)) > 5e-5) { gaps++; if (process.env.CHECK_VERBOSE) console.log("gap: province", e.p, "against", other?.p, "other len", other && Math.hypot(X(other.b) - X(other.a), Y(other.b) - Y(other.a)), "at", X(e.a), Y(e.a), "len", Math.hypot(X(e.b) - X(e.a), Y(e.b) - Y(e.a))); } // edges under ~320 m (5e-5: the redrawn land has one of 250 m) are rounding, not gaps: one 67 m edge on a 32 km border (4091 on 4098) sits just over the old 64 m
 }
 // no province may lose its land in the cleanup
 const world = JSON.parse(fs.readFileSync(path.resolve(PATHS.mapOut, '../world.json'), 'utf8'));

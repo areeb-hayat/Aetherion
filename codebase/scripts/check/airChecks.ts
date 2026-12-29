@@ -6,7 +6,7 @@ import { resolveStrike } from '@/sim/air';
 import { swing, upset } from '@/sim/luck';
 import { badWeather } from '@/sim/weather';
 import { airWarDay, forecastStrike } from '@/store/airWar';
-import { skyReader } from '@/store/sky';
+import { onGuard, skyReader } from '@/store/sky';
 import { seaBattle } from '@/store/navalWar';
 import { shotsUsed, useShots, useWarfare } from '@/store/warfare';
 import { useWarLedger } from '@/store/warLedger';
@@ -52,7 +52,7 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     return key;
   }
   const put = (id: string, x: Partial<Unit>) => useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === id ? { ...u, ...x } : u)), rev: s.rev + 1 }));
-  const patrolAt = (id: string, pid: number, x: Partial<Unit> = {}) => put(id, { location: pid, order: { kind: 'MISSION', mission: 'PATROL', target: pid }, ...x });
+  const patrolAt = (id: string, pid: number, x: Partial<Unit> = {}) => put(id, { location: pid, order: undefined, ...x });
   const site = (pid: number, nation: string, tier: 'small' | 'large', n = 0) => {
     const id = `${pid}:t${n}`;
     useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, pid, code: SHIELD[tier].code, nation, doneAt: 0, startedAt: 0, cost: 0 } as never] } }));
@@ -92,15 +92,15 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     ok(reaches(100, drawn(1)) === 100 * (1 - AIR_WAR.absorb.share) && reaches(10, drawn(1)) === 0 && reaches(10, 0) === 10, 'a strong shield takes its share of a blow and lets a weak one do nothing; without a shield all of it lands');
     // aircraft
     ok(isStealthy({ type: 'BOMBER', model: 'BMB-04' }) && !isStealthy({ type: 'BOMBER', model: 'BMB-02' }) && exposureOf({ type: 'HELICOPTER', model: 'HEL-01' }) < 1, 'the flying wing is stealthy, the jet bomber is not, and helicopters come in low');
-    const none = { patrol: [], scramble: [], aew: false }, sam = { id: 'm', type: 'SAM_LONG' as const, power: 1 };
-    const loss = (exposure: number) => resolveStrike({ strikers: [{ id: 's', type: 'BOMBER', power: 1, exposure }], escorts: [], aew: false }, { ...none, sams: [sam] }, 1).losses.get('s')!;
+    const none = { patrol: [], scramble: [], radar: false }, sam = { id: 'm', type: 'SAM_LONG' as const, power: 1 };
+    const loss = (exposure: number) => resolveStrike({ strikers: [{ id: 's', type: 'BOMBER', power: 1, exposure }], escorts: [] }, { ...none, sams: [sam] }, 1).losses.get('s')!;
     ok(Math.abs(loss(0.3) / loss(1) - 0.3) < 1e-9, 'stealth cuts what a shield does to an aircraft by its share');
     ok(sortiesAt(1, INFRA_FAILS_AT) === 1 && Math.abs(sortiesAt(INFRA_FAILS_AT, INFRA_FAILS_AT) - AIR_WAR.crateredSorties) < 1e-9 && sortiesAt(0.75, INFRA_FAILS_AT) < 1, 'cratered runways cut how many aircraft get up, by how cratered they are');
     ok(supplyFire(0) === 1 && supplyFire(1) < supplyFire(0.5), 'a side short of ammunition fires less');
     ok(holderOf(2, 1) === 'contested' && holderOf(3, 1) === 'ours' && holderOf(1, 3) === 'theirs' && holderOf(0, 0) === null, 'three to one holds a sky, two to one contests it');
   });
 
-  run('air: patrols contest a sky, the winner is known, and the troops and ships below feel it', () => {
+  run('air: fighters on guard contest a sky, the winner is known, and the troops and ships below feel it', () => {
     stage((u) => u.type === 'FIGHTER');
     const pid = provincesOf('PAK').find((p) => !useWorldStore.getState().provinces.get(p)!.isSea)!;
     const ind = U().units.filter((u) => u.nation === 'IND' && u.type === 'FIGHTER').slice(0, 4).map((u) => u.id), pak = U().units.filter((u) => u.nation === 'PAK' && u.type === 'FIGHTER').slice(0, 2).map((u) => u.id);
@@ -147,7 +147,7 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
 
   run('air: what a strike meets (weather, damaged runways, sites on the way in, surprise)', () => {
     stage((u) => (u.type === 'STRIKE' && u.nation === 'IND') || u.type === 'FIGHTER');
-    const sq = U().units.find((u) => u.nation === 'IND' && u.type === 'STRIKE')!;
+    const near = provincesOf('PAK'), off = (u: Unit) => Math.min(...near.map((p) => distanceKm(u.location, p))), sq = U().units.filter((u) => u.nation === 'IND' && u.type === 'STRIKE').sort((a, b) => off(a) - off(b) || (a.id < b.id ? -1 : 1))[0];
     // a target with a Pakistani district between it and the base
     const base = sq.location;
     const pak = provincesOf('PAK').filter((p) => distanceKm(base, p) <= 650);
@@ -229,17 +229,15 @@ export function airChecks({ run, ok, freshCampaign }: { run: (n: string, f: () =
     ok(blob.includes('shots') && blob.includes('skies'), 'the shots used and the skies held are in the save');
   });
 
-  run('air: the computer flies patrols and keeps some fighters home; a carrier covers its fleet; no kilometres on the screens', () => {
+  run('air: fighters guard by themselves; a carrier covers its fleet; no kilometres on the screens', () => {
     stage((u) => u.type === 'FIGHTER' || u.type === 'CARRIER');
     const front = provincesOf('PAK').filter((p) => !useWorldStore.getState().provinces.get(p)!.isSea).sort((a, b) => a - b)[0];
     const bdes = U().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land').slice(0, 3);
     for (const b of bdes) put(b.id, { location: front });
     day(2);
     const f = U().units.filter((u) => u.nation === 'PAK' && u.type === 'FIGHTER' && isActive(u));
-    const up = f.filter((u) => u.order?.kind === 'MISSION' && u.order.mission === 'PATROL');
-    ok(up.length >= 1 && up.length <= AIR_WAR.ai.patrols && f.length - up.length >= Math.floor(f.length * AIR_WAR.ai.atHome), `Pakistan puts ${up.length} of ${f.length} fighter squadrons over the front and keeps the rest to answer strikes`);
+    ok(f.length > 0 && f.every((u) => !u.order || u.order.kind !== 'MISSION') && f.some((u) => onGuard(u)), `Pakistan's ${f.length} fighter squadrons guard their sky with no order at all`);
     useDiplomacyStore.setState({ wars: {} }); day();
-    ok(!U().units.some((u) => u.nation === 'PAK' && u.order?.kind === 'MISSION' && u.order.mission === 'PATROL'), 'and they come down when the war is over');
     // the carrier
     stage((u) => u.type === 'CARRIER' || u.type === 'STRIKE' || !!u.carrier);
     const cv = U().units.find((u) => u.nation === 'IND' && u.type === 'CARRIER')!, st = U().units.find((u) => u.nation === 'PAK' && u.type === 'STRIKE')!;

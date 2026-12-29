@@ -88,8 +88,8 @@ export function ringOrders(u: Unit): RingOrder[] {
     out.push({ id: 'port', label: 'Port', icon: 'port', enabled: home !== undefined && home !== u.location, run: () => { if (home !== undefined) { const r = st.sail(u.id, home); tell(r.ok ? `${name} returning to port` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } } });
     if (SEA_MINES.layers.includes(u.type)) out.push({ id: 'mines', label: 'Mines', icon: 'mines', enabled: !!useWorldStore.getState().provinces.get(u.location)?.isSea, run: () => { const r = laySeaMines(u.id); tell(r.ok ? 'Minefield laid' : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } });
   } else {
-    if (RADIUS_KM[u.type] !== undefined) {
-      out.push({ id: 'patrol', label: 'Patrol', icon: 'patrol', enabled: true, run: () => askPlace('Click the province to patrol', (pid) => st.fly(u.id, 'PATROL', pid), (pid) => `${name} patrolling ${pname(pid)}`, new Set(reach(u.id)?.provinces ?? [])) });
+    if (u.type === 'DRONE_STRIKE') {
+      out.push({ id: 'patrol', label: 'Watch', icon: 'patrol', enabled: true, run: () => askPlace('Click the province to watch', (pid) => st.fly(u.id, 'WATCH', pid), (pid) => `${name} watching ${pname(pid)}`, new Set(reach(u.id)?.provinces ?? [])) });
     }
     if (RADIUS_KM[u.type] !== undefined) {
       const carriers = st.units.filter((c) => c.type === 'CARRIER' && c.nation === u.nation && c.strength > 0 && c.id !== u.carrier && !deckWhyNot(u, c));

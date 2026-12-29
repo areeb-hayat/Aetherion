@@ -7,7 +7,6 @@ import { ELASTIC_OUTMATCH, FATIGUE, POSTURES } from '@/config/hardWar';
 import { COMBAT, DETECTION, ROLES, TERRAIN_CLASS, TERRAIN_COMBAT, type TerrainClass } from '@/config/combat';
 import { BATTLE, MORALE, SEA_WAR, SUPPLY as OUT, WEATHER } from '@/config/combatDictionary';
 import { AMPHIBIOUS } from '@/config/naval';
-import { COMMAND_POST } from '@/config/models';
 import { ZONE_WAR } from '@/config/zoneWar';
 import { flankBonus, reserveFire } from '@/sim/battle';
 import { dayOfBattle, groundOfBattle, terrainClassOf, type DayOfBattle, type Fighter, type Ground } from '@/sim/combat';
@@ -28,7 +27,6 @@ import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { badWeather } from '@/sim/weather';
 import { landWorth } from '@/sim/worth';
 import { zoneById, zoneProvince } from '@/sim/zones';
-import { supportAt } from '@/store/recruit';
 import { workingShields } from '@/store/shields';
 import { skyReader } from '@/store/sky';
 import { freshlyDrilled, unsureOf } from '@/store/training';
@@ -69,15 +67,13 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
   let barracks: Set<string> | null = null;
   const bases = () => (barracks ??= new Set(useUnitStore.getState().installations.filter((i) => i.kind === 'ACADEMY').map((i) => `${i.nation}:${i.province}`)));
   const heart = (u: Unit, h = gameHours) => moraleOf(u, h, (bases().has(`${u.nation}:${u.location}`) ? MORALE.basePerTurn : MORALE.restPerTurn) + atHome(u.nation).heart);
-  const posts = new Map<string, Set<number>>();
-  const commanded = (u: Unit): boolean => { let p = posts.get(u.nation); if (!p) posts.set(u.nation, (p = supportAt(units, u.nation, 'command'))); return p.has(u.location); };
   /** What it fights at: what it is worth, at the supply it has, worn by fatigue and, if it holds the ground, by how long it has had to dig in. */
   const fighter = (u: Unit, defending = false, h = gameHours): Fighter => {
     const dig = defending ? digIn(stoodDays(u, h), u.posture, groundOf(u.location).scores.building) : 0;
     return {
       id: u.id, type: u.type, model: u.model, kit: u.kit, posture: u.posture,
       power: landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * (u.outSince !== undefined && h - u.outSince >= OUT.ammoTurns * 168 ? OUT.fireWhenOut : 1) * ((u.shaken ?? 0) > h || heart(u, h) < MORALE.rout ? 0.6 : 1),
-      edge: tiredness(fatigueNow(u, h)) * fireFactor(competenceOf(u, h)) * (1 + dig) * (commanded(u) ? 1 + COMMAND_POST : 1),
+      edge: tiredness(fatigueNow(u, h)) * fireFactor(competenceOf(u, h)) * (1 + dig),
     };
   };
   // The sky and its shield over each district (slice 12a): combat air patrols by side, and where air-defence batteries stand. Read once.
@@ -87,7 +83,7 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
   const shieldOver = (pid: number, side: (n: string) => boolean): boolean => {
     if (!sites) {
       sites = workingShields().filter((x) => x.effectiveness > 0);
-      for (const u of units) if (isActive(u) && u.strength > 0 && (u.type === 'SAM_LONG' || u.type === 'SAM_SHORT')) (samAt.get(u.nation) ?? samAt.set(u.nation, new Set()).get(u.nation)!).add(u.location);
+      for (const u of units) if (isActive(u) && u.strength > 0 && (u.type === 'SAM_LONG' || u.type === 'SAM_MEDIUM')) (samAt.get(u.nation) ?? samAt.set(u.nation, new Set()).get(u.nation)!).add(u.location);
     }
     for (const x of sites) if (side(x.nation) && (x.pid === pid || distanceKm(x.pid, pid) <= x.km)) return true;
     for (const [n, set] of samAt) {

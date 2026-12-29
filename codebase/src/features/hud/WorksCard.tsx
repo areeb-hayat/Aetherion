@@ -1,5 +1,7 @@
 /** One building, by itself: its picture, how it stands, what it brings each turn, and what can be done with it. A factory's whole work is here: what it makes, how many are ordered, how long each takes.
  *  (Owner, 2026-12-27: "when i make a missile factory, i can make however many missiles in it".) */
+import { HealthBar } from '@/ui/HealthBar';
+import { HEALTH } from '@/config/health';
 import { shownKind } from '@/config/buildings';
 import { useState } from 'react';
 import { Meter } from '@/ui/kit';
@@ -21,7 +23,7 @@ import { Painted } from '@/ui/icons/Painted';
 import { CardFrame } from './CardFrame';
 
 const close = () => useUIStore.setState({ thing: null });
-const STANDS = { intact: 'At work', building: 'Being built', repairing: 'Under repair', pillaged: 'Damaged: it gives nothing until it is repaired' } as const, WORSE = 'Badly damaged: another hit leaves nothing of it';
+const STANDS = { intact: 'At work', building: 'Being built', repairing: 'Under repair', pillaged: 'Badly damaged: it stands still until it is repaired' } as const, HURT = 'Damaged, but still at work';
 
 export function WorksCard({ pid, id }: { pid: number; id: string }) {
   useBuildingStore((s) => s.sites); useBuildingStore((s) => s.hurt); useSimStore((s) => Math.floor(s.gameHours / 24));
@@ -34,8 +36,8 @@ export function WorksCard({ pid, id }: { pid: number; id: string }) {
         <Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="h-24 w-32 shrink-0" />
         <div className="min-w-0 text-th-row">
           <button data-noorder onClick={() => showPlace(pid)} className="bg-transparent p-0 font-semibold hover:underline">{place}</button>
-          <p className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'pillaged' && d.gone ? 'Destroyed: it has to be built again' : d.state === 'pillaged' && (d.hits ?? 1) > 1 ? WORSE : STANDS[d.state]}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</p>
-          {d.state === 'building' && <><Meter value={d.progress} /><Paused id={d.id} /></>}{d.state === 'intact' && <Paused id={d.id} />}{slow && <button data-noorder data-testid="works-power" onClick={() => useUIStore.getState().openSubject({ kind: 'grid', id: 'grid' })} className="bg-transparent p-0 text-left font-semibold text-th-war hover:underline">{slow}</button>}
+          <p className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'pillaged' && d.gone ? 'Destroyed: it has to be built again' : d.state === 'pillaged' && (d.health ?? 0) >= HEALTH.stops ? HURT : STANDS[d.state]}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)} left` : ''}</p>
+          {(d.health ?? 1) < 1 && !d.gone && <HealthBar value={d.health ?? 0} />}{d.state === 'building' && <><Meter value={d.progress} /><Paused id={d.id} /></>}{d.state === 'intact' && <Paused id={d.id} />}{slow && <button data-noorder data-testid="works-power" onClick={() => useUIStore.getState().openSubject({ kind: 'grid', id: 'grid' })} className="bg-transparent p-0 text-left font-semibold text-th-war hover:underline">{slow}</button>}
         </div>
       </div>
       <Mend pid={pid} id={id} />

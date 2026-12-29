@@ -34,6 +34,8 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 | Ballistic missile launcher | 2 |
 | Missile launcher | 2 |
 | Coastal anti-ship battery | 2 |
+| Medium-range air defence | 3 |
+| Long-range air defence | 2 |
 | Multirole fighter | 12 |
 | Stealth fighter | 14 |
 | Sixth-generation fighter | 12 |
@@ -43,7 +45,6 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 | Stealth flying wing | 10 |
 | Attack helicopter | 8 |
 | Missile destroyer | 8 |
-| Gun destroyer | 7 |
 | Fleet carrier | 5 |
 | Helicopter carrier | 5 |
 | Light carrier | 5 |
@@ -137,7 +138,7 @@ War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1,
 Fighters on patrol over the same sky wear each other down daily; a squadron loses at most 10% a day of it. A side holds a sky with 67% of the fighting strength over it.
 A strike nobody watches for arrives unseen 15% of the time (50% with stealth aircraft): only 40% of the fighters that would have gone up do. An early-warning aircraft, a radar vehicle or a large shield site over the target rules it out.
 Bad weather leaves 40% of the aircraft flying; the worst runway damage short of closing the base leaves 40%.
-A shield site only crossed on the way in fires at 35%. How much of a site's fire finds each aircraft (the rest meet all of it): Stealth fighter 35%, Sixth-generation fighter 25%, Stealth flying wing 30%, Future stealth bomber 25%, Loyal wingman 60%, Ground attack jet 85%, Attack helicopter 80%.
+A shield site only crossed on the way in fires at 35%. How much of a site's fire finds each aircraft (the rest meet all of it): Stealth fighter 35%, Sixth-generation fighter 25%, Stealth flying wing 30%, BMB-05 25%, Loyal wingman 60%, Ground attack jet 85%, Attack helicopter 80%.
 
 | Defence | Missiles it can shoot at a turn | Stops a cruise missile | Stops a ballistic missile |
 |---|---|---|---|
@@ -147,7 +148,7 @@ A shield site only crossed on the way in fires at 35%. How much of a site's fire
 
 Against a stealth missile that chance is 60% of itself, against a hypersonic one 35%. Each site shoots in turn until the missile is stopped or the shots are gone; the rest leak.
 A site at 50% effectiveness or better takes 40% of a strike's damage on itself, times its effectiveness; what is left is ignored below 8 points.
-An AI keeps 50% of its fighters down to answer strikes and flies at most 3 patrols.
+An AI keeps 50% of its fighters down to answer strikes.
 Rules the checks hold: two generations ahead wins at least 99 of 100; an even day costs each side 1% to 4%; a salvo of 3 times what a site can shoot at leaks at least 60%.
 
 ## The war at sea
@@ -236,6 +237,8 @@ Wear is the share of its life a unit has used up, and 0.4% for each day of battl
 | Self-propelled gun | 35 |
 | Missile launcher | 25 |
 | Rocket artillery | 30 |
+| Medium-range air defence | 30 |
+| Long-range air defence | 30 |
 | Ballistic missile launcher | 25 |
 | Coastal anti-ship battery | 25 |
 | Rifle brigade | 40 |
@@ -243,7 +246,6 @@ Wear is the share of its life a unit has used up, and 0.4% for each day of battl
 | Paratroopers | 35 |
 | Mortar brigade | 40 |
 | Militia | 45 |
-| Gun destroyer | 40 |
 | Missile destroyer | 35 |
 | Helicopter carrier | 35 |
 | Light carrier | 35 |

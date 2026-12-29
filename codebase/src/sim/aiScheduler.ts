@@ -34,7 +34,8 @@ import { frontPageWeek } from '@/store/frontPage';
 import { unpaidWeek } from '@/store/unpaid';
 import { homeWeek } from '@/store/home';
 import { projectsWeek } from '@/store/projects';
-import { pollVotes, victoriesWeek } from '@/store/victories';
+import { producersWeek } from '@/store/producers';
+import { victoriesWeek } from '@/store/victories';
 import { filmWeek } from '@/store/film';
 import { storiesWeek } from '@/store/stories';
 import { useWorldEvents, worldEventsWeek } from '@/store/worldEvents';
@@ -429,9 +430,8 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(onWeekDay(dayNow, dayBefore, 3, bites(() => alliesSteps(gameHours))));
     push(() => aimsWeek(gameHours)); // what this start set out to do (store/aims)
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
-    push(() => pollVotes(gameHours));
     push(bites(() => provincesSteps(gameHours))); // where each country grows (store/provinceLife)
-    push(() => { projectsWeek(gameHours); victoriesWeek(gameHours); filmWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
+    push(() => { projectsWeek(gameHours); producersWeek(gameHours); victoriesWeek(gameHours); filmWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => { const me = playerActor(); chartCoasts(me && !ACTING_POWERS.includes(me) ? [me, ...ACTING_POWERS] : ACTING_POWERS, 2); });
     push(() => tradeDay(gameHours));

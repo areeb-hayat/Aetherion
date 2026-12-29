@@ -5,7 +5,6 @@
  */
 import { TECHS } from '@/config/research';
 import { GREAT_IDS, PROJECTS } from '@/config/projects';
-import { VICTORIES, GAME } from '@/config/victories';
 import { effectsOf } from '@/sim/buildingChannel';
 import { growthFactor } from '@/sim/growth';
 import { useBoosts } from '@/store/boosts';
@@ -23,7 +22,7 @@ import { nextStage, offered, runsOf, stageOf, startProject, doneBy } from '@/sto
 import { startResearch, techTree, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { useStories } from '@/store/stories';
-import { useVictories, endAt } from '@/store/victories';
+import { share, useVictories } from '@/store/victories';
 import { useWorldEvents } from '@/store/worldEvents';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { coverFrontier, frontierWith, planOffensive } from '@/store/landWar';
@@ -38,7 +37,7 @@ export function campaignPlays(run: Run, ok: (v: boolean, says: string) => void, 
     const [id, plan] = (process.env.CAMP ?? '').split(':') as [string, Plan];
     if (!id) { ok(true, 'only with CAMP'); return; }
     k.freshCampaign(id);
-    const turns = Number(process.env.CAMP_TURNS ?? GAME.turns), money = () => useSimStore.getState().treasury, every = Math.max(1, Math.round(turns / 20)), seen: string[] = []; let built = 0, tries = 0, unis = 0; const noes = new Map<string, number>();
+    const turns = Number(process.env.CAMP_TURNS ?? 780), money = () => useSimStore.getState().treasury, every = Math.max(1, Math.round(turns / 20)), seen: string[] = []; let built = 0, tries = 0, unis = 0; const noes = new Map<string, number>();
     const t0 = Date.now();
     const turnOf = (turn: number) => {
       const us = playerActor(); if (!us) return;
@@ -76,15 +75,14 @@ export function campaignPlays(run: Run, ok: (v: boolean, says: string) => void, 
       if (turn % every === 0) {
         const V = useVictories.getState(), l = useEconomyStore.getState().ledger;
         console.log(`t${turn} out ${((l?.gdp ?? 0) / 1e12).toFixed(2)}tn cash ${(money() / 1e9).toFixed(0)}bn built ${built} works ${Object.keys(doneBy(us)).length} name ${Math.round(usePrestige.getState().points ?? 0)} ${raw()} known ${TECHS.length && (useResearchStore.getState().done[us] ?? []).length} ${useWorldEvents.getState().past.map((e) => e.id).join(',')}`);
-        if (V.won && !seen.length) seen.push(`${nm(V.won.nation)} ${VICTORIES[V.won.victory].won} in turn ${Math.round(V.won.at / 168)}`);
+        if (V.won && !seen.length) seen.push(`${nm(V.won.nation)} in turn ${Math.round(V.won.at / 168)}`);
       }
     };
-    const F = () => useVictories.getState().facts, best = (f: 'gdp' | 'taken' | 'votes' | 'fame' | 'great') => { const us = playerActor(), [n, x] = Object.entries(F()).filter(([k]) => k !== us).sort((a, b) => b[1][f] - a[1][f])[0]; return { n, v: x[f], us: us ? F()[us]?.[f] ?? 0 : 0 }; };
-    const raw = () => { const g = best('gdp'), top = useVictories.getState().start?.top ?? 1, t = best('taken'), v = best('votes'), m = best('fame'), k = best('great'); return `| rich ${g.n} x${(g.v / top).toFixed(2)} us x${(g.us / top).toFixed(2)} | taken ${t.n} ${(t.v * 100).toFixed(1)}% us ${(t.us * 100).toFixed(1)} | votes ${v.n} ${(v.v * 100).toFixed(1)}% us ${(v.us * 100).toFixed(1)} | name ${m.n} ${Math.round(m.v)} | great ${k.n} ${Math.round(k.v * 100)} us ${Math.round(k.us * 100)} |`; };
+    const raw = () => { const f = useVictories.getState().facts, us = playerActor()!, top = Object.entries(f).filter(([n]) => n !== us).sort((a, b) => b[1].land + b[1].people - a[1].land - a[1].people)[0]; return `| largest ${top[0]} ${share(top[1].land)}/${share(top[1].people)}, us ${share(f[us]?.land ?? 0)}/${share(f[us]?.people ?? 0)}`; };
     let over = 0;
-    k.play((turns * 7) / 360, (day) => { if (day % 7 === 1) turnOf(Math.floor(day / 7)); const w = useVictories.getState().won; if (w && !over) { over = day; useVictories.setState({ on: true }); console.log(`WON ${id} ${plan}: ${nm(w.nation)}, ${VICTORIES[w.victory].won}, turn ${Math.round(w.at / 168)} of ${turns}`); } });
+    k.play((turns * 7) / 360, (day) => { if (day % 7 === 1) turnOf(Math.floor(day / 7)); const w = useVictories.getState().won; if (w && !over) { over = day; useVictories.setState({ on: true }); console.log(`WON ${id} ${plan}: ${nm(w.nation)}, turn ${Math.round(w.at / 168)} of ${turns}`); } });
     const V = useVictories.getState();
-    console.log(`END ${id} ${plan}: ${V.won ? `${nm(V.won.nation)} ${V.won.victory} turn ${Math.round(V.won.at / 168)}` : `nobody by turn ${turns} (end ${endAt() / 168})`}; races won ${V.past.filter((p) => p.end === 'won').length} of ${V.past.length}; stories ${useStories.getState().past.map((p) => p.end[0]).join('')}; events ${useWorldEvents.getState().past.map((e) => `${e.id}@${Math.round(e.from / 168)}`).join(' ')}; ${Math.round((Date.now() - t0) / 1000)} s, ${tries} looks`);
+    console.log(`END ${id} ${plan}: ${V.won ? `${nm(V.won.nation)} turn ${Math.round(V.won.at / 168)}` : `nobody by turn ${turns}`}; stories ${useStories.getState().past.map((p) => p.end[0]).join('')}; events ${useWorldEvents.getState().past.map((e) => `${e.id}@${Math.round(e.from / 168)}`).join(' ')}; ${Math.round((Date.now() - t0) / 1000)} s, ${tries} looks`);
     { const us = playerActor(), sum = new Map<string, [number, number]>(); for (const b of useBoosts.getState().list) if (b.nation === us) { const e = sum.get(b.label) ?? [0, 0]; e[0]++; e[1] += b.perYear * b.years; sum.set(b.label, e); }
       const all = [...sum].sort((a, b) => Math.abs(b[1][1]) - Math.abs(a[1][1])); console.log(`BOOSTS ${(all.reduce((t, x) => t + x[1][1], 0) * 100).toFixed(0)}% in all: ${all.slice(0, 25).map(([l, [n, x]]) => `${l} ${n}x ${(x * 100).toFixed(1)}%`).join(', ')}`); console.log('EFFECTS', JSON.stringify(effectsOf(us!)), 'trend', growthFactor(id, turns * 7 / 365.25).toFixed(2)); }
     if (noes.size) { const D = useDiplomacyStore.getState(), us = playerActor()!, all = [...useWorldStore.getState().nations.keys()].filter((n) => n !== us), at = (x: number) => all.filter((n) => D.opinionOf(n, us) >= x).length; console.log(`LIKED by ${at(10)} from 10, ${at(20)} from 20, ${at(25)} from 25, ${at(45)} from 45; sworn ${all.filter((n) => bindsToFight(D.treaties[pairKey(us, n)] ?? [])).length}`); } if (noes.size) console.log('PACTS', JSON.stringify([...noes].sort((a, b) => b[1] - a[1]).slice(0, 8)));

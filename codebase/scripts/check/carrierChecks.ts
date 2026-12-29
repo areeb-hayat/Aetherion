@@ -51,9 +51,9 @@ export function carrierChecks({ run, ok, freshCampaign }: Kit) {
     const on = by(wing[0].id).order; ok(on?.kind === 'TRANSFER' && !by(wing[0].id).carrier && on.until > useSimStore.getState().gameHours, 'it is in the air first');
     day(3); ok(!by(wing[0].id).order && usableBases('IND', 'AIR_BASE').some((b) => b.province === by(wing[0].id).location), 'and stands at an air base of ours two days later');
     // another comes aboard
-    const near = free().find((u) => distanceKm(u.location, cv.location) <= reachKm(U().units, u)), far = [...free()].reverse()[0];
+    const near = free().find((u) => distanceKm(u.location, cv.location) <= reachKm(u)), far = [...free()].reverse()[0];
     ok(!!near, 'a squadron stands near enough'); if (!near) return;
-    ok(distanceKm(far.location, cv.location) > reachKm(U().units, far) && /Too far/.test(deploy(far.id, cv.id).reason ?? ''), `one ${Math.round(distanceKm(far.location, cv.location))} km away cannot: ${deckWhyNot(far, by(cv.id))}`);
+    ok(distanceKm(far.location, cv.location) > reachKm(far) && /Too far/.test(deploy(far.id, cv.id).reason ?? ''), `one ${Math.round(distanceKm(far.location, cv.location))} km away cannot: ${deckWhyNot(far, by(cv.id))}`);
     ok(deploy(near.id, cv.id).ok && !by(near.id).carrier && by(near.id).order?.kind === 'TRANSFER', 'it takes off and is not aboard at once');
     ok(/No place left/.test(deckWhyNot(free()[0], by(cv.id)) ?? ''), 'the place is kept for it');
     day(2); ok(by(near.id).carrier === cv.id && by(near.id).location === cv.location && !by(near.id).order, 'the next day it is aboard, in port as well as at sea');

@@ -16,6 +16,6 @@ export const PLACE = {
   strike: { takes: 0.006, cost: 0.004, anger: 5, people: 150_000 },
   fair: { leaves: 0.012, great: 0.035, cost: 0.005, people: 400_000, fame: 1 },
   /** How rich a deposit found is, on the scale of the others (1 to 5), and what may be found. Nothing comes of it until works stand on it. */
-  find: { points: 3, res: ['oil', 'gas', 'iron', 'copper', 'lithium', 'rare_earths', 'nickel', 'uranium'] },
+  find: { points: 3, res: ['oil', 'gas', 'iron', 'bauxite', 'lithium', 'rare_earths', 'nickel', 'uranium'] },
 } as const;
 export const PLACE_ICON: Record<PlaceKind, PaintedName> = { flood: 'flood', strike: 'strikeAction', find: 'dig', fair: 'p_fair' };

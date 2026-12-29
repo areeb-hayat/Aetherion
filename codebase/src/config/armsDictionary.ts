@@ -15,7 +15,7 @@ export const isMade = (id: string): id is MadeStock => made.has(id);
 /** What one works makes a turn, and burns for it. Short of anything it burns, it makes that much less. Electronics are the dearest to make and the most wanted. */
 export const WORKS: Record<MadeStock, { code: string; makes: number; burns: Bag }> = {
   STEEL: { code: 'IND-01', makes: 10, burns: { METAL: 1.6, POWER: 0.8 } },
-  ALLOY: { code: 'IND-02', makes: 8, burns: { METAL: 0.35, POWER: 0.5 } },
+  ALLOY: { code: 'IND-02', makes: 4, burns: { POWER: 0.2 } },
   CHIPS: { code: 'IND-03', makes: 4, burns: { RARE: 4, POWER: 0.2 } },
   BLAST: { code: 'IND-04', makes: 10, burns: { OIL: 0.1, POWER: 0.05 } },
 };
@@ -111,7 +111,6 @@ const N = (name: string, cost: number, turns: number, needs: Bag, tech?: string)
 export const SHIPS: Readonly<Record<string, Design>> = {
   'NAV-04': N('Corvette',                    0.35e9, 4,  { STEEL: 12,  ALLOY: 2,  CHIPS: 2,  BLAST: 1 }),
   'NAV-05': N('Frigate',                     0.8e9,  6,  { STEEL: 30,  ALLOY: 4,  CHIPS: 5,  BLAST: 2,  RARE: 1 }, 'frigates'),
-  'NAV-01': N('Gun destroyer',               0.7e9,  8,  { STEEL: 45,  ALLOY: 3,  CHIPS: 2,  BLAST: 3 }),
   'NAV-02': N('Missile destroyer',           1.8e9,  10, { STEEL: 60,  ALLOY: 8,  CHIPS: 12, BLAST: 5,  RARE: 3 }, 'destroyers'),
   'NAV-06': N('Amphibious assault ship',     1.5e9,  14, { STEEL: 90,  ALLOY: 6,  CHIPS: 5,  BLAST: 1 }, 'amphibious'),
   'NAV-09': N('Helicopter carrier',          3e9,    22, { STEEL: 150, ALLOY: 10, CHIPS: 12, BLAST: 2,  RARE: 2 }, 'amphibious'),
@@ -142,6 +141,8 @@ export const LAUNCHERS: Readonly<Record<string, Design>> = {
   'FIR-03': L('Missile launcher',           6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.4 }),
   'ADA-04': L('Ballistic missile launcher', 8e6,  3, { STEEL: 0.6, ALLOY: 0.2, CHIPS: 0.3 }, 'launchers'),
   'ADA-05': L('Coastal anti-ship battery',  6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }, 'launchers'),
+  'ADA-02': L('Medium-range air defence',   7e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }),
+  'ADA-03': L('Long-range air defence',     20e6, 2, { STEEL: 0.6, ALLOY: 0.3, CHIPS: 1 }, 'launchers'),
 };
 /** What the infantry carries, made by the company's worth (a hundred soldiers): forty give a brigade its new weapons. In a battle on land `fire` adds to all a brigade does, `armour` to what it does to tanks, `guard` comes
  *  off what it loses. `over`: it takes the place of an older one. Our picks. */
@@ -195,8 +196,8 @@ export const unitOf = (code: string | undefined): Batch | undefined => (code ===
 export const BOARD: Readonly<Record<PlantKind, Readonly<Record<string, readonly [number, number]>>>> = {
   AIRCRAFT: { 'ATK-01': [0, 0], 'AIR-02': [0, 1], 'HEL-01': [0, 2], 'BMB-02': [1, 0], 'AIR-03': [1, 1], 'DRN-02': [1, 2], 'BMB-04': [2, 0], 'ATK-02': [2, 1] },
   VEHICLE: { 'ARM-01': [0, 0], 'ARM-02': [1, 0], 'ARM-03': [2, 0], 'FUT-01': [3, 0], 'VEH-02': [0, 1], 'FUT-03': [1, 1], 'FIR-01': [0, 2], 'FIR-02': [1, 2], 'ADA-01': [2, 2] },
-  SHIP: { 'NAV-04': [0, 0], 'NAV-05': [1, 0], 'NAV-02': [2, 0], 'NAV-10': [3, 0], 'NAV-11': [4, 0], 'NAV-01': [0, 1], 'NAV-06': [2, 1], 'NAV-03': [3, 1], 'FUT-05': [0, 2], navalReactors: [2, 2], 'SUB-01': [3, 2], 'SUB-02': [4, 2], 'FUT-06': [0, 3], 'NAV-09': [2, 3] },
-  MISSILE: { 'FIR-03': [0, 0], CRUISE: [1, 0], FAST_CRUISE: [2, 0], GLIDER: [3, 0], 'ADA-04': [0, 1], SRBM: [1, 1], MRBM: [2, 1], IRBM: [3, 1], 'ADA-05': [0, 2], ANTI_SHIP: [1, 2], INTERCEPTOR: [2, 2] },
+  SHIP: { 'NAV-04': [0, 0], 'NAV-05': [1, 0], 'NAV-02': [2, 0], 'NAV-10': [3, 0], 'NAV-11': [4, 0], 'NAV-06': [2, 1], 'NAV-03': [3, 1], 'FUT-05': [0, 2], navalReactors: [2, 2], 'SUB-01': [3, 2], 'SUB-02': [4, 2], 'FUT-06': [0, 3], 'NAV-09': [2, 3] },
+  MISSILE: { 'FIR-03': [0, 0], CRUISE: [1, 0], FAST_CRUISE: [2, 0], GLIDER: [3, 0], 'ADA-04': [0, 1], SRBM: [1, 1], MRBM: [2, 1], IRBM: [3, 1], 'ADA-05': [0, 2], ANTI_SHIP: [1, 2], INTERCEPTOR: [2, 2], 'ADA-02': [0, 3], 'ADA-03': [1, 3] },
   ARMS: { ANTI_TANK: [0, 0], SQUAD_DRONES: [1, 0], 'INF-02': [2, 0], 'FUT-04': [3, 0], RIFLES: [0, 1], SMART_RIFLES: [1, 1], 'INF-03': [2, 1], BODY_ARMOUR: [0, 2], 'INF-04': [1, 2] },
 };
 

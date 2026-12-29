@@ -29,7 +29,7 @@ export const NOTICES: Record<NoticeKind, KindDef> = {
   power: { order: 5, card: 'weighty', turns: 2, many: 'reports on our Power' },
   supplies: { order: 5, card: 'weighty', turns: 2, many: 'reports on our stocks' },
   money: { order: 6, card: 'weighty', turns: 2, many: 'reports on our money' },
-  race: { order: 3, card: 'all', gathers: true, turns: 3, many: 'reports on our rivals' },
+  race: { order: 3, card: 'all', gathers: true, turns: 3, many: 'reports on the great powers' },
   abroad: { order: 8, card: 'weighty', turns: 2, many: 'reports from abroad' },
   secret: { order: 9, card: 'weighty', turns: 2, many: 'secret service reports' },
   works: { order: 10, card: 'all', turns: 1, many: 'works finished' },
@@ -79,5 +79,5 @@ export const PIECES: Partial<Record<string, { n: number; one: string; many: stri
   MECHANISED: { n: 120, one: 'fighting vehicle', many: 'fighting vehicles' },
   ARTILLERY: { n: 54, one: 'gun', many: 'guns' },
   SAM_LONG: { n: 8, one: 'launcher', many: 'launchers' },
-  SAM_SHORT: { n: 18, one: 'launcher', many: 'launchers' },
+  SAM_MEDIUM: { n: 18, one: 'launcher', many: 'launchers' },
 };

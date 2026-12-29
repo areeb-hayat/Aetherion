@@ -16,7 +16,7 @@ export interface CarrierClass {
   /** Its own word for a card. */
   says: string;
 }
-const ROTORS: UnitType[] = ['HELICOPTER', 'DRONE_ISR', 'DRONE_STRIKE'], JETS: UnitType[] = ['FIGHTER', 'STRIKE', 'AEW', ...ROTORS];
+const ROTORS: UnitType[] = ['HELICOPTER', 'DRONE_STRIKE'], JETS: UnitType[] = ['FIGHTER', 'STRIKE', ...ROTORS];
 export const CARRIERS: Readonly<Record<string, CarrierClass>> = {
   'NAV-09': { places: 1, takes: ROTORS, yard: 1, navy: 2, says: 'Helicopters and drones only.' },
   'NAV-10': { places: 2, takes: JETS, yard: 1, navy: 4, says: 'A short deck with a ramp for its jets.' },

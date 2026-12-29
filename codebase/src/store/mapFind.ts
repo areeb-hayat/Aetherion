@@ -15,11 +15,11 @@ import type { PaintedName } from '@/ui/icons/Painted';
 
 export interface FindItem { id: string; label: string; /** A raw resource's own sign, or a painted one. */ raw?: string; icon?: PaintedName; codes?: readonly string[]; base?: InstallationKind; special?: 'hurt' | 'landmark' }
 export const FIND_GROUPS: readonly { name: string; items: readonly FindItem[] }[] = [
-  { name: 'Fuel and power', items: [...RESOURCES.filter((r) => r.category === 'FUEL').map((r) => ({ id: r.id, label: r.name, raw: r.id })), { id: 'power', label: 'Power stations', icon: 'b_PWR01', codes: ['PWR-07', 'PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02', 'NXT-01', 'NXT-08'] }, { id: 'refinery', label: 'Refineries', icon: 'b_PWR06', codes: ['PWR-06'] }] },
+  { name: 'Fuel and power', items: [...RESOURCES.filter((r) => r.category === 'FUEL').map((r) => ({ id: r.id, label: r.name, raw: r.id })), { id: 'power', label: 'Power stations', icon: 'b_PWR01', codes: ['PWR-07', 'PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02', 'NXT-01'] }, { id: 'refinery', label: 'Refineries', icon: 'b_PWR06', codes: ['PWR-06'] }] },
   { name: 'Food and crops', items: RESOURCES.filter((r) => r.category === 'AGRICULTURE').map((r) => ({ id: r.id, label: r.name, raw: r.id })) },
   { name: 'Metals and wood', items: RESOURCES.filter((r) => r.category !== 'FUEL' && r.category !== 'AGRICULTURE').map((r) => ({ id: r.id, label: r.name, raw: r.id })) },
   { name: 'Factories', items: [
-    { id: 'steel', label: 'Steelworks', icon: 'b_IND01', codes: ['IND-01'] }, { id: 'smelter', label: 'Smelters', icon: 'b_IND02', codes: ['IND-02'] }, { id: 'chips', label: 'Electronics plants', icon: 'b_IND03', codes: ['IND-03'] }, { id: 'blast', label: 'Explosives works', icon: 'b_IND04', codes: ['IND-04'] },
+    { id: 'steel', label: 'Steelworks', icon: 'b_IND01', codes: ['IND-01'] }, { id: 'smelter', label: 'Recycling plants', icon: 'b_IND02', codes: ['IND-02'] }, { id: 'chips', label: 'Electronics plants', icon: 'b_IND03', codes: ['IND-03'] }, { id: 'blast', label: 'Explosives works', icon: 'b_IND04', codes: ['IND-04'] },
     { id: 'ammo', label: 'Ammunition factories', icon: 'b_MIL06', codes: ['MIL-06'] }, { id: 'missiles', label: 'Missile factories', icon: 'b_IND05', codes: ['IND-05'] }, { id: 'aircraft', label: 'Aircraft factories', icon: 'b_IND06', codes: ['IND-06'] }, { id: 'yards', label: 'Shipyards', icon: 'b_IND07', codes: ['IND-07'] }, { id: 'tanks', label: 'Tank and gun factories', icon: 'b_IND08', codes: ['IND-08'] },
   ] },
   { name: 'Bases and defence', items: [

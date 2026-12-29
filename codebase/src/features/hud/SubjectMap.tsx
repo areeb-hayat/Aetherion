@@ -1,5 +1,13 @@
 /** On the map, what the card beside it is about. The places themselves are coloured (store/asked); here are the figures written on them, one for each place that makes it
  *  and one for the best ground to open next, and lines for what comes from abroad. Also the ochre frame on a place that advice points at. */
+import { ZonePaint, type ZoneLayer } from '@/features/map/ZonePaint';
+import { BUILDING_BY_CODE } from '@/config/buildings';
+import { DRAWINGS } from '@/config/mapArt';
+import { MAP_LIGHT } from '@/config/mapLook';
+import { resourceById } from '@/config/resources';
+import { placesNear, windowOnMap } from '@/map/nearby';
+import { zoneById, zonesOf } from '@/sim/zones';
+import { useSettingsStore } from '@/store/settingsStore';
 import { placeTags, type Box, type Spot } from './tagPlace';
 import { useEffect, useMemo, useState } from 'react';
 import { z } from '@/config/tokens';
@@ -12,7 +20,7 @@ import { useLayers } from '@/features/map/layers';
 import { useLabelStore } from '@/store/labelStore';
 import { capitalProvinceOf } from '@/sim/territory';
 import { askBuild, showPlace } from '@/store/askOrder';
-import { askedOf, showAsked } from '@/store/asked';
+import { askedOf, showAsked, zonesAsked, type AskedZones } from '@/store/asked';
 import { VALUES } from '@/store/barFacts';
 import { playerActor } from '@/store/diplomacyStore';
 import { useHints } from '@/store/hints';
@@ -108,6 +116,23 @@ function Lines({ lines }: { lines: readonly Line[] }) {
   );
 }
 
+/** What kind of ground each of those zones is, written on it when one stands close enough to read it. */
+function ZoneWords({ ground }: { ground: AskedZones }) {
+  const [near, setNear] = useState<{ id: number; res: string; works: boolean }[]>([]);
+  useEffect(() => {
+    let last = '';
+    const look = () => {
+      const win = mapControl.altitude() < DRAWINGS.zones ? windowOnMap() : null, out: typeof near = [];
+      if (win && ground.made.size + ground.could.size) for (const p of placesNear(win.x, win.y, win.reach)) for (const zone of zonesOf(p.id)) { const m = ground.made.get(zone.id), res = m ?? ground.could.get(zone.id); if (res) out.push({ id: zone.id, res, works: !!m }); }
+      const sig = out.length > 60 ? '' : out.map((x) => x.id).join(); if (sig === last) return; last = sig; setNear(sig ? out : []);
+    };
+    look(); return onMapFrame(look);
+  }, [ground]);
+  return (<MapSheet className="" style={{ zIndex: z.mapLabels + 1 }} data-testid="zone-words">
+    {near.map((x) => { const zone = zoneById(x.id)!; return <Pinned key={x.id} at={[zone.c[0], zone.c[1]]} style={{ width: 0, height: 0 }}><span className={`absolute mt-6 -translate-x-1/2 whitespace-nowrap border border-th-ink px-1 text-th-micro font-semibold ${x.works ? 'bg-th-panel' : 'bg-th-header'}`}>{BUILDING_BY_CODE.get(x.res)?.name ?? resourceById.get(x.res)?.name ?? x.res}</span></Pinned>; })}
+  </MapSheet>);
+}
+
 function Shown({ subject }: { subject: Subject }) {
   const day = useSimStore((s) => Math.floor(s.gameHours / 24)), sites = useBuildingStore((s) => s.sites);
   const find = useFind();
@@ -115,16 +140,13 @@ function Shown({ subject }: { subject: Subject }) {
   const lit = useHints().chance, tags = useTags(rings, lit?.pid);
   useEffect(() => { showAsked(askedOf(subject)); }, [subject, day, sites, find]);
   useEffect(() => () => showAsked(null), []);
-  // bring the places under the eye when most of them are off the screen
-  useEffect(() => {
-    if (subject.kind === 'find') return; // the player is looking somewhere already
-    const p = { x: 0, y: 0 }, own = rings.some((r) => r.kind !== 'chance') ? rings.filter((r) => r.kind !== 'chance') : rings;
-    const there = own.filter((r) => mapControl.project(r.at[0], r.at[1], p) && p.x > 320 && p.x < window.innerWidth - 380 && p.y > 110 && p.y < window.innerHeight - 40).length;
-    if (own.length && there * 2 < own.length) mapControl.focus(own.reduce((n, r) => n + r.at[0], 0) / own.length, own.reduce((n, r) => n + r.at[1], 0) / own.length, 'keep');
-  }, [subject]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ground = useMemo(() => zonesAsked(subject), [subject, day, sites]), A = MAP_LIGHT[useSettingsStore((s) => s.light)].asked; // eslint-disable-line react-hooks/exhaustive-deps
+  const layers = useMemo<ZoneLayer[]>(() => (ground.made.size + ground.could.size ? [{ key: 'could', zones: ground.could.keys(), fill: A.could, opacity: 0.45, line: A.made, width: 2, dash: '6 4' }, { key: 'made', zones: ground.made.keys(), fill: A.made, opacity: 0.8, line: '#231d18', width: 2.5 }].map((l) => ({ ...l, zones: [...l.zones] })) : []), [ground, A]);
   const icon = (subject.kind === 'stock' ? subject.id : subject.kind === 'find' ? 'map' : subject.kind === 'grid' ? 'volt' : subject.kind === 'force' ? FORCES[subject.id].icon : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
   return (
     <>
+      <ZonePaint id="good-zones" layers={layers} />
+      <ZoneWords ground={ground} />
       {lines.length > 0 && <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels + 2 }}><Lines lines={lines} /></div>}
       <MapSheet className="" style={{ zIndex: z.mapLabels + 3 }} data-testid="subject-map">
         {rings.filter((r) => tags.has(r.pid)).map((r) => (

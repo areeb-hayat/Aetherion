@@ -75,7 +75,7 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
   run('map work: 3. every job has its tag and every tag its job, with the turns that are left', () => {
     freshCampaign('PAK'); rich('PAK'); resetWarMap();
     const land = mine('PAK'); let begun = 0;
-    for (const c of ['LIF-01', 'CIV-01', 'PWR-03', 'TRN-06', 'MIL-09', 'LIF-04']) for (const p of land) { if (begun >= 40) break; if (build(c, p.id).ok) begun++; }
+    for (const c of ['LIF-01', 'CIV-01', 'PWR-03', 'TRN-06', 'MIL-09', 'SOC-04']) for (const p of land) { if (begun >= 40) break; if (build(c, p.id).ok) begun++; }
     const base = land.find((p) => U().buildBase(p.id, 'ACADEMY').ok); // a base of our own
     const jobs = Object.values(X().jobs).filter((j) => j.nation === 'PAK' && TAGGED.includes(j.kind)), tags = workTags().filter((t) => t.own), keys = new Set(tags.map((t) => t.key));
     ok(begun > 12 && !!base && jobs.length > begun, `${begun} works begun and a base: ${jobs.length} jobs`);
@@ -121,7 +121,7 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
 
   run('map work: 7. two hundred jobs do not slow the map', () => {
     const land = mine('PAK'), job = Object.values(X().jobs).find((j) => j.nation === 'PAK' && j.kind === 'site')!;
-    for (const c of ['LIF-01', 'CIV-01', 'PWR-03', 'TRN-06', 'MIL-09', 'LIF-04', 'LIF-02', 'SOC-01', 'CIV-02', 'PWR-04']) for (const p of land) if (Object.values(X().jobs).filter((j) => j.nation === 'PAK').length < 230) build(c, p.id);
+    for (const c of ['LIF-01', 'CIV-01', 'PWR-03', 'TRN-06', 'MIL-09', 'SOC-04', 'LIF-02', 'SOC-01', 'CIV-02', 'PWR-04']) for (const p of land) if (Object.values(X().jobs).filter((j) => j.nation === 'PAK').length < 230) build(c, p.id);
     const n = workTags().filter((t) => t.own).length, at = W().get(Number(job.id.split(':')[0]))!.centroid;
     const time = (works: boolean, alt = 0.2) => { const v = eye(at, alt, { works }), l: number[] = []; for (let i = 0; i < 25; i++) { const t = performance.now(); warMap(v); l.push(performance.now() - t); } return l.sort((a, b) => a - b)[12]; };
     time(true); const without = time(false), withThem = time(true), once = (() => { useWorks.setState((s) => ({ jobs: { ...s.jobs } })); const t = performance.now(); workTags(); return performance.now() - t; })();

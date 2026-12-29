@@ -13,11 +13,11 @@ import { allFactories, boardOf, doing, idleFactories, pickedOf, restOf, techOf, 
 import { basesFor, crowdOn, onAnyZone, placeBest, placeUnit, placeWhyNot, readyList, storageOf, zonesFor, zoneSays, askPlace, madeButton } from '@/store/placing';
 import { addMade, lineOf, MADE_NOTICE, madeOf, orderMade, plantsOf, plantView, setDesign, setMore, setStudy, setThen, startMaking, studyBill, studyLeft, studyWhyNot, tellMade, tickPlants, workedOn } from '@/store/plants';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
-import { landPlaces, raisedUpkeepPerYear } from '@/store/recruit';
+import { batteryBill, landPlaces, raisedUpkeepPerYear, recruitOptions } from '@/store/recruit';
 import { knows, turnsToStudy } from '@/store/research';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSimStore } from '@/store/simStore';
-import { tickStockpiles, useStockpiles } from '@/store/stockpiles';
+import { stockOf, tickStockpiles, useStockpiles } from '@/store/stockpiles';
 import { useUIStore } from '@/store/uiStore';
 import { roundsOf, useWarfare } from '@/store/warfare';
 import { pathOf } from '@/store/weaponPath';
@@ -120,5 +120,17 @@ export function factoryChecks({ run, ok, freshCampaign }: Tools) {
     ok(startMaking(s.id, code).ok, 'ordered'); const left = plantView(s.id)!.bar!.left; work(left, 'PAK'); ok(madeOf('PAK', code) === batchOf(code)!.size, `${batchOf(code)!.size} launchers after ${left} turns`);
     const n = U().units.filter((u) => u.nation === 'PAK' && u.model === code).length, r = placeBest(code); ok(r.ok && U().units.filter((u) => u.nation === 'PAK' && u.model === code).length === n + 1 && madeOf('PAK', code) === 0, `a battery stands up (${r.reason ?? 'placed'})`);
     ok(!setDesign(plant('VEHICLE', 'PAK').id, code).ok, 'a tank factory makes none');
+  });
+
+  run('launcher: 2. missiles in stock are enough: an air base recruits the battery and its launchers are bought with it (owner, 2026-12-29)', () => {
+    start('PAK'); const base = U().installations.find((i) => i.nation === 'PAK' && i.kind === 'AIR_BASE' && !i.lease)!, code = 'ADA-04', option = () => recruitOptions('PAK').find((o) => o.code === code)!;
+    const hold = (n: number) => { for (const m of ['SRBM', 'MRBM', 'IRBM', 'GLIDER'] as const) addMade('PAK', m, -roundsOf('PAK')[m]); addMade('PAK', 'SRBM', n); };
+    hold(SALVO - 1); ok(!option().ok && /missiles to fire/.test(option().reason ?? '') && !U().raise('BALLISTIC', base.province, code).ok, `without missiles, none: ${option().reason}`);
+    ok(!WORDS.test(pathOf(code).steps.map((x) => `${x.title} ${x.says}`).join(' ')) && pathOf(code).steps.some((x) => x.id === 'make'), `and the card says to make them: ${pathOf(code).line}`);
+    hold(SALVO); const o = option(), bill = batteryBill('PAK', code)!, c0 = cash(), steel = stockOf('PAK', 'STEEL'); ok(o.ok && o.cost === bill.money && !o.made, `with ${SALVO}, yes, for ${o.cost / 1e6} million`);
+    const r = U().raise('BALLISTIC', base.province, code), u = U().units.at(-1)!; ok(r.ok && u.model === code && u.location === base.province && u.order?.kind === 'FORMING', `it forms at the air base (${r.reason ?? 'yes'})`);
+    ok(Math.abs(c0 - cash() - bill.money) < 1 && Math.abs(steel - stockOf('PAK', 'STEEL') - bill.bag.STEEL!) < 1e-6 && roundsOf('PAK').SRBM === SALVO, 'money and steel are paid once, the missiles stay in stock');
+    addMade('PAK', code, batchOf(code)!.size); ok(batteryBill('PAK', code) === null && option().made?.held === batchOf(code)!.size && option().cost === 0, 'launchers a factory finished are used first, and cost nothing more');
+    ok(U().raise('BALLISTIC', base.province, code).ok && madeOf('PAK', code) === 0, 'and leave the store');
   });
 }

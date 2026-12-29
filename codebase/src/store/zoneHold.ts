@@ -7,6 +7,7 @@ import { ROLES } from '@/config/combat';
 import { OCCUPIED } from '@/config/hardWar';
 import { zoneProvince } from '@/config/zones';
 import { angryYield, newLandAt } from '@/sim/homeChannel';
+import { standing } from '@/sim/buildingChannel';
 import { zoneById } from '@/sim/zones';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { coBelligerents, controllerOf, mapEnemies, onTheMap, takesFor, useUnitStore } from '@/store/unitStore';
@@ -14,12 +15,13 @@ import { depositsOf } from '@/store/deposits';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
-let kept: { units: unknown; control: unknown; wars: unknown; owners: number; zones: Map<number, string>; sea: Map<number, string>; key: string } | null = null;
+let kept: { stand: readonly unknown[]; units: unknown; control: unknown; wars: unknown; owners: number; zones: Map<number, string>; sea: Map<number, string>; key: string } | null = null;
 const NOBODY: ReadonlyMap<number, string> = new Map();
 
 function now() {
   const { units, control } = useUnitStore.getState(), { wars } = useDiplomacyStore.getState(), w = useWorldStore.getState();
-  if (kept && kept.units === units && kept.control === control && kept.wars === wars && kept.owners === w.sovereigntyRev) return kept;
+  const stand = standing.mark();
+  if (kept && kept.stand.every((x, i) => x === stand[i]) && kept.units === units && kept.control === control && kept.wars === wars && kept.owners === w.sovereigntyRev) return kept;
   const on = new Map<number, Unit[]>(), ships = new Map<number, Unit[]>(), push = (m: Map<number, Unit[]>, k: number, u: Unit) => { const l = m.get(k); if (l) l.push(u); else m.set(k, [u]); };
   // only ground where a stranger stands is worth a look
   const strange = new Set<number>(), war = new Map<string, boolean>(), fights = (n: string) => { let v = war.get(n); if (v === undefined) war.set(n, (v = onTheMap(n))); return v; };
@@ -36,6 +38,8 @@ function now() {
     const holder = controllerOf(zoneProvince(zone));
     // whoever still has a soldier of the holder's side beside him holds nothing yet
     if (here.some((u) => u.nation === holder || coBelligerents(u.nation, holder))) continue;
+    // what is built there is beaten down first
+    if (standing.on(zoneProvince(zone), zone)) continue;
     const by = new Map<string, number>();
     for (const u of here) if (ROLES[u.type]?.holds && mapEnemies(u.nation, holder)) by.set(u.nation, (by.get(u.nation) ?? 0) + u.strength);
     const best = [...by].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0];
@@ -48,7 +52,7 @@ function now() {
     const foe = here.filter((u) => mapEnemies(u.nation, owner)).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1))[0];
     if (foe) sea.set(cell, takesFor(owner, foe.nation, owner));
   }
-  return (kept = { units, control, wars, owners: w.sovereigntyRev, zones, sea, key: `${[...zones].sort((a, b) => a[0] - b[0]).join(';')}|${[...sea].sort((a, b) => a[0] - b[0]).join(';')}` });
+  return (kept = { stand, units, control, wars, owners: w.sovereigntyRev, zones, sea, key: `${[...zones].sort((a, b) => a[0] - b[0]).join(';')}|${[...sea].sort((a, b) => a[0] - b[0]).join(';')}` });
 }
 /** Zones an enemy brigade holds inside a province that is still its holder's. */
 export const heldZones = (): ReadonlyMap<number, string> => (useUnitStore.getState().units.length ? now().zones : NOBODY);

@@ -25,7 +25,6 @@ import { treatyVerdict } from '@/sim/dialogue';
 import { diplomacyView } from '@/sim/dialogueEngine';
 import { isRival, pairKey } from '@/sim/diplomacy';
 import { nationCoastal } from '@/sim/geography';
-import { techNotYet } from '@/store/age';
 import { nationLedger } from '@/sim/nationLedger';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -261,7 +260,7 @@ const unitsItem: Handler<'units'> = {
     if (kept) return `We promised ${nm(kept)} not to pass these on`;
     if (g === 'us') { const n = spareUnits(c.me, i.code).length; return n < i.count ? (n ? `We have only ${n} idle ${what} to hand over` : `We have no idle ${what} to hand over: raise one first`) : isRival(c.them, c.me) ? 'They would not fly what a rival can ground' : null; }
     if (unitOf(i.code) && !fillOf(i.code, i.count, c).used) return `${nm(c.them)} builds ${what}s to order: ask for new ones`;
-    const why = modelWhyNot(c.them, x, hours());
+    const why = modelWhyNot(c.them, x);
     if (why) return `${nm(c.them)} cannot make it: ${lower(why)}`;
     if (!armyOf(c.them).bases.some((n) => n.kind === RAISED_AT[domain])) return `${nm(c.them)} has nowhere to make it`;
     const lack = recruitRefusal(c.them);
@@ -361,7 +360,6 @@ export { baseFor };
 /** A ban on arms and technology sales stands in the way, whoever is selling. */
 const barred = (g: Giver, c: Case): string | null => (g === 'us' ? (armsBanned(c.me, c.them) ? `We sell ${nm(c.them)} no arms and no technology` : null) : armsBanned(c.them, c.me) ? `${nm(c.them)} sells us no arms and no technology` : null);
 const canStart = (nation: string, t: Tech): string | null => {
-  { const wait = techNotYet(t.year, hours()); if (wait) return wait; }
   const need = t.needs.filter((n) => !knows(nation, n)).map((n) => lower(techBy.get(n)!.name));
   return need.length ? `it needs ${need.join(' and ')} first` : null;
 };

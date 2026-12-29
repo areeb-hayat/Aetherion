@@ -22,7 +22,7 @@ import { WORK } from '@/config/buildingWork';
 import { work } from '@/sim/buildingChannel';
 import { counterIntel } from '@/sim/intelligence';
 import { distanceKm } from '@/sim/movement';
-import { nearSupport, airDefenceFactor } from '@/store/warfare';
+import { radarNear, airDefenceFactor } from '@/store/warfare';
 import { DEPOT_ROOM } from '@/config/stockpiles';
 import { stockOf, stockView, tickStockpiles, useStockpiles } from '@/store/stockpiles';
 import { controllerOf, onBase, recoveryPerDay, useUnitStore } from '@/store/unitStore';
@@ -124,15 +124,13 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     stand(fever().pid, WORK.hospital.code, zonesOf(big)[0].id, 'PAK'); ok(Math.abs(fever().weight / was - WORK.hospital.fever) < 1e-9, 'a fever is half as likely where a hospital stands');
     const river = ripe('flood', 'PAK', hours())!; stand(river.pid, WORK.dam.code, zonesOf(river.pid)[0].id, 'PAK'); ok(Math.abs(ripe('flood', 'PAK', hours())!.weight / river.weight - WORK.dam.floods) < 1e-9, 'and floods are rarer where a dam holds the river');
     pillageAt(pid, 'strike', hours(), h); ok(recoveryPerDay(u) === rest, 'a bombed hospital heals nobody');
-    ok(work.closer('PAK', pid) === 0 && !nearSupport([], 'PAK', pid, 'radar'), 'no depot and no radar yet');
+    ok(work.closer('PAK', pid) === 0 && !radarNear('PAK', pid), 'no depot and no radar yet');
     stand(pid, WORK.depot.code, z[1].id, 'PAK'); stand(pid, WORK.radar.code, z[2].id, 'PAK');
     ok(work.closer('PAK', pid) === WORK.depot.further && work.closer('IND', pid) === 0 && work.closer('PAK', foe) === (distanceKm(foe, pid) <= WORK.depot.near ? WORK.depot.further : 0), 'troops near our depot are fed as if closer to home, the others are not');
-    ok(nearSupport([], 'PAK', pid, 'radar') && !nearSupport([], 'IND', pid, 'radar') && airDefenceFactor([], 'IND', 'PAK', pid) > 1, 'a radar station warns us and makes our air defence better');
+    ok(radarNear('PAK', pid) && !radarNear('IND', pid) && airDefenceFactor('PAK', pid) > 1, 'a radar station warns us and makes our air defence better');
     stand(pid, WORK.bank.code, z[3].id, 'PAK'); useEconomyStore.getState().recompute(); const L2 = useEconomyStore.getState().ledger!;
     ok(owed > 0 && Math.abs(L2.spending.debtInterest / owed - 0.9) < 0.02, `a central bank: $${(owed / 1e9).toFixed(1)}B of interest a year becomes $${(L2.spending.debtInterest / 1e9).toFixed(1)}B`);
     ok(Math.abs(L2.spending.total - (L2.spending.admin + L2.spending.military + L2.spending.social + L2.spending.infrastructure + L2.spending.debtInterest)) < 1e6, 'and the spending still adds up');
-    for (const p of land('PAK').filter((q) => q !== pid && zonesOf(q).length).slice(0, 3)) stand(p, 'GOV-04', zonesOf(p)[0].id, 'PAK'); useSimStore.setState({ gameHours: 24 * 200 }); publish();
-    ok(ci() > agents && ci() <= agents + WORK.guard.most + 0.05, `three prisons: the chance to catch a foreign agent goes from ${(agents * 100).toFixed(0)}% to ${(ci() * 100).toFixed(0)}%`);
   });
 
   run('levels: a government at war digs in along the front, and raises it', () => {

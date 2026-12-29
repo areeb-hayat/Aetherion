@@ -7,6 +7,8 @@ Any Claude can take over from this file. Last updated 2026-12-29.
 ## 1. What it is, and where it stands
 A **turn-based** game of leading one real country on a map of the whole world, one week a turn. Vite, React, TypeScript, Three.js, Zustand, Tailwind, in a Tauri 2 Windows app. Code in `codebase/`, branch `main`.
 
+- **Next: `docs/SPEC_DOMINATION.md`** (written 2026-12-29 on the owner's word; **approved 2026-12-29; the drawings of its section 16 come first and need a yes of their own; no slice is built**). It wins over every older paper where they differ: domination is the only win, no ages, new land, contract pages instead of drawers. New campaigns only.
+- **Missile batteries (2026-12-29, not committed, version set to 0.12.1, no exe built):** a base recruits one from 10 missiles in stock; the launchers are paid for then (`batteryBill` in `store/recruit.ts`).
 - **The target is `docs/SPEC_SHIP.md`** (approved by the owner 2026-12-23), **as changed by its section 0** (the owner's word of 2026-12-24 on the look, the market, lakes and units). Together they win over every older paper and the history below.
 - **Slices 1 to 16 are built** (version 0.9.0). Reports, speeds and what is not proven: the end of `docs/RUN_LOG.md`. Choices made while the owner was away: `docs/DECISIONS_WHILE_AWAY.md`.
 - **The playtest of 2026-12-24** (Pakistan, 52 turns by clicks): `docs/reports/qa-pakistan/LOG.md`. What was fixed: the end of `docs/RUN_LOG.md`; its checks are the ones that begin with "qa:".

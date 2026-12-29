@@ -1,7 +1,6 @@
 /** The end of a campaign (docs/SPEC_SHIP.md 10): who won and how, the map then and now, our story, the records and a rank. Then the menu, or play on. */
 import { useEffect, useRef, useState } from 'react';
 import { PROJECTS, type ProjectId } from '@/config/projects';
-import { VICTORIES } from '@/config/victories';
 import { compact, gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
@@ -15,7 +14,7 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { useTurns } from '@/store/turns';
 import { timeline } from '@/store/timeline';
-import { ownersThen, playOn, table, useVictories } from '@/store/victories';
+import { ownersThen, playOn, share, table, useVictories } from '@/store/victories';
 import { useWorldStore } from '@/store/worldStore';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Button, Modal } from '@/ui/kit';
@@ -46,11 +45,10 @@ export function Ending() {
   useEffect(() => { if (show && useSimStore.getState().speed !== 0) useSimStore.getState().setSpeed(0); }, [show]);
   const oThen = useRef((pid: number) => (then.current ??= ownersThen()).get(pid) ?? ''), oNow = useRef((pid: number) => useWorldStore.getState().provinces.get(pid)?.nationId ?? '');
   if (!show || !won) return null;
-  const me = playerActor() ?? '', us = won.nation === me, V = VICTORIES[won.victory], s = useVictories.getState(), view = legacyView(me), glory = gloryOf(me), rank = RANKS.find(([at]) => glory.total >= at)![1], place = gloryTable().findIndex((g) => g.nation === me) + 1, aims = aimsNow();
-  const races = s.past.filter((x) => x.end === 'won' || x.end === 'caught').length, works = Object.keys(doneBy(me)).length + useProjects.getState().wonders.filter((w) => w.nation === me).length, turns = Math.round((won.at - (s.start?.at ?? 0)) / 168);
+  const me = playerActor() ?? '', us = won.nation === me, s = useVictories.getState(), view = legacyView(me), glory = gloryOf(me), rank = RANKS.find(([at]) => glory.total >= at)![1], place = gloryTable().findIndex((g) => g.nation === me) + 1, aims = aimsNow();
+  const works = Object.keys(doneBy(me)).length + useProjects.getState().wonders.filter((w) => w.nation === me).length, turns = Math.round((won.at - (s.start?.at ?? 0)) / 168);
   const marks: { at: number; icon: PaintedName; says: string }[] = [
     ...timeline({ nation: me, limit: 400 }).entries.filter((e) => e.importance >= 2).map((e) => ({ at: e.at, icon: STORY[e.category] ?? 'chronicle' as PaintedName, says: e.name })),
-    ...s.past.map((x) => ({ at: x.at, icon: 'goal' as PaintedName, says: `${x.says}: ${x.end === 'won' || x.end === 'caught' ? 'we won' : x.end === 'lost' ? `${nameOf(x.rival)} won` : x.end === 'shared' ? 'shared' : 'nobody won'}` })),
     ...Object.entries(doneBy(me)).map(([w, at]) => ({ at: at!, icon: PROJECTS[w as ProjectId].icon, says: `${PROJECTS[w as ProjectId].label} is finished` })),
     ...useProjects.getState().wonders.filter((w) => w.nation === me).map((w) => ({ at: w.at, icon: PROJECTS.wonder.icon, says: `${w.name} stands in ${w.city}` })),
   ].sort((a, b) => a.at - b.at);
@@ -59,7 +57,7 @@ export function Ending() {
   const Rec = ({ icon, label, value }: { icon: PaintedName; label: string; value: string }) => <li className="flex items-center gap-3 border-b border-th-hair py-2 last:border-b-0"><Painted name={icon} size={24} /><span className="flex-1 text-th-row">{label}</span><b className="text-th-row tabular-nums">{value}</b></li>;
   const last = page === PAGES.length - 1;
   return (
-    <Modal title={us ? `We win ${V.won.replace(' its ', ' our ')}` : `${nameOf(won.nation)} wins ${V.won}`} width="62rem" footer={
+    <Modal title={us ? 'Half of the world is ours' : `${nameOf(won.nation)} holds half of the world`} width="62rem" footer={
       <div className="flex w-full items-center gap-3">
         <span className="flex min-w-0 flex-1 gap-2 whitespace-nowrap" aria-label={`Page ${page + 1} of ${PAGES.length}`}>{PAGES.map((p, i) => <button key={p} data-noorder onClick={() => setPage(i)} aria-current={i === page} className={`min-h-8 px-3 text-th-label ${i === page ? 'bg-th-ink text-th-panel' : 'text-th-muted hover:bg-th-header'}`}>{p}</button>)}</span>
         <span className="grid shrink-0 auto-cols-max grid-flow-col gap-2"><Button data-noorder onClick={() => useSessionStore.getState().quitToMenu()}>Main menu</Button>
@@ -70,11 +68,11 @@ export function Ending() {
         {page === 0 && <div className="flex gap-6">
           <CharacterRenderer person={asPersonality(officeHolder(won.nation, 'head'))} bust expression={us ? 'happy' : 'smug'} className="h-80 w-72 shrink-0 border border-th-line bg-th-header" />
           <div className="min-w-0 flex-1 space-y-4">
-            <p className="flex items-center gap-3"><Painted name={V.icon} size={48} /><FlagOf n={won.nation} className="h-10" /></p>
+            <p className="flex items-center gap-3"><Painted name="attack" size={48} /><FlagOf n={won.nation} className="h-10" /></p>
             <p className="font-title text-th-screen leading-tight">{gameDate(won.at)}: {us ? 'the world looks to us.' : `the world looks to ${nameOf(won.nation)}.`}</p>
-            <p className="text-th-row">It took {turnsText(turns)}. The rule was: {V.how[0].toLowerCase() + V.how.slice(1)}</p>
+            <p className="text-th-row">It took {turnsText(turns)}. {us ? 'Half of all land, and half of all people, live under our flag or a friend\'s who answers to us.' : 'Half of all land, and half of all people, live under their flag.'}</p>
             <p className="text-th-row">{us ? 'Nobody else came as far. What we built stands, and the game may go on as long as we like.' : `Glory counts from where each of us began: ours is ${glory.total} of 100. The world goes on, and so may we.`}</p>
-            <div className="border-t border-th-hair pt-3"><p className="mb-1 text-th-row font-semibold">How close the others came</p>{table(won.victory).filter((r) => r.nation !== won.nation).slice(0, 3).map((r) => <Lane key={r.nation} s={r} />)}</div>
+            <div className="border-t border-th-hair pt-3"><p className="mb-1 text-th-row font-semibold">How close the others came</p>{table().filter((r) => r.nation !== won.nation).slice(0, 3).map((r) => <Lane key={r.nation} s={r} />)}</div>
           </div>
         </div>}
         {page === 1 && <><div className="flex gap-4"><World owner={oThen.current} label={gameDate(s.start?.at ?? 0)} /><World owner={oNow.current} label={gameDate(won.at)} /></div>
@@ -86,7 +84,7 @@ export function Ending() {
         </div>}
         {page === 4 && <div className="flex gap-6">
           <div className="w-72 shrink-0 text-center"><p className="text-th-display">{glory.total}</p><p className="text-th-label text-th-muted">of 100</p><p className="mt-2 font-title text-th-screen leading-tight">{rank}</p><ul className="mt-4 text-left">{glory.parts.map((c) => <li key={c.id} title={c.says} className="flex justify-between border-b border-th-hair py-1 text-th-row last:border-b-0"><span>{c.label}</span><b className="tabular-nums">{c.points} of {c.of}</b></li>)}</ul><div className="mt-4"><SendPicture /></div></div>
-          <ul className="min-w-0 flex-1">{aims.map((a) => <li key={a.says} className="flex items-center gap-3 border-b border-th-hair py-2"><Painted name={a.icon} size={24} /><span className="flex-1 text-th-row">{a.says}</span><b className={`text-th-row ${a.done ? 'text-th-good' : 'text-th-muted'}`}>{a.done ? 'Done' : `${Math.round(a.progress * 100)}%`}</b></li>)}<Rec icon="prestige" label="Glory, among us and our rivals" value={`${place} of ${gloryTable().length}`} /><Rec icon="goal" label="Races won against rivals" value={`${races} of ${s.past.length}`} /><Rec icon="build" label="National projects finished" value={String(works)} /><Rec icon="war" label="Wars won and lost" value={`${view.wars?.won ?? 0} and ${view.wars?.lost ?? 0}`} /><Rec icon="people" label="Our people, of the world" value={`${((f1?.people ?? 0) * 100).toFixed(1)}%`} /><Rec icon="council" label="Votes that go our way" value={`${((f1?.votes ?? 0) * 100).toFixed(1)}%`} /><Rec icon="chronicle" label="Turns played" value={compact(turns)} /></ul>
+          <ul className="min-w-0 flex-1">{aims.map((a) => <li key={a.says} className="flex items-center gap-3 border-b border-th-hair py-2"><Painted name={a.icon} size={24} /><span className="flex-1 text-th-row">{a.says}</span><b className={`text-th-row ${a.done ? 'text-th-good' : 'text-th-muted'}`}>{a.done ? 'Done' : `${Math.round(a.progress * 100)}%`}</b></li>)}<Rec icon="prestige" label="Glory, among us and our rivals" value={`${place} of ${gloryTable().length}`} /><Rec icon="build" label="National projects finished" value={String(works)} /><Rec icon="war" label="Wars won and lost" value={`${view.wars?.won ?? 0} and ${view.wars?.lost ?? 0}`} /><Rec icon="people" label="Our people, of the world" value={share(f1?.people ?? 0)} /><Rec icon="chronicle" label="Turns played" value={compact(turns)} /></ul>
         </div>}
       </div>
     </Modal>

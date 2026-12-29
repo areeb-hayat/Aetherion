@@ -46,11 +46,7 @@ export const STOCKS = {
 };
 
 export const EW = {
-  /** A jammer or radar vehicle counts within this of the target, km. */
-  km: 250,
-  /** Enemy air defence fire against a jammed package. */
-  jam: 0.7,
-  /** Air defence cued by a radar vehicle. */
+  /** Air defence cued by a radar station. */
   radar: 1.2,
 };
 
@@ -72,12 +68,7 @@ export const COASTAL = {
 };
 
 export const SPACE = {
-  /** Each working reconnaissance satellite adds this to the share of the enemy
-   *  its owner can see. */
-  seen: 0.2,
   seenCap: 0.9,
-  /** Chance a month an anti-satellite platform kills an enemy satellite. */
-  kill: 0.3,
 };
 
 export const CYBER = {

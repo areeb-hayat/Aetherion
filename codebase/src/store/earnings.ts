@@ -6,7 +6,7 @@ import { DEV_BY_CODE } from '@/config/developments';
 import { resourceById } from '@/config/resources';
 import { depositsOf } from '@/store/deposits';
 import { useBuildingStore, revenueOf, buildingUpkeepOf, previewAt } from '@/store/buildings';
-import { stockFed, worksBurns, worksMakes, worksYield } from '@/sim/stockpiles';
+import { worksGives, worksBurns, worksMakes } from '@/sim/stockpiles';
 import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 
@@ -39,23 +39,20 @@ export const RIG = 'SEA-01';
 /** What stands at sea and brings something up from under it: rigs, and boats on the shoals. */
 export const SEA_WORKS: readonly string[] = [RIG, 'SEA-03'];
 /** What a rig in these waters brings up a turn of a good, by what lies under them. */
-export const rigGives = (pid: number, id: StockId, code = RIG): number => (BUILDING_BY_CODE.get(code)!.needs ?? []).reduce((n, r) => n + (stockFed(r) === id ? worksYield(pid, r) : 0), 0);
+export const rigGives = (pid: number, id: StockId, code = RIG): number => (BUILDING_BY_CODE.get(code)!.needs ?? []).reduce((n, r) => n + (worksGives(pid, r).find(([x]) => x === id)?.[1] ?? 0), 0);
 
 /** Stock a turn from a works standing on `zone` (or the best free deposit zone): its zone's share of the deposit, plus WORKS_BONUS of it. */
 function stockFrom(code: string, pid: number, zone?: number): Earnings['stock'] {
   const def = BUILDING_BY_CODE.get(code);
   const p = useWorldStore.getState().provinces.get(pid);
-  if (SEA_WORKS.includes(code)) return (def!.needs ?? []).flatMap((r) => { const id = stockFed(r), perTurn = worksYield(pid, r); return id && perTurn > 0 ? [{ id, label: STOCKS[id].label, perTurn, from: `${resourceById.get(r)?.name ?? r} under the sea` }] : []; });
+  if (SEA_WORKS.includes(code)) return (def!.needs ?? []).flatMap((r) => worksGives(pid, r).filter(([, v]) => v > 0).map(([id, perTurn]) => ({ id, label: STOCKS[id].label, perTurn, from: `${resourceById.get(r)?.name ?? r} under the sea` })));
   if (!def || def.group !== 'Resources' || !def.needs || !p) return [];
   const mine = depositsOf(pid).filter((d) => def.needs!.includes(d.res));
   const used = new Set((useBuildingStore.getState().sites[pid] ?? []).map((s) => s.zone));
   const at = zone !== undefined ? mine.find((d) => d.zone === zone) : mine.find((d) => !used.has(d.zone)) ?? mine[0];
   if (!at) return [];
-  const id = stockFed(at.res);
-  if (!id) return [];
   const zones = mine.filter((d) => d.res === at.res).length;
-  if (!(worksYield(pid, at.res) > 0)) return [];
-  return [{ id, label: STOCKS[id].label, perTurn: worksYield(pid, at.res) / zones, from: resourceById.get(at.res)?.name ?? at.res }];
+  return worksGives(pid, at.res).filter(([, v]) => v > 0).map(([id, v]) => ({ id, label: STOCKS[id].label, perTurn: v / zones, from: resourceById.get(at.res)?.name ?? at.res }));
 }
 
 export function earningsOf(code: string, pid: number, zone?: number, nation = playerActor() ?? ''): Earnings {

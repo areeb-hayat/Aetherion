@@ -408,7 +408,7 @@ function theftTurn(h: number): void {
       if (op.actor === me()) losePrestige(TECH.theft.caught.prestige, `caught stealing from ${nm(op.target)}`);
     }
     if (op.kind !== 'THEFT' || op.exposedAt !== undefined || op.until > h || op.until <= h - TURN_H) continue;
-    const t = worthStealing(op.actor, op.target, h), won = !!t && unit('theft', op.id) < TECH.theft.chance * op.reach;
+    const t = worthStealing(op.actor, op.target), won = !!t && unit('theft', op.id) < TECH.theft.chance * op.reach;
     if (won) setDeals({ learning: [...dealsNow().learning, { nation: op.actor, what: t.id, from: op.target, stolen: true, began: h, ready: h + Math.round(absorbTurns(op.actor, t) * TECH.theft.slower) * TURN_H }] });
     if (op.actor === me()) news(won ? 'INFO' : 'LOW', won ? `We have copied ${t.name.toLowerCase()}` : `Our people come back from ${nm(op.target)} with nothing`, won ? `Nobody in ${nm(op.target)} has noticed. Our own engineers now have to learn it.` : 'What they were after was too well kept.');
   }

@@ -5,7 +5,7 @@ import { MISSILE_RANGE_KM, RADIUS_KM, SAM_RANGE_KM, type StrikeTarget } from '@/
 import { UNIT_TYPES } from '@/config/units';
 import { INSTALLATION_LABEL } from '@/config/installations';
 import { distanceKm } from '@/sim/movement';
-import { reachKm, tankerFor } from '@/sim/reach';
+import { reachKm } from '@/sim/reach';
 import { canHitWords } from '@/sim/specFire';
 import { domainOfType, type Unit } from '@/sim/units';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -16,19 +16,17 @@ import { seenBy } from '@/store/landWar';
 import { developmentsAt } from '@/store/buildings';
 import { forecastStrike } from '@/store/airWar';
 
-export interface Reach { km: number; extendedKm: number; provinces: number[]; why: string }
+export interface Reach { km: number; provinces: number[]; why: string }
 
 export function reach(unitId: string): Reach | null {
-  const units = useUnitStore.getState().units;
   const u = launcherById(unitId);
   if (!u) return null;
-  const km = reachKm([], u), extendedKm = reachKm(units, u);
+  const km = reachKm(u);
   if (!km) return null;
   const provinces: number[] = [];
-  for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && p.id !== u.location && distanceKm(u.location, p.id) <= extendedKm) provinces.push(p.id);
+  for (const p of useWorldStore.getState().provinces.values()) if (!p.isSea && p.id !== u.location && distanceKm(u.location, p.id) <= km) provinces.push(p.id);
   const what = RADIUS_KM[u.type] !== undefined ? 'combat radius' : MISSILE_RANGE_KM[u.type] !== undefined ? 'missile range' : SAM_RANGE_KM[u.type] !== undefined ? 'air defence cover' : 'gun range';
-  const tanker = extendedKm > km ? tankerFor(units, u) : undefined;
-  return { km, extendedKm, provinces, why: `reaches ${provinces.length} provinces from where it stands (${what}${tanker ? ', stretched by a refuelling squadron' : ''}); hits ${canHitWords(u)}` };
+  return { km, provinces, why: `reaches ${provinces.length} provinces from where it stands (${what}); hits ${canHitWords(u)}` };
 }
 
 export interface Target {

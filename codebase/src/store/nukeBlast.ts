@@ -83,7 +83,7 @@ export function applyBlast(by: string, kind: StrikeKind, zones: readonly Zone[],
       if (!l) return [u];
       const left = u.strength * (1 - l);
       if (left < NUKE_BLAST.nothingLeft) { if (u.nation === me) gone.push(unitName(u)); return []; }
-      return [{ ...u, strength: left, order: undefined, stoodSince: h, shaken: domainOfType(u.type) === 'land' ? h + STRIKE.shakenDays * 24 : u.shaken, record: { ...u.record, engagements: u.record.engagements + 1, lastCombat: h } }];
+      return [{ ...u, strength: left, order: undefined, stoodSince: h, record: { ...u.record, engagements: u.record.engagements + 1, lastCombat: h } }];
     }),
   }));
   publishInfra(infra);

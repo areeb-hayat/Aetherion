@@ -21,8 +21,6 @@ import { coupView } from '@/store/coups';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { ageAt } from '@/store/age';
-import { STORY_AGE } from '@/config/ages';
 import { siteFor } from '@/store/projects';
 import { refugeesOf } from '@/store/refugees';
 import { useSimStore } from '@/store/simStore';
@@ -58,7 +56,7 @@ interface Ripe { weight: number; pid: number; other?: string }
 /** How much the world calls for each story now; null: it could not happen here. */
 export function ripe(id: StoryId, n: string, h: number): Ripe | null {
   const w = useWorldStore.getState().provinces, d = useDiplomacyStore.getState(), city = siteFor(n, 'city'), l = booksOf(n), own = provincesOf(n);
-  if (!city || !l || ageAt(h) < (STORY_AGE[id] ?? 0)) return null;
+  if (!city || !l) return null;
   const at = (weight: number, pid = city.id, other?: string): Ripe => ({ weight, pid, other }), row = (s: string) => stockView(n).find((r) => r.id === s);
   const second = () => own.map((p) => w.get(p)!).filter((p) => p && !p.isSea).sort((a, b) => b.data.population - a.data.population)[1]?.id ?? city.id;
   const near = () => [...borderingNations(n)].filter((x) => x !== n && !d.wars[pairKey(n, x)]);
@@ -73,7 +71,7 @@ export function ripe(id: StoryId, n: string, h: number): Ripe | null {
     case 'plot': { const p = coupView(n).pressure; return p > 0.08 ? at(0.3 + p * 4) : null; }
     case 'hunger': { const poor = near().filter((x) => people(x) > 1e6 && (booksOf(x)?.gdp ?? 1e15) / people(x) < 9000).map((x) => [x, booksOf(x)?.development ?? 1] as const).sort((a, b) => a[1] - b[1])[0]; return poor && poor[1] < 0.55 && poor[1] < l.development + 0.1 ? at(0.8, city.id, poor[0]) : null; }
     case 'blackout': { const gas = row('POWER'), cold = !cool ? false : south ? month >= 4 && month <= 7 : month >= 10 || month <= 1; return cold || gas?.turnsLeft !== null ? at((cold ? 0.6 : 0) + (gas?.short ? 1.5 : gas?.turnsLeft !== null ? 0.6 : 0), second()) : null; }
-    case 'hacking': { const foes = [...new Set([...useVictories.getState().rivals.map((r) => r.id), ...near()])].filter((x) => people(x) > 1e6).map((x) => [x, d.opinionOf(x, n)] as const).sort((a, b) => a[1] - b[1])[0]; return foes && foes[1] < 0 ? at(0.5 + Math.max(0, -foes[1]) / 60, city.id, foes[0]) : null; }
+    case 'hacking': { const foes = [...new Set([...useVictories.getState().rivals, ...near()])].filter((x) => people(x) > 1e6).map((x) => [x, d.opinionOf(x, n)] as const).sort((a, b) => a[1] - b[1])[0]; return foes && foes[1] < 0 ? at(0.5 + Math.max(0, -foes[1]) / 60, city.id, foes[0]) : null; }
     case 'bank': { const debt = l.debt / Math.max(1, l.gdp); return debt > 0.45 || growth > 0.055 ? at(0.3 + debt) : null; }
     case 'leak': return l.development > 0.35 ? at(0.5, second()) : null;
   }

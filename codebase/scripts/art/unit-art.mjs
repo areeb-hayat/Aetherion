@@ -257,7 +257,7 @@ export const UNIT_DRAWINGS = {
     P(B(110, 232, 640, -28, 76)), P(B(146, 306, 676, 46, 76)).slice(0, 2), S(B(130, 260, 660, 0, 26)),
     K(B(612, -14, 650, -33, 80)), ...[0.25, 0.55, 0.8].flatMap((t) => [K(B(110 + 530 * t, 232 - 260 * t - 42, 110 + 530 * t + 40, 232 - 260 * t + 42, 9))]),
   ] },
-  '△S': { k: 1.6, parts: [ // point defence: guns, missiles and tracking radar
+  '△M': { k: 1.6, parts: [ // medium-range air defence: guns, missiles and tracking radar
     ...lorry(),
     P('200,250 224,150 420,142 456,250'), S('200,250 208,212 446,208 456,250'),
     K(B(380, 180, 740, 30, 18)), K(B(390, 204, 750, 58, 18)),

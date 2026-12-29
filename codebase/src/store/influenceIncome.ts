@@ -11,6 +11,7 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { influenceOf, useInfluence } from '@/store/influence';
 import { heldBy } from '@/store/landmarks';
 import { councilNow } from '@/store/orgStore';
+import { rankInfluence } from '@/store/producers';
 import { prestigeOf } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
@@ -47,7 +48,7 @@ function rowsOf(n: string, w: World, friends: number): InfluenceRow[] {
   const rows = [
     line('base', 1), line('standing', us ? prestigeOf() : nameInWorld(n)), line('friends', friends),
     line('allies', pacts.filter(([, l]) => l.some((t) => bindsToFight([t]))).length), line('treaties', pacts.reduce((k, [, l]) => k + l.length, 0)),
-    line('exercises', w.drills.get(n)?.size ?? 0), line('wonders', w.sights.get(n) ?? 0), line('seat', w.council.includes(n) ? 1 : 0),
+    line('exercises', w.drills.get(n)?.size ?? 0), line('wonders', w.sights.get(n) ?? 0), line('makers', rankInfluence(n)), line('seat', w.council.includes(n) ? 1 : 0),
     line('sanctioned', laidOn(D().sanctions, n).length), line('badWar', w.bad.has(n) ? 1 : 0),
     line('debt', (us ? Object.values(deals.owing).some((o) => o.missed > 0) : deals.lent.some((l) => l.borrower === n && l.missed > 0)) ? 1 : 0),
   ].filter((r) => r.n > 0 && Math.abs(r.sum) > 1e-9);

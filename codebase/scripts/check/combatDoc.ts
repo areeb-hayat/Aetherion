@@ -59,10 +59,10 @@ export function combatDictionaryMarkdown(): string {
     `Bad weather leaves ${pct(WEATHER.airSorties)} of the aircraft flying; the worst runway damage short of closing the base leaves ${pct(A.crateredSorties)}.`,
     `A shield site only crossed on the way in fires at ${pct(A.transit)}. How much of a site's fire finds each aircraft (the rest meet all of it): ${Object.entries(A.exposure).map(([k, v]) => `${modelByCode.get(k)?.name ?? k} ${pct(v)}`).join(', ')}.`, '',
     '| Defence | Missiles it can shoot at a turn | Stops a cruise missile | Stops a ballistic missile |', '|---|---|---|---|',
-    ...([['SAM_SHORT', 'Shield site, short-range battery'], ['SAM_LONG', 'Large shield site, long-range battery'], ['ship', 'Warship (shots times its air-defence role)']] as const).map(([k, n]) => `| ${n} | ${A.shotsPerTurn[k]} | ${pct(A.shotChance.CRUISE[k])} | ${pct(A.shotChance.BALLISTIC[k])} |`), '',
+    ...([['SAM_MEDIUM', 'Shield site, short-range battery'], ['SAM_LONG', 'Large shield site, long-range battery'], ['ship', 'Warship (shots times its air-defence role)']] as const).map(([k, n]) => `| ${n} | ${A.shotsPerTurn[k]} | ${pct(A.shotChance.CRUISE[k])} | ${pct(A.shotChance.BALLISTIC[k])} |`), '',
     `Against a stealth missile that chance is ${pct(A.slips.stealth)} of itself, against a hypersonic one ${pct(A.slips.hypersonic)}. Each site shoots in turn until the missile is stopped or the shots are gone; the rest leak.`,
     `A site at ${pct(A.absorb.least)} effectiveness or better takes ${pct(A.absorb.share)} of a strike's damage on itself, times its effectiveness; what is left is ignored below ${A.absorb.weak} points.`,
-    `An AI keeps ${pct(A.ai.atHome)} of its fighters down to answer strikes and flies at most ${A.ai.patrols} patrols.`,
+    `An AI keeps ${pct(A.ai.atHome)} of its fighters down to answer strikes.`,
     `Rules the checks hold: two generations ahead wins at least ${AIR_CALIBRATION.gapWins} of 100; an even day costs each side ${pct(AIR_CALIBRATION.fairDay[0])} to ${pct(AIR_CALIBRATION.fairDay[1])}; a salvo of ${AIR_CALIBRATION.saturated.times} times what a site can shoot at leaks at least ${pct(AIR_CALIBRATION.saturated.leaks)}.`, '');
   const B = BLOCKADE, W = SEA_WAR;
   L.push('## The war at sea', '',

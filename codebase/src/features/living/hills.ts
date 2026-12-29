@@ -14,7 +14,7 @@ const city = (id: string, name: string, r: Region, tier: number, w: Wealth): Ite
 /** What stands where: the thing, and its zones. */
 export const STANDS: { item: Item; zones: number[] }[] = [
   { item: city('capital', 'The capital', 'south', 7, 2), zones: [155506] }, { item: city('town', 'A poor city', 'south', 6, 0), zones: [152870] }, { item: city('kabul', 'A city over the border', 'gulf', 6, 0), zones: [155476] }, { item: city('small', 'A town', 'south', 4, 1), zones: [221874] },
-  { item: of('wheat'), zones: [152865, 155504] }, { item: of('oil'), zones: [155475, 155459] }, { item: of('iron'), zones: [152913, 152915] }, { item: of('copper'), zones: [152883, 152884] }, { item: of('coal'), zones: [156212, 156256] }, { item: of('tea'), zones: [152965, 152868] },
+  { item: of('wheat'), zones: [152865, 155504] }, { item: of('oil'), zones: [155475, 155459] }, { item: of('iron'), zones: [152913, 152915] }, { item: of('bauxite'), zones: [152883, 152884] }, { item: of('coal'), zones: [156212, 156256] }, { item: of('tea'), zones: [152965, 152868] },
   { item: of('militaryBase'), zones: [155524] }, { item: of('airBase'), zones: [155554] }, { item: of('fort'), zones: [222048] }, { item: of('bunkers'), zones: [152885] }, { item: of('radarStation'), zones: [221811] }, { item: of('power'), zones: [156197] }, { item: of('solar'), zones: [155474] }, { item: of('airDefence'), zones: [155458] },
   { item: of('tank'), zones: [152963] }, { item: of('howitzer'), zones: [156192] }, { item: of('rifles'), zones: [222034] }, { item: of('heli'), zones: [152961] },
 ];

@@ -86,7 +86,6 @@ export const PRODUCERS: Record<string, Record<string, number>> = {
   tea: { CHN: 0.48, IND: 0.21, KEN: 0.09, LKA: 0.04, TUR: 0.04, VNM: 0.03, IDN: 0.02 },
   rubber: { THA: 0.33, IDN: 0.22, CIV: 0.09, VNM: 0.08, IND: 0.06, CHN: 0.06, MYS: 0.03 },
   iron: { AUS: 0.37, BRA: 0.17, CHN: 0.13, IND: 0.11, RUS: 0.04, IRN: 0.03, ZAF: 0.025, CAN: 0.023, KAZ: 0.02, UKR: 0.018, SWE: 0.014 },
-  copper: { CHL: 0.23, PER: 0.11, COD: 0.11, CHN: 0.08, USA: 0.05, RUS: 0.04, IDN: 0.04, AUS: 0.035, ZMB: 0.035, MEX: 0.034, KAZ: 0.03, CAN: 0.022 },
   bauxite: { AUS: 0.25, GIN: 0.25, CHN: 0.23, BRA: 0.08, IND: 0.06, IDN: 0.05, JAM: 0.015, RUS: 0.015 },
   nickel: { IDN: 0.5, PHL: 0.11, RUS: 0.06, NCL: 0.06, CAN: 0.05, AUS: 0.04, CHN: 0.03 },
   zinc: { CHN: 0.33, PER: 0.11, AUS: 0.1, IND: 0.07, USA: 0.06, MEX: 0.05, BOL: 0.04 },

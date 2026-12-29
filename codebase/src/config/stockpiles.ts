@@ -21,14 +21,14 @@ export const STOCKS: Record<StockId, { label: string; from: string[]; use: strin
   OIL: { label: 'Oil', from: ['oil'], use: 'Moving armies, flying, sailing, industry' },
   POWER: { label: 'Energy', from: ['gas', 'coal'], use: 'Gas and coal: what the power stations burn' },
   FOOD: { label: 'Food', from: ['wheat', 'rice', 'maize', 'livestock', 'fish', 'sugar', 'coffee', 'cocoa', 'tea'], use: 'Feeding people and troops' },
-  METAL: { label: 'Materials', from: ['iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'timber', 'rubber'], use: 'Building, equipment and spares' },
+  METAL: { label: 'Materials', from: ['iron', 'nickel', 'zinc', 'tin', 'timber', 'rubber'], use: 'Building, equipment and spares' },
   RARE: { label: 'Rare materials', from: ['rare_earths', 'lithium', 'cobalt', 'titanium'], use: 'Electronics, aircraft and missiles' },
   URANIUM: { label: 'Uranium', from: ['uranium'], use: 'Nuclear power, carriers and warheads' },
   AMMO: { label: 'Ammunition', from: [], use: 'Attacks, air strikes, missiles and bombardment' },
   STEEL: { label: 'Steel', from: [], use: 'Bases, plants, silos, ships and tanks' },
-  ALLOY: { label: 'Aluminium', from: [], use: 'Aircraft and missiles' },
+  ALLOY: { label: 'Aluminium', from: ['bauxite'], use: 'Aircraft and missiles' },
   CHIPS: { label: 'Electronics', from: [], use: 'Guided weapons, radar and modern aircraft' },
-  BLAST: { label: 'Explosives', from: [], use: 'Missiles, shells and ammunition' },
+  BLAST: { label: 'Explosives', from: [], use: 'Fills missiles, bombs and warheads; a little of it is in every weapon' },
 };
 
 /** What is made and not mined, by what goes into one unit of it: its price follows (store/stockTrade). */
@@ -53,16 +53,15 @@ export const MADE_OF: Partial<Record<StockId, Bag>> = {
  *  The deposits are the map's (richness by area, not real extraction), so who is rich in what is the map's story, not the real one.
  */
 
-/** The share of each stock a nation burns at home, and how it is split. `pop`: the part that follows people (the rest follows GDP).
- *  `mil`: the part the world's armed forces burn, shared out by defence budget. Our picks: food is eaten by people, oil and power by
- *  industry, and an army burns a larger share of metal and rare materials than of food. URANIUM has no baseline use: it is held for
- *  carriers and warheads. */
-export const STOCK_USE: Record<StockId, { pop: number; mil: number } | null> = {
-  OIL: { pop: 0.2, mil: 0.02 },
-  POWER: { pop: 0.4, mil: 0.01 },
-  FOOD: { pop: 0.96, mil: 0.005 },
-  METAL: { pop: 0.1, mil: 0.0075 },
-  RARE: { pop: 0.05, mil: 0.05 },
+/** What a country uses at home, beside its power stations (store/grid) and what was built since. `old`: the part of the works and industry that stood on the first day: it stays what it was.
+ *  The rest is the people's: by the head, and by how well they live (`lives`: the use of a head grows as its income to this power). `mil`: the part of the world's making its armed forces
+ *  burn, shared out by defence budget, and as much of it as still stands. `pop`: how a country with no row in config/realGoods is guessed on the first day. Our picks. Uranium has no use at home. */
+export const STOCK_USE: Record<StockId, { pop: number; mil: number; old: number; lives: number } | null> = {
+  OIL: { pop: 0.2, mil: 0.02, old: 0.35, lives: 0.6 },
+  POWER: { pop: 0.4, mil: 0.01, old: 0.6, lives: 0.5 },
+  FOOD: { pop: 0.96, mil: 0.005, old: 0.03, lives: 0.12 },
+  METAL: { pop: 0.1, mil: 0.0075, old: 0.55, lives: 0.5 },
+  RARE: { pop: 0.05, mil: 0.05, old: 0.6, lives: 0.6 },
   URANIUM: null,
   AMMO: null,
   STEEL: null, ALLOY: null, CHIPS: null, BLAST: null,
@@ -104,13 +103,12 @@ export const STOCK_RULES = {
  */
 export const RECIPE_TURNS = 52;
 export const RECIPE_STOCKS: Record<string, StockId[]> = {
-  INFANTRY: ['FOOD', 'METAL'], AIRBORNE: ['FOOD', 'METAL'], SPECIAL_FORCES: ['FOOD', 'METAL'], SUPPORT: ['FOOD', 'METAL'],
+  INFANTRY: ['FOOD', 'METAL'], AIRBORNE: ['FOOD', 'METAL'], SPECIAL_FORCES: ['FOOD', 'METAL'], 
   MECHANISED: ['METAL', 'OIL'], ARMOURED: ['METAL', 'OIL'], ARTILLERY: ['METAL', 'OIL'],
-  FIGHTER: ['METAL', 'OIL', 'RARE'], STRIKE: ['METAL', 'OIL', 'RARE'], BOMBER: ['METAL', 'OIL', 'RARE'], AEW: ['METAL', 'OIL', 'RARE'], TANKER: ['METAL', 'OIL', 'RARE'],
-  HELICOPTER: ['METAL', 'OIL', 'RARE'], TRANSPORT: ['METAL', 'OIL', 'RARE'], SIGINT_AIRCRAFT: ['METAL', 'OIL', 'RARE'], DRONE_ISR: ['METAL', 'OIL', 'RARE'], DRONE_STRIKE: ['METAL', 'OIL', 'RARE'],
-  DESTROYER: ['METAL', 'OIL'], FRIGATE: ['METAL', 'OIL'], SUBMARINE: ['METAL', 'OIL'], AMPHIBIOUS: ['METAL', 'OIL'], AUXILIARY: ['METAL', 'OIL'], CARRIER: ['METAL', 'OIL', 'URANIUM'],
-  SAM_LONG: ['METAL', 'RARE'], SAM_SHORT: ['METAL', 'RARE'], BALLISTIC: ['METAL', 'RARE'], CRUISE: ['METAL', 'RARE'], COASTAL: ['METAL', 'RARE'],
-  RECON_SAT: ['METAL', 'RARE'], COMSAT: ['METAL', 'RARE'], ASAT: ['METAL', 'RARE'],
+  FIGHTER: ['METAL', 'OIL', 'RARE'], STRIKE: ['METAL', 'OIL', 'RARE'], BOMBER: ['METAL', 'OIL', 'RARE'], 
+  HELICOPTER: ['METAL', 'OIL', 'RARE'], DRONE_STRIKE: ['METAL', 'OIL', 'RARE'],
+  DESTROYER: ['METAL', 'OIL'], FRIGATE: ['METAL', 'OIL'], SUBMARINE: ['METAL', 'OIL'], AMPHIBIOUS: ['METAL', 'OIL'], CARRIER: ['METAL', 'OIL', 'URANIUM'],
+  SAM_LONG: ['METAL', 'RARE'], SAM_MEDIUM: ['METAL', 'RARE'], BALLISTIC: ['METAL', 'RARE'], CRUISE: ['METAL', 'RARE'], COASTAL: ['METAL', 'RARE'],
 };
 /** Uranium in the stock of a unit that needs it (no burn to follow: the world keeps uranium, it does not use it up). */
 export const URANIUM_LOT: Record<string, number> = { CARRIER: 40 };
@@ -134,7 +132,7 @@ export const SHORT_BITES: Partial<Record<StockId, string>> = {
   OIL: 'Units will slow down, and sorties and sailing will be refused.',
   POWER: 'Output and tax will fall.',
   FOOD: 'Hunger will bring unrest.',
-  METAL: 'Building and recruiting will slow, then stop, and steelworks and smelters make less.',
+  METAL: 'Building and recruiting will slow, then stop, and steelworks make less.',
   RARE: 'Building and recruiting will slow, then stop, and electronics plants make less.',
   AMMO: 'Attacks, strikes and bombardment will stop.',
 };
@@ -170,17 +168,14 @@ export type Burn = { FOOD?: number; OIL?: number; METAL?: number; RARE?: number 
 const L = (food: number, oil: number, metal: number, rare = 0): Burn => ({ FOOD: food, OIL: oil, METAL: metal, RARE: rare });
 export const UNIT_INTENSITY: Record<string, Burn> = {
   INFANTRY: L(1, 0.2, 0.6), MECHANISED: L(1, 1, 0.6, 0.1), ARMOURED: L(0.8, 1.4, 0.6, 0.2), ARTILLERY: L(0.8, 0.6, 1.2, 0.1), AIRBORNE: L(1, 0.3, 0.6, 0.1),
-  SPECIAL_FORCES: L(1, 0.3, 0.6, 0.2), SUPPORT: L(1, 0.8, 0.5),
-  FIGHTER: L(0.4, 2, 0.8, 1), STRIKE: L(0.4, 2, 0.8, 1), BOMBER: L(0.4, 2.2, 0.8, 1), AEW: L(0.4, 2, 0.4, 1.5), TANKER: L(0.4, 2.4, 0.3, 0.3), HELICOPTER: L(0.4, 1.8, 0.8, 0.8), TRANSPORT: L(0.4, 2, 0.4, 0.3),
-  CARRIER: L(0.5, 1.5, 0.6, 0.4), DESTROYER: L(0.5, 1.5, 0.6, 0.4), FRIGATE: L(0.5, 1.5, 0.6, 0.4), SUBMARINE: L(0.5, 1.2, 0.6, 0.5), AMPHIBIOUS: L(0.5, 1.5, 0.5, 0.2), AUXILIARY: L(0.5, 1.5, 0.3, 0.1),
-  SAM_LONG: L(0.3, 0.3, 1.5, 1), SAM_SHORT: L(0.3, 0.3, 1.5, 0.8), BALLISTIC: L(0.3, 0.3, 1.5, 1), CRUISE: L(0.3, 0.3, 1.5, 1), COASTAL: L(0.3, 0.3, 1.2, 0.6),
-  DRONE_ISR: L(0.15, 0.8, 0.6, 0.8), DRONE_STRIKE: L(0.15, 0.8, 0.6, 0.8),
-  RECON_SAT: L(0.1, 0, 0.4, 3), SIGINT_AIRCRAFT: L(0.4, 1.5, 0.4, 1.5), RECON_TEAM: L(1, 0.2, 0.3, 0.3), COMSAT: L(0.1, 0, 0.4, 3), ASAT: L(0.1, 0, 0.6, 3),
+  SPECIAL_FORCES: L(1, 0.3, 0.6, 0.2), 
+  FIGHTER: L(0.4, 2, 0.8, 1), STRIKE: L(0.4, 2, 0.8, 1), BOMBER: L(0.4, 2.2, 0.8, 1), HELICOPTER: L(0.4, 1.8, 0.8, 0.8), 
+  CARRIER: L(0.5, 1.5, 0.6, 0.4), DESTROYER: L(0.5, 1.5, 0.6, 0.4), FRIGATE: L(0.5, 1.5, 0.6, 0.4), SUBMARINE: L(0.5, 1.2, 0.6, 0.5), AMPHIBIOUS: L(0.5, 1.5, 0.5, 0.2), 
+  SAM_LONG: L(0.3, 0.3, 1.5, 1), SAM_MEDIUM: L(0.3, 0.3, 1.5, 0.8), BALLISTIC: L(0.3, 0.3, 1.5, 1), CRUISE: L(0.3, 0.3, 1.5, 1), COASTAL: L(0.3, 0.3, 1.2, 0.6),
+  DRONE_STRIKE: L(0.15, 0.8, 0.6, 0.8),
 };
 /** Measured 2026-12-24 over the starting forces of every nation (weight x intensity summed: FOOD 3,462, OIL 6,429, METAL 4,512, RARE 2,787), in the real units of
  *  config/realGoods, a turn per unit of weight x intensity. RARE is not burnt by standing units, only spent in building them.
  *  FOOD measured again 2026-12-28, when phosphate stopped counting as food. */
-export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0804, OIL: 1.8676, METAL: 0.1029, RARE: 0.4322 };
+export const BURN_PER_WEIGHT: Required<Burn> = { FOOD: 0.0804, OIL: 1.8676, METAL: 0.1066, RARE: 0.4459 };
 export const WAR_TEMPO = 1;
-/** Output the buildings add burns the stocks like any other: each 1% of a nation's output they add burns this much more (of 1%) of its baseline use. Our pick. */
-export const BOOM_USE = 0.3;

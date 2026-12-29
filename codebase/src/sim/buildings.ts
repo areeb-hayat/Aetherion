@@ -5,8 +5,9 @@
  *  Can this stand here, what does it cost, how long does it take, what does it
  *  give now. Config is config/buildings.ts; state is store/buildings.ts.
  */
+import { HEALTH } from '@/config/health';
 import type { Province } from '@/types';
-import { BUILDINGS, DAMAGE, BUILD_RULES, EARLY, BUILD_PACE, groundReason, type BuildingDef } from '@/config/buildings';
+import { BUILDINGS, BUILD_RULES, EARLY, BUILD_PACE, groundReason, type BuildingDef } from '@/config/buildings';
 import { useSimStore } from '@/store/simStore';
 import { oreOf } from '@/sim/oreChannel';
 import { TERRAIN_NAMES } from '@/config/terrain';
@@ -53,14 +54,13 @@ const CIVIL: ReadonlySet<string> = new Set(['Society', 'Settlement', 'State', 'P
 export const earlyFactor = (hours: number): number => EARLY.mult + (1 - EARLY.mult) * Math.min(1, Math.max(0, hours) / (EARLY.years * 8766));
 export const buildingDays = (def: BuildingDef, p: Province): number => Math.max(2, Math.ceil(def.days * BUILD_PACE * perks.of(p.nationId, 'buildDays') * costOf(p.id, 'building') * earlyFactor(useSimStore.getState().gameHours) / 7)) * 7; // whole turns (weeks)
 /** Damaged once, or again before it was put right: how many times the first repair it takes. */
-const worse = (hits: number) => DAMAGE.worse[Math.max(0, Math.min(DAMAGE.worse.length, hits) - 1)];
-export const repairShare = (hits = 1): number => Math.min(1, DAMAGE.repairCost * worse(hits));
-export const repairCost = (cost: number, hits = 1): number => Math.round(cost * repairShare(hits));
-export const repairDays = (days: number, hits = 1): number => Math.max(2, Math.ceil(days * Math.min(1, DAMAGE.repairDays * worse(hits)) / 7)) * 7; // whole turns
+/** Putting right what is missing of its health, as a part of building it new. */
+export const repairShare = (health: number): number => Math.min(1, HEALTH.cost * (1 - health));
+export const repairCost = (cost: number, health: number): number => Math.round(cost * repairShare(health));
+export const repairDays = (days: number, health: number): number => Math.max(1, Math.ceil((days * HEALTH.days * (1 - health)) / 7)) * 7; // whole turns
 
-/** Output of a damaged development: pillaged, or repair progress 0..1. */
-export const damagedOutput = (state: 'pillaged' | 'repairing', progress: number): number =>
-  state === 'pillaged' ? DAMAGE.pillagedOutput : DAMAGE.repairingFrom + (DAMAGE.repairingTo - DAMAGE.repairingFrom) * Math.max(0, Math.min(1, progress));
+/** Under half its health a thing stands still. */
+export const damagedOutput = (health: number): number => (health < HEALTH.stops ? 0 : 1);
 
 /** Share of what a grid draws that it can feed: spare plus generation over draw. */
 export const powerRatio = (supply: number, draw: number, spare: number): number => (draw <= 0 ? 1 : Math.max(0, Math.min(1, (supply + spare) / draw)));
@@ -78,7 +78,7 @@ export function buildingsSelfCheck(): boolean {
   }
   ok(BUILD_RULES['Airfield'].includes('MOUNTAINS') && BUILD_RULES['Airfield'].includes('POLAR'), 'no air base on mountains or ice');
   ok(!BUILD_RULES['Tunnel'].includes('MOUNTAINS') && BUILD_RULES['Tunnel'].includes('GRASSLAND'), 'a tunnel only goes through high ground');
-  ok(damagedOutput('pillaged', 0) < damagedOutput('repairing', 0.01) + 1e-9 && damagedOutput('repairing', 1) < 1, 'repair raises output, never to whole before it is done');
+  ok(damagedOutput(0.49) === 0 && damagedOutput(0.5) === 1, 'under half its health it stands still');
   ok(powerRatio(0, 0, 0) === 1 && powerRatio(1, 2, 0) === 0.5 && powerRatio(5, 2, 0) === 1, 'the grid feeds what it can');
   return true;
 }

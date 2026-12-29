@@ -8,7 +8,7 @@ const MAP = {
   '⊠': 'helmet', '⊠̸': 'apc', '⬭': 'tank', '●': 'cannon', '⊠ᵛ': 'parachute', SF: 'bowie-knife', '⊞': 'ammo-box',
   '✈F': 'jet-fighter', '✈A': 'heavy-fighter', '✈B': 'bomber', '✈E': 'radar-sweep', '✈T': 'fuel-tank', '✈H': 'helicopter', '✈C': 'airplane', '✈S': 'radar-dish',
   CV: 'carrier', DD: 'iron-hulled-warship', FF: 'interceptor-ship', SS: 'submarine', LH: 'ship-bow', AO: 'cargo-ship',
-  '△L': 'anti-aircraft-gun', '△S': 'turret', '▲B': 'rocket', '▲C': 'missile-pod', '▲S': 'missile-launcher',
+  '△L': 'anti-aircraft-gun', '△M': 'turret', '▲B': 'rocket', '▲C': 'missile-pod', '▲S': 'missile-launcher',
   '◇R': 'delivery-drone', '◇S': 'delivery-drone', '◉': 'satellite', SR: 'spyglass', '◎': 'satellite-communication', '⊗': 'defense-satellite',
 };
 const out = {};

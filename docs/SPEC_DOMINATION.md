@@ -1,0 +1,797 @@
+# Spec: domination
+
+Written 2026-12-29, on the owner's long message of that day, a second one the same day (use of goods, fuels, dams, requests, producers), and the answers to the questions asked after each.
+
+**Status: approved by the owner on 2026-12-29 with the second message's additions, which are in.** A third message the same day (4.1 health of every building, 8.5 dams that break in two steps, lakes that lie in the land) added to it and said: **carry on and build all of it, checked and working.** The drawings (`docs/mockups/domination/index.html`) are therefore the guide and no longer wait for a yes. Before the building began only the missile battery fix is in the code (section 2, first row), without a new exe, on the owner's word.
+
+How to read it: section 1 is what the owner chose. Section 2 is what was wrong and why. Sections 3 to 16 are the game as it will be. Section 17 is how it is kept free of faults. Section 18 is the order of building. **Section 19 lists every choice I made myself: strike what you do not want.** Section 20 shows that no wish was lost.
+
+Three rules run through all of it:
+
+1. **The zone is the unit of everything.** Fighting, holding, striking, building, showing. A province is what its zones add up to.
+2. **One question, one answer.** Who holds a zone, may this be shot at, where may this unit stand, what does this cost: each is asked in one place, and the screen, the player and the AI all ask there.
+3. **The table is for acting on the map. Everything to read or decide opens as a full page** in the style of the diplomacy contract.
+
+---
+
+## 1. What the owner chose
+
+| Question | Answer |
+|---|---|
+| The old campaign? | **Purged.** New campaigns only. |
+| Provinces? | **Redrawn by nature** inside the real country borders. |
+| Zones? | **Even, compact, sharp-cornered**, no long strips. |
+| How is the game won? | **Only by domination: hold half the world**, vassals counted. No other win, no end year. |
+| When is it lost? | **When the last province falls.** A lost capital moves to the next largest town. Being a vassal is not the end. |
+| What keeps taken land? | **The town.** Once it has fallen, the province stays occupied until the town is retaken. A single zone without the town is held only while a unit stands on it. |
+| Air defence? | **The site, and the same thing on wheels.** The mobile battery does what the site does. No point (short-range) units. |
+| Supplies in enemy land? | **Through a line home, and 4 turns carried.** |
+| Wars between AIs? | **1 or 2 new ones a year, never alike:** stalemates, exchanged land, revenge. |
+| Research? | **Projects with demands**, in one big tree. No ages. |
+| New units? | **All four families:** armour, infantry by an academy, air, sea. |
+| Buildings to remove? | Parliament, palace, stadium, place of worship, prison, arcology, maglev, vertical farm, hydrogen plant, carbon capture. **Replaced by ones that make sense, some opened by research.** |
+| New town buildings? | Safety, growth, influence, town defence, work and money, health, secrets, war effort, **and own monuments with effects**. |
+| New zone buildings? | Industry, war, power and water, science. |
+| Copper? | **Its land becomes iron or bauxite.** The smelter goes. |
+| Crises? | **Hard, and out of real events.** |
+| Great works? | **Kept, each with a strong lasting bonus.** Races and records go. |
+| My war ideas? | **All four:** army groups and fronts, rebels in occupied land, war goals and score, proxy wars. |
+| My comfort ideas? | **Turn report page, difficulty levels, more map filters.** (Build queues and templates: not chosen, not in.) |
+| Arms trade? | **Everybody knows who can make what, both ways.** |
+| What does a country use? | **What stands and lives there**: the sum of its homes, works, bases and units. Not its economy. |
+| A country that lacks a good at the start? | **Real import deals are already signed.** |
+| Oil for a march? | **Each turn's stretch, at once**, when it is ordered. |
+| Ammunition for an attack? | **At once.** |
+| Explosives? | **They stay, in the same recipes.** What they are for is shown plainly. (First they were to go; taken back.) |
+| Fuels? | **Coal and gas are one Energy**, burnt in different amounts. **A new oil station burns Oil.** |
+| Dams? | Only where a river has **a real basin** behind it. Its zones become **a lake: water works, no warships.** |
+| What may be flooded? | **Never the main town.** Anything else, after the full list of what is lost. |
+| The people of the basin? | **The player chooses where they go.** The lake fills when all have moved. |
+| A dam in war? | **It can be broken, and the flood comes.** |
+| Real dams? | **The great ones stand from the first turn**, about 60, with their lakes. |
+| Who asks for things? | **Places, for what they lack. Groups stand behind them.** At most 3 at a time. |
+| A promise kept? | **A strong effect there, a small one in the whole country.** |
+| Much of one resource? | **A bonus in steps**, at 3, 6 and 10 works. |
+| Top producers? | **First, second and third in the world: better prices and Influence.** The first can squeeze the market. |
+
+---
+
+## 2. What was wrong, and why
+
+Read in the code (0.12.0) and in a copy of the owner's Pakistan save, turn 516.
+
+| What the owner saw | The cause |
+|---|---|
+| Missile batteries cannot be recruited though hundreds of missiles were made | The base asked for 18 **launchers**, a separate thing to make in the factory, and wrote "0 of 18 made", which reads like missiles. **Fixed:** missiles in stock are enough; the launchers are paid for when the battery is recruited. |
+| Provinces and zones look random | Provinces are real districts with straightened edges. Zones are cut around scattered points: in 31% of provinces the largest is over 3 times the smallest, and 29% of zones are over twice as long as wide. |
+| Aluminium is not in the bar; aircraft without smelters | Aluminium is in the bar's list, under "Made". The save holds five smelters: one given at the start, four begun during play. So it was made without the owner noticing. **That is the fault: nothing said what an aircraft needs, or where it came from.** |
+| Nobody ordered stealth aircraft | Six silent conditions: the buyer must be short of that very kind or have a worn-out one, be unable to make its like, find the price under 40% of its money, like us and be close enough to us for so advanced a design, and get it within 60 turns. And nobody is told that we can make it. |
+| Electronics never above zero | The store was full (1,568), so the plants rested. The bar showed a rest as nothing. |
+| Never enough Materials | Real: 266 mined a turn, 394 used. Use grows with the economy, mines do not. |
+| Use follows the economy, not what stands there | True. `STOCK_USE` in `config/stockpiles.ts` splits the world's use over the countries by people and GDP: 80% of oil, 60% of energy and 90% of materials go by GDP. Buildings only add a little on top. |
+| Power stations do not use what they claim | A new station burns only as far as its power is needed, and the old ones are hidden inside the country's general use. So the card says 40 and the bar moves by something else. |
+| Moving takes no oil at once | A march pays each stretch **when it has been made**, during the turn. |
+| Nobody knows what explosives are for | They are in nearly every recipe, and no screen says so. |
+| Requests are random | 20 fixed wishes ("two new farms", "three new schools") drawn by lot for one of six groups. None names a place or looks at what is missing there. |
+| Phosphate never shown | It gives no good at all today, only a small bonus to farms. The same holds for cotton, gold and gems. |
+| A click on a resource moves the map | One effect in `SubjectMap.tsx` brings the places under the eye. |
+| The map cannot be pushed at the edge | It exists (`edgePan`) and is **switched off**. |
+| Beaten by missiles, units run away | `fallBack` in `store/zoneStrike.ts`: a brigade under half strength retreats after a strike too. |
+| Only one war | Six in ten years in the whole world, only one near the owner. |
+| The peace talks are a wall of boxes | `PeaceTable.tsx` prints one box for each province and demand. |
+| The tax slider sticks | It locks after each change for 60 days. |
+| Crises repeat | About 20 short ones. In the save's list of cases the border incident stands 18 times. |
+| AIs do not grow | In ten years they built about 26 things each, mostly markets, schools, gas power stations and hospitals, and two tank factories in the whole world. 58 countries know only five techs. |
+
+---
+
+## 3. The land
+
+### 3.1 Provinces
+- Country borders, coasts, people and deposits stay as they are in the real world.
+- Inside a country the land is grown from its real towns outwards. **A step over a great river, a ridge or a steep change of ground costs much, so borders come to lie there.**
+- Edges are then cut into **few straight pieces with clear corners**. Two neighbours share the very same line: no gaps, no overlaps.
+- Each is named after its main town. About as many as today (some 15,000).
+- Bent borders are kept along nature only; a province is never a strip: at most 2.2 times as long as wide, except on islands, narrow coasts and in narrow valleys.
+
+### 3.2 Zones
+- 2 to 9 in a province, as now. **The largest is at most 1.5 times the smallest; none is more than 1.8 times as long as wide.** Exceptions as above, and they are counted and listed.
+- One is the **urban zone**: it holds the main town and lies on it, not in a corner.
+- Every deposit lies in a zone of its own, as now.
+- Corners are cut (chamfered), so a zone looks solid and drawn on purpose.
+
+### 3.3 Rivers
+- **River zones go.** A river is a border with a rule.
+- Crossing one without a bridge **takes a whole turn** and the attacker fights at a disadvantage that turn. With a bridge: no wait.
+- Bridges belong to roads, can be struck, and are repaired. Engineers lay a crossing in one turn; light tanks and marines cross without waiting.
+- Ships stay on the sea and in harbours. River ports and river ships go.
+
+### 3.4 The camera
+- Pushing the cursor to the edge moves the map. On from the start, can be turned off.
+- **Nothing on the screen moves the camera unless its button says "Show on the map".**
+
+---
+
+## 4. Holding land
+
+| State of a zone | How it comes about | How it looks |
+|---|---|---|
+| **Ours** | Ours by right | Our colour |
+| **Occupied** | A unit of ours stands on it, or the province's town has fallen to us | The owner's colour with stripes of the holder's, and the holder's edge line |
+| **Fought over** | Units of both sides on it | A battle sign |
+| **Taken in** | Peace, or years of good rule | Our colour |
+
+- **A unit enters a zone: it is occupied.** It leaves: the zone goes back at once, unless the town is ours.
+- **The town has health.** It falls when its health is gone and no defender stands in it. Units, artillery, missiles and aircraft all wear it down. It heals a little each turn that nobody attacks it; a City garrison and bunkers give it more.
+- **When the town falls, every zone of the province without an enemy unit is occupied in the same moment.** Zones with enemy units must be fought for one by one.
+- Retaken the same way: whoever takes the town back gets the rest.
+- **The same rules on our land.** An enemy on our ground can be shelled, struck and attacked like anywhere else.
+- **The war map is simplified:** one front line between the two sides, stripes for occupied land, a ring of health at each town, one sign for each battle. Everything else hides until pointed at.
+
+### 4.1 Everything built has health
+- **Every works, factory, base, site, power station and town building has health.** It is on its card and, when it is not full, as a small bar on the map. Soft things (a farm, a school) have little; bunkers, silos and dams have much. Each level adds to it.
+- Units, guns, missiles, aircraft and saboteurs wear it down. **Under half it stands still** (makes nothing, burns nothing). **At nothing it is a ruin**, which must be rebuilt.
+- **A zone with something built on it is occupied only when no defender stands there and the health of what is built is gone.** Until then a unit on it is fighting for it. Bare ground is occupied at once.
+- The holder repairs it for money and materials, over turns. It mends by itself only slowly, and not while it is under attack.
+- **When the town falls, the sites of the province come over as they stand**, damaged or whole, all but those an enemy unit still defends. So taking the town spares the works; taking zone by zone costs them.
+- The buildings inside the town share the town's fate: when its health falls, some of them are damaged, one after the other.
+
+---
+
+## 5. Fighting
+
+- **Zone against zone.** The attacker picks one zone. The odds shown are for that zone and nothing else, and are the numbers the battle uses.
+- **A beaten unit goes back one zone only if something is left of it.** Destroyed is destroyed. With no free zone behind it, it surrenders.
+- **Nobody runs from aircraft, missiles or shells.** They lose strength where they stand.
+- **Moving:** pick a unit and point at a zone. The way is drawn through each zone it crosses, with a number at every zone where a turn ends, what slows it, the turns in all and the oil it takes. A click gives the order.
+- **Oil is paid at once, a turn's stretch at a time.** On the order the oil for this turn's stretch leaves the store and the bar shows it. Each next turn takes its own stretch at its start. Without oil the unit stops where it is and says so. An order taken back in the same turn returns its oil.
+- **Ammunition is paid at once** when an attack, a shelling or a strike is ordered, and again at the start of each turn a battle goes on. Without it there is no attack; a defender without it fights much worse.
+- Railways carry units farther, inside our own land.
+- **Selecting:** a click on the **unit** picks the unit. A click on the **zone** opens the zone. Zoomed out, a click picks the province; zoomed in, the zone. Never both.
+
+### 5.1 Supplies
+- On our own ground a unit costs what it costs now. **In enemy land it takes food and oil every turn, more the farther it is from home.**
+- The line runs through zones we or an ally hold, back to our own land. While it holds, the stores at home pay. Cut, the unit lives on 4 turns it carries.
+- **No oil: no moving, no flying, no launching.** It can still defend.
+- **No food:** morale falls from the first turn, strength from the third.
+- A unit's card shows the turns left; a map filter shows the lines and where they are cut. A logistics hub makes them longer.
+
+### 5.2 Army groups and fronts
+- Several units form a group with a name. The group gets a front (a line drawn over zones) and one order: **hold, advance, or fall back.**
+- Each turn it spreads its units along the line and attacks only where the odds are above a mark the player sets. It obeys the same rules and pays the same prices as single orders.
+- A unit taken by hand leaves the group's order until given back.
+
+### 5.3 Pillage
+- A unit on an occupied zone with a building or a resource works may pillage it: **money and goods now, once.** The site stands still until repaired, civilians die, our good name falls and resistance rises.
+- The window says all of this before the yes.
+
+### 5.4 Resistance
+- Each occupied province has a resistance from 0 to 100. Pillage, civilian deaths, hunger and hard rule raise it. Garrisons, food, rebuilding and time lower it.
+- From 40: sabotage (a railway, a depot, a site). From 70: **armed rebels appear on a zone** and fight for the town.
+
+---
+
+## 6. The sky, strikes and missiles
+
+- **Patrol is gone.** Fighters engage every enemy aircraft in their range by themselves, from their base or carrier, as long as they have oil. Ground attack aircraft, bombers and drones do not.
+- **Radar** makes them meet the enemy earlier: more fighters rise in time and hit more. Without radar, some come too late. The card shows both numbers.
+- Before a strike the player sees what is known to rise against it.
+- **Air defence sites:** while one is being placed, the zones it would cover light up under the cursor, **counted in zones, not a circle, on the map and on the small map.** Zones already covered are shown fainter.
+- **Air defence batteries** are the site on wheels: same cover, same interceptors. Researched in the missile factory, recruited at an air base, driven with the army. They cover nothing while they move.
+- **The strike screen is drawn anew.** No red paint over the land. In reach: a thin line around the area. Targets: a small sign on each, bright if it can be hit, grey with its reason if not. A pick shows the way, what may shoot back, the losses expected on both sides, and the civilians at risk.
+- **The missile silo** gets a page: a drawing of the silo with its missiles standing in it, by picture and number; load and unload by click; the reach on a map beside it; **Pick a target** as the one large button; how ready it is and why not.
+
+---
+
+## 6A. Nuclear weapons
+
+### 6A.1 The way there
+1. **Research** in the tree: enrichment, then the tactical weapon, the atomic bomb, the hydrogen bomb; each needs the one before. Nuclear countries of today have theirs from the start.
+2. **Uranium** from our own ground, or bought from a close friend.
+3. **Enrichment plant** (a zone of its own): uranium becomes **weapon fuel**, a stock one can see.
+4. **Warhead plant** (a zone of its own): fuel, electronics and explosives become warheads, by order and in a line like any factory.
+5. **Something to carry them:** a silo, a nuclear submarine, or a base with bombers. **Loaded by hand; never by ordinary missile units or jets.**
+6. **A test**, if we want: it frightens all, and all know. Without it only those whose agents find out know, and fear it less.
+
+A page shows the six steps with what is done, what is missing and the button for the next. **Each plant can be spied on, struck and captured.**
+
+**Other ways:** agents steal a part of the research; a close ally shares the work or the fuel for a price and a promise; an ally's bombs stand on our base and only the ally can release them; a captured base, silo or warhead plant gives some of what lay there.
+
+**When a country finishes nuclear research the game tells it, and asks:** go on openly, go on in secret, stop and trade that for help and guarantees, or offer to share with an ally. The player gets the same letter, and a letter when another country is found out, with what can be done about it.
+
+### 6A.2 The weapons
+
+| Kind | Falls on | Costs |
+|---|---|---|
+| **Tactical** | One zone: the units there | Little fuel |
+| **Atomic** | A zone and those round it: a town | Medium |
+| **Hydrogen** | A province and beyond | Much |
+
+- **The header has a counter beside the armies:** warheads in all, and how many are loaded. A click opens the arsenal: each kind, where each one is, what could carry it.
+- **Launched only from missile silos and nuclear submarines, or dropped by bombers** (bomber, stealth bomber; no jets, no batteries).
+- **A nuclear missile is never intercepted.** A bomber is an aircraft and can be shot down on its way; a stealth bomber gets through far more often.
+- Stock at the start, scaled down: Russia and the USA 60, China 20, France 12, United Kingdom 9, India and Pakistan 7, Israel 5, North Korea 3.
+
+### 6A.3 Fear
+- **Everybody shuns war with a nuclear country, those with bombs too.** Of all that speaks against a war this weighs most. Between two nuclear countries war stays rare and small.
+- **That is why others want one:** a country threatened by a nuclear neighbour, without a nuclear friend, may start its own work. Found out, it brings warnings, embargoes, an ultimatum, a strike on its plants, or war.
+- Computer countries use one very seldom: when the last of their land is about to fall, or in answer.
+
+### 6A.4 Use, and what follows
+- The window before it shows the zones, the dead, who will answer, what the world will do. It asks twice.
+- **Before it lands the victim may answer**, if early warning or satellites see it come. A **standing order** ("if we are hit, launch everything") lets submarines and silos answer though the capital is gone. The computer's countries have both.
+- **What the world does depends on whom, how and who we are:** a town is judged far harder than an army; the first use harder than an answer; defending the last provinces less than attacking. **At once embargoes from many.** Then the countries take sides: allies and enemies of both form two camps, and **it can become a world war.** A powerful country on good terms with nearly all may get off with small embargoes that fade.
+- **Fallout** poisons the zones and those downwind for years. **Nuclear winter in steps**, at about 10, 25 and 50 weapons used in the world: harvests fall everywhere, for years, for everybody.
+
+---
+
+## 7. Units
+
+### 7.1 Where they may be
+
+| Kind | Recruited at | May stand on |
+|---|---|---|
+| Army | Army base | Any land we may enter |
+| Air | Air base | Air base, civil airport (**1 squadron**), carrier |
+| Missile and air defence batteries | Air base | Any land we may enter |
+| Navy | Naval base | Naval base, sea province |
+
+**A new unit appears on the base that recruited it. A full base recruits nobody**, and says so with two buttons: move a unit away, or enlarge the base.
+
+### 7.2 The list
+Every unit has one job nobody else does as well. Those marked * need a new picture and model, shown to the owner first.
+
+| Family | Units |
+|---|---|
+| **Armour** | Light tank* (fast, sees far, crosses rivers) · Battle tank · Heavy tank* (breaks towns; slow, thirsty) · Tank destroyer* (kills armour, weak to infantry) · Infantry fighting vehicle* · Wheeled carrier |
+| **Infantry** | Militia · Rifle · Motorised* · Mountain* · Marines* (land from the sea without loss) · Paratroopers (drop up to a range) · Engineers* (bridges, mines, forts, repair) · Special forces (unseen, sabotage) |
+| **Guns** | Towed howitzer · Self-propelled gun · Rocket artillery · Mortars |
+| **Missile** | Cruise, ballistic and coastal batteries · Medium and long-range air defence batteries |
+| **Air** | Interceptor* (best against aircraft) · Multirole fighter · Stealth fighter · Sixth generation · Ground attack jet · Stealth strike jet* · Bomber · Stealth bomber · Attack helicopter · Gunship* · Attack drone* · Drone swarm* · Loyal wingman |
+| **Sea** | Missile boat* · Corvette · Frigate · Destroyer · Cruiser* · Landing ship* · Helicopter, light, fleet and super carriers · Attack and missile submarines · Drone ship* |
+
+- **Gone:** airborne early warning, short-range air defence, the gun destroyer, and every left-over of units retired before. No country begins with one.
+- Interceptor, carrier, launcher and shell: whatever a unit needs besides itself is on its card, with what we hold.
+
+### 7.3 The military academy
+- A building with a zone of its own. **Infantry is researched there and recruited at army bases.** Without it: militia and rifles only.
+- It also trains officers: units start with some experience, more with each level.
+
+### 7.4 Carriers, and letting a unit go
+- **A carrier opens as a picture of its deck.** Each place shows the aircraft standing there. Beside it stand the squadrons that could come, as pictures with name, number, strength and where they are. Click or drag to put them aboard.
+- **No bare lists of units anywhere.** Whenever units are to be chosen, each is a card with its picture, name, what it flies or drives, strength and place.
+- **Retiring a unit** opens a window with its picture and three choices side by side: **sell** (price, and who is known to want it), **scrap** (the money, steel and aluminium that come back) and **keep in reserve** (little upkeep, 4 turns to return). It says what upkeep is saved and who goes home.
+
+---
+
+## 8. Resources and works
+
+### 8.1 What the ground gives
+**One works, several goods.** The first is the main one. What a works gives stands on its card in tonnes a turn before it is built.
+
+| Deposit | Gives |
+|---|---|
+| Iron | Materials, much; a little Rare |
+| Bauxite | **Aluminium, directly**; some Materials |
+| Nickel, zinc, tin, titanium | Materials; some Rare |
+| Rare earths, lithium, cobalt | Rare; some Materials |
+| Phosphate | Food for all farms (fertiliser); some Materials and Explosives |
+| Uranium | Uranium; a little Rare |
+| Coal | Energy; some Materials |
+| Oil, gas | Energy; gas also gives some Explosives |
+| Gold, gems | Money; a little Rare |
+| Timber, rubber | Materials; timber some Energy |
+| Cotton | Materials a little; infantry gets cheaper |
+| Farms, fish | Food; sugar also Energy; tea, coffee and cocoa money |
+
+- **Copper goes.** Each copper place becomes iron or bauxite, by the ground around it. **The smelter goes.** Aluminium comes from bauxite mines, from recycling, or from trade.
+- **Computing is new.** Data centres make it. It is used each turn, not stored, like Power. Advanced research, cyber attacks and satellites need it.
+- **Every made thing says what it needs:** "18 fighters: 40 t of aluminium. We make 8 a turn, 32 come from the store." If a good is missing, the factory waits and says for what. Nothing is ever made without its goods.
+
+**Explosives stay in their recipes.** Their card says "Fills missiles, bombs and warheads; a little in every weapon", names everything of ours that is using them now and how much, and how many missiles the store is enough for. A weapon's card shows its amount beside what we hold.
+
+### 8.2 What is used, and by whom
+**A country uses the sum of what stands and lives in it. Nothing is worked out from the size of its economy.**
+
+| Who | Uses each turn |
+|---|---|
+| People | Food by the head; Power, Oil (cars, heating) and Materials by the head **and by how well they live** |
+| Works, mines, factories | What their card says, as far as they are really working. Resting or cut off: nothing |
+| Building sites | Materials and Steel, spread over the time of building |
+| Buildings, roads, bases | A little for upkeep |
+| Power stations | Their fuel (8.4) |
+| Units | Food, Oil and Ammunition by kind: least in reserve, more on duty, most in war |
+
+- **A click on any good opens where it goes:** a list by kind that adds up exactly to the figure in the bar. Each line leads to its places.
+- The card of a thing and the bill of the turn read the same figure. What a card claims is what is taken.
+- Real countries are the measure: the sum for Japan, Pakistan, Germany, Nigeria and Brazil on the first day lies within a quarter of what they really use.
+- **Who lacks a good starts with import deals already signed**, with real sellers and an end date. When one ends, is blocked or embargoed, the lack is felt.
+
+### 8.3 Balance
+- **Measure:** a country that has works on half of its deposits covers its everyday needs in Materials. Pakistan, Egypt, Poland, Brazil and Japan are played for 20 years as proof; Japan may need trade, and must be able to get it.
+- The bar tells three things apart: **we lack it, it is even, the store is full.** A full store offers: sell, or build storage.
+- Building takes real time and real goods, spread over the turns. Large sites take 20 to 60 turns.
+
+### 8.4 Power
+| Station | Burns for a gigawatt a turn | Good at | Bad at |
+|---|---|---|---|
+| Coal | 40 thousand t of Energy | Cheap to build | Burns and pollutes the most |
+| Gas | 28 thousand t of Energy | Quick, cleaner | Dearer |
+| **Oil (new)** | Oil, about 270 thousand barrels | Quickest to build, stands anywhere | Dearest to run; takes oil from the army |
+| Nuclear | Uranium, very little | Much power, no smoke | Very dear, slow, needs research |
+| Dam | Nothing | Much power for ever | Land and homes are lost (8.5) |
+| Sun, wind | Nothing | Cheap | Weak and uneven without a battery store |
+
+- **A station burns what its card says for the power it gives.** At half work it burns half, and the card shows both: "40 at full work, 22 now".
+- **The old stations of a country are real too:** they are shown as one line for each fuel, with what they burn, and can be replaced one by one.
+- The grid page shows: made, needed, by which stations, what each burns, what a gigawatt costs. The player sets which stations run first.
+- Short of fuel: those stations stop, the lack is shared out as the player chose, and the message names the fuel.
+
+### 8.5 Dams and lakes
+- **Where:** a river, high ground on both sides, and low ground above it that would fill. **The places are fixed beforehand**: worked out once from the real heights and rivers, stored with the map, the same in every campaign. A dam can be built nowhere else. Each has a wall zone and a basin of **1 to 6 zones**, and its own power: high fall and much water give more. A filter shows all of them.
+- **Never offered:** a basin that would drown a province's main town, or cross a border into another country.
+- **The window before building** shows the lake on the map and the full list: power gained, floods prevented, fields watered below; people to be moved, buildings, roads and deposits lost, the materials that come back. Units and bases must leave first.
+- **Moving the people:** the player picks zones for new villages, settlements or suburbs until everybody has a place. Good homes cost more and calm them; poor ones are cheap and leave anger there for years.
+- **Then it is built and fills**, over several turns, zone by zone from the wall upwards. It cannot begin to fill while anybody is left.
+- **The lake lies in the land.** The map keeps its raised, slanted look: the water is one level sheet at the height of the wall's top, the ground of the basin stays below it, and hills that are higher stand out of it as shores and islands. The wall is a real piece on the map that closes the valley from slope to slope, turned to the river. No flat blue tile, no water running up a hill.
+- **The lake is water like a sea province:** armies cannot cross it, no zone of it can be held by a brigade. **A fishery can stand on it, and an offshore rig over oil or gas.** All other deposits under it are lost. No warships and no naval base.
+- **A dam has health and breaks in two steps.** It is one of the strongest things in the game.
+  1. **Knocked out** (health under half): no power. The wall still holds, the lake stays. It can be repaired.
+  2. **Destroyed** (health gone): the wall lets go.
+- **When it is destroyed**, by missiles, bombers, guns or saboteurs: a flood runs down the river over several zones, people die, buildings and roads are damaged, units there lose strength, the power is gone. The world condemns it, and it is a reason for war. **The lake drains away zone by zone** and the basin becomes muddy ground: slow, farmed again after two years, its deposits free again.
+- **About 60 of the greatest real dams** stand from the first turn, with their lakes. Smaller ones are part of a country's old stations.
+- The other countries build and strike dams by the same rules.
+
+### 8.6 Much of one thing
+- **Every works does something for its province**, beside its goods: work for people, and one effect of its own kind (tea calms, nickel hastens the tank factory, cattle feed the towns better).
+- **Steps for the whole country**, for each resource, at **3, 6 and 10 works of the same kind**: Producer, Major producer, Power ("Cotton power"). Each step has a name, a sign and a clear gain, and the next one is always shown.
+
+| Resource | What grows with the steps |
+|---|---|
+| Iron, nickel | Steel needs less; tanks are finished sooner |
+| Bauxite, titanium, cobalt | Aircraft and submarines cost less, are finished sooner |
+| Rare earths, tin | Missiles and electronics need less |
+| Lithium | Sun, wind and battery stores give more |
+| Oil, gas, coal | Fuel for units, or for stations, goes further |
+| Uranium | Nuclear stations and research go faster |
+| Phosphate, wheat, rice, maize, cattle, fish | More food; stores hold more; people multiply |
+| Cotton, rubber | Infantry costs less; vehicles need less oil |
+| Timber, zinc | Building and upkeep cost less |
+| Coffee, tea, cocoa, sugar | Export money, calm, friends |
+| Gold, gems | Cheaper loans, money |
+
+- **The world ranking:** a page shows for each resource the ten who make the most, what they make, and how far we are behind. It is counted each turn, by amount, on ground really held.
+- **First, second and third** sell at a better price (15, 8 and 4% more) and gain Influence each turn.
+- **The first may squeeze the market:** hold back part of its sales. The price rises for everybody. Buyers get angry, look for others, build their own, and may come with ships.
+- Strategic goods (oil, uranium, rare materials) count double in Influence.
+- Whoever loses the place loses the gain, and is told by whom.
+
+### 8.7 Asking the map
+- A click on a good colours the **zones**: strong for those that give it, light for those that could if built, with the kind of deposit written on them. **All sources, by-products too.** The camera stays where it is.
+- The same button shows and hides it. Other filters: supply lines, air defence cover, radar, threat, unrest, wealth.
+
+---
+
+## 9. Buildings
+
+**Every building does something one can feel, and says what in numbers before it is built.** One that gives nothing measurable fails a check.
+
+### 9.1 In the town (no zone of their own)
+They stand inside the urban zone, scaled to it, and **appear there when finished.** A town has 4 places, more as it grows, up to 14.
+
+| Building | What it does | Research |
+|---|---|---|
+| School | More skilled people; opens the technical college | |
+| Hospital | Fewer deaths in epidemics; wounded return sooner | |
+| Market | More money from trade in the province | |
+| Police station | Less crime and sabotage; **holds caught agents** | |
+| Central bank (one) | Cheaper loans, steadier prices | |
+| City skyline | More output of the town | |
+| Fire and rescue | Strikes and disasters do less damage | |
+| Civil shelters | **Half the civilian deaths** | |
+| Courthouse | Less corruption; resistance falls faster | |
+| Waterworks | Healthier, faster growing town | |
+| Metro | More output, less Energy used | yes |
+| Housing blocks | Room for more people | |
+| Broadcast centre | Support at home; foreign agents find it harder | |
+| Foreign institute | More Influence, better relations | |
+| City garrison | More town health; police fight back | |
+| Command bunker | Units in the province fight better; survives strikes | yes |
+| Technical college | Factories in the province work faster | |
+| Stock exchange (one) | More tax and foreign investment | yes |
+| Customs house | More from trade; stops smuggling | |
+| Medicine laboratory | Shorter epidemics; wounded return sooner | yes |
+| Sports park | Healthier, calmer town | |
+| Intelligence office | More and better agents; catches theirs | |
+| Cyber centre | Attacks grids and factories, guards ours | yes |
+| Recruiting office | More soldiers; units refill faster | |
+| Arms design bureau | Research in this province's factories is faster | yes |
+| Memorial | Less weariness after losses | |
+| **Own monument** | Shape and name by the player; its effect is chosen from support, Influence, morale or visitors' money, and grows with age | |
+
+### 9.2 On a zone of their own
+- **Kept:** university, civil airport, refugee camp, village, suburb, informal settlement; all works, power stations, factories, bases, silos, radars, bunkers, depots; bridges and tunnels on roads.
+- **New:** military academy · recycling plant (Materials and aluminium out of the towns) · fertiliser plant (phosphate into more food) · robot factory* (neighbouring factories work faster) · grain and fuel reserves · logistics hub · training ground · laser defence site* · battery store* (sun and wind count in full) · desalination plant* (farms in the desert).
+- **Kept from the future, with a real use:** fusion station*, data centre* (Computing), research campus* (joint projects with allies), spaceport* (satellites that show bases and marches), drone port* (its own drones scout and strike), ground station*.
+- \* opened by research.
+
+### 9.3 Gone
+Parliament, presidential palace, stadium, place of worship, prison, smelter, copper mine, arcology, maglev line, vertical farm, hydrogen plant, carbon capture. No country has one, no text names one.
+
+### 9.4 Building one
+A click on a building opens a window: picture, **everything it gives** each turn, what it costs and takes, how long, what it needs to run, what is lost (a resource under it), what the province looks like before and after. **It is built only on Confirm.**
+
+### 9.5 The road crew
+- Pick road, highway or railway, press on a zone and **drag to another**. The way is drawn with its length, bridges, cost and turns. Confirm.
+- The crew builds from zone to zone by itself and takes the next order from its list, like a factory. It stops at the front and says so.
+
+---
+
+## 10. Research
+
+- **Ages are gone.** One tree on a full page, with branches: land, infantry, air, sea, missiles, industry, power, science, state.
+- **A step is a project with demands.** Examples:
+
+| Project | Demands |
+|---|---|
+| Heavy tank | Battle tank known · tank factory at level 2 · 200 t steel a turn · 5 battles fought with tanks |
+| Stealth fighter | Multirole fighter known · 2 universities · aircraft factory at level 3 · aluminium, Rare and Electronics each turn · 30 sorties flown |
+| Long-range air defence | Radar station · missile factory at level 2 · Electronics each turn |
+| Fusion | 3 universities · research campus · much Computing for 40 turns |
+
+- 10 to 40 turns each. Two projects at once; a third and fourth place come with universities.
+- What it brings is shown before starting: the unit's picture, the building, the figure that changes. **Every step opens a unit, a building or a clearly felt bonus**; none that gives "2% more".
+- Weapon projects are worked on in their factory, infantry in the academy, the rest in universities. All are started and seen on the one page.
+- **Stealing:** agents take progress from whoever is ahead. The victim may find out. Ours can be stolen too, and the page shows when.
+- **Sharing:** allies may work on one together, or sell the finished step.
+- **Captured weapons** of a kind we do not know give a part of its project.
+- When goods run short, the project waits and loses nothing.
+
+---
+
+## 11. Screens
+
+### 11.1 The table at the bottom: only for acting
+| Click on | It shows |
+|---|---|
+| A unit | The unit and its actions |
+| A zone | What stands there, what can be done there, what can be built |
+| A base | Its places, who stands in them, recruit |
+| A province (zoomed out) | Name, state, a few figures, and "Open" |
+
+### 11.2 Full pages in the contract style
+Two or three wide columns on paper, pictures first, one main button, closed by one key; the map stays as it was behind it.
+
+- **Province:** tabs Overview, People, Economy, Buildings, Units. A click on a unit there picks it on the map.
+- **Government:** taxes, spending, laws, ministers, decisions, each a panel with room.
+- **Taxes and all sliders:** move freely as often as wanted; the effects on money, support and growth change while sliding; nothing happens until **Apply**, once for all changes. No lock. The effect comes over a few turns, so sliding to and fro gains nothing.
+- **Research, Market, Military, Talks, War, Silo, Carrier, Intelligence, Great works.**
+
+The old drawers at the right are removed when their page stands, not kept beside it.
+
+### 11.3 The turn report
+After End turn one page: battles, losses, land won and lost, finished works and research, shortages, what others did, **and what needs an answer, with its button.** It replaces the pile of small notices. Quiet turns show one line only.
+
+---
+
+## 12. War and peace between countries
+
+### 12.1 Goals and score
+- A war is declared **with a goal**: a province, a town, revenge, freeing somebody, making a vassal, regime change.
+- A score runs from −100 to 100: goals reached, land held, battles, losses, blockade.
+- The score is what can be asked for in peace. Asking for more than one has won makes them fight on.
+
+### 12.2 The peace talks: on the map
+- **Left, the map** with all occupied land. Click a province: keep it, give it back, or hand it to an ally. Colours show what is asked and whether they would agree.
+- **Right, the contract:** money, vassalage, change of government, disarmament, prisoners, recognition, bases, a time without war. Added as rows, as on the trade table.
+- Under it, their answer as it stands and **what tips it**: "the port is too much; without it they sign".
+- They make offers the same way, and the player changes them on the same page.
+
+### 12.3 What the war cost
+A click on a war in Talks opens a tab **Losses**: both sides facing each other. Soldiers killed, wounded, taken prisoner; **tanks, guns, aircraft, ships, missiles, each with picture and number**; civilians; towns lost; money. A line over time, and the worst battles by name. Of the enemy it shows what is known, marked as an estimate.
+
+### 12.4 Wars between AIs
+- **1 or 2 new wars a year; usually 2 to 4 at once.** Each grows out of a quarrel one can see coming. The odds, the seasons and luck differ from game to game.
+- They end in many ways: a quick victory, a frozen front, a truce that breaks, exchanged land, a white peace, a collapse at home, a vassal.
+- **What a war leaves behind is remembered:** lost land and dead feed a wish for revenge that can start the next one, years later.
+- Friends are called in and may refuse. Great powers send arms.
+- They tire: weariness, money and supplies bring both to the table.
+
+### 12.4b Friends in a war
+- **Our close friends turn cold towards whoever we are at war with**: relations fall, trade shrinks or stops, arms are refused, bases and passage are closed to them. The closer the friend and the more the enemy is to blame, the more they do. The enemy's friends do the same to us.
+- The declaration window shows beforehand who would do what. Good friends are worth having before a war.
+
+### 12.5 Proxy wars
+Arms, money or advisers for rebels or for one side of a war. Costs little, and helps really. Each shipment may be found out: relations fall, Standing falls, and it is a reason for war.
+
+### 12.6 Arms trade
+- **A finished weapon project is known to the world**, unless kept secret by choice.
+- The Market has two pages facing each other: **who can make what** (every design on offer, from whom, price, turns, and what stands in the way with the button that solves it) and **what others look for** (their wishes, their purse, their threats).
+- Countries plan their forces by what they lack against their likely enemies, and look for the best they can pay and are trusted with. **A new and better design makes them ask within a few turns**; tension makes them hurry.
+- One can offer: pick a design and a country, see the chance, send it.
+- Prices follow need and supply, and the page shows why. A country's own order pauses nothing without a question.
+- The same page trades goods: who has too much, who needs it, standing orders, and a price curve.
+
+---
+
+## 13. The other countries
+
+- **They play by our rules**: the same prices, goods, bases, demands, supplies, odds. No free goods.
+- Each has a plan for some years (grow, arm, dominate the region, defend, catch up) and changes it when the world changes.
+- Each turn they ask in this order: am I in danger? what do I lack? what does my plan need next? Then they build works for the good they lack, factories for the units they need, bases to hold them, and **research toward their plan**.
+- In war they form fronts, mass where the odds are good, guard towns and supply lines, strike air defence before targets, pull back what is cut off, and ask for peace when it is lost.
+- They too can win by holding half the world, and the others see it coming.
+- **Difficulty:** easy, normal, hard. Hard thinks about more choices, more often, and works together better. **It never gets free goods.**
+
+---
+
+## 14. Crises and decisions
+
+- **Over 50 stories, each out of something that happened:** a town bombed, a shortage, a lost battle, an occupied province, a caught agent, a company that grew too large, an ally betrayed.
+- 2 to 4 steps over several turns. What was said before counts later. People, countries and provinces remember by name.
+- **No answer is free, and none is plainly the best.** Each shows what is sure and what is only likely.
+- About one every 5 turns. The same story never within 3 years.
+- Doing nothing is an answer too, and has a price.
+
+### 14.1 What places ask for
+- **A named place asks for what it really lacks.** "Multan asks for a hospital. 1.9 million people live here, the nearest one is three provinces away." Under it stands which group is behind it (workers, farmers, business), and how angry they are.
+- What is looked at in every province: hospital, school, university in reach, water, power cuts, food, homes, work, road and railway to the next town, police, floods without a dam, bunkers and shelters near an enemy, damage not repaired, bad air.
+- **The worst lack asks first**, weighed by people. Never for something that is there, and never for what cannot be built there.
+- **At most 3 open at a time**, a new one about every 4 turns. Two can be promised at once. The filter "What places lack" shows all the rest, whether they ask or not.
+- Three answers: **promise** (a date, and a button that begins the building there), **offer something else** that also helps, **say no** with a reason.
+- **Kept:** the province becomes loyal and grows faster for years, on top of what the building does; the country thinks a little better of us. **Broken:** the province turns against us, its neighbours remember, and it costs a little support everywhere.
+- National wishes (lower taxes, peace, fewer called up) stay with the groups, and only come when there is a reason one can read.
+- **What is asked for makes the country stronger.** A check plays ten years doing nothing but keeping promises, and the country must stand clearly better than one that ignored them.
+
+---
+
+## 14A. Peoples and faiths
+
+### 14A.1 What a province is
+- **Every province has one culture and one religion**, the same in all its zones: that of the greater part of the people who really live there. A country can have as many as its provinces hold.
+- **Religions are real denominations**, in families. Christianity: Catholic, Eastern Catholic, Eastern Orthodox, Oriental Orthodox, Lutheran, Reformed, Anglican, Evangelical and Pentecostal, Latter-day Saints. Islam: Sunni (Hanafi, Shafi'i, Maliki, Hanbali), Twelver Shia, Zaidi, Ismaili, Alawite, Ibadi. Druze. Judaism. Hinduism: Vaishnava, Shaiva, Shakta, Balinese. Buddhism: Theravada, Mahayana, Vajrayana. Sikhism. Jainism. Shinto. Chinese folk religion and Taoism. Korean and Vietnamese folk religion. Tengrist and shamanist. African traditional. Native American. Non-religious.
+- **Cultures are real peoples**, in families (Punjabi, Pashtun, Baloch and Sindhi are different, but the first three nearer to each other than to Han). Two provinces can be the same, related, or foreign to each other.
+
+### 14A.2 Between countries
+- A country's own faith and culture are those of most of its people, or its state religion.
+- **Same faith, same culture: warmer relations, easier alliances, better terms.** A foreign faith alone makes nobody an enemy.
+- **An attack by a country of another faith: the countries of the same faith and culture weigh whether to help**, with money, arms, or by entering the war together. Strong push, never certain: fear, trade and old quarrels hold them back.
+- Harming a people harms relations with every country that shares its faith or culture.
+
+### 14A.3 Minorities
+- **A province foreign to the country in culture or faith wants something**: at first rights, then self-rule, then a country of its own. The wish (0 to 100) is on its page with its causes.
+- Real restless regions begin with some of it. Conquered land has much more.
+- **Risen and won, it becomes a new country** (with its real would-be name where there is one), or joins a neighbour of its own culture that wants it.
+- A quiet minority with rights is a gain: trade with its kin, good soldiers, a warmer world.
+
+### 14A.4 What you may do, province by province or for a whole people
+
+| | Acts | Effect |
+|---|---|---|
+| **Rights** | Own language and schools, holy days, seats in government, self-rule | The wish falls, cost and slower assimilation; self-rule gives less tax |
+| **Peaceful change** | Missions, state schools, mixed settlement, money for those who come over | Slow and calm: **5 to 15 years** for culture and faith, by how far apart they are |
+| **Pressure** | Ban on worship or language, special tax, taking away posts, forced conversion | 1 to 4 years, with much resistance, people fleeing, anger abroad |
+| **Expulsion** | A people is driven out | Most of the people are gone, to countries of their kin as refugees; works stand still |
+| **Massacre** | Civilians of a people are killed | Resistance is broken for a while; the dead, their work and their trust do not come back |
+
+- **They are shown as what they are:** a sober window with the numbers and the consequences, no pictures, a second question before it is done, and a place in the history of the country and in the losses of the war. No goal, praise or reward ever asks for them.
+- **How hard the world punishes them depends on power** (owner). The weak: sanctions from nearly all, broken alliances, a reason for war for all kin. The strong, with a bomb, many buyers or a veto, get away with more: words and few sanctions. **Never without a price:** resistance for a generation, refugees, workers and taxes lost, support at home, and trials if the war is lost.
+- **The computer's countries** do it only under brutal governments, and seldom. You can condemn it, take in the refugees, send help, or go to war for it.
+
+### 14A.5 The place of religion in the state
+A law with five steps: **no religion allowed, secular, favoured religion, state religion, religious law.** Each changes support by faith, relations, research, unrest, and which acts are open. Changing it takes time and angers those who lose by it.
+
+### 14A.6 Where it is shown
+- **In the header:** a sign for faith and culture with the share of the greatest religion, and a warning colour when a people wants to leave. A click opens the page.
+- **Two map filters:** religion and culture, each family a colour, each denomination a shade; a third for the wish to leave.
+- **The country's page:** a part "Peoples and faiths" with shares, laws and acts. Other countries' pages show theirs.
+- **The province's page:** its people, faith, how far assimilated, what they want.
+- **Diplomacy:** the reasons for warmth or coldness name faith and culture.
+
+### 14A.7 With everything else
+- **Resistance and rebels (5.4)** rise with difference, fall with rights. **War goals (12.1):** free or protect our kin. **Peace (12.2):** rights for a minority, handing back a kindred province. **Crises (14):** a banned feast, a burnt holy place, a language law, pilgrims. **Requests (14.1)** from minorities ask for schools in their language, or a holy place. **Agents:** stir up or calm a people abroad. **Recruiting:** fewer volunteers from a people that wants to leave, and they fight worse against their kin. **Migration:** people go first to their kin. **Domination (15):** a province that wants to leave counts half, as occupied land does.
+- The computer's countries choose rights, peaceful change or pressure by their government.
+
+---
+
+## 15. Winning and losing
+
+- **Win: we and our vassals hold half of the world's land and half of its people.** The page Domination shows how far every power is.
+- Conquest and taking in count when the land is held; occupied land counts half until peace.
+- When somebody else wins, the game is lost, with the choice to play on.
+- **Lost: the last province falls.** A fallen capital moves to the next largest town; support, money and Influence take a heavy blow.
+- A vassal can break free: by war, by an ally's help, or when its lord is weak.
+- Economy, diplomacy, progress and prestige victories, the end year, races and records are removed.
+- **Great works stay:** large, hard, one at a time, each with a strong lasting bonus: high-speed rail moves units twice as far, an end to cancer grows the people, the Moon base gives Computing.
+
+---
+
+## 16. How it looks
+
+Paper and neo-brutalism, serious, never cartoonish, as in `HANDOVER.md` 1b. **These are drawn first and need the owner's yes before they are built:**
+
+1. The new land: one country with its provinces and zones, before and after
+2. Occupied land, front line and town health on the map
+3. The peace talks with the map
+4. The contract page: province, and government with taxes
+5. The research tree
+6. The strike screen and the air defence cover
+7. The silo and the carrier's deck
+8. Losses, and the turn report
+9. The town with its new buildings; the new units and sites
+10. A dam before and after, the lake, and the window with moving the people
+11. A request from a town; where a good goes; the world ranking
+
+---
+
+## 17. How it stays free of faults
+
+### 17.1 One owner for every fact
+
+| Question | The only place that answers |
+|---|---|
+| Who holds this zone? | One function; map, battle, income, peace, win all ask it |
+| May this be attacked or struck, and if not, why? | One function for land, air, sea and missiles, on any ground |
+| Where may this unit stand, be recruited, be based? | One table (7.1) and one function |
+| What does it cost and need? | One bill, asked by the card, the button, the AI and the payment |
+| What does it use each turn? | One table (8.2) that the card, the bar, the grid and the turn read |
+| What is lost? | One book: every loss goes in once, with war, side, kind, place and cause. Losses page, score, weariness and resistance read it |
+| What does this building give? | One table. The card and the engine read the same row |
+
+### 17.2 One order of the turn
+Oil and ammunition for the turn → orders and crossings → sky → strikes → sea → land → **who holds what** → supplies → resistance and pillage → works, goods and money → research → countries' plans → quarrels and peace → crises → win and loss → report.
+
+- A step reads what the steps before it wrote, and writes only its own facts. Nothing is decided twice in a turn.
+- **While a turn runs the player's orders wait**; a second End turn does nothing.
+- Each order is checked again when it is carried out. If it no longer holds (base lost, unit dead, money gone) it is cancelled with a reason, never half done.
+- Same save, same orders, same result.
+
+### 17.3 No circles
+Shared facts lie in small leaf files that import no store (as `sim/worksChannel.ts` today). A check walks all imports and fails on a new circle.
+
+### 17.4 No dead ends
+Every "no" on the screen has its reason and the button that solves it (`Cure`). For each thing one can get, a check walks from nothing to having it by the buttons alone.
+
+### 17.5 Speed
+A quiet turn stays about 1 second, a turn in a world war under 2.5. Work over the whole world is done in small bites.
+
+### 17.6 Saves
+New saved rules. **Older campaigns do not open**; 0.12.0 stays in `release/`.
+
+---
+
+## 18. Building it
+
+Each slice ends with a game that can be played, its own checks, all older checks, and pictures from the running game.
+
+| # | Slice | Needs |
+|---|---|---|
+| 0 | The drawings of section 16, for a yes | |
+| 1 | The land: provinces, zones, rivers as borders, copper land, the places for dams | 0 |
+| 2 | The great clearing: units, buildings, goods, ages, races, wins and patrol that go | 1 |
+| 3 | Holding land, town health, retreat, one answer to "may I attack" | 2 |
+| 4 | Clicks, moving with way and turns, edge of the screen, the war map | 3 |
+| 5 | The sky by itself, air defence site and battery, strike screen, silo | 3 |
+| 5b | Nuclear weapons: plants, kinds, carriers, counter, fear, answer, sides, winter | 5, 6, 11 |
+| 6 | Goods: use by what stands there, several from one works, aluminium, Computing, balance, the map's filters | 2 |
+| 6b | Power: fuels, the oil station, the grid page | 6 |
+| 6c | Steps, the world ranking, squeezing the market | 6 |
+| 7 | Bases, recruiting, carriers, letting go | 3 |
+| 8 | Town buildings, zone buildings, the building window, the road crew | 6 |
+| 8b | Dams, lakes, moving people, floods, the great real dams | 6b, 8 |
+| 9 | Supplies, crossings, oil and ammunition at once, army groups and fronts | 4 |
+| 10 | Full pages: province, government, taxes; the drawers go | 0 |
+| 11 | Research and the academy | 6, 8, 10 |
+| 12 | New units, with approved pictures | 7, 11 |
+| 13 | Losses, pillage, resistance | 3, 10 |
+| 13b | Peoples and faiths: the data, the map filters, relations, minorities, the acts, the law, new countries | 10, 13 |
+| 14 | War goals, score, peace on the map | 13b |
+| 15 | The arms and goods market | 11, 10 |
+| 16 | The other countries: plans, building, research, war; difficulty | 9, 12, 15 |
+| 17 | Wars among them, revenge, proxy wars | 14, 16 |
+| 18 | Crises, and what places ask for | 8, 13, 17 |
+| 19 | Winning, losing, great works, the turn report | 17 |
+| 20 | Whole games by clicks, as three countries (strong, middle, weak), and what they show | all |
+
+**It is done when:** all checks pass; three whole games were played by clicks without a dead end; over 20 years without a player there are 20 to 40 wars with at least five kinds of endings; no country of middling size stands still; and the owner has played it.
+
+---
+
+## 19. My own choices: strike what you do not want
+
+1. **Aluminium stays as a good**, straight from bauxite mines, with no smelter. (You did not pick one of the answers there, so this follows from your later one, that copper land becomes iron or bauxite.)
+2. "Computing" is a new good from data centres, used each turn and not stored.
+3. Half the world means half the land **and** half the people.
+4. Occupied land counts half toward the win until peace.
+5. When an AI wins, you may play on.
+6. Two kinds of air defence batteries, medium and long-range. No light one, since you want no point defence.
+7. An air base has 3 places for squadrons as now, and 3 more for batteries. Otherwise batteries would push the aircraft out.
+8. An army base keeps its 10 places, a naval base its 3.
+9. Missile and air defence batteries may drive anywhere on land after they were recruited.
+10. Village, suburb and informal settlement stay, as you did not tick them. The city skyline moves into the town.
+11. The civil airport keeps its own zone, as a squadron stands there.
+12. Bridges and tunnels are part of a road and no longer picked as buildings.
+13. The gun destroyer goes; the cruiser takes its place.
+14. "Keep in reserve" is a third choice beside selling and scrapping a unit.
+15. River ports and river ships go together with the river zones.
+16. A zone held without its town goes back at once when the unit leaves.
+17. A weapon project can be kept secret by choice.
+18. All numbers here (turns, limits, shares) are first values. They are set by playing and may move.
+
+From the second message, also mine:
+
+19. How well people live counts in what they use: a rich town burns more oil and power a head than a poor one. That is not the economy as a whole, but the people of that place.
+20. The oil station's 270 thousand barrels for a gigawatt a turn, and the coal and gas figures, which stay as they are today.
+21. A basin has at most 6 zones and never crosses a border.
+22. The great project "Dam and irrigation" goes, as dams are now real places on the map.
+23. An order taken back in the same turn returns its oil and ammunition.
+24. The effects in the table of 8.6, and the 15, 8 and 4% for the top three.
+25. An old broken basin can be farmed again after two years.
+
+From the third message, also mine:
+
+26. When the town falls, the works of the province come over as they stand, without first being shot to nothing. Your older rule says the whole province falls with its town; this keeps both rules true.
+27. "Knocked out" begins at half the health, for a dam and for everything else.
+28. The religion and culture of each province are set from what is generally known of the regions of the world (real majorities, no census figures by district). Mistakes in single provinces are possible; one table holds them all.
+29. Sizes and prices of the three nuclear weapons, and the three marks of nuclear winter (10, 25, 50).
+30. The country founded by a people uses the real name of a known movement where there is one, else the name of the people.
+
+---
+
+## 20. Every wish, and where it is
+
+| Wish | Section |
+|---|---|
+| Missile batteries can be recruited; the missile factory researches missile and air defence batteries | 2, 6, 7.1 |
+| Provinces by nature, even zones, sharp and compact | 3.1, 3.2 |
+| Zone battles, the town takes the province, town health, the same on our land | 4 |
+| Occupied land shown properly, a simpler war map | 4 |
+| Peace talks on the map, with other demands | 12.2 |
+| No retreat from strikes, none when destroyed | 5 |
+| Shelling and striking enemies on our land | 4, 17.1 |
+| Fighters defend by themselves, radar helps, no patrol | 6 |
+| Odds only for the zone attacked | 5 |
+| Ships only in naval bases or at sea; aircraft only at air bases, airports and carriers | 7.1 |
+| Recruiting only at bases, shown there, full means no | 7.1 |
+| Carrier page with pictures; no lists | 7.4 |
+| Scrap or sell window | 7.4 |
+| More and realistic AI wars | 12.4 |
+| Only domination | 15 |
+| Contract pages instead of drawers; the table for acting; province tabs | 11 |
+| Unit, zone and province clicks | 5, 11.1 |
+| Research tree page, hard research, espionage, no ages | 10 |
+| Silo | 6 |
+| Crises | 14 |
+| Window with all gains before building | 9.4 |
+| Resource click: zones, all sources, camera still | 8.7 |
+| Copper and smelter go; aluminium makes sense | 8.1 |
+| Electronics, Computing, Materials | 2, 8 |
+| Several goods from one works | 8.1 |
+| Better markets; everybody knows what can be bought, both ways | 12.6 |
+| Food and oil in enemy land | 5.1 |
+| Realistic building and use | 8.2 |
+| Losses of both sides, soldiers and civilians | 12.3 |
+| Pillage | 5.3 |
+| Rivers as defence, bridges, no river zones | 3.3 |
+| Turns and way of a march | 5 |
+| A crew that builds roads by itself | 9.5 |
+| Map moves at the edge of the screen | 3.4 |
+| Taxes and state on a full page, sliders that slide | 11.2 |
+| Smart AI that builds, researches and fights | 13 |
+| Units out and in, armour, infantry, academy | 7.2, 7.3 |
+| Useful buildings only, town buildings in the town, university with its own zone, future ones by research, monuments | 9 |
+| Air defence cover shown while placing, also on the small map; a better strike screen | 6 |
+| No races, circles or dead ends | 17 |
+| Use by buildings and people, not by the economy | 8.2 |
+| Oil at once for moving, ammunition at once for attacks | 5 |
+| Explosives with an obvious purpose | 8.1 |
+| Stations burn what they claim; coal and gas differ; an oil station | 8.4 |
+| Dams with real basins, lakes, relocation, rigs on a lake | 8.5 |
+| Dam places fixed beforehand; the lake lies in the raised land; knocked out first, then destroyed with a flood and a drained lake | 8.5 |
+| Health for everything built; occupied only when it is gone | 4.1 |
+| Nuclear weapons: counter, a real way there, in the tree, never intercepted, only silos, submarines and bombers; fear, embargoes, sides, world war | 6A |
+| Friends turn against our enemy in a war | 12.4b |
+| Religions with denominations and cultures for each province; kin as allies; joint enemies; conversion, expulsion, massacres, rights, assimilation, independence; header, map filter, country page | 14A |
+| Requests from real places for what they lack | 14.1 |
+| Extra for much of one resource; an effect of each on its province; the top producers | 8.6 |
+| Groups, rebels, war goals, proxy wars, turn report, difficulty, filters | 5.2, 5.4, 12.1, 12.5, 11.3, 13, 8.7 |

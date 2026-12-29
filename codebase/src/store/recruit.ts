@@ -18,7 +18,7 @@ import type { InstallationKind } from '@/config/installations';
 import type { Installation } from '@/sim/orbat';
 import { useWorldStore } from '@/store/worldStore';
 import { isCoastal } from '@/sim/infrastructure';
-import { FIRST_POWER, KEEP_MOST, MODELS, modelByCode, UNIT_PRICE, WAGE_SPREAD, weightOf, PLAIN, UPKEEP_SHARE, STORAGE_SHARE, supportRole, type ModelDef } from '@/config/models';
+import { FIRST_POWER, KEEP_MOST, MODELS, modelByCode, UNIT_PRICE, WAGE_SPREAD, weightOf, PLAIN, UPKEEP_SHARE, STORAGE_SHARE, type ModelDef } from '@/config/models';
 import { UNIT_TYPES, ORBAT, MANPOWER, type UnitType } from '@/config/units';
 import type { Bag } from '@/config/stockpiles';
 import { INSTALLATIONS, RAISE_TURNS, RAISED_AT } from '@/config/installations';
@@ -29,9 +29,9 @@ import { bagShort, spendBag } from '@/store/stockpiles';
 import { aiPay } from '@/store/aiTreasury';
 import { mayBuild } from '@/store/dealState';
 import { TECHS } from '@/config/research';
-import { DESIGNS, isKit, pieces, PLANTS, unitOf } from '@/config/armsDictionary';
+import { DESIGNS, isKit, LAUNCHERS, MISSILE_IDS, MISSILES, pieces, PLANTS, SALVO, unitOf } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE } from '@/config/buildings';
-import { giveKit, madeOf, plantsOf, readyMade, takeMade, wantMade } from '@/store/plants';
+import { giveKit, heldOf, madeOf, plantsOf, readyMade, takeMade, wantMade } from '@/store/plants';
 import { aiWorksMonth, growArms } from '@/store/aiArms';
 import { MILITARY, genQuality } from '@/config/military';
 import { forcesOf } from '@/sim/military';
@@ -44,20 +44,17 @@ import { isSovereign } from '@/sim/sovereignty';
 import { knows, perkOf } from '@/store/research';
 import { controllerOf, defenceRate, stackFull, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
-import { useSimStore } from '@/store/simStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { leaseBill } from '@/sim/leaseChannel';
 import { BASE_CODE } from '@/config/developments';
-import { techNotYet } from '@/store/age';
 import { upkeepShare } from '@/sim/developments';
 
 const DAY = 24;
 
 /** Why `nation` cannot raise this model today, or null. */
-export function modelWhyNot(nation: string, x: ModelDef, t = useSimStore.getState().gameHours): string | null {
+export function modelWhyNot(nation: string, x: ModelDef): string | null {
   if (isRetired(x.code)) return 'Retired from service';
-  { const wait = techNotYet(x.year, t); if (wait) return wait; }
   // what a plant makes is opened by its research, or by a licence to build it (S7c), whatever our industry's generation (A3)
   if (unitOf(x.code) && mayBuild(nation, x.code)) return null;
   if (x.tech && !knows(nation, x.tech)) return `Needs research: ${TECHS.find((k) => k.id === x.tech)?.name ?? x.tech}`;
@@ -92,6 +89,14 @@ export function crewOf(nation: string, code: string): { money: number; bag: Bag 
   return unitOf(code) && domainOfType(modelByCode.get(code)!.type) === 'land' ? { money: priceOf(nation, 'INFANTRY', PLAIN.INFANTRY), bag: recipeOf('INFANTRY') } : { money: 0, bag: {} };
 }
 
+/** A missile battery is recruited at an air base once we hold a salvo it can fire (owner, 2026-12-29): the launchers are bought with it, for their money and goods. Launchers a factory finished are used first, and cost nothing more. */
+export const shotsFor = (nation: string, code: string): number => MISSILE_IDS.reduce((n, id) => n + ((MISSILES[id].as === 'BALLISTIC') === (modelByCode.get(code)!.type === 'BALLISTIC') ? heldOf(nation, id) : 0), 0);
+export function batteryBill(nation: string, code: string): { money: number; bag: Bag; why: string | null } | null {
+  const d = LAUNCHERS[code], n = d?.size ?? 0;
+  if (!d || madeOf(nation, code) >= n) return null;
+  return { money: d.cost * n, bag: Object.fromEntries(Object.entries(d.needs).map(([r, v]) => [r, Math.ceil(v! * n)])), why: shotsFor(nation, code) < SALVO ? notMade(nation, code) : null };
+}
+
 /** Whole turns to raise a unit of this type: the table in config/installations, slower where the defence industry is idle. */
 export const turnsFor = (nation: string, type: UnitType, code?: string): number => Math.max(1, Math.ceil((turnsOfModel(code, RAISE_TURNS[type] ?? 12) * perkOf(nation, 'raiseTurns') * atHome(nation).raise) / defenceRate(nation) - 1e-9));
 /** The same in months (a turn is a week), for the screens that still say months. */
@@ -113,6 +118,7 @@ export interface RecruitOption {
 /** Why there is no unit's worth of a design in store, and what to do about it. */
 export function notMade(nation: string, code: string): string {
   const d = DESIGNS[code], unit = unitOf(code)!, held = madeOf(nation, code);
+  if (code in LAUNCHERS) return `Needs ${SALVO} ${modelByCode.get(code)!.type === 'BALLISTIC' ? 'ballistic' : 'cruise or anti-ship'} missiles to fire, and we hold ${shotsFor(nation, code)}. ${plantsOf(nation).some((s) => s.code === PLANTS.MISSILE.code) ? 'Set a missile factory to make them' : 'Build a missile factory'}, or buy them`;
   const arms = d.kind === 'ARMS', plant = arms ? 'weapons factory' : BUILDING_BY_CODE.get(PLANTS[d.kind].code)!.name.toLowerCase(), an = /^[aeiou]/.test(plant) ? 'an' : 'a', takes = unit.size === 1 ? 'Takes one built in our naval shipyard or bought' : held ? `${held} of the ${unit.size} made` : `Takes ${pieces(unit.size, code)}, made in our plants or bought`;
   return `${takes}. ${plantsOf(nation).some((s) => s.code === PLANTS[d.kind].code) ? `Set ${an} ${plant} to make ${unit.size === 1 ? 'one' : 'them'}` : `${arms ? 'Grow an ammunition factory into a weapons factory' : `Build ${an} ${plant}`}, or buy ${unit.size === 1 ? 'one' : 'them'}`}`;
 }
@@ -120,9 +126,9 @@ export function notMade(nation: string, code: string): string {
 /** Every model, with whether `nation` can raise it today. */
 export function recruitOptions(nation: string): RecruitOption[] {
   return MODELS.filter((x) => !isRetired(x.code)).map((x) => {
-    const worth = priceOf(nation, x.type, x.code), unit = unitOf(x.code), held = unit ? madeOf(nation, x.code) : 0, crew = crewOf(nation, x.code), cost = unit ? crew.money : worth;
-    const reason = (held >= (unit?.size ?? Infinity) ? null : modelWhyNot(nation, x)) ?? (Number.isFinite(worth) ? undefined : NO_SEA) ?? (unit && held < unit.size ? notMade(nation, x.code) : undefined);
-    return { ...(unit ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: unit ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: unit?.turns ?? turnsFor(nation, x.type, x.code), bag: unit ? crew.bag : recipeOf(x.type), upkeepPerYear: keepPerYear(nation, x.type, x.code), speed: x.speed, range: x.range, ok: !reason, reason };
+    const worth = priceOf(nation, x.type, x.code), unit = unitOf(x.code), held = unit ? madeOf(nation, x.code) : 0, battery = batteryBill(nation, x.code), crew = battery ?? crewOf(nation, x.code), cost = unit ? crew.money : worth, out = unit && !battery;
+    const reason = (held >= (unit?.size ?? Infinity) ? null : modelWhyNot(nation, x)) ?? (Number.isFinite(worth) ? undefined : NO_SEA) ?? battery?.why ?? (out && held < unit.size ? notMade(nation, x.code) : undefined);
+    return { ...(out ? { made: { held, size: unit.size } } : {}), code: x.code, name: x.name, type: x.type, typeLabel: UNIT_TYPES[x.type].label, domain: domainOfType(x.type), cost, months: out ? (unit.turns * TURN_DAYS) / 30 : monthsFor(nation, x.type, x.code), turns: out ? unit.turns : turnsFor(nation, x.type, x.code), bag: unit ? crew.bag : recipeOf(x.type), upkeepPerYear: keepPerYear(nation, x.type, x.code), speed: x.speed, range: x.range, ok: !reason, reason };
   });
 }
 
@@ -138,14 +144,13 @@ export function formingUnit(nation: string, type: UnitType, code: string | undef
 }
 
 /** The best model of a type the nation can field today (most worth; ties to the newest). */
-export function bestModel(nation: string, type: UnitType, t?: number): ModelDef | undefined {
-  return MODELS.filter((x) => x.type === type && !modelWhyNot(nation, x, t)).sort((a, b) => b.power - a.power || b.year - a.year)[0];
+export function bestModel(nation: string, type: UnitType): ModelDef | undefined {
+  return MODELS.filter((x) => x.type === type && !modelWhyNot(nation, x)).sort((a, b) => b.power - a.power || b.year - a.year)[0];
 }
 
 /** What a nation keeps beyond its main arms, in the order it buys them, and at least how many units its domain needs before it bothers. */
 const EXTRAS: [UnitType, number][] = [
-  ['SUPPORT', 8], ['DRONE_STRIKE', 8], ['HELICOPTER', 8], ['TRANSPORT', 8], ['DRONE_ISR', 8], ['COASTAL', 4],
-  ['AMPHIBIOUS', 12], ['AUXILIARY', 12], ['RECON_SAT', 30], ['COMSAT', 40], ['ASAT', 60],
+  ['DRONE_STRIKE', 8], ['HELICOPTER', 8], ['COASTAL', 4], ['AMPHIBIOUS', 12],
 ];
 
 /** The size its forces are to have: those of a country of its kind, as its economy and its plan want them (store/aiPlans). */
@@ -157,7 +162,7 @@ export function sizeFor(nation: string): ReturnType<typeof countsOf> {
 /** A country at peace whose plan asks for less lets a unit go: the worst of the arm it has most too many of. */
 function spare(nation: string, mine: readonly Unit[]): Unit | null {
   const c = sizeFor(nation), of = (d: string, not?: UnitType[]) => mine.filter((u) => domainOfType(u.type) === d && isActive(u) && !u.order && !not?.includes(u.type));
-  const over = ([[of('land', ['SUPPORT']), Math.min(ORBAT.cap, c.brigades)], [mine.filter((u) => (['FIGHTER', 'STRIKE'] as UnitType[]).includes(u.type) && isActive(u) && !u.order), Math.min(ORBAT.cap, c.aircraft / ORBAT.squadron)], [mine.filter((u) => u.type === 'FRIGATE' && isActive(u) && !u.order), Math.min(ORBAT.cap, c.surface)]] as [Unit[], number][])
+  const over = ([[of('land'), Math.min(ORBAT.cap, c.brigades)], [mine.filter((u) => (['FIGHTER', 'STRIKE'] as UnitType[]).includes(u.type) && isActive(u) && !u.order), Math.min(ORBAT.cap, c.aircraft / ORBAT.squadron)], [mine.filter((u) => u.type === 'FRIGATE' && isActive(u) && !u.order), Math.min(ORBAT.cap, c.surface)]] as [Unit[], number][])
     .filter(([l, want]) => l.length > 1 && l.length > want * PLAN.slack + 0.5).sort((a, b) => b[0].length / Math.max(1, b[1]) - a[0].length / Math.max(1, a[1]))[0];
   return over ? [...over[0]].sort((a, b) => a.strength - b.strength || (a.id < b.id ? -1 : 1))[0] : null;
 }
@@ -168,14 +173,14 @@ export function wanted(nation: string, units: readonly Unit[]): UnitType[] {
   const c = sizeFor(nation);
   const n = (types: UnitType[]) => mine.filter((u) => types.includes(u.type)).length;
   const out: UnitType[] = [];
-  const brigades = mine.filter((u) => domainOfType(u.type) === 'land' && u.type !== 'SUPPORT').length;
+  const brigades = mine.filter((u) => domainOfType(u.type) === 'land').length;
   if (brigades < Math.min(ORBAT.cap, c.brigades)) {
     const mix = Object.entries(ORBAT.landMix) as [UnitType, number][];
     out.push(mix.sort((a, b) => n([a[0]]) / a[1] - n([b[0]]) / b[1])[0][0]);
     // what waits for a plant does not hold up the infantry it is short of (A5)
     if (out[0] !== 'INFANTRY' && n(['INFANTRY']) < ORBAT.landMix.INFANTRY! * c.brigades) out.push('INFANTRY');
   }
-  const combat: UnitType[] = ['FIGHTER', 'STRIKE', 'BOMBER', 'AEW'];
+  const combat: UnitType[] = ['FIGHTER', 'STRIKE', 'BOMBER'];
   if (n(combat) < Math.min(ORBAT.cap, Math.round(c.aircraft / ORBAT.squadron))) out.push(n(['STRIKE']) * 3 < n(['FIGHTER']) ? 'STRIKE' : 'FIGHTER');
   if (n(['FRIGATE', 'DESTROYER']) < Math.min(ORBAT.cap, c.surface)) out.push('FRIGATE');
   if (n(['SUBMARINE']) < Math.min(ORBAT.cap, c.subs)) out.push('SUBMARINE');
@@ -233,7 +238,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     for (const type of list) {
       if (orders === 0) break;
       const ready = MODELS.filter((m) => m.type === type && madeOf(nation, m.code) >= (unitOf(m.code)?.size ?? Infinity)).sort((a, b) => b.power - a.power)[0];
-      const x = ready ?? bestModel(nation, type, t);
+      const x = ready ?? bestModel(nation, type);
       // what a plant makes comes out of what was made: none in store, and a resting plant turns over to it (A3)
       if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); growArms(nation, x.code); continue; }
       if (!x || !Number.isFinite(priceOf(nation, type, x.code)) || poolShort(nation, type)) continue;
@@ -293,13 +298,6 @@ export function payUpkeepMonth(me: string | null): number {
   if (!me) return 0;
   useEconomyStore.getState().recompute();
   return raisedUpkeepPerYear(me) / 12;
-}
-
-/** Brigades that help the ones beside them: where `nation`'s stand, by role. */
-export function supportAt(units: readonly Unit[], nation: string, role: ReturnType<typeof supportRole>): Set<number> {
-  const out = new Set<number>();
-  for (const u of units) if (u.nation === nation && u.strength > 0 && isActive(u) && (u.type === 'SUPPORT' || u.type === 'TRANSPORT') && supportRole(u) === role) out.add(u.location);
-  return out;
 }
 
 /** Army bases are the home of the brigades: how many we have, and how many places. Every other kind counts its places base by base. */

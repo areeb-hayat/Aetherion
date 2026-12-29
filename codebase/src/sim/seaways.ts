@@ -13,7 +13,7 @@ export interface Vessel { type: UnitType; model?: string }
 export function hullOf(u: Vessel): Hull {
   if (u.type === 'SUBMARINE') return 'sea';
   if (u.type === 'CARRIER') return !u.model || u.model === FLEET_CARRIER || u.model === SUPERCARRIER ? 'sea' : 'mouth';
-  return u.type === 'FRIGATE' || u.type === 'AUXILIARY' || u.type === 'AMPHIBIOUS' ? 'river' : 'mouth';
+  return u.type === 'FRIGATE' || u.type === 'AMPHIBIOUS' ? 'river' : 'mouth';
 }
 export const isSuper = (u: Vessel) => u.type === 'CARRIER' && u.model === SUPERCARRIER;
 /** May this hull lie in water of this class (0 lesser, 1 great, 2 mouth)? */

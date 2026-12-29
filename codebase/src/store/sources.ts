@@ -5,7 +5,7 @@
 import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { WORKS } from '@/config/armsDictionary';
 import { AMMO_RULES, STOCK_IDS, type StockId } from '@/config/stockpiles';
-import { groundOf, groundYield, stockFed, worksMakes, worksYield } from '@/sim/stockpiles';
+import { groundOf, givers, groundYield, stockFed, worksGives, worksMakes } from '@/sim/stockpiles';
 import { domainOfType, isActive } from '@/sim/units';
 import { arsenalsAtWork, workingMakers, FACTORY } from '@/store/arsenals';
 import type { ValueId } from '@/store/barFacts';
@@ -48,9 +48,9 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
     add(pid, groundOf(pid, STOCK_IDS.indexOf(id)) - flat, false);
     const p = w.get(pid); if (!p?.data.resources) continue;
     for (const [res, pts] of Object.entries(p.data.resources)) {
-      if (!(pts > 0) || stockFed(res) !== id) continue;
+      const gives = pts > 0 ? worksGives(pid, res).find(([x]) => x === id)?.[1] ?? 0 : 0; if (!(gives > 0)) continue;
       const zones = depositsOf(pid).filter((d) => d.res === res).length || 1, works = (sites[pid] ?? []).filter((s) => s.doneAt <= h && BUILDING_BY_CODE.get(s.code)?.group === 'Resources' && BUILDING_BY_CODE.get(s.code)?.needs?.includes(res)).length;
-      add(pid, (worksYield(pid, res) * works) / zones, works > 0);
+      add(pid, (gives * works) / zones, works > 0);
     }
   }
   // what our brigades stand on inside a province that is not ours yet, and the rigs we have at sea
@@ -68,13 +68,14 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
 function groundFor(id: StockId, me: string): { pid: number; code: string; gain: number }[] {
   const w = useWorldStore.getState().provinces, sites = useBuildingStore.getState().sites, ours = land(me).filter((p) => w.get(p)?.nationId === me), cand: { pid: number; code: string; gain: number }[] = [];
   const maker = id === 'AMMO' ? FACTORY : id in WORKS ? WORKS[id as keyof typeof WORKS].code : null;
+  const from = givers(id);
   if (maker) for (const pid of [...ours].sort((a, b) => (w.get(b)?.data.population ?? 0) - (w.get(a)?.data.population ?? 0)).slice(0, 24)) cand.push({ pid, code: maker, gain: earningsOf(maker, pid, undefined, me).stock[0]?.perTurn ?? 0 });
-  else for (const pid of ours) {
+  if (from.length) for (const pid of ours) {
     const taken = new Set((sites[pid] ?? []).map((s) => s.zone));
     for (const d of depositsOf(pid)) {
-      if (taken.has(d.zone) || stockFed(d.res) !== id) continue;
+      if (taken.has(d.zone) || !from.includes(d.res)) continue;
       const code = BUILDING_BY_NAME.get(worksFor(d.res) ?? '')?.code; if (!code) continue;
-      cand.push({ pid, code, gain: worksYield(pid, d.res) / depositsOf(pid).filter((x) => x.res === d.res).length }); break;
+      cand.push({ pid, code, gain: (worksGives(pid, d.res).find(([x]) => x === id)?.[1] ?? 0) / depositsOf(pid).filter((x) => x.res === d.res).length }); break;
     }
   }
   return cand.filter((c) => c.gain > 0).sort((a, b) => b.gain - a.gain || a.pid - b.pid);

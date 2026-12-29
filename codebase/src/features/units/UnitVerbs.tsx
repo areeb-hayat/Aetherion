@@ -16,7 +16,7 @@ import { span, tell } from './orderMove';
 import { MISSION_LABEL } from '@/config/air';
 import { useSimStore } from '@/store/simStore';
 
-const SAYS: Record<string, string> = { aim: 'What it strikes first', fortify: 'Hold, give ground or dig in', port: 'Back to its harbour', landing: 'To an enemy coast or a port of ours', drop: 'Onto a place in reach of its base', mines: 'Close this water with mines', patrol: 'Guard the sky over a place', home: 'Back to its air base', deck: 'Fly from a carrier', halt: 'Stop where it is', off: 'Turn back from its task' };
+const SAYS: Record<string, string> = { aim: 'What it strikes first', fortify: 'Hold, give ground or dig in', port: 'Back to its harbour', landing: 'To an enemy coast or a port of ours', drop: 'Onto a place in reach of its base', mines: 'Close this water with mines', patrol: 'Circle over a place and look', home: 'Back to its air base', deck: 'Fly from a carrier', halt: 'Stop where it is', off: 'Turn back from its task' };
 
 const ORDER_ICON: Record<string, PaintedName> = { aim: 'aim', fortify: 'dig', landing: 'land', drop: 'drop', port: 'port', mines: 'mines', patrol: 'patrol', home: 'base', deck: 'carrier', halt: 'halt', off: 'halt' };
 /** What it is doing now, in one line. */

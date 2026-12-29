@@ -168,6 +168,7 @@ export const DEVS: DevSpec[] = [
   B('SEA-03', 'years',     900,  0.00,  -0.1, { note: 'Crews, boats and cages: honest work on the water.' }),
   B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: GRID_BURN.coal }, note: 'It burns its Energy only as far as its Power is used.' }),
   B('PWR-07', 'service',   300,  0.05,   0.2, { run: { POWER: GRID_BURN.gas }, note: 'It burns its Energy only as far as its Power is used.' }),
+  B('PWR-08', 'service',   250,  0.05,   0.3, { run: { OIL: GRID_BURN.oil }, note: 'It burns its oil only as far as its Power is used.' }),
   B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, run: { URANIUM: 1 }, note: 'The first fuel load is bought with the plant; after that it needs a little every turn.' }),
   B('PWR-03', 'service',   140,  0.08,  -0.1, { stock: { RARE: 1 } }),
   B('PWR-04', 'service',   110,  0.06,   0.1),
@@ -185,7 +186,7 @@ export const DEVS: DevSpec[] = [
   B('MIL-05', 'service',   100,  0.00,   0.1),
   /* -- industry: what they burn is what they turn into steel, aluminium, electronics and explosives (config/armsDictionary WORKS) ------------------------------ */
   B('IND-01', 'decades',  3200,  0.05,   0.4, { run: WORKS.STEEL.burns, note: 'Smoke and shift work: thousands of jobs and a dirty sky.' }),
-  B('IND-02', 'decades',  1600,  0.04,   0.4, { run: WORKS.ALLOY.burns, note: 'A smelter is a power bill with a roof.' }),
+  B('IND-02', 'decades',   900,  0.03,  -0.2, { run: WORKS.ALLOY.burns, note: 'What a town throws away is a mine that never runs out.' }),
   B('IND-03', 'decades',  2600,  0.10,  -0.1, { run: WORKS.CHIPS.burns, note: 'Clean, well-paid work, and the costliest of the four to build.' }),
   B('IND-04', 'decades',  1400,  0.03,   0.5, { run: WORKS.BLAST.burns, note: 'Nobody wants to live next to it.' }),
   B('IND-05', 'service',  1800,  0.05,   0.3, { note: 'Guarded gates and steady work. It eats steel, aluminium, electronics and explosives as it builds.' }),
@@ -202,28 +203,18 @@ export const DEVS: DevSpec[] = [
   B('SOC-03', 'years',     250,  0.00,   1.0, { note: 'A settlement thrown up by need: people housed at once, with no water or sewers, and angry about it.' }),
   B('SOC-04', 'years',    9000,  0.25,  -0.5, { serves: true }),
   /* -- state -------------------------------------------------------------------------------------------------------------- */
-  B('GOV-01', 'service',   900,  0.012,  -2.0, { scope: 'nation', fade: [5, 0.6], note: 'A voice in government calms every province of the country, and the novelty fades by two fifths in five years.' }),
-  B('GOV-02', 'service',   500,  0.00,   0.0, { scope: 'nation' }),
   B('GOV-03', 'service',   450,  0.03,  -2.5, { serves: true, anger: 0.4, note: 'Police are the strongest calm in the table; they cost the most to run.' }),
-  B('GOV-04', 'service',   700, -0.02,  -1.0, { serves: true, fade: [8, 0.5], note: 'Fear keeps order; resentment wears the effect down by half in eight years.' }),
   B('GOV-05', 'decades',  1500,  0.016,  0.0, { scope: 'nation' }),
   B('GOV-06', 'service',  1800,  0.02,   0.3, { scope: 'nation', note: 'Surveillance is not popular.' }),
   /* -- public life -------------------------------------------------------------------------------------------------------- */
   B('LIF-01', 'decades',   600,  0.06,  -1.0, { serves: true }),
   B('LIF-02', 'years',     500,  0.10,  -0.4, { serves: true }),
-  B('LIF-03', 'service',   300,  0.02,  -2.5, { serves: true, fade: [4, 0.5], note: 'Cheers instead of riots: the novelty wears off, half the calm stays.' }),
-  B('LIF-04', 'service',    40,  0.00,  -1.5, { serves: true, anger: 0.8, note: 'Harming a place of worship angers the faithful more than any other building.' }),
   B('LIF-05', 'years',    3000,  0.15,   0.2, { serves: true, run: { OIL: 25 } }),
   /* -- future ------------------------------------------------------------------------------------------------------------- */
   B('NXT-01', 'service',  1000,  0.20,   0.0),
-  B('NXT-02', 'decades',   15000,  0.40,  -0.5, { serves: true, run: { RARE: 0.2 } }),
-  B('NXT-03', 'decades',   600,  0.30,  -0.3),
-  B('NXT-04', 'service',   800,  0.05,  -0.6, { serves: true }),
   B('NXT-05', 'service',  3000,  0.10,   0.2, { run: { OIL: 20, RARE: 0.5 }, stock: { RARE: 8 } }),
   B('NXT-06', 'decades',   300,  0.20,   0.0, { run: { RARE: 0.2 }, note: 'A data centre is a few hundred jobs and a lot of power.' }),
   B('NXT-07', 'service',   400, -0.02,   0.3),
-  B('NXT-08', 'service',   500,  0.08,   0.0),
-  B('NXT-09', 'service',   400,  0.00,  -0.2),
   B('NXT-10', 'service',   150,  0.05,   0.0),
 
   /* -- the six development slots, per tier (the slot's existing gdp, trade, tax, movement and capacity stay in config/infrastructure) -- */

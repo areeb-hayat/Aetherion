@@ -1,4 +1,5 @@
 /** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
+import { Producers } from '@/features/market/Producers';
 import { StepsList } from '@/features/district/NextSteps';
 import { amountNumber, amountOf } from '@/lib/amount';
 import type { PaintedName } from '@/ui/icons/Painted';
@@ -72,7 +73,6 @@ import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
 import { Fronts, OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
 import { Winning } from '@/features/winning/Winning';
-import { Rivals } from '@/features/winning/Rivals';
 import { GetMoney, WaitingWorks } from '@/features/money/Money';
 import { Projects } from '@/features/winning/Projects';
 import { DamagedList } from '@/features/district/Broken';
@@ -238,6 +238,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'build.now': return <><WaitingWorks /><DamagedList /><Construction /><MostNeeded me={me} /><Section id="build.done" title="Completed"><Construction done /></Section></>;
     case 'build.projects': return <Projects />;
     case 'build.research': return <ResearchTab nation={me} />;
+    case 'nation.makers': return <Producers />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <><GetMoney /><SovereignFinance ledger={ledger} playerNation={me} /></>;
     case 'army.war': return atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>;
@@ -259,7 +260,6 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'world.countries': return <Countries me={me} />;
     case 'trade': return <TradePanel />;
     case 'world.relations': return <Relations />;
-    case 'world.rivals': return <Rivals />;
     case 'world.abroad': return <AbroadTab nation={me} />;
     case 'world.un': return <><UnTab /><SummitTab /></>;
   }

@@ -22,7 +22,8 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { peopleHome } from '@/store/manpower';
 import { useNotificationStore } from '@/store/notificationStore';
 import { madeOf, plantsOf, takeMade, wantMade } from '@/store/plants';
-import { keepPerYear, modelWhyNot } from '@/store/recruit';
+import { batteryBill, keepPerYear, modelWhyNot } from '@/store/recruit';
+import { bagShort, spendBag } from '@/store/stockpiles';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { addMissiles, roundsOf } from '@/store/warfare';
@@ -76,17 +77,20 @@ export function refit(id: string): Result {
   settleWorn(u.nation);
   return { ok: true };
 }
+/** Learning the new weapons, and for a missile battery its launchers too. */
+const upgradeCost = (nation: string, type: Unit['type'], code: string): number => newPrice(nation, type, code) * S.upgradeCost + (batteryBill(nation, code)?.money ?? 0);
 export function upgradeWhyNot(u: Unit): string | null {
-  const x = successor(u), size = x && unitOf(x.code)!.size;
+  const x = successor(u), size = x && unitOf(x.code)!.size, b = x && batteryBill(u.nation, x.code);
+  if (b) return busy(u) ?? b.why ?? bagShort(u.nation, b.bag);
   return busy(u) ?? (!x ? 'We can make nothing newer of its kind' : madeOf(u.nation, x.code) < size! ? `Needs ${size === 1 ? 'one' : size}, made or bought (${x.name.toLowerCase()}): we have ${madeOf(u.nation, x.code)}` : null);
 }
 /** The soldiers stay, the weapons are new: it takes what a plant made, and the time to learn them. */
 export function upgrade(id: string): Result {
   const u = units().find((x) => x.id === id), why = u ? upgradeWhyNot(u) : 'It is gone';
   if (!u || why) return { ok: false, reason: why! };
-  const x = successor(u)!, cost = newPrice(u.nation, u.type, x.code) * S.upgradeCost;
+  const x = successor(u)!, b = batteryBill(u.nation, x.code), cost = upgradeCost(u.nation, u.type, x.code);
   if (!pay(u.nation, cost)) return { ok: false, reason: `Needs ${money(cost)}: the treasury is short` };
-  takeMade(u.nation, x.code);
+  if (b) spendBag(u.nation, b.bag, 'Raising units'); else takeMade(u.nation, x.code);
   send(id, unitOf(x.code)!.turns, { model: x.code === PLAIN[u.type] ? undefined : x.code, born: now(), refits: undefined, ...(u.upkeep === undefined ? {} : { upkeep: keepPerYear(u.nation, u.type, x.code) }) });
   settleWorn(u.nation);
   return { ok: true };
@@ -145,7 +149,7 @@ export function wornChoices(type: Unit['type']): { id: string; label: string; ki
     return n === list.length ? said : n ? `${said}: ${n} of ${list.length}. ${why}` : why;
   };
   const next = successor(list[0]), up = list.filter((u) => !upgradeWhyNot(u)), fix = list.filter((u) => !refitWhyNot(u)), each = Number.isFinite(refitCost(list[0])) ? refitCost(list[0]) : 0;
-  if (next) out.push({ id: 'upgrade', label: up.length ? `New: ${next.name.toLowerCase()}` : `Make new: ${next.name.toLowerCase()}`, hint: up.length ? `Out of what we made, and ${money(newPrice(list[0].nation, type, next.code) * S.upgradeCost)} each` : upgradeWhyNot(list[0])!, run: up.length ? all(upgrade, list.length === 1 ? 'It gets new weapons' : 'They get new weapons') : () => askFor(next.code, new Set(list.map((u) => u.id))) });
+  if (next) out.push({ id: 'upgrade', label: up.length ? `New: ${next.name.toLowerCase()}` : `Make new: ${next.name.toLowerCase()}`, hint: up.length ? `${batteryBill(list[0].nation, next.code) ? 'With new launchers:' : 'Out of what we made, and'} ${money(upgradeCost(list[0].nation, type, next.code))} each` : upgradeWhyNot(list[0])!, run: up.length ? all(upgrade, list.length === 1 ? 'It gets new weapons' : 'They get new weapons') : () => askFor(next.code, new Set(list.map((u) => u.id))) });
   if (fix.length) out.push({ id: 'refit', label: `Refurbish, ${money(each)}${fix.length > 1 ? ' each' : ''}`, kind: 'secondary', hint: `${turnsText(S.refit.turns)} out of action`, run: all(refit, 'Off to the workshops') });
   out.push({ id: 'keep', label: list.length === 1 ? 'Keep it as it is' : 'Keep them as they are', kind: 'secondary', hint: `We ask again in ${turnsText(S.askAgain)}`, run: () => { wait(new Set(list.map((u) => u.id))); return list.length === 1 ? 'It serves on' : 'They serve on'; } });
   if (canBeSold(type)) out.push({ id: 'sell', label: 'Offer for sale', kind: 'secondary', hint: 'At what it is worth, to anyone but an enemy. A buyer writes to us', run: all((id) => { const r = listUnit(id, true); if (r.ok) wait(new Set([id])); return r; }, 'On the list') });

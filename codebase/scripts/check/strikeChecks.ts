@@ -47,7 +47,8 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     if (clear) useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.nation !== foe || (domainOfType(u.type) === 'land' && !/^SAM/.test(u.type))), rev: s.rev + 1 }));
     const P = useWorldStore.getState().provinces, ours = (p: number) => controllerOf(p) === me;
     const at = [...P.values()].find((p) => !p.isSea && controllerOf(p.id) === foe && !baseZones(p.id).length && [...neighbours(p.id)].some(ours) && zonesOf(p.id).filter((z) => !z.g.includes('urban')).length > 2)!.id, home = [...neighbours(at)].find(ours)!;
-    const field = zonesOf(at).find((z) => !z.g.includes('urban') && !z.g.includes('lake'))!, t = U().find((u) => u.nation === foe && u.type === 'INFANTRY')!;
+    const close = (z: { c: readonly number[] }, pid: number) => Math.min(...zonesOf(pid).map((q) => Math.hypot(q.c[0] - z.c[0], q.c[1] - z.c[1])));
+    const field = zonesOf(at).filter((z) => !z.g.includes('urban') && !z.g.includes('lake')).sort((a, b) => close(a, home) - close(b, home))[0], t = U().find((u) => u.nation === foe && u.type === 'INFANTRY')!;
     useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.location !== at || u.id === t.id), rev: s.rev + 1 }));
     put(t.id, { location: at, zone: field.id, strength: 1, order: undefined, posture: undefined, stoodSince: hours() });
     (seenBy(me) as Set<string> | undefined)?.add(t.id);
@@ -74,15 +75,15 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     useZoneSelect.setState({ pid: null, zone: null }); useUnitMarkerStore.getState().selectUnit(null);
   });
 
-  run('strikes: 2. only the zone that is hit is hurt; cover halves it; strikes alone wipe nobody out; out of reach is refused', () => {
+  run('strikes: 2. only the zone that is hit is hurt; cover halves it; nobody runs from shells; out of reach is refused', () => {
     const w = war(), g = guns(w), other = U().filter((u) => u.nation === w.foe && u.type === 'INFANTRY' && u.id !== w.t)[0], z2 = zonesOf(w.at).find((z) => z.id !== w.field.id && !z.g.includes('lake'))!;
     put(other.id, { location: w.at, zone: z2.id, strength: 1, order: undefined }); ok(untilHit([g], w.field.id) !== null, 'the guns hit');
     ok(unit(other.id).strength === 1 && unit(w.t).strength < 1, 'the brigade on the next zone is untouched');
     set(hours() + 168); put(w.t, { strength: 1, location: w.at, zone: w.field.id, posture: undefined, stoodSince: hours() }); const open = planStrike([g], w.field.id).units.find((u) => u.id === w.t)!.hi;
     put(w.t, { posture: 'ENTRENCH', stoodSince: hours() - 90 * 24 }); const dug = planStrike([g], w.field.id).units.find((u) => u.id === w.t)!.hi;
     ok(dug < open * 0.8, `in the open up to ${pct(open)}, dug in up to ${pct(dug)}`);
-    for (let i = 0; i < 40; i++) { put(g, { struckAt: undefined, strength: 1 }); set(hours() + 168); const z = unit(w.t).zone; if (z === undefined || !strikeZone([g], z).ok) break; }
-    ok(unit(w.t) !== undefined && unit(w.t).strength >= STRIKE.least - 1e-9 && unit(w.t).strength < 0.3, `forty weeks of shelling leave it ${pct(unit(w.t).strength)}: it breaks and falls back, but it is still there`);
+    for (let i = 0; i < 40; i++) { put(g, { struckAt: undefined, strength: 1 }); set(hours() + 168); const z = unit(w.t)?.zone; if (z === undefined || !strikeZone([g], z).ok) break; }
+    ok(!unit(w.t) || unit(w.t).strength < 0.3, `forty weeks of shelling leave ${unit(w.t) ? pct(unit(w.t).strength) : 'nothing'} of it: it does not run from shells, and destroyed is destroyed`);
     const far = [...useWorldStore.getState().provinces.values()].filter((p) => !p.isSea && controllerOf(p.id) === w.foe).sort((a, b) => a.centroid[1] - b.centroid[1])[0], z = zonesOf(far.id)[0];
     put(g, { struckAt: undefined }); const p = planStrike([g], z.id); ok(!p.ok && /range/i.test(p.reason ?? '') && zonesFor(unit(g), far.id).length === 0, `too far: "${p.reason}"`);
     ok(!planStrike([g], zonesOf(w.home)[0].id).ok, 'our own zone cannot be struck');
@@ -98,7 +99,7 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     const s = baseState(base, 'AIR_BASE'); ok(n !== null && s.out && s.health <= BASE.outAt, `the first salvo that hits (number ${n}) puts it out of work (${pct(s.health)}): a strike that hits is decisive`);
     ok(/base is out of work/.test(strikerWhyNot({ ...unit(sq.id), struckAt: undefined, order: undefined }) ?? ''), 'its squadrons stay on the ground');
     // ours: it waits for us
-    const own = usableBases('IND', 'AIR_BASE')[0].province; hitBase(own, 'AIR_BASE', 0.7); for (let i = 0; i < 60; i++) { set(hours() + 24); mendBases(hours()); } ok(baseState(own, 'AIR_BASE').out, 'two months later our own still lies there: it does not mend by itself');
+    const own = usableBases('IND', 'AIR_BASE')[0].province; hitBase(own, 'AIR_BASE', 1); for (let i = 0; i < 60; i++) { set(hours() + 24); mendBases(hours()); } ok(baseState(own, 'AIR_BASE').out, 'two months later our own still lies there: it does not mend by itself');
     const cash = useSimStore.getState().treasury, r = repairBase(own, 'AIR_BASE'), st = baseState(own, 'AIR_BASE'); ok(r.ok && useSimStore.getState().treasury < cash && st.turns !== null && st.turns >= 1 && st.out, `the repair costs ${Math.round((cash - useSimStore.getState().treasury) / 1e6)} million dollars and ${st.turns} turns, and until then it stays shut`);
     for (let i = 0; i < 30; i++) { set(hours() + 24); mendBases(hours()); } ok(baseState(own, 'AIR_BASE').health === 1, 'then it works again');
     ok(!repairBase(own, 'AIR_BASE').ok, 'a whole base needs no repair'); void w;
@@ -111,7 +112,7 @@ export function strikeChecks({ run, ok, freshCampaign }: Tools) {
     ok(!!t && t.through < 0.7 && t.aircraft!.lost > 0 && t.aircraft!.lost <= t.aircraft!.of * RAID.downedByFighters * 1.5, `alone against ${t?.fighters} fighter squadrons ${pct(1 - (t?.through ?? 0))} of it is stopped, and it loses ${t?.aircraft?.lost.toFixed(1)} of ${t?.aircraft?.of}: aircraft are not always lost`);
     const f = U().filter((u) => u.nation === 'PAK' && u.type === 'FIGHTER' && !strikerWhyNot(u)).slice(0, 6).map((u) => u.id), with_ = planStrike([sq.id, ...f], t.zone.id);
     ok(with_.escorts.length > 0 && with_.through > t.through * 1.1 && with_.chance > t.chance, `with ${with_.escorts.length} fighter squadrons ${pct(with_.through)} of it gets there instead of ${pct(t.through)}`);
-    const mid = (k: keyof typeof STRIKES) => 1 - STRIKES[k].leaves; ok(mid('bomber') > mid('missile') && mid('missile') > mid('strike') && mid('strike') > mid('guns') && Object.values(STRIKES).every((x) => x.leaves <= BASE.outAt), 'bombers flatten bases best, and a hit by any of them puts one out of work');
+    const mid = (k: keyof typeof STRIKES) => STRIKES[k].wears; ok(mid('bomber') > mid('missile') && mid('missile') > mid('strike') && mid('strike') > mid('guns'), 'bombers wear down what is built the most, guns the least');
     ok(STRIKES.missile.others < STRIKES.strike.others && STRIKES.bomber.others === 1, 'a missile hits one unit hard, a bomber everything on the zone'); void w;
   });
 

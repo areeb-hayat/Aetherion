@@ -189,9 +189,9 @@ function work(w: Wish, h: number): void {
     if (there && w.state === 'asked') put(w, { state: 'doing' }); else if (!there && h - w.at >= A.wish.begins * TURN_H) close(w, 'late', `None of its brigades found a way to ${place(p)}.`);
     return;
   }
-  const over = (u: Unit) => u.order?.kind === 'MISSION' && u.order.mission === 'PATROL' && u.order.target === p;
+  const over = (u: Unit) => u.order?.kind === 'MISSION' && u.order.mission === 'ESCORT' && u.order.target === p;
   if (mine.some(over)) { if (w.state === 'asked') put(w, { state: 'doing' }); return; }
-  const f = mine.filter((u) => u.type === 'FIGHTER' && !u.order && isActive(u) && inReach(u, p)).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1)).find((u) => U().fly(u.id, 'PATROL', p).ok);
+  const f = mine.filter((u) => u.type === 'FIGHTER' && !u.order && isActive(u) && inReach(u, p)).sort((a, b) => b.strength - a.strength || (a.id < b.id ? -1 : 1)).find((u) => U().fly(u.id, 'ESCORT', p).ok);
   if (f) put(w, { state: 'doing' }); else if (h - w.at >= A.wish.begins * TURN_H && w.state === 'asked') close(w, 'late', `It had no fighters free for ${place(p)}.`);
 }
 

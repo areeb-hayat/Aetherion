@@ -34,7 +34,7 @@ import { useSimStore } from '@/store/simStore';
 import { flowsNow, stockOf } from '@/store/stockpiles';
 import { useTimeline } from '@/store/timeline';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
-import { closest, endAt, useVictories } from '@/store/victories';
+import { progressOf, useVictories } from '@/store/victories';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import type { PaintedName } from '@/ui/icons/Painted';
 
@@ -169,6 +169,8 @@ function markOf(a: AimSpec, from: number): number {
     default: return 1;
   }
 }
+/** Years that whoever begins as the largest economy must stay it. */
+const STAY = 10;
 const startOf = (n: string): Start => ({ at: now(), income: incomeOf(n), rank: rankOfEconomy(n), living: livingView(n).living, calm: supportOf(n), name: n === playerActor() ? prestigeOf() : useVictories.getState().facts[n]?.fame ?? 40 });
 /** The first look at our country writes down where it began. */
 function ensure(): State | null {
@@ -184,12 +186,12 @@ export interface AimView { says: string; icon: PaintedName; progress: number; do
 const usd = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
 function viewOf(b: AimBase, us: string): AimView {
   const a = b.spec, v = figure(a, us), says = aimSays(a, us), done = b.done !== undefined;
-  const part = a.k === 'first' ? (S().start[us]?.rank === 1 ? (v >= 1 ? clamp(now() / endAt()) : 0.5 * clamp(now() / endAt())) : clamp(v)) : a.k === 'climb' && b.to <= b.from ? 1 : ['peace', 'sea', 'land', 'grow', 'store'].includes(a.k) ? clamp(v / b.to) : clamp((v - b.from) / Math.max(1e-9, b.to - b.from));
+  const part = a.k === 'first' ? (S().start[us]?.rank === 1 ? clamp((now() - S().at) / (STAY * 52 * WEEK)) * (v >= 1 ? 1 : 0.5) : clamp(v)) : a.k === 'climb' && b.to <= b.from ? 1 : ['peace', 'sea', 'land', 'grow', 'store'].includes(a.k) ? clamp(v / b.to) : clamp((v - b.from) / Math.max(1e-9, b.to - b.from));
   const words = (): string => {
     switch (a.k) {
       case 'income': return `${usd(v)} a person; ${usd(b.to)} is the mark`;
       case 'climb': return `Number ${-v} today; we began as number ${-b.from} and want to be number ${-b.to}`;
-      case 'first': return v >= 1 ? 'We are the largest today. It counts when the end year comes' : `We make ${Math.round(v * 100)}% of what the largest makes`;
+      case 'first': return v >= 1 ? `We are the largest today${S().start[us]?.rank === 1 ? `; ${STAY} years of it is the mark` : ''}` : `We make ${Math.round(v * 100)}% of what the largest makes`;
       case 'sea': { const s = seaway(us); return s.v >= 1 ? 'The road to the sea is open' : s.by && s.v > 0 ? `Half way: ${nm(s.by)} ${(D().treaties[pairKey(us, s.by)] ?? []).includes('TRADE') ? 'trades with us; we still need the right of passage' : 'lets us pass; we still need a trade treaty'}` : 'It takes a neighbour with a coast: a trade treaty and the right of passage'; }
       case 'peace': { const left = a.who.filter((x) => friendly(us, x) < 1); return left.length ? `${list(left.map(nm))}: ${left.some((x) => D().wars[pairKey(us, x)]) ? 'we are at war' : 'not yet our friend'}` : 'Old enemies no more'; }
       case 'allies': return `${v} sworn to us; ${b.to} is the mark`;
@@ -215,7 +217,7 @@ export function aimsWeek(h: number): void {
   const s = ensure(); if (!s) return;
   const us = s.nation!, week = Math.floor(h / WEEK); if (s.week >= week) return;
   const mine = provincesOf(us).filter((p) => !useWorldStore.getState().provinces.get(p)?.isSea), land = mine.length, gone = land < s.land || mine.some((p) => controllerOf(p) !== us);
-  const start = { ...s.start }; for (const r of useVictories.getState().rivals) start[r.id] ??= startOf(r.id);
+  const start = { ...s.start }; for (const r of useVictories.getState().rivals) start[r] ??= startOf(r);
   useAims.setState({ week, land, start, ...(gone ? { whole: h } : {}) });
   const aims = S().aims; let changed = false;
   const next = aims.map((b) => {
@@ -235,14 +237,14 @@ export function aimsWeek(h: number): void {
 
 export interface GloryPart { id: keyof typeof GLORY.parts; label: string; points: number; of: number; says: string }
 export interface Glory { nation: string; total: number; parts: GloryPart[] }
-/** What was made of a country since the start, 0 to 100. Our rivals are counted the same way; their aim is the victory they are after. */
+/** What was made of a country since the start, 0 to 100. Our rivals are counted the same way; their aim is half of the world. */
 export function gloryOf(n: string): Glory {
   const s = ensure(), b = s?.start[n], P = GLORY.parts; if (!s || !b) return { nation: n, total: 0, parts: [] };
   const world = economies().world / Math.max(1, s.world), grew = incomeOf(n) / Math.max(1, b.income), ratio = grew / Math.max(0.01, world), rank = rankOfEconomy(n), us = n === s.nation, name = us ? prestigeOf() : useVictories.getState().facts[n]?.fame ?? b.name;
   const aims = us ? s.aims.map((a) => viewOf(a, n)) : [], reached = aims.filter((a) => a.done).length, dLife = livingView(n).living - b.living, dCalm = supportOf(n) - b.calm;
   const part = (id: keyof typeof P, label: string, x: number, says: string): GloryPart => ({ id, label, points: Math.round(clamp(x) * P[id]), of: P[id], says });
   const parts = [
-    part('aims', us ? 'Our aims' : 'Their aim', us ? aims.reduce((t, a) => t + (a.done ? 1 : 0.6 * a.progress), 0) / Math.max(1, aims.length) : closest(n).progress, us ? `${reached} of ${aims.length} reached` : `${Math.round(closest(n).progress * 100)}% of the way`),
+    part('aims', us ? 'Our aims' : 'Their aim', us ? aims.reduce((t, a) => t + (a.done ? 1 : 0.6 * a.progress), 0) / Math.max(1, aims.length) : progressOf(n), us ? `${reached} of ${aims.length} reached` : `${Math.round(progressOf(n) * 100)}% of the way to half the world`),
     part('richer', 'Richer people', 0.5 + (0.5 * Math.log(Math.max(0.01, ratio))) / Math.log(GLORY.richer), `Each person earns ${grew >= 1 ? `${Math.round((grew - 1) * 100)}% more` : `${Math.round((1 - grew) * 100)}% less`} than at the start; the world ${Math.round((world - 1) * 100)}% more`),
     part('climbed', 'A higher place', 0.4 + (0.6 * Math.log(b.rank / rank)) / GLORY.climbed, rank === b.rank ? `Number ${rank} among the economies, as at the start` : `From number ${b.rank} to number ${rank} among the economies`),
     part('people', 'Life at home', 0.5 + (0.5 * (dLife + dCalm)) / 2 / GLORY.people, `Life ${dLife >= 0 ? 'better' : 'worse'} by ${Math.abs(Math.round(dLife))}, support ${dCalm >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(dCalm))}`),
@@ -251,4 +253,4 @@ export function gloryOf(n: string): Glory {
   return { nation: n, total: parts.reduce((t, p) => t + p.points, 0), parts };
 }
 /** We and our rivals, the most glorious first. */
-export const gloryTable = (): Glory[] => { const s = ensure(); if (!s) return []; return [s.nation!, ...useVictories.getState().rivals.map((r) => r.id).filter((x) => s.start[x])].map(gloryOf).sort((a, b) => b.total - a.total || (a.nation < b.nation ? -1 : 1)); };
+export const gloryTable = (): Glory[] => { const s = ensure(); if (!s) return []; return [s.nation!, ...useVictories.getState().rivals.filter((x) => s.start[x])].map(gloryOf).sort((a, b) => b.total - a.total || (a.nation < b.nation ? -1 : 1)); };

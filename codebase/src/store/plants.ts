@@ -140,7 +140,7 @@ export function plantsOf(nation?: string): Site[] {
 }
 
 /** Ships that fight, the school of every carrier crew. */
-const warshipsOf = (nation: string): number => armyOf(nation).units.reduce((n, u) => n + (UNIT_TYPES[u.type].domain === 'naval' && u.type !== 'AUXILIARY' && isActive(u) ? 1 : 0), 0);
+const warshipsOf = (nation: string): number => armyOf(nation).units.reduce((n, u) => n + (UNIT_TYPES[u.type].domain === 'naval' && isActive(u) ? 1 : 0), 0);
 /** Why `nation` may not make a design, or null: research for a missile or a kit; for what becomes a unit, whatever keeps the unit's model from it (store/recruit). */
 const makeWhyNot = (nation: string, design: string): string | null => {
   const d = DESIGNS[design];

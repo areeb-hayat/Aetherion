@@ -109,7 +109,7 @@ export function look(whom: string, level: number): Sight {
     lines.push(made.length ? `Its factories make ${list(made.slice(0, 3))}` : 'It has no arms factory at work'); if (cur) lines.push(`It studies ${(TECHS.find((t) => t.id === cur.id)?.name ?? '').toLowerCase()}`);
   } else if (level === 4) {
     let n = 0, top = { pid: -1, n: 0 }; for (const [pid, l] of worldBases()) for (const b of l) if (holderOf(b) === whom) { n++; const k = unitsOn(b).length; if (k > top.n) top = { pid, n: k }; }
-    const sams = armyOf(whom).units.filter((u) => (u.type === 'SAM_LONG' || u.type === 'SAM_SHORT') && u.strength > 0).length;
+    const sams = armyOf(whom).units.filter((u) => (u.type === 'SAM_LONG' || u.type === 'SAM_MEDIUM') && u.strength > 0).length;
     lines.push(`We know what stands on its ${count(n, 'base')}`); if (top.pid >= 0) lines.push(`The fullest is at ${useWorldStore.getState().provinces.get(top.pid)?.name ?? ''}: ${count(top.n, 'unit')}`);
     lines.push(sams ? `It has ${count(sams, 'air defence battery', 'air defence batteries')}` : 'It has no air defence batteries', 'Its brigades are on our map');
   } else if (level === 5) {

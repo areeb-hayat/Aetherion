@@ -16,32 +16,21 @@ export const ROLE_LINE: Record<UnitType, string> = {
   MECHANISED: 'The all-rounder: fights at range and on the move, half armoured.',
   ARMOURED: 'Breaks the line in open ground. Bleeds in cities and mountains, so bring infantry.',
   ARTILLERY: 'Fires from next door and never stands in the line. Softens defenders for the attack, needs a screen to protect it.',
-  SUPPORT: 'Engineers, supply and command. Barely fights, but keeps the others supplied and in order.',
   FIGHTER: 'Wins the sky over a battle. Air superiority adds up to a quarter to our fire and takes it from the enemy.',
   STRIKE: 'Hits ground targets and armour from the air. Needs fighters above it.',
   BOMBER: 'Hits depots and cities far behind the line.',
   HELICOPTER: 'Fast reaction and anti-armour fire, easy prey for air defence.',
   DRONE_STRIKE: 'Cheap, hits armour hard. Fragile against air defence.',
-  DRONE_ISR: 'Finds the enemy so we are not ambushed.',
-  SAM_SHORT: 'Air defence over the columns. Takes away half of the enemy\'s air bonus.',
+  SAM_MEDIUM: 'Air defence over the columns. Takes away half of the enemy\'s air bonus.',
   SAM_LONG: 'Air defence over a whole province. Takes away half of the enemy\'s air bonus.',
-  AEW: 'A flying radar. Finds enemy aircraft from far away, so our fighters meet them first.',
-  TANKER: 'Refuels aircraft in the air, so our fighters and bombers reach half as far again.',
-  TRANSPORT: 'Carries brigades and supplies by air. Never fights.',
   CARRIER: 'A floating air base. Takes our squadrons to any sea; keep escorts beside it.',
   DESTROYER: 'The strongest escort: fights ships and shoots down aircraft and missiles.',
   FRIGATE: 'Hunts submarines, guards sea lanes and joins a blockade.',
   SUBMARINE: 'Strikes ships unseen. Best alone, on the enemy\'s sea lanes.',
   AMPHIBIOUS: 'Lands brigades on an enemy shore. Has no guns of its own to speak of.',
-  AUXILIARY: 'Fuel and stores for the fleet, so ships stay at sea for longer.',
   BALLISTIC: 'Missiles against bases, depots and cities far behind the line. Hard to stop.',
   CRUISE: 'Low-flying missiles against works and bases, over a very long way.',
   COASTAL: 'Hits ships that come near our coast. No use on land.',
-  RECON_SAT: 'Sees the enemy\'s armies from space.',
-  SIGINT_AIRCRAFT: 'Listens to the enemy\'s radio and finds units that hide.',
-  RECON_TEAM: 'A few people behind the line who report what they see.',
-  COMSAT: 'Keeps our forces in touch, so orders arrive quicker.',
-  ASAT: 'Destroys satellites.',
 };
 
 const SHORT: Record<Arm, string> = { screen: 'Infantry screen', punch: 'Armour punch', fires: 'Artillery', air: 'Air superiority', shield: 'Air defence' };
@@ -70,7 +59,7 @@ export function mixOfUnits(units: readonly Unit[]): Mix {
   for (const o of useUnitStore.getState().units) {
     if (!mine.has(o.nation) || !isActive(o) || o.strength <= 0) continue;
     if (o.type === 'FIGHTER') fighters.add(o.location);
-    if (o.type === 'SAM_SHORT' || o.type === 'SAM_LONG') batteries.add(o.location);
+    if (o.type === 'SAM_MEDIUM' || o.type === 'SAM_LONG') batteries.add(o.location);
   }
   // ...and under the shield sites (store/shields)
   for (const n of mine) for (const p of coveredBy(n)) batteries.add(p);

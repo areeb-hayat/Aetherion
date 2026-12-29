@@ -2,7 +2,7 @@
  *  so a step never promises what the game then refuses. The nuclear weapon has its own steps (store/nuclearPath). The card: features/hud/PathCard. */
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { CARRIERS } from '@/config/carriers';
-import { batchOf, DESIGNS, INTERCEPTOR, isKit, isMissileId, loadOf, MISSILES, PLANTS, STUDIED_AT, designWord, unitOf, type PlantKind } from '@/config/armsDictionary';
+import { batchOf, DESIGNS, INTERCEPTOR, isKit, isMissileId, loadOf, MISSILES, PLANTS, SALVO, STUDIED_AT, designWord, unitOf, type PlantKind } from '@/config/armsDictionary';
 import { INSTALLATION_LABEL, RAISED_AT } from '@/config/installations';
 import { codeOf, MODELS, modelByCode } from '@/config/models';
 import { purposeOf } from '@/config/purpose';
@@ -19,7 +19,6 @@ import { zonesOf } from '@/sim/zones';
 import { forcesOf } from '@/sim/military';
 import { recipeOf } from '@/sim/stockpiles';
 import { domainOfType, isActive } from '@/sim/units';
-import { techNotYet } from '@/store/age';
 import { stockToBuild } from '@/sim/developments';
 import { build, priceHere, sitesCoded, startBlock, useBuildingStore, type Site } from '@/store/buildings';
 import { TURN_H, TURNS_A_YEAR } from '@/store/dealCase';
@@ -27,7 +26,7 @@ import { dealsNow, mayBuild } from '@/store/dealState';
 import { playerActor } from '@/store/diplomacyStore';
 import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, plantsOf, plantView, startMaking, stopped, studyBill, studyInFactory, workedOn } from '@/store/plants';
 import { poolShort } from '@/store/manpower';
-import { baseFor, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
+import { baseFor, batteryBill, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
 import { askPlace, madeButton, noPlace, onAnyZone } from '@/store/placing';
 import { knows, researchRate, startResearch, studyTurns, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
@@ -132,8 +131,6 @@ export function knowStep(tech: string | undefined, right: boolean): PathStep {
   const then = rest ? ` ${rest === 1 ? 'One more thing' : `${rest} more things`} to find out after it: ${chain.slice(1).map((t) => t.name.toLowerCase()).join(', ')}.` : '';
   const base = { id, title, ...sum, tech: first.id }, lesson = dealsNow().learning.find((l) => l.nation === me() && chain.some((t) => t.id === l.what));
   if (lesson) { const t = turnsTo(lesson.ready); return { ...base, tech: undefined, state: 'going', says: `We are being taught: ${techBy.get(lesson.what)!.name.toLowerCase()}, ${turnsText(t)} more.${then}`, turns: Math.max(t, sum.turns - effort(techBy.get(lesson.what)!).turns + t) }; }
-  const wait = techNotYet(first.year);
-  if (wait) return { ...base, tech: undefined, state: 'later', says: `${first.name}: ${wait.replace(/^./, (c) => c.toLowerCase())}.${then}` };
   const kind = STUDIED_AT[first.id];
   if (!kind) {
     const on = useResearchStore.getState().current[me()], e = effort(first).turns;
@@ -237,10 +234,10 @@ function makeStep(id: string, need: number): PathStep {
 function recruitStep(id: string, ready: boolean): PathStep {
   if (isKit(id)) { const b = madeButton(id); return { id: 'recruit', title: 'Give them to a brigade', state: b ? 'now' : 'later', says: b ? `${b.hint}.` : ready ? 'No brigade of ours can carry them now.' : 'A brigade carries them from then on.', turns: 0, cost: 0, act: b ? { label: b.label, hint: b.hint, run: b.run } : undefined }; }
   const x = modelByCode.get(id)!, unit = unitOf(id), title = 'Place it on the map', forming = formingOf(id);
-  const crew = unit ? crewOf(me(), id) : { money: priceOf(me(), x.type, id), bag: {} }, turns = unit?.turns ?? turnsFor(me(), x.type, id), people = poolShort(me(), x.type);
+  const battery = batteryBill(me(), id), crew = battery ?? (unit ? crewOf(me(), id) : { money: priceOf(me(), x.type, id), bag: {} }), turns = battery || !unit ? turnsFor(me(), x.type, id) : unit.turns, people = poolShort(me(), x.type);
   if (!ready) return forming ? { id: 'recruit', title, state: 'going', says: `One is forming.`, turns: forming, cost: 0 } : { id: 'recruit', title, state: 'later', says: `It forms in ${turnsText(turns)}${crew.money ? ` and costs ${money(crew.money)}` : ''}.`, turns, cost: crew.money };
   if (people) return { id: 'recruit', title, state: 'now', says: `${people}.`, turns, cost: crew.money };
-  const b = unit ? madeButton(id) : null, go = b ? { label: b.label, hint: b.hint, run: b.run } : unit || noPlace(id) ? undefined : { label: 'Choose where', hint: crew.money ? `It costs ${money(crew.money)}` : 'It costs nothing more', run: () => { const r = askPlace(id); return r.ok ? undefined : r.reason ?? 'Not possible'; } };
+  const b = unit ? madeButton(id) : null, go = b ? { label: b.label, hint: b.hint, run: b.run } : (unit && !battery) || noPlace(id) ? undefined : { label: 'Choose where', hint: crew.money ? `It costs ${money(crew.money)}` : 'It costs nothing more', run: () => { const r = askPlace(id); return r.ok ? undefined : r.reason ?? 'Not possible'; } };
   return { id: 'recruit', title, state: 'now', says: `Everything is ready: it forms in ${turnsText(turns)}${crew.money ? `, for ${money(crew.money)}` : ''}.${afford(crew.money)}${forming ? ' One more is forming already.' : ''}`, turns, cost: crew.money, act: go };
 }
 
@@ -264,6 +261,13 @@ function plainPath(id: string): PathStep[] {
   return [know, base, goods, recruitStep(id, ready)];
 }
 
+/** A missile battery: missiles for it to fire, then the launchers are bought with it. */
+function batteryPath(id: string): PathStep[] {
+  const x = modelByCode.get(id)!, bill = batteryBill(me(), id)!, plain = x.type === 'BALLISTIC' ? 'SRBM' : id === 'ADA-05' ? 'ANTI_SHIP' : 'CRUISE';
+  const missiles: PathStep[] = bill.why ? [factoryStep(plain, 'MISSILE'), makeStep(plain, SALVO)] : [], know = knowStep(x.tech, mayBuild(me(), id)), base = baseStep(x.type, id), goods = goodsStep(bill.bag, 'Have the goods for its launchers', false);
+  return [...missiles, know, base, goods, recruitStep(id, !bill.why && [know, base, goods].every((s) => s.state === 'done'))];
+}
+
 /** Everything the player can work towards, by kind, plainest first. */
 export type PathGroup = 'AIR' | 'SEA' | 'MISSILES' | 'LAND' | 'KIT' | 'NUKE';
 export const PATH_GROUPS: Record<PathGroup, string> = { AIR: 'Aircraft', SEA: 'Ships and submarines', MISSILES: 'Missiles', LAND: 'Brigades, tanks and guns', KIT: 'What our soldiers carry', NUKE: 'Nuclear weapons' };
@@ -282,6 +286,7 @@ export function pathOf(id: string): WeaponPath {
   let steps: PathStep[];
   if (id === 'NUKE') steps = nuclear.steps();
   else if (!d) steps = plainPath(id);
+  else if (batteryBill(me(), id)) steps = batteryPath(id);
   else {
     const need = batchOf(id)?.size ?? 20, tech = d.tech ?? modelByCode.get(id)?.tech, enough = !count && heldOf(me(), id) >= need;
     const abroad = dealsNow().arms.some((o) => o.buyer === me() && o.design === id), skip = enough || (abroad && !count);

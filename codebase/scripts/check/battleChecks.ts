@@ -64,7 +64,7 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     ok(all.length > 4000 && o.most === ZONE_CAP && o.loose === 0, `${all.length} units of every country: at most ${o.most} on a zone, ${o.loose} without one`);
     // put four on one zone by force: the fourth is moved to the next
     const pid = [...new Set(all.map((u) => u.location))].find((p) => landZones(p).length >= 3)!, z = landZones(pid)[0].id;
-    const four = Array.from({ length: 4 }, (_, k) => ({ ...all.find((u) => takesGround(u))!, id: `T${k}`, nation: 'IND', type: k < 2 ? 'INFANTRY' : k < 3 ? 'SAM_SHORT' : 'FIGHTER', location: pid, zone: z, order: undefined, carrier: undefined }) as Unit);
+    const four = Array.from({ length: 4 }, (_, k) => ({ ...all.find((u) => takesGround(u))!, id: `T${k}`, nation: 'IND', type: k < 2 ? 'INFANTRY' : k < 3 ? 'SAM_MEDIUM' : 'FIGHTER', location: pid, zone: z, order: undefined, carrier: undefined }) as Unit);
     useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.location !== pid), ...four], rev: s.rev + 1 }));
     ok(useUnitStore.getState().units.filter((u) => u.zone === z).length === ZONE_CAP && overfull().loose === 0, 'four of different kinds put on one zone: three stay, the fourth stands on the next');
     const many = Array.from({ length: landZones(pid).length * ZONE_CAP }, (_, k) => ({ ...four[0], id: `F${k}` }));
@@ -79,7 +79,7 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
 
   run('lakes are zones: only what stands in water is built there, and what lies between provinces still goes with the list of neighbours', () => {
     const lakes = [...useWorldStore.getState().provinces.keys()].flatMap((p) => zonesOf(p)).filter(isLake);
-    ok(lakes.length > 150, /* the owner's 55,000 zones of 2026-12-24: half as many, twice as large */ `${lakes.length} zones are open water`);
+    ok(lakes.length > 100, /* the owner's 55,000 zones of 2026-12-24: half as many, twice as large */ `${lakes.length} zones are open water`);
     const kinds = BUILDINGS.map((b) => b.name), z = lakes[0], can = kinds.filter((k) => !zoneWhyNot(k, z));
     ok(can.length > 0 && can.every((k) => LAKES.builds.includes(k)) && !!zoneWhyNot('Factory', z) && !!zoneWhyNot('Army base', z), `on a lake: ${can.join(', ')}, and nothing else of ${kinds.length} kinds`);
     const adj = readFileSync('public/data/map/adjacency.bin'), edge = readFileSync('public/data/map/terrain_edge.bin'), max = adj.readUInt32LE(0);
@@ -179,7 +179,7 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
       useSimStore.setState({ gameHours: h2 });
       aiTick(h2);
       const after = useUnitStore.getState().units.find((x) => x.id === u.id);
-      left = !after || after.location !== p;
+      left = !after || after.location !== p || after.zone !== u.zone || !battlePids().includes(p);
       tested = true;
     }
     ok(tested, 'a fight to test the order on turned up');

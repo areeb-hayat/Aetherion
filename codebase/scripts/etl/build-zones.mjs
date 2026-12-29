@@ -3,13 +3,11 @@
  * (P-042, docs/PROVINCES_AND_ZONES.md section 2)
  *
  * A province gets 2 to 9 zones by its size, its people and its deposits (ZONE_COUNTS
- * in src/config/zones.ts, the one table). The cuts are the straight
- * bisectors between zone SEEDS (a Voronoi cut of the province outline), so every
- * new edge is a straight segment; the outer edge is the province's own outline,
- * point for point, so fill, borders, zones and clicks share one shape. Seeds come from weighted k-means over the
- * province's triangles (similar-sized zones). Where a river of note crosses the
- * province, one seed PAIR is mirrored about the river's straight fit, so that
- * bisector IS the river's chord and the zone edge follows the river.
+ * in src/config/zones.ts, the one table), all of the SAME size (SPEC_DOMINATION 3.2). The cuts are the straight
+ * edges of a power diagram: zone SEEDS with weights, moved until every part is equally large and as round as it
+ * can be, measured on the ground and not on the flat map. The outer edge is the province's own outline,
+ * point for point, so fill, borders, zones and clicks share one shape. Great rivers are province borders already
+ * (build-land.mjs).
  *
  * NO RIVER CROSSES A ZONE (owner rule): zone borders are shared exactly between
  * neighbours, and every river line is then re-laid along those borders
@@ -139,19 +137,10 @@ export function buildZones() {
   for (let y = 0; y < H; y++) { const [x1, y1] = equalEarth(1, 90 - ((y + 0.5) / H) * 180); const [x0] = equalEarth(0, 90 - ((y + 0.5) / H) * 180); rowF[y] = x1 - x0; rowY[y] = y1; }
   const cellX = (x, y) => (((x + 0.5) / W) * 360 - 180) * rowF[y];
 
-  /* -- 3. river chords per province: principal line through its stream cells -------------------- */
-  const rs = new Float64Array((maxId + 1) * 6); // n, sx, sy, sxx, sxy, syy
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const i = y * W + x; const id = owner[i];
-    if (!id || river[i] < RIVER_MIN) continue;
-    const ex = cellX(x, y), ey = rowY[y], o = id * 6;
-    rs[o]++; rs[o + 1] += ex; rs[o + 2] += ey; rs[o + 3] += ex * ex; rs[o + 4] += ex * ey; rs[o + 5] += ey * ey;
-  }
-
   /* -- 4. seeds per province ------------------------------------------------------------------- */
   const seeds = new Array(maxId + 1).fill(null);
   const provArea = new Float64Array(maxId + 1);
-  let chords = 0, zonesTotal = 0;
+  let zonesTotal = 0; const ratios = [];
   const cityOf = new Map(), urban = new Map();
   for (const c of JSON.parse(fs.readFileSync(path.join(PATHS.mapOut, 'cities.json'), 'utf8'))) {
     if (c.province > 0 && prov[c.province]) (cityOf.get(c.province) ?? cityOf.set(c.province, []).get(c.province)).push(c);
@@ -164,57 +153,30 @@ export function buildZones() {
     for (let j = 0; j < m; j++) { const t = triList[a0 + j]; const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; cx[j] = (X(a) + X(b) + X(c)) / 3; cy[j] = (Y(a) + Y(b) + Y(c)) / 3; w[j] = Math.abs(triArea(t)); A += w[j]; }
     provArea[id] = A;
     const km2 = A * KM * KM, kinds = Object.values(p.data.resources ?? {}).filter((v) => v > 0).length, k = zoneCountFor(km2, p.data.population, kinds);
-    const S = [], fixed = [], home = [];
-    // each large city has a zone of its own; every province has a centre: its largest city first, else its own town
-    const towns = (cityOf.get(id) ?? []).slice().sort((a, b) => b.pop - a.pop), apart = 0.45 * Math.sqrt(A / k);
-    if (!towns.length) towns.push({ name: p.name, x: p.centroid[0], y: p.centroid[1] });
-    for (const c of towns) {
-      if (S.length >= townsFor(k, kinds)) break;
-      if (S.some((q) => Math.hypot(q[0] - c.x, q[1] - c.y) < apart)) continue; // a suburb is part of the city
-      urban.set(id * 16 + S.length, c.name); home[S.length] = [c.x, c.y];
-      S.push([c.x, c.y]); fixed.push(true);
-    }
-    // a river chord: mirror one seed pair about the straight fit of the province's streams
-    const o = id * 6, n = rs[o];
-    if (k - S.length >= 2 && n >= 8) {
-      const mx = rs[o + 1] / n, my = rs[o + 2] / n;
-      const sxx = rs[o + 3] / n - mx * mx, sxy = rs[o + 4] / n - mx * my, syy = rs[o + 5] / n - my * my;
-      const tr = sxx + syy, det = sxx * syy - sxy * sxy, d = Math.sqrt(Math.max(0, tr * tr / 4 - det));
-      const l1 = tr / 2 + d, l2 = Math.max(1e-18, tr / 2 - d);
-      const lenKm = n * (40075 / W);
-      const diam = 2 * Math.sqrt(km2 / Math.PI);
-      if (l1 / l2 >= 5 && lenKm >= 0.4 * diam) {
-        let dx = sxy, dy = l1 - sxx; const dn = Math.hypot(dx, dy) || 1; dx /= dn; dy /= dn;
-        if (Math.abs(sxy) < 1e-18) { dx = sxx >= syy ? 1 : 0; dy = sxx >= syy ? 0 : 1; }
-        const R = Math.sqrt(A / Math.PI), del = 0.3 * R;
-        S.push([mx - dy * del, my + dx * del], [mx + dy * del, my - dx * del]); fixed.push(true, true); chords++;
-      }
-    }
-    // farthest-point init for the rest (deterministic), then Lloyd
-    const dmin = new Float64Array(m).fill(Infinity);
-    const upd = (s) => { for (let j = 0; j < m; j++) { const d = (cx[j] - s[0]) ** 2 + (cy[j] - s[1]) ** 2; if (d < dmin[j]) dmin[j] = d; } };
-    for (const s of S) upd(s);
-    while (S.length < k) { let bi = 0, bv = -1; for (let j = 0; j < m; j++) { const v = dmin[j] * (0.5 + hash(id * 131 + j)); if (v > bv) { bv = v; bi = j; } } let s = [cx[bi], cy[bi]];
-      // A province of very few triangles runs out of centroids: two seeds on one
-      // spot would give two zones on top of each other. Take a point inside one.
-      if (bv <= 0) { const j = Math.floor(hash(id * 977 + S.length) * m), t = triList[a0 + j]; let u = hash(id * 53 + S.length), v = hash(id * 89 + S.length); if (u + v > 1) { u = 1 - u; v = 1 - v; } const a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2]; s = [X(a) + u * (X(b) - X(a)) + v * (X(c) - X(a)), Y(a) + u * (Y(b) - Y(a)) + v * (Y(c) - Y(a))]; }
-      S.push(s); fixed.push(false); upd(s); }
-    for (let it = 0; it < 8; it++) {
-      const sx = new Float64Array(k), sy = new Float64Array(k), sw = new Float64Array(k);
-      for (let j = 0; j < m; j++) { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (cx[j] - S[z][0]) ** 2 + (cy[j] - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } sx[bz] += cx[j] * w[j]; sy[bz] += cy[j] * w[j]; sw[bz] += w[j]; }
-      for (let z = 0; z < k; z++) {
-        if (!(sw[z] > 0)) continue;
-        const mid = [sx[z] / sw[z], sy[z] / sw[z]], own = home[z];
-        if (!fixed[z]) { S[z] = mid; continue; }
-        if (!own) continue;
-        // the town's zone grows round the town, not away from it: the town itself stays inside
-        const to = [(own[0] + mid[0]) / 2, (own[1] + mid[1]) / 2], d = (to[0] - own[0]) ** 2 + (to[1] - own[1]) ** 2;
-        if (S.every((q, j) => j === z || (q[0] - own[0]) ** 2 + (q[1] - own[1]) ** 2 > d * 1.1)) S[z] = to;
-      }
-    }
+    // the province on the ground: a small flat piece of its own, so that round is round on the globe
+    const [cx0, cy0] = p.centroid, ll = invEqualEarth(cx0, cy0) ?? [0, 0], d = 0.05, e = equalEarth(ll[0] + d, ll[1]), g = equalEarth(ll[0], ll[1] + (ll[1] > 80 ? -d : d)), sg = ll[1] > 80 ? -1 : 1, cl = Math.max(0.02, Math.cos((ll[1] * Math.PI) / 180)) * d;
+    const J = [(e[0] - cx0) / cl, (sg * (g[0] - cx0)) / d, (e[1] - cy0) / cl, (sg * (g[1] - cy0)) / d], det = J[0] * J[3] - J[1] * J[2], T2 = [J[3] / det, -J[1] / det, -J[2] / det, J[0] / det];
+    const loc = (x, y) => [T2[0] * (x - cx0) + T2[1] * (y - cy0), T2[2] * (x - cx0) + T2[3] * (y - cy0)];
+    // points spread evenly over it
+    const dots = (n) => { const out = []; let A2 = 0; const L = []; for (let j = 0; j < m; j++) { const t = triList[a0 + j], q = [0, 1, 2].map((v) => loc(X(idx[3 * t + v]), Y(idx[3 * t + v]))); L.push(q); A2 += Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) / 2; } const s = Math.sqrt(A2 / n); let carry = 0.5; for (const q of L) { const a = Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1])) / 2, den = (q[1][1] - q[2][1]) * (q[0][0] - q[2][0]) + (q[2][0] - q[1][0]) * (q[0][1] - q[2][1]); if (!a || !den) continue; const got = out.length;
+      for (let x = Math.ceil(Math.min(q[0][0], q[1][0], q[2][0]) / s); x * s <= Math.max(q[0][0], q[1][0], q[2][0]); x++) for (let y = Math.ceil(Math.min(q[0][1], q[1][1], q[2][1]) / s); y * s <= Math.max(q[0][1], q[1][1], q[2][1]); y++) { const l1 = ((q[1][1] - q[2][1]) * (x * s - q[2][0]) + (q[2][0] - q[1][0]) * (y * s - q[2][1])) / den, l2 = ((q[2][1] - q[0][1]) * (x * s - q[2][0]) + (q[0][0] - q[2][0]) * (y * s - q[2][1])) / den; if (l1 >= 0 && l2 >= 0 && l1 + l2 < 1) out.push(x * s, y * s); } carry += a / (s * s); if (out.length === got && carry >= 1) out.push((q[0][0] + q[1][0] + q[2][0]) / 3, (q[0][1] + q[1][1] + q[2][1]) / 3); if (out.length > got) carry -= Math.min(carry, (out.length - got) / 2); } return { q: out, s }; };
+    const towns = (cityOf.get(id) ?? []).slice().sort((a, b) => b.pop - a.pop); if (!towns.length) towns.push({ name: p.name, x: cx0, y: cy0 });
+    const home = loc(towns[0].x, towns[0].y), { q: Q, s } = dots(k * 130), n = Q.length / 2, who = new Uint8Array(n);
+    const near = (S, x, y) => { let b = 0, bd = Infinity; for (let z = 0; z < k; z++) { const v = (S[z][0] - x) ** 2 + (S[z][1] - y) ** 2 - S[z][2]; if (v < bd) { bd = v; b = z; } } return b; };
+    let best = null, bestE = Infinity; const unit = s * s;
+    for (let go = 0; go < 4; go++) { const S = [[home[0], home[1], 0]]; while (S.length < k) { let bi = 0, bv = -1; for (let j = 0; j < n; j++) { const v = Math.min(...S.map((c) => (c[0] - Q[2 * j]) ** 2 + (c[1] - Q[2 * j + 1]) ** 2)) * (0.4 + hash(id * 131 + j + go * 7919)); if (v > bv) { bv = v; bi = j; } } S.push([Q[2 * bi], Q[2 * bi + 1], 0]); }
+      let ar; for (let it = 0; it < 60; it++) { ar = new Float64Array(k); const mx = new Float64Array(k), my = new Float64Array(k); for (let j = 0; j < n; j++) { const z = near(S, Q[2 * j], Q[2 * j + 1]); who[j] = z; ar[z]++; mx[z] += Q[2 * j]; my[z] += Q[2 * j + 1]; } if (it === 59) break; for (let z = 0; z < k; z++) { S[z][2] += 0.35 * (n / k - ar[z]) * unit; if (it < 45 && ar[z]) { S[z][0] += 0.7 * (mx[z] / ar[z] - S[z][0]); S[z][1] += 0.7 * (my[z] / ar[z] - S[z][1]); } } }
+      // how uneven, how long, how torn, and whether the town lies near the edge of its zone
+      let worst = 1; for (let z = 0; z < k; z++) { let a = 0, b = 0, c = 0, sx = 0, sy = 0; for (let j = 0; j < n; j++) if (who[j] === z) { sx += Q[2 * j]; sy += Q[2 * j + 1]; } sx /= ar[z] || 1; sy /= ar[z] || 1; for (let j = 0; j < n; j++) if (who[j] === z) { const u = Q[2 * j] - sx, v = Q[2 * j + 1] - sy; a += u * u; b += v * v; c += u * v; } const h = (a + b) / 2, r = Math.sqrt(((a - b) / 2) ** 2 + c * c); worst = Math.max(worst, Math.sqrt((h + r) / Math.max(1e-30, h - r))); }
+      const E = Math.max(...ar) / Math.max(1, Math.min(...ar)) + 1.5 * worst + 0.4 * Math.hypot(S[near(S, ...home)][0] - home[0], S[near(S, ...home)][1] - home[1]) / Math.sqrt((n / k) * unit); if (E < bestE) { bestE = E; best = S; } }
+    ratios.push(bestE);
+    const S = best; { const a = near(S, ...home); [S[0], S[a]] = [S[a], S[0]]; }
+    // each large city has the zone it lies in; every province has a centre: its largest city first, else its own middle
+    let named = 0; for (const c of towns) { if (named >= townsFor(k, kinds)) break; const z = named ? near(S, ...loc(c.x, c.y)) : 0; if (urban.has(id * 16 + z)) continue; urban.set(id * 16 + z, c.name); named++; }
+    S.loc = loc; S.near = (x, y) => { const q = loc(x, y); return near(S, q[0], q[1]); };
     seeds[id] = S; zonesTotal += S.length;
   }
-  log.info(`${zonesTotal} zones in ${land.length} provinces; ${chords} river chords`);
+  log.info(`${zonesTotal} zones in ${land.length} provinces`);
 
   /* -- 5. zone raster: nearest seed of the cell's province ------------------------------------- */
   const zone = new Int32Array(W * H);
@@ -222,9 +184,7 @@ export function buildZones() {
     const i = y * W + x; const id = owner[i]; if (!id) continue;
     const S = seeds[id]; if (!S) continue;
     const ex = cellX(x, y), ey = rowY[y];
-    let bz = 0, bd = Infinity;
-    for (let z = 0; z < S.length; z++) { const d = (ex - S[z][0]) ** 2 + (ey - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } }
-    zone[i] = id * 16 + bz;
+    zone[i] = id * 16 + S.near(ex, ey);
   }
   const NZ = (maxId + 1) * 16;
   const cnt = new Float64Array(NZ), sum = new Float64Array(NZ), mn = new Uint8Array(NZ).fill(255), mx = new Uint8Array(NZ);
@@ -270,7 +230,7 @@ export function buildZones() {
       const ids2 = pts.map(([x, y]) => vid(x, y));
       for (let i = 0; i < n; i++) { const u = ids2[i], v = ids2[(i + 1) % n]; if (u === v) continue; const rev = v * 4194304 + u; const r = edges[z].get(rev); if (r) { if (r === 1) edges[z].delete(rev); else edges[z].set(rev, r - 1); } else edges[z].set(u * 4194304 + v, (edges[z].get(u * 4194304 + v) ?? 0) + 1); }
     };
-    const near = (x, y) => { let bz = 0, bd = Infinity; for (let z = 0; z < k; z++) { const d = (x - S[z][0]) ** 2 + (y - S[z][1]) ** 2; if (d < bd) { bd = d; bz = z; } } return bz; };
+    const near = S.near;
     for (let q = triStart[id]; q < triStart[id + 1]; q++) {
       const t = triList[q]; let a = idx[3 * t], b = idx[3 * t + 1], c = idx[3 * t + 2];
       if (triArea(t) < 0) { const s = b; b = c; c = s; }
@@ -282,11 +242,11 @@ export function buildZones() {
         for (let j = 0; j < k && poly.length; j++) {
           if (j === z) continue;
           // keep the side of the bisector nearer z: (p - mid) . (sj - sz) <= 0
-          const nx = S[j][0] - S[z][0], ny = S[j][1] - S[z][1], c0 = nx * (S[j][0] + S[z][0]) / 2 + ny * (S[j][1] + S[z][1]) / 2;
+          const nx = S[j][0] - S[z][0], ny = S[j][1] - S[z][1], c0 = (S[j][0] ** 2 + S[j][1] ** 2 - S[j][2] - S[z][0] ** 2 - S[z][1] ** 2 + S[z][2]) / 2;
           const out = [];
           for (let i = 0; i < poly.length; i++) {
             const P = poly[i], Q = poly[(i + 1) % poly.length];
-            const dp = nx * P[0] + ny * P[1] - c0, dq = nx * Q[0] + ny * Q[1] - c0;
+            const lp = S.loc(P[0], P[1]), lq = S.loc(Q[0], Q[1]), dp = nx * lp[0] + ny * lp[1] - c0, dq = nx * lq[0] + ny * lq[1] - c0;
             if (dp <= 0) out.push(P);
             if ((dp < 0 && dq > 0) || (dp > 0 && dq < 0)) { const s = dp / (dp - dq); out.push([P[0] + (Q[0] - P[0]) * s, P[1] + (Q[1] - P[1]) * s]); }
           }
@@ -350,6 +310,13 @@ export function buildZones() {
     terrTally[p.data.terrain] = (terrTally[p.data.terrain] || 0) + 1;
     zones.push({ id: p.id * 16, p: p.id, k: 0, c: [+cx.toFixed(5), +cy.toFixed(5)], r: +h.toFixed(5), a: Math.round(a * KM * KM), t: p.data.terrain, g: [], nb: [], e: 0, rv: 0, po, pr: [4] });
   }
+  // Neighbours: who lies just across each edge, asked of the shapes themselves (the raster above is too coarse for small zones).
+  { const cell = 0.004, grid = new Map(), ringOf = (z) => { let o = z.po; return z.pr.map((n) => { const r = []; for (let i = 0; i < n; i++, o += 2) r.push([polyOut[o], polyOut[o + 1]]); return r; }); }, G = (i, j) => i * 100003 + j, shapes = new Map();
+    for (const z of zones) { const rings = ringOf(z), xs = rings[0].map((q) => q[0]), ys = rings[0].map((q) => q[1]), b = [Math.min(...rings.flatMap((r) => r.map((q) => q[0]))), Math.min(...rings.flatMap((r) => r.map((q) => q[1]))), Math.max(...rings.flatMap((r) => r.map((q) => q[0]))), Math.max(...rings.flatMap((r) => r.map((q) => q[1])))]; void xs; void ys; shapes.set(z.id, { z, rings, b }); for (let i = Math.floor(b[0] / cell); i <= Math.floor(b[2] / cell); i++) for (let j = Math.floor(b[1] / cell); j <= Math.floor(b[3] / cell); j++) { const l = grid.get(G(i, j)); l ? l.push(z.id) : grid.set(G(i, j), [z.id]); } }
+    const inside = (s, x, y) => { if (x < s.b[0] || x > s.b[2] || y < s.b[1] || y > s.b[3]) return false; let h = false; for (const r of s.rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < ((r[j][0] - r[i][0]) * (y - r[i][1])) / (r[j][1] - r[i][1]) + r[i][0]) h = !h; return h; };
+    const at = (x, y, but) => { for (const id of grid.get(G(Math.floor(x / cell), Math.floor(y / cell))) ?? []) if (id !== but && inside(shapes.get(id), x, y)) return id; return 0; };
+    for (const s of shapes.values()) { const got = new Map(); let foreign = false; for (const r of s.rings) for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-7) continue; const nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L, m = Math.max(3, Math.min(24, Math.ceil(L / 0.0006))); for (let k = 0; k < m; k++) { const u = (k + 0.5) / m, id = at(a[0] + (b[0] - a[0]) * u + nx * 2.5e-5, a[1] + (b[1] - a[1]) * u + ny * 2.5e-5, s.z.id); if (id) got.set(id, (got.get(id) ?? 0) + L / m); } }
+      s.z.nb = [...got].filter(([, l]) => l > 6e-5).map(([id]) => id); for (const id of s.z.nb) if (nationOf[id >> 4] !== nationOf[s.z.p]) foreign = true; s.z.g = s.z.g.filter((x) => x !== 'frontier'); if (foreign) s.z.g.push('frontier'); } }
   // Neighbours: only zones that exist, and always both ways.
   const exist = new Map(zones.map((z) => [z.id, z]));
   for (const z of zones) z.nb = z.nb.filter((n) => exist.has(n));
@@ -446,7 +413,7 @@ function relayRivers(lines, zones, polyOut) {
     return null;
   };
   const out = [];
-  let laid = 0, kept = 0;
+  let laid = 0, kept = 0; const wet = [];
   for (const { imp, pts } of lines) {
     // one way-point every few km, so the route has a course to hold to
     const way = [pts[0]];
@@ -478,9 +445,16 @@ function relayRivers(lines, zones, polyOut) {
         z.rv = Math.max(z.rv, Math.round(imp * 255));
       }
     }
+    for (let j = 1; j < nodes.length; j++) if (nodes[j] >= 0 && nodes[j - 1] >= 0 && imp >= 0.2) wet.push([X[nodes[j - 1]], Y[nodes[j - 1]], X[nodes[j]], Y[nodes[j]], imp]);
     flush();
   }
   for (const z of zones) if (!z.g.includes('river')) z.rv = 0;
+  // x: the neighbours that lie across a river of note (a crossing takes a turn without a bridge)
+  { const byId = new Map(zones.map((z) => [z.id, z])), near = new Map(), C2 = 0.004; for (const s of wet) { const n = Math.max(1, Math.ceil(Math.hypot(s[2] - s[0], s[3] - s[1]) / C2)); for (let i = 0; i <= n; i++) { const k = Math.floor((s[0] + ((s[2] - s[0]) * i) / n) / C2) * 100003 + Math.floor((s[1] + ((s[3] - s[1]) * i) / n) / C2), l = near.get(k); l ? l.at(-1) !== s && l.push(s) : near.set(k, [s]); } }
+    let pairs = 0; for (const z of zones) for (const o of z.nb) { if (o < z.id) continue; const q = byId.get(o); if (!q) continue; // does the straight way from middle to middle cross water?
+      const [ax, ay] = z.c, [bx, by] = q.c, n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / C2)); let hit = false; const seen = new Set(); for (let i = 0; i <= n && !hit; i++) for (let u = -1; u <= 1 && !hit; u++) for (let v = -1; v <= 1 && !hit; v++) for (const s of near.get((Math.floor((ax + ((bx - ax) * i) / n) / C2) + u) * 100003 + Math.floor((ay + ((by - ay) * i) / n) / C2) + v) ?? []) { if (seen.has(s)) continue; seen.add(s); const d = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px); if (d(ax, ay, bx, by, s[0], s[1]) * d(ax, ay, bx, by, s[2], s[3]) <= 0 && d(s[0], s[1], s[2], s[3], ax, ay) * d(s[0], s[1], s[2], s[3], bx, by) < 0) { hit = true; break; } }
+      if (hit) { (z.x ??= []).push(q.id); (q.x ??= []).push(z.id); pairs++; } }
+    log.info(`${pairs} pairs of zones face each other across a river`); }
   fs.writeFileSync(path.join(PATHS.mapOut, 'rivers_zone.bin'), Buffer.from(new Float32Array(out).buffer));
   log.info(`rivers: ${laid} stretches laid on zone borders, ${kept} kept their course (${((100 * kept) / Math.max(1, laid + kept)).toFixed(1)}%: lakes, sea, no border near)`);
 }

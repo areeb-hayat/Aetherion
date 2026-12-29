@@ -14,9 +14,9 @@
  *  between ETL rebuilds), so Pilbara keeps its iron across rebuilds.
  *
  *  Three signals shape each roll (catalogue: src/config/resourceCatalog.json):
- *    1. terrain affinity  — wheat wants grassland, copper wants mountains
+ *    1. terrain affinity  — wheat wants grassland, iron wants mountains
  *    2. |latitude| band   — coffee/rubber tropical, wheat temperate (soft edge)
- *    3. nation bias       — real-world producers (Saudi oil, Chilean copper,
+ *    3. nation bias       — real-world producers (Saudi oil, Chilean lithium,
  *       Congolese cobalt…) get spawn-odds AND richness boosts, so the world
  *       map echoes real geology without hand-placing 49k provinces.
  *
@@ -70,8 +70,8 @@ const NATION_BIAS = {
   GAB: { oil: 3 }, GNQ: { oil: 4 }, TTO: { gas: 4, oil: 2 }, GUY: { oil: 3, bauxite: 3, gold: 3 },
   // -- mining superpowers -------------------------------------------------
   AUS: { iron: 6, coal: 4, bauxite: 5, lithium: 6, gold: 4, uranium: 5, gas: 3, livestock: 2 },
-  CHL: { copper: 8, lithium: 6, fish: 2 }, PER: { copper: 5, gold: 3, zinc: 3, fish: 3 },
-  COD: { cobalt: 8, copper: 4, gems: 3, tin: 3 }, ZMB: { copper: 6, cobalt: 3 },
+  CHL: { iron: 4, lithium: 6, fish: 2 }, PER: { iron: 4, gold: 3, zinc: 3, fish: 3 },
+  COD: { cobalt: 8, bauxite: 4, gems: 3, tin: 3 }, ZMB: { iron: 4, cobalt: 3 },
   CHN: { rare_earths: 6, coal: 4, iron: 3, tin: 3, rice: 3, tea: 3 },
   BRA: { iron: 5, coffee: 6, sugar: 4, bauxite: 3, timber: 2, livestock: 3 },
   IND: { coal: 3, iron: 3, cotton: 3, tea: 4, rice: 3 },
@@ -80,8 +80,8 @@ const NATION_BIAS = {
   // Real low-grade uranium (Syrian phosphates, Korean black shales): a finer province split must not re-roll it away.
   SYR: { uranium: 4, phosphate: 3 }, KOR: { uranium: 4 },
   GIN: { bauxite: 6 }, JAM: { bauxite: 4 }, BOL: { tin: 5, lithium: 6 },
-  MNG: { coal: 4, copper: 4, rare_earths: 3 }, SWE: { iron: 4 },
-  UKR: { wheat: 4, iron: 3 }, PNG: { gold: 3, copper: 3 },
+  MNG: { coal: 4, iron: 3, rare_earths: 3 }, SWE: { iron: 4 },
+  UKR: { wheat: 4, iron: 3 }, PNG: { gold: 3, bauxite: 3 },
   AFG: { lithium: 3, gems: 3, rare_earths: 2 }, MMR: { gems: 4, rice: 3, tin: 2 },
   UZB: { cotton: 4, gold: 3 }, EGY: { cotton: 3, gas: 2 },
   // -- agricultural signatures -------------------------------------------

@@ -1,4 +1,5 @@
 /** A6 (docs/SPEC_ARMS.md 10.5, 11): age and wear, what is done about it, and the other countries' research and plants. Registered from run.ts. */
+import { zoneById, zoneProvince } from '@/sim/zones';
 import { mainZone } from '@/store/zonePlace';
 import { AI_ARMS, batchOf, DESIGNS, MADE, PLANTS, WORKS } from '@/config/armsDictionary';
 import { BATTLE, UNIT_LIFE, UNIT_STATE } from '@/config/combatDictionary';
@@ -107,7 +108,7 @@ export function armsAgeChecks({ run, ok, freshCampaign }: Tools) {
     start(); // two brigades alone against ten, with nowhere to go: the engine's own surrender
     const at = mine('PAK').find((u) => u.type === 'ARMOURED')!, pid = at.location, before = madeOf('IND', 'ARM-02');
     useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.nation !== 'PAK' || u.id === at.id) })); put(at.id, { zone: mainZone(pid), strength: 0.6, supply: 0, cutDays: 60 });
-    const ours = mine().filter((u) => ['ARMOURED', 'INFANTRY'].includes(u.type)).slice(0, 10); ours.forEach((u) => put(u.id, { location: pid, zone: undefined, aim: mainZone(pid), order: undefined, strength: 1 }));
+    const ours = mine().filter((u) => ['ARMOURED', 'INFANTRY'].includes(u.type)).slice(0, 10); const ring = zoneById(mainZone(pid))!.nb.filter((z) => zoneProvince(z) === pid); ours.forEach((u, i) => put(u.id, { location: pid, zone: ring[i % ring.length], aim: i < 4 ? mainZone(pid) : undefined, order: undefined, strength: 1 }));
     useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pairKey('IND', 'PAK')]: freshWar('IND', 'PAK', hours()) } }));
     for (const p of [...neighbours(pid)]) useUnitStore.setState((s) => ({ control: { ...s.control, [p]: 'IND' } }));
     for (let d = 0; d < 6 && get(at.id); d++) { useSimStore.setState({ gameHours: hours() + 24 }); U().tickUnits(hours()); landWarDay(hours()); }

@@ -34,7 +34,7 @@ import { START_FORCE } from '@/config/govern';
 import { ARMIES } from '@/config/zoneWar';
 import { armySize, raisedPower } from '@/sim/unitChannel';
 import { importedPower } from '@/sim/armsChannel';
-import { ORBAT, INVENTORY, BOMBERS, TANKERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
+import { ORBAT, INVENTORY, BOMBERS, UNIT_TYPES, MISSILE_FORCES, DRONE_OPERATORS, DRONE_SHARE, type UnitType } from '@/config/units';
 import { CARRIER_FLEETS, CARRIERS, FLEET_CARRIER, carrierClass, carriersOf } from '@/config/carriers';
 import { MILITARY, genQuality } from '@/config/military';
 import { isSovereign } from '@/sim/sovereignty';
@@ -212,7 +212,6 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   const bomberSq = Math.round((BOMBERS[id] ?? 0) / ORBAT.squadron);
   const combatSq = Math.max(0, Math.round(c.aircraft / ORBAT.squadron) - bomberSq);
   if (bomberSq > 0) plan.push(['BOMBER', bomberSq]);
-  if (TANKERS[id]) plan.push(['TANKER', Math.max(1, Math.round(TANKERS[id] / ORBAT.squadron))]);
   if (carriersOf(id) && forcesOf(id).naval > 0) { const decks = (CARRIER_FLEETS[id] ?? []).reduce((n, [code, k]) => n + (CARRIERS[code].takes.includes('FIGHTER') ? 0 : k), 0); if (decks) plan.push(['HELICOPTER', decks]); }
   if (combatSq > 0) plan.push(...apportion(cap(Math.max(ORBAT.minimum, combatSq)), ORBAT.airMix));
   // Naval: carriers, the surface fleet (a third destroyers for a modern navy),
@@ -232,7 +231,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   const samLong = sqTotal > 0 ? Math.max(ORBAT.minimum, Math.round(sqTotal * ORBAT.samPerSquadron)) : 0;
   if (samLong) {
     plan.push(['SAM_LONG', cap(samLong)]);
-    plan.push(['SAM_SHORT', cap(samLong * ORBAT.shortPerLong)]);
+    plan.push(['SAM_MEDIUM', cap(samLong * ORBAT.mediumPerLong)]);
   }
   // Missile batteries where they are known to exist; drones for the
   // operators (config/units).
@@ -241,8 +240,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   if (mf?.cruise) plan.push(['CRUISE', mf.cruise]);
   if (DRONE_OPERATORS.has(id) && sqTotal > 0) {
     const drones = Math.max(2, Math.round(sqTotal * DRONE_SHARE));
-    plan.push(['DRONE_STRIKE', Math.ceil(drones / 2)]);
-    plan.push(['DRONE_ISR', Math.floor(drones / 2)]);
+    plan.push(['DRONE_STRIKE', drones]);
   }
 
   // Bases.

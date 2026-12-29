@@ -3,7 +3,7 @@ import { createElement, type ComponentType } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { DESIGNS } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE, BUILDING_BY_NAME, BUILDINGS } from '@/config/buildings';
-import { LOOKS_LIKE, ORES, goodOf, onlyOf } from '@/config/ores';
+import { LOOKS_LIKE, ORES, GROWS, goodOf, onlyOf } from '@/config/ores';
 import { RESOURCES } from '@/config/resources';
 import { STOCK_IDS, STOCKS, type StockId } from '@/config/stockpiles';
 import { BuildRow } from '@/features/hud/BuildRow';
@@ -38,7 +38,7 @@ export function oreChecks({ run, ok, freshCampaign }: Kit) {
 
   run('ores: 1. every raw resource can be worked, by works with its own name, picture and drawing', () => {
     freshCampaign('PAK');
-    ok(RESOURCES.length === 29 && RESOURCES.every((r) => ORES[r.id] && worksFor(r.id) === ORES[r.id].works && BUILDING_BY_NAME.get(ORES[r.id].works)!.needs!.join() === r.id), `${RESOURCES.filter((r) => worksFor(r.id)).length} of ${RESOURCES.length} have works of their own`);
+    ok(RESOURCES.length === 28 && RESOURCES.every((r) => ORES[r.id] && worksFor(r.id) === ORES[r.id].works && BUILDING_BY_NAME.get(ORES[r.id].works)!.needs!.join() === r.id), `${RESOURCES.filter((r) => worksFor(r.id)).length} of ${RESOURCES.length} have works of their own`);
     const names = BUILDINGS.map((b) => b.name); ok(new Set(names).size === names.length && new Set(BUILDINGS.map((b) => b.code)).size === BUILDINGS.length, 'no two buildings share a name or a code');
     for (const r of RESOURCES) { ok(!!shotOfBuilding(ORES[r.id].code), `${ORES[r.id].works} has a picture`); ok(!!PLACE_ART[LOOKS_LIKE[ORES[r.id].works] ?? ORES[r.id].works], `${ORES[r.id].works} has a drawing on the paper map`); }
   });
@@ -58,12 +58,12 @@ export function oreChecks({ run, ok, freshCampaign }: Kit) {
 
   run('ores: 4. the one thing each does is what its words say, at one works and at the most a country gets', () => {
     freshCampaign('PAK'); const n = 'PAK', base = (f: () => number) => { publishOres(new Map()); return f(); }, at = (res: string, k: number, f: () => number) => { only(n, res, k); const v = f(); publishOres(new Map()); return v; };
-    const city = provincesOf(n)[0], shift = (res: string, f: () => number, up: boolean, what: string) => { const o = ORES[res], v0 = base(f), v1 = at(res, 1, f), v9 = at(res, 99, f), g = (v: number) => (up ? v / v0 - 1 : 1 - v / v0); ok(Math.abs(g(v1) - o.each!) < 1e-6 && Math.abs(g(v9) - o.most!) < 1e-6, `${what}: ${Math.round(g(v1) * 1000) / 10}% for one ${o.works.toLowerCase()}, ${Math.round(g(v9) * 1000) / 10}% for ninety-nine`); };
-    shift('iron', () => worksBurns('STEEL', 'METAL', n), false, 'materials a steelworks burns'); shift('bauxite', () => worksMakes('ALLOY', n), true, 'aluminium a smelter makes'); shift('tin', () => worksMakes('CHIPS', n), true, 'electronics a plant makes');
+    const city = provincesOf(n)[0], shift = (res: string, f: () => number, up: boolean, what: string) => { const o = ORES[res], v0 = base(f), v1 = at(res, 1, f), v9 = at(res, 99, f), g = (v: number) => (up ? v / v0 - 1 : 1 - v / v0); ok(Math.abs(g(v1) - o.each!) < 1e-6 && Math.abs(g(v9) - o.most! * 2.6) < 1e-6, `${what}: ${Math.round(g(v1) * 1000) / 10}% for one ${o.works.toLowerCase()}, ${Math.round(g(v9) * 1000) / 10}% for ninety-nine`); };
+    shift('iron', () => worksBurns('STEEL', 'METAL', n), false, 'materials a steelworks burns'); shift('bauxite', () => 1 + oreOf(n, 'bauxite'), true, 'aluminium a bauxite mine gives'); shift('tin', () => worksMakes('CHIPS', n), true, 'electronics a plant makes');
     shift('titanium', () => costOf(n, 'AIR-02'), false, 'a fighter'); ok(base(() => costOf(n, 'NAV-05')) === at('titanium', 9, () => costOf(n, 'NAV-05')), 'but not a frigate');
     shift('timber', () => buildingCost(BUILDING_BY_CODE.get('LIF-01')!, P().get(city)!), false, 'a school'); ok(base(() => buildingCost(BUILDING_BY_CODE.get('IND-01')!, P().get(city)!)) === at('timber', 9, () => buildingCost(BUILDING_BY_CODE.get('IND-01')!, P().get(city)!)), 'but not a steelworks');
     shift('zinc', () => buildingUpkeepOf('LIF-01', city), false, 'the upkeep of a school'); shift('gold', () => work.interest(n), false, 'the interest we pay');
-    for (const [res, o] of Object.entries(ORES)) { ok(!o.each === !/\{each\}/.test(o.only), `${res}: a figure is said only where there is one`); if (o.each) { only(n, res, 1000); ok(oreOf(n, res) === o.most && o.most <= (o.each >= 1 ? 4 : 0.25), `${o.works}: never over its limit`); } } publishOres(new Map());
+    for (const [res, o] of Object.entries(ORES)) { ok(!o.each === !/\{each\}/.test(o.only), `${res}: a figure is said only where there is one`); if (o.each) { only(n, res, 1000); ok(Math.abs(oreOf(n, res) - o.most! * (GROWS[res]?.does === 'own' ? 2.6 : 1)) < 1e-9 && o.most! <= (o.each! >= 1 ? 4 : 0.25), `${o.works}: never over its limit`); } } publishOres(new Map());
   });
 
   run('ores: 5. in a real country: works that stand count, a struck one does not, and it is gone with the ground', () => {
@@ -79,7 +79,7 @@ export function oreChecks({ run, ok, freshCampaign }: Kit) {
     freshCampaign('PAK'); useSimStore.setState({ treasury: 1e12 }); fill('PAK');
     const spot = provincesOf('PAK').flatMap((pid) => depositsOf(pid).map((d) => ({ pid, ...d }))).find((d) => ORES[d.res].each && zoneChoices('PWR-03', d.pid).some((z) => z.zone.id === d.zone && !z.reason) && !developmentsAt(d.pid).some((x) => x.zone === d.zone))!, name = 'Solar farm';
     let went = 0, back = 0; useUIStore.setState({ confirm: null }); sureOver(name, spot.pid, spot.zone, () => { went++; }, () => { back++; }); const c = useUIStore.getState().confirm!;
-    ok(!went && !!c && new RegExp(`This ground holds ${RESOURCES.find((r) => r.id === spot.res)!.name.toLowerCase()}`).test(c.title) && /would earn \$/.test(c.detail!) && c.detail!.includes(onlyOf(spot.res)) && /cannot be worked/.test(c.detail!) && !WORDS.test(c.detail!) && c.yes === 'Build here anyway' && c.no!.label === 'Pick another zone', `${c.title}. ${c.detail}`);
+    ok(!went && !!c && new RegExp(`This ground holds ${RESOURCES.find((r) => r.id === spot.res)!.name.toLowerCase()}`).test(c.title) && /would earn /.test(c.detail!) && c.detail!.includes(onlyOf(spot.res)) && /cannot be worked/.test(c.detail!) && !WORDS.test(c.detail!) && c.yes === 'Build here anyway' && c.no!.label === 'Pick another zone', `${c.title}. ${c.detail}`);
     c.no!.go(); ok(back === 1 && !went, 'the other button goes back to picking'); useUIStore.setState({ confirm: null });
     sureOver(ORES[spot.res].works, spot.pid, spot.zone, () => { went++; }, () => {}); ok(went === 1 && !useUIStore.getState().confirm, 'its own works are built without a question'); sureOver('Trenches', spot.pid, spot.zone, () => { went++; }, () => {}); ok(went === 2, 'and what shares the zone too');
     const b = build('PWR-03', spot.pid, undefined, spot.zone); ok(b.ok && !!zoneChoices(ORES[spot.res].code, spot.pid).find((z) => z.zone.id === spot.zone)?.reason, 'built over, it cannot be worked'); cancelSite(b.id!); ok(lostUnder(name, spot.pid, spot.zone)?.res === spot.res && !zoneChoices(ORES[spot.res].code, spot.pid).find((z) => z.zone.id === spot.zone)?.reason, 'pulled down, the ground is there again');

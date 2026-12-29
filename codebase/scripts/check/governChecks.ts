@@ -188,7 +188,7 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     useSimStore.setState({ treasury: 0 }); SO.addUnitRule('ARMOURED', 500); const n = news().length; later(1); SO.standingWeek(hours()); const told = news().length - n; later(1); SO.standingWeek(hours());
     ok(told >= 1 && news().length - n === told, 'stuck, it asks once and not every turn'); plain([...news().slice(0, 4).flatMap((e) => [e.headline, e.detail]), ...SO.useStanding.getState().rules.map(SO.ruleWords)], 'what it says');
     for (let i = 0; i < 12; i++) SO.addStockRule((Object.keys(STOCKS) as (keyof typeof STOCKS)[])[i % Object.keys(STOCKS).length], 5); ok(SO.useStanding.getState().rules.length <= STANDING.rules, 'there is a limit');
-    ok(SO.unitWords('INFANTRY', 1) === 'infantry brigade' && SO.unitWords('INFANTRY') === 'infantry brigades' && SO.unitWords('SAM_LONG') === 'long-range SAM batteries', `one and many of a kind: ${SO.unitWords('SAM_LONG')}`);
+    ok(SO.unitWords('INFANTRY', 1) === 'infantry brigade' && SO.unitWords('INFANTRY') === 'infantry brigades' && SO.unitWords('SAM_LONG') === 'long-range air defence batteries', `one and many of a kind: ${SO.unitWords('SAM_LONG')}`);
     const b = snapshot(); later(1); useSimStore.setState({ treasury: 3e11 }); SO.standingWeek(hours()); closeTurn(b, 3); const acc = news().find((e) => e.kind === 'account')!; ok(!SO.useStanding.getState().done.length || acc.report!.some((s) => s.title === 'Done for us'), 'the turn account has a part for it');
   });
 

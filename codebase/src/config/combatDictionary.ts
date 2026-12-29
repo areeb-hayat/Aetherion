@@ -19,11 +19,11 @@ export const SPEED: Record<string, number> = {
   // tracked armour four, a wheeled carrier outruns it; the future tank and carrier are quicker still
   'ARM-01': 4, 'ARM-02': 4, 'ARM-03': 4, 'FUT-01': 5, 'VEH-02': 5, 'FUT-03': 5,
   // towed guns two, self-propelled and rocket artillery three (they must deploy to fire); missile batteries move like towed guns
-  'FIR-01': 2, 'FIR-02': 3, 'ADA-01': 3, 'ADA-04': 2, 'FIR-03': 2, 'ADA-05': 2,
+  'FIR-01': 2, 'FIR-02': 3, 'ADA-01': 3, 'ADA-04': 2, 'FIR-03': 2, 'ADA-05': 2, 'ADA-02': 3, 'ADA-03': 2,
   // aircraft rebase by their own speed (zones a turn, limited by base range); helicopters eight in transit
   'AIR-02': 12, 'AIR-03': 14, 'ATK-02': 12, 'DRN-02': 8, 'ATK-01': 10, 'BMB-02': 8, 'BMB-04': 10, 'HEL-01': 8,
   // ships by sea zone: surface four to eight, carriers four to five, submarines three to six
-  'NAV-02': 8, 'NAV-01': 7, 'NAV-03': 5, 'NAV-09': 5, 'NAV-10': 5, 'NAV-11': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
+  'NAV-02': 8, 'NAV-03': 5, 'NAV-09': 5, 'NAV-10': 5, 'NAV-11': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
 };
 
 /** What the speeds mean on the map. A zone of the map is about two of the stages a province is measured in (they were made larger in December 2026), so a unit makes its zones a turn on them;
@@ -275,9 +275,9 @@ export const UNIT_STATE = {
 export const UNIT_LIFE: Record<string, number> = {
   'INF-01': 40, 'INF-05': 45, 'INF-02': 30, 'INF-03': 35, 'INF-04': 40, 'FUT-04': 20,
   'ARM-01': 40, 'ARM-02': 40, 'ARM-03': 35, 'FUT-01': 25, 'VEH-02': 35, 'FUT-03': 20,
-  'FIR-01': 45, 'FIR-02': 35, 'ADA-01': 30, 'ADA-04': 25, 'FIR-03': 25, 'ADA-05': 25,
+  'FIR-01': 45, 'FIR-02': 35, 'ADA-01': 30, 'ADA-04': 25, 'FIR-03': 25, 'ADA-05': 25, 'ADA-02': 30, 'ADA-03': 30,
   'AIR-02': 30, 'AIR-03': 30, 'ATK-02': 30, 'ATK-01': 35, 'DRN-02': 10, 'HEL-01': 30, 'BMB-02': 35, 'BMB-04': 35,
-  'NAV-02': 35, 'NAV-01': 40, 'NAV-03': 40, 'NAV-09': 35, 'NAV-10': 35, 'NAV-11': 50, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
+  'NAV-02': 35, 'NAV-03': 40, 'NAV-09': 35, 'NAV-10': 35, 'NAV-11': 50, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
 };
 export const LIFE_BY_DOMAIN: Record<string, number> = { land: 35, air: 30, naval: 35, missile: 25, drone: 10, recon: 10 };
 
@@ -378,11 +378,11 @@ export const AIR_WAR = {
   /** Exposure at or below which an aircraft counts as stealthy. */
   stealthy: 0.4,
   /** Missiles one site, battery or ship can shoot at in a turn: beyond it the salvo leaks. A ship's is times its air-defence role. */
-  shotsPerTurn: { SAM_SHORT: 16, SAM_LONG: 48, ship: 24 } as Record<string, number>,
+  shotsPerTurn: { SAM_MEDIUM: 16, SAM_LONG: 48, ship: 24 } as Record<string, number>,
   /** Chance one shot stops one missile, at full effectiveness. */
   shotChance: {
-    CRUISE: { SAM_SHORT: 0.6, SAM_LONG: 0.75, ship: 0.6 },
-    BALLISTIC: { SAM_SHORT: 0, SAM_LONG: 0.5, ship: 0.3 },
+    CRUISE: { SAM_MEDIUM: 0.6, SAM_LONG: 0.75, ship: 0.6 },
+    BALLISTIC: { SAM_MEDIUM: 0, SAM_LONG: 0.5, ship: 0.3 },
   } as Record<'CRUISE' | 'BALLISTIC', Record<string, number>>,
   /** What is left of that chance against a missile built to slip through (the arms slices name which missiles are which). */
   slips: { plain: 1, stealth: 0.6, hypersonic: 0.35 },
@@ -428,7 +428,7 @@ export const BLOCKADE = {
 export const SEA_WAR = {
   /** Finding the enemy: each side's eyes over a stretch of sea are its ships', more for a carrier and for aircraft overhead. The side that finds the other first fires alone at
    *  first: the other's fire on the first day is cut to `late`. */
-  eyes: { CARRIER: 2, DESTROYER: 1, FRIGATE: 0.8, SUBMARINE: 1.2, AMPHIBIOUS: 0.2, AUXILIARY: 0.1 } as Record<string, number>,
+  eyes: { CARRIER: 2, DESTROYER: 1, FRIGATE: 0.8, SUBMARINE: 1.2, AMPHIBIOUS: 0.2,  } as Record<string, number>,
   eyesAloft: 2, late: 0.5,
   /** Chance a day that one full-strength ship that hunts submarines finds one, the most any number of them can reach, and what is left of it against a quiet modern boat. */
   sonar: { perShip: 0.35, most: 0.9, quiet: 0.6 },

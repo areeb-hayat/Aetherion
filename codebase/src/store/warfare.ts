@@ -12,8 +12,7 @@ import { create } from 'zustand';
 import { turnWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { STOCKS, OVERFLIGHT, SEA_MINES, SPACE, CYBER, HARM, EW } from '@/config/warfare';
-import { supportRole } from '@/config/models';
+import { STOCKS, OVERFLIGHT, SEA_MINES, CYBER, HARM, EW } from '@/config/warfare';
 import { forcesOf } from '@/sim/military';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
@@ -194,26 +193,11 @@ export function overflightBlocker(nation: string, from: number, to: number): str
 
 /* -- electronic warfare ----------------------------------------------------- */
 
-/** A working support brigade of `nation`'s side with this role near `pid`, or a radar station. */
-export const nearSupport = (units: readonly Unit[], nation: string, pid: number, role: 'jam' | 'radar'): boolean =>
-  (role === 'radar' && work.warned(nation, pid)) ||
-  units.some((u) => u.nation === nation && u.type === 'SUPPORT' && u.strength > 0 && isActive(u) && supportRole(u) === role && distanceKm(u.location, pid) <= EW.km);
+/** A radar station of `nation`'s side near `pid`. */
+export const radarNear = (nation: string, pid: number): boolean => work.warned(nation, pid);
 
-/** What `side`'s package meets from `defender`'s air defence around `pid`, as
- *  a factor: jammers weaken it (a communications satellite of the defender's
- *  works through them), radar vehicles cue it. */
-export function airDefenceFactor(units: readonly Unit[], side: string, defender: string, pid: number): number {
-  let f = 1;
-  if (nearSupport(units, side, pid, 'jam') && !units.some((u) => u.nation === defender && u.type === 'COMSAT' && u.strength > 0 && isActive(u))) f *= EW.jam;
-  if (nearSupport(units, defender, pid, 'radar')) f *= EW.radar;
-  return f;
-}
-
-/* -- satellites -------------------------------------------------------------- */
-
-/** How much of the enemy `nation`'s satellites add to what it can see. */
-export const satelliteSeen = (units: readonly Unit[], nation: string): number =>
-  SPACE.seen * units.filter((u) => u.nation === nation && u.type === 'RECON_SAT' && u.strength > 0 && isActive(u)).length;
+/** What a package meets from `defender`'s air defence around `pid`, as a factor: a radar station cues it. */
+export const airDefenceFactor = (defender: string, pid: number): number => (radarNear(defender, pid) ? EW.radar : 1);
 
 /* -- sea mines ---------------------------------------------------------------- */
 
@@ -252,7 +236,7 @@ export function seaHazardsDay(units: readonly Unit[]): Map<string, number> {
   useWarfare.setState({ mines });
   for (const b of units) {
     if (b.type !== 'COASTAL' || !isActive(b) || b.strength <= 0) continue;
-    const km = reachKm(units, b);
+    const km = reachKm(b);
     const prey = ships.filter((s) => s.type !== 'SUBMARINE' && isSea(s.location) && mapEnemies(s.nation, b.nation) && distanceKm(b.location, s.location) <= km).sort((x, y) => (x.id < y.id ? -1 : 1))[0];
     // A salvo is a dozen missiles from the national stock.
     // what the salvo does is the dictionary's: the battery's damage on a ship, on that hull
@@ -344,17 +328,6 @@ export function tickWarfare(t: number): void {
   }
   useWarfare.setState({ stocks });
 
-  const units = useUnitStore.getState().units;
-  const dead = new Set<string>();
-  for (const a of units) {
-    if (a.type !== 'ASAT' || !isActive(a) || a.strength <= 0 || draw(`asat:${a.id}:${month}`) >= SPACE.kill) continue;
-    const prey = units.find((u) => !dead.has(u.id) && (u.type === 'RECON_SAT' || u.type === 'COMSAT') && mapEnemies(u.nation, a.nation));
-    if (!prey) continue;
-    dead.add(prey.id);
-    if (prey.nation === me) notify('CRITICAL', `${unitName(prey)} is destroyed in orbit`, `By ${nationName(a.nation)}.`);
-    else if (a.nation === me) notify('MEDIUM', `We destroy ${unitName(prey)}`);
-  }
-  if (dead.size) useUnitStore.setState((s) => ({ units: s.units.filter((u) => !dead.has(u.id)), rev: s.rev + 1 }));
 
   // The AI: ships off an enemy port mine it; a cyber power blacks out an enemy's best province.
   const wars = Object.values(useDiplomacyStore.getState().wars);

@@ -25,6 +25,8 @@ export interface Zone {
   n?: string;
   /** neighbouring zones, inside the province and across its border */
   nb: number[];
+  /** of those, the ones across a river of note: crossing takes a turn without a bridge */
+  x?: number[];
   /** mean elevation 0..255, strongest river 0..255 */
   e: number; rv: number;
   /** offset into the polygon buffer (floats), and points per ring */

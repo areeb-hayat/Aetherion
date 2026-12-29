@@ -122,7 +122,7 @@ export const portFor = (u: Unit): number | null => { const home = limpHome(u, us
 /** Our brigades that could come to a place, the quickest first. */
 export function helpFor(pid: number, me: string, most = 4): { u: Unit; days: number }[] {
   const st = useUnitStore.getState();
-  return st.units.filter((u) => u.nation === me && isActive(u) && !u.order && domainOfType(u.type) === 'land' && u.type !== 'SUPPORT' && u.location !== pid)
+  return st.units.filter((u) => u.nation === me && isActive(u) && !u.order && domainOfType(u.type) === 'land' && u.location !== pid)
     .sort((a, b) => distanceKm(a.location, pid) - distanceKm(b.location, pid)).slice(0, 12)
     .flatMap((u) => { const r = st.routeTo(u.id, pid)?.route; return r ? [{ u, days: Math.max(0, hoursTo(u, r.path) - marchLeft(u)) / 24 }] : []; }).sort((a, b) => a.days - b.days).slice(0, most);
 }

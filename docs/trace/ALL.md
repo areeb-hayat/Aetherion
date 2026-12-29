@@ -48,9 +48,9 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 3.3 | It ends by surrender, assault, relief or a breakout | S4 | `sieges: a port eats`, `ai: 14.` |
 | 3.3 | A fallen city moves both governments' standing | S4 | `sieges: a city is surrounded` |
 | 4 | Aircraft fly from a base within reach | S5 | `war model: the air war`, `leases: moving to a base` |
-| 4 | Contest of a sky each day; the winner's troops and ships fight better | S5 | `air: patrols contest` |
+| 4 | Contest of a sky each day; the winner's troops and ships fight better | S5 | `air: fighters on guard contest a sky` |
 | 4 | Interception on the way in, by fighters and shield sites | S5 | `air: what a strike meets`, `play: an air battle` |
-| 4 | Air over fleets and carriers | S5 | `air: the computer flies`, `ships: carriers` |
+| 4 | Air over fleets and carriers | S5 | `air: fighters guard by themselves`, `ships: carriers` |
 | 4 | Bases hit: aircraft on the ground, damaged runways | S5 | `war model: runways`, `air: what a strike meets` |
 | 4 | Generation, numbers, skill, supply, early warning, luck; rare upsets | S5 | `air: the rules of the air table` |
 | 4 | Shield sites hurt aircraft, stop missiles until their shots run out, and take part of the blow | S5 | `air: missiles against shields`, `shield sites`, `play: a missile salvo` |

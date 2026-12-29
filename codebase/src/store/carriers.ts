@@ -47,7 +47,7 @@ export function deckWhyNot(sq: Unit, cv: Unit): string | null {
   if (sq.order) return 'The squadron is under orders';
   if (!isActive(sq)) return 'Not ready yet';
   if (deckFree(units, cv) <= 0) return `No place left: ${c.places === 1 ? 'its one place is' : `all ${wingCapacity(cv)} are`} taken`;
-  if (distanceKm(sq.location, cv.location) > reachKm(units, sq)) return 'Too far for it to fly. Move it to a nearer base first, or bring the ship closer';
+  if (distanceKm(sq.location, cv.location) > reachKm(sq)) return 'Too far for it to fly. Move it to a nearer base first, or bring the ship closer';
   return null;
 }
 
@@ -64,7 +64,7 @@ export function deploy(squadronId: string, carrierId: string, nation = playerAct
 /** It has arrived over the ship: it lands, or turns back to where it came from. */
 export function landOnDeck(u: Unit, carrierId: string): Unit {
   const units = useUnitStore.getState().units, cv = units.find((x) => x.id === carrierId), mine = u.nation === playerActor(), stay = { ...u, order: undefined };
-  const why = !cv || cv.strength < NAVAL.damagedAt ? 'The ship could not take it.' : hostedOn(units, cv.id).length >= wingCapacity(cv) ? 'Every place on the deck was taken.' : distanceKm(u.location, cv.location) > reachKm(units, u) * 1.25 ? 'The ship had sailed too far.' : null;
+  const why = !cv || cv.strength < NAVAL.damagedAt ? 'The ship could not take it.' : hostedOn(units, cv.id).length >= wingCapacity(cv) ? 'Every place on the deck was taken.' : distanceKm(u.location, cv.location) > reachKm(u) * 1.25 ? 'The ship had sailed too far.' : null;
   if (why || !cv) { if (mine) say('HIGH', `${unitName(u)} turns back`, why ?? undefined); return stay; }
   if (mine) say('INFO', `${unitName(u)} is aboard ${unitName(cv)}`);
   return { ...stay, zone: undefined, carrier: cv.id, location: cv.location };

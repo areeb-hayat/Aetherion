@@ -129,9 +129,9 @@ const step = (x: number) => Math.round(x * 20) / 20;
 const warship = (u: Unit) => domainOfType(u.type) === 'naval' && isActive(u) && u.strength >= NAVAL.damagedAt && isSea(u.location);
 /** At sea and not under way. */
 export const onStation = (u: Unit) => warship(u) && u.order?.kind !== 'SAIL';
-/** How well supplied a ship is where it stands: by the nearest naval base it may use, or by a supply ship beside it. */
+/** How well supplied a ship is where it stands: by the nearest naval base it may use. */
 const yards = new Map<string, number>();
-function supplyAt(units: readonly Unit[], u: Unit): number {
+function supplyAt(u: Unit): number {
   const k = `${u.nation}|${u.location}`;
   let v = yards.get(k);
   if (v === undefined) {
@@ -141,9 +141,9 @@ function supplyAt(units: readonly Unit[], u: Unit): number {
     if (yards.size > 4000) yards.clear();
     yards.set(k, v);
   }
-  return v < 1 && units.some((x) => x.type === 'AUXILIARY' && x.nation === u.nation && x.location === u.location && isActive(x) && x.strength >= NAVAL.damagedAt) ? 1 : v;
+  return v;
 }
-const asForce = (units: readonly Unit[], u: Unit, gameHours: number): OnStation => ({ type: u.type, strength: u.strength, supply: supplyAt(units, u), skill: fireFactor(skillOf(u, u.type === 'SUBMARINE' ? 'antiSub' : 'antiShip', gameHours)) });
+const asForce = (u: Unit, gameHours: number): OnStation => ({ type: u.type, strength: u.strength, supply: supplyAt(u), skill: fireFactor(skillOf(u, u.type === 'SUBMARINE' ? 'antiSub' : 'antiShip', gameHours)) });
 
 /** What the season's storms leave of a blockade. Trade is settled by the turn, so it is the season's share of bad days, not today's sky. */
 const weatherAt = (cell: number, gameHours: number): number => 1 - WEATHER.badDayChance[seasonOf(latitudeOf(cell), gameHours)] * (1 - BLOCKADE.badWeather);
@@ -184,8 +184,8 @@ export function blockadesNow(units: readonly Unit[], gameHours: number, harmless
   const { cell: open, linked } = openOcean();
   const out: Blockade[] = [];
   // a ship or a gun is the same whoever it stands against: weighed once a day, not once for every country
-  const forces = new Map<string, ReturnType<typeof asForce>>(), forceOf = (u: Unit) => { let f = forces.get(u.id); if (!f) forces.set(u.id, (f = asForce(units, u, gameHours))); return f; };
-  const reaches = new Map<string, number>(), gunReach = (g: Unit) => { let r = reaches.get(g.id); if (r === undefined) reaches.set(g.id, (r = reachKm(units, g))); return r; };
+  const forces = new Map<string, ReturnType<typeof asForce>>(), forceOf = (u: Unit) => { let f = forces.get(u.id); if (!f) forces.set(u.id, (f = asForce(u, gameHours))); return f; };
+  const reaches = new Map<string, number>(), gunReach = (g: Unit) => { let r = reaches.get(g.id); if (r === undefined) reaches.set(g.id, (r = reachKm(g))); return r; };
   for (const target of [...targets].sort()) {
     const ports = portsOf(target);
     if (!ports.length) continue;
@@ -243,7 +243,7 @@ function heldStraits(list: readonly Blockade[], units: readonly Unit[], gameHour
   for (const s of STRAITS) {
     const here = units.filter((u) => u.location === s.cell && onStation(u)), closers = here.filter((u) => orders[u.id] === EVERYONE);
     if (!closers.length) continue;
-    const by = closers[0].nation, side = (us: readonly Unit[]) => stationForce(us.map((u) => asForce(units, u, gameHours)));
+    const by = closers[0].nation, side = (us: readonly Unit[]) => stationForce(us.map((u) => asForce(u, gameHours)));
     const share = step(holdOf(side(closers), side(here.filter((u) => mapEnemies(u.nation, by))), forceNeeded(0), weatherAt(s.cell, gameHours)));
     if (share > 0) out.push({ cell: s.cell, by, against: EVERYONE, share });
   }
@@ -336,7 +336,7 @@ export function previewBlockade(ids: readonly string[], cells: readonly number[]
   const best = harbourAt(target), held = new Map<number, number>();
   cells.forEach((cell, i) => {
     const here = ships.filter((_, k) => k % cells.length === i);
-    const h = holdOf(stationForce(here.map((u) => asForce(ships, { ...u, location: cell }, hours))), 0, forceNeeded(best.get(cell) ?? 0), weatherAt(cell, hours));
+    const h = holdOf(stationForce(here.map((u) => asForce({ ...u, location: cell }, hours))), 0, forceNeeded(best.get(cell) ?? 0), weatherAt(cell, hours));
     if (h > 0) held.set(cell, h);
   });
   const { cell: open, linked } = openOcean();

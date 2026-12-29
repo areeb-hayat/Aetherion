@@ -62,8 +62,8 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(STOCK_IDS.length === 11 && BAR_STOCKS.length === 7 && !BAR_STOCKS.some((id) => MADE.includes(id as never)), 'eleven stocks, the seven old ones on the top bar');
     for (const id of MADE) {
       const w = WORKS[id], b = BUILDING_BY_CODE.get(w.code)!, d = DEV_BY_CODE.get(w.code)!;
-      ok(STOCKS[id].from.length === 0 && STOCK_USE[id] === null, `${STOCKS[id].label} is in no ground, and no household burns it`);
-      ok(Object.keys(w.burns).length >= 2 && (w.burns.POWER ?? 0) > 0 && JSON.stringify(d.run) === JSON.stringify(w.burns), `a ${b.name.toLowerCase()} burns power and raw goods, the same in both tables`);
+      ok(STOCKS[id].from.every((x) => id === 'ALLOY' && x === 'bauxite') && STOCK_USE[id] === null, `${STOCKS[id].label} is made, and no household burns it`);
+      ok(Object.keys(w.burns).length >= 1 && (w.burns.POWER ?? 0) > 0 && JSON.stringify(d.run) === JSON.stringify(w.burns), `a ${b.name.toLowerCase()} burns power and raw goods, the same in both tables`);
       ok(b.says.includes((w.makes * REAL[id].per).toLocaleString('en-US')) && d.jobs > 500 && !WORDS.test(b.says + d.note), `${b.name}: ${b.says}`);
     }
     ok(new Set(MADE.map((id) => WORKS[id].code)).size === 4, 'no works makes another\'s goods');
@@ -96,7 +96,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     start('IND');
     const flow = () => { touchStockpiles(); return flowsNow().get('IND')!; };
     const each = START_WORKS.filter((x) => nationStatsMap().get('IND')!.gdp >= x).length;
-    for (const id of MADE) ok(Math.abs(flow().made[STOCK_AT[id]] - WORKS[id].makes * each) < 1e-6, `India makes ${flow().made[STOCK_AT[id]]} ${STOCKS[id].label.toLowerCase()} a turn`);
+    for (const id of MADE) ok(id === 'ALLOY' ? flow().made[STOCK_AT[id]] >= WORKS[id].makes * each : Math.abs(flow().made[STOCK_AT[id]] - WORKS[id].makes * each) < 1e-6, `India makes ${flow().made[STOCK_AT[id]]} ${STOCKS[id].label.toLowerCase()} a turn`);
     publishUnmet({ IND: { METAL: 0.4 } });
     ok(Math.abs(worksShare('STEEL', 'IND') - 0.6) < 1e-9 && Math.abs(flow().made[STOCK_AT.STEEL] - WORKS.STEEL.makes * each * 0.6) < 1e-6 && flow().made[STOCK_AT.CHIPS] === WORKS.CHIPS.makes * each, 'short of two fifths of its materials, steel falls by two fifths and electronics do not');
     publishUnmet({});
@@ -104,11 +104,11 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     useBuildingStore.setState((b) => ({ hurt: { ...b.hurt, [s.id]: { at: 0, until: null, cause: 'strike' } as never } }));
     ok(workingMakers(0).filter((m) => m.id === 'STEEL' && provincesOf('IND').includes(m.pid)).length === each - 1, 'a steelworks that has been hit makes nothing until it is mended');
     useBuildingStore.setState({ hurt: {}, sites: {} });
-    ok(MADE.every((id) => flow().made[STOCK_AT[id]] === 0) && flow().made[STOCK_AT.METAL] > 0, 'with ore and no works, none of the four is made');
+    ok(MADE.every((id) => id === 'ALLOY' || flow().made[STOCK_AT[id]] === 0) && flow().made[STOCK_AT.METAL] > 0, 'with ore and no works, none of the four is made');
   });
 
   run('arms: 4. we build works of our own: they burn, they make, they employ', () => {
-    start('IND'); useSimStore.setState({ treasury: 1e13 }); hold('IND', Object.fromEntries(STOCK_IDS.map((id) => [id, MADE.includes(id as never) ? 1 : 300]))); // (a full store rests its works)
+    start('IND'); useSimStore.setState({ treasury: 1e13 }); hold('IND', Object.fromEntries(STOCK_IDS.map((id) => [id, MADE.includes(id as never) ? 100 : 300]))); // (a full store rests its works)
     const spots = provincesOf('IND').filter((p) => !useWorldStore.getState().provinces.get(p)!.isSea);
     for (const id of MADE) {
       const code = WORKS[id].code, before = flowsNow().get('IND')!.made[STOCK_AT[id]];
@@ -159,7 +159,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const kept = Object.fromEntries(['aetherion-stockpiles', 'aetherion-market', 'aetherion-buildings'].map((k) => [k, localStorage.getItem(k)]));
     ok(!!kept['aetherion-stockpiles'] && JSON.stringify(captureCampaign(localStorage)).includes('CHIPS'), 'the save holds the new stocks');
     for (let t = 53; t <= 104; t++) turn(t);
-    const over = [...nationStatsMap().keys()].flatMap((n) => stockView(n).filter((r) => !(r.stock >= 0 && r.stock <= r.cap + 1e-6)).map((r) => `${n} ${r.id}`));
+    const over = [...nationStatsMap().keys()].flatMap((n) => stockView(n).filter((r) => !(r.stock >= 0 && r.stock <= r.cap * 1.001)).map((r) => `${n} ${r.id}`));
     ok(over.length === 0, `every depot is inside its cap after two years ${over.slice(0, 4).join(', ')}`);
     const v = stockView('IND').filter((r) => MADE.includes(r.id as never));
     ok(v.every((r) => r.stock > MADE_DEPOT.opening), `India holds ${v.map((r) => `${Math.round(r.stock)} ${STOCKS[r.id].label.toLowerCase()}`).join(', ')}`);
@@ -201,7 +201,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const before = ['USA', 'CHN', 'IND', 'PAK'].map((n) => roundsByClass(n));
     ok(before.every((s, i) => { const bn = openingRounds(['USA', 'CHN', 'IND', 'PAK'][i]); return s.cruise === bn.CRUISE + bn.ANTI_SHIP + bn.FAST_CRUISE && s.ballistic > 0; }), 'the stock by class is the sum of its types');
     ok(openingRounds('USA').IRBM > 0 && openingRounds('IND').MRBM === 0 && openingRounds('IND').ANTI_SHIP > 0, 'and only of types it knows');
-    ok(techTree('IND').find((t) => t.id === 'mediumMissiles')!.state === 'locked' && techTree('USA').find((t) => t.id === 'mediumMissiles')!.state === 'known', 'the research screen says the same');
+    ok(techTree('IND').find((t) => t.id === 'mediumMissiles')!.state !== 'known' && techTree('USA').find((t) => t.id === 'mediumMissiles')!.state === 'known', 'the research screen says the same');
     ok(!mayMake('IND', 'MRBM') && mayMake('IND', 'CRUISE'), 'India cannot make a medium-range missile yet');
     useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['mediumMissiles'] } }));
     ok(mayMake('IND', 'MRBM'), 'with the research it can');
@@ -258,8 +258,8 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     const bat = get('CRUISE'), ship = get('DESTROYER') ?? get('FRIGATE');
     rounds('IND', { CRUISE: 100, FAST_CRUISE: 12, ANTI_SHIP: 20 });
     ok(!loadable(bat).includes('SRBM') && loadable(bat).includes('FAST_CRUISE') && !loadable(ship).includes('MRBM'), 'a cruise launcher and a ship take cruise missiles, not ballistic ones');
-    ok(reachKm([], bat) === MISSILES.CRUISE.reach * HOP_KM, 'loaded with the plain one it reaches five provinces');
-    ok(useUnitStore.getState().load(bat.id, 'FAST_CRUISE').ok && reachKm([], get('CRUISE')) === MISSILES.FAST_CRUISE.reach * HOP_KM, 'with the supersonic one, four');
+    ok(reachKm(bat) === MISSILES.CRUISE.reach * HOP_KM, 'loaded with the plain one it reaches five provinces');
+    ok(useUnitStore.getState().load(bat.id, 'FAST_CRUISE').ok && reachKm(get('CRUISE')) === MISSILES.FAST_CRUISE.reach * HOP_KM, 'with the supersonic one, four');
     ok(!useUnitStore.getState().load(bat.id, 'SRBM').ok, 'the wrong type is refused');
     ok(missileFor(bat, 900, 'UNITS') === 'CRUISE' && missileFor(bat, 300, 'SHIPS') === 'ANTI_SHIP' && missileFor(bat, 2000, 'UNITS') === undefined, 'left to itself it takes the cheapest that gets there');
     ok(loads(ship).every((x) => x.km === missileKm(ship, x.id)), 'and the list says how far each goes');

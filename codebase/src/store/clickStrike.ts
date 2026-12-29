@@ -105,7 +105,7 @@ function sailAll(ids: readonly string[], pid: number): boolean {
   return true;
 }
 /** The zone clicked in the province he stands in, when it is another one than his: he can step over to it. */
-const stepZone = (u: Unit): number | null => { const s = useZoneSelect.getState(), z = s.pid === u.location && s.zone !== null ? zoneById(s.zone) : undefined; return z && z.p === u.location && !isLake(z) && (u.zone ?? mainZone(u.location)) !== z.id && u.type !== 'SUPPORT' ? z.id : null; };
+const stepZone = (u: Unit): number | null => { const s = useZoneSelect.getState(), z = s.pid === u.location && s.zone !== null ? zoneById(s.zone) : undefined; return z && z.p === u.location && !isLake(z) && (u.zone ?? mainZone(u.location)) !== z.id ? z.id : null; };
 /**
  * One click, one order, for whatever is picked (a unit, or a group picked with a box):
  *   strikers and guns       an enemy zone in reach: strike it (clickStrike)
@@ -141,7 +141,7 @@ export function mapClick(pid: number): boolean {
   const u = store.units.find((x) => x.id === sel);
   if (!u || u.nation !== me) return false;
   const dom = domainOfType(u.type);
-  if (dom === 'land' && u.type !== 'SUPPORT') {
+  if (dom === 'land') {
     if (p.isSea) return false;
     if (enemy) {
       const plan = assaultPlan([u.id], pid, undefined, at);
@@ -206,7 +206,7 @@ export function previewOrder(pid: number): string | null {
     else if (aimedZone([u.id], pid)) return 'Strike';
   }
   if (pid === u.location && !enemy) return domainOfType(u.type) === 'land' && stepZone(u) !== null ? 'Move to this zone' : null;
-  if (dom === 'land' && u.type !== 'SUPPORT' && !p.isSea) {
+  if (dom === 'land' && !p.isSea) {
     if (at !== null) { const plan = assaultPlan([u.id], pid, undefined, at); return plan.ok ? `Assault · ${plan.verdict}` : null; }
     if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return null;
     const d = store.routeTo(u.id, pid)?.route;

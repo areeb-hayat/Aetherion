@@ -168,3 +168,5 @@ export const REAL_ROWS: ReadonlyMap<string, { made: readonly number[]; used: rea
 
 /** A new field, mine or farm gives by its richness what the world's grounds give on average, or what this country's do where they are better, up to this many times the average. */
 export const RICH_GROUND = 3;
+/** Works on ores and wood dig faster than the world does on average: works on half of its ground must keep a country in materials (docs/SPEC_DOMINATION.md 8.3). */
+export const WORKS_MORE: Partial<Record<StockId, number>> = { METAL: 2.1 };

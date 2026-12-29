@@ -112,17 +112,16 @@ export function nearPort(u: Unit): boolean {
   return !isSea(u.location) || usableBases(u.nation, 'NAVAL_YARD').some((i) => distanceKm(i.province, u.location) <= BLOCKADE.supply.full);
 }
 /** Weeks a ship has been out, and how many it can bear where it is. */
-export function weeksOut(u: Unit, units: readonly Unit[] = useUnitStore.getState().units): { out: number; most: number } {
-  const helped = units.some((x) => x.type === 'AUXILIARY' && x.id !== u.id && x.nation === u.nation && x.location === u.location && isActive(x));
-  return { out: u.awaySince === undefined ? 0 : (now() - u.awaySince) / WEEK, most: helped ? AT_SEA.withSupport : AT_SEA.weeks };
+export function weeksOut(u: Unit): { out: number; most: number } {
+  return { out: u.awaySince === undefined ? 0 : (now() - u.awaySince) / WEEK, most: AT_SEA.weeks };
 }
 /** A day of the sea: ships far from port count their weeks and wear down past the most they can bear, and ships in a river are shot at from its banks. */
 export function seaDay(units: Unit[], gameHours: number): Unit[] {
   if (!units.some((u) => domainOfType(u.type) === 'naval')) return units;
-  const at = new Map<number, Unit[]>(), me = playerActor(), help = new Set<string>();
+  const at = new Map<number, Unit[]>(), me = playerActor();
   for (const u of units) {
     const dom = domainOfType(u.type);
-    if (dom === 'land') { const l = at.get(u.location); if (l) l.push(u); else at.set(u.location, [u]); } else if (u.type === 'AUXILIARY' && isActive(u)) help.add(`${u.nation}|${u.location}`);
+    if (dom === 'land') { const l = at.get(u.location); if (l) l.push(u); else at.set(u.location, [u]); }
   }
   // the bases of each country, looked up once
   const ports = new Map<string, number[]>(), portsOf = (n: string) => { let l = ports.get(n); if (!l) ports.set(n, (l = usableBases(n, 'NAVAL_YARD').map((i) => i.province))); return l; };
@@ -135,7 +134,7 @@ export function seaDay(units: Unit[], gameHours: number): Unit[] {
     if (inReach(u)) { if (u.awaySince !== undefined) v = { ...u, awaySince: undefined }; }
     else if (u.awaySince === undefined) v = { ...u, awaySince: gameHours };
     else {
-      const most = help.has(`${u.nation}|${u.location}`) ? AT_SEA.withSupport : AT_SEA.weeks, out = (gameHours - u.awaySince) / WEEK;
+      const most = AT_SEA.weeks, out = (gameHours - u.awaySince) / WEEK;
       if (out > most && u.strength > AT_SEA.least) {
         v = { ...u, strength: Math.max(AT_SEA.least, u.strength - AT_SEA.perWeek / 7) };
         if (u.nation === me && (gameHours - u.awaySince) % WEEK < DAY && Math.floor(out) === most) tell('MEDIUM', `${most} weeks at sea wear on our ships`, 'Ships far from any friendly port now lose strength each week. A naval base makes them good again; a support ship beside them doubles the time.');

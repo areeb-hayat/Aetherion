@@ -18,9 +18,9 @@ export function hitsWell(u: Unit): { what: Hits; share: number }[] {
   return ORDER.map((what) => ({ what, share: (s.mob === 'ship' ? shoreFire(full, what) : s.dmg[what] ?? 0) / BEST[what] })).filter((x) => x.share > 0.01);
 }
 
-export function Abilities({ u, units }: { u: Unit; units: readonly Unit[] }) {
-  const s = specOf(u), hits = hitsWell(u), km = reachKm(units, u), far = km > 0 ? provincesReached(u.location, km) : 0;
-  // tankers, transports, satellites: they strike nothing, so they have no fighting figures; their own model says how far and how fast
+export function Abilities({ u }: { u: Unit }) {
+  const s = specOf(u), hits = hitsWell(u), km = reachKm(u), far = km > 0 ? provincesReached(u.location, km) : 0;
+  // a unit with no row of its own: they strike nothing, so they have no fighting figures; their own model says how far and how fast
   const plain = s ? undefined : modelByCode.get(codeOf(u)), wide = plain ? provincesReached(u.location, plain.range) : 0;
   const facts: [string, string][] = [
     ...(plain ? [['Reach', plain.range > 10_000 ? 'The whole world' : wide ? `${wide.toLocaleString('en-US')} provinces` : 'Next door'], ['Upkeep', `${Math.round(UPKEEP_SHARE * 100)}% a year`]] as [string, string][] : []),

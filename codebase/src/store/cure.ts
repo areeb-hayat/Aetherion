@@ -46,6 +46,7 @@ const RULES: Rule[] = [
   // money and goods
   [/below zero|more than we have|treasury is short|no money|cannot pay/i, () => ({ label: 'Get money', kind: 'do', run: () => openTopic('nation.debt') })],
   [/not enough|short of|needs [\d.,$]+.* of |we have (only |none|no )|none left|cannot supply/i, (_, why) => { const g = goodIn(why); return g ? { label: `Get ${STOCKS[g].label.toLowerCase()}`, kind: 'do', run: () => openTrade(g) } : /^We have no|none left/.test(why) ? { label: 'How to get it', kind: 'do', run: () => openTopic('army.paths') } : { label: 'Our stocks', kind: 'do', run: () => openTopic('stocks') }; }],
+  [/missiles to fire/i, (at) => (at.code && modelByCode.has(at.code) ? { label: 'How to get it', kind: 'do', run: () => showPath(at.code!) } : { label: 'Our factories', kind: 'do', run: () => openFactories() })],
   [/in our plants or bought|naval shipyard or bought|^opens with the age/i, (at) => (at.code && modelByCode.has(at.code) ? { label: 'How to get it', kind: 'do', run: () => showPath(at.code!) } : { label: 'What we can do now', kind: 'other', run: () => openTopic('build.steps') })],
   // knowledge
   [/needs research|not up to it|needs generation|engineers have to|work the warhead out/i, (at, why) => { const t = TECHS.find((x) => why.includes(x.name)); return at.code && modelByCode.has(at.code) ? { label: 'How to get it', kind: 'do', run: () => showPath(at.code!) } : { label: t ? 'Research it' : 'How to get it', kind: 'do', run: () => openTopic(t ? 'build.research' : 'army.paths') }; }],

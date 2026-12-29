@@ -13,7 +13,7 @@
  *  site is gone and has to be built again. Money upkeep is the building's (the spec's `upkeep.money` share a year); the stock it burns a
  *  turn is the spec's row, at its health (store/stockpiles reads `shieldBurn`).
  *
- *  Starting nations still field some old battery units (SAM_SHORT / SAM_LONG): they keep working until they are lost or replaced
+ *  Starting nations still field some old battery units (SAM_MEDIUM / SAM_LONG): they keep working until they are lost or replaced
  *  (docs/DECISIONS_WHILE_AWAY.md). The air war reads both.
  */
 import { poweredShare } from '@/sim/powerChannel';
@@ -22,7 +22,7 @@ import { SAM_RANGE_KM, SHIELD } from '@/config/air';
 import { rangeFactor } from '@/config/models';
 import { levelOf } from '@/config/levels';
 import { BUILDING_BY_CODE } from '@/config/buildings';
-import { RETIRED_SPEC_BY_CODE as SPEC_BY_CODE } from '@/config/unitSpecs';
+import { SPEC_BY_CODE } from '@/config/unitSpecs';
 import { gameDate } from '@/lib/format';
 import { BUILD_RULES_OF } from '@/config/buildings';
 import { freshRecord, type Unit } from '@/sim/units';

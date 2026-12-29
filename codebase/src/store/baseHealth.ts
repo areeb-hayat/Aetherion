@@ -4,7 +4,7 @@ import { BASE, INSTALLATION_LABEL, WORKS_AS, type InstallationKind } from '@/con
 import { jobKinds } from '@/sim/worksChannel';
 import { forget, startWork, stopWork } from '@/store/works';
 import { BASE_CODE } from '@/config/developments';
-import { DAMAGE } from '@/config/buildings';
+import { HEALTH, strongOf } from '@/config/health';
 import type { StockId } from '@/config/stockpiles';
 import { stockToBuild } from '@/sim/developments';
 import type { HitResult } from '@/store/buildings';
@@ -17,29 +17,29 @@ import { gameDate } from '@/lib/format';
 
 const keyOf = (pid: number, kind: InstallationKind) => `${pid}:${WORKS_AS[kind]}`;
 const DAY = 24, now = () => useSimStore.getState().gameHours;
-type Entry = { health: number; until?: number; base?: true; mend?: number; /** Hits since it went out of work (absent: one). */ hits?: number };
+type Entry = { health: number; until?: number; base?: true; mend?: number; };
 const put = (k: string, v: Entry | null) => { const infra = { ...useUnitStore.getState().infra }; if (v) infra[k] = v; else delete infra[k]; useUnitStore.setState((s) => ({ infra, rev: s.rev + 1 })); publishInfra(infra); };
 
-export interface BaseState { health: number; out: boolean; /** Turns until the repair is done. */ turns: number | null; cost: number; days: number; /** The goods the repair takes. */ bag: Partial<Record<StockId, number>>; hits: number }
+export interface BaseState { health: number; out: boolean; /** Turns until the repair is done. */ turns: number | null; cost: number; days: number; /** The goods the repair takes. */ bag: Partial<Record<StockId, number>> }
 /** What a base is worth today, and what putting it right costs. */
 export function baseState(pid: number, kind: InstallationKind): BaseState {
   const e = useUnitStore.getState().infra[keyOf(pid, kind)] as Entry | undefined, health = e?.health ?? 1, hurt = 1 - health;
   const whole = useUnitStore.getState().baseCost(pid, kind);
   const bag: Partial<Record<StockId, number>> = {}; for (const [k, v] of Object.entries(hurt > 0 ? stockToBuild(BASE_CODE[kind], 1) : {})) bag[k as StockId] = Math.round(v! * BASE.repairShare * hurt * 100) / 100;
-  return { bag, hits: e?.hits ?? 1, health, out: e !== undefined && (e.until !== undefined || health <= BASE.outAt), turns: e?.mend === undefined ? (e?.until === undefined ? null : Math.max(1, Math.ceil((e.until - now()) / (7 * DAY)))) : Math.max(1, Math.ceil((e.mend - now()) / (7 * DAY))),
+  return { bag, health, out: e !== undefined && (e.until !== undefined || health <= BASE.outAt), turns: e?.mend === undefined ? (e?.until === undefined ? null : Math.max(1, Math.ceil((e.until - now()) / (7 * DAY)))) : Math.max(1, Math.ceil((e.mend - now()) / (7 * DAY))),
     cost: Math.round(whole * BASE.repairShare * hurt), days: Math.max(7, Math.ceil((BASE.repairDays[kind] * hurt) / 7) * 7) };
 }
 /** What the next hit would do to it. */
-export const nextBaseHit = (pid: number, kind: InstallationKind): HitResult => { const s = baseState(pid, kind); return s.turns !== null ? 'undone' : !s.out ? 'damaged' : s.hits + 1 >= DAMAGE.destroyedAt ? 'destroyed' : 'worse'; };
-/** A strike takes `loss` of its whole health off it. A repair under way is undone, with what was paid. A base out of work that is hit again gets worse, and then nothing of it is left. */
+export const nextBaseHit = (pid: number, kind: InstallationKind, loss: number = HEALTH.blow): HitResult => { const s = baseState(pid, kind), left = s.health - loss / strongBase(pid, kind); return left <= HEALTH.gone ? 'destroyed' : s.turns !== null ? 'undone' : left <= BASE.outAt ? 'damaged' : 'worse'; };
+const strongBase = (pid: number, kind: InstallationKind): number => strongOf(kind, useUnitStore.getState().installations.find((i) => i.province === pid && i.kind === kind)?.level ?? 1);
+/** A blow takes `loss` off it, by how strong it is (config/health). A repair under way is undone, with what was paid. At nothing it is a ruin. */
 export function hitBase(pid: number, kind: InstallationKind, loss: number): { health: number; out: boolean; did: HitResult } {
   const was = baseState(pid, kind), k = keyOf(pid, kind);
   if (was.turns !== null) stopWork(`mend:${k}`, 0);
-  const hits = was.out && was.turns === null ? was.hits + 1 : was.hits;
-  if (hits >= DAMAGE.destroyedAt) { destroyBase(pid, kind); return { health: 0, out: false, did: 'destroyed' }; }
-  const health = was.out ? was.health * (was.turns === null ? BASE.again : 1) : Math.max(0, was.health - loss);
-  put(k, { health, base: true, ...(hits > 1 ? { hits } : {}) });
-  return { health, out: !was.out && health <= BASE.outAt, did: was.turns !== null ? 'undone' : was.out ? 'worse' : 'damaged' };
+  const health = was.health - loss / strongBase(pid, kind);
+  if (health <= HEALTH.gone) { destroyBase(pid, kind); return { health: 0, out: false, did: 'destroyed' }; }
+  put(k, { health, base: true });
+  return { health, out: !was.out && health <= BASE.outAt, did: was.turns !== null ? 'undone' : !was.out && health <= BASE.outAt ? 'damaged' : 'worse' };
 }
 /** Nothing is left of it: it has to be built again. */
 export function destroyBase(pid: number, kind: InstallationKind): void {
@@ -64,7 +64,7 @@ export function repairBase(pid: number, kind: InstallationKind, nation = playerA
   if (controllerOf(pid) !== nation) return { ok: false, reason: 'We do not hold it' };
   const went = startWork({ id: `mend:${keyOf(pid, kind)}`, kind: 'mend', nation, cost: s.cost, bag: s.bag, days: s.days });
   if (!went.ok) return went;
-  put(keyOf(pid, kind), { health: s.health, base: true, mend: now() + s.days * DAY, ...(s.hits > 1 ? { hits: s.hits } : {}) });
+  put(keyOf(pid, kind), { health: s.health, base: true, mend: now() + s.days * DAY });
   return { ok: true };
 }
 const entryOf = (id: string) => useUnitStore.getState().infra[id.slice(5)] as Entry | undefined;

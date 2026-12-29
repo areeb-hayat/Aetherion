@@ -66,18 +66,17 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
     useDiplomacyStore.getState().aiAct('IND', 'PAK', 'declare_war', 'test'); ok(lessonNow() === 'war', 'war is explained'); showLesson('war'); const p = useUIStore.getState().selectedProvinceId; ok(p !== null && useWorldStore.getState().provinces.get(p)?.nationId === 'IND' && lessonNow() === null, 'an Indian province near us is open'); stop();
     useSettingsStore.getState().set({ taught: [], showTutorial: false }); ok(lessonNow() === null, 'whoever turned the steps off is told nothing'); useSettingsStore.getState().set({ showTutorial: true });
   });
-  run('start: 3. by turn 5 there is a building, a deal, a rival and a story', () => {
+  run('start: 3. by turn 5 there is a building, a deal and a story', () => {
     for (const me of FIVE) {
       freshCampaign(me); const when: Record<string, number> = {}, mark = (k: string, t: number) => { when[k] ??= t; }, h = () => useSimStore.getState().gameHours;
       const look = (t: number) => {
         useFirstSteps.setState({ at: 1 }); const c = litNow()?.chance; useFirstSteps.setState({ at: null }); if (!when.building && c) { askBuild(c); confirmNow(); }
         if (Object.values(useBuildingStore.getState().sites).flat().some((s) => s.nation === me && s.since !== undefined ? true : s.nation === me)) mark('building', t);
         if (!when.deal) { const i = dealIdea(); if (i && sendDeal(i.deal).ok) mark('deal', t); }
-        if (useVictories.getState().races.length || useVictories.getState().past.length) mark('rival', t);
         if (useStories.getState().live) mark('story', t);
       };
       look(1); play(28 / 360, (d) => { if (d % 7 === 0) look(1 + d / 7); });
-      ok(['building', 'deal', 'rival', 'story'].every((k) => when[k] <= 5), `${me}: ${['building', 'deal', 'rival', 'story'].map((k) => `${k} ${when[k] ? `in turn ${when[k]}` : 'not yet'}`).join(', ')}${h() < 0 ? '!' : ''}`);
+      ok(['building', 'deal', 'story'].every((k) => when[k] <= 5), `${me}: ${['building', 'deal', 'story'].map((k) => `${k} ${when[k] ? `in turn ${when[k]}` : 'not yet'}`).join(', ')}${h() < 0 ? '!' : ''}`);
     }
   });
   run('start: 5. a new campaign finds nothing of the last one', () => {

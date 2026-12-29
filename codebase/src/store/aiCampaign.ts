@@ -6,10 +6,9 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { AI_AIR, AI_CAMPAIGN } from '@/config/aiDictionary';
+import { AI_CAMPAIGN } from '@/config/aiDictionary';
 import { WAR_RULES } from '@/config/war';
 import { ROLES } from '@/config/combat';
-import { AIRLIFT_KM } from '@/config/models';
 import { breakoutOdds } from '@/sim/siege';
 import { distanceKm } from '@/sim/movement';
 import { landmass, neighbours } from '@/sim/graph';
@@ -19,10 +18,10 @@ import { temperOf } from '@/store/aiTemper';
 import { centreWeightOf, frontierWith, seenBy, valueOf } from '@/store/landWar';
 import { pairKey } from '@/sim/diplomacy';
 import { mainZone } from '@/store/zonePlace';
-import { breakOut, cityZone, offerCorridor, siegeAt, useSieges, type Siege } from '@/store/siegeWar';
+import { breakOut, cityZone, offerCorridor, useSieges, type Siege } from '@/store/siegeWar';
 import { useSimStore } from '@/store/simStore';
 import { useStatecraft } from '@/store/statecraft';
-import { controllerOf, coBelligerents, mapEnemies, usableBases, useUnitStore } from '@/store/unitStore';
+import { controllerOf, coBelligerents, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 
 const C = AI_CAMPAIGN;
@@ -145,13 +144,5 @@ export function siegeWeek(me: string | null): void {
     const inside = units.filter((u) => u.location === s.pid && u.zone === s.zone && holds(u) && (u.nation === s.holder || coBelligerents(u.nation, s.holder)));
     const ring = units.filter((u) => u.location === s.pid && holds(u) && mapEnemies(u.nation, s.holder));
     if (cutsOut(inside, ring, new Set(ring.map((u) => u.zone ?? -1)).size, !s.sea && s.stores <= 0) && !reliefReady(s.holder, s)) breakOut(s.pid, s.holder);
-    if (!s.sea) airlift(s, units);
   }
-}
-/** Transports fly to the air base of ours nearest the city: from there they feed it (sim/siege airliftShare). */
-function airlift(s: Siege, units: readonly Unit[]): void {
-  const fleet = units.filter((u) => u.type === 'TRANSPORT' && u.nation === s.holder && isActive(u) && !u.order), near = fleet.filter((u) => distanceKm(u.location, s.pid) <= AIRLIFT_KM).length;
-  const base = usableBases(s.holder, 'AIR_BASE').filter((b) => distanceKm(b.province, s.pid) <= AIRLIFT_KM && b.province !== s.pid && !siegeAt(b.province)).sort((a, b) => distanceKm(a.province, s.pid) - distanceKm(b.province, s.pid) || a.province - b.province);
-  let need = AI_AIR.airlift - near;
-  for (const u of fleet.filter((x) => distanceKm(x.location, s.pid) > AIRLIFT_KM)) { if (need <= 0) return; if (base.some((b) => useUnitStore.getState().rebase(u.id, b.province, true).ok)) need--; }
 }

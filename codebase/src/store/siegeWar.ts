@@ -19,7 +19,7 @@ import { SIEGE, MORALE, BATTLE, BLOCKADE } from '@/config/combatDictionary';
 import { SUPPLY, ROLES } from '@/config/combat';
 import { NAVAL } from '@/config/naval';
 import { blockadeCut } from '@/sim/damageChannel';
-import { surrounded, waysOpen, ringPlan, storesFor, airliftShare, dayOfSiege, givesUp, siegeUnrest, cityShare, breakoutOdds, foodWords, type Approach, type SiegeState } from '@/sim/siege';
+import { surrounded, waysOpen, ringPlan, storesFor, dayOfSiege, givesUp, siegeUnrest, cityShare, breakoutOdds, foodWords, type Approach, type SiegeState } from '@/sim/siege';
 import { publishSieges, publishStrain, type SiegeEffect } from '@/sim/siegeChannel';
 import { moraleOf } from '@/sim/competence';
 import { roll } from '@/sim/luck';
@@ -310,7 +310,6 @@ export interface SiegeCtx {
   /** What a brigade fights at today. */
   value: (u: Unit) => number;
   /** Transports of the holder's side in reach of the city, none if the enemy has its sky. */
-  transports: (pid: number, holder: string) => number;
   stormed: ReadonlySet<number>;
 }
 export type Fall = 'stormed' | 'starved' | 'yielded';
@@ -357,7 +356,7 @@ export function siegeDay(c: SiegeCtx): SiegeResult {
     const ring = here.filter((u) => ROLES[u.type]?.holds && mapEnemies(u.nation, s.holder));
     // the last defenders went down in the streets: the city is taken
     if (s.manned && !garrison.length && c.stormed.has(pid) && ring.length) { out.fell.set(pid, { by: s.by, how: 'stormed' }); continue; }
-    const r = dayOfSiege(s, { road: s.road, sea: s.sea, air: airliftShare(c.transports(pid, s.holder), s.people), corridor: !!s.corridor, shelled: s.shelledAt !== undefined && c.gameHours - s.shelledAt <= DAY, people: s.people, weight: s.weight });
+    const r = dayOfSiege(s, { road: s.road, sea: s.sea, air: 0, corridor: !!s.corridor, shelled: s.shelledAt !== undefined && c.gameHours - s.shelledAt <= DAY, people: s.people, weight: s.weight });
     const { died, left, morale, shame, ...state } = r;
     const n: Siege = { ...s, ...state, manned: garrison.length > 0 };
     delete n.breakout;

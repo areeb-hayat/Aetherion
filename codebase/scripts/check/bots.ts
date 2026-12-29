@@ -42,7 +42,7 @@ export const newBot = (): BotState => ({ declared: 0, treaties: 0, raised: 0, bu
 const DAY = 24;
 const hours = () => useSimStore.getState().gameHours;
 const treasury = () => useSimStore.getState().treasury;
-const land = (me: string) => useUnitStore.getState().units.filter((u) => u.nation === me && domainOfType(u.type) === 'land' && u.type !== 'SUPPORT');
+const land = (me: string) => useUnitStore.getState().units.filter((u) => u.nation === me && domainOfType(u.type) === 'land');
 const idleBrigades = (me: string) => land(me).filter((u) => isActive(u) && !u.order && u.strength > 0.5 && ROLES[u.type as keyof typeof ROLES]?.holds);
 
 /** The player's sensible answers to the economy's questions (the same table the three-year India check uses). */

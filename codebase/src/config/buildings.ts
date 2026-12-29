@@ -144,6 +144,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('SEA-03', 'Sea fishery', 'Power', 0.35 * bn, 240, 0.03, [], { gdp: 0.12, trade: 0.05 }, 'Boats and cages on the shoals of this water: food every turn, as much as the water holds.', { atSea: true, needs: ['fish'] }),
   D('PWR-01', 'Coal power station', 'Power', 2 * bn, 900, 0.035, BASE, { power: 1.0, pollution: 14, gdp: 0.005, living: -0.6 }, 'A great deal of Power, dirty, and it burns the most Energy.', { covers: 3e6 }),
   D('PWR-07', 'Gas power station', 'Power', 1.1 * bn, 420, 0.045, BASE, { power: 1.0, pollution: 7, gdp: 0.002, living: -0.3 }, 'Quick to build, half as dirty as coal, and it burns less Energy. It costs more to keep.', { covers: 3e6 }),
+  D('PWR-08', 'Oil power station', 'Power', 0.8 * bn, 280, 0.05, BASE, { power: 1.0, pollution: 11, gdp: 0.002, living: -0.4 }, 'The quickest station to build, and it stands anywhere. It burns oil that the army and the ships want too.', { covers: 3e6 }),
   D('PWR-02', 'Nuclear power station', 'Power', 9 * bn, 2000, 0.03, BASE, { power: 1.2, pollution: 1, gdp: 0.01, security: -0.3 }, 'A great deal of clean Power for a little uranium every turn. Needs cooling water and years of work.', { water: 'water' }),
   D('PWR-03', 'Solar farm', 'Power', 0.6 * bn, 330, 0.02, ['POLAR', 'RAINFOREST', 'MANGROVE', 'SWAMP', 'TAIGA'], { power: 0.35, pollution: 0 }, 'Power from the sun: it burns nothing. Best in deserts and open plains.'),
   D('PWR-04', 'Wind farm', 'Power', 0.8 * bn, 400, 0.025, ['RAINFOREST', 'MANGROVE', 'SWAMP'], { power: 0.3, pollution: 0 }, 'Power from the wind: it burns nothing. Best on hills and coasts.'),
@@ -162,7 +163,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('MIL-05', 'Radar station', 'Military', 0.3 * bn, 200, 0.04, SOFT, { security: 0.3, power: -0.01 }, 'Early warning: nobody surprises us from the air near it, and our air defence there hits more.', { max: 2 }),
   // ---- Industry: what the made stocks come from (config/armsDictionary WORKS) ----
   D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns 1,600 tonnes of materials into 1,000 tonnes of steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
-  D('IND-02', 'Smelter', 'Industry', 1.6 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 7, power: -0.3 }, `Turns 350 tonnes of materials and a lot of power into 80 tonnes of aluminium a turn, for aircraft and missiles.`, { max: 3 }),
+  D('IND-02', 'Recycling plant', 'Industry', 0.7 * bn, 210, 0.04, BASE, { gdp: 0.012, trade: 0.01, pollution: -2, power: -0.08 }, `Melts down the scrap of our towns: 40 tonnes of aluminium a turn, and materials with it.`, { max: 3, minPop: 100_000 }),
   D('IND-03', 'Electronics plant', 'Industry', 3 * bn, 420, 0.04, BASE, { gdp: 0.045, trade: 0.05, pollution: 2, power: -0.1 }, `Turns 4 tonnes of rare materials into 4 tonnes of electronics a turn: every guided weapon and radar needs them.`, { max: 3 }),
   D('IND-04', 'Explosives works', 'Industry', 1.2 * bn, 270, 0.04, BASE, { gdp: 0.018, trade: 0.02, pollution: 10, power: -0.06 }, `Turns 100 barrels of oil and 50 tonnes of Energy into 10 tonnes of explosives a turn, for missiles and shells.`, { max: 3 }),
   D('IND-05', 'Missile factory', 'Industry', 2.2 * bn, 360, 0.04, BASE, { gdp: 0.02, trade: 0.01, pollution: 4, power: -0.08 }, 'Makes one type of missile at a time, for our launchers, ships and silos.', { max: 2 }),
@@ -179,28 +180,18 @@ export const BUILDINGS: BuildingDef[] = [
   D('SOC-03', 'Informal settlement', 'Settlement', 0.01 * bn, 45, 0.02, [...STEEP, 'POLAR'], { living: -0.5, pollution: 3, gdp: 0.0008 }, 'Cheap housing thrown up by need: shelters people at once, with no water or sewers.', { minPop: 200_000, covers: 1e6, max: 4 }),
   D('SOC-04', 'City skyline', 'Settlement', 1.2 * bn, 900, 0.03, BASE, { gdp: 0.027, trade: 0.05, living: 0.9, pollution: 5, power: -0.4 }, 'A dense business and residential core: a city that earns.', { minPop: 1_000_000, covers: 3e6 }),
   // ---- State ---------------------------------------------------------------
-  D('GOV-01', 'Parliament', 'State', 0.4 * bn, 720, 0.03, BASE, { legitimacy: 2.5, power: -0.02 }, 'A chamber that gives the government a voice and a vote; raises legitimacy.', { covers: 50e6 }),
-  D('GOV-02', 'Presidential palace', 'State', 0.3 * bn, 540, 0.03, BASE, { legitimacy: 1.0, security: 0.3, power: -0.01 }, 'Seat of the head of state; a strong centre, a target for a coup.', { covers: 50e6 }),
   D('GOV-03', 'Police station', 'State', 0.05 * bn, 120, 0.1, STEEP, { security: 0.8, power: -0.01 }, 'Police for a province: crime down, more foreign agents caught, and some freedom gone.', { covers: 5e5, max: 6 }),
-  D('GOV-04', 'Prison', 'State', 0.2 * bn, 360, 0.08, BASE, { security: 0.5, legitimacy: -0.4, power: -0.03 }, 'Holds prisoners and foreign agents; a harsh state is a feared one.', { covers: 2e6, max: 3 }),
   D('GOV-05', 'Central bank', 'State', 0.35 * bn, 540, 0.03, BASE, { legitimacy: 0.8, power: -0.02 }, 'Keeps the currency steady: the state pays a tenth less on its debt.', { covers: 50e6 }),
   D('GOV-06', 'Cyber command', 'State', 0.45 * bn, 360, 0.06, STEEP, { security: 1.2, research: 24, power: -0.08 }, 'Guards networks and reaches into the enemy\'s.', { covers: 50e6, tech: 'cyber' }),
   // ---- Public life -----------------------------------------------------------
   D('LIF-01', 'School', 'Public life', 0.04 * bn, 270, 0.07, STEEP, { living: 0.7, research: 12 }, 'Teaches a district\'s children; pays back for a generation.', { covers: 3e5, max: 8 }),
   D('LIF-02', 'Market', 'Public life', 0.03 * bn, 120, 0.05, STEEP, { trade: 0.03, gdp: 0.0075, living: 0.3 }, 'A trading place: goods and gossip.', { covers: 4e5, max: 6 }),
-  D('LIF-03', 'Stadium', 'Public life', 0.35 * bn, 600, 0.04, BASE, { living: 0.4, legitimacy: 0.3, power: -0.02 }, 'Bread and circuses: cheers instead of riots.', { covers: 3e6, minPop: 300_000 }),
-  D('LIF-04', 'Place of worship', 'Public life', 0.03 * bn, 240, 0.04, [], { legitimacy: 0.1 }, 'A shrine, church or mosque: stability among the faithful.', { covers: 4e5, max: 6 }),
   D('LIF-05', 'Civil airport', 'Public life', 0.9 * bn, 540, 0.05, LEGACY.Airfield, { trade: 0.06, gdp: 0.073, pollution: 3, power: -0.05 }, 'Passengers and cargo by air; the same flat ground as an airfield.', { minPop: 300_000 }),
   // ---- Future developments (a tech year and research gate each) ---------------
   D('NXT-01', 'Fusion power station', 'Future', 18 * bn, 2400, 0.03, BASE, { power: 2.0, pollution: 0, gdp: 0.02 }, 'Power from the fusion of hydrogen: clean and nearly limitless.', { tech: 'fusion', water: 'water' }),
-  D('NXT-02', 'Arcology', 'Future', 12 * bn, 2000, 0.03, BASE, { living: 2.5, gdp: 0.011, pollution: -6, power: -1.2 }, 'A whole city under one roof: power-hungry, clean and dense.', { minPop: 2_000_000, covers: 8e6, tech: 'arcology' }),
-  D('NXT-03', 'Maglev line', 'Future', 3 * bn, 1100, 0.03, BASE, { trade: 0.1, gdp: 0.023, power: -0.3 }, 'Floating trains, faster than any other: moves people and goods without delay.', { tech: 'maglev' }),
-  D('NXT-04', 'Vertical farm', 'Future', 0.8 * bn, 400, 0.05, [...STEEP, 'POLAR'], { living: 0.8, pollution: -1, power: -0.2 }, 'Food grown in towers beside the city: a harvest in any weather.', { covers: 2e6, minPop: 500_000, tech: 'verticalFarm' }),
   D('NXT-05', 'Spaceport', 'Future', 6 * bn, 1500, 0.04, [...BASE, 'HILLS', 'HIGHLANDS', 'RAINFOREST'], { research: 150, trade: 0.02, legitimacy: 1.2, pollution: 3, power: -0.1 }, 'Launches satellites; a name in the world and the road to orbit.', { water: 'coast', tech: 'spaceflight' }),
   D('NXT-06', 'Data centre', 'Future', 1.4 * bn, 360, 0.06, BASE, { research: 60, gdp: 0.018, power: -0.5, pollution: 1 }, 'Rows of servers: the machine that runs the country.', { tech: 'datacentres' }),
   D('NXT-07', 'Drone port', 'Future', 0.7 * bn, 300, 0.05, [...BROKEN, ...SOFT], { defence: 0.06, trade: 0.02, power: -0.08 }, 'Hangars and pads for swarms of drones: the province is harder to take.', { max: 2, tech: 'drones' }),
-  D('NXT-08', 'Hydrogen plant', 'Future', 2.5 * bn, 700, 0.04, BASE, { power: 0.6, pollution: 0, gdp: 0.015 }, 'Splits water into clean fuel; stores power for a week.', { tech: 'hydrogen' }),
-  D('NXT-09', 'Carbon capture', 'Future', 1.8 * bn, 600, 0.06, [...STEEP, 'POLAR'], { pollution: -9, power: -0.3, legitimacy: 0.3 }, 'Pulls carbon out of the air and stores it.', { max: 3, tech: 'carbonCapture' }),
   D('NXT-10', 'Satellite ground station', 'Future', 0.5 * bn, 300, 0.05, BASE, { research: 30, security: 0.6, power: -0.05 }, 'Talks to satellites: imagery, signals and navigation.', { tech: 'satellites' }),
 ];
 
@@ -225,23 +216,10 @@ export function groundReason(kind: string, terrain: TerrainId | null, names: Rec
 
 /** What a damaged development gives (P-041): output share, and what repair costs. */
 export const DAMAGE = {
-  /** Output while pillaged, and while being repaired at 0 .. 1 progress (linear to `repairingTo`). */
-  pillagedOutput: 0,
-  repairingFrom: 0,
-  repairingTo: 0.6,
   /** Raw ground (an oil zone, a wheat zone) that is struck gives nothing for this many turns, whether or not works stand on it; its holder can pay to have it back in `groundFast`. */
   groundTurns: 12, groundFast: 4,
   /** ...at this price, whatever the ground ($, before the price level). */
   groundPrice: 0.05e9,
-  /** Repair price and time, as a share of building it new. */
-  repairCost: 0.35,
-  repairDays: 0.4,
-  /** Hit again before it is repaired: what repair costs and takes, in parts of the first repair, by the number of hits. The last one leaves nothing to repair. */
-  worse: [1, 2], destroyedAt: 3,
-  /** Share of a province's developments looted when it is taken; a raid or a strike hits one. */
-  captureShare: 0.6,
-  /** A pillaged building left alone this many days falls to ruin and is lost. */
-  ruinAfterDays: 1500,
   /** An AI nation orders a repair after this many days, and pays for it by the turn as we do; it asks again every week while it cannot. */
   aiWaitDays: 28,
 };

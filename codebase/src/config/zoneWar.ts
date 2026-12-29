@@ -19,6 +19,8 @@ export const ZONE_WAR = {
   plays: 240, quick: 48,
   /** Defenders whose main zone has fallen get nothing more; they lay down their arms after this many days (three turns) unless they are out by then. */
   cutOffDays: 21,
+  /** The town's health: what one strike or a week of shelling that hits takes of it (by kind, for a town of common weight), what a day of battle in it takes beside what the days of standing in it take, and for how long after a hit nothing is mended. Our picks. */
+  town: { strike: { guns: 0.12, fighter: 0.06, strike: 0.12, bomber: 0.25, drone: 0.06, helicopter: 0.05, missile: 0.12 } as Record<string, number>, battleDay: 0.5, quietDays: 7 },
   /** A main zone nobody defends: its police and militia hold out at most this long. One that was fought for falls with the battle. */
   walkInDays: 14,
 };

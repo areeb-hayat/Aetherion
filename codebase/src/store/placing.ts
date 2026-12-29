@@ -16,7 +16,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { supplyReach } from '@/store/landWar';
 import { giveKit, homeFor, kitWhyNot, madeOf, readyMade, tellMade } from '@/store/plants';
 import { owedBy } from '@/store/dealState';
-import { crewOf, landPlaces, priceOf, roomLeft, storagePerYear, turnsFor } from '@/store/recruit';
+import { batteryBill, crewOf, landPlaces, priceOf, roomLeft, storagePerYear, turnsFor } from '@/store/recruit';
 import { useUIStore, type MapPick } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, mapEnemies, stackFull, useUnitStore } from '@/store/unitStore';
@@ -126,8 +126,8 @@ function meant(pid: number, type: UnitType): number | null {
 }
 /** What it takes to stand one up: nothing but its people, where a factory made it. */
 export function priceToStand(code: string): { money: number; turns: number } {
-  const me = playerActor() ?? '', x = modelByCode.get(code)!, u = unitOf(code);
-  return u ? { money: crewOf(me, code).money, turns: u.turns } : { money: priceOf(me, x.type, code), turns: turnsFor(me, x.type, code) };
+  const me = playerActor() ?? '', x = modelByCode.get(code)!, u = unitOf(code), b = batteryBill(me, code);
+  return b ? { money: b.money, turns: turnsFor(me, x.type, code) } : u ? { money: crewOf(me, code).money, turns: u.turns } : { money: priceOf(me, x.type, code), turns: turnsFor(me, x.type, code) };
 }
 /** What the next unit will be called: its country's next free name, another one after a Shuffle, or what was typed. */
 const naming = { turn: 0, typed: '' };
@@ -146,7 +146,7 @@ export function askPlace(code: string): Did {
   const none = noPlace(code); if (none) return { ok: false, reason: none.says };
   naming.turn = 0; naming.typed = '';
   const name = { of: () => naming.typed || nextName(code).whole, shuffle: () => { naming.turn++; naming.typed = ''; }, set: (v: string) => { naming.typed = v.trim().slice(0, 60); } };
-  const p = priceToStand(code), word = label(code), cost = p.money > 0 ? ` Its people and trucks cost ${money(p.money)}.` : '', when = p.turns <= 1 ? 'It stands there next turn.' : `It stands there in ${p.turns} turns.`;
+  const p = priceToStand(code), word = label(code), cost = p.money > 0 ? ` ${batteryBill(me, code) ? 'Its launchers' : 'Its people and trucks'} cost ${money(p.money)}.` : '', when = p.turns <= 1 ? 'It stands there next turn.' : `It stands there in ${p.turns} turns.`;
   begin({
     label: `Where shall the new ${word} stand?`, placing: code, valid: new Set(lit.keys()), zones: litZones,
     hint: (pid, zone) => { const z = onAnyZone(x.type) ? zone : lit.get(pid)?.[0]; return z == null || !lit.get(pid)?.includes(z) ? null : zoneSays(x.type, z, me); },

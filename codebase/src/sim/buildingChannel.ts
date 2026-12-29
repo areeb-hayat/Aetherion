@@ -46,7 +46,10 @@ export interface BuildingWork {
 export const work: BuildingWork = { room: () => 0, heal: () => 1, closer: () => 0, warned: () => false, interest: () => 1, guard: () => 0 };
 export const setBuildingWork = (w: BuildingWork) => { Object.assign(work, w); };
 
-export type PillageCause = 'capture' | 'raid' | 'strike' | 'sabotage' | 'nuke';
+/** Does anything with health of its own stand on a zone (store/zoneSiege), and marks that change when that may have changed. */
+export const standing: { on: (pid: number, zone: number) => boolean; mark: () => readonly unknown[] } = { on: () => false, mark: () => [] };
+
+export type PillageCause = 'raid' | 'strike' | 'sabotage' | 'nuke';
 let handler: (pid: number, cause: PillageCause, gameHours: number) => number | void = () => {};
 export const onPillage = (fn: typeof handler) => { handler = fn; };
 /** War calls this when a district is taken, raided or struck. */

@@ -3,6 +3,8 @@
  * Screens reach all of it through `store/stockpiles`, which re-exports the views below. The arithmetic is sim/stockMarket.
  * Stock itself stays in `useStockpiles`; what arrived by trade is remembered here as `imported` and can never be sold on.
  */
+import { RANK } from '@/config/ores';
+import { rankPrice, squeezed, squeezePrice } from '@/store/producers';
 import { uraniumFriend } from '@/sim/stockChannel';
 import { whole, type Bits } from '@/sim/bits';
 import { amountGoods, amountOf } from '@/lib/amount';
@@ -362,7 +364,7 @@ function setPrices(world = sides()): void {
     n0[k] = st.n0?.[k] ?? n;
     // the opening price is the price of the opening world: what counts is how far wanted and offered have moved since
     even[k] = st.even?.[k] ?? (want > 0 && off > 0 ? want / off : 1);
-    price[k] = standardPrice(p0[k], index[k], want / even[k], off, n, n0[k]);
+    { const p = standardPrice(p0[k], index[k], want / even[k], off, n, n0[k]); price[k] = p === null ? p : p * squeezePrice(id); }
     aiStep[k] = aiMarkup(n, n0[k], off, want / even[k]);
   });
   useMarket.setState({ sellers, offered, wanted, price, last: st.price ?? price, aiStep, n0, even });
@@ -754,7 +756,7 @@ export const posts = (): readonly Post[] => useMarket.getState().posts;
 export function canPost(res: StockId, aTurn = false): number {
   const me = playerActor(), s = me ? sideOf(me) : undefined;
   if (aTurn) return s ? Math.max(0, Math.floor(s.made[STOCK_IDS.indexOf(res)] - s.use[STOCK_IDS.indexOf(res)] - contractFlow(me, me!, STOCK_IDS.indexOf(res), 'out') - useMarket.getState().posts.reduce((n, p) => n + (p.res === res && p.turns ? p.units : 0), 0) + 1e-6)) : 0;
-  return s ? Math.max(0, Math.floor(s.own[STOCK_IDS.indexOf(res)] - posted(res) + 1e-6)) : 0;
+  return s ? Math.max(0, Math.floor((s.own[STOCK_IDS.indexOf(res)] - posted(res)) * (squeezed(res) === me ? RANK.squeeze.own : 1) + 1e-6)) : 0;
 }
 /** Put goods up for sale. Buyers come forward at the end of the turn. */
 export function post(res: StockId, units: number, markup: Markup, turns?: number): Result {
@@ -783,6 +785,7 @@ const lacks = (me: string, s: Side, k: number): number => {
   const war = s.flow.extra[k] - Math.max(0, s.made[k] - (s.use[k] - s.flow.extra[k]));
   return Math.max(wantOf(me, s, k), STOCK_IDS[k] === 'AMMO' || STOCK_IDS[k] === 'BLAST' ? war : 0);
 };
+const named = (id: StockId): number => 1 + rankPrice(playerActor() ?? '', id); // a name for it: whoever makes the most sells dearer
 /** The end of a turn: who wants what we have up, and what each would pay. */
 function callBids(world: Map<string, Side>): void {
   const me = playerActor(), st = useMarket.getState();
@@ -801,7 +804,7 @@ function callBids(world: Map<string, Side>): void {
       if (l.blocked || l.arrives <= 0) continue;
       const cover = s.use[k] > 0 ? (s.own[k] + s.imp[k]) / s.use[k] : Infinity, top = aiCeiling(cover) - (l.sanctioned ? R.sanction : 0) - (l.duty ?? 0);
       if (top < p.markup - 1e-9) continue;
-      const each = Math.max(price * (1 + p.markup), price * (1 + (p.markup + top) / 2) * (1 - (R.post.feeling * opinion(s.id, me)) / 100)), turns = Math.min(R.post.most, R.post.turns * (1 + Math.floor((top - p.markup) / 0.15 + 1e-6)));
+      const each = named(p.res) * Math.max(price * (1 + p.markup), price * (1 + (p.markup + top) / 2) * (1 - (R.post.feeling * opinion(s.id, me)) / 100)), turns = Math.min(R.post.most, R.post.turns * (1 + Math.floor((top - p.markup) / 0.15 + 1e-6)));
       // what it lacks is in its budget already; past that it can put in a small part of a week's income
       const purse = s.use.reduce((n, u, i) => n + Math.max(0, u - s.made[i]) * p0[i], 0) + R.aiMoneyShare * weeklyRevenue(s.id);
       const n = Math.floor(p.turns ? Math.min(units, need, purse / each) : Math.min(units, need * turns, Math.max(0, s.cap[k] - s.own[k] - s.imp[k]) || need, purse / each));

@@ -40,7 +40,7 @@ const isGun = (u: Unit | undefined) => !!u && !!ROLES[u.type]?.support;
 
 function landChoice(pid: number, me: string): Choice {
   if (world(pid)?.isSea) return { goers: [], why: 'Brigades do not fight at sea' };
-  const there = useUnitStore.getState().units.filter((u) => u.nation === me && u.location === pid && isActive(u) && u.strength > 0 && !u.order && domainOfType(u.type) === 'land' && u.type !== 'SUPPORT').map((u) => ({ id: u.id, days: 0 }));
+  const there = useUnitStore.getState().units.filter((u) => u.nation === me && u.location === pid && isActive(u) && u.strength > 0 && !u.order && domainOfType(u.type) === 'land').map((u) => ({ id: u.id, days: 0 }));
   const goers = [...there, ...helpFor(pid, me, FLOW.most).filter((x) => x.days <= FLOW.days).map((x) => ({ id: x.u.id, days: x.days }))].slice(0, FLOW.most);
   return goers.some((g) => !isGun(unitOf(g.id))) ? { goers } : goers.length ? { goers, why: undefined } : { goers, why: 'No brigade of ours is free and near enough' };
 }
@@ -55,7 +55,7 @@ function strikeChoice(arm: 'air' | 'naval', pid: number, zone: number | null, me
 }
 /** Warships that can sail in and fight the ships there. */
 function sailChoice(cell: number, me: string): Choice {
-  const goers = useUnitStore.getState().units.filter((u) => u.nation === me && domainOfType(u.type) === 'naval' && isActive(u) && u.strength > 0 && !u.order && u.type !== 'CARRIER' && u.type !== 'AMPHIBIOUS' && u.type !== 'AUXILIARY')
+  const goers = useUnitStore.getState().units.filter((u) => u.nation === me && domainOfType(u.type) === 'naval' && isActive(u) && u.strength > 0 && !u.order && u.type !== 'CARRIER' && u.type !== 'AMPHIBIOUS')
     .flatMap((u) => { const c = plotCourse(u, cell); return c ? [{ id: u.id, days: Math.max(0, c.hours - marchLeft(u)) / 24 }] : []; }).filter((x) => x.days <= FLOW.days).sort((a, b) => a.days - b.days).slice(0, FLOW.most);
   return goers.length ? { goers } : { goers, why: 'No warship of ours is free and near enough' };
 }

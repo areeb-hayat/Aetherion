@@ -115,12 +115,14 @@ export const GRID = {
   slack: { tight: 0.2, usual: 0.3, easy: 0.6 } as Record<Slack, number>, slackMost: 0.25,
   /** Of what a country uses on the first day: how much its towns, its works and mines, and its arms works take. */
   share: { towns: 0.62, civil: 0.34, arms: 0.04 } as Record<PowerGroup, number>,
-  /** The need follows the people for this part, and the income for the rest (as its Energy does, config/stockpiles). */
-  people: 0.4,
+  /** How much more a better life needs: the use of a head grows as its income to this power. */
+  lives: 0.6,
   /** The power companies keep up with the towns, but for this much a year for the root of the need, in GW: that is the state's to build. In a country that uses less than `least` they do it all. */
   companies: { gap: 0.1, least: 3 },
-  /** Energy (thousand tonnes) a gigawatt takes a turn: in the old stations, and in new ones. */
-  oldBurn: 40, burn: { 'PWR-01': GRID_BURN.coal, 'PWR-07': GRID_BURN.gas } as Readonly<Record<string, number>>,
+  /** Energy (thousand tonnes) a gigawatt takes a turn in the old stations, at most; and the most of a country's Energy they took on the first day. */
+  oldBurn: 40, oldMost: 0.8,
+  /** What a gigawatt takes a turn in a new station, and of which good. */
+  fires: { 'PWR-07': { id: 'POWER', per: GRID_BURN.gas }, 'PWR-01': { id: 'POWER', per: GRID_BURN.coal }, 'PWR-08': { id: 'OIL', per: GRID_BURN.oil } } as Readonly<Record<string, { id: 'POWER' | 'OIL'; per: number }>>,
   /** What draws and has no figure of its own (config/buildings `eff.power`): a mine or a well; a base, by its kind; GW. */
   mine: 0.03, base: { ACADEMY: 0.02, AIR_BASE: 0.04, NAVAL_YARD: 0.05 } as Readonly<Record<string, number>>,
   /** Dark towns: unrest points a turn, and the share of their income that is lost, when nothing comes at all. */
@@ -136,16 +138,21 @@ export const GRID = {
 } as const;
 
 /** The stations that burn Energy, those that burn uranium, and the ones that burn nothing. */
-export const FUELLED = Object.keys(GRID.burn);
+export const FUELLED = Object.keys(GRID.fires);
+/** The stations that burn something, in the order they are fired up: whoever stands behind rests first. The player may turn it round. */
+export type Fire = 'gas' | 'coal' | 'old' | 'oil';
+export const FIRES: readonly Fire[] = ['gas', 'coal', 'old', 'oil'];
+export const FIRE_NAME: Record<Fire, string> = { gas: 'New gas stations', coal: 'New coal stations', old: 'Our old gas and coal stations', oil: 'Oil stations' };
+export const FIRE_CODE: Partial<Record<Fire, string>> = { gas: 'PWR-07', coal: 'PWR-01', oil: 'PWR-08' };
 export const ATOM_STATION = 'PWR-02';
 const GW = new Map(BUILDINGS.map((b) => [b.code, b.eff.power ?? 0]));
 /** GW it makes at full work; 0 for whatever is no station. */
 export const makesGw = (code: string): number => Math.max(0, GW.get(code) ?? 0);
 const isMine = (b: BuildingDef) => b.group === 'Resources' && ['RES-01', 'RES-02', 'RES-03', 'RES-10', 'RES-11', 'RES-12', 'RES-14'].concat(MINES).includes(b.code);
-const MINES = ['RES-19', 'RES-20', 'RES-21', 'RES-22', 'RES-23', 'RES-25', 'RES-26', 'RES-27', 'RES-28', 'RES-29'];
+const MINES = ['RES-20', 'RES-21', 'RES-22', 'RES-23', 'RES-25', 'RES-26', 'RES-27', 'RES-28', 'RES-29'];
 const DRAWS = new Map(BUILDINGS.map((b) => [b.code, (b.eff.power ?? 0) < 0 ? -b.eff.power! : isMine(b) ? GRID.mine : 0]));
 /** GW it needs at full work; 0 for whatever needs none. */
 export const drawsGw = (code: string): number => DRAWS.get(code) ?? 0;
 const ARMS = new Set(['IND-05', 'IND-06', 'IND-07', 'IND-08', 'NXT-07', 'GOV-06']);
 /** Which of the three it is cut with. */
-export const groupOfWorks = (code: string): PowerGroup => (ARMS.has(code) || code.startsWith('MIL-') ? 'arms' : /^(IND|RES|PWR|SEA)-/.test(code) || code === 'NXT-06' || code === 'NXT-09' ? 'civil' : 'towns');
+export const groupOfWorks = (code: string): PowerGroup => (ARMS.has(code) || code.startsWith('MIL-') ? 'arms' : /^(IND|RES|PWR|SEA)-/.test(code) || code === 'NXT-06' ? 'civil' : 'towns');

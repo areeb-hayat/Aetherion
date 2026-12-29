@@ -109,19 +109,18 @@ export function wayChecks({ run, ok, freshCampaign, war }: Kit) {
     ok(STRAITS.filter((s) => s.shores).every((s) => s.shores!.every((p) => [...neighbours(p), p].length > 0 && !W().get(p)!.isSea)), 'every shore named is a province');
   });
 
-  run('real: ways 6: weeks at sea, room at sea, and hired ships', () => {
+  run('real: ways 6: weeks at sea and room at sea', () => {
     freshCampaign('USA');
     useUnitStore.getState().ensureOrbat('USA');
     const far = sea(175, -48), frig = useUnitStore.getState().units.find((u) => u.nation === 'USA' && u.type === 'FRIGATE')!;
-    const live = (weeks: number, helped: boolean) => {
-      let list: Unit[] = [{ ...frig, location: far, order: undefined, strength: 1, awaySince: undefined }, ...(helped ? [{ ...frig, id: 'aux', type: 'AUXILIARY', model: undefined, location: far, order: undefined, strength: 1, awaySince: undefined } as Unit] : [])];
+    const live = (weeks: number) => {
+      let list: Unit[] = [{ ...frig, location: far, order: undefined, strength: 1, awaySince: undefined }];
       const start = useSimStore.getState().gameHours;
       for (let d = 0; d <= weeks * 7; d++) { useSimStore.setState({ gameHours: start + d * 24 }); list = seaDay(list, start + d * 24); }
       useSimStore.setState({ gameHours: start });
       return list[0].strength;
     };
-    ok(live(AT_SEA.weeks, false) === 1 && live(AT_SEA.weeks + 10, false) < 0.75, `off New Zealand a frigate is whole for ${AT_SEA.weeks} weeks and at ${Math.round(live(AT_SEA.weeks + 10, false) * 100)}% ten weeks later`);
-    ok(live(AT_SEA.weeks + 6, true) === 1, 'a support ship beside it doubles the time');
+    ok(live(AT_SEA.weeks) === 1 && live(AT_SEA.weeks + 10) < 0.75, `off New Zealand a frigate is whole for ${AT_SEA.weeks} weeks and at ${Math.round(live(AT_SEA.weeks + 10) * 100)}% ten weeks later`);
     const cell = sea(-60, 38), fleet = useUnitStore.getState().units.filter((u) => u.nation === 'USA' && ['FRIGATE', 'DESTROYER', 'SUBMARINE'].includes(u.type)).slice(0, AT_SEA.room + 4);
     const sent = fleet.map((u) => useUnitStore.getState().sail(u.id, cell)), took = sent.filter((r) => r.ok).length;
     ok(took === AT_SEA.room && /room/i.test(sent[sent.length - 1].reason ?? '') && seaRoom(useUnitStore.getState().units, 'USA', cell) === 0, `${took} ships fill a stretch of sea; the next is told why (${sent[sent.length - 1].reason})`);
@@ -152,7 +151,7 @@ export function wayChecks({ run, ok, freshCampaign, war }: Kit) {
   run('real: ways 8: the tunnel, the bridges and the causeway, each of which can be blown up', () => {
     freshCampaign('GBR');
     const all = () => true, foot = (a: number, b: number) => findRoute('ARMOURED', a, b, (p) => all() && !W().get(p)!.isSea);
-    for (const [what, a, b] of [['France to Britain', town(2.35, 48.85), town(-0.1, 51.5)], ['Sweden to Denmark', town(18.05, 59.3), town(12.55, 55.68)], ['Bahrain to Saudi Arabia', CROSSINGS[4].a, CROSSINGS[4].b], ['Tokyo to Hokkaido', town(139.7, 35.7), town(141.35, 43.05)]] as const) {
+    for (const [what, a, b] of [['France to Britain', town(2.35, 48.85), town(-0.1, 51.5)], ['Sweden to Denmark', 12016, 5357], ['Bahrain to Saudi Arabia', CROSSINGS[4].a, CROSSINGS[4].b], ['Tokyo to Hokkaido', town(139.7, 35.7), town(141.35, 43.05)]] as const) {
       const r = foot(a, b); ok(!!r, `tanks go from ${what} (${r ? (r.hours / 168).toFixed(1) : '-'} weeks)`);
     }
     ok(CROSSINGS.every((c) => adjacent(c.a, c.b) && adjacent(c.b, c.a)), `${CROSSINGS.length} crossings stand on the first day`);

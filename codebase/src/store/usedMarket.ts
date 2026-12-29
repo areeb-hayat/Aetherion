@@ -50,7 +50,7 @@ const code = (u: Unit): string => u.model ?? PLAIN[u.type] ?? '';
 export const whatIs = (u: Unit): string => modelByCode.get(code(u))?.name ?? UNIT_TYPES[u.type].label;
 const say = (severity: 'INFO' | 'MEDIUM' | 'HIGH', headline: string, detail: string) => useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', kind: 'forces', severity, headline, detail });
 /** What sails, flies, rolls or fires: a brigade on foot has nothing to sell, and what circles the earth stays there. */
-export const canBeSold = (type: UnitType): boolean => type !== 'INFANTRY' && type !== 'SUPPORT' && !type.endsWith('SAT') && !!PLAIN[type];
+export const canBeSold = (type: UnitType): boolean => type !== 'INFANTRY' && !!PLAIN[type];
 /** What lies on offer, in words. */
 export const lotIs = (l: Pick<Lot, 'unit' | 'goods'>): string => (l.unit ? whatIs(l.unit) : l.goods ? goodsSay(l.goods.design, l.goods.count) : '');
 const goodsSay = (design: string, n: number): string => { const u = unitOf(design), name = DESIGNS[design].name; return isKit(design) || !u ? pieces(n, design) : u.size === 1 ? name : `A new ${u.word} of ${pieces(n, design)}`; };
@@ -85,7 +85,7 @@ export function wontSell(seller: string, buyer: string): string | null {
   const friend = foesOf(buyer).find((f) => sworn(seller, f)); return friend ? `They will not arm us against ${nm(friend)}` : null;
 }
 /** Fewer brigades than a country of its size keeps. */
-const landShort = (n: string, army: readonly Unit[]): boolean => army.filter((u) => domainOfType(u.type) === 'land' && u.type !== 'SUPPORT').length < Math.min(ORBAT.cap, sizeFor(n).brigades);
+const landShort = (n: string, army: readonly Unit[]): boolean => army.filter((u) => domainOfType(u.type) === 'land').length < Math.min(ORBAT.cap, sizeFor(n).brigades);
 /** Crates it would take: missiles it holds too few of and cannot make, or a unit it is short of. */
 function shortGoods(n: string, design: string, army: readonly Unit[]): 'none' | 'few' | null {
   if (design === INTERCEPTOR || isMissileId(design)) {

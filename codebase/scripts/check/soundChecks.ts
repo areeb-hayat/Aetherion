@@ -42,7 +42,7 @@ export function soundChecks({ run, ok, freshCampaign }: Tools): void {
     useStatecraft.setState({ ultimatums: [{ id: 'u', from: 'PAK', to: 'IND', demands: [], sentAt: 0, answerAt: 0, deadline: 1e6, state: 'sent' }] as never }); ok(is('tense'), 'tense under an ultimatum'); useStatecraft.setState({ ultimatums: [] });
     const D = useDiplomacyStore.getState(); D.act('attack', 'PAK'); const war = Object.keys(useDiplomacyStore.getState().wars).find((k) => k.includes('IND'));
     ok(!!war && (is('tense') || is('war')), 'a war without a fight is tense'); useDiplomacyStore.setState({ wars: {} });
-    useVictories.setState({ won: { nation: 'IND', victory: 'economy', at: 0 }, on: false }); ok(is('victory'), 'we win'); useVictories.setState({ won: { nation: 'USA', victory: 'economy', at: 0 } }); ok(is('defeat'), 'somebody else wins');
+    useVictories.setState({ won: { nation: 'IND', at: 0 }, on: false }); ok(is('victory'), 'we win'); useVictories.setState({ won: { nation: 'USA', at: 0 } }); ok(is('defeat'), 'somebody else wins');
     useVictories.setState({ on: true }); ok(is('day'), 'and we play on in peace'); useVictories.setState({ won: null, on: false });
     useReign.setState({ end: { cause: 'conquest', why: '', date: '', view: {} as never } }); ok(is('defeat'), 'our country falls'); useReign.setState({ end: null });
     useSessionStore.setState({ screen: 'menu' }); ok(is('title'), 'and the menu has its own'); useSessionStore.setState({ screen: 'playing' });

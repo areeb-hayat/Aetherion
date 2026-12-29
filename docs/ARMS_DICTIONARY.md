@@ -7,7 +7,7 @@ Every number of the arms track (D3): the made goods, the plants, what each desig
 | Goods | Made at | A turn | Out of |
 |---|---|---|---|
 | Steel | Steelworks | 10 | 1.6 materials, 0.8 energy |
-| Aluminium | Smelter | 8 | 0.35 materials, 0.5 energy |
+| Aluminium | Recycling plant | 4 | 0.2 energy |
 | Electronics | Electronics plant | 4 | 4 rare materials, 0.2 energy |
 | Explosives | Explosives works | 10 | 0.1 oil, 0.05 energy |
 
@@ -22,7 +22,7 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Large shield site | 5 |
 | Bunkers | 2 |
 | Deep bunkers | 6 |
-| Smelter | 4 |
+| Recycling plant | 4 |
 | Electronics plant | 3 |
 | Explosives works | 4 |
 | Missile factory | 6 |
@@ -67,7 +67,6 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Sixth-generation fighter | $250M | 0.5 steel, 3 aluminium, 3 electronics, 0.2 explosives, 1 rare materials | 0.6 | 18 | Sixth-generation fighters, 2032 | none |
 | Corvette | $350M | 12 steel, 2 aluminium, 2 electronics, 1 explosives | one in 4 turns | 1 | open to all | all |
 | Frigate | $800M | 30 steel, 4 aluminium, 5 electronics, 2 explosives, 1 rare materials | one in 6 turns | 1 | Frigates, 2026 | generation 2.5 and newer |
-| Gun destroyer | $700M | 45 steel, 3 aluminium, 2 electronics, 3 explosives | one in 8 turns | 1 | open to all | all |
 | Missile destroyer | $1.8B | 60 steel, 8 aluminium, 12 electronics, 5 explosives, 3 rare materials | one in 10 turns | 1 | Missile destroyers, 2026 | generation 3 and newer |
 | Amphibious assault ship | $1.5B | 90 steel, 6 aluminium, 5 electronics, 1 explosives | one in 14 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
 | Helicopter carrier | $3B | 150 steel, 10 aluminium, 12 electronics, 2 explosives, 2 rare materials | one in 22 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
@@ -90,6 +89,8 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Missile launcher | $6M | 0.4 steel, 0.2 aluminium, 0.4 electronics | 3 | 18 | open to all | all |
 | Ballistic missile launcher | $8M | 0.6 steel, 0.2 aluminium, 0.3 electronics | 3 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
 | Coastal anti-ship battery | $6M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
+| Medium-range air defence | $7M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | open to all | all |
+| Long-range air defence | $20M | 0.6 steel, 0.3 aluminium, 1 electronics | 2 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
 | Modern rifles | $0.4M | 0.1 steel, 0.05 aluminium | 10 | 40 | Modern rifles, 2026 | generation 3 and newer |
 | Smart-sight rifles | $1.5M | 0.1 steel, 0.05 aluminium, 0.2 electronics | 8 | 40 | Smart-sight rifles, 2030 | none |
 | Anti-tank weapons | $3M | 0.05 steel, 0.1 aluminium, 0.15 electronics, 0.3 explosives | 8 | 40 | open to all | all |

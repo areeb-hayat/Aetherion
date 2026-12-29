@@ -284,7 +284,7 @@ export function NationCard({ id }: { id: string }) {
 export function SkyLine({ pid }: { pid: number }) {
   const sky = useWarfare((s) => s.skies[pid]);
   if (!sky) return null;
-  return <Stat label="The sky" value={sky === 'ours' ? 'Ours' : sky === 'theirs' ? 'Theirs' : 'Fought over'} bad={sky === 'theirs'} why="Who has the stronger patrols here. Whoever holds it strikes with fewer losses." />;
+  return <Stat label="The sky" value={sky === 'ours' ? 'Ours' : sky === 'theirs' ? 'Theirs' : 'Fought over'} bad={sky === 'theirs'} why="Whose fighters are stronger here; they guard what is in their reach by themselves. Whoever holds it strikes with fewer losses." />;
 }
 
 /** On the card of a place we hold: who could come and stand here, and whether new units gather here. On an enemy's: who could attack it, at what odds. */

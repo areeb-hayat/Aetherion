@@ -43,7 +43,7 @@ import { useStatsStore } from '@/store/statsStore';
 import type { WarTally } from '@/config/stats';
 
 const DAY = 24;
-const SOFT = new Set(['ARTILLERY', 'SAM_LONG', 'SAM_SHORT', 'BALLISTIC', 'CRUISE', 'AEW']);
+const SOFT = new Set(['ARTILLERY', 'SAM_LONG', 'SAM_MEDIUM', 'BALLISTIC', 'CRUISE']);
 
 export function operationsDay(gameHours: number, seen: (nation: string) => ReadonlySet<string> | undefined) {
   const store = useUnitStore.getState();
@@ -85,7 +85,7 @@ export function operationsDay(gameHours: number, seen: (nation: string) => Reado
   for (const u of units0) {
     if (!isActive(u) || u.strength <= 0) continue;
     const dom = domainOfType(u.type);
-    if (dom !== 'land' && dom !== 'missile' && u.type !== 'AEW') continue;
+    if (dom !== 'land' && dom !== 'missile') continue;
     const list = landAt.get(u.location);
     if (list) list.push(u);
     else landAt.set(u.location, [u]);

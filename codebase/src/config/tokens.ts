@@ -325,7 +325,6 @@ export const mapViz = {
       tea: '#7fa35c',
       rubber: '#556b52',
       iron: '#963c2e',
-      copper: '#cc7a3b',
       bauxite: '#b8695a',
       nickel: '#9aa3ad',
       zinc: '#7c8aa0',

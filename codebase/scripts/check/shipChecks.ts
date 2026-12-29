@@ -1,7 +1,6 @@
 /** Slice 16: what is in the installer is what the game needs, nothing more; the texts around it are true; the guide says what the game does. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { NAME } from '@/config/meta';
-import { VICTORIES } from '@/config/victories';
 import { UNSHIPPED } from '../unshipped.mjs';
 
 interface Kit { run: (name: string, fn: () => void) => void; ok: (cond: boolean, what: string) => void }
@@ -24,7 +23,7 @@ export function shipChecks({ run, ok }: Kit): void {
     ok([app.productName, app.mainBinaryName, app.app.windows[0].title].every((n) => n === NAME) && readFileSync('index.html', 'utf8').includes(`<title>${NAME}</title>`) && guide.includes(`<h1>${NAME}</h1>`), `one name everywhere the player looks: ${NAME}`);
     const seen = walk('src').filter((f) => /\.tsx$/.test(f)).map((f) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')).join('\n'); ok(!/Aetherion|AETHERION/.test(seen + guide + readFileSync('../docs/MANUAL.md', 'utf8')), 'and the old one nowhere'); ok(conf.bundle.targets.join() === 'nsis', 'one installer');
     ok(![conf.bundle.shortDescription, conf.bundle.longDescription, cargo, guide].some((t) => /real-time/i.test(t)) && /turn-based/.test(conf.bundle.longDescription), 'nothing calls it a real-time game');
-    ok(Object.values(VICTORIES).every((v) => guide.includes(`<b>${v.label}:</b>`)) && /8 to 12 hours/.test(guide) && !/Grand campaign|One evening|Grim/.test(guide), 'the guide names the five victories and how long a game is');
+    ok(/half of the world/i.test(guide) && /8 to 12 hours/.test(guide) && !/Grand campaign|One evening|Grim/.test(guide), 'the guide names the one way to win and how long a game is');
     ok(/does not know the maker/.test(guide) && /Your saves stay/.test(guide) && /Test the speed/.test(guide), 'it warns of the question Windows asks, and says what happens to saves');
     ok(guide.replace(/<style>[\s\S]*?<\/style>|<[^>]+>/g, ' ').split(/\s+/).length < 620, 'and is one page'); ok(!/[—]|TODO|undefined/.test(guide), 'in plain words');
     const credits = readFileSync('../CREDITS.md', 'utf8'), main = readFileSync('src/main.tsx', 'utf8'), deps = Object.keys((JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies: Record<string, string> }).dependencies), papers = readFileSync('../THIRD_PARTY_LICENSES.md', 'utf8');
@@ -36,7 +35,7 @@ export function shipChecks({ run, ok }: Kit): void {
     const src = (p: string) => readFileSync(`src/${p}`, 'utf8');
     ok(/<SafetyNet><App \/><\/SafetyNet>/.test(src('main.tsx')) && !/^import .*SafetyNet/m.test(src('main.tsx')), 'a screen that cannot be drawn says so and offers a way on, and brings no store in before the save is read');
     ok(/!v \|\| v\.id === seen/.test(src('features/state/NewGovernment.tsx')) && /!busy/.test(src('features/state/NewGovernment.tsx')) && !/gov-banner/.test(src('features/state/NewGovernment.tsx')), 'a new government is told once the week is over, on one card, and no banner stays behind');
-    for (const [p, n] of [['features/winning/Ages.tsx', 2], ['features/menu/Welcome.tsx', 1], ['features/menu/MainMenu.tsx', 1], ['features/state/NewGovernment.tsx', 1]] as const) ok((src(p).match(/<Modal esc /g) ?? []).length >= n, `Esc closes the cards of ${p}`);
+    for (const [p, n] of [['features/winning/EventCard.tsx', 1], ['features/menu/Welcome.tsx', 1], ['features/menu/MainMenu.tsx', 1], ['features/state/NewGovernment.tsx', 1]] as const) ok((src(p).match(/<Modal esc /g) ?? []).length >= n, `Esc closes the cards of ${p}`);
     const whole = ['map/land/Steps.ts', 'map/land/Names.ts', 'map/art/PaperRivers.ts', 'map/core/GlobeScene.ts'].filter((p) => !src(p).includes('wholeGlobe()')); ok(!whole.length, `no shape as large as the globe is measured point by point while the player waits${whole.length ? `: ${whole.join(', ')}` : ''}`);
   });
 }

@@ -54,7 +54,7 @@ export const RESOURCES = {
   // things that grow
   cotton: lies(4, '#5b7038', '#e6e0d0', '#9a7a55'), coffee: lies(4, '#3f5a30', '#587038', '#94583c'), cocoa: lies(4, '#4c5d2c', '#6b6a30', '#8a5a34'), sugar: lies(2, '#93ab4e', '#a9bb62', '#7f9a42'), tea: lies(4, '#5f8a3a', '#7ba348', '#8c7a50'), rubber: lies(4, '#48663c', '#5f7a4a', '#8a7452'), timber: lies(4, '#3f5a3c', '#54704a', '#7d6a4a'),
   // ores and stones
-  iron: lies(3, '#8a3d2a', '#a8573a', '#b0705a'), copper: lies(3, '#3f8f78', '#b06a3c', '#a88a62'), bauxite: lies(3, '#b5532f', '#cf7a48', '#c08058'), nickel: lies(3, '#6f8f5a', '#93a86a', '#9a8a60'), zinc: lies(3, '#7f8fa3', '#a5b2c0', '#a09a92'), tin: lies(3, '#6d6a66', '#9a938a', '#a89478'), phosphate: lies(3, '#e2d8bd', '#cbbd98', '#d8ccae'),
+  iron: lies(3, '#8a3d2a', '#a8573a', '#b0705a'), bauxite: lies(3, '#b5532f', '#cf7a48', '#c08058'), nickel: lies(3, '#6f8f5a', '#93a86a', '#9a8a60'), zinc: lies(3, '#7f8fa3', '#a5b2c0', '#a09a92'), tin: lies(3, '#6d6a66', '#9a938a', '#a89478'), phosphate: lies(3, '#e2d8bd', '#cbbd98', '#d8ccae'),
   gold: lies(3, '#d6a432', '#a88046', '#c0a064'), gems: lies(3, '#4f78b5', '#8a5aa8', '#8d8a8c'), rare_earths: lies(3, '#b0668a', '#d08a5c', '#b89a90'), lithium: lies(8, '#4fb3ab', '#b9cf8a', '#e8dfae'), cobalt: lies(3, '#2f56a0', '#5a7fc0', '#7f8698'), titanium: lies(10, '#4a4844', '#76736c', '#c9b68c'),
   // the levels of a mine take the colours of its ore
   stone: lies(6, '#9a8f7e', '#b3a894', '#a3957c'),
@@ -63,7 +63,7 @@ export const RESOURCES = {
 } satisfies Record<string, { kind: number; c: string[] }>;
 export type ResourceId = keyof typeof RESOURCES;
 /** The levels of an open mine: the same colours, another pattern. */
-const MINES = ['coal', 'uranium', 'iron', 'copper', 'bauxite', 'nickel', 'zinc', 'tin', 'phosphate', 'gold', 'gems', 'rare_earths', 'cobalt'] as const;
+const MINES = ['coal', 'uranium', 'iron', 'bauxite', 'nickel', 'zinc', 'tin', 'phosphate', 'gold', 'gems', 'rare_earths', 'cobalt'] as const;
 export type HoldId = ResourceId | `${(typeof MINES)[number]}Mine`;
 /** Every pattern by its number in the shader. */
 const table: Record<string, { kind: number; c: string[] }> = { ...RESOURCES, ...Object.fromEntries(MINES.map((m) => [`${m}Mine`, { ...RESOURCES[m], kind: 6 }])) };

@@ -23,7 +23,7 @@ export interface SeaGate { id: string; name: string; ends: readonly [number, num
 
 export const AT_SEA = {
   /** Weeks a ship lasts out of reach of a friendly port, and with a support ship beside it. */
-  weeks: 8, withSupport: 16,
+  weeks: 8,
   /** Strength lost for each week more, never below `least`. */
   perWeek: 0.03, least: 0.3,
   /** A computer's ship starts for home this many weeks out. */

@@ -19,7 +19,7 @@ import { KM_PER_UNIT, ORBAT, UNIT_TYPES } from '@/config/units';
 import { specOf } from '@/config/unitSpecs';
 import { SORTIES, STOCKS } from '@/config/warfare';
 import { DIG } from '@/config/hardWar';
-import { COMBAT, ROLES } from '@/config/combat';
+import { COMBAT } from '@/config/combat';
 import { meetSalvo } from '@/sim/airFight';
 import { classOf } from '@/sim/specFire';
 import { digIn, stoodDays } from '@/sim/hold';
@@ -32,10 +32,10 @@ import { groundOf } from '@/sim/terrain';
 import { domainOfType, effectiveness, isActive, unitName, type Unit } from '@/sim/units';
 import { isLake, landZones, linkZones, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { leasesAt } from '@/sim/leaseChannel';
-import { neighbours } from '@/sim/graph';
 import { oilRefusal } from '@/sim/stockChannel';
 import { baseZones } from '@/store/baseZones';
-import { baseState, hitBase } from '@/store/baseHealth';
+import { HEALTH } from '@/config/health';
+import { hitBase } from '@/store/baseHealth';
 import { developmentsAt, HIT_WORDS, hitBuilding, nextHit, slotLayout, type HitResult } from '@/store/buildings';
 import { BUILDING_BY_CODE, SLOT_KIND, shownKind } from '@/config/buildings';
 import { canFly, defenceOver, missileShield, onNeutralGround, raidOver, trained } from '@/store/airWar';
@@ -61,10 +61,11 @@ import { useSimStore } from '@/store/simStore';
 import { bagShort, spendBag, strikeBag } from '@/store/stockpiles';
 import { useStatsStore } from '@/store/statsStore';
 import { recordStrike } from '@/store/strikeStore';
-import { controllerOf, gunsQuiet, mapEnemies, onZone, publishInfra, strikeWhyNot, unitsIn, useUnitStore, QUIET } from '@/store/unitStore';
+import { controllerOf, gunsQuiet, mapEnemies, publishInfra, strikeWhyNot, unitsIn, useUnitStore, QUIET } from '@/store/unitStore';
 import { civilianHarm, roundsOf, spendStock, useShots } from '@/store/warfare';
 import { useWorldStore } from '@/store/worldStore';
-import { ZONE_CAP } from '@/config/combatDictionary';
+import { ZONE_WAR } from '@/config/zoneWar';
+import { hurtTown, isTown } from '@/store/townHealth';
 import { gameDate } from '@/lib/format';
 import type { StrikeKind } from '@/store/strikeStore';
 
@@ -111,7 +112,7 @@ export interface ZoneReach { km: number; has: (z: Zone) => boolean }
 export function zoneReach(u: Unit): ZoneReach {
   const at = placeOf(u), k = strikerOf(u), own = u.zone === undefined ? undefined : zoneById(u.zone);
   if (!at || !k) return { km: 0, has: () => false };
-  const ship = domainOfType(u.type) === 'naval' && k === 'guns', km = ship ? 0 : k === 'guns' ? Math.max(STRIKE.gunsKm, reachKm([], u)) : reachKm(useUnitStore.getState().units, u);
+  const ship = domainOfType(u.type) === 'naval' && k === 'guns', km = ship ? 0 : k === 'guns' ? Math.max(STRIKE.gunsKm, reachKm(u)) : reachKm(u);
   if (ship) return { km, has: (z) => z.g.includes('coast') && portCell(z.p) === u.location };
   const beside = new Set(k === 'guns' ? own?.nb ?? [] : []);
   return { km, has: (z) => !isLake(z) && (beside.has(z.id) || apart(at, z.c) <= km) };
@@ -143,7 +144,7 @@ function knows(side: string, pid: number): (u: Unit) => boolean {
 }
 /** Whether anything of theirs is known to be there: a unit we have seen, a base, a building that works. */
 export function knownOn(z: Zone, side: string): boolean {
-  const on = whatIsOn(z, side);
+  const on = whatIsOn(z, side, HEALTH.blow);
   return !!on.base || !!on.rising || !!on.site?.next || on.shares.some((x) => x.next) || on.units.some(knows(side, z.p));
 }
 /** Every zone of a province this striker could be aimed at. */
@@ -163,10 +164,10 @@ function roadIn(z: Zone): boolean {
 }
 /** What a building cost, to choose between several on one zone (a town holds more than one). */
 const worthOf = (code: string | null) => (code ? BUILDING_BY_CODE.get(code)?.cost ?? 0 : 1e9);
-function whatIsOn(z: Zone, side: string): OnZone {
-  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id).map((x) => ({ id: x.id, name: shownKind(x.kind), code: x.code, intact: x.state === 'intact', next: nextHit(x) })) : [];
+function whatIsOn(z: Zone, side: string, loss: number): OnZone {
+  const all = mapEnemies(controllerOf(z.p), side) ? developmentsAt(z.p).filter((x) => x.zone === z.id).map((x) => ({ id: x.id, name: shownKind(x.kind), code: x.code, intact: x.state === 'intact', health: x.health ?? 1, next: nextHit(x, loss) })) : [];
   // the first level of a district's own works is a site like any other while it is being built
-  if (mapEnemies(controllerOf(z.p), side)) for (const x of useEconomyStore.getState().projects) if (x.provinceId === z.p && slotLayout(z.p)[SLOT_KIND[x.slotId]] === z.id && !all.some((y) => y.id === `${z.p}:${SLOT_KIND[x.slotId]}`)) all.push({ id: `${z.p}:${SLOT_KIND[x.slotId]}`, name: SLOT_KIND[x.slotId], code: null, intact: false, next: 'lost' });
+  if (mapEnemies(controllerOf(z.p), side)) for (const x of useEconomyStore.getState().projects) if (x.provinceId === z.p && slotLayout(z.p)[SLOT_KIND[x.slotId]] === z.id && !all.some((y) => y.id === `${z.p}:${SLOT_KIND[x.slotId]}`)) all.push({ id: `${z.p}:${SLOT_KIND[x.slotId]}`, name: SLOT_KIND[x.slotId], code: null, intact: false, health: 1, next: 'lost' });
   const shares = all.filter((x) => x.code && lineOf(x.code)), d = all.filter((x) => !shares.includes(x)).sort((a, b) => Number(b.intact) - Number(a.intact) || Number(b.next !== null) - Number(a.next !== null) || worthOf(b.code) - worthOf(a.code))[0];
   const b = baseZones(z.p).find((x) => x.zone === z.id && mapEnemies(x.nation, side));
   return { units: foesOn(z, side), site: d, shares, base: b && { kind: b.kind, nation: b.nation }, rising: (mapEnemies(controllerOf(z.p), side) && baseSite(z.p, z.id)) || undefined, road: roadIn(z) };
@@ -273,7 +274,7 @@ function work(ids: readonly string[], zone: number, h: number): Omit<Sums, 'unit
   if (!who.length) return { fail: p.row === 'guns' ? 'Out of range of the guns. Move them closer first' : 'Out of range' };
   if (p.row !== 'guns') { const why = strikeWhyNot(who[0], 'STRIKE', z.p, 'AUTO'); if (why) return { fail: why }; }
   void h;
-  return { row: p.row, who, escorts: p.escorts.filter((u) => zoneReach(u).has(z)), foe, z, on: whatIsOn(z, side) };
+  return { row: p.row, who, escorts: p.escorts.filter((u) => zoneReach(u).has(z)), foe, z, on: whatIsOn(z, side, STRIKES[p.row].wears) };
 }
 export const priceOf = (who: readonly Unit[]): Bag => { const bag: Bag = {}; for (const u of who) for (const [k, v] of Object.entries(isSilo(u) ? {} : strikeBag(u))) bag[k as keyof Bag] = (bag[k as keyof Bag] ?? 0) + v!; return bag; };
 export const everyone = () => [...useUnitStore.getState().units, ...shieldUnits()];
@@ -295,7 +296,7 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
     aircraft = { lost: [...w.who, ...w.escorts].reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: [...w.who, ...w.escorts].reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) };
   } else if (w.row === 'missile') {
     const type = MISSILES[missileOf(w.who[0])], d = defenceOver(units, w.foe, z.p, 'AUTO', side), fired = Math.min(roundsOf(side)[missileOf(w.who[0])], w.who.length * MISSILE.salvo);
-    const line = missileShield(units, side, w.foe, z.p, d.sams, type, turnAt(h), h);
+    const line = missileShield(w.foe, z.p, d.sams, type, turnAt(h), h);
     let left = fired; for (const x of line) left -= Math.min(left, Math.max(0, Math.floor(x.shots))) * Math.min(1, x.chance) * AIR_WAR.slips.plain;
     const shot = Math.min(fired * MISSILE.interceptCap, fired - left);
     through = fired > 0 ? (fired - shot) / fired : 0; chance = missileChance(fired - shot, aimOf(w.who[0], h)); sites = d.sams.length; missiles = { fired, stopped: Math.round(shot) };
@@ -306,7 +307,7 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
     units: lo.flatMap((x, i) => (!known(x.t) ? [] : [{ id: x.t.id, name: unitName(x.t), lo: x.loss, hi: hi[i].loss, dug: x.cover > 0.5 }])),
     chance, stopped, building: w.on.site?.next ? { name: w.on.site.name, next: w.on.site.next } : undefined, rising: w.on.rising && INSTALLATION_LABEL[w.on.rising], ground: gives ? `${gives}${zoneless(z.p).length ? ', and part of what else the province grows or digs' : ''}` : undefined,
     shares: w.on.shares.flatMap((x) => (x.next ? [{ name: x.name, next: x.next }] : [])),
-    base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1, next: nextBaseHit(z.p, w.on.base.kind) },
+    base: w.on.base && { name: INSTALLATION_LABEL[w.on.base.kind], health: useUnitStore.getState().infra[`${z.p}:${WORKS_AS[w.on.base.kind]}`]?.health ?? 1, next: nextBaseHit(z.p, w.on.base.kind, STRIKES[w.row].wears) },
     road: w.on.road, aircraft, missiles, sites, fighters, through, bag, answer: w.row === 'guns' && answering(units, w.who[0], z).length > 0,
   };
 }
@@ -324,14 +325,6 @@ function answering(units: readonly Unit[], gun: Unit, z: Zone): Unit[] {
 
 export const tell = (severity: 'INFO' | 'MEDIUM' | 'HIGH' | 'CRITICAL', headline: string, detail: string, folds?: boolean, struck?: GameEvent['struck']) =>
   useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', severity, headline, detail, folds, ...(struck ? { struck, kind: 'strikes', topic: 'army.strikes', about: [playerActor() ?? ''] } : {}) });
-
-/** Ground a broken brigade falls back to: a zone beside it, or friendly ground next door. */
-function fallBack(u: Unit, z: Zone): { location: number; zone?: number } | null {
-  const units = useUnitStore.getState().units;
-  if (controllerOf(z.p) === u.nation) for (const id of z.nb) { const n = zoneById(id); if (n && n.p === z.p && !isLake(n) && onZone(units, u.nation, id, u.id) < ZONE_CAP) return { location: z.p, zone: id }; }
-  const next = neighbours(u.location).find((n) => controllerOf(n) === u.nation && !isSea(n));
-  return next === undefined ? null : { location: next };
-}
 
 /** A unit after a strike it flew, fired, met or suffered: strength, record, training, wear. */
 export function afterStrike(u: Unit, o: { loss?: number; /** Aircraft or missiles it brought down. */ credit?: number; ours: boolean; kind: Striker; h: number; floor?: number; skill: Skill }): Unit {
@@ -379,7 +372,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   } else if (kind === 'missile') {
     const id = missileOf(w.who[0]), type = MISSILES[id], d = defenceOver(units, foe, pid, 'AUTO', side), fired = spendStock(side, id, w.who.length * MISSILE.salvo);
     if (fired <= 0) return { ok: false, reason: `We have none left: ${type.name.toLowerCase()}s` };
-    const met = meetSalvo(fired, missileShield(units, side, foe, pid, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
+    const met = meetSalvo(fired, missileShield(foe, pid, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
     useShots(turnAt(h), met.spent);
     if (met.spent.size) spendStock(foe, 'interceptor', met.spent.size * STOCKS.perEngagement);
     for (const [sid, n] of met.stoppedBy) downed.set(sid, n);
@@ -393,27 +386,27 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   const s: Omit<Sums, 'units'> = { ...w, through }, done: string[] = [];
   const hurt = hit ? hits(s, h, (id) => dice(id)) : [];
   for (const x of hurt) add(x.t.id, x.loss);
-  const flat = (health: number) => Math.min(health, row.leaves);
   let points = 0;
   const site = w.on.site;
   // a hit puts everything that is built there out of work, and the raw ground with it, until it is repaired
   if (hit) {
-    for (const x of [site, ...w.on.shares]) { const did = x && hitBuilding(x.id, 'strike', h); if (x && did) { done.push(`${x.name} ${HIT_WORDS[did]}`); if (did !== 'worse') points++; } }
+    for (const x of [site, ...w.on.shares]) { const did = x && hitBuilding(x.id, 'strike', h, row.wears * (x === site ? 1 : 0.6)); if (x && did) { done.push(`${x.name} ${HIT_WORDS[did]}`); if (did !== 'worse') points++; } }
     if (w.on.rising && loseBaseSite(pid)) { done.push(`${INSTALLATION_LABEL[w.on.rising]} ${HIT_WORDS.lost}`); points++; }
     const raw = groundOn(z, side); if (raw && strikeGround(zone, 'strike', h)) { done.push(`${raw.split(',')[0]} ground struck flat (${raw.split(', ')[1]})`); points++; }
   }
   if (w.on.base && hit) {
-    const was = baseState(pid, w.on.base.kind), b = hitBase(pid, w.on.base.kind, was.health - flat(was.health)), what = INSTALLATION_LABEL[w.on.base.kind];
+    const b = hitBase(pid, w.on.base.kind, row.wears), what = INSTALLATION_LABEL[w.on.base.kind];
     done.push(`${what} ${HIT_WORDS[b.did]}`);
     if (b.did !== 'worse') points++;
   }
   if (w.on.road && hit) {
-    const infra = { ...useUnitStore.getState().infra }, k = `${pid}:RAIL`, cur = infra[k] ?? { health: 1 }, health = flat(cur.health), out = health <= 0.5 && cur.until === undefined;
+    const infra = { ...useUnitStore.getState().infra }, k = `${pid}:RAIL`, cur = infra[k] ?? { health: 1 }, health = Math.max(0, cur.health - row.wears), out = health <= 0.5 && cur.until === undefined;
     infra[k] = { health, until: out ? h + 14 * 24 : cur.until };
     useUnitStore.setState((st) => ({ infra, rev: st.rev + 1 })); publishInfra(infra);
     if (out) done.push('the road there is cut');
   }
   if (z.g.includes('urban')) cityShelled(pid, h);
+  if (hit && isTown(pid, zone) && mapEnemies(side, controllerOf(pid))) { const left = hurtTown(pid, side, (ZONE_WAR.town.strike[kind] ?? 0.1) * weightOf(through), h); done.push(`the town is at ${Math.round(left * 100)}% health`); }
   onNeutralGround(side, pid);
   civilianHarm(side, foe, pid, kind === 'missile' ? 'missile' : 'air', (hurt[0]?.loss ?? (hit ? 0.1 : 0.02)) * 0.25 * (z.g.includes('urban') ? STRIKE.people.city : STRIKE.people.land));
 
@@ -425,11 +418,10 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   }
 
   /* write it down */
-  const words: string[] = [], lost: Unit[] = [], broken = new Map<string, { location: number; zone?: number }>();
+  // nobody runs from aircraft, missiles or shells: they lose strength where they stand, and what is worn to nothing is gone (docs/SPEC_DOMINATION.md 5)
+  const words: string[] = [], lost: Unit[] = [];
   for (const { t } of hurt) {
-    const land = domainOfType(t.type) === 'land' && !!ROLES[t.type], left = t.strength * (1 - (loss.get(t.id) ?? 0));
-    if (land && left < STRIKE.breaksAt && t.strength > 0) { const to = fallBack(t, z); if (to) broken.set(t.id, to); }
-    if ((loss.get(t.id) ?? 0) >= 0.005) words.push(`${unitName(t)} -${Math.max(1, Math.round((loss.get(t.id) ?? 0) * t.strength * 100))}% strength${broken.has(t.id) ? ' and falls back' : ''}`);
+    if ((loss.get(t.id) ?? 0) >= 0.005) words.push(`${unitName(t)} -${Math.max(1, Math.round((loss.get(t.id) ?? 0) * t.strength * 100))}% strength`);
   }
   const mine = new Set(crew.map((u) => u.id));
   for (const x of units) if (isShieldUnit(x) && (loss.get(x.id) ?? 0) > 0) hitShield(x.id.slice(SHIELD_ID.length), loss.get(x.id)!, h);
@@ -438,12 +430,10 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   for (const u of useUnitStore.getState().units) {
     const l = loss.get(u.id), c = downed.get(u.id), ours = mine.has(u.id);
     if (l === undefined && c === undefined && !ours) { next.push(u); continue; }
-    const d = domainOfType(u.type), floor = d === 'land' && !ours ? Math.min(u.strength, STRIKE.least) : 0;
-    let v = afterStrike(u, { loss: l, credit: c, ours, kind, h, floor, skill: u.type === 'FIGHTER' ? 'airToAir' : 'airToGround' });
+    const d = domainOfType(u.type);
+    let v = afterStrike(u, { loss: l, credit: c, ours, kind, h, skill: u.type === 'FIGHTER' ? 'airToAir' : 'airToGround' });
     if (!ours && l && d === 'land') v.stoodSince = h; // shelled troops cannot dig
-    const to = broken.get(u.id);
-    if (to) v = { ...v, location: to.location, zone: to.zone, order: undefined, shaken: h + STRIKE.shakenDays * 24 };
-    if (isActive(v) && d !== 'land' && v.strength < (d === 'naval' ? NAVAL.sunkAt : 0.05)) { lost.push(u); continue; }
+    if (isActive(v) && l && v.strength < (d === 'naval' ? NAVAL.sunkAt : d === 'land' ? COMBAT.wreckAt : 0.05)) { lost.push(u); continue; }
     next.push(v);
   }
   useUnitStore.setState((st) => ({ units: next, rev: st.rev + 1 }));

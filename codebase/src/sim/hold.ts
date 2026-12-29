@@ -72,20 +72,22 @@ export function captureDays(i: HoldInput): number {
 export interface Grip {
   /** Who is taking it. */
   by: string;
-  /** 0..1: at 1 the district changes hands. */
+  /** 0..1: at 1 the district changes hands. What is missing of the town's health (store/townHealth). */
   p: number;
+  at?: number;
 }
 
 /** One day of the clock. `taking`: the taker's brigades stand in it with no
  *  defender; `holderBack`: the rightful holder's brigades are in it too (or
  *  just came back). Returns the new grip, or null when it has run out. */
-export function stepGrip(prev: Grip | undefined, by: string, taking: boolean, holderBack: boolean, days: number): { grip: Grip | null; fell: boolean } {
+export function stepGrip(prev: Grip | undefined, by: string, taking: boolean, holderBack: boolean, days: number, /** Fire fell on it lately: nobody mends it. */ hot = false): { grip: Grip | null; fell: boolean } {
   if (taking && !holderBack) {
-    // A different taker starts the clock afresh.
-    const p = (prev && prev.by === by ? prev.p : 0) + 1 / Math.max(HOLD.minDays, days);
+    // what another has broken of the town is broken for this one too
+    const p = (prev?.p ?? 0) + 1 / Math.max(HOLD.minDays, days);
     return p >= 1 - 1e-9 ? { grip: null, fell: true } : { grip: { by, p }, fell: false };
   }
   if (!prev) return { grip: null, fell: false };
+  if (hot) return { grip: prev, fell: false };
   const p = prev.p - HOLD.fadePerDay * (holderBack ? HOLD.contestedUnwind : 1);
   return p <= 0 ? { grip: null, fell: false } : { grip: { by: prev.by, p }, fell: false };
 }

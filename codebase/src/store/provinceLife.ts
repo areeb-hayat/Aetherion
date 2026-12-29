@@ -191,7 +191,7 @@ export function enginesOf(pid: number): Push[] {
     const school = served(['LIF-01']); if (school > 0) say('people', 'Schools', E.people.school * school * 2);
     const uni = served(['CIV-02']); if (uni > 0) say('people', 'A university', E.people.university * uni);
     const ill = served(['CIV-01']); if (ill > 0) say('people', 'Hospitals', E.people.hospital * ill);
-    const home = served(['SOC-01', 'SOC-02', 'SOC-04', 'NXT-02']); if (home > 0) say('people', 'New homes', E.people.home * home);
+    const home = served(['SOC-01', 'SOC-02', 'SOC-04']); if (home > 0) say('people', 'New homes', E.people.home * home);
     if (dp && dp.migrants > 0) say('people', 'People move here for the work', E.people.comes * Math.min(0.2, dp.migrants / pop));
   }
   const hunger = unmetOf(n, 'FOOD'); if (hunger > 0.02) say('people', 'Too little food', E.people.hunger * hunger);

@@ -28,8 +28,6 @@ import { pushUnrest } from '@/store/emblemStore';
 import { deed } from '@/store/home';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gainPrestige } from '@/store/prestige';
-import { notYet } from '@/store/age';
-import { PROJECT_AGE } from '@/config/ages';
 import { knows } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf } from '@/store/unitStore';
@@ -88,7 +86,6 @@ export function whyNotProject(n: string, what: ProjectId): string | null {
   const d = PROJECTS[what];
   if (doneBy(n)[what] !== undefined) return 'Finished';
   if (runsOf(n).some((r) => r.what === what)) return 'Under way';
-  { const wait = notYet(PROJECT_AGE[what] ?? 0); if (wait) return wait; }
   if (d.tech && !knows(n, d.tech)) return `Needs research: ${TECHS.find((t) => t.id === d.tech)?.name ?? ''}`;
   if (d.own) { const last = Math.max(...S().wonders.filter((w) => w.nation === n).map((w) => w.at)), left = OUR_WONDER.apart - (now() - last) / 8766; if (left > 0) return `${Math.ceil(left)} more ${left <= 1 ? 'year' : 'years'} until the next: one in ${OUR_WONDER.apart}`; }
   if (runsOf(n).length >= PROJECT.atOnce) return 'Two projects are under way already';

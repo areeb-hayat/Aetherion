@@ -47,11 +47,11 @@ const BURNT = mix(INK, 0.45, T.panel);
 const P = mapArt.place;
 /** The material colour of a development, by what it is. */
 const COLOUR: [RegExp, string][] = [
-  [/wheat|rice|grain/i, P.food], [/ranch|plantation|maize|cotton|vertical farm/i, P.livestock], [/saw|timber/i, P.timber],
+  [/wheat|rice|grain/i, P.food], [/ranch|plantation|maize|cotton/i, P.livestock], [/saw|timber/i, P.timber],
   [/mine/i, P.ore], [/oil|gas|refinery|rig|hydrogen/i, P.fuel], [/industry|factory/i, P.industry],
-  [/power|solar|wind|dam|fusion/i, P.power], [/rail|road|highway|bridge|tunnel|depot|train|maglev|airport|airfield/i, P.transport],
+  [/power|solar|wind|dam|fusion/i, P.power], [/rail|road|highway|bridge|tunnel|depot|train|airport|airfield/i, P.transport],
   [/port|harbour|yard|barge/i, P.water], [/fort|barracks|silo|air defence|radar|cyber/i, P.military],
-  [/parliament|palace|police|prison|bank/i, P.state], [/spaceport|data|drone|carbon|ground station|arcology/i, P.future],
+  [/police|bank/i, P.state], [/spaceport|data|drone|ground station/i, P.future],
 ];
 export const colourOf = (name: string): string => COLOUR.find(([re]) => re.test(name))?.[1] ?? P.civic;
 

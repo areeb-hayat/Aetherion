@@ -22,8 +22,8 @@ const MODELS: Record<string, PieceId> = {
   'NAV-01': 'gunDestroyer', 'NAV-02': 'missileDestroyer', 'NAV-03': 'carrier', 'NAV-09': 'heliCarrier', 'NAV-10': 'lightCarrier', 'NAV-11': 'superCarrier', 'NAV-04': 'corvette', 'NAV-05': 'frigate', 'FUT-05': 'droneShip', 'NAV-06': 'assault', 'NAV-07': 'landing', 'NAV-08': 'oiler', 'SUB-01': 'attackSub', 'SUB-02': 'missileSub', 'FUT-06': 'robotSub',
 };
 const TYPES: Record<UnitType, PieceId> = {
-  INFANTRY: 'soldier', MECHANISED: 'wheeled', ARMOURED: 'tank', ARTILLERY: 'howitzer', AIRBORNE: 'canopy', SPECIAL_FORCES: 'special', SUPPORT: 'truck', FIGHTER: 'multirole', STRIKE: 'attacker', BOMBER: 'jetBomber', AEW: 'earlyWarning', TANKER: 'refueller', HELICOPTER: 'heli', TRANSPORT: 'tactical', CARRIER: 'carrier', DESTROYER: 'missileDestroyer', FRIGATE: 'frigate', SUBMARINE: 'attackSub', AMPHIBIOUS: 'assault', AUXILIARY: 'oiler',
-  SAM_LONG: 'longAir', SAM_SHORT: 'flak', BALLISTIC: 'ballistic', CRUISE: 'cruise', COASTAL: 'coastal', DRONE_ISR: 'watcher', DRONE_STRIKE: 'wingman', RECON_SAT: 'spySat', SIGINT_AIRCRAFT: 'earlyWarning', RECON_TEAM: 'special', COMSAT: 'comSat', ASAT: 'hunterSat',
+  INFANTRY: 'soldier', MECHANISED: 'wheeled', ARMOURED: 'tank', ARTILLERY: 'howitzer', AIRBORNE: 'canopy', SPECIAL_FORCES: 'special', FIGHTER: 'multirole', STRIKE: 'attacker', BOMBER: 'jetBomber', HELICOPTER: 'heli', CARRIER: 'carrier', DESTROYER: 'missileDestroyer', FRIGATE: 'frigate', SUBMARINE: 'attackSub', AMPHIBIOUS: 'assault', 
+  SAM_LONG: 'longAir', SAM_MEDIUM: 'flak', BALLISTIC: 'ballistic', CRUISE: 'cruise', COASTAL: 'coastal', DRONE_STRIKE: 'wingman', 
 };
 /** The approved model, and silhouette, of a unit. */
 export const pieceOf = (u: { type: UnitType; model?: string }): PieceId => MODELS[u.model ?? ''] ?? MODELS[specOf(u)?.code ?? ''] ?? TYPES[u.type];

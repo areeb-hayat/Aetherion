@@ -52,8 +52,7 @@ export const INSTALLATIONS = {
 /** Which system goes out with each kind of base (sim/damageChannel). */
 export const WORKS_AS = { AIR_BASE: 'RUNWAY', NAVAL_YARD: 'PORT', ACADEMY: 'CAMP' } as const satisfies Record<InstallationKind, string>;
 /** A base's health (store/baseHealth): at or under `outAt` nothing works there until it is repaired. Repairing costs this share of a new base, and takes these days, for one hurt to nothing. */
-/** `again`: share of its health a base out of work keeps after another hit; at DAMAGE.destroyedAt hits nothing is left of it. */
-export const BASE = { outAt: 0.5, again: 0.5, repairShare: 0.6, repairDays: { AIR_BASE: 28, NAVAL_YARD: 56, ACADEMY: 28 } as Record<InstallationKind, number> };
+export const BASE = { outAt: 0.5, repairShare: 0.6, repairDays: { AIR_BASE: 28, NAVAL_YARD: 56, ACADEMY: 28 } as Record<InstallationKind, number> };
 
 /** Moving a unit to another base (S7b, war spec 14): out of action the whole way. Aircraft fly there in hops of `ferry` times their combat radius,
  *  landing at bases of ours on the way; batteries and drones go in transport aircraft. A day to pack, then a day for every hop. */
@@ -64,13 +63,13 @@ export const REBASE = { ferry: 2, pack: 1, hop: 1 };
  *  squadron's aircraft (12–36), a ship (24–60), a battery's air defence
  *  systems (6–24). */
 export const RAISE_TURNS: Partial<Record<UnitType, number>> = {
-  INFANTRY: 2, SUPPORT: 2, DRONE_ISR: 2, DRONE_STRIKE: 2,
-  AIRBORNE: 3, MECHANISED: 3, SPECIAL_FORCES: 3, ARTILLERY: 3, SAM_SHORT: 3,
-  ARMOURED: 4, HELICOPTER: 4, TRANSPORT: 4, CRUISE: 4, COASTAL: 4,
+  INFANTRY: 2, DRONE_STRIKE: 2,
+  AIRBORNE: 3, MECHANISED: 3, SPECIAL_FORCES: 3, ARTILLERY: 3, SAM_MEDIUM: 3,
+  ARMOURED: 4, HELICOPTER: 4, CRUISE: 4, COASTAL: 4,
   SAM_LONG: 5,
-  FIGHTER: 6, STRIKE: 6, TANKER: 6, AEW: 6, SIGINT_AIRCRAFT: 6, BALLISTIC: 6, AUXILIARY: 6,
-  BOMBER: 8, FRIGATE: 8, RECON_SAT: 8, COMSAT: 8,
-  DESTROYER: 10, AMPHIBIOUS: 10, ASAT: 10,
+  FIGHTER: 6, STRIKE: 6, BALLISTIC: 6, 
+  BOMBER: 8, FRIGATE: 8, 
+  DESTROYER: 10, AMPHIBIOUS: 10, 
   SUBMARINE: 12,
   CARRIER: 20,
 };

@@ -46,8 +46,9 @@ import { aiMoney } from '@/store/aiTreasury';
 import { PLAN, PLANS } from '@/config/aiPlans';
 import { planBuilds, plans, purseOf, spentAll } from '@/store/aiPlans';
 import { STOCK_AT, N as STOCK_N, worksBurns } from '@/sim/stockpiles';
-import { ORE_OF_CODE } from '@/config/ores';
-import { oreOf, publishOres } from '@/sim/oreChannel';
+import { HEALTH, strongOf } from '@/config/health';
+import { GROWS, ORES, ORE_MONEY, ORE_OF_CODE } from '@/config/ores';
+import { oreOf, publishOres, stepGain } from '@/sim/oreChannel';
 import { trendRateAt, yearsElapsed } from '@/sim/growth';
 import { TRADE } from '@/config/economy';
 import type { StockId } from '@/config/stockpiles';
@@ -108,8 +109,8 @@ export interface Hurt {
   cause: PillageCause;
   /** Beyond saving: it has to be built again, at the full price and in the full time. */
   gone?: true;
-  /** How often it was hit since it last stood whole (absent: once). */
-  hits?: number;
+  /** What is left of it, 0 to 1 (config/health). */
+  health?: number;
   /** What building it new costs and how long that takes: a repair is a part of it. */
   cost: number;
   days: number;
@@ -134,7 +135,7 @@ export interface DevelopmentView {
   repairDays?: number;
   /** The goods the repair takes, and how often it was hit since it last stood whole. */
   repairBag?: Partial<Record<StockId, number>>;
-  hits?: number;
+  health?: number;
   /** Its level, of the kinds that have levels (config/levels), and the next one while it is being raised. */
   level?: number;
   raising?: { name: string; daysLeft: number; progress: number };
@@ -201,37 +202,39 @@ const slotLevels = (pid: number): Record<string, number> => {
 
 function stateOf(s: Site, t: number): { state: SiteState; progress: number; output: number; h?: Hurt } {
   if (t < s.doneAt) return { state: 'building', progress: Math.max(0, Math.min(1, (t - s.since) / Math.max(1, s.doneAt - s.since))), output: 0 };
-  const h = st().hurt[s.id];
-  return hurtState(h, t);
+  return hurtState(st().hurt[s.id], t);
 }
 /** How much of its full work it does today: 1 whole, less while it lies in ruins or is mended, none before it opens. */
 export const siteOutput = (s: Site): number => stateOf(s, now()).output * poweredShare(earnerOf(s.pid, s.zone) || s.nation, s.code);
 /** How it stands at an hour, and what of its work its damage leaves it (the Power it gets is another matter: sim/powerChannel). */
 export const stateAt = stateOf;
+/** What is left of it: 1 whole, 0 a ruin. */
+const healthIn = (h: Hurt): number => (h.gone ? 0 : h.health ?? 0.45);
+export const healthOf = (id: string): number => { const h = st().hurt[id]; return h ? healthIn(h) : 1; };
 function hurtState(h: Hurt | undefined, t: number): { state: SiteState; progress: number; output: number; h?: Hurt } {
   if (!h) return { state: 'intact', progress: 1, output: 1 };
-  if (h.state === 'pillaged') return { state: 'pillaged', progress: 0, output: damagedOutput('pillaged', 0), h };
+  if (h.state === 'pillaged') return { state: 'pillaged', progress: 0, output: damagedOutput(healthIn(h)), h };
   const p = Math.max(0, Math.min(1, (t - (h.repairFrom ?? h.since)) / Math.max(1, (h.until ?? t + 1) - (h.repairFrom ?? h.since))));
-  return { state: 'repairing', progress: p, output: damagedOutput('repairing', p), h };
+  return { state: 'repairing', progress: p, output: damagedOutput(healthIn(h) + (1 - healthIn(h)) * p), h };
 }
 
 /** What it takes to put it right: a part of the price, or all of it when nothing is left. */
-const mendCost = (h: Hurt) => (h.gone ? h.cost : repairCost(h.cost, h.hits)), mendDays = (h: Hurt) => (h.gone ? h.days : repairDays(h.days, h.hits));
+const mendCost = (h: Hurt) => (h.gone ? h.cost : repairCost(h.cost, healthIn(h))), mendDays = (h: Hurt) => (h.gone ? h.days : repairDays(h.days, healthIn(h)));
 const SLOT_OF = new Map(DEV_SLOT_ORDER.map((s) => [SLOT_KIND[s] as string, s] as const));
 /** The goods it takes: the same part of what the building took. */
 function mendBag(id: string, h: Hurt): Partial<Record<StockId, number>> {
   const [pidS, kind] = id.split(':'), slot = SLOT_OF.get(kind), code = id.includes('#') ? siteById(id)?.code ?? kind.split('#')[0] : slot && SLOT_CODE[slot];
   if (!code) return {};
-  const part = h.gone ? 1 : repairShare(h.hits), out: Partial<Record<StockId, number>> = {};
+  const part = h.gone ? 1 : repairShare(healthIn(h)), out: Partial<Record<StockId, number>> = {};
   for (const [k, v] of Object.entries(stockToBuild(code, slot ? slotLevels(Number(pidS))[kind] || 1 : 1))) out[k as StockId] = Math.round(v! * part * 100) / 100;
   return out;
 }
 /** How it stands, in a word: never the name the code has for it. */
-export const stateWord = (d: Pick<DevelopmentView, 'state' | 'gone' | 'hits'>): string => (d.state === 'intact' ? 'working' : d.state === 'building' ? 'being built' : d.state === 'repairing' ? 'under repair' : d.gone ? 'destroyed' : (d.hits ?? 1) > 1 ? 'badly damaged' : 'damaged');
+export const stateWord = (d: Pick<DevelopmentView, 'state' | 'gone' | 'health'>): string => (d.state === 'intact' ? 'working' : d.state === 'building' ? 'being built' : d.state === 'repairing' ? 'under repair' : d.gone ? 'destroyed' : (d.health ?? 0) < HEALTH.stops ? 'badly damaged, stands still' : 'damaged, still working');
 function viewOf(id: string, pid: number, code: string | null, kind: string, says: string, v: ReturnType<typeof stateOf>, t: number): DevelopmentView {
   return {
     id, pid, code, kind, says, zone: null, state: v.state, progress: v.progress, output: v.output, cause: v.h?.cause,
-    repairCost: v.h && v.state === 'pillaged' ? mendCost(v.h) : undefined, gone: v.h?.gone, hits: v.h?.hits, repairBag: v.h && v.state === 'pillaged' ? mendBag(id, v.h) : undefined,
+    repairCost: v.h && v.state === 'pillaged' ? mendCost(v.h) : undefined, gone: v.h?.gone, health: v.h ? healthIn(v.h) + (1 - healthIn(v.h)) * (v.state === 'repairing' ? v.progress : 0) : 1, repairBag: v.h && v.state === 'pillaged' ? mendBag(id, v.h) : undefined,
     repairDays: v.h && v.state === 'pillaged' ? mendDays(v.h) : undefined,
     daysLeft: v.state === 'repairing' && v.h?.until ? Math.max(0, Math.ceil((v.h.until - t) / DAY)) : undefined,
   };
@@ -465,9 +468,12 @@ export function revenueOf(code: string, pid: number, nation: string): { gdp: num
   if (!def || !p || !l || l.gdp <= 0) return { gdp: 0, revenue: 0 };
   const d = previewAt(code, pid, 1);
   const g0 = provinceGdp(nation, p.data.population, p.data.economy.resourceOutput, 1);
-  const gdp = g0 * (d.gdp + d.level);
+  const gdp = g0 * (d.gdp + d.level + namedEarns(nation, code));
   return { gdp, revenue: gdp * (l.revenue.total / l.gdp) + g0 * d.trade * TRADE.baseShare };
 }
+
+/** A famous producer's works of that kind earn more (config/ores GROWS, 'money'): a share of the province's output. */
+const namedEarns = (nation: string, code: string): number => { const res = ORE_OF_CODE.get(code); return res && GROWS[res]?.does === 'money' ? ORE_MONEY[ORES[res].money] * stepGain(nation, 'money', res) : 0; };
 
 /** What keeping it up costs a year: the share of its price the table gives. */
 export function buildingUpkeepOf(code: string, pid: number): number {
@@ -617,10 +623,10 @@ const hash = (s: string): number => {
 const slotCost = (pid: number, level: number) => level * 0.6e9 * Math.max(0.5, Math.log10(Math.max(1, (getProvince(pid)?.data.population ?? 0) / 200_000)) + 0.5);
 /** What a hit does, by the state the thing is in (SPEC_CLEAR_PLAY 7). One rule for every building of every country. */
 export type HitResult = 'lost' | 'damaged' | 'worse' | 'destroyed' | 'undone';
-export const HIT_WORDS: Record<HitResult, string> = { lost: 'lost while it was being built', damaged: 'knocked out', worse: 'badly damaged', destroyed: 'destroyed', undone: 'its repair undone' };
-/** What the next hit would do to it, for the card that asks before a strike. */
-export const nextHit = (d: Pick<DevelopmentView, 'state' | 'gone' | 'hits'>): HitResult | null => (d.state === 'building' ? 'lost' : d.state === 'intact' ? 'damaged' : d.state === 'repairing' ? 'undone' : d.gone ? null : (d.hits ?? 1) + 1 >= DAMAGE.destroyedAt ? 'destroyed' : 'worse');
-export function hitBuilding(id: string, cause: PillageCause, t: number): HitResult | null {
+export const HIT_WORDS: Record<HitResult, string> = { lost: 'lost while it was being built', damaged: 'knocked out: it stands still', worse: 'damaged', destroyed: 'destroyed', undone: 'its repair undone' };
+/** What a blow of `loss` would do to it, for the card that asks before a strike. */
+export const nextHit = (d: Pick<DevelopmentView, 'state' | 'gone' | 'health' | 'code' | 'level'>, loss: number = HEALTH.blow): HitResult | null => { if (d.state === 'building') return 'lost'; if (d.gone && d.state === 'pillaged') return null; const left = (d.health ?? 1) - loss / strongOf(d.code, d.level); return left <= HEALTH.gone ? 'destroyed' : d.state === 'repairing' ? 'undone' : left < HEALTH.stops ? 'damaged' : 'worse'; };
+export function hitBuilding(id: string, cause: PillageCause, t: number, loss: number = HEALTH.blow): HitResult | null {
   const pid = Number(id.split(':')[0]), kind = id.split(':')[1], slot = SLOT_OF.get(kind), site = id.includes('#') ? siteById(id) : undefined;
   if (id.includes('#') && !site) return null;
   if (site && t < site.doneAt) {
@@ -634,32 +640,26 @@ export function hitBuilding(id: string, cause: PillageCause, t: number): HitResu
   if (site?.up) { stopWork(`up:${id}`, 0); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: s.sites[pid].map((x) => { if (x.id !== id) return x; const { up: _, ...rest } = x; return rest; }) } })); }
   const h = st().hurt[id], cost = site ? site.cost : slotCost(pid, level), days = site ? site.days : 120;
   if (h?.gone && h.state === 'pillaged') return null;
-  const hits = h ? (h.hits ?? 1) + (h.state === 'repairing' ? 0 : 1) : 1;
+  const was = h ? healthIn(h) + (h.state === 'repairing' ? 0 : 0) : 1, left = was - loss / strongOf(site?.code ?? (slot ? SLOT_CODE[slot] : null) ?? null, site ? levelOf(site.code) : level);
   if (h?.state === 'repairing') stopWork(`fix:${id}`, 0);
-  if (hits >= DAMAGE.destroyedAt) { ruin(id, t, cause); return 'destroyed'; }
-  useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause, cost, days, ...(hits > 1 ? { hits } : {}), ...(h?.gone ? { gone: true as const } : {}) } } }));
+  if (left <= HEALTH.gone) { ruin(id, t, cause); return 'destroyed'; }
+  useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause, cost, days, health: left, ...(h?.gone ? { gone: true as const } : {}) } } }));
   tell(t);
-  return !h ? 'damaged' : h.state === 'repairing' ? 'undone' : 'worse';
+  return h?.state === 'repairing' ? 'undone' : left < HEALTH.stops && was >= HEALTH.stops ? 'damaged' : 'worse';
 }
 
-/** War damage: a district taken loots a share of what stands in it; a raid or a strike hits one (`only`: that one). */
+/** War damage: a raid or a strike hits one (`only`: that one). */
 export function pillageAt(pid: number, cause: PillageCause, t: number, only?: string): number {
   // what still stands is looted or hit first; a raid finds what is being built or mended too, and what is broken already only when nothing else is left
   const p = getProvince(pid), all = developmentsAt(pid).filter((d) => !(d.code === null && (d.kind === 'Fortification' || !p?.nationId)) && !(d.gone && d.state === 'pillaged'));
-  const whole = all.filter((d) => d.state === 'intact'), cands = only ? all.filter((d) => d.id === only) : cause === 'capture' ? whole : whole.length ? whole : all.filter((d) => d.state !== 'pillaged').length ? all.filter((d) => d.state !== 'pillaged') : all;
+  const whole = all.filter((d) => d.state === 'intact'), cands = only ? all.filter((d) => d.id === only) : whole.length ? whole : all.filter((d) => d.state !== 'pillaged').length ? all.filter((d) => d.state !== 'pillaged') : all;
   if (!cands.length) return 0;
   const day = Math.floor(t / DAY);
-  const picked = cause === 'capture'
-    ? cands.filter((c) => hash(`${c.id}@${day}`) < DAMAGE.captureShare)
-    : [(cause === 'strike' && cands.find((c) => c.id.includes(':MIL-06#'))) || cands[Math.floor(hash(`${pid}:${cause}@${day}`) * cands.length)]];
+  const picked = [(cause === 'strike' && cands.find((c) => c.id.includes(':MIL-06#'))) || cands[Math.floor(hash(`${pid}:${cause}@${day}`) * cands.length)]];
   if (!picked.length) return 0;
-  const add: Record<string, Hurt> = {};
-  if (cause === 'capture') { // many at once: written down together
-    for (const c of picked) { const x = c.code ? siteById(c.id) : undefined; add[c.id] = { state: 'pillaged', since: t, cause, cost: x?.cost ?? slotCost(pid, slotLevels(pid)[c.kind] ?? 1), days: x?.days ?? 120 }; }
-    useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, ...add } }));
-  } else hitBuilding(picked[0].id, cause, t);
+  hitBuilding(picked[0].id, cause, t);
   const owner = nationOf(pid);
-  if (owner === playerActor() && !(only && cause === 'strike')) note('HIGH', picked.length === 1 ? `${picked[0].kind} hit in ${p?.name}` : `${picked.length} buildings looted in ${p?.name}`, `${cause === 'capture' ? 'The occupier looted the province' : cause === 'raid' ? 'Raiders burned works' : cause === 'sabotage' ? 'Somebody set charges in the night' : 'A strike hit the works'}. ${controllerOf(pid) === owner ? 'It can be repaired: Build, Being built, Damaged.' : 'It can be repaired when we hold the province again.'}`);
+  if (owner === playerActor() && !(only && cause === 'strike')) note('HIGH', `${picked[0].kind} hit in ${p?.name}`, `${cause === 'raid' ? 'Raiders burned works' : cause === 'sabotage' ? 'Somebody set charges in the night' : 'A strike hit the works'}. ${controllerOf(pid) === owner ? 'It can be repaired: Build, Being built, Damaged.' : 'It can be repaired when we hold the province again.'}`);
   tell(t);
   return picked.length;
 }
@@ -802,6 +802,16 @@ setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(p
 
 /** Stock a turn the developments of each nation burn (gas and coal, oil, materials...): the stockpiles add it to what the nation uses. */
 export const developmentBurn = (): ReadonlyMap<string, Float64Array> => developmentIndex().burn;
+/** ...and one good of it for one country, by kind of building. */
+export function burnByCode(nation: string, id: StockId): { code: string; name: string; many: number; amount: number }[] {
+  const out = new Map<string, { code: string; name: string; many: number; amount: number }>();
+  for (const [pid, srcs] of developmentIndex().sources) for (const x of srcs) {
+    const v = DEV_BY_CODE.get(x.code)?.run?.[id]; if (!v || x.crew !== undefined || FUELLED.includes(x.code) || (x.to ?? controllerOf(pid)) !== nation) continue;
+    const made = WORKS_BY_CODE.get(x.code), e = out.get(x.code) ?? out.set(x.code, { code: x.code, name: BUILDING_BY_CODE.get(x.code)?.name ?? x.code, many: 0, amount: 0 }).get(x.code)!;
+    e.many += x.units; e.amount += (made ? worksBurns(made, id, nation) : v) * x.units * x.out * (x.ramp ?? 1);
+  }
+  return [...out.values()];
+}
 
 const NO_DEV: DevProvince = evaluate([], 0, 0, 1);
 /** What the province's developments do now: jobs and the share of the workforce, the mood, the growth. For its card. */
@@ -886,11 +896,8 @@ export function* buildingsDay(t: number): Bits<boolean> {
       const owner = nationOf(pid);
       const wait = Math.floor((t - h.since) / DAY) - DAMAGE.aiWaitDays;
       if (owner && owner !== player && wait >= 0 && wait % 7 === 0 && controllerOf(pid) === owner) toMend.push([id, owner]);
-      else if (t - h.since >= DAMAGE.ruinAfterDays * DAY && id.includes('#')) {
-        delete hurt[id];
-        set(pid, (sites[pid] ?? []).filter((x) => x.id !== id));
-        changed = true;
-      }
+      // left alone, it mends a little every turn by itself
+      else if (!h.gone && t - h.since >= HEALTH.quietDays * DAY && Math.floor(t / DAY) % 7 === 0) { const health = healthIn(h) + HEALTH.mendsBy; if (health >= 1) delete hurt[id]; else hurt[id] = { ...h, health }; changed = true; }
     }
   }
   // what was being raised stands at its new level
@@ -1008,7 +1015,8 @@ export function publish(t: number): void {
       // Output ramps in over a couple of months after the doors open.
       const ramp = Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * DAY));
       const out = (stoppedBySiege(pid, x.zone) ? 0 : 1) * v.output * ramp * (n === x.nation ? 1 : takenShare(pid, n));
-      const f = def.eff, fed = out * (1 + oreOf(n, 'copper') + (SUN_AND_WIND.has(x.code) ? oreOf(n, 'lithium') : 0));
+      const f = def.eff, fed = out * (1 + (SUN_AND_WIND.has(x.code) ? oreOf(n, 'lithium') : 0));
+      const name = namedEarns(n, x.code); if (name) { const more = provinceGdp(n, p.data.population, p.data.economy.resourceOutput, 1) * name * out; e.gdp += more; at.gdp += more; }
       if (f.power) at.power += f.power * (f.power > 0 ? fed * poweredShare(n, x.code) : v.state === 'intact' ? 1 : 0.5);
       e.research += (f.research ?? 0) * out; at.research += (f.research ?? 0) * out;
     }
@@ -1028,6 +1036,7 @@ export function publish(t: number): void {
     e.pollution *= 1 - (e.pollution > 0 ? oreOf(n, 'gas') : 0);
     if (g.fed.towns < 1) e.living *= 0.5 + 0.5 * g.fed.towns; // (what a works loses by it is in its own output already)
   }
+  for (const [n, e] of acc) e.legitimacy += stepGain(n, 'calm');
   const over = (a: number, b: number) => (b ? a / b : 1);
   parts = places; lifts = new Map([...acc].map(([n, e]) => { const p = plain.get(n)!; return [n, { gdp: over(e.gdp, p.gdp), trade: over(e.trade, p.trade), research: over(e.research, p.research) }]; }));
   publishEffects(acc);
@@ -1080,7 +1089,7 @@ const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'S
 const AI_PROVINCES = 5;
 const stationComing = (n: string): boolean => { const t = now(); return sitesByNation().get(n)?.some(([, l]) => l.some((x) => x.doneAt > t && makesGw(x.code) > 0)) ?? false; };
 /** What it would build for Power, the best first: gas where it has fuel to spare, else what burns nothing. */
-const stationsFor = (n: string): string[] => (gridOf(n).energy > 0.97 && depot.of(n, 'POWER') > 4 * GRID.burn['PWR-07'] ? ['PWR-07', 'PWR-01', 'PWR-04', 'PWR-03'] : ['PWR-04', 'PWR-03', 'PWR-05', 'PWR-07', 'PWR-01']);
+const stationsFor = (n: string): string[] => (gridOf(n).energy > 0.97 && depot.of(n, 'POWER') > 4 * GRID.fires['PWR-07'].per ? ['PWR-07', 'PWR-01', 'PWR-04', 'PWR-03'] : ['PWR-04', 'PWR-03', 'PWR-05', 'PWR-07', 'PWR-01']);
 function* aiBuild(month: number): Bits {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));

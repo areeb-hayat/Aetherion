@@ -14,7 +14,7 @@ import { useDiplomacyStore } from '@/store/diplomacyStore';
 
 type Kit = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void };
 /** Never reached from the interface: a wrong name or number in the code itself, or the thing is not offered at all. */
-const INNER = /^(No such (unit|stance|province|order|model)|Unknown|Nothing to (repair|speed up|cancel)|Not one of ours|Not ours|As (high|large|thick|far)|It is based there already|Another unit of ours has that name|Every brigade of ours has them|There is no such|No chance|Already conferred|Not earned|Needs 3$|That is what we say|Nobody would|Nobody can)/;
+const INNER = /^(No such (unit|stance|province|order|model)|Unknown|Nothing to (repair|speed up|cancel)|Not one of ours|Not ours|As (high|large|thick|far)|It is based there already|Another unit of ours has that name|Every brigade of ours has them|There is no such|No chance|Already conferred|Not earned|Needs 3$|That is what we say|Nobody would|Nobody can|Fighters guard)/;
 export function cureChecks({ run, ok, freshCampaign }: Kit) {
   run('cure: 1. every refusal written in building, recruiting, repair and attack leads to a button', () => {
     freshCampaign('PAK'); const files = ['buildings', 'recruit', 'plants', 'attackFlow', 'assault', 'zoneStrike', 'unitStore', 'placing', 'works', 'manpower', 'damage', 'zoneHold', 'baseHealth', 'grid'], bare: string[] = []; let n = 0, inner = 0;

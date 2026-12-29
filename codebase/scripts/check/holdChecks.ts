@@ -1,4 +1,5 @@
 /** Whoever holds the ground earns from it: deposits, works, factories, rigs, buildings, landmarks and natural wonders (store/zoneHold); and nothing is ever built on a natural wonder. */
+import { standingOn, wearZones } from '@/store/zoneSiege';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { PLANTS } from '@/config/armsDictionary';
 import { LANDMARKS, WONDERS, landmarksIn, wonderOn } from '@/config/landmarks';
@@ -52,7 +53,7 @@ export function holdChecks({ run, ok, freshCampaign, play }: Tools) {
 
   run('holding: 1. a brigade that stands on an enemy deposit has what it gives, for as long as it stands there', () => {
     const id = war(); put(id, away());
-    const at = provincesOf('PAK').flatMap((p) => depositsOf(p).map((d) => ({ ...d, pid: p }))).find((d) => stockFed(d.res) && groundYield(d.pid, d.res) > 0)!, good = stockFed(at.res)!, share = 1 / depositsOf(at.pid).filter((x) => x.res === at.res).length;
+    const at = provincesOf('PAK').flatMap((p) => depositsOf(p).map((d) => ({ ...d, pid: p }))).find((d) => stockFed(d.res) && groundYield(d.pid, d.res) > 0 && !standingOn(d.pid, d.zone).length && !zoneById(d.zone)!.g.includes('urban'))!, good = stockFed(at.res)!, share = 1 / depositsOf(at.pid).filter((x) => x.res === at.res).length;
     const was = [made('PAK', good), made('IND', good)], all = groundYield(at.pid, at.res) * share, sum = was[0] + was[1];
     put(id, { location: at.pid, zone: at.zone });
     ok(heldZones().get(at.zone) === 'IND' && earnerOf(at.pid, at.zone) === 'IND' && earnerOf(at.pid) === 'PAK', 'the zone works for us, the rest of the province for them');
@@ -61,16 +62,16 @@ export function holdChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(sourcesOf(good, 'IND').some((s) => s.pid === at.pid), 'and it is among the places our goods come from');
     resetMarketWatch(); marketWatchDay(hours() + 24); ok((groundSwing('IND')[at.res] ?? 0) > 0 && (groundSwing('PAK')[at.res] ?? 0) < 0, 'what it sells for is ours as well');
     const field = [...BUILDING_BY_CODE.values()].find((b) => b.group === 'Resources' && b.needs?.includes(at.res))!, a = [made('PAK', good), made('IND', good)];
-    stand(site({ id: 'w1', code: field.code, pid: at.pid, nation: 'PAK', zone: at.zone })); ok(near(made('PAK', good), a[0]) && made('IND', good) > a[1], `a ${field.name.toLowerCase()} of theirs on it works for us`);
-    useBuildingStore.setState({ hurt: { w1: { state: 'pillaged', since: 0, cause: 'raid', cost: 1, days: 9 } } as never }); touchStockpiles(); ok(made('IND', good) < a[1] + worksYield(at.pid, at.res) * share * takenShare(at.pid, 'IND') - 1e-9, '...and for nobody as well as before once it is wrecked'); useBuildingStore.setState({ hurt: {} });
-    put(id, away()); ok(earnerOf(at.pid, at.zone) === 'PAK' && made('PAK', good) > was[0] && near(made('IND', good), was[1]), 'the brigade leaves, and it is theirs again');
+    stand(site({ id: `${at.pid}:${field.code}#9`, code: field.code, pid: at.pid, nation: 'PAK', zone: at.zone })); ok(earnerOf(at.pid, at.zone) === 'PAK' && made('IND', good) < a[1], `a ${field.name.toLowerCase()} of theirs on it stands in the way: it works for them until it is beaten down`);
+    let weeks = 0; while (standingOn(at.pid, at.zone).length && weeks++ < 60) wearZones(hours() + weeks * 168); touchStockpiles(); ok(weeks > 1 && weeks < 20 && earnerOf(at.pid, at.zone) === 'IND' && near(made('IND', good), a[1], 1e-3), `our brigade beats it down in ${weeks} turns, and the zone is ours`); useBuildingStore.setState((b) => ({ hurt: {}, sites: { ...b.sites, [at.pid]: (b.sites[at.pid] ?? []).filter((x) => !x.id.endsWith('#9')) } })); touchStockpiles();
+    put(id, away()); ok(earnerOf(at.pid, at.zone) === 'PAK' && near(made('PAK', good), was[0], 1e-3) && near(made('IND', good), was[1]), 'the brigade leaves, and it is theirs again');
     const them = { ...U().units.find((u) => u.id === id)!, id: 'them', nation: 'PAK', location: at.pid, zone: at.zone }; put(id, { location: at.pid, zone: at.zone }); useUnitStore.setState((s) => ({ units: [...s.units, them], rev: s.rev + 1 })); ok(earnerOf(at.pid, at.zone) === 'PAK', 'while a soldier of theirs still stands beside it, nobody has taken anything');
   });
 
   run('holding: 2. a province taken pays whoever took it: goods, royalties, exports, buildings', () => {
     const id = war(); put(id, away());
     const pid = provincesOf('PAK').filter((p) => Object.keys(W().get(p)!.data.resources ?? {}).some((r) => stockFed(r) && groundYield(p, r) > 0)).sort((a, b) => W().get(b)!.data.population - W().get(a)!.data.population)[0], res = Object.keys(W().get(pid)!.data.resources!).find((r) => stockFed(r) && groundYield(pid, r) > 0)!, good = stockFed(res)!;
-    const mall = [...BUILDING_BY_CODE.values()].filter((b) => (b.eff.gdp ?? 0) > 0 && b.group !== 'Resources' && !b.atSea && !b.needs).sort((a, b) => (b.eff.gdp ?? 0) - (a.eff.gdp ?? 0))[0], z = zonesOf(pid).find((q) => !q.g.includes('urban'))!;
+    const mall = [...BUILDING_BY_CODE.values()].filter((b) => (b.eff.gdp ?? 0) > 0 && b.group !== 'Resources' && !b.atSea && !b.needs).sort((a, b) => (b.eff.gdp ?? 0) - (a.eff.gdp ?? 0))[0], z = zonesOf(pid).find((q) => !q.g.includes('urban') && q.id !== depositsOf(pid).find((d) => d.res === res)?.zone)!;
     stand(site({ id: 'm1', code: mall.code, pid, nation: 'PAK', zone: z.id })); publish(hours()); resetMarketWatch(); marketWatchDay(hours() + 24);
     const goods = [made('PAK', good), made('IND', good)], gdp = [effectsOf('PAK').gdp, effectsOf('IND').gdp], books = [nationLedger('PAK')!.revenue.resource, nationLedger('IND')!.revenue.resource];
     ok(gdp[0] > gdp[1], `the ${mall.name.toLowerCase()} adds to its owner's output first`);
@@ -79,7 +80,7 @@ export function holdChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(made('PAK', good) < goods[0] && made('IND', good) > goods[1], `${good.toLowerCase()} comes to us`);
     ok(effectsOf('IND').gdp > gdp[1] && effectsOf('PAK').gdp < gdp[0], 'so does what the building adds');
     ok(now[0] < books[0] && now[1] > books[1], `and the royalties: theirs $${(books[0] / 1e9).toFixed(3)}bn to $${(now[0] / 1e9).toFixed(3)}bn, ours $${(books[1] / 1e9).toFixed(3)}bn to $${(now[1] / 1e9).toFixed(3)}bn a year`);
-    const zone = depositsOf(pid).find((d) => d.res === res)?.zone; if (zone) { const g = { ...U().units.find((u) => u.id === id)!, id: 'back', nation: 'PAK', location: pid, zone }, had = made('PAK', good); useUnitStore.setState((s) => ({ units: [...s.units, g], rev: s.rev + 1 })); touchStockpiles(); ok(earnerOf(pid, zone) === 'PAK' && made('PAK', good) > had, 'and their brigade that takes back the field alone gets the field alone back'); useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.id !== 'back'), rev: s.rev + 1 })); }
+    const zone = depositsOf(pid).find((d) => d.res === res)?.zone; if (zone) { const g = { ...U().units.find((u) => u.id === id)!, id: 'back', nation: 'PAK', location: pid, zone }, had = made('PAK', good); useUnitStore.setState((s) => ({ units: [...s.units, g], rev: s.rev + 1 })); for (let i = 1; i < 60 && standingOn(pid, zone).length; i++) wearZones(hours() + i * 168); touchStockpiles(); ok(earnerOf(pid, zone) === 'PAK' && made('PAK', good) > had, 'and their brigade that takes back the field alone gets the field alone back'); useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.id !== 'back'), rev: s.rev + 1 })); }
     take(pid, null); publish(hours()); resetMarketWatch(); marketWatchDay(hours() + 24);
     ok(near(made('PAK', good), goods[0]) && near(effectsOf('PAK').gdp, gdp[0], 1e-3) && near(nationLedger('PAK')!.revenue.resource, books[0], 1e-6) && near(nationLedger('IND')!.revenue.resource, books[1], 1e-6), 'given back, everything is as it was');
     const u = provincesOf('PAK').find((p) => (W().get(p)!.data.resources?.uranium ?? 0) > 0); if (u) { ok(holdsGround('PAK', 'uranium'), 'who has uranium under his ground can enrich it'); for (const p of provincesOf('PAK')) if ((W().get(p)!.data.resources?.uranium ?? 0) > 0) take(p, 'IND'); ok(!holdsGround('PAK', 'uranium') && holdsGround('IND', 'uranium'), 'and not when somebody else holds it'); }
@@ -89,8 +90,8 @@ export function holdChecks({ run, ok, freshCampaign, play }: Tools) {
     const id = war(); put(id, away());
     const shells = arsenalsAtWork(hours()).filter((x) => x.holder === 'PAK').length, s = Object.values(useBuildingStore.getState().sites).flat().find((x) => x.nation === 'PAK' && x.code === PLANTS.ARMS.code && x.zone !== undefined)!;
     const ammo = [made('PAK', 'AMMO'), made('IND', 'AMMO')]; put(id, { location: s.pid, zone: s.zone });
-    ok(shells > 0 && arsenalsAtWork(hours()).filter((x) => x.holder === 'PAK').length === shells - 1 && made('PAK', 'AMMO') < ammo[0] && made('IND', 'AMMO') > ammo[1], 'its shells come to us');
-    put(id, away());
+    ok(shells > 0 && made('IND', 'AMMO') === ammo[1], 'a brigade among its walls does not have its shells yet');
+    put(id, away()); take(s.pid, 'IND'); ok(arsenalsAtWork(hours()).filter((x) => x.holder === 'PAK').length < shells && made('PAK', 'AMMO') < ammo[0] && made('IND', 'AMMO') > ammo[1], 'with the province its shells come to us'); take(s.pid, null);
     const plant = plantsOf('PAK').find((x) => x.code === PLANTS.MISSILE.code)!, theirs = lineOf(plant.id), n = plantsOf('IND').length; setDesign(plant.id, 'CRUISE', 'PAK');
     take(plant.pid, 'IND');
     const mine = plantsOf('IND').find((x) => x.id === plant.id);

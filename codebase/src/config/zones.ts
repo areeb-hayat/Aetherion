@@ -23,8 +23,8 @@ export const townsFor = (zones: number, deposits = 0): number => Math.max(1, Mat
 /** A town's zone holds what belongs in a town, several together: the station, the hospital, the schools. None of them costs the province a zone. */
 export const TOWN = {
   room: 5,
-  kinds: ['Rail hub', 'City district', 'City skyline', 'Hospital', 'University', 'Parliament', 'Presidential palace', 'Police station', 'Prison', 'Central bank', 'Cyber command',
-    'School', 'Market', 'Stadium', 'Place of worship', 'Arcology', 'Vertical farm', 'Data centre'] as readonly string[],
+  kinds: ['Rail hub', 'City district', 'City skyline', 'Hospital', 'University', 'Police station', 'Central bank', 'Cyber command',
+    'School', 'Market', 'Data centre'] as readonly string[],
   /** What a town by the sea takes too, when no other shore is free: a shipyard belongs to a harbour, on whatever ground the harbour stands (owner's playtest, 2026-12-27: 60 of 87 navies had nowhere to build a ship). */
   shore: ['Naval shipyard'] as readonly string[],
 };

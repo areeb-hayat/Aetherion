@@ -39,8 +39,7 @@ export const ORES: Readonly<Record<string, Ore>> = {
   cocoa: O('RES-17', 'Cocoa plantation', 0.3, 300, 'plantation', 0.2, 'good', 1500, 0.2, 'Countries we have trade deals with like us {each} better for each, {most} at most', { each: 1, most: 4, look: FIELD }),
   cotton: O('RES-18', 'Cotton farm', 0.3, 240, 'plantation', 0, 'good', 1900, 0, 'Uniforms and tents: infantry costs {each} less for each farm, {most} at most', { each: 0.02, most: 0.1, look: FIELD }),
   iron: O('RES-10', 'Iron mine', 0.8, 420, 'rock', 1, 'middling', 1100, 0.4, 'Rich ore: our steelworks need {each} less materials for each mine, {most} at most', { each: 0.03, most: 0.15 }),
-  copper: O('RES-19', 'Copper mine', 0.9, 420, 'rock', 0.7, 'high', 1100, 0.4, 'Better wires: our power stations feed {each} more for each mine, {most} at most', { each: 0.02, most: 0.1, look: PIT }),
-  bauxite: O('RES-20', 'Bauxite mine', 0.7, 420, 'rock', 0.8, 'low', 1100, 0.4, 'Our smelters give {each} more aluminium for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT, pays: 'decades' }),
+  bauxite: O('RES-20', 'Bauxite mine', 0.7, 420, 'rock', 1, 'middling', 1100, 0.4, 'Aluminium straight from the ground: all our bauxite mines give {each} more for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT, pays: 'decades' }),
   nickel: O('RES-21', 'Nickel mine', 0.9, 420, 'rock', 0.5, 'good', 900, 0.4, 'Hard steel: tanks and guns are finished {each} sooner for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT }),
   zinc: O('RES-22', 'Zinc mine', 0.7, 420, 'rock', 0.7, 'middling', 900, 0.4, 'Nothing rusts: our buildings and bases take {each} less upkeep for each mine, {most} at most', { each: 0.02, most: 0.1, look: PIT }),
   tin: O('RES-23', 'Tin mine', 0.7, 420, 'rock', 0.5, 'good', 900, 0.4, 'Solder: our electronics plants give {each} more for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT }),
@@ -57,6 +56,14 @@ export const ORES: Readonly<Record<string, Ore>> = {
   gold: O('RES-28', 'Gold mine', 1.3, 480, 'rock', 0, 'very high', 900, 0.4, 'Lenders trust us: we pay {each} less interest for each mine, {most} at most', { each: 0.03, most: 0.15 }),
   gems: O('RES-29', 'Gem mine', 1, 420, 'rock', 0, 'very high', 700, 1.6, 'Crime comes with it: more unrest around the mine than any other works', { look: SHAFT }),
 };
+/** What else comes out with it (docs/SPEC_DOMINATION.md 8.1), for each point: of the goods the ground gives, as a part of a plain point of that good; of aluminium and explosives, in their own units. Only works dig it out. */
+export const ALSO: Readonly<Record<string, Partial<Record<'METAL' | 'RARE' | 'POWER' | 'BLAST', number>>>> = {
+  iron: { RARE: 0.08 }, bauxite: { METAL: 0.3 }, nickel: { RARE: 0.15 }, zinc: { RARE: 0.15 }, tin: { RARE: 0.15 }, titanium: { METAL: 0.5 },
+  rare_earths: { METAL: 0.3 }, lithium: { METAL: 0.25 }, cobalt: { METAL: 0.3 }, phosphate: { METAL: 0.2, BLAST: 1 }, uranium: { RARE: 0.1 }, coal: { METAL: 0.3 }, gas: { BLAST: 0.5 },
+  gold: { RARE: 0.1 }, gems: { RARE: 0.08 }, timber: { POWER: 0.15 }, cotton: { METAL: 0.1 }, sugar: { POWER: 0.2 },
+};
+/** Aluminium for each point of bauxite, in its own units (ten tonnes): as it lies, and out of works. */
+export const ALUMINIUM = { ground: 0.4, works: 2.5 };
 /** How much of its good a point of it gives, next to the plain one of its kind. */
 export const goodOf = (res: string): number => ORES[res]?.good ?? 1;
 const share = (v: number) => (v >= 1 ? `${v} point${v === 1 ? '' : 's'}` : `${Math.round(v * 100)}%`);
@@ -72,3 +79,22 @@ export const GROUND: Record<Suits, (b: Record<'broken' | 'steep' | 'soft' | 'fro
   grain: (b) => [...b.broken, ...b.soft, ...b.frozen, 'DESERT', 'RAINFOREST', 'TAIGA'], paddy: (b) => [...b.broken, ...b.frozen, 'DESERT'], pasture: (b) => [...b.steep, ...b.soft, 'POLAR', 'DESERT', 'RAINFOREST'],
   plantation: (b) => [...b.steep, ...b.frozen, 'DESERT'], wood: () => ['DESERT', 'POLAR', 'TUNDRA'], rock: (b) => b.soft, any: () => [],
 };
+
+/** Much of one thing (docs/SPEC_DOMINATION.md 8.6): at so many works of one kind the whole country gets a name for it and a clear gain. */
+export const STEPS = [{ at: 3, name: 'Producer' }, { at: 6, name: 'Major producer' }, { at: 10, name: 'Power' }] as const;
+/** What grows with the steps. `own`: the one thing only this resource does, more of it; `food`: all our farms; `fuel`: our units' oil; `burn`: our stations' fuel; `atom`: our nuclear stations; `money`: what these works earn; `calm`: the mood of the whole country. */
+export type Grows = 'own' | 'food' | 'fuel' | 'burn' | 'atom' | 'money' | 'calm';
+const OWN: readonly number[] = [0.5, 1, 1.6]; // of the most its row allows
+export const GROWS: Readonly<Record<string, { does: Grows; gain: readonly number[]; says: string }>> = {
+  ...Object.fromEntries(Object.entries(ORES).filter(([, o]) => o.most && o.each !== undefined).map(([res]) => [res, { does: 'own' as const, gain: OWN, says: '' }])),
+  maize: { does: 'food', gain: [0.03, 0.07, 0.12], says: 'All our farms give {} more food' }, rice: { does: 'food', gain: [0.03, 0.07, 0.12], says: 'All our farms give {} more food' },
+  livestock: { does: 'food', gain: [0.03, 0.06, 0.1], says: 'All our farms give {} more food' }, fish: { does: 'food', gain: [0.03, 0.06, 0.1], says: 'All our farms give {} more food' },
+  oil: { does: 'fuel', gain: [0.05, 0.1, 0.18], says: 'Our units need {} less oil' }, coal: { does: 'burn', gain: [0.05, 0.1, 0.15], says: 'Our power stations burn {} less' }, uranium: { does: 'atom', gain: [0.1, 0.2, 0.35], says: 'Our nuclear stations give {} more' },
+  coffee: { does: 'money', gain: [0.25, 0.5, 1], says: 'Our coffee plantations earn {} more' }, sugar: { does: 'money', gain: [0.25, 0.5, 1], says: 'Our sugar plantations earn {} more' }, gems: { does: 'money', gain: [0.25, 0.5, 1], says: 'Our gem mines earn {} more' },
+  tea: { does: 'calm', gain: [1, 2, 4], says: 'Unrest is {} lower everywhere' },
+};
+export const stepOf = (works: number): number => STEPS.filter((s) => works >= s.at - 1e-6).length;
+/** The gain of a step (1 to 3) in words. */
+export const stepSays = (res: string, step: number): string => { const g = GROWS[res], o = ORES[res]; if (!g || !step) return ''; const v = g.gain[step - 1]; return g.does === 'own' ? onlyOf(res).replace(/ for each[^,]*?, .*$/, '').replace(share(o.each ?? 0), `${share(Math.round((o.most ?? 0) * v * 100) / 100)} more on top`) : g.says.replace('{}', g.does === 'calm' ? `${v} point${v === 1 ? '' : 's'}` : share(v)); };
+/** What the first three in the world get for their goods beyond the going price, and in Influence a turn; goods that wars are fought over count double. */
+export const RANK = { price: [0.15, 0.08, 0.04], influence: [1, 0.6, 0.3], double: ['oil', 'gas', 'uranium', 'rare_earths', 'lithium', 'cobalt', 'titanium'] as readonly string[], squeeze: { price: 0.25, own: 0.5, anger: 1.2, turns: 26 } } as const;

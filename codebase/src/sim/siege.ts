@@ -58,8 +58,6 @@ export const storesFor = (people: number, capital: boolean, fortTier: number): n
   return Math.min(s.max, s.base + s.big * Math.min(1, Math.sqrt(Math.max(0, people) / s.bigAt)) + (capital ? s.capital : 0) + s.perFort * Math.max(0, fortTier));
 };
 
-/** Share of a city's needs that `transports` air transports bring in, 0..1. */
-export const airliftShare = (transports: number, people: number): number => (people <= 0 ? 1 : Math.min(1, (transports * SIEGE.airliftFeeds) / people));
 
 /* -- a day of it --------------------------------------------------------------------------------------------------------------------------------- */
 

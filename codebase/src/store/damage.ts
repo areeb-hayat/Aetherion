@@ -46,14 +46,14 @@ export function brokenIn(pid: number): Broken[] {
     if (d.state !== 'pillaged' && d.state !== 'repairing') continue;
     const price = priceEach(d.repairCost ?? 0, d.repairBag ?? {}, d.repairDays ?? 7);
     out.push({ key: d.id, pid, zone: d.zone, name: d.level ? `${shownKind(d.kind)}, level ${d.level}` : shownKind(d.kind), place, state: stateWord(d), job: `fix:${d.id}`, price, anew: !!d.gone,
-      mending: d.state === 'repairing' ? { part: d.progress, turns: Math.max(1, Math.ceil((d.daysLeft ?? 7) / 7)) } : null, reason: d.state === 'repairing' ? null : held(pid) ?? repairWhyNot(d.id), rank: (d.gone ? 2 : d.hits ?? 1) * 1e12 + (d.repairCost ?? 0) });
+      mending: d.state === 'repairing' ? { part: d.progress, turns: Math.max(1, Math.ceil((d.daysLeft ?? 7) / 7)) } : null, reason: d.state === 'repairing' ? null : held(pid) ?? repairWhyNot(d.id), rank: (d.gone ? 2 : 2 - (d.health ?? 0)) * 1e12 + (d.repairCost ?? 0) });
   }
   const infra = useUnitStore.getState().infra, bases = useUnitStore.getState().installations.filter((i) => i.province === pid && i.nation === me && !i.lease);
   for (const b of bases) {
     if (!infra[`${pid}:${WORKS_AS[b.kind]}`]) continue;
     const s = baseState(pid, b.kind); if (s.health >= 1) continue;
     const e = infra[`${pid}:${WORKS_AS[b.kind]}`] as { mend?: number }, price = priceEach(s.cost, s.bag, s.days);
-    out.push({ key: `base:${pid}:${b.kind}`, pid, zone: baseZones(pid).find((z) => z.kind === b.kind)?.zone ?? null, name: INSTALLATION_LABEL[b.kind], place, state: s.out ? (s.hits > 1 ? 'badly damaged, out of work' : 'out of work') : `damaged, ${Math.round(s.health * 100)}% sound`, job: `mend:${pid}:${WORKS_AS[b.kind]}`, price, anew: false,
+    out.push({ key: `base:${pid}:${b.kind}`, pid, zone: baseZones(pid).find((z) => z.kind === b.kind)?.zone ?? null, name: INSTALLATION_LABEL[b.kind], place, state: s.out ? 'out of work' : `damaged, ${Math.round(s.health * 100)}% sound`, job: `mend:${pid}:${WORKS_AS[b.kind]}`, price, anew: false,
       mending: s.turns === null ? null : { part: Math.max(0, Math.min(1, 1 - ((e.mend ?? now()) - now()) / DAY / Math.max(1, s.days))), turns: s.turns }, reason: s.turns !== null ? null : held(pid) ?? cannotStart(me, s.cost, s.bag, s.days), rank: (s.out ? 4 : 1) * 1e12 + s.cost });
   }
   for (const k of Object.keys(useBuildingStore.getState().ground ?? {})) {

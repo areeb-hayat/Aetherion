@@ -23,13 +23,11 @@ import { forcesOf } from '@/sim/military';
 import { isSovereign } from '@/sim/sovereignty';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
-import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate } from '@/lib/format';
 import { TECH } from '@/config/dealsDictionary';
 import { dealsNow, partnersOn } from '@/store/dealState';
-import { techNotYet } from '@/store/age';
 
 interface State {
   done: Record<string, string[]>;
@@ -82,7 +80,7 @@ export interface TechView {
   years?: number;
 }
 
-export function techTree(nation: string, t = useSimStore.getState().gameHours): TechView[] {
+export function techTree(nation: string): TechView[] {
   const s = useResearchStore.getState();
   const rate = researchRate(nation);
   const cur = s.current[nation];
@@ -90,7 +88,7 @@ export function techTree(nation: string, t = useSimStore.getState().gameHours): 
     const at = STUDIED_AT[x.id], base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0, ...(at ? { at, turns: turnsToStudy(nation, x) } : {}) };
     if (knows(nation, x.id)) return { ...base, state: 'known', progress: 1 };
     if (cur?.id === x.id) return { ...base, state: 'researching', progress: cur.points / x.cost, years: Math.max(0, (x.cost - cur.points) / rate) };
-    const why = lockedBecause(nation, x, t);
+    const why = lockedBecause(nation, x);
     if (at && !why) { const f = inFactory.of(nation, x.id); return { ...base, state: f.at ? 'researching' : 'available', progress: f.done }; }
     return why ? { ...base, state: 'locked', why } : { ...base, state: 'available', years: x.cost / rate };
   });
@@ -119,11 +117,9 @@ export function learn(nation: string, id: string): void {
   useResearchStore.setState({ done: { ...s.done, [nation]: [...(s.done[nation] ?? []), id] }, current });
 }
 /** Why a nation cannot start on a design today: it knows it, somebody must find something else out first, or it is too early. Null: it can. */
-export const cannotStudy = (nation: string, id: string): string | null => { const x = techById.get(id); return !x ? 'Nobody knows how' : knows(nation, id) ? 'We know it already' : lockedBecause(nation, x, useSimStore.getState().gameHours); };
+export const cannotStudy = (nation: string, id: string): string | null => { const x = techById.get(id); return !x ? 'Nobody knows how' : knows(nation, id) ? 'We know it already' : lockedBecause(nation, x); };
 
-function lockedBecause(nation: string, x: Tech, t: number): string | null {
-  const wait = techNotYet(x.year, t);
-  if (wait) return wait;
+function lockedBecause(nation: string, x: Tech): string | null {
   const missing = x.needs.filter((n) => !knows(nation, n)).map((n) => techById.get(n)!.name);
   return missing.length ? `Needs ${missing.join(' and ')}` : null;
 }
@@ -133,7 +129,7 @@ export function startResearch(id: string, nation?: string): { ok: boolean; reaso
   const x = techById.get(id);
   if (!x) return { ok: false, reason: 'Unknown technology' };
   if (knows(who, id)) return { ok: false, reason: 'Already known' };
-  const why = lockedBecause(who, x, useSimStore.getState().gameHours);
+  const why = lockedBecause(who, x);
   if (why) return { ok: false, reason: why };
   if (STUDIED_AT[id]) return { ok: false, reason: `Worked out in ${/^[aeiou]/.test(factoryName(STUDIED_AT[id])) ? 'an' : 'a'} ${factoryName(STUDIED_AT[id])}` };
   const cur = useResearchStore.getState().current[who];
@@ -144,8 +140,8 @@ export function startResearch(id: string, nation?: string): { ok: boolean; reaso
 }
 
 /** The dearest technology `from` knows that `to` does not and could start on today: what a spy would copy. */
-export function worthStealing(to: string, from: string, t = useSimStore.getState().gameHours): Tech | null {
-  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !lockedBecause(to, x, t) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
+export function worthStealing(to: string, from: string): Tech | null {
+  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !lockedBecause(to, x) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
   return can.sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
@@ -171,7 +167,7 @@ export function tickResearch(t: number): void {
     if (!(n === me ? ours : theirs) || !isSovereign(n)) continue;
     let cur = current[n];
     if (!cur && n !== me) {
-      const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && !techNotYet(x.year, t) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
+      const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
       const use = can.length > 1 ? usefulness(n) : () => 1, next = can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))[0];
       if (next) cur = { id: next.id, points: 0 };
     }

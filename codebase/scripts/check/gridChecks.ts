@@ -29,10 +29,10 @@ export function gridChecks({ run, ok, freshCampaign, play }: Kit) {
     freshCampaign('PAK'); let off = '', dark = '', n = 0, tight = 9, who = '', loose = 0;
     for (const id of all()) {
       const g = gridOf(id); if (!g.asked) continue; n++;
-      if (!near(g.asked, POWER_GROUPS.reduce((s, k) => s + g.need[k], 0)) || !near(g.can, g.from.old + g.from.atom + g.from.clean + g.from.fuel + g.bought - g.sold) || !near(g.used, Math.min(g.asked, g.can)) || !near(POWER_GROUPS.reduce((s, k) => s + g.need[k] * g.fed[k], 0), g.used)) off += ` ${id}`;
+      if (!near(g.asked, POWER_GROUPS.reduce((s, k) => s + g.need[k], 0)) || !near(g.can, g.from.old + g.from.atom + g.from.clean + g.from.gas + g.from.coal + g.from.oil + g.bought - g.sold) || !near(g.used, Math.min(g.asked, g.can)) || !near(POWER_GROUPS.reduce((s, k) => s + g.need[k] * g.fed[k], 0), g.used)) off += ` ${id}`;
       if (g.can < g.asked - 1e-9 || POWER_GROUPS.some((k) => g.fed[k] < 1)) dark += ` ${id}`;
       const m = g.can / g.asked; if (m < tight) { tight = m; who = id; } loose = Math.max(loose, m);
-      if (Math.abs(g.burn) > 1e-6) off += ` ${id} burns ${g.burn}`;
+      if (!near(g.burn.POWER, g.fires.old.used * g.fires.old.per) || g.burn.OIL) off += ` ${id} burns ${g.burn.POWER}`;
     }
     ok(n > 150 && !off, `${n} countries, off: ${off || 'none'}`); ok(!dark, `in the dark: ${dark || 'nobody'}`);
     const pk = gridOf('PAK'), us = gridOf('USA'), world = [...allGrids().values()].reduce((s, g) => s + g.asked, 0);
@@ -51,14 +51,13 @@ export function gridChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('power: 3. a station adds what its card says, burns only what is used of it, and stands still without fuel', () => {
     freshCampaign('PAK'); const g0 = gridOf('PAK');
-    for (const code of ['PWR-01', 'PWR-07', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02']) { freshCampaign('PAK'); put(code, 1); const g = gridOf('PAK'), gw = BUILDING_BY_CODE.get(code)!.eff.power!; ok(near(g.can - g0.can, gw) && g.burn <= 1e-9, `${code}: ${gw} GW more; Energy ${g.burn.toFixed(1)} a turn`); }
+    for (const code of ['PWR-01', 'PWR-07', 'PWR-08', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02']) { freshCampaign('PAK'); put(code, 1); const g = gridOf('PAK'), gw = BUILDING_BY_CODE.get(code)!.eff.power!; ok(near(g.can - g0.can, gw) && g.burn.POWER <= g0.burn.POWER + 1e-9, `${code}: ${gw} GW more; Energy ${g.burn.POWER.toFixed(1)} a turn`); }
     // clean Power that we do not need saves the coal of the old stations
-    freshCampaign('PAK'); put('PWR-04', 5); ok(Math.abs(gridOf('PAK').burn + 1.5 * GRID.oldBurn) < 0.01, `five wind farms spare us ${(-gridOf('PAK').burn).toFixed(0)}K t of Energy a turn`);
-    const was = flowsNow().get('PAK')!.made[STOCK_AT.POWER]; ok(was > 0, 'and that counts as made');
+    freshCampaign('PAK'); put('PWR-04', 5); { const spared = g0.burn.POWER - gridOf('PAK').burn.POWER; ok(Math.abs(spared - 1.5 * g0.fires.old.per) < 0.01, `five wind farms spare us ${spared.toFixed(0)}K t of Energy a turn`); }
     // a coal station that is needed burns what its card says
-    freshCampaign('PAK'); put('NXT-06', 6); const a = gridOf('PAK').burn; put('PWR-01', 1); const b = gridOf('PAK').burn; ok(Math.abs(b - a - GRID.burn['PWR-01']) < 0.01, `a coal station burns ${(b - a).toFixed(0)}K t a turn when all of it is used`);
+    freshCampaign('PAK'); put('NXT-06', 6); const a = gridOf('PAK').burn.POWER; put('PWR-01', 1); const b = gridOf('PAK').burn.POWER; ok(Math.abs(b - a - (GRID.fires['PWR-01'].per - g0.fires.old.per)) < 0.01 || Math.abs(b - a - GRID.fires['PWR-01'].per) < 0.01, `a coal station burns ${(b - a).toFixed(0)}K t a turn when all of it is used`);
     // no Energy: the coal stations stand still, the dams go on
-    const g = gridOf('PAK'), dry = reckon({ at: hours(), only: 'PAK', energy: 0 }).get('PAK')!; ok(dry.from.fuel === 0 && dry.from.old === 0 && near(dry.from.clean, g.from.clean) && dry.still > 1, `without Energy we make ${dry.can.toFixed(1)} GW instead of ${g.can.toFixed(1)}`);
+    const g = gridOf('PAK'), dry = reckon({ at: hours(), only: 'PAK', energy: 0 }).get('PAK')!; ok(dry.from.gas + dry.from.coal === 0 && dry.from.old === 0 && near(dry.from.clean, g.from.clean) && dry.still > 1, `without Energy we make ${dry.can.toFixed(1)} GW instead of ${g.can.toFixed(1)}`);
   });
 
   run('power: 4. we are told a turn before it runs short, and what we were told is what comes', () => {
