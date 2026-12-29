@@ -10,7 +10,7 @@ const SETS = { mdi: set('mdi'), ms: set('material-symbols'), gi: set('game-icons
  *  "a@b": a with b at its corner; "a_b": a over b; "cart:Fe": a mine's cart with the metal's own letters. */
 const THINGS = `
 b_TRN03 gi:arch-bridge|b_TRN04 mdi:tunnel|b_TRN06 gi:wooden-crate|b_SEA01 gi:offshore-platform|b_SEA02 mdi:wind-turbine_mdi:waves|b_SEA03 gi:fishing-boat
-b_PWR01 mdi:factory@mdi:fire|b_PWR07 mdi:gas-burner|b_PWR02 gi:nuclear-plant|b_PWR03 mdi:solar-panel-large|b_PWR04 mdi:wind-turbine|b_PWR05 mdi:hydro-power
+b_PWR01 mdi:factory@mdi:fire|b_PWR07 mdi:gas-burner|b_PWR08 gi:oil-drum|b_PWR02 gi:nuclear-plant|b_PWR03 mdi:solar-panel-large|b_PWR04 mdi:wind-turbine|b_PWR05 mdi:hydro-power
 b_PWR06 gi:refinery|b_MIL03 mdi:silo@gi:rocket|b_MIL04 gi:missile-launcher|b_MIL07 gi:energy-shield|b_MIL08 gi:lightning-dome|b_MIL09 gi:barbed-wire
 b_MIL10 gi:bunker|b_MIL11 gi:block-house|b_MIL06 gi:heavy-bullets|b_MIL05 gi:radar-dish|b_IND01 gi:foundry-bucket|b_IND02 gi:furnace
 b_IND03 gi:circuitry|b_IND04 mdi:factory@gi:dynamite|b_IND05 mdi:factory@gi:rocket|b_IND06 mdi:factory@mdi:airplane|b_IND07 gi:cargo-crane@mdi:ferry|b_IND08 mdi:factory@gi:battle-tank
@@ -27,7 +27,7 @@ r_oil gi:oil-pump|r_gas mdi:gas-cylinder|r_coal gi:coal-wagon|r_uranium cart:U|r
 u_INFANTRY gi:ak47|u_MECHANISED gi:apc|u_ARMOURED gi:battle-tank|u_ARTILLERY gi:field-gun|u_AIRBORNE gi:parachute|u_SPECIAL_FORCES gi:night-vision
 u_SUPPORT mdi:truck|u_FIGHTER gi:jet-fighter|u_STRIKE gi:bombing-run|u_BOMBER mdi:airplane@gi:falling-bomb|u_AEW mdi:airplane@mdi:radar|u_TANKER mdi:airplane@mdi:gas-station
 u_HELICOPTER gi:helicopter|u_TRANSPORT mdi:airplane@gi:wooden-crate|u_CARRIER gi:carrier|u_DESTROYER gi:battleship|u_FRIGATE mdi:ferry|u_SUBMARINE gi:submarine
-u_AMPHIBIOUS mdi:ferry@gi:battle-tank|u_AUXILIARY gi:cargo-ship|u_SAM_LONG gi:missile-launcher@mdi:airplane|u_SAM_SHORT gi:missile-pod|u_BALLISTIC gi:rocket-flight|u_CRUISE gi:incoming-rocket
+u_AMPHIBIOUS mdi:ferry@gi:battle-tank|u_AUXILIARY gi:cargo-ship|u_SAM_LONG gi:missile-launcher@mdi:airplane|u_SAM_MEDIUM gi:missile-pod|u_BALLISTIC gi:rocket-flight|u_CRUISE gi:incoming-rocket
 u_COASTAL gi:missile-launcher@mdi:ferry|u_DRONE_ISR mdi:quadcopter@mdi:eye|u_DRONE_STRIKE mdi:quadcopter@mdi:target|u_RECON_SAT gi:satellite|u_SIGINT_AIRCRAFT mdi:airplane@mdi:ear-hearing|u_RECON_TEAM gi:binoculars
 u_COMSAT gi:satellite-communication|u_ASAT gi:defense-satellite|l_1 mdi:road|l_2 mdi:highway|l_3 gi:rail-road|l_4 gi:river
 l_way gi:suspension-bridge|s_infrastructure gi:steam-locomotive|s_industry mdi:robot-industrial|s_special gi:modern-city|s_port gi:harbor-dock|s_fortification gi:defensive-wall

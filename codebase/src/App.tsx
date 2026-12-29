@@ -19,7 +19,6 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FlatMap } from '@/map/FlatMap';
 import { useShallow } from 'zustand/react/shallow';
-import { WorkMenu } from '@/features/map/WorkMenu';
 import { MapTooltip } from '@/features/tooltip/MapTooltip';
 import { TheatreHost } from '@/features/theatre/TheatreHost';
 import { FactoryHost } from '@/features/factory/FactoryBoard';
@@ -266,7 +265,6 @@ export default function App() {
       {playing && <ProvinceNames />}
       {playing && <FxLayer />}
       {playing && <SelectedPiece />}
-      {playing && <WorkMenu />}
       {playing && <WorksLayer />}
       {playing && <Travellers />}
       {playing && <RangeRings />}

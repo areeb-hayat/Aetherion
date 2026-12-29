@@ -1,6 +1,7 @@
 /** Settings: volume, graphics, key rebinding, tutorial. Persisted in settingsStore. */
 import { useEffect, useState } from 'react';
 import { Modal, Button, Slider, Toggle, Tabs } from '@/ui/kit';
+import { useNav } from '@/store/nav';
 import { useSettingsStore } from '@/store/settingsStore';
 import { KEYS, KEY_LABELS, DEFAULT_KEYS, keyFace, keyOwner, type KeyAction } from '@/config/keybindings';
 import type { Graphics } from '@/config/ui';
@@ -22,7 +23,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
 /** The settings tabs on their own, so the main menu can host them inline. */
 export function SettingsBody() {
-  const st = useSettingsStore();
+  const st = useSettingsStore(), edge = useNav((s) => s.edge);
   const [tab, setTab] = useState<Tab>('display');
   const [capturing, setCapturing] = useState<KeyAction | null>(null);
   const [note, setNote] = useState('');
@@ -70,6 +71,7 @@ export function SettingsBody() {
               <div className="text-th-label text-th-muted">Map graphics (from the next start of the game)</div>
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
             </div>
+            <Toggle on={edge} onChange={(v) => useNav.setState({ edge: v })} label="The cursor at the edge of the screen moves the map" />
             <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v, taught: [] })} label="Show the first steps in a new campaign" />
             <SpeedTest />
           </>

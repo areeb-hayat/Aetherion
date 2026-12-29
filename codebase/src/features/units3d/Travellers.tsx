@@ -2,7 +2,6 @@
  *  leg by the clock along the road where there is one, down the river where the
  *  march goes by barge, across country otherwise. The way ahead is
  *  drawn with every other way on the map (features/war/OrderWays). */
-import { turnWord } from '@/lib/turnText';
 import { flushSync } from 'react-dom';
 import { onMapFrame } from '@/map/mapControl';
 import { useEffect, useReducer, useRef } from 'react';
@@ -17,7 +16,6 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useStanding } from './standing';
 import { Standee, modelOfUnit } from '@/features/paper/paper';
-import { useUIStore } from '@/store/uiStore';
 import { marchHours, useUnitStore } from '@/store/unitStore';
 import { standsAt } from '@/store/marchWays';
 import { useWorldStore } from '@/store/worldStore';
@@ -29,19 +27,6 @@ import { homeZone, zoneRoute } from './zoneRoute';
 import { along, linkPath, type Pt } from './routes';
 import { riverWay } from './water';
 import { stood as stoodOn, useShown } from '@/features/living/shown';
-
-const plans = new Map<string, number[] | null>();
-/** Route finding is not free: one answer per unit, start and target. */
-const etas = new Map<string, number>();
-function routeFor(id: string, from: number, to: number): number[] | null {
-  const k = `${id}|${from}|${to}`;
-  if (!plans.has(k)) {
-    const r = useUnitStore.getState().routeTo(id, to)?.route;
-    plans.set(k, r?.path ?? null);
-    if (r) etas.set(k, r.hours / 24);
-  }
-  return plans.get(k)!;
-}
 
 /** Units redeployed to another zone of their province walk there, zone by zone. */
 const stood = new Map<string, number | undefined>();
@@ -87,12 +72,7 @@ export function Travellers() {
   const standing = useStanding.getState().scale;
   const size = standing ? Math.min(0.75, 0.45 + standing * 0.15) : 0.38; // small from far off, or a column covers the country
   const moving = useUnitStore.getState().units.filter((u) => u.nation === me && (u.order?.kind === 'MOVE' || u.order?.kind === 'SAIL'));
-  // the march that would be ordered: the picked unit, to the province picked on the map
-  const picked = useUnitStore.getState().units.find((u) => u.id === useUnitMarkerStore.getState().selectedUnit);
-  const dest = useUIStore.getState().selectedProvinceId;
-  const plan = picked && picked.nation === me && !moving.includes(picked) && dest !== null && dest !== picked.location && domainOfType(picked.type) === 'land'
-    ? routeFor(picked.id, picked.location, dest) : null;
-  if (!moving.length && !plan && !hops.size) return null;
+  if (!moving.length && !hops.size) return null;
   const { provinces } = useWorldStore.getState();
   const selected = useUnitMarkerStore.getState().selectedUnit;
   const roads = Object.entries(useRoadStore.getState().links).map(([key, l]) => {
@@ -138,31 +118,8 @@ export function Travellers() {
     return [{ u, at }];
   });
 
-  // the same way it would march: along the road or river where there is one
-  const ahead = (plan ?? []).slice(1).flatMap((b, i) => {
-    const a = plan![i];
-    const road = roads.find((l) => (l.a === a && l.b === b) || (l.a === b && l.b === a));
-    const za = homeZone(a), zb = homeZone(b);
-    const run = riverLift(a, b) > 1 ? riverWay(provinces.get(a)!.centroid, provinces.get(b)!.centroid) : (za && zb && zoneRoute(za, zb)) || (road ? zonePath(a, b) : null);
-    const pts = [provinces.get(a)!.centroid, ...(run ?? []), provinces.get(b)!.centroid];
-    return (i ? pts.slice(1) : pts).map(screen).filter((p): p is Pt => !!p);
-  });
-  const planned = ahead.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('');
-
   return (
     <svg className="pointer-events-none absolute inset-0 h-full w-full" style={{ zIndex: z.mapLabels + 1 }}>
-      {planned && (
-        <g fill="none">
-          <path d={planned} stroke="#231d18" strokeWidth={4} opacity={0.55} strokeLinecap="round" strokeLinejoin="round" />
-          <path d={planned} stroke="#f2b705" strokeWidth={2} strokeDasharray="7 5" strokeLinecap="round" strokeLinejoin="round" />
-          {ahead.length > 1 && <circle cx={ahead[ahead.length - 1].x} cy={ahead[ahead.length - 1].y} r={4} fill="#f2b705" stroke="#231d18" strokeWidth={1.2} />}
-          {ahead.length > 1 && picked && (() => {
-            const d = etas.get(`${picked.id}|${picked.location}|${dest}`);
-            const e = ahead[ahead.length - 1];
-            return d === undefined ? null : <text x={e.x + 8} y={e.y - 8} fontSize={11} fontWeight={700} fill="#231d18" stroke="#fff6dc" strokeWidth={3} paintOrder="stroke">{turnWord(d)}</text>;
-          })()}
-        </g>
-      )}
       {[...hops].map(([id, h]) => {
         const u = useUnitStore.getState().units.find((x) => x.id === id);
         const pts = h.path.map(screen).filter((p): p is Pt => !!p);

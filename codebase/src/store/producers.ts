@@ -6,7 +6,8 @@ import { WORKS_BONUS } from '@/config/buildings';
 import { STOCKS, STOCK_IDS, type StockId } from '@/config/stockpiles';
 import { persist } from 'zustand/middleware';
 import { givers } from '@/sim/stockpiles';
-import { oreWorks, oresOf } from '@/sim/oreChannel';
+import { oresNow, oreWorks, oresOf } from '@/sim/oreChannel';
+import { roll } from '@/sim/luck';
 import { addOpinionTerm } from '@/sim/fearChannel';
 import { gameDate } from '@/lib/format';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -21,10 +22,10 @@ import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 
 export interface Maker { nation: string; /** What it gets, in points of ground. */ amount: number; share: number }
-let kept: { key: string; control: unknown; sites: unknown; of: Map<string, Maker[]> } | null = null;
+let kept: { key: string; control: unknown; sites: unknown; ores: unknown; of: Map<string, Maker[]> } | null = null;
 export function ranking(): ReadonlyMap<string, Maker[]> {
   const w = useWorldStore.getState().provinces, control = useUnitStore.getState().control, sites = useBuildingStore.getState().sites, key = `${w.size}:${Math.floor(useSimStore.getState().gameHours / 168)}`;
-  if (kept?.key === key && kept.control === control && kept.sites === sites) return kept.of;
+  if (kept?.key === key && kept.control === control && kept.sites === sites && kept.ores === oresNow()) return kept.of;
   const by = new Map<string, Map<string, number>>(Object.keys(ORES).map((r) => [r, new Map()]));
   for (const p of w.values()) { const who = control[p.id] ?? p.nationId; if (!who || !p.data.resources) continue; for (const [r, n] of Object.entries(p.data.resources as Record<string, number>)) { const m = n > 0 ? by.get(r) : undefined; if (m) m.set(who, (m.get(who) ?? 0) + n); } }
   const of = new Map<string, Maker[]>();
@@ -33,7 +34,7 @@ export function ranking(): ReadonlyMap<string, Maker[]> {
     for (const n of m.keys()) { const x = oreWorks(n, r); if (x) m.set(n, m.get(n)! + x * WORKS_BONUS * 2); }
     const all = [...m.values()].reduce((a, b) => a + b, 0) || 1; of.set(r, [...m].map(([nation, amount]) => ({ nation, amount, share: amount / all })).sort((a, b) => b.amount - a.amount || (a.nation < b.nation ? -1 : 1)));
   }
-  kept = { key, control, sites, of }; return of;
+  kept = { key, control, sites, ores: oresNow(), of }; return of;
 }
 export const placeOf = (nation: string, res: string): number => (ranking().get(res)?.findIndex((x) => x.nation === nation) ?? -1) + 1;
 const NAMED = new Map(RESOURCES.map((r) => [r.id, r.name]));
@@ -79,7 +80,7 @@ export function producersWeek(t: number): void {
     const q = on[id];
     if (q && (q.until <= t || !maySqueeze(q.nation, id))) { delete on[id]; say(`${STOCKS[id].label} flows freely again`, 'Nobody holds it back any more: the price falls.'); }
     // a power that is on bad terms with many of its buyers holds its goods back now and then
-    else if (!q && Math.floor(t / 168) % 13 === STOCK_IDS.indexOf(id) && Math.random() < 0.05) {
+    else if (!q && Math.floor(t / 168) % 13 === STOCK_IDS.indexOf(id) && roll(`squeeze|${id}|${Math.floor(t / 168)}|${me}`) < 0.05) {
       const by = givers(id).map((r) => ranking().get(r)?.[0]?.nation).find((n) => n && n !== me); if (!by) continue;
       const hit = hitBy(by, id), d = useDiplomacyStore.getState(); if (hit.filter((n) => d.opinionOf(by, n) < -20).length < 8) continue;
       on[id] = { nation: by, since: t, until: t + RANK.squeeze.turns * 168, hit }; say(`${useWorldStore.getState().nations.get(by)?.name} holds back its ${STOCKS[id].label.toLowerCase()}`, `It makes the most of it in the world. The price is ${Math.round(RANK.squeeze.price * 100)}% higher for everybody${hit.includes(me) ? ', and we have to buy it' : ''}.`, 'MEDIUM');

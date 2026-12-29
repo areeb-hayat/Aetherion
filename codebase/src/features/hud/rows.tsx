@@ -27,18 +27,24 @@ import { growthOfProvince, peopleOf } from '@/store/provinceLife';
 import { outputOfProvince } from '@/store/townLife';
 import { domainOfType, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
-import { zonesOf } from '@/sim/zones';
+import { zonesOf, type Zone } from '@/sim/zones';
+import { mainZone } from '@/store/zonePlace';
+import { besiegedZones, zoneHealth } from '@/store/zoneSiege';
+import { townHealth } from '@/store/townHealth';
+import { depositOn, worksFor } from '@/store/deposits';
+import { resourceById } from '@/config/resources';
+import { HealthBar } from '@/ui/HealthBar';
 import { openTopic, showNation, showPlace, showWorks } from '@/store/askOrder';
 import { openFactory } from '@/store/factoryOpen';
 import { plantView } from '@/store/plants';
-import { earnerOf } from '@/store/zoneHold';
+import { earnerOf, zoneHolder } from '@/store/zoneHold';
 import { openAttack, targetAt } from '@/store/attackFlow';
 import { baseState, basesTitle } from '@/store/baseHealth';
 import { useBasePanel } from '@/store/basePanel';
 import { baseSays, HOW, scout, scoutPlan, seenOn, seenTurns, typeWords, useBaseSight } from '@/store/baseSight';
 import { basesIn, holderOf, type WorldBase } from '@/store/worldBases';
 import { forgetOrders } from '@/store/undo';
-import { developmentsAt, useBuildingStore } from '@/store/buildings';
+import { developmentsAt, useBuildingStore, type DevelopmentView } from '@/store/buildings';
 import { allSpent, strikersPicked } from '@/store/clickStrike';
 import { clearDesk, setJob, useDesk, type Job } from '@/store/desk';
 import { playerActor } from '@/store/diplomacyStore';
@@ -230,30 +236,66 @@ function PlaceFigures({ pid }: { pid: number }) {
   );
 }
 
+/** Units and buildings, a sheet each: a click on a unit picks it, one on a building opens it. */
+function Standing({ pid, units, stands, from }: { pid: number; units: Unit[]; stands: DevelopmentView[]; from: number }) {
+  const me = playerActor();
+  return (
+    <>
+      {units.map((u, i) => <Dealt key={u.id} i={i + from}>{u.nation === me ? <UnitSheet u={u} onClick={() => { const m = useUnitMarkerStore.getState(); m.setStack(units.filter((x) => x.nation === me).map((x) => x.id)); m.selectUnit(u.id); }} /> : <span className="paper unit"><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span className={mapEnemies(u.nation, me ?? '') ? 'text-th-war' : 'text-th-muted'}>{useWorldStore.getState().nations.get(u.nation)?.name}</span></span>}</Dealt>)}
+      {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + from}><button data-noorder data-plain title={d.says} onClick={() => { if (plantView(d.id) && earnerOf(pid, d.zone ?? undefined) === me) openFactory(d.id); else showWorks(pid, d.id); }} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b>{(d.health ?? 1) < 1 && !d.gone && <HealthBar value={d.health ?? 0} label="" />}<span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
+    </>
+  );
+}
+/** Whose units may be seen in a place: ours, and those with a marker on the map. */
+const seenIn = (pid: number): Unit[] => { const me = playerActor(), known = new Set(useUnitMarkerStore.getState().markers.flatMap((m) => m.unitIds)); return useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && !u.carrier && (u.nation === me || known.has(u.id))); };
+
+/** One zone of a province, clicked from close by: what the ground is, who holds it, who stands there, what is built there and what can be. */
+export function ZoneRow({ pid, zone }: { pid: number; zone: Zone }) {
+  useUnitStore((s) => s.control); useUnitStore((s) => s.rev); useBuildingStore((s) => s.sites); useBuildingStore((s) => s.hurt); useUnitMarkerStore((s) => s.markers);
+  const p = useWorldStore((s) => s.provinces.get(pid))!, me = playerActor(), job = useDesk((s) => s.job), town = mainZone(pid) === zone.id, holder = zoneHolder(zone.id), ours = holder === me && controllerOf(pid) === me, nation = useWorldStore.getState().nations.get(holder);
+  const units = seenIn(pid).filter((u) => (u.zone ?? mainZone(pid)) === zone.id), stands = developmentsAt(pid).filter((d) => (d.zone ?? mainZone(pid)) === zone.id), dep = depositOn(pid, zone.id), taken = heldWords(pid, zone.id), target = targetAt(pid), left = townHealth(pid), siege = besiegedZones().some((b) => b.zone === zone.id);
+  const res = dep && resourceById.get(dep.res), works = dep && worksFor(dep.res);
+  return (
+    <>
+      <Dealt><Head title={town ? `${p.name}, the town` : `${TERRAIN_NAMES[zone.t] ?? zone.t}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} more={false}>
+        {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
+        {res && <p className="dim" data-testid="zone-ground">{stands.some((d) => d.state !== 'building') ? `${res.name} is dug here` : `${res.name} in the ground${works ? `: a ${works.toLowerCase()} would dig it` : ''}`}</p>}
+        {!res && !stands.length && !town && <p className="dim">Nothing is built here</p>}
+        {town && (left < 1 || nation?.id !== p.nationId) && <HealthBar value={left} label="Town" />}
+        {siege && <HealthBar value={zoneHealth(pid, zone.id)} label="What stands here" />}
+        <button data-noorder data-plain className="head-more" onClick={() => useZoneSelect.setState({ pid: null, zone: null })}>The province<Icon name="right" size={16} /></button>
+      </Head></Dealt>
+      {target !== undefined && <AttackSheet pid={pid} zone={target} />}
+      {ours && <Dealt i={1} className="views jobs"><button data-noorder data-plain data-tour="build" aria-pressed={job === 'build'} onClick={() => setJob(job === 'build' ? null : 'build')}>{job === 'build' && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name="build" size={24} /><span>Build here</span></button></Dealt>}
+      {ours && job === 'build' ? <BuildRow pid={pid} at={zone.id} onDone={() => setJob(null)} /> : units.length + stands.length > 0 && <div className="felt-run hud-run felt-tall"><Standing pid={pid} units={units} stands={stands} from={2} /></div>}
+    </>
+  );
+}
+
 export function PlaceRow({ pid }: { pid: number }) {
   useUnitStore((s) => s.control); useUnitStore((s) => s.rev); useBuildingStore((s) => s.sites);
-  const p = useWorldStore((s) => s.provinces.get(pid))!, nation = useWorldStore((s) => s.nations.get(p.nationId)), me = playerActor(), job = useDesk((s) => s.job), zone = useZoneSelect((s) => (s.pid === pid ? s.zone : null)), seen = useUnitMarkerStore((s) => s.markers);
-  const holder = controllerOf(pid), owned = p.nationId === me && holder === me, buildable = holder === me, water = p.isSea || !!waterZone(pid), stands = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact'), known = new Set(seen.flatMap((m) => m.unitIds));
-  const units = useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && !u.carrier && (u.nation === me || known.has(u.id))), zs = zone === null ? [] : zonesOf(pid), z = zs.find((x) => x.id === zone);
-  const famous = p.isSea ? [] : knownFor(pid), taken = heldWords(pid, zone);
+  const p = useWorldStore((s) => s.provinces.get(pid))!, nation = useWorldStore((s) => s.nations.get(p.nationId)), me = playerActor(), job = useDesk((s) => s.job), zone = useZoneSelect((s) => (s.pid === pid ? s.zone : null)); useUnitMarkerStore((s) => s.markers);
+  const holder = controllerOf(pid), owned = p.nationId === me && holder === me, buildable = holder === me, water = p.isSea || !!waterZone(pid), stands = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
+  const units = seenIn(pid), zs = zone === null ? [] : zonesOf(pid), z = zs.find((x) => x.id === zone);
+  if (z && !p.isSea) return <ZoneRow key={z.id} pid={pid} zone={z} />;
+  const famous = p.isSea ? [] : knownFor(pid), taken = heldWords(pid);
   const target = targetAt(pid);
   const jobs = JOBS.filter(([id]) => id === 'build' ? buildable : owned && !p.isSea);
   return (
     <>
       <Dealt><Head title={p.name} flag={nation ? nation.flag ?? null : undefined} close={clearDesk}>
         {water ? <p>{waterZone(pid) ? 'A river ships can use' : nation ? `The waters of ${nation.name}` : 'International waters'}</p> : <>
-          <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : z ? `Zone ${zs.indexOf(z) + 1}: ${(TERRAIN_NAMES[z.t] ?? z.t).toLowerCase()}` : taken ? '' : 'Ours'}</p>
+          <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : taken ? '' : 'Ours'}</p>
           {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
           <PlaceFigures pid={pid} /></>}
       </Head></Dealt>
       {target !== undefined && <AttackSheet pid={pid} zone={target} />}
       {jobs.length > 0 && <Dealt i={1} className="views jobs">{jobs.map(([id, label, icon]) => <button key={id} data-noorder data-plain data-tour={id} aria-pressed={job === id} onClick={() => setJob(job === id ? null : id)}>{job === id && <motion.span layoutId="job" className="paper views-on" transition={M.spring.snappy} />}<Painted name={icon} size={24} /><span>{label}</span></button>)}</Dealt>}
-      {buildable && job === 'build' ? <BuildRow pid={pid} at={zone ?? undefined} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />
+      {buildable && job === 'build' ? <BuildRow pid={pid} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} />
         : (stands.length > 0 || units.length > 0 || famous.length > 0) && (
           <div className="felt-run hud-run felt-tall">
             {famous.map((x, i) => <Dealt key={x.id} i={i + 2}><button data-noorder data-plain data-testid="famous" title={x.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={shot(x.id)} className="unit-shot" /><b>{x.name}</b><span className={x.ours ? 'text-th-good font-semibold' : ''}>{x.gain}</span></button></Dealt>)}
-            {units.map((u, i) => <Dealt key={u.id} i={i + 2}>{u.nation === me ? <UnitSheet u={u} onClick={() => { const m = useUnitMarkerStore.getState(); m.setStack(units.filter((x) => x.nation === me).map((x) => x.id)); m.selectUnit(u.id); }} /> : <span className="paper unit"><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span className={mapEnemies(u.nation, me ?? '') ? 'text-th-war' : 'text-th-muted'}>{useWorldStore.getState().nations.get(u.nation)?.name}</span></span>}</Dealt>)}
-            {stands.map((d, i) => <Dealt key={d.id} i={units.length + i + 2}><button data-noorder data-plain title={d.says} onClick={() => { if (plantView(d.id) && earnerOf(pid, d.zone ?? undefined) === me) openFactory(d.id); else showWorks(pid, d.id); }} className="paper sheet-press unit"><Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b><span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : d.state === 'pillaged' ? (d.gone ? 'Destroyed' : 'Damaged') : d.state === 'building' ? `Being built, ${Math.round(d.progress * 100)}%` : `Under repair, ${Math.round(d.progress * 100)}%`}</span></button></Dealt>)}
+            <Standing pid={pid} units={units} stands={stands} from={2} />
           </div>)}
     </>
   );

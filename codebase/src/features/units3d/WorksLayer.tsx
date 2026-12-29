@@ -23,7 +23,6 @@ import { openBase } from '@/store/basePanel';
 import { controllerOf } from '@/store/unitStore';
 import { useStanding } from './standing';
 import { clickUnit } from '@/features/units/orderMove';
-import { openWork } from '@/features/map/WorkMenu';
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { create } from 'zustand';
 import { useBuildingStore } from '@/store/buildings';
@@ -182,10 +181,7 @@ export function WorksLayer() {
       if (stands && !base && controllerOf(hit.pid) !== me) { const of = basesIn(hit.pid).find((b) => b.kind === stands.kind); setTimeout(() => openBase(hit.pid, stands.kind, of ? holderOf(of) : stands.nation), 0); return; }
       // our base: its aircraft, ships or brigades, its health, and recruiting (after the map's own click has picked the province)
       if (base) { setTimeout(() => openBase(hit.pid, base.kind), 0); return; }
-      // our own troops stand on this ground: the click picks it (the unit), and only that; the next click is their order. Also after the map's own click, which lets go of any unit
-      const here = useUnitStore.getState().units.filter((u) => u.nation === me && u.strength > 0 && u.location === hit.pid && u.zone === hit.id && u.order?.kind !== 'MOVE' && u.order?.kind !== 'SAIL');
-      if (here.length) setTimeout(() => clickUnit(here.map((u) => u.id)), 0);
-      else openWork(hit.pid, hit.id, e.clientX, e.clientY);
+      // anything else: the zone itself, whoever stands on it (hud/rows ZoneRow). A unit is picked by its own marker and nothing else
     };
     window.addEventListener('pointermove', lightShield, true);
     window.addEventListener('pointerdown', down, true);

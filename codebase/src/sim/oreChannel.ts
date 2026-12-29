@@ -3,6 +3,8 @@ import { GROWS, ORES, stepOf, type Grows } from '@/config/ores';
 let had: ReadonlyMap<string, Readonly<Record<string, number>>> = new Map();
 /** Working works of each kind, by nation (a half mended one counts half). */
 export const publishOres = (works: ReadonlyMap<string, Readonly<Record<string, number>>>): void => { had = works; };
+/** The list itself: a new one each time it is published (for whoever keeps an answer drawn from it). */
+export const oresNow = (): unknown => had;
 export const oreWorks = (nation: string, res: string): number => had.get(nation)?.[res] ?? 0;
 export const oresOf = (nation: string): Readonly<Record<string, number>> => had.get(nation) ?? {};
 /** The share a country gets of what only this resource does: so much for each works up to the most its row allows, and more on top with each step. */

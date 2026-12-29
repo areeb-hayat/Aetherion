@@ -54,9 +54,12 @@ export function litZones(ids: readonly string[], pid: number): LitZone[] {
   for (const u of us) for (const zone of zonesFor(u, pid)) if (!out.has(zone.id)) out.set(zone.id, { zone, something: knownOn(zone, u.nation) });
   return [...out.values()];
 }
+/** The place that is meant: the one under the cursor while it only points (previewOrder), else the one that was clicked. */
+let aim: { pid: number; zone: number | null } | null = null;
+const pointed = () => aim ?? useZoneSelect.getState();
 /** The zone a click on this province means: the one under the click if it can be struck, else the one most worth it. */
 export function aimedZone(ids: readonly string[], pid: number): Zone | null {
-  const picked = useZoneSelect.getState(), us = ids.map((id) => launcherById(id)).filter((u): u is Unit => !!u);
+  const picked = pointed(), us = ids.map((id) => launcherById(id)).filter((u): u is Unit => !!u);
   const lit = us.flatMap((u) => zonesFor(u, pid));
   if (picked.pid === pid && picked.zone !== null) return lit.find((z) => z.id === picked.zone) ?? null;
   for (const u of us) { const z = bestZone(u, pid); if (z) return z; }
@@ -66,7 +69,7 @@ const theirs = (pid: number, me: string) => mapEnemies(controllerOf(pid), me) ||
 
 /** The zone a click on this province means for an attack: the enemy can be hit wherever he stands, on his ground, on ours or on a friend's. Null: nothing to attack there. */
 export function attackZone(pid: number, me: string): number | null {
-  const picked = useZoneSelect.getState(), z = picked.pid === pid ? picked.zone : null, held = mapEnemies(controllerOf(pid), me);
+  const picked = pointed(), z = picked.pid === pid ? picked.zone : null, held = mapEnemies(controllerOf(pid), me);
   if (z !== null) return held || foesOn(useUnitStore.getState().units, me, pid, z).some((x) => weSee(x, me)) ? z : null;
   if (held) return mainZone(pid);
   const there = useUnitStore.getState().units.filter((x) => x.location === pid && x.strength > 0 && x.zone !== undefined && domainOfType(x.type) === 'land' && mapEnemies(x.nation, me) && weSee(x, me)).map((x) => x.zone!);
@@ -105,7 +108,7 @@ function sailAll(ids: readonly string[], pid: number): boolean {
   return true;
 }
 /** The zone clicked in the province he stands in, when it is another one than his: he can step over to it. */
-const stepZone = (u: Unit): number | null => { const s = useZoneSelect.getState(), z = s.pid === u.location && s.zone !== null ? zoneById(s.zone) : undefined; return z && z.p === u.location && !isLake(z) && (u.zone ?? mainZone(u.location)) !== z.id ? z.id : null; };
+const stepZone = (u: Unit): number | null => { const s = pointed(), z = s.pid === u.location && s.zone !== null ? zoneById(s.zone) : undefined; return z && z.p === u.location && !isLake(z) && (u.zone ?? mainZone(u.location)) !== z.id ? z.id : null; };
 /**
  * One click, one order, for whatever is picked (a unit, or a group picked with a box):
  *   strikers and guns       an enemy zone in reach: strike it (clickStrike)
@@ -153,7 +156,7 @@ export function mapClick(pid: number): boolean {
     if (pid === u.location) { const z = stepZone(u); if (z === null) return false; const r = store.placeOnZone(u.id, z); say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} moves over there` : `${unitName(u)} cannot stand there`, r.ok ? 'It is still in the same province: it is there at once.' : r.reason); return true; }
     if (controllerOf(pid) !== me && !leaseAt(pid, me, 'ACADEMY')) return false;
     if (shiftHeld && u.order?.kind === 'MOVE') { addStop(u.id, pid); say('INFO', `${unitName(u)}: then ${p.name}`, `Stop ${(useQueue.getState().stops[u.id] ?? []).length} queued.`); return true; }
-    const r = store.move(u.id, pid);
+    const spot = pointed(), r = store.move(u.id, pid, (spot.pid === pid ? spot.zone : null) ?? undefined);
     say(r.ok ? 'INFO' : 'HIGH', r.ok ? `${unitName(u)} marches to ${p.name}` : `${unitName(u)} cannot march to ${p.name}`, r.ok ? went(r) : r.reason);
     return true;
   }
@@ -186,8 +189,13 @@ export function mapClick(pid: number): boolean {
 setMapClickHook(mapClick);
 void useUIStore;
 
-/** What a click on province `pid` would do with what is picked, in two or three words (the hint that follows the cursor). No side effects. */
-export function previewOrder(pid: number): string | null {
+/** What a click on province `pid` would do with what is picked, in two or three words (the hint that follows the cursor); `zone`: the one pointed at. No side effects. */
+export function previewOrder(pid: number, zone?: number | null): string | null {
+  if (zone === undefined) return preview(pid);
+  aim = { pid, zone };
+  try { return preview(pid); } finally { aim = null; }
+}
+function preview(pid: number): string | null {
   const me = playerActor();
   const store = useUnitStore.getState();
   const marker = useUnitMarkerStore.getState();

@@ -20,6 +20,8 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { LINKS } from '@/config/roads';
+import { linkTier } from '@/sim/roadChannel';
 import { work } from '@/sim/buildingChannel';
 import { poolShort, resetManpower } from '@/store/manpower';
 import { resetOccupation } from '@/store/occupation';
@@ -712,8 +714,8 @@ const turnOf = (h: number): number => Math.floor(h / WEEK + 1e-6);
 /** The hours of marching a unit still has in this turn. */
 export const marchLeft = (u: Unit, at = now()): number => (u.moved?.w === turnOf(at) ? u.moved.left : WEEK);
 const ourSide = (nation: string, pid: number): boolean => { const h = controllerOf(pid); return h === nation || coBelligerents(h, nation); };
-/** The hours one stage takes this unit: its pace, the season, and twice as quick over ground of our own side, where it goes by road and rail. */
-export const stageHours = (u: Unit, a: number, b: number, at: number, roads = builtRoads(u.nation)): number => (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, at)) / marchPace(u) / (ourSide(u.nation, a) && ourSide(u.nation, b) ? PACE.home : 1);
+/** The hours one stage takes this unit: its pace, the season, and twice as quick over ground of our own side, where it goes by road and rail. (On the enemy's land no trains run for us: his railway is a highway to us.) */
+export const stageHours = (u: Unit, a: number, b: number, at: number, roads = builtRoads(u.nation)): number => (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, at)) / marchPace(u) / (ourSide(u.nation, a) && ourSide(u.nation, b) ? PACE.home : linkTier(a, b) === 3 ? (1 + LINKS[3].speed) / (1 + LINKS[2].speed) : 1);
 /** The hours a whole way takes it: its own pace, the season and the roads. */
 export const marchHours = (u: Unit, path: readonly number[], at = now()): number => { const roads = builtRoads(u.nation); let sum = 0; for (let i = 1; i < path.length; i++) sum += stageHours(u, path[i - 1], path[i], at, roads); return sum; };
 /** How many times the turn is ended before a unit of ours has made a way of so many hours: 0 is at once. */

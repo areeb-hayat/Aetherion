@@ -148,6 +148,7 @@ export function showPlace(pid: number): void {
   const c = useWorldStore.getState().provinces.get(pid)?.centroid;
   useUIStore.setState({ pick: null, confirm: null });
   useUnitMarkerStore.getState().selectUnit(null);
+  if (useZoneSelect.getState().pid !== null) useZoneSelect.setState({ pid: null, zone: null });
   useUIStore.setState({ selectedProvinceId: pid, topic: null, thing: null, subject: null });
   if (c) mapControl.focus(c[0], c[1]);
 }

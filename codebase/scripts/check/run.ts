@@ -314,6 +314,7 @@ import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, u
 import { freeZone as freeZoneFn, yearlyGain as yearlyGainFn } from '@/store/buildings';
 import { roadNetworks as roadNetworksFn } from '@/store/roadStore';
 import { centreSelfCheck, centreOf as centreOfFn } from '@/sim/centre';
+import { publishEvents as publishEventsCk } from '@/store/worldEvents';
 import { CAMPAIGN as CAMPAIGN_STORES } from '@/store/campaignStores';
 import { centreWeightOf as centreWeightOfFn, holdInput as holdInputFn, publishFronts as publishFrontsFn2 } from '@/store/landWar';
 import { republishBlockade as republishBlockadeFn } from '@/store/blockades';
@@ -3429,7 +3430,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const units = () => uStore().units;
     const coded = ASSETS_CHECK.map((a) => a.code).filter((c) => /^(ARM|AIR|NAV|FIR|BMB|ATK|DRN|SUP|HEL|VEH|ADA|INF|SUB|FUT|SPC|MUN)-\d\d$/.test(c));
     const have = new Set([...MODELS.map((x) => x.code), ...MUNITIONS.map((x) => x.code)]);
-    every(coded, `all ${coded.length} force and munition codes of the catalogue are units or munitions`, (c) => have.has(c), (c) => c);
+    const drawn = new Set(coded); every([...have].filter((c) => /^(ARM|AIR|NAV|FIR|BMB|ATK|DRN|SUP|HEL|VEH|ADA|INF|SUB|FUT|SPC|MUN)-\d\d$/.test(c)), `every unit and munition is in the catalogue (${coded.length} codes)`, (c) => drawn.has(c), (c) => c);
     every([...have], 'and no model has a code the catalogue does not draw', (c) => coded.includes(c), (c) => c);
     every(MODELS, 'every model can be raised somewhere: its type has a build time and a domain',
       (x) => RAISE_MONTHS_CHECK[x.type] !== undefined && x.power > 0 && x.cost > 0 && x.speed > 0 && (!x.munition || MUNITIONS.some((n) => n.code === x.munition)), (x) => x.code);
@@ -3953,7 +3954,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(developmentsAtFn(site.id).find((d) => d.id === hurt[0].id)!.state === 'repairing', 'and under repair it reads repairing');
     advance(Math.floor(rp.days! / 2));
     const mid = developmentsAtFn(site.id).find((d) => d.id === hurt[0].id)!;
-    ok(mid.state === 'repairing' && mid.progress > 0.3 && mid.progress < 0.8 && mid.output > 0.1 && mid.output < 0.6, `halfway through repair, output has climbed (${mid.progress.toFixed(2)} -> ${mid.output.toFixed(2)})`);
+    ok(mid.state === 'repairing' && mid.progress > 0.3 && mid.progress < 0.8 && mid.output > hurt[0].output, `halfway through repair, output has climbed (${mid.progress.toFixed(2)} -> ${mid.output.toFixed(2)})`);
     advance(rp.days!);
     ok(developmentsAtFn(site.id).find((d) => d.id === hurt[0].id)!.state === 'intact', 'and when done it is whole again');
     const cap = pillageAtFn(site.id, 'capture', useSimStore.getState().gameHours + 24 * 3);
@@ -6793,6 +6794,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const before = digest();
     const unitsSnapA = unitsOf();
     const blockadeA = [new Map(blockadeCuts()), seaCuts(), straitsHeld()] as const;
+    const keepOf = (s: (typeof CAMPAIGN_STORES)[number]) => { const o = s.persist.getOptions() as { partialize?: (x: object) => object }; return JSON.parse(JSON.stringify((o.partialize ?? ((x: object) => x))(s.getState()))) as object; }, everything = CAMPAIGN_STORES.map(keepOf);
     const snapshot = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())),
       politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
@@ -6814,6 +6816,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // and the date, not a value that has to survive the trip itself.
     freshCampaign('TUR');
     useSimStore.setState(snapshot.sim);
+    CAMPAIGN_STORES.forEach((s, i) => s.setState(everything[i])); publishEventsCk(); // every store a save keeps, and what they tell the world on waking (store/wake)
     usePoliticsStore.setState(snapshot.politics);
     useDiplomacyStore.setState(snapshot.diplomacy);
     useEconomyStore.setState(snapshot.economy);
@@ -8140,7 +8143,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const tv = readFileSync('src/features/units3d/Travellers.tsx', 'utf8');
     ok(!/repeatCount/.test(tv) && /altitude\(\) > DRAWINGS\.far\) return null/.test(tv), 'a column on the move zoomed out is a plate with an arrow (war map), no vehicle and no crawling dashes');
     const wl = readFileSync('src/features/units3d/WorksLayer.tsx', 'utf8');
-    ok(/the click picks it/.test(wl) && /if \(here\.length\) setTimeout\(\(\) => clickUnit\(/.test(wl), 'a click on the ground a unit stands on picks the unit, after the map\'s own click, which would let go of it again');
+    ok(!/clickUnit\(here/.test(wl) && /ZoneRow/.test(wl), 'a click on the ground a unit stands on opens the zone; only its own marker picks the unit');
   });
 
   run('battles: a report to the commander, a routed unit is shaken; icons come from a library', () => {

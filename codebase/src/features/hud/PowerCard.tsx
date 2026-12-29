@@ -48,7 +48,7 @@ export function PowerCard({ onClose }: { onClose: () => void }) {
           <div key={f} data-fire={f} className="flex items-center gap-3 border-b border-th-hair py-2 last:border-b-0">
             <Shot src={shotOfBuilding(shot ?? 'PWR-01')} className="h-10 w-14 shrink-0 object-cover" />
             <span className="min-w-0 flex-1 text-th-row"><b className="block">{FIRE_NAME[f]}</b><small className="block text-th-label text-th-muted">{gwText(Math.min(x.used, x.cap * at))} of {gwText(x.cap)} GW run. They burn <b className="text-th-ink">{amountOf(x.id, x.used * x.per)}</b> of {x.id === 'OIL' ? 'oil' : 'Energy'}{x.used < x.cap - 0.01 ? `, ${amountOf(x.id, x.cap * x.per)} at full work` : ''}</small>{at < 0.985 && <small className="block font-semibold text-th-war">Short of {x.id === 'OIL' ? 'oil' : 'Energy'}: {Math.round(at * 100)}% of full work</small>}</span>
-            {i > 0 && <button data-noorder title="Run these sooner" aria-label={`Run ${FIRE_NAME[f].toLowerCase()} sooner`} onClick={() => fireSooner(f)} className="h-9 w-9 shrink-0 border border-th-line bg-th-panel text-th-row font-bold hover:bg-th-header">↑</button>}
+            {i > 0 && <button data-noorder title="Run these sooner" aria-label={`Run ${FIRE_NAME[f].toLowerCase()} sooner`} onClick={() => fireSooner(f)} className="h-9 w-9 shrink-0 border border-th-line bg-th-panel text-th-row font-semibold hover:bg-th-header">↑</button>}
           </div>); })}
       </div>}
       {g.sold > 0 && <BarRow icon="money" label="Sold abroad" value={g.sold} of={top} text={`−${gwText(g.sold)}`} tone="muted" />}

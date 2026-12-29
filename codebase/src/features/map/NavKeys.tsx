@@ -1,6 +1,7 @@
-/** WASD / arrows pan while held; edge pan (when on) near the screen edge; double click a province to fit it. No rendering. */
+/** WASD / arrows pan while held; the cursor at the edge of the screen pushes the map (a setting); double click a province to fit it. No rendering. */
 import { useEffect } from 'react';
 import { mapControl } from '@/map/mapControl';
+import { dialogOpen } from '@/features/hud/DialogPause';
 import { useNav } from '@/store/nav';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -18,7 +19,8 @@ export function NavKeys() {
     const tick = () => {
       let dx = 0, dy = 0;
       for (const k of held) { dx += DIR[k][0]; dy += DIR[k][1]; }
-      if (useNav.getState().edgePan && mx >= 0) { const m = 10; if (mx < m) dx += 1; if (mx > innerWidth - m) dx -= 1; if (my < m) dy += 1; if (my > innerHeight - m) dy -= 1; }
+      const m = 4;
+      if (mx >= 0 && (mx < m || my < m || mx > innerWidth - 1 - m || my > innerHeight - 1 - m) && useNav.getState().edge && document.hasFocus() && !dialogOpen()) { if (mx < m) dx += 1; if (mx > innerWidth - 1 - m) dx -= 1; if (my < m) dy += 1; if (my > innerHeight - 1 - m) dy -= 1; }
       if (dx || dy) mapControl.pan(dx * 14, dy * 14);
       raf = requestAnimationFrame(tick);
     };
@@ -28,9 +30,10 @@ export function NavKeys() {
       if (c) mapControl.focus(c[0], c[1]);
     };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up); window.addEventListener('pointermove', move); window.addEventListener('dblclick', dbl);
-    window.addEventListener('blur', () => held.clear());
+    const blur = () => { held.clear(); mx = -1; }, out = () => { mx = -1; };
+    window.addEventListener('blur', blur); document.documentElement.addEventListener('pointerleave', out);
     raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('pointermove', move); window.removeEventListener('dblclick', dbl); };
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('pointermove', move); window.removeEventListener('dblclick', dbl); window.removeEventListener('blur', blur); document.documentElement.removeEventListener('pointerleave', out); };
   }, []);
   return null;
 }

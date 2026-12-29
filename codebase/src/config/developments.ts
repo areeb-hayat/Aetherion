@@ -168,7 +168,7 @@ export const DEVS: DevSpec[] = [
   B('SEA-03', 'years',     900,  0.00,  -0.1, { note: 'Crews, boats and cages: honest work on the water.' }),
   B('PWR-01', 'service',   650,  0.05,   0.5, { run: { POWER: GRID_BURN.coal }, note: 'It burns its Energy only as far as its Power is used.' }),
   B('PWR-07', 'service',   300,  0.05,   0.2, { run: { POWER: GRID_BURN.gas }, note: 'It burns its Energy only as far as its Power is used.' }),
-  B('PWR-08', 'service',   250,  0.05,   0.3, { run: { OIL: GRID_BURN.oil }, note: 'It burns its oil only as far as its Power is used.' }),
+  B('PWR-08', 'decades',   250,  0.05,   0.3, { run: { OIL: GRID_BURN.oil }, note: 'It burns its oil only as far as its Power is used.' }),
   B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, run: { URANIUM: 1 }, note: 'The first fuel load is bought with the plant; after that it needs a little every turn.' }),
   B('PWR-03', 'service',   140,  0.08,  -0.1, { stock: { RARE: 1 } }),
   B('PWR-04', 'service',   110,  0.06,   0.1),

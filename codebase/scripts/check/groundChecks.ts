@@ -1,9 +1,14 @@
 /** Holding land (docs/SPEC_DOMINATION.md 4 and 5): a zone, a town, what is built on them, and the enemy on our own ground. */
 import { HEALTH } from '@/config/health';
 import { ROLES } from '@/config/combat';
+import { isSea } from '@/sim/naval';
+import { previewOrder } from '@/store/clickStrike';
+import { wayAhead } from '@/store/wayAhead';
+import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { stockOf } from '@/store/stockpiles';
 import { domainOfType, type Unit, type UnitType } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
-import { zonesOf } from '@/sim/zones';
+import { zoneById, zonesOf } from '@/sim/zones';
 import { zoneProvince } from '@/config/zones';
 import { assaultPlan } from '@/store/assault';
 import { developmentsAt, useBuildingStore } from '@/store/buildings';
@@ -76,5 +81,24 @@ export function groundChecks(run: (n: string, f: () => void) => void, ok: (c: bo
     useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.nation === 'IND' ? { ...u, aim: z.id } : { ...u, strength: 0.7 })) }));
     let n = 0; while (n++ < 40) { const f = U().units.find((u) => u.id === 'foe'); if (!f || f.zone !== z.id) break; day(); }
     const f = U().units.find((u) => u.id === 'foe'); ok(n < 40 && (!f || z.nb.includes(f.zone!)), f ? `after ${n} days it stands one zone back with ${pct(f.strength)}` : `after ${n} days nothing is left of it`);
+  });
+
+  run('ground: 6. the way is told before the word is given: its zones, its turns, its oil, and the odds of the zone pointed at', () => {
+    freshCampaign('IND'); U().ensureOrbat('IND');
+    const all = provincesOf('IND').filter((p) => !isSea(p)), tank = U().units.find((u) => u.nation === 'IND' && u.type === 'ARMOURED')!, far = all.map((p) => ({ p, r: U().routeTo(tank.id, p).route })).filter((x) => x.r).sort((a, b) => b.r!.hours - a.r!.hours)[0].p, zone = zonesOf(far).find((z) => !z.g.includes('lake'))!.id;
+    useUnitMarkerStore.getState().selectUnit(tank.id);
+    const w = wayAhead(tank, far, zone)!, said = previewOrder(far, zone)!;
+    ok(!!w && w.turns > 0 && w.stops.length === w.turns && w.stops.every((s, i) => s.n === i), `a stop for each turn it takes: ${w?.stops.length} stops, ${w?.turns} turns`);
+    ok(w.pts.length > 5 && Math.hypot(w.pts[w.pts.length - 1][0] - zoneById(zone)!.c[0], w.pts[w.pts.length - 1][1] - zoneById(zone)!.c[1]) < 0.02, `it goes through ${w.pts.length} zones to the one pointed at`);
+    ok(new RegExp(`in ${w.turns} turns?$`).test(said), `the word beside the cursor counts the same turns: "${said}"`);
+    const oil = stockOf('IND', 'OIL'); const before = { ...tank }, r = U().move(tank.id, far, zone), u = U().units.find((x) => x.id === tank.id)!;
+    ok(r.ok && u.location !== before.location && stockOf('IND', 'OIL') < oil, `the click sends it, and the oil of this turn's stretch is gone at once (${oil} to ${stockOf('IND', 'OIL')})`);
+    useUnitMarkerStore.getState().selectUnit(null);
+    // two zones of one province, two answers
+    const P = line(), z = bare(P)!, main = mainZone(P); war([{ nation: 'IND', type: 'ARMOURED', at: neighbours(P).find((n) => controllerOf(n) === 'IND')!, zone: mainZone(neighbours(P).find((n) => controllerOf(n) === 'IND')!), id: 'a' }, ...[0, 1].map((i) => ({ nation: 'PAK', type: 'INFANTRY' as UnitType, at: P, zone: main, id: `d${i}` }))]);
+    useUnitMarkerStore.getState().selectUnit('a');
+    const open = assaultPlan(['a'], P, undefined, z.id), held = assaultPlan(['a'], P, undefined, main);
+    ok(open.win > held.win && previewOrder(P, z.id) === `Assault · ${open.verdict}` && previewOrder(P, main) === `Assault · ${held.verdict}`, `the odds are those of the zone: empty ground ${pct(open.win)}, the town with two brigades ${pct(held.win)}`);
+    useUnitMarkerStore.getState().selectUnit(null);
   });
 }

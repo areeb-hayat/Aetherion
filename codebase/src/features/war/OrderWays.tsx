@@ -8,6 +8,7 @@ import { LOD } from '@/config/mapArt';
 import { WAR } from '@/config/mapLook';
 import { font } from '@/config/tokens';
 import { markBoxes, orderWays, type OrderWay, type Place } from '@/store/warMap';
+import { useWayAhead } from '@/store/wayAhead';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 
@@ -56,6 +57,32 @@ export const tagText = (o: Pick<OrderWay, 'ids' | 'turns'>): string => `${o.ids.
 function pick(o: OrderWay) {
   const m = useUnitMarkerStore.getState(); useUIStore.setState({ pick: null, selectedProvinceId: null });
   if (o.ids.length > 1) m.setGroup(o.ids); else m.selectUnit(o.ids[0]);
+}
+
+/** The way to the place under the cursor, before the word is given: whole for this turn, stitched after it, a small square at each zone and a numbered plate where each turn ends. */
+export interface DrawnAhead { now: string; later: string; pegs: Pt[]; stops: { p: Pt; n: number }[]; end: Pt | null; turns: number; turn: number; attack: boolean }
+export function drawAhead(): { ahead: DrawnAhead | null; places: Place[] } {
+  const w = useWayAhead.getState().way, none = { ahead: null, places: [] }; if (!w) return none;
+  const pts = w.pts.map((q) => { const p = { x: 0, y: 0 }; return mapControl.project(q[0], q[1], p) ? p : null; }), cutAt = w.stops[0] ? { x: 0, y: 0 } : null;
+  if (cutAt && !mapControl.project(w.stops[0].at[0], w.stops[0].at[1], cutAt)) return none;
+  const line = (l: readonly (Pt | null)[]) => { let d = '', pen = false; for (const p of l) { if (!p) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; pen = true; } return d; };
+  const seen = pts.filter((p): p is Pt => !!p), a = seen[seen.length - 2], b = seen[seen.length - 1]; if (!b) return none;
+  const stops = w.stops.flatMap((s) => { const p = { x: 0, y: 0 }; return mapControl.project(s.at[0], s.at[1], p) ? [{ p, n: s.n }] : []; });
+  return { ahead: { now: line(cutAt ? [...pts.slice(0, w.cut), cutAt] : pts), later: cutAt ? line([cutAt, ...pts.slice(w.cut)]) : '', pegs: seen.slice(1, -1).filter((p, i, l) => !i || Math.hypot(p.x - l[i - 1].x, p.y - l[i - 1].y) > 14), stops, end: pts[pts.length - 1], turns: w.turns, attack: w.attack, turn: a ? (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI : 0 }, places: [w.pts[0], w.pts[w.pts.length - 1]] };
+}
+export function Ahead({ d }: { d: DrawnAhead }) {
+  const c = d.attack ? WAR.way.attack : WAR.way.march, at = (p: Pt) => `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`;
+  const plate = (p: Pt, n: number, key: string) => <g key={key} transform={at(p)}><rect x={-9} y={-9} width={22} height={22} fill={WAR.ink} opacity={0.5} /><rect x={-11} y={-11} width={22} height={22} fill={WAR.light} stroke={WAR.ink} strokeWidth={2} /><text y={5} textAnchor="middle" fontFamily={font.sans} fontSize={14} fontWeight={800} fill={WAR.ink}>{n}</text></g>;
+  return (
+    <g data-testid="way-ahead" fill="none" strokeLinejoin="round">
+      <path d={d.now + d.later} stroke={WAR.ink} strokeWidth={8} strokeOpacity={0.9} />
+      <path d={d.now} stroke={c} strokeWidth={4.5} />{d.later && <path d={d.later} stroke={WAR.light} strokeWidth={4.5} strokeDasharray="12 7" />}
+      {d.pegs.map((p, i) => <rect key={i} x={p.x - 3.5} y={p.y - 3.5} width={7} height={7} fill={c} stroke={WAR.ink} strokeWidth={1.5} />)}
+      {d.end && <path transform={`${at(d.end)} rotate(${d.turn.toFixed(0)})`} d="M8 0L-14-11L-14 11Z" fill={c} stroke={WAR.ink} strokeWidth={2} />}
+      {d.stops.map((s) => (s.n ? plate(s.p, s.n, `s${s.n}`) : <rect key="s0" data-testid="today" x={s.p.x - 7} y={s.p.y - 7} width={14} height={14} fill={WAR.light} stroke={WAR.ink} strokeWidth={2.5} />))}
+      {d.end && d.turns > 0 && plate({ x: d.end.x, y: d.end.y - 26 }, d.turns, 'end')}
+    </g>
+  );
 }
 
 export function OrderWays({ list }: { list: readonly DrawnWay[] }) {

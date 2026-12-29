@@ -506,7 +506,6 @@
 "useUnitStore:move",
 "useUnitStore:reset",
 "useUnitStore:rev",
-"useUnitStore:routeTo",
 "useUnitStore:units",
 "useWarfare:cyberAt",
 "useWarfare:mines",

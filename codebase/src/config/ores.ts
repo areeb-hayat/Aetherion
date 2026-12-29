@@ -39,7 +39,7 @@ export const ORES: Readonly<Record<string, Ore>> = {
   cocoa: O('RES-17', 'Cocoa plantation', 0.3, 300, 'plantation', 0.2, 'good', 1500, 0.2, 'Countries we have trade deals with like us {each} better for each, {most} at most', { each: 1, most: 4, look: FIELD }),
   cotton: O('RES-18', 'Cotton farm', 0.3, 240, 'plantation', 0, 'good', 1900, 0, 'Uniforms and tents: infantry costs {each} less for each farm, {most} at most', { each: 0.02, most: 0.1, look: FIELD }),
   iron: O('RES-10', 'Iron mine', 0.8, 420, 'rock', 1, 'middling', 1100, 0.4, 'Rich ore: our steelworks need {each} less materials for each mine, {most} at most', { each: 0.03, most: 0.15 }),
-  bauxite: O('RES-20', 'Bauxite mine', 0.7, 420, 'rock', 1, 'middling', 1100, 0.4, 'Aluminium straight from the ground: all our bauxite mines give {each} more for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT, pays: 'decades' }),
+  bauxite: O('RES-20', 'Bauxite mine', 0.7, 420, 'rock', 1, 'middling', 1100, 0.4, 'Aluminium straight from the ground: all our bauxite mines give {each} more for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT }),
   nickel: O('RES-21', 'Nickel mine', 0.9, 420, 'rock', 0.5, 'good', 900, 0.4, 'Hard steel: tanks and guns are finished {each} sooner for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT }),
   zinc: O('RES-22', 'Zinc mine', 0.7, 420, 'rock', 0.7, 'middling', 900, 0.4, 'Nothing rusts: our buildings and bases take {each} less upkeep for each mine, {most} at most', { each: 0.02, most: 0.1, look: PIT }),
   tin: O('RES-23', 'Tin mine', 0.7, 420, 'rock', 0.5, 'good', 900, 0.4, 'Solder: our electronics plants give {each} more for each mine, {most} at most', { each: 0.04, most: 0.2, look: PIT }),
