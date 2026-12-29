@@ -7,7 +7,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
       /* The opening (src/features/menu/opening.ts): it is here, not in the game, so that it stands before the game itself is read. */
-      #opening { --u: min(1vh, 0.5625vw); position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #b9ad93 url(/film/daisy.jpg) 70% 36% / cover; color: #fffaf0; font-family: Inter, system-ui, sans-serif; text-shadow: 0 0 calc(var(--u) * 2) rgba(0, 0, 0, 0.35); cursor: default; user-select: none; }
+      /* its size is written in the window's own measure: with "inset: 0" the program sometimes kept the size of the first small window */
+      #opening { --u: min(1vh, 0.5625vw); position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 1000; overflow: hidden; background: #b9ad93 url(/film/daisy.jpg) 70% 36% / cover; color: #fffaf0; font-family: Inter, system-ui, sans-serif; text-shadow: 0 0 calc(var(--u) * 2) rgba(0, 0, 0, 0.35); cursor: default; user-select: none; }
       #opening.over { opacity: 0; pointer-events: none; }
       #opening.rest { transition: opacity 0.5s linear; }
       #opening.skip { transition: opacity 1.1s ease-in-out; }
