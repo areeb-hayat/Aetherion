@@ -3,6 +3,7 @@
  * a province lost or struck takes its share of them along. New stations add to them, by the fuel there is. Clean Power is used first, then the atom, then the new stations that
  * burn Energy, then the old ones, so that whatever is built saves the fuel of what is dearer. All of it is worked out from saved state; only our choice, and what we were told, is kept.
  */
+import { work } from '@/sim/buildingChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { BUILD_RULES_OF } from '@/config/buildings';
@@ -86,7 +87,7 @@ export function reckon(q: Ask): Map<string, Grid> {
     const v = stateAt(x, t), a = of(n);
     if (draw) { a.need[groupOfWorks(x.code)] += draw * (v.state === 'intact' ? 1 : 0.5); continue; }
     if (stoppedBySiege(pid, x.zone) || isKnockedOut(pid, 'POWER')) continue;
-    const works = gw * v.output * Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * 24)) * (who === x.nation ? 1 : takenShare(pid, who)) * (1 + (SUN_AND_WIND.has(x.code) ? oreOf(n, 'lithium') : x.code === ATOM_STATION ? stepGain(n, 'atom') : 0));
+    const works = gw * v.output * Math.min(1, (t - x.doneAt) / (BUILD_RULES_OF.rampDays * 24)) * (who === x.nation ? 1 : takenShare(pid, who)) * (1 + (SUN_AND_WIND.has(x.code) ? oreOf(n, 'lithium') + work.duty(n, 'sun') : x.code === ATOM_STATION ? stepGain(n, 'atom') : 0));
     a[x.code === ATOM_STATION ? 'atom' : x.code === 'PWR-07' ? 'gas' : x.code === 'PWR-01' ? 'coal' : x.code === 'PWR-08' ? 'oil' : 'clean'] += works;
   }
   for (const i of U.installations) if ((i.added ?? 0) > 0 && want(sovereignOf(i.nation))) of(sovereignOf(i.nation)).need.arms += (GRID.base[i.kind] ?? 0) * i.added!;

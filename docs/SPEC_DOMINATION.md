@@ -743,6 +743,12 @@ From the third message, also mine:
 - (Slice 7) An army base's own zone holds three units, one more for each level; every level also makes room for ten more in the army as a whole. "Full" means its own zone is full.
 - (Slice 7) Batteries drive by road behind our own lines, never onto ground an enemy holds. Aircraft no longer take up places on a zone.
 - (Slice 7) A unit in reserve costs a tenth of its upkeep, takes no place on a base and comes back as strong as it went. Scrapping gives back 30% of its steel and aluminium.
+- (Slice 8) A town has 4 places, and one more for every doubling of its people, up to 14.
+- (Slice 8) The laser defence site is the fourth level of the air defence line. It needs Power, and uses no rockets.
+- (Slice 8) Courthouse, customs house and stock exchange give more output and trade; the tax follows from that. A country has one central bank and one stock exchange.
+- (Slice 8) A monument gives a third of its gift on the first day and all of it after ten years. Of several with the same gift the greatest counts.
+- (Slice 8) A road, highway or railway runs from the middle of one province to the middle of the next; the roads inside a province come with it. The crew lays one stretch at a time, waits at the front, and goes on by itself when the land is safe.
+- (Slice 8) Enlarging a base that stands is done at once by a click; every new building opens its window first. The list of best steps still takes one yes for many.
 
 ---
 

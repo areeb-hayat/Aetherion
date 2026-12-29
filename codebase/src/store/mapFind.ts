@@ -24,9 +24,14 @@ export const FIND_GROUPS: readonly { name: string; items: readonly FindItem[] }[
   ] },
   { name: 'Bases and defence', items: [
     { id: 'army', label: 'Army bases', icon: 'b_ACADEMY', base: 'ACADEMY' }, { id: 'air', label: 'Air bases', icon: 'b_AIR_BASE', base: 'AIR_BASE' }, { id: 'navy', label: 'Naval bases', icon: 'b_NAVAL_YARD', base: 'NAVAL_YARD' },
-    { id: 'airdef', label: 'Air defence', icon: 'b_MIL04', codes: ['MIL-04', 'MIL-07', 'MIL-08'] }, { id: 'bunkers', label: 'Trenches and bunkers', icon: 'b_MIL10', codes: ['MIL-09', 'MIL-10', 'MIL-11'] }, { id: 'silos', label: 'Missile silos', icon: 'b_MIL03', codes: ['MIL-03'] }, { id: 'radar', label: 'Radar stations', icon: 'b_MIL05', codes: ['MIL-05'] }, { id: 'depots', label: 'Supply depots', icon: 'b_TRN06', codes: ['TRN-06'] },
+    { id: 'airdef', label: 'Air defence', icon: 'b_MIL04', codes: ['MIL-04', 'MIL-07', 'MIL-08', 'MIL-16'] }, { id: 'bunkers', label: 'Trenches and bunkers', icon: 'b_MIL10', codes: ['MIL-09', 'MIL-10', 'MIL-11'] }, { id: 'silos', label: 'Missile silos', icon: 'b_MIL03', codes: ['MIL-03'] }, { id: 'radar', label: 'Radar stations', icon: 'b_MIL05', codes: ['MIL-05'] }, { id: 'depots', label: 'Depots and reserves', icon: 'b_TRN06', codes: ['TRN-06', 'TRN-07', 'TRN-08'] },
+    { id: 'garrison', label: 'Garrisons and command bunkers', icon: 'b_MIL12', codes: ['MIL-12', 'MIL-13'] }, { id: 'grounds', label: 'Training grounds, recruiting', icon: 'b_MIL15', codes: ['MIL-14', 'MIL-15'] },
   ] },
-  { name: 'Other', items: [{ id: 'hurt', label: 'Knocked out, to be repaired', icon: 'siren', special: 'hurt' }, { id: 'landmarks', label: 'Landmarks', icon: 'prestige', special: 'landmark' }, { id: 'health', label: 'Hospitals', icon: 'b_CIV01', codes: ['CIV-01'] }, { id: 'study', label: 'Universities', icon: 'b_CIV02', codes: ['CIV-02'] }] },
+  { name: 'Other', items: [{ id: 'hurt', label: 'Knocked out, to be repaired', icon: 'siren', special: 'hurt' }, { id: 'landmarks', label: 'Landmarks', icon: 'prestige', special: 'landmark' }, { id: 'health', label: 'Hospitals', icon: 'b_CIV01', codes: ['CIV-01'] }, { id: 'study', label: 'Universities and colleges', icon: 'b_CIV02', codes: ['CIV-02', 'CIV-07', 'NXT-12'] }] },
+  { name: 'In the towns', items: [
+    { id: 'schools', label: 'Schools', icon: 'b_LIF01', codes: ['LIF-01'] }, { id: 'fire', label: 'Fire stations and shelters', icon: 'b_CIV04', codes: ['CIV-04', 'CIV-05'] }, { id: 'water', label: 'Waterworks', icon: 'b_CIV06', codes: ['CIV-06', 'CIV-09'] }, { id: 'police', label: 'Police and courts', icon: 'b_GOV03', codes: ['GOV-03', 'GOV-07'] },
+    { id: 'offices', label: 'Institutes and agents', icon: 'b_GOV12', codes: ['GOV-09', 'GOV-12', 'GOV-08'] }, { id: 'banks', label: 'Banks, exchanges, markets', icon: 'b_GOV05', codes: ['GOV-05', 'GOV-10', 'LIF-02', 'GOV-11'] }, { id: 'ours', label: 'Our monuments', icon: 'b_LIF08', codes: ['LIF-08', 'LIF-07'] },
+  ] },
 ];
 export const FIND_ITEMS = new Map(FIND_GROUPS.flatMap((g) => g.items).map((i) => [i.id, i]));
 

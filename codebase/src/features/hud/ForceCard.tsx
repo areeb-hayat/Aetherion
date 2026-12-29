@@ -1,15 +1,14 @@
 /** The army, the air force, the navy or the missiles, asked for on the top bar: how many of each kind, and where they live and are made. The map lights the same places. */
+import { openPage } from '@/store/pages';
 import { seen, useHurt } from '@/store/hurt';
 import { UNIT_STATE } from '@/config/combatDictionary';
 import { INTERCEPTOR, MISSILES, MISSILE_IDS } from '@/config/armsDictionary';
 import { purposeOf } from '@/config/purpose';
 import { openTopic, showPlace } from '@/store/askOrder';
 import { pathPage, type PathGroup } from '@/store/weaponPath';
-import { money } from '@/lib/format';
-import { turnWord } from '@/lib/turnText';
 import { playerActor } from '@/store/diplomacyStore';
 import { FORCES, forceCounts, forcePlaces, forceTypes, missilesComing, unitsIn, type ForceId } from '@/store/forceBook';
-import { build, buildOptions } from '@/store/buildings';
+import { buildOptions } from '@/store/buildings';
 import { plantsOf, plantView, usePlants } from '@/store/plants';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -56,7 +55,7 @@ function Missiles() {
       <Head>Our missile factories</Head>
       {plants.map((s) => <Factory key={s.id} id={s.id} pid={s.pid} />)}
       {!plants.length && <p className="text-th-row text-th-muted">We have none. {spot ? '' : 'None can be built today.'}</p>}
-      {spot && <Button className="mt-1 w-full" onClick={() => { showPlace(spot.pid); useUIStore.getState().setConfirm({ title: `Missile factory in ${place(spot.pid)}`, detail: `${money(spot.o!.cost)}, ready in ${turnWord(spot.o!.days)}`, code: 'IND-05', go: () => { build('IND-05', spot.pid); } }); }}>Build one in {place(spot.pid)}</Button>}
+      {spot && <Button className="mt-1 w-full" onClick={() => { showPlace(spot.pid); openPage({ kind: 'build', pid: spot.pid, code: 'IND-05' }); }}>Build one in {place(spot.pid)}</Button>}
       <Head>Batteries on the ground</Head>
       {batteries.length ? forceTypes('MISSILES', me).map((t) => <TypeRow key={t.type} t={t} id="MISSILES" />) : <p className="text-th-row text-th-muted">We have none.</p>}
     </>

@@ -3,6 +3,7 @@
  * them, and the one door war walks through to pillage them. The store
  * publishes; no imports, so anything can read it (as damageChannel).
  */
+import type { Duty } from '@/config/buildingWork';
 export interface NationEffects {
   living: number; stability: number; legitimacy: number; pollution: number;
   research: number; security: number;
@@ -41,9 +42,10 @@ export interface BuildingWork {
   /** km closer to home that troops here are fed. */ closer: (nation: string, pid: number) => number;
   /** A radar station watches the sky here. */ warned: (nation: string, pid: number) => boolean;
   /** Share of the interest on its debt a state still pays. */ interest: (nation: string) => number;
+  /** What the town's and the zone's own buildings do (config/buildingWork DUTIES), 0 when there is none: here, where a province is named, or for the whole country. */ duty: (nation: string, key: Duty, pid?: number) => number;
   /** What police, prisons and cyber commands add to the chance of catching foreign agents. */ guard: (nation: string) => number;
 }
-export const work: BuildingWork = { room: () => 0, heal: () => 1, closer: () => 0, warned: () => false, interest: () => 1, guard: () => 0 };
+export const work: BuildingWork = { room: () => 0, heal: () => 1, closer: () => 0, warned: () => false, interest: () => 1, guard: () => 0, duty: () => 0 };
 export const setBuildingWork = (w: BuildingWork) => { Object.assign(work, w); };
 
 /** Does anything with health of its own stand on a zone (store/zoneSiege), and marks that change when that may have changed. */

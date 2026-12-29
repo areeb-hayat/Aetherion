@@ -10,7 +10,7 @@ const files = import.meta.glob('./pictures/*.webp', { eager: true, import: 'defa
 export const shot = (id: string): string => files[`./pictures/${id}.webp`] ?? '';
 const BASE: Record<InstallationKind, string> = { ACADEMY: 'militaryBase', AIR_BASE: 'airBase', NAVAL_YARD: 'navalYard' };
 /** Works on what the ground gives look like that mine or field; a unit of men is a squad of them. */
-const RAW: Record<string, string> = { ...Object.fromEntries(ORE_OF_CODE), 'SEA-03': 'fish', 'SOC-04': 'southCity' };
+const RAW: Record<string, string> = { ...Object.fromEntries(ORE_OF_CODE), 'SEA-03': 'fish', 'SOC-04': 'southCity', 'LIF-08': 'lm-ourMonument' };
 const MEN: Record<string, string> = { soldier: 'rifles', canopy: 'paras' };
 export const shotOfBase = (kind: InstallationKind) => shot(BASE[kind]);
 export const shotOfUnit = (u: { type: UnitType; model?: string }) => shot(MEN[pieceOf(u)] ?? pieceOf(u));

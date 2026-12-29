@@ -125,6 +125,7 @@ export const SHIELD = {
   guns: { code: 'MIL-04', name: 'Air defence site', type: 'SAM_MEDIUM', spec: 'ADA-02', km: 10, power: 0.5 },
   small: { code: 'MIL-07', name: 'Shield site', type: 'SAM_MEDIUM', spec: 'ADA-02', km: 30, power: 1 },
   large: { code: 'MIL-08', name: 'Large shield site', type: 'SAM_LONG', spec: 'ADA-03', km: 150, power: 1 },
+  laser: { code: 'MIL-16', name: 'Laser defence site', type: 'SAM_LONG', spec: 'ADA-03', km: 150, power: 1.5 },
   /** A hit leaves the site this shaken (share of its effectiveness lost), and the shock fades over this many days. */
   shock: 0.4, shockDays: 14,
   /** Share of full health it mends a turn (a week), when nothing has hit it for a turn. */

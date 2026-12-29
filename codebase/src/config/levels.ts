@@ -4,7 +4,7 @@
  */
 export interface Line { id: 'air' | 'bunkers'; name: string; /** Lowest level first; only the first can be started, the rest are raised to. */ codes: readonly string[]; names: readonly string[]; /** Spots a province may have. */ most: number }
 export const LINES: readonly Line[] = [
-  { id: 'air', name: 'Air defence', codes: ['MIL-04', 'MIL-07', 'MIL-08'], names: ['Air defence site', 'Shield site', 'Large shield site'], most: 3 },
+  { id: 'air', name: 'Air defence', codes: ['MIL-04', 'MIL-07', 'MIL-08', 'MIL-16'], names: ['Air defence site', 'Shield site', 'Large shield site', 'Laser defence site'], most: 3 },
   { id: 'bunkers', name: 'Bunkers', codes: ['MIL-09', 'MIL-10', 'MIL-11'], names: ['Trenches', 'Bunkers', 'Deep bunkers'], most: 4 },
 ];
 export const lineOf = (code: string): Line | undefined => LINES.find((l) => l.codes.includes(code));

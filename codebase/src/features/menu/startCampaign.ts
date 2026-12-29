@@ -27,6 +27,7 @@ import { seedAgents } from '@/store/agents';
 import { resetQuarrels } from '@/store/quarrelState';
 import { useUIStore } from '@/store/uiStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { openMarket as openStockMarket } from '@/store/stockTrade';
 import { useFirstSteps } from '@/store/firstSteps';
 
 export function startCampaign(nation: string): void {
@@ -38,7 +39,7 @@ export function startCampaign(nation: string): void {
   // The order of battle needs the player's nation: raised after it is set.
   useUnitStore.getState().reset();
   resetLandWar(); resetAirWar(); resetNavalWar(); resetMarketWatch();
-  seedAgents();
+  seedAgents(); openStockMarket(); // (what we live on from abroad is bought from the first hour)
   useFirstSteps.setState({ at: useSettingsStore.getState().showTutorial ? 0 : null });
   useUIStore.getState().setFrontOverlay({ welcomeOpen: false, gameMenuOpen: false });
   useUIStore.setState({ selectedProvinceId: null, hoveredProvinceId: null, topic: null, subject: null, thing: null, pick: null, confirm: null, lens: 'overview', activeOverlay: 'sovereignty' });

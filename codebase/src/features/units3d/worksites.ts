@@ -13,6 +13,7 @@ import { allowed } from '@/config/buildings';
 import { LAKES } from '@/config/zones';
 import type { Province } from '@/types';
 import { LOOKS_LIKE } from '@/config/ores';
+import { NAMED } from '@/features/living/siteNames';
 import { MORE } from './more';
 import { CIVIC } from './civic';
 import { WORK } from './works';
@@ -30,7 +31,7 @@ const stageOf = (d: DevelopmentView) => (d.state === 'pillaged' ? '|X' : d.state
 /** Low tiers of these are not worth a drawing of their own. */
 const SHOW_FROM: Record<string, number> = { Industry: 2, 'Rail hub': 3 };
 // drawn from the catalogue's nearest picture (features/paper/paper PlaceArt)
-const drawable = (name: string) => WORK.has(name) || EXTRA.has(name) || name === 'Ammunition factory' || name in LOOKS_LIKE;
+const drawable = (name: string) => WORK.has(name) || EXTRA.has(name) || name === 'Ammunition factory' || name in NAMED || name in LOOKS_LIKE;
 
 /** What to draw in a province and on which zone: one thing per zone. `all`: also what a unit standing there hides. */
 export function sitesOf(p: Province, all = false): Site[] {

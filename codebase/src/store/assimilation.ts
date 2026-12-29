@@ -3,6 +3,7 @@
  * soldiers, schools, work, roads and a people like ours speed it, war, hunger and cruelty turn it back. Full: the grudge is gone and it counts as home land. The same rules
  * for every holder. Saved with the campaign ('aetherion-assimilation').
  */
+import { work } from '@/sim/buildingChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -76,7 +77,7 @@ export function paceOf(pid: number, x: Settling, paid = true): Pace {
   if (unmetOf(by, 'FOOD') > A.hunger) { back += A.back.hunger; harms.push('People go hungry'); }
   if ((usePoliticsStore.getState().resentment[pid] ?? 0) > A.cruel) { back += A.back.cruel; harms.push('They were treated cruelly'); }
   if (usePoliticsStore.getState().breakaways[pid]) { back += A.back.war; harms.push('They are in revolt'); }
-  const speed = (A.base + helps.reduce((t, h, i) => t + (h.has && i < 4 ? h.adds : 0), 0)) * (like ? A.like : 1 / Math.max(1, settleShare(from, by))) * (paid ? 1 : A.unpaid);
+  const speed = (A.base + work.duty(by, 'settle', pid) + helps.reduce((t, h, i) => t + (h.has && i < 4 ? h.adds : 0), 0)) * (like ? A.like : 1 / Math.max(1, settleShare(from, by))) * (paid ? 1 : A.unpaid);
   return { year: back > 0 ? -back : speed / wayOf(x.way).years, helps, harms };
 }
 /** Years until it is ours at this pace, or null while it is being lost. */

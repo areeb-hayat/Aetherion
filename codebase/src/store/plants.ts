@@ -2,6 +2,7 @@
  * Plants (A2, docs/SPEC_ARMS.md 4; docs/SPEC_CLEAR_PLAY.md 8): a development that makes one design at a time, a whole unit or a salvo of it, or works one out. The bar of what it left half done is kept. Every line takes the design's money and goods for each one it makes; what it cannot pay in full it does not do: it pauses and says so (store/works). Turning a
  * plant over to another design takes turns and money, and so does another line. It rests when we hold as many as it was told to keep. The AI's plants run by the same rules. Persisted ('aetherion-plants').
  */
+import { work as does } from '@/sim/buildingChannel';
 import { lentDesk } from '@/store/lentDesk';
 import { whole } from '@/sim/bits';
 import { poweredShare, powerSays } from '@/sim/powerChannel';
@@ -115,7 +116,7 @@ export function asRun(s: Site): Site {
   return v;
 }
 /** What of a full turn it does for him: all of it at home, less where the people did not ask for him. */
-const willing = (s: Site): number => takenShare(s.pid, s.nation) * poweredShare(s.nation, s.code);
+const willing = (s: Site): number => takenShare(s.pid, s.nation) * poweredShare(s.nation, s.code) * (1 + does.duty(s.nation, 'works', s.pid));
 const rawById = (id: string): Site | undefined => {
   const { sites } = useBuildingStore.getState();
   if (known.of !== sites) { known = { of: sites, by: new Map() }; for (const l of Object.values(sites)) for (const s of l) if (!known.by.has(s.id)) known.by.set(s.id, s); }
@@ -253,7 +254,7 @@ function workOf(s: Site, l: Line, turns: number, ready = false): Work | null {
   if (stopped(s)) return null;
   if (l.study) {
     if (knows(s.nation, l.study)) return null;
-    const bill = studyBill(l.study, s.nation), work = Math.max(0, Math.min(turns * bill.pace * studySpeed(s.nation, l.study) * willing(s), bill.turns - workedOn(s.nation, l.study)));
+    const bill = studyBill(l.study, s.nation), work = Math.max(0, Math.min(turns * bill.pace * studySpeed(s.nation, l.study) * willing(s) * (1 + does.duty(s.nation, 'study', s.pid)), bill.turns - workedOn(s.nation, l.study)));
     return work > 1e-9 ? { study: l.study, work, money: (work / bill.pace) * bill.money, bag: times(bill.bag, work / bill.pace) } : null;
   }
   if (onBomb(s.nation, l)) return { bomb: true, work: turns, money: 0, bag: times(NUCLEAR.warhead.needs, (turns * NUCLEAR.arsenalGrowthPerYear * TURN_DAYS) / 360) };

@@ -3,6 +3,7 @@
  * stand and takes the losses off them; `playOut` calls it for days on end with copies of the same brigades and other luck, and counts how often the attacker wins. What is
  * promised is what happens, but for the luck.
  */
+import { work } from '@/sim/buildingChannel';
 import { ELASTIC_OUTMATCH, FATIGUE, POSTURES } from '@/config/hardWar';
 import { COMBAT, DETECTION, ROLES, TERRAIN_CLASS, TERRAIN_COMBAT, type TerrainClass } from '@/config/combat';
 import { BATTLE, MORALE, SEA_WAR, SUPPLY as OUT, WEATHER } from '@/config/combatDictionary';
@@ -130,7 +131,7 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
       : (1 - AMPHIBIOUS.assaultPenalty) * (units.some((q) => q.type === 'COASTAL' && q.strength > 0 && isDef(q.nation) && (q.location === pid || neighbours(pid).includes(q.location))) ? SEA_WAR.beach.shoreGuns : 1) * (skyD > skyA ? SEA_WAR.beach.enemySky : 1)));
     return {
       pid, zone, attacker, defender, cls, ground: { ...base, defence: base.defence * own, abreast: Math.min(base.abreast, ZONE_WAR.width[cls]) },
-      fort: sameSide(defender, holder) ? fort : 0, mines: sameSide(defender, holder) ? useUnitStore.getState().mines[pid] ?? 0 : 0,
+      fort: sameSide(defender, holder) ? fort + work.duty(holder, 'fight', pid) : 0, mines: sameSide(defender, holder) ? useUnitStore.getState().mines[pid] ?? 0 : 0,
       supportA, supportD, skyA, skyD, shieldA: shieldOver(pid, isAtt), shieldD: shieldOver(pid, isDef), froms: froms.length,
       streets: x.city ? assaultFire(hands.length ? hands.reduce((n, u) => n + skillOf(u, 'siege', gameHours), 0) / hands.length : null) : 1,
       ambush: !!x.ambush, ashore, unsure: unsureOf(attacker, holder),

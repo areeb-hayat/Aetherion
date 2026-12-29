@@ -74,6 +74,7 @@ import type { Skill } from '@/config/combatDictionary';
 import { CONTACT_HOURS, ROLES, ROUTING, RECOVERY } from '@/config/combat';
 import { POSTURES, MINES, RAID, RAID_TYPES, type Posture, OCCUPIED } from '@/config/hardWar';
 import { workCost } from '@/sim/hold';
+import { useRoadCrew } from '@/store/roadCrewList';
 import { useRoadStore } from '@/store/roadStore';
 import { useStatsStore } from '@/store/statsStore';
 import { useEmblemStore, pushUnrest } from '@/store/emblemStore';
@@ -1694,7 +1695,7 @@ export const useUnitStore = create<UnitState>()(
       reset: () => {
         lastDay = -1;
         set({ units: [], installations: [], building: {}, makes: {}, baseAt: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
-        useRoadStore.getState().reset();
+        useRoadStore.getState().reset(); useRoadCrew.getState().reset();
         useStatsStore.getState().reset();
         useEmblemStore.getState().reset();
         resetStrikes();

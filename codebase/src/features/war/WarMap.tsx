@@ -9,6 +9,7 @@ import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { markBoxes, warMap, POST, SIZE, type PostMark, type WorkMark, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
+import { useRoadDraw } from '@/store/roadCrew';
 import { useWayAhead } from '@/store/wayAhead';
 import { Ahead, drawAhead, drawWays, OrderWays, type DrawnAhead, type DrawnWay } from './OrderWays';
 import { drawSpans, Spans, type DrawnSpan } from './Spans';
@@ -79,7 +80,7 @@ export function WarMap({ signs }: { signs: boolean }) {
     };
     const ask = () => { if (later) return; const wait = (useTurns.getState().running ? PASSING : useWalks.getState().going ? WALKING : EVERY) - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
-    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useWayAhead.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useWorks.subscribe(ask), useZoneOutline.subscribe(ask), usePlants.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
+    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useWayAhead.subscribe(ask), useRoadDraw.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useWorks.subscribe(ask), useZoneOutline.subscribe(ask), usePlants.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();
     return () => { off.forEach((f) => f()); window.clearTimeout(later); useUnitMarkerStore.getState().setMarkers([]); markBoxes.length = 0; };
   }, [signs]);

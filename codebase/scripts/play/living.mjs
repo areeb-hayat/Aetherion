@@ -2,6 +2,7 @@
 //   node scripts/play/living.mjs shot out.jpg b=B t=22 x=5 z=16 far=34 light=day [w=1536 h=794 k=1.25]
 //   node scripts/play/living.mjs shots dir list.json          many at once: [{ "name": "a", "b": "B", "t": 22, ... }]
 //   node scripts/play/living.mjs film out.mp4 path.json       path: { "b": "B", "light": "day", "from": 0, "to": 30, "fps": 60, "keys": [[t, x, z, far], ...] }
+//   node scripts/play/living.mjs cards bank,police w=420 h=280 k=1   the photographs in src/features/living/pictures
 //   node scripts/play/living.mjs speed [load]                 frames a second with the brake off, and the time of the graphics card
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 const [mode, ...a] = process.argv.slice(2), URL0 = process.env.LIVING_URL ?? 'http://localhost:1431', wait = (ms) => new Promise((r) => setTimeout(r, ms)), opt = Object.fromEntries(a.filter((s) => s.includes('=')).map((s) => { const [k, v] = s.split('='); return [k, Number.isNaN(+v) ? v : +v]; }));
@@ -16,6 +17,7 @@ const see = (o) => { const { name, w, h, k, ...v } = o; void name; void w; void 
 try {
   await send('Runtime.enable'); await send('Page.enable'); await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: K, mobile: false });
   if (mode === 'eval') { await go(`${process.env.SCENE ? `scene=${process.env.SCENE}&` : ''}still&bare`); console.log(JSON.stringify(await run(fs.readFileSync(a[0], 'utf8')))); }
+  else if (mode === 'cards') { await go('scene=board&still&bare'); /* the photographs of the build list, 420 by 280: cards bank,police */ const spots = await run('__living.spots()'); for (const id of a[0].split(',')) { const s = spots.find((p) => p.id === id); if (!s) { console.log('no spot', id); continue; } await see({ b: 'P', light: 'day', t: 22, x: s.x, z: s.z + (opt.dz ?? 0), far: opt.far ?? 21 }); fs.writeFileSync(`src/features/living/pictures/${id}.webp`, Buffer.from((await run(`__living.renderer.domElement.toDataURL('image/webp', 0.85)`)).split(',')[1], 'base64')); } }
   else if (mode === 'shot' || mode === 'shots') { await go(`${process.env.SCENE ? `scene=${process.env.SCENE}&` : ''}still&bare` + (opt.load ? '&load=' + opt.load : '')); const list = mode === 'shot' ? [{ name: a[0], ...opt }] : JSON.parse(fs.readFileSync(a[1])); for (const s of list) { if (s.faces) await run(`(__living.faces(${s.faces.join(',')}), 1)`); delete s.faces; await see({ light: 'day', b: 'P', ...s }); await photo(mode === 'shot' ? a[0] : path.join(a[0], `${s.name}.jpg`)); } console.log(JSON.stringify(await run('__living.info()')), await run(`(()=>{const g=__living.renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL)})()`)); }
   else if (mode === 'film') {
     const p = JSON.parse(fs.readFileSync(a[1])), fps = p.fps ?? 60, n = Math.round((p.to - p.from) * fps), sub = p.sub ?? 1; await go(`${process.env.SCENE ? `scene=${process.env.SCENE}&` : ''}still&bare`);

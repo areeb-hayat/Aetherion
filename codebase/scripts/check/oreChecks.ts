@@ -13,7 +13,7 @@ import { buildingCost } from '@/sim/buildings';
 import { neighbours } from '@/sim/graph';
 import { oreOf, publishOres } from '@/sim/oreChannel';
 import { groundYield, stockFed, worksBurns, worksMakes, worksYield } from '@/sim/stockpiles';
-import { lostUnder, sureOver } from '@/store/askOrder';
+import { lostUnder } from '@/store/askOrder';
 import { build, buildingUpkeepOf, buildOptions, cancelSite, developmentsAt, publish, useBuildingStore, zoneChoices } from '@/store/buildings';
 import { work } from '@/sim/buildingChannel';
 import { depositsOf, worksFor } from '@/store/deposits';
@@ -78,10 +78,7 @@ export function oreChecks({ run, ok, freshCampaign }: Kit) {
   run('ores: 6. building over something raw is asked first, says what is lost, and the ground is back when the building goes', () => {
     freshCampaign('PAK'); useSimStore.setState({ treasury: 1e12 }); fill('PAK');
     const spot = provincesOf('PAK').flatMap((pid) => depositsOf(pid).map((d) => ({ pid, ...d }))).find((d) => ORES[d.res].each && zoneChoices('PWR-03', d.pid).some((z) => z.zone.id === d.zone && !z.reason) && !developmentsAt(d.pid).some((x) => x.zone === d.zone))!, name = 'Solar farm';
-    let went = 0, back = 0; useUIStore.setState({ confirm: null }); sureOver(name, spot.pid, spot.zone, () => { went++; }, () => { back++; }); const c = useUIStore.getState().confirm!;
-    ok(!went && !!c && new RegExp(`This ground holds ${RESOURCES.find((r) => r.id === spot.res)!.name.toLowerCase()}`).test(c.title) && /would earn /.test(c.detail!) && c.detail!.includes(onlyOf(spot.res)) && /cannot be worked/.test(c.detail!) && !WORDS.test(c.detail!) && c.yes === 'Build here anyway' && c.no!.label === 'Pick another zone', `${c.title}. ${c.detail}`);
-    c.no!.go(); ok(back === 1 && !went, 'the other button goes back to picking'); useUIStore.setState({ confirm: null });
-    sureOver(ORES[spot.res].works, spot.pid, spot.zone, () => { went++; }, () => {}); ok(went === 1 && !useUIStore.getState().confirm, 'its own works are built without a question'); sureOver('Trenches', spot.pid, spot.zone, () => { went++; }, () => {}); ok(went === 2, 'and what shares the zone too');
+    const lost = lostUnder(name, spot.pid, spot.zone); ok(lost?.res === spot.res && lost.zone === spot.zone, `the window says what lies there: ${spot.res}`); ok(!lostUnder(ORES[spot.res].works, spot.pid, spot.zone) && !lostUnder('Trenches', spot.pid, spot.zone), 'its own works and what shares the zone cost nothing of it');
     const b = build('PWR-03', spot.pid, undefined, spot.zone); ok(b.ok && !!zoneChoices(ORES[spot.res].code, spot.pid).find((z) => z.zone.id === spot.zone)?.reason, 'built over, it cannot be worked'); cancelSite(b.id!); ok(lostUnder(name, spot.pid, spot.zone)?.res === spot.res && !zoneChoices(ORES[spot.res].code, spot.pid).find((z) => z.zone.id === spot.zone)?.reason, 'pulled down, the ground is there again');
   });
 

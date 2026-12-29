@@ -3,6 +3,7 @@
  * picture together (what each country's ships still carry, who hunts them, what smugglers bring), re-forms the pattern of trade if anything that touches it
  * has changed, and tells every nation's books what share of its trade still moves. It decides nothing about who is blockaded.
  */
+import { work } from '@/sim/buildingChannel';
 import { RAIDS, SMUGGLE } from '@/config/tradeRules';
 import { WAR_SCORE } from '@/config/combatDictionary';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -76,7 +77,7 @@ export function doorsOf(n: string, hunter: string, h: number): Door[] {
 /** Share of what is stopped that smugglers bring to `n` today. */
 export function leakNow(n: string, h: number): number {
   const by = T().honest[n] ? null : hunterOf(n);
-  return by ? step(leakShare(doorsOf(n, by.id, h), by.strength)) : 0;
+  return by ? step(leakShare(doorsOf(n, by.id, h), by.strength) * (1 - work.duty(by.id, 'smugglers'))) : 0;
 }
 /** Share of a country's trade that is stopped before smugglers do their part, as the last turn left it. */
 export const stoppedOf = (n: string): number => { const p = T().picture; return Math.max(1 - (p.open[n] ?? 1), 1 - (p.kept[n] ?? 1)); };

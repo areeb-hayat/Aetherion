@@ -6,6 +6,7 @@
  *  who learn from winning. What is kept: the doctrine a country has changed to, battles won by each general, and how much two countries have trained
  *  together (the arms desk reads it). The numbers are config/combatDictionary (DRILL, DOCTRINES, COMMANDERS); a unit's rating is sim/competence.
  */
+import { work } from '@/sim/buildingChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -100,7 +101,7 @@ export function adoptDoctrine(id: DoctrineId, us = playerActor()): Result {
 export function drillCost(u: Unit, units: readonly Unit[]): number {
   const dom = powerDomain(domainOfType(u.type));
   const weight = units.reduce((n, x) => n + (x.nation === u.nation && powerDomain(domainOfType(x.type)) === dom ? weightOf(x) : 0), 0);
-  return weight > 0 ? ((forcesOf(u.nation).budget * MILITARY.domains[dom] * weightOf(u)) / weight) * DRILL.costShare : 0;
+  return weight > 0 ? ((forcesOf(u.nation).budget * MILITARY.domains[dom] * weightOf(u)) / weight) * DRILL.costShare * (1 - work.duty(u.nation, 'drill', u.location)) : 0;
 }
 const up = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;
 /** ...and in ammunition and fuel. */

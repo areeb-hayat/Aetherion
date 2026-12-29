@@ -19,6 +19,10 @@ b_SOC04 mdi:city|b_GOV01 gi:capitol|b_GOV02 gi:indian-palace|b_GOV03 mdi:police-
 b_GOV06 gi:lock-spy|b_LIF01 gi:teacher|b_LIF02 mdi:store|b_LIF03 mdi:stadium|b_LIF04 gi:prayer|b_LIF05 gi:control-tower
 b_NXT01 mdi:white-balance-sunny@mdi:atom|b_NXT02 gi:habitat-dome|b_NXT03 mdi:train-variant|b_NXT04 gi:greenhouse|b_NXT05 mdi:space-station|b_NXT06 gi:server-rack
 b_NXT07 mdi:quadcopter@mdi:map-marker|b_NXT08 mdi:hydrogen-station|b_NXT09 mdi:molecule-co2|b_NXT10 mdi:satellite-uplink|b_AIR_BASE mdi:airplane-takeoff|b_NAVAL_YARD mdi:anchor_mdi:waves
+b_CIV04 mdi:fire-truck|b_CIV05 mdi:shield-home|b_CIV06 mdi:water-pump|b_CIV07 mdi:hammer-wrench|b_CIV08 gi:pill|b_CIV09 mdi:water-sync|b_SOC05 mdi:office-building-marker|b_SOC06 mdi:subway-variant
+b_GOV07 gi:gavel|b_GOV08 mdi:broadcast|b_GOV09 mdi:translate|b_GOV10 mdi:finance|b_GOV11 mdi:passport|b_GOV12 gi:spy|b_LIF06 mdi:soccer|b_LIF07 gi:candle-flame|b_LIF08 gi:obelisk
+b_MIL12 gi:guards|b_MIL13 gi:underground-cave|b_MIL14 gi:rank-3|b_MIL15 gi:target-dummy|b_MIL16 gi:laser-turret|b_IND09 mdi:ruler-square-compass|b_IND10 gi:fertilizer-bag|b_IND11 mdi:robot
+b_TRN07 gi:granary|b_TRN08 mdi:forklift|b_PWR09 mdi:battery-high|b_NXT12 mdi:microscope
 b_ACADEMY gi:barracks-tent|r_wheat gi:wheat|r_rice gi:bowl-of-rice|r_maize gi:corn|r_livestock mdi:cow|r_fish gi:fishing-net
 r_sugar gi:sugar-cane|r_phosphate cart:P|r_tea mdi:tea|r_coffee gi:coffee-beans|r_cocoa gi:chocolate-bar|r_cotton gi:cotton-flower
 r_iron cart:Fe|r_bauxite cart:Al|r_nickel cart:Ni|r_zinc cart:Zn|r_tin cart:Sn

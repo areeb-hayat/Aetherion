@@ -8,6 +8,7 @@ import { LOD } from '@/config/mapArt';
 import { WAR } from '@/config/mapLook';
 import { font } from '@/config/tokens';
 import { markBoxes, orderWays, type OrderWay, type Place } from '@/store/warMap';
+import { useRoadDraw } from '@/store/roadCrew';
 import { useWayAhead } from '@/store/wayAhead';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -62,8 +63,8 @@ function pick(o: OrderWay) {
 /** The way to the place under the cursor, before the word is given: whole for this turn, stitched after it, a small square at each zone and a numbered plate where each turn ends. */
 export interface DrawnAhead { now: string; later: string; pegs: Pt[]; stops: { p: Pt; n: number }[]; end: Pt | null; turns: number; turn: number; attack: boolean }
 export function drawAhead(): { ahead: DrawnAhead | null; places: Place[] } {
-  const w = useWayAhead.getState().way, none = { ahead: null, places: [] }; if (!w) return none;
-  const pts = w.pts.map((q) => { const p = { x: 0, y: 0 }; return mapControl.project(q[0], q[1], p) ? p : null; }), cutAt = w.stops[0] ? { x: 0, y: 0 } : null;
+  const road = useRoadDraw.getState().plan?.way, w = road ?? useWayAhead.getState().way, none = { ahead: null, places: [] }; if (!w) return none;
+  const pts = w.pts.map((q) => { const p = { x: 0, y: 0 }; return mapControl.project(q[0], q[1], p) ? p : null; }), cutAt = !road && w.stops[0] ? { x: 0, y: 0 } : null; // (a road is one line, not a part for today and a rest)
   if (cutAt && !mapControl.project(w.stops[0].at[0], w.stops[0].at[1], cutAt)) return none;
   const line = (l: readonly (Pt | null)[]) => { let d = '', pen = false; for (const p of l) { if (!p) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`; pen = true; } return d; };
   const seen = pts.filter((p): p is Pt => !!p), a = seen[seen.length - 2], b = seen[seen.length - 1]; if (!b) return none;

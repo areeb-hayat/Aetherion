@@ -12,6 +12,7 @@
  *  treasury, applies the effects, sets the cooldown, and fires a notification.
  *  The AI scheduler reuses the same primitives later.
  */
+import { work } from '@/sim/buildingChannel';
 import { newLandAt, settleShare } from '@/sim/homeChannel';
 import { create } from 'zustand';
 import { running } from '@/sim/bits';
@@ -1493,7 +1494,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
           const w = wearinessOf(war, id);
           if (w > weariness) weariness = w;
         }
-        return { atWar, weariness };
+        return { atWar, weariness: weariness * (1 - work.duty(id, 'weary')) };
       },
 
       /* -- wars advance, and wars end ----------------------------------- */

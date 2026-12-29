@@ -11,7 +11,9 @@ import { NewGameSetup } from '@/features/menu/NewGameSetup';
 import { MainMenu } from '@/features/menu/MainMenu';
 import { PROMISE, report } from '@/features/menu/SpeedTest';
 import { hasNoGovernment } from '@/sim/sovereignty';
+import { usePages } from '@/store/pages';
 import { askBuild, confirmNow } from '@/store/askOrder';
+import { build } from '@/store/buildings';
 import { buildOptions, useBuildingStore } from '@/store/buildings';
 import { CAMPAIGN } from '@/store/campaignStores';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -53,7 +55,7 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
       freshCampaign(me); useFirstSteps.setState({ at: null }); useUIStore.setState({ subject: null, confirm: null }); const stop = watchFirstSteps(); useFirstSteps.setState({ at: 0 });
       const a = litNow(), rings = hintsNow(); ok(!!a?.stock && rings.stocks.size === 1 && !rings.places.size && !rings.end && !BAD.test(html(Welcome)), `${me}: "${a?.text}"`);
       if (a?.stock) useUIStore.getState().openSubject({ kind: 'stock', id: a.stock }); const b = litNow();
-      if (b?.chance) { ok(hintsNow().chance === b.chance && b.chance.gain > 0, `${me}: a place to build ${b.chance.name} for ${STOCKS[a!.stock!].label.toLowerCase()}`); askBuild(b.chance); confirmNow(); const o = buildOptions(b.chance.pid).find((x) => x.code === b.chance!.code); ok((litNow()?.step ?? 0) >= 2, `${me}: ${o?.reason ?? 'built'}`); }
+      if (b?.chance) { ok(hintsNow().chance === b.chance && b.chance.gain > 0, `${me}: a place to build ${b.chance.name} for ${STOCKS[a!.stock!].label.toLowerCase()}`); askBuild(b.chance); const w = usePages.getState().now; if (w?.kind === 'build' && w.code) build(w.code, w.pid); usePages.setState({ now: null }); const o = buildOptions(b.chance.pid).find((x) => x.code === b.chance!.code); ok((litNow()?.step ?? 0) >= 2, `${me}: ${o?.reason ?? 'built'}`); }
       const f = litNow(); if (f?.step === 2) { ok(!!f.mark && hintsNow().mark === f.mark, `${me}: ${f.mark!.label}`); f.mark!.run(); ok(useFactory.getState().at !== null && litNow()?.step === 2, `${me}: the factory is open`); closeFactory(); }
       const m = litNow(); ok(m?.step === 3 && !!m.mark, `${me}: ${m?.mark?.label}`); m!.mark!.run(); const them = useUIStore.getState().thing; ok(them?.kind === 'nation', `${me}: its card is open`); openMeeting(String(them!.id)); closeMeeting();
       const c = litNow(); ok(!!c?.end && hintsNow().end === true, `${me}: then End turn`);
@@ -70,7 +72,7 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
     for (const me of FIVE) {
       freshCampaign(me); const when: Record<string, number> = {}, mark = (k: string, t: number) => { when[k] ??= t; }, h = () => useSimStore.getState().gameHours;
       const look = (t: number) => {
-        useFirstSteps.setState({ at: 1 }); const c = litNow()?.chance; useFirstSteps.setState({ at: null }); if (!when.building && c) { askBuild(c); confirmNow(); }
+        useFirstSteps.setState({ at: 1 }); const c = litNow()?.chance; useFirstSteps.setState({ at: null }); if (!when.building && c) { askBuild(c); const w = usePages.getState().now; if (w?.kind === 'build' && w.code) build(w.code, w.pid); usePages.setState({ now: null }); }
         if (Object.values(useBuildingStore.getState().sites).flat().some((s) => s.nation === me && s.since !== undefined ? true : s.nation === me)) mark('building', t);
         if (!when.deal) { const i = dealIdea(); if (i && sendDeal(i.deal).ok) mark('deal', t); }
         if (useStories.getState().live) mark('story', t);

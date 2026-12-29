@@ -22,9 +22,11 @@ export const townsFor = (zones: number, deposits = 0): number => Math.max(1, Mat
 
 /** A town's zone holds what belongs in a town, several together: the station, the hospital, the schools. None of them costs the province a zone. */
 export const TOWN = {
-  room: 5,
-  kinds: ['Rail hub', 'City district', 'City skyline', 'Hospital', 'University', 'Police station', 'Central bank', 'Cyber command',
-    'School', 'Market', 'Data centre'] as readonly string[],
+  /** Places in a town by the people it has: four in a small one, two more each time it doubles from there, up to fourteen (docs/SPEC_DOMINATION.md 9.1). */
+  room: (people: number): number => Math.min(14, Math.max(4, 4 + 2 * Math.floor(Math.log2(Math.max(1, people) / 250_000)))),
+  kinds: ['Rail hub', 'City district', 'City skyline', 'Hospital', 'Police station', 'Central bank', 'Cyber command',
+    'School', 'Market', 'Fire and rescue station', 'Civil shelters', 'Courthouse', 'Waterworks', 'Metro', 'Housing blocks', 'Broadcast centre', 'Foreign institute', 'City garrison', 'Command bunker', 'Technical college',
+    'Stock exchange', 'Customs house', 'Medicine laboratory', 'Sports park', 'Intelligence office', 'Recruiting office', 'Arms design bureau', 'Memorial', 'Monument'] as readonly string[],
   /** What a town by the sea takes too, when no other shore is free: a shipyard belongs to a harbour, on whatever ground the harbour stands (owner's playtest, 2026-12-27: 60 of 87 navies had nowhere to build a ship). */
   shore: ['Naval shipyard'] as readonly string[],
 };

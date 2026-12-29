@@ -18,6 +18,7 @@ import { legHours, seasonLeg, latitudeOf } from '@/sim/movement';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useUnitStore, stackFull } from '@/store/unitStore';
 import { ZONE_CAP } from '@/config/combatDictionary';
+import { capOn } from '@/store/baseRoom';
 import { takesGround, type Unit } from '@/sim/units';
 import { isLake, landZones, zoneById, zonesOf } from '@/sim/zones';
 import { useStatsStore } from '@/store/statsStore';
@@ -63,8 +64,8 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     const all = useUnitStore.getState().units, o = overfull();
     ok(all.length > 4000 && o.most === ZONE_CAP && o.loose === 0, `${all.length} units of every country: at most ${o.most} on a zone, ${o.loose} without one`);
     // put four on one zone by force: the fourth is moved to the next
-    const pid = [...new Set(all.map((u) => u.location))].find((p) => landZones(p).length >= 3)!, z = landZones(pid)[0].id;
-    const four = Array.from({ length: 4 }, (_, k) => ({ ...all.find((u) => takesGround(u))!, id: `T${k}`, nation: 'IND', type: k < 2 ? 'INFANTRY' : k < 3 ? 'SAM_MEDIUM' : 'FIGHTER', location: pid, zone: z, order: undefined, carrier: undefined }) as Unit);
+    const pid = [...new Set(all.map((u) => u.location))].find((p) => landZones(p).length >= 3 && capOn(landZones(p)[0].id) === ZONE_CAP)!, z = landZones(pid)[0].id;
+    const four = Array.from({ length: 4 }, (_, k) => ({ ...all.find((u) => takesGround(u))!, id: `T${k}`, nation: 'IND', type: k < 2 ? 'INFANTRY' : k < 3 ? 'SAM_MEDIUM' : 'ARMOURED', location: pid, zone: z, order: undefined, carrier: undefined }) as Unit);
     useUnitStore.setState((s) => ({ units: [...s.units.filter((u) => u.location !== pid), ...four], rev: s.rev + 1 }));
     ok(useUnitStore.getState().units.filter((u) => u.zone === z).length === ZONE_CAP && overfull().loose === 0, 'four of different kinds put on one zone: three stay, the fourth stands on the next');
     const many = Array.from({ length: landZones(pid).length * ZONE_CAP }, (_, k) => ({ ...four[0], id: `F${k}` }));

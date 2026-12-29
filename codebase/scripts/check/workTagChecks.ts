@@ -108,7 +108,7 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
     const sum = mid.w.reduce((n, m) => n + m.count, 0), seen = workTags().filter((t) => { const o = { x: 0, y: 0 }; const c = W().get(t.pid)!.centroid; mid.v.project(c[0], c[1], o); return o.x > -90 && o.y > -90 && o.x < 2010 && o.y < 1170; }).length;
     ok(sum === seen, `and none is lost: ${sum} counted of ${seen} in sight`);
     ok(mid.w.every((m) => m.first.stop || m.first.turns <= Math.min(...workTags().filter((t) => t.pid === m.pid && t.nation === m.first.nation && !t.stop).map((t) => t.turns))), 'the bar is that of what is done next');
-    const due = workTags().filter((t) => t.own).filter((t) => t.stop || t.turns <= 1).length; ok(due > 0 && far.w.length > 0 && far.w.reduce((n, m) => n + m.count, 0) <= due, `from far ${far.w.length}, of ${due} that wait or are done next turn`);
+    const due = workTags().filter((t) => t.own).filter((t) => t.stop || t.turns <= 1).length; ok(due > 0 && far.w.length > 0 && far.w.reduce((n, m) => n + m.count, 0) <= due, `from far ${far.w.length}, of ${due} that wait or are done next turn; ours ${all.length}, ${all[0].key}, ${JSON.stringify(workTags().find((t) => t.key === all[0].key))}`);
     ok(!off.w.length, 'the switch hides them');
     const bad = [near, mid, far].map((x) => clash(x.v, x.m)); ok(bad.every((n) => n === 0), `none lies on another or on a unit (${bad.join(', ')})`);
   });

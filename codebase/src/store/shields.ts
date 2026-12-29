@@ -41,7 +41,7 @@ import { getProvince, provincesOf, useWorldStore } from '@/store/worldStore';
 
 const DAY = 24;
 const now = () => useSimStore.getState().gameHours;
-export type ShieldTier = 'guns' | 'small' | 'large';
+export type ShieldTier = 'guns' | 'small' | 'large' | 'laser';
 
 export interface Shield {
   /** The site's id in store/buildings. */
@@ -66,7 +66,7 @@ export interface Shield {
   power: number;
 }
 
-const TIERS = [['guns', SHIELD.guns], ['small', SHIELD.small], ['large', SHIELD.large]] as const;
+const TIERS = [['guns', SHIELD.guns], ['small', SHIELD.small], ['large', SHIELD.large], ['laser', SHIELD.laser]] as const;
 const tierOfCode = (code: string): ShieldTier | null => TIERS.find(([, t]) => t.code === code)?.[0] ?? null;
 export const isShieldCode = (code: string) => tierOfCode(code) !== null;
 /** How far a building of this code covers, km; undefined when it is no air defence. */
@@ -95,7 +95,7 @@ export function shields(nation?: string): Shield[] {
   const t = now();
   const s = useBuildingStore.getState();
   const out: Shield[] = [];
-  for (const x of sitesCalled(s.sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code)) {
+  for (const x of sitesCalled(s.sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code, SHIELD.laser.code)) {
     const tier = tierOfCode(x.code);
     if (!tier || t < x.doneAt || s.hurt[x.id] || (nation !== undefined && x.nation !== nation)) continue;
     const rec = s.shieldHp[x.id];
@@ -169,6 +169,8 @@ export function shieldUnits(): StandIn[] {
 }
 export const SHIELD_ID = 'shield:';
 export const isShieldUnit = (u: { id: string }) => u.id.startsWith(SHIELD_ID);
+/** How many of these fired rockets: a laser site needs only power. */
+export const rocketsFired = (ids: Iterable<string>): number => { let n = 0; for (const id of ids) if (!id.startsWith(SHIELD_ID) || !id.includes(`:${SHIELD.laser.code}#`)) n++; return n; };
 
 /** The provinces each nation's working sites cover (with the old battery units' provinces added by the caller). */
 export function coveredBy(nation: string): Set<number> {
@@ -263,7 +265,7 @@ function* aiShields(): Bits {
   const world = useWorldStore.getState();
   const mine = new Map<string, { id: string; level: number }[]>();
   const stands = new Set<number>();
-  for (const x of sitesCalled(useBuildingStore.getState().sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code)) { (mine.get(x.nation) ?? mine.set(x.nation, []).get(x.nation)!).push({ id: x.id, level: levelOf(x.code) }); stands.add(x.pid); }
+  for (const x of sitesCalled(useBuildingStore.getState().sites, SHIELD.guns.code, SHIELD.small.code, SHIELD.large.code, SHIELD.laser.code)) { (mine.get(x.nation) ?? mine.set(x.nation, []).get(x.nation)!).push({ id: x.id, level: levelOf(x.code) }); stands.add(x.pid); }
   for (const n of world.nations.keys()) {
     if (n === player || !isSovereign(n)) continue;
     const gdp = nationLedger(n)?.gdp ?? 0;

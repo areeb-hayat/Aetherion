@@ -434,6 +434,7 @@ import { workTagChecks } from './workTagChecks';
 import { usedChecks } from './usedChecks';
 import { landChecks } from './landChecks';
 import { carrierChecks } from './carrierChecks';
+import { townWorksChecks } from './townWorksChecks';
 import { wayChecks } from './wayChecks';
 import { nameChecks } from './nameChecks';
 import { faultChecks } from './faultChecks';
@@ -3413,7 +3414,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // Academies.
     const ac = acad[0];
     ok(uStore().raise('INFANTRY', ac.province).ok, 'an academy trains a new infantry brigade');
-    ok(!uStore().raise('INFANTRY', ac.province).ok, 'one at a time per level');
+    const at0 = useUnitStore.getState().installations.find((i) => i.kind === 'ACADEMY' && i.province === ac.province)!; let more = 0; while (more < 20 && uStore().raise('INFANTRY', ac.province).ok) more++;
+    ok(more < uStore().capacity(at0), `and no more than its places: ${more} more`);
     const empty = provincesOf('IND').find((pid) => !at(pid, 'ACADEMY'))!;
     ok(!uStore().raise('INFANTRY', empty).ok, 'and nowhere without an academy');
     ok(uStore().buildAcademy(empty).ok, `a new academy is founded (${money(uStore().academyCost(empty))})`);
@@ -4909,7 +4911,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const tgt = pakSpots.sort((a, b) => distanceKmFn(fwd.province, a) - distanceKmFn(fwd.province, b) || a - b)[0];
     ok(distanceKmFn(fwd.province, tgt) <= 500, `an Indian ballistic missile battery, ${distanceKmFn(fwd.province, tgt).toFixed(0)} km from Pakistani brigades at ${world.provinces.get(tgt)?.name}`);
     const before = units().filter((x) => x.nation === 'PAK' && x.location === tgt && domainOfType(x.type) === 'land').map((x) => [x.id, x.strength] as const);
-    ok(uStore().fly(bat.id, 'STRIKE', tgt, 'UNITS').ok, 'it is ordered to fire');
+    const fired = uStore().fly(bat.id, 'STRIKE', tgt, 'UNITS'); ok(fired.ok, `it is ordered to fire ${fired.reason ?? ''}`);
     ok(!uStore().fly(bat.id, 'ESCORT', tgt).ok, 'a missile battery only strikes');
     advance(1);
     ok(Math.abs((u(bat.id)!.salvos ?? 10) - (10 - 1 + 1 / 3)) < 1e-9, `a salvo is spent and a third of the next brought up (${(u(bat.id)!.salvos ?? 10).toFixed(2)} in hand)`);
@@ -7194,6 +7196,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   workTagChecks({ run, ok, freshCampaign });
   landChecks({ run, ok, freshCampaign, play: playCampaign });
   carrierChecks({ run, ok, freshCampaign });
+  townWorksChecks({ run, ok, freshCampaign });
   nameChecks({ run, ok, freshCampaign });
   faultChecks({ run, ok, freshCampaign });
   endChecks({ run, ok, freshCampaign });

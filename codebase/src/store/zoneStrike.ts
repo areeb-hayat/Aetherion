@@ -53,7 +53,7 @@ import { baseSite, loseBaseSite, nextBaseHit } from '@/store/baseHealth';
 import { useEconomyStore } from '@/store/economyStore';
 import { shelterOf } from '@/store/bunkers';
 import { lineOf } from '@/config/levels';
-import { hitShield, isShieldCode, isShieldUnit, shields, shieldUnits, SHIELD_ID } from '@/store/shields';
+import { hitShield, isShieldCode, rocketsFired, isShieldUnit, shields, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { cityShelled } from '@/store/siegeWar';
 import { doneFiring, fireSalvo, isSilo, launcherById, loads, salvoOf } from '@/store/silos';
 import { useSimStore } from '@/store/simStore';
@@ -372,7 +372,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
     ourLoss = lostOf(crew); theirLoss = lostOf(r.met);
     for (const [id, n] of o.by) if (credited > 0) downed.set(id, (n / credited) * (ourLoss + theirLoss));
     const used = new Map(o.shots); for (const u of r.met) used.set(u.id, 1); useShots(turnAt(h), used);
-    if (o.shots.size) spendStock(foe, 'interceptor', o.shots.size * STOCKS.perEngagement);
+    if (o.shots.size) spendStock(foe, 'interceptor', rocketsFired(o.shots.keys()) * STOCKS.perEngagement);
     if (r.met.length && o.byFighters >= 0.15) notes.push(`Their fighters stopped ${Math.round(o.byFighters * 100)}% of the raid.`); if (o.bySites >= 0.1) notes.push(`Air defence on the ground stopped ${Math.round((1 - o.byFighters) * o.bySites * 100)}% of it.`);
     outcome = hit ? 'hit' : through < 0.35 ? 'repelled' : 'miss';
   } else if (kind === 'missile') {
@@ -380,7 +380,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
     if (fired <= 0) return { ok: false, reason: `We have none left: ${type.name.toLowerCase()}s` };
     const met = meetSalvo(fired, missileShield(foe, pid, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
     useShots(turnAt(h), met.spent);
-    if (met.spent.size) spendStock(foe, 'interceptor', met.spent.size * STOCKS.perEngagement);
+    if (met.spent.size) spendStock(foe, 'interceptor', rocketsFired(met.spent.keys()) * STOCKS.perEngagement);
     for (const [sid, n] of met.stoppedBy) downed.set(sid, n);
     through = (1 - stopped) * Math.min(1, fired / (w.who.length * MISSILE.salvo));
     hit = roll(`${seed}|hit`) < missileChance(fired * (1 - stopped), aimOf(w.who[0], h));

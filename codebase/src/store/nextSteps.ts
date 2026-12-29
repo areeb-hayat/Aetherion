@@ -39,7 +39,7 @@ import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
 export interface Step {
-  id: string; pid: number; text: string; why: string; cost: number; /** Days of work. */ days: number;
+  id: string; pid: number; text: string; /** A building: it is shown in its own window before it is begun. */ ask?: string; why: string; cost: number; /** Days of work. */ days: number;
   /** Dollars a year it leaves us once it runs in full, upkeep paid; 0 where it is not about money. */
   gain: number;
   /** What it brings besides, in words. */
@@ -106,7 +106,7 @@ export function stepsFor(pid: number, most = 3): Step[] {
   for (const t of tries) {
     if (got >= 2) break; if (startBlock(t.code, pid)) continue; got++;
     const def = BUILDING_BY_CODE.get(t.code)!;
-    out.push({ id: `build:${t.code}:${pid}`, pid, text: `Build ${one(def.name)}`, why: t.why, cost: t.cost, days: def.days, gain: t.gain, also: t.also, worth: t.worth, shot: t.code, go: () => order(`Build ${lower(def.name)} (${p.name})`, () => build(t.code, pid)) });
+    out.push({ id: `build:${t.code}:${pid}`, pid, text: `Build ${one(def.name)}`, why: t.why, cost: t.cost, days: def.days, gain: t.gain, also: t.also, worth: t.worth, shot: t.code, ask: t.code, go: () => order(`Build ${lower(def.name)} (${p.name})`, () => build(t.code, pid)) });
   }
 
   // its roads, factories and port, a step up

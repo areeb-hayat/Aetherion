@@ -48,7 +48,7 @@ import { bestZone, strikerWhyNot, strikeZone } from '@/store/zoneStrike';
 import { seaHunt } from '@/store/seaStrike';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
-import { covering, covers, samKm, resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
+import { covering, covers, rocketsFired, samKm, resetShields, hitShield, isShieldUnit, shieldLabel, shieldUnits, SHIELD_ID } from '@/store/shields';
 import { pillage } from '@/sim/buildingChannel';
 import { NAVAL_ROLE, NAVAL } from '@/config/naval';
 import { ORBAT } from '@/config/units';
@@ -504,7 +504,7 @@ export function* airWarSteps(gameHours: number): Bits {
     for (const u of p.strikers) taught(u, p.strike === 'SHIPS' ? 'antiShip' : 'airToGround');
     if (d.patrol.length + d.scramble.length) for (const u of [...p.escorts, ...d.patrol, ...d.scramble]) taught(u, 'airToAir');
     for (const u of d.sams) if (!isShieldUnit(u)) taught(u, 'airDefence');
-    if (d.sams.length) spendStock(defender, 'interceptor', d.sams.length * STOCKS.perEngagement);
+    if (d.sams.length) spendStock(defender, 'interceptor', rocketsFired(d.sams.map((u) => u.id)) * STOCKS.perEngagement);
     if (p.strikers.every((u) => munitionOf(u) === 'MUN-02')) spendStock(p.side, 'cruise', p.strikers.length * STOCKS.perSortie);
     for (const u of [...p.strikers, ...p.escorts]) flew.add(u.id);
     onNeutralGround(p.side, p.target);
@@ -583,7 +583,7 @@ export function* airWarSteps(gameHours: number): Bits {
     const shooters2 = missileShield(defender, target, d.sams, type, turn, gameHours);
     const met = meetSalvo(missiles, shooters2, `${day}|${k}`);
     useShots(turn, met.spent);
-    if (met.spent.size) spendStock(defender, 'interceptor', met.spent.size * STOCKS.perEngagement);
+    if (met.spent.size) spendStock(defender, 'interceptor', rocketsFired(met.spent.keys()) * STOCKS.perEngagement);
     for (const sm of d.sams) if (met.spent.has(sm.id) && !isShieldUnit(sm)) taught(sm, 'airDefence');
     const intercepted = Math.min(MISSILE.interceptCap, met.stopped / missiles);
     const delivered = power * (1 - intercepted);

@@ -66,6 +66,11 @@ interface UIState {
 let mapClickHook: ((pid: number) => boolean) | null = null;
 export const setMapClickHook = (fn: (pid: number) => boolean) => { mapClickHook = fn; };
 
+/** Set by store/roadCrew: a press on the map may begin a way that is dragged, and the map then lies still. */
+interface MapDrag { down: () => boolean; move: () => void; up: () => void }
+export let mapDragHook: MapDrag | null = null;
+export const setMapDragHook = (h: MapDrag) => { mapDragHook = h; };
+
 export const useUIStore = create<UIState>((set, get) => ({
   pick: null,
   setPick: (pick) => set({ pick, confirm: null }),

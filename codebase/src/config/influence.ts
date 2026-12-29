@@ -2,7 +2,7 @@
  * Influence (docs/SPEC_CLEAR_PLAY.md 9): points that come in every turn and are spent on acts towards other countries. Standing (store/prestige) is our name and is moved
  * by deeds alone; no friendly or ordinary act takes from it. Every country earns and spends by this one table.
  */
-export type SourceId = 'base' | 'standing' | 'friends' | 'allies' | 'treaties' | 'exercises' | 'wonders' | 'seat' | 'makers' | 'sanctioned' | 'badWar' | 'debt' | 'least';
+export type SourceId = 'base' | 'standing' | 'friends' | 'allies' | 'treaties' | 'exercises' | 'wonders' | 'seat' | 'makers' | 'institutes' | 'sanctioned' | 'badWar' | 'debt' | 'least';
 export interface Source { label: string; /** Points for each one, and the most (or, for a loss, the worst) all of them together bring. */ each: number; most: number }
 export const INFLUENCE = {
   /** The most that can be held, and what a campaign begins with. */
@@ -22,6 +22,7 @@ export const SOURCES: Record<SourceId, Source> = {
   treaties: { label: 'Treaties in force', each: 0.25, most: 3 },
   exercises: { label: 'Joint exercises', each: 1, most: 2 },
   wonders: { label: 'Landmarks and wonders', each: 0.25, most: 2 },
+  institutes: { label: 'Institutes abroad and monuments', each: 1, most: 6 },
   makers: { label: 'First among those who make it', each: 1, most: 5 },
   seat: { label: 'A seat on the Security Council', each: 1, most: 1 },
   sanctioned: { label: 'Countries that sanction us', each: -0.5, most: -4 },

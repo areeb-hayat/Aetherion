@@ -2,6 +2,7 @@
  * Agents abroad (docs/SPEC_CLEAR_PLAY.md 9d): a level from 0 to 5 in each country, paid for by the turn. It climbs with money and slips without; what stands in its way
  * and what helps is shown; every turn there is a chance to be caught, said before we pay. The others have theirs, among us too, by the same rules.
  */
+import { work } from '@/sim/buildingChannel';
 import { useQuarrels } from '@/store/quarrelState';
 import { AGENTS, LEVEL_OF_US, LEVEL_SHOWS, type AgentLevel } from '@/config/agents';
 import { DESIGNS } from '@/config/armsDictionary';
@@ -64,6 +65,7 @@ export function paceParts(who: string, whom: string): Part[] {
   if (sharesBorder(who, whom)) out.push({ says: 'We share a border', times: P.border });
   const friend = sharersOf(who, liveTies()).find((x) => x !== whom && levelOf(x, whom) >= 2); if (friend) out.push({ says: `${nm(friend)} shares what it knows`, times: P.friends });
   out.push({ says: g > 0.6 ? 'Its own service is strong' : g > 0.35 ? 'Its own service watches' : 'Its own service is weak', times: 1 - P.guard * g + 0.3 });
+  const office = work.duty(who, 'agents'); if (office > 0) out.push({ says: 'Our intelligence offices', times: 1 + office });
   return out;
 }
 export const paceOf = (who: string, whom: string): number => paceParts(who, whom).reduce((n, p) => n * p.times, 1);

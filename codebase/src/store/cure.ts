@@ -17,6 +17,7 @@ import { cycleIdle } from '@/store/idle';
 import { buildBase, placeBest } from '@/store/placing';
 import { order } from '@/store/undo';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
+import { openPage } from '@/store/pages';
 import { useUnitStore } from '@/store/unitStore';
 
 export interface At { pid?: number | null; /** What was asked for: a building's or a model's code. */ code?: string; /** Its name, where it has no code. */ name?: string; unit?: string | null }
@@ -59,10 +60,12 @@ const RULES: Rule[] = [
   [/already (being|building|laying)|is being built|line is being|under way|next turn already|being set up|done next turn/i, () => ({ label: 'See how far it is', kind: 'other', run: () => openTopic('build.now') })],
   // the enemy
   [/^needs an? .* there$|^no .* of ours there$/i, (at, why) => base(kindSaid(why), at)],
-  [/stand here already|a zone holds|supply does not reach|can carry them/i, bestPlace],
+  [/stand here already|(a|this) zone holds|behind our own lines|supply does not reach|can carry them/i, bestPlace],
   [/enemy holds (it|the province|that)|enemy is on this zone|not our territory, |held by the enemy/i, (at) => (at.pid == null ? { label: 'See the war', kind: 'do', run: () => openTopic('army.war') } : { label: 'Attack it', kind: 'do', run: () => { if (!openAttack(at.pid!)) return 'Nobody of ours can attack there now'; } })],
   [/enemy holds the sea|hold the sea off|warships must/i, () => ({ label: 'Send ships', kind: 'do', run: () => openTopic('army.forces') })],
   [/nobody we are at war with/i, () => ({ label: 'See our wars', kind: 'other', run: () => openTopic('army.war') })],
+  [/^needs an? .* in the province first/i, (at, why) => { const d = BUILDINGS.find((b) => why.toLowerCase().includes(` ${b.name.toLowerCase()} in the province`)); return d && at.pid != null ? { label: `Build a ${d.name.toLowerCase()} here`, kind: 'do', run: () => openPage({ kind: 'build', pid: at.pid!, code: d.code }) } : { label: 'Find a place for something else', kind: 'other', run: () => askWhere() }; }],
+  [/one is enough for a country/i, () => ({ label: 'Find a place for something else', kind: 'other', run: () => askWhere() })],
   // orders it has
   [/under orders|on a mission|another task|on the march|dug in|call it off|halt it/i, (at) => { const id = at.unit ?? useUnitMarkerStore.getState().selectedUnit; return id ? { label: 'Call that off', kind: 'do', run: () => { useUnitStore.getState().halt(id); } } : forces; }],
   // its state

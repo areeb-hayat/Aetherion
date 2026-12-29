@@ -16,6 +16,7 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
+import { work } from '@/sim/buildingChannel';
 import { foundPoints } from '@/sim/findsChannel';
 import { angryYield, atHome } from '@/sim/homeChannel';
 import { STOCK_IDS, STOCKS, STOCK_USE, STOCK_RULES, UNIT_INTENSITY, BURN_PER_WEIGHT, WAR_TEMPO, RECIPE_TURNS, RECIPE_STOCKS, URANIUM_LOT, AMMO_RULES, type Bag, type StockId } from '@/config/stockpiles';
@@ -450,7 +451,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    m[STOCK_AT.FOOD] *= 1 + oreOf(n, 'phosphate') + stepGain(n, 'food'); // fertiliser for all its farms
+    m[STOCK_AT.FOOD] *= 1 + oreOf(n, 'phosphate') + stepGain(n, 'food') + work.duty(n, 'food'); // fertiliser for all its farms
     const less = spared.get(n);
     const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day
     // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces

@@ -37,7 +37,7 @@ import { FUELLED, GRID, makesGw } from '@/config/grid';
 import { depot } from '@/sim/stockChannel';
 import { gridOf, gridRev, gridWork, poweredShare } from '@/sim/powerChannel';
 import { buildingCost, buildingDays, damagedOutput, groundWhyNot, repairCost, repairDays, repairShare } from '@/sim/buildings';
-import { NO_EFFECTS, effectsOf, onPillage, publishEffects, publishHurt, setDevMood, type NationEffects, type PillageCause } from '@/sim/buildingChannel';
+import { NO_EFFECTS, effectsOf, onPillage, publishEffects, publishHurt, setDevMood, type NationEffects, type PillageCause, work } from '@/sim/buildingChannel';
 import { evaluate, crewOf, stockToBuild, outputScale, type Source, type DevProvince } from '@/sim/developments';
 import { DEV_BY_CODE, SLOT_CODE, BASE_CODE, OVERSEAS_CODE } from '@/config/developments';
 import { useOverseasStore } from '@/store/overseas';
@@ -73,6 +73,8 @@ import { isSovereign } from '@/sim/sovereignty';
 import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone, cityPeople } from '@/sim/zones';
 import { LINES, WHOLE_ZONE, levelOf, lineOf, lineOfKind, nextOf } from '@/config/levels';
 import { baseZones } from '@/store/baseZones';
+import { monumentNow, type MonumentGift } from '@/config/buildingWork';
+import type { WonderForm } from '@/config/ourWonder';
 import { SETTLEMENT, SETTLE_PULL, ECONOMIC, TOWN, waterNeed } from '@/config/zones';
 import { neighbours } from '@/sim/graph';
 import { useRoadStore } from '@/store/roadStore';
@@ -97,6 +99,8 @@ export interface Site {
   days: number;
   /** Being raised to its next level (config/levels): it goes on working at the old one until that is done. */
   up?: { code: string; since: number; doneAt: number };
+  /** Our own monument: how it is shaped, what we call it and what it was raised for (config/buildingWork MONUMENT). */
+  own?: { form: WonderForm; name: string; gift: MonumentGift };
   /** One of the starting factories and works (store/arsenals): already inside the nation's figures, so it adds no output, jobs, upkeep or belt. */
   seed?: boolean;
 }
@@ -283,6 +287,8 @@ function standingAt(pid: number): Unit[] | undefined {
 type Use = Map<number, number>;
 const put = (use: Use, zone: number) => use.set(zone, (use.get(zone) ?? 0) + 1);
 const isTown = (z: Zone) => z.g.includes('urban');
+/** Places in this town: by the people of the province, shared among its towns. */
+export const placesIn = (z: Zone): number => TOWN.room((getProvince(z.p)?.data.population ?? 0) / Math.max(1, zonesOf(z.p).filter(isTown).length));
 /** So full that not even what shares a zone fits: a base or a fort stands there. */
 const WHOLE = 99;
 /** What shares its zone (air defence, bunkers) on this one. */
@@ -291,7 +297,7 @@ const sharing = (z: Zone): Site[] => (st().sites[z.p] ?? []).filter((s) => s.zon
 const hasRoom = (z: Zone, use: Use, kind?: string) => {
   const line = kind ? lineOfKind(kind) : undefined, n = use.get(z.id) ?? 0;
   if (line) return n < WHOLE && !isLake(z) && !sharing(z).some((s) => lineOf(s.code) === line);
-  return n < (isTown(z) ? TOWN.room : 1) && !(kind && WHOLE_ZONE.includes(kind) && sharing(z).length);
+  return n < (isTown(z) ? placesIn(z) : 1) && !(kind && WHOLE_ZONE.includes(kind) && sharing(z).length);
 };
 /** Zones of the province already used by a placed building. */
 const siteZones = (pid: number): Use => {
@@ -331,7 +337,7 @@ export function canTake(pid: number, zone: number): boolean {
 /** Room left in a town's zone for what belongs in a town, or null when the zone is no town. */
 export function townRoom(pid: number, zone: number): number | null {
   const z = zoneById(zone);
-  return z && isTown(z) ? Math.max(0, TOWN.room - (usedZones(pid).get(zone) ?? 0)) : null;
+  return z && isTown(z) ? Math.max(0, placesIn(z) - (usedZones(pid).get(zone) ?? 0)) : null;
 }
 
 /** The biggest free zone of the province where `kind` may stand (ties by id), or null. */
@@ -411,7 +417,7 @@ export function zoneChoices(code: string, pid: number): { zone: Zone; reason: st
 export function leaseZone(kind: string, pid: number, also: ReadonlySet<number>): Zone | null {
   if (!hasZones()) return null;
   const use = usedZones(pid);
-  for (const z of zonesOf(pid)) if (also.has(z.id) || isTown(z)) use.set(z.id, TOWN.room);
+  for (const z of zonesOf(pid)) if (also.has(z.id) || isTown(z)) use.set(z.id, WHOLE);
   return bestZone(kind, pid, use);
 }
 
@@ -444,6 +450,8 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
   // a naval shipyard grows out of a naval base (A5)
   if (def.code === PLANTS.SHIP.code && !useUnitStore.getState().installations.some((i) => i.nation === nation && i.kind === 'NAVAL_YARD' && i.province === pid && !i.lease)) return 'Needs a naval base of ours here first';
+  if (def.one) for (const l of Object.values(st().sites)) { const o = l.find((s) => s.code === def.code && s.nation === nation); if (o) return `One is enough for a country: ours is in ${getProvince(o.pid)?.name}`; }
+  if (def.beside && !(st().sites[pid] ?? []).some((s) => s.code === def.beside && s.doneAt <= now())) return `Needs a ${BUILDING_BY_CODE.get(def.beside)!.name.toLowerCase()} in the province first`;
   if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   // resource works are limited by their deposits (one to a deposit zone), the rest by the table
   if (line && (st().sites[pid] ?? []).filter((s) => lineOf(s.code) === line).length >= line.most) return `At most ${line.most} here`;
@@ -510,6 +518,9 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, priceSays(priceEach(cost, stockToBuild(code), days)), signOfBuilding(code));
   return { ok: true, cost, days, id, zone };
 }
+
+/** Our own monument: its shape, its name and what it stands for, as it was begun. */
+export const nameMonument = (id: string, own: NonNullable<Site['own']>): void => { const pid = Number(id.split(':')[0]); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: (s.sites[pid] ?? []).map((x) => (x.id === id ? { ...x, own } : x)) } })); };
 
 /** Put a pillaged development right. `id` is DevelopmentView.id. */
 /** Hours left on a site, rounded up to whole turns (weeks). */
@@ -626,8 +637,8 @@ export type HitResult = 'lost' | 'damaged' | 'worse' | 'destroyed' | 'undone';
 export const HIT_WORDS: Record<HitResult, string> = { lost: 'lost while it was being built', damaged: 'knocked out: it stands still', worse: 'damaged', destroyed: 'destroyed', undone: 'its repair undone' };
 /** What a blow of `loss` would do to it, for the card that asks before a strike. */
 export const nextHit = (d: Pick<DevelopmentView, 'state' | 'gone' | 'health' | 'code' | 'level'>, loss: number = HEALTH.blow): HitResult | null => { if (d.state === 'building') return 'lost'; if (d.gone && d.state === 'pillaged') return null; const left = (d.health ?? 1) - loss / strongOf(d.code, d.level); return left <= HEALTH.gone ? 'destroyed' : d.state === 'repairing' ? 'undone' : left < HEALTH.stops ? 'damaged' : 'worse'; };
-export function hitBuilding(id: string, cause: PillageCause, t: number, loss: number = HEALTH.blow): HitResult | null {
-  const pid = Number(id.split(':')[0]), kind = id.split(':')[1], slot = SLOT_OF.get(kind), site = id.includes('#') ? siteById(id) : undefined;
+export function hitBuilding(id: string, cause: PillageCause, t: number, blow: number = HEALTH.blow): HitResult | null {
+  const pid = Number(id.split(':')[0]), loss = blow * (1 - work.duty(controllerOf(pid), 'harm', pid)), kind = id.split(':')[1], slot = SLOT_OF.get(kind), site = id.includes('#') ? siteById(id) : undefined;
   if (id.includes('#') && !site) return null;
   if (site && t < site.doneAt) {
     stopWork(id, 0);
@@ -1018,6 +1029,8 @@ export function publish(t: number): void {
       const f = def.eff, fed = out * (1 + (SUN_AND_WIND.has(x.code) ? oreOf(n, 'lithium') : 0));
       const name = namedEarns(n, x.code); if (name) { const more = provinceGdp(n, p.data.population, p.data.economy.resourceOutput, 1) * name * out; e.gdp += more; at.gdp += more; }
       if (f.power) at.power += f.power * (f.power > 0 ? fed * poweredShare(n, x.code) : v.state === 'intact' ? 1 : 0.5);
+      if (x.own?.gift === 'visitors') { const more = provinceGdp(n, p.data.population, p.data.economy.resourceOutput, 1) * monumentNow('visitors', x, t) * out; e.visitors += more; at.visitors += more; }
+      if (x.own?.gift === 'support') e.legitimacy += monumentNow('support', x, t) * out;
       e.research += (f.research ?? 0) * out; at.research += (f.research ?? 0) * out;
     }
   }
@@ -1085,7 +1098,7 @@ const frontierOf = (n: string, foe: string): Set<number> => new Set(provincesOf(
 
 /* -- a light AI: rich nations build something now and then -------------------- */
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
-const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'NXT-06', 'PWR-01'];
+const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'CIV-06', 'LIF-06', 'CIV-04', 'SOC-05', 'GOV-07', 'GOV-11', 'CIV-08', 'NXT-06', 'PWR-01'];
 const AI_PROVINCES = 5;
 const stationComing = (n: string): boolean => { const t = now(); return sitesByNation().get(n)?.some(([, l]) => l.some((x) => x.doneAt > t && makesGw(x.code) > 0)) ?? false; };
 /** What it would build for Power, the best first: gas where it has fuel to spare, else what burns nothing. */

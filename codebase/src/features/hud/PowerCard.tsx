@@ -9,10 +9,8 @@ import { fireSooner, gridNext, gwText, pairText, setCut, useGrid } from '@/store
 import { sellersOfPower, stationWays, type StationWay } from '@/store/gridWays';
 import { openTable } from '@/store/meeting';
 import { endLine, lineTurns, powerLines } from '@/store/powerLines';
+import { openPage } from '@/store/pages';
 import { useSimStore } from '@/store/simStore';
-import { useUIStore } from '@/store/uiStore';
-import { afterSays, priceSays } from '@/store/works';
-import { build, priceOfBuild } from '@/store/buildings';
 import { useWorldStore } from '@/store/worldStore';
 import { useDeals } from '@/store/dealState';
 import { pricePower } from '@/store/dealDesk';
@@ -23,13 +21,13 @@ import { CardFrame } from './CardFrame';
 import { BarRow } from './SubjectCard';
 
 const ICON: Record<PowerGroup, PaintedName> = { towns: 'people', civil: 'build', arms: 'forces' }, LABEL: Record<PowerGroup, string> = { towns: 'The towns', civil: 'Works and mines', arms: 'Arms works, bases, radar' };
-const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id, place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
+const nameOf = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const Head = ({ children }: { children: string }) => <h3 className="mb-1 mt-4 border-t border-th-hair pt-3 text-th-row font-semibold">{children}</h3>;
 
 /** Asks before it is begun, like every building. */
 function begin(w: StationWay): void {
-  const at = useWorldStore.getState().provinces.get(w.pid)?.centroid, p = priceOfBuild(w.code, w.pid); if (at) mapControl.focus(at[0], at[1]);
-  useUIStore.getState().setConfirm({ title: `${w.name} in ${place(w.pid)}`, detail: `${p ? `${priceSays(p)} ${afterSays(p)}` : money(w.cost)} Then ${gwText(w.gw)} GW more.`, code: w.code, go: () => { build(w.code, w.pid); } });
+  const at = useWorldStore.getState().provinces.get(w.pid)?.centroid; if (at) mapControl.focus(at[0], at[1]);
+  openPage({ kind: 'build', pid: w.pid, code: w.code });
 }
 
 export function PowerCard({ onClose }: { onClose: () => void }) {

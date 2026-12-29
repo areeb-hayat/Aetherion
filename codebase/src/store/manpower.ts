@@ -2,6 +2,7 @@
  * The people a war takes (S12, war spec 22.2 and 22.7): the pool of service age, how far the country is called up, whether its factories work for the war, and what a
  * war costs once it is over. The same rules for every country. Saved with the campaign ('aetherion-manpower').
  */
+import { work } from '@/sim/buildingChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -87,7 +88,7 @@ export const goingTo = (n: string): Step | null => { const s = S().level[n]; ret
 
 export interface Pool { cap: number; serving: number; lost: number; left: number }
 export function poolOf(n: string): Pool {
-  const cap = populationNow(n) * (1 - newLandLost(n)) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool;
+  const cap = populationNow(n) * (1 - newLandLost(n)) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool * (1 + work.duty(n, 'men'));
   const l = S().lost[n], lost = l ? Math.max(0, l.v - (cap * SERVICE.refill * (now() - l.at)) / YEAR_HOURS) : 0, serving = drawn(n);
   return { cap, serving, lost, left: Math.max(0, cap - serving - lost + (S().home[n] ?? 0)) };
 }

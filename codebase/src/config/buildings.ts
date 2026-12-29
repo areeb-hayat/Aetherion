@@ -71,6 +71,10 @@ export interface BuildingDef {
   minPop?: number;
   /** People it serves (default 1M). */
   covers?: number;
+  /** A country has one of these. */
+  one?: boolean;
+  /** Another building that must stand in the province first. */
+  beside?: string;
   /** Research needed (config/research); absent = open from the start. */
   tech?: string;
   /** How much a player may stack in one province. */
@@ -135,6 +139,8 @@ export const BUILDINGS: BuildingDef[] = [
   D('TRN-03', 'Bridge', 'Transport', 0.3 * bn, 240, 0.02, [], { gdp: 0.021, trade: 0.03, defence: -0.1 }, 'Carries a road or rail over a river; armies cross it at full pace, and it can be bombed.', { water: 'river', max: 2 }),
   D('TRN-04', 'Tunnel', 'Transport', 1.5 * bn, 720, 0.015, [], { gdp: 0.009, trade: 0.04 }, 'Takes a road or rail through a mountain or ridge that has no pass.', { only: ['MOUNTAINS', 'ALPINE', 'HIGHLANDS', 'HILLS'], max: 2 }),
   D('TRN-06', 'Supply depot', 'Transport', 0.15 * bn, 120, 0.03, BASE, { defence: 0.05 }, 'Holds 2M more barrels of oil, 200K t of food and 2K t of ammunition. Feeds troops further into enemy land.', { max: 2 }),
+  D('TRN-07', 'Grain and fuel reserves', 'Transport', 0.4 * bn, 240, 0.02, BASE, {}, 'Silos and tanks for a bad year: room for 6M barrels of oil, 600K t of food and 6K t of ammunition.', { max: 2 }),
+  D('TRN-08', 'Logistics hub', 'Transport', 0.5 * bn, 300, 0.05, BASE, { trade: 0.04, gdp: 0.004, power: -0.02 }, 'Warehouses, lorries and a yard that never sleeps.', {}),
   // ---- Resources: only where the deposit is (`needs`), one works for each (config/ores); each adds WORKS_BONUS of it (sim/stockpiles) ----
   ...Object.entries(ORES).map(([res, x]) => D(x.code, x.works, 'Resources', x.cost * bn, x.days, 0.03, GROUND[x.on]({ broken: BROKEN, steep: STEEP, soft: SOFT, frozen: FROZEN }), { gdp: ORE_MONEY[x.money], ...(x.trade ? { trade: x.trade } : {}), ...(x.living ? { living: x.living } : {}), ...(x.pollution ? { pollution: x.pollution } : {}) }, `${onlyOf(res)}.`, { needs: [res], ...(x.coast ? { water: 'coast' as const } : {}) })),
   // ---- Power and fuel ------------------------------------------------------
@@ -149,6 +155,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('PWR-03', 'Solar farm', 'Power', 0.6 * bn, 330, 0.02, ['POLAR', 'RAINFOREST', 'MANGROVE', 'SWAMP', 'TAIGA'], { power: 0.35, pollution: 0 }, 'Power from the sun: it burns nothing. Best in deserts and open plains.'),
   D('PWR-04', 'Wind farm', 'Power', 0.8 * bn, 400, 0.025, ['RAINFOREST', 'MANGROVE', 'SWAMP'], { power: 0.3, pollution: 0 }, 'Power from the wind: it burns nothing. Best on hills and coasts.'),
   D('PWR-05', 'Dam', 'Power', 5 * bn, 1800, 0.015, [], { power: 0.8, pollution: 0, gdp: 0.015, living: 0.3, defence: -0.1 }, 'Power from a river: it burns nothing, and there are far fewer floods where it stands. It drowns a valley.', { water: 'river', only: ['HILLS', 'HIGHLANDS', 'MOUNTAINS', 'ALPINE', 'FOREST', 'TAIGA'] }),
+  D('PWR-09', 'Battery store', 'Power', 0.7 * bn, 240, 0.03, SOFT, { gdp: 0.002 }, 'Halls of batteries that keep the noon for the night.', { max: 2, tech: 'batteries' }),
   D('PWR-06', 'Refinery', 'Power', 6 * bn, 1100, 0.04, BASE, { gdp: 0.1, trade: 0.04, pollution: 12, power: -0.15 }, 'Gets more fuel out of every barrel: the country needs less oil every turn.'),
   // ---- Military sites (MIL-01 barracks and MIL-02 naval base are installations) ----
   D('MIL-03', 'Missile silo', 'Military', 0.5 * bn, 540, 0.05, [...SOFT, 'RAINFOREST'], { defence: 0.05, security: 0.2 }, 'A hardened launch site: holds any missile in our stock and fires where we aim it.', { max: 3 }),
@@ -161,6 +168,11 @@ export const BUILDINGS: BuildingDef[] = [
   D('MIL-11', 'Deep bunkers', 'Military', 1 * bn, 224, 0.03, SOFT, { defence: 0.1, power: -0.01 }, 'Bunkers, level 3: halls deep under ground. Half of what would hit the brigades here is stopped, even from a nuclear weapon.', { max: 4 }),
   D('MIL-06', 'Ammunition factory', 'Military', 0.6 * bn, 56, 0.04, BASE, { power: -0.03 }, 'Makes 400 t of ammunition a turn. It can grow into a weapons factory that makes weapons for the infantry as well.', { max: 3 }),
   D('MIL-05', 'Radar station', 'Military', 0.3 * bn, 200, 0.04, SOFT, { security: 0.3, power: -0.01 }, 'Early warning: nobody surprises us from the air near it, and our air defence there hits more.', { max: 2 }),
+  D('MIL-12', 'City garrison', 'Military', 0.15 * bn, 210, 0.08, BASE, { security: 0.3, power: -0.004 }, 'Soldiers and armed police who know every street of the town.', {}),
+  D('MIL-13', 'Command bunker', 'Military', 0.5 * bn, 330, 0.05, SOFT, { security: 0.2, power: -0.02 }, 'Generals, maps and radios under ten metres of concrete.', { tech: 'commandPosts' }),
+  D('MIL-14', 'Recruiting office', 'Military', 0.06 * bn, 120, 0.1, STEEP, { power: -0.002 }, 'A desk, a doctor and a uniform.', { covers: 3e6 }),
+  D('MIL-15', 'Training ground', 'Military', 0.3 * bn, 240, 0.06, [...SOFT, 'POLAR'], { power: -0.004 }, 'Open ground with ranges and a village of empty houses.', { }),
+  D('MIL-16', 'Laser defence site', 'Military', 2.4 * bn, 300, 0.05, SOFT, { defence: 0.07, power: -0.12 }, 'Air defence, level 4: a beam of light. It covers as much as the large shield site, hits more, and needs Power instead of missiles.', { max: 3, tech: 'directedEnergy' }),
   // ---- Industry: what the made stocks come from (config/armsDictionary WORKS) ----
   D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns 1,600 tonnes of materials into 1,000 tonnes of steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
   D('IND-02', 'Recycling plant', 'Industry', 0.7 * bn, 210, 0.04, BASE, { gdp: 0.012, trade: 0.01, pollution: -2, power: -0.08 }, `Melts down the scrap of our towns: 40 tonnes of aluminium a turn, and materials with it.`, { max: 3, minPop: 100_000 }),
@@ -170,27 +182,48 @@ export const BUILDINGS: BuildingDef[] = [
   D('IND-06', 'Aircraft factory', 'Industry', 3 * bn, 540, 0.05, BASE, { gdp: 0.025, trade: 0.015, pollution: 3, power: -0.1 }, 'Makes aircraft one by one. Eighteen of a kind can be recruited as a squadron.', { max: 2 }),
   D('IND-07', 'Naval shipyard', 'Industry', 3.5 * bn, 600, 0.05, BASE, { gdp: 0.03, trade: 0.02, pollution: 5, power: -0.1 }, 'Builds warships, one hull at a time on each slip. It grows out of a naval base of ours in the province.', { max: 1, water: 'coast' }),
   D('IND-08', 'Tank and gun factory', 'Industry', 2.2 * bn, 420, 0.04, BASE, { gdp: 0.025, trade: 0.015, pollution: 5, power: -0.09 }, 'Makes tanks, guns and carriers. A brigade is recruited out of what it has made.', { max: 2 }),
+  D('IND-09', 'Arms design bureau', 'Industry', 0.4 * bn, 330, 0.08, BASE, { research: 30, power: -0.02 }, 'Engineers who draw the next tank while this one is still being built.', { tech: 'designOffice' }),
+  D('IND-10', 'Fertiliser plant', 'Industry', 0.8 * bn, 330, 0.04, BASE, { gdp: 0.012, trade: 0.01, pollution: 5, power: -0.05 }, 'Turns the phosphate of our mines, or bought materials, into food for the fields.', { max: 2 }),
+  D('IND-11', 'Robot factory', 'Industry', 2.6 * bn, 420, 0.05, BASE, { gdp: 0.07, trade: 0.04, pollution: 1, power: -0.1 }, 'It builds the arms that build everything else.', { tech: 'robots' }),
   // ---- Society -------------------------------------------------------------
   D('CIV-01', 'Hospital', 'Society', 0.4 * bn, 540, 0.06, BASE, { living: 1.6, power: -0.02 }, 'Halves the risk of a fever here. Brigades here and next door recover half as fast again.', { covers: 2e6, max: 4 }),
   D('CIV-02', 'University', 'Society', 0.5 * bn, 720, 0.05, BASE, { research: 72, living: 0.8, power: -0.03 }, 'Trains engineers and doctors and drives research.', { covers: 5e6, max: 3 }),
   D('CIV-03', 'Refugee camp', 'Society', 0.05 * bn, 60, 0.12, [...STEEP, 'POLAR', 'SWAMP'], { living: -0.2, pollution: 2 }, 'Shelters people driven from their homes; keeps unrest down, costs a lot to run.', { covers: 1e6, max: 3 }),
+  D('CIV-04', 'Fire and rescue station', 'Society', 0.12 * bn, 200, 0.07, BASE, { living: 0.3, power: -0.004 }, 'Crews, engines and shelters for the night: what is hit burns less.', { covers: 2e6, max: 2 }),
+  D('CIV-05', 'Civil shelters', 'Society', 0.25 * bn, 300, 0.02, BASE, { security: 0.1 }, 'Deep rooms under the streets with water and beds. Sirens send people down.', { covers: 2e6 }),
+  D('CIV-06', 'Waterworks', 'Society', 0.3 * bn, 320, 0.05, BASE, { living: 1.1, power: -0.02 }, 'Clean water and sewers: fewer sick children, and a town that can grow.', { covers: 3e6, max: 2 }),
+  D('CIV-07', 'Technical college', 'Society', 0.15 * bn, 300, 0.07, BASE, { living: 0.3, research: 14, power: -0.008 }, 'Welders, fitters and machinists for the factories. Its pupils come from a school in the province.', { covers: 2e6, beside: 'LIF-01' }),
+  D('CIV-08', 'Medicine laboratory', 'Society', 0.45 * bn, 360, 0.06, BASE, { living: 0.5, research: 30, power: -0.03 }, 'Vaccines and medicines of our own.', { covers: 2e7, tech: 'medicine' }),
+  D('CIV-09', 'Desalination plant', 'Society', 0.9 * bn, 420, 0.05, [...STEEP, 'POLAR'], { living: 0.6, pollution: 1, power: -0.15 }, 'Turns the sea into water for towns and fields.', { covers: 4e6, water: 'coast', tech: 'desalination' }),
   // ---- Settlements (how a place is built up) --------------------------------
   D('SOC-01', 'Village', 'Settlement', 0.02 * bn, 90, 0.04, ['POLAR'], { living: 0.2 }, 'A farming village: homes, a well and a track to market.', { max: 4, covers: 2e5 }),
   D('SOC-02', 'Suburb', 'Settlement', 0.25 * bn, 360, 0.03, BASE, { living: 1.0, gdp: 0.019, pollution: 2, power: -0.1 }, 'Housing around a town: more people, more commuters, more cars.', { minPop: 100_000, covers: 1e6, max: 3 }),
   D('SOC-03', 'Informal settlement', 'Settlement', 0.01 * bn, 45, 0.02, [...STEEP, 'POLAR'], { living: -0.5, pollution: 3, gdp: 0.0008 }, 'Cheap housing thrown up by need: shelters people at once, with no water or sewers.', { minPop: 200_000, covers: 1e6, max: 4 }),
   D('SOC-04', 'City skyline', 'Settlement', 1.2 * bn, 900, 0.03, BASE, { gdp: 0.027, trade: 0.05, living: 0.9, pollution: 5, power: -0.4 }, 'A dense business and residential core: a city that earns.', { minPop: 1_000_000, covers: 3e6 }),
+  D('SOC-05', 'Housing blocks', 'Settlement', 0.35 * bn, 330, 0.03, BASE, { living: 0.8, gdp: 0.012, pollution: 1, power: -0.06 }, 'Flats for thousands of families: people move in from the country round about.', { minPop: 100_000, covers: 1e6, max: 3 }),
+  D('SOC-06', 'Metro', 'Settlement', 1.8 * bn, 720, 0.04, BASE, { gdp: 0.006, living: 0.8, pollution: -4, power: 0.12 }, 'Trains under the town. It saves more Power than it takes: the cars stay at home.', { minPop: 1_000_000, covers: 4e6, tech: 'metro' }),
   // ---- State ---------------------------------------------------------------
   D('GOV-03', 'Police station', 'State', 0.05 * bn, 120, 0.1, STEEP, { security: 0.8, power: -0.01 }, 'Police for a province: crime down, more foreign agents caught, and some freedom gone.', { covers: 5e5, max: 6 }),
-  D('GOV-05', 'Central bank', 'State', 0.35 * bn, 540, 0.03, BASE, { legitimacy: 0.8, power: -0.02 }, 'Keeps the currency steady: the state pays a tenth less on its debt.', { covers: 50e6 }),
+  D('GOV-05', 'Central bank', 'State', 0.35 * bn, 540, 0.03, BASE, { legitimacy: 0.8, power: -0.02 }, 'Keeps the currency steady: the state pays a tenth less on its debt.', { covers: 50e6, one: true }),
   D('GOV-06', 'Cyber command', 'State', 0.45 * bn, 360, 0.06, STEEP, { security: 1.2, research: 24, power: -0.08 }, 'Guards networks and reaches into the enemy\'s.', { covers: 50e6, tech: 'cyber' }),
+  D('GOV-07', 'Courthouse', 'State', 0.15 * bn, 270, 0.07, STEEP, { security: 0.4, gdp: 0.0009, power: -0.004 }, 'Judges nobody can buy: contracts hold, and officials think twice.', { covers: 2e6, max: 2 }),
+  D('GOV-08', 'Broadcast centre', 'State', 0.2 * bn, 240, 0.08, STEEP, { legitimacy: 0.7, power: -0.02 }, 'Our own news in every home, before theirs.', { covers: 1e7, max: 2 }),
+  D('GOV-09', 'Foreign institute', 'State', 0.25 * bn, 300, 0.09, BASE, { legitimacy: 0.2, power: -0.004 }, 'Our language, our films and places for their students.', { covers: 1e7 }),
+  D('GOV-10', 'Stock exchange', 'State', 0.6 * bn, 420, 0.04, BASE, { gdp: 0.01, trade: 0.012, power: -0.03 }, 'Money from all over the world looks for work here.', { minPop: 1_000_000, covers: 50e6, tech: 'markets', one: true }),
+  D('GOV-11', 'Customs house', 'State', 0.12 * bn, 210, 0.07, BASE, { trade: 0.045, security: 0.2, power: -0.004 }, 'Every box is counted, and the smugglers go elsewhere.', { covers: 2e6 }),
+  D('GOV-12', 'Intelligence office', 'State', 0.3 * bn, 300, 0.1, STEEP, { security: 0.5, power: -0.02 }, 'It trains our agents and hunts theirs.', { covers: 1e7 }),
   // ---- Public life -----------------------------------------------------------
   D('LIF-01', 'School', 'Public life', 0.04 * bn, 270, 0.07, STEEP, { living: 0.7, research: 12 }, 'Teaches a district\'s children; pays back for a generation.', { covers: 3e5, max: 8 }),
   D('LIF-02', 'Market', 'Public life', 0.03 * bn, 120, 0.05, STEEP, { trade: 0.03, gdp: 0.0075, living: 0.3 }, 'A trading place: goods and gossip.', { covers: 4e5, max: 6 }),
   D('LIF-05', 'Civil airport', 'Public life', 0.9 * bn, 540, 0.05, LEGACY.Airfield, { trade: 0.06, gdp: 0.073, pollution: 3, power: -0.05 }, 'Passengers and cargo by air; the same flat ground as an airfield.', { minPop: 300_000 }),
+  D('LIF-06', 'Sports park', 'Public life', 0.1 * bn, 210, 0.06, STEEP, { living: 0.5 }, 'Pitches, a pool and shade for the evenings.', { covers: 1e6, max: 2 }),
+  D('LIF-07', 'Memorial', 'Public life', 0.04 * bn, 150, 0.03, [], { legitimacy: 0.2 }, 'The names of those who did not come home.', { covers: 2e6 }),
+  D('LIF-08', 'Monument', 'Public life', 0.3 * bn, 400, 0.03, [], {}, 'We choose its shape, its name and what it stands for. It means more with every year.', { covers: 5e6 }),
   // ---- Future developments (a tech year and research gate each) ---------------
   D('NXT-01', 'Fusion power station', 'Future', 18 * bn, 2400, 0.03, BASE, { power: 2.0, pollution: 0, gdp: 0.02 }, 'Power from the fusion of hydrogen: clean and nearly limitless.', { tech: 'fusion', water: 'water' }),
   D('NXT-05', 'Spaceport', 'Future', 6 * bn, 1500, 0.04, [...BASE, 'HILLS', 'HIGHLANDS', 'RAINFOREST'], { research: 150, trade: 0.02, legitimacy: 1.2, pollution: 3, power: -0.1 }, 'Launches satellites; a name in the world and the road to orbit.', { water: 'coast', tech: 'spaceflight' }),
   D('NXT-06', 'Data centre', 'Future', 1.4 * bn, 360, 0.06, BASE, { research: 60, gdp: 0.018, power: -0.5, pollution: 1 }, 'Rows of servers: the machine that runs the country.', { tech: 'datacentres' }),
+  D('NXT-12', 'Research campus', 'Future', 1.6 * bn, 540, 0.07, BASE, { research: 110, living: 0.3, power: -0.08 }, 'Laboratories, workshops and a guest house for the scientists of our allies.', { covers: 5e6, tech: 'campus' }),
   D('NXT-07', 'Drone port', 'Future', 0.7 * bn, 300, 0.05, [...BROKEN, ...SOFT], { defence: 0.06, trade: 0.02, power: -0.08 }, 'Hangars and pads for swarms of drones: the province is harder to take.', { max: 2, tech: 'drones' }),
   D('NXT-10', 'Satellite ground station', 'Future', 0.5 * bn, 300, 0.05, BASE, { research: 30, security: 0.6, power: -0.05 }, 'Talks to satellites: imagery, signals and navigation.', { tech: 'satellites' }),
 ];

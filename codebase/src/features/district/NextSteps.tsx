@@ -9,6 +9,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { lookFurther, sayYes, stepsFor, useAllSteps, within, type Step } from '@/store/nextSteps';
 import { useOccupation } from '@/store/occupation';
 import { useRoadStore } from '@/store/roadStore';
+import { openPage } from '@/store/pages';
 import { useSimStore } from '@/store/simStore';
 import { freePurse, turnsFor } from '@/store/works';
 import { useTurns } from '@/store/turns';
@@ -43,7 +44,7 @@ export function StepsHere({ pid }: { pid: number }) {
           </div>
           <div className="mt-1 flex items-center gap-2">
             <p className="min-w-0 flex-1 text-th-label text-th-muted">{stepSays(s)}</p>
-            <Button className="shrink-0" title={s.cost / turnsFor(s.days) > treasury ? `The first turn costs ${money(s.cost / turnsFor(s.days))}, more than we have` : undefined} disabled={s.cost / turnsFor(s.days) > treasury} onClick={() => { const r = s.go(); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>Do it</Button>
+            <Button className="shrink-0" title={s.cost / turnsFor(s.days) > treasury ? `The first turn costs ${money(s.cost / turnsFor(s.days))}, more than we have` : undefined} disabled={s.cost / turnsFor(s.days) > treasury} onClick={() => { if (s.ask) return openPage({ kind: 'build', pid: s.pid, code: s.ask }); const r = s.go(); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }}>{s.ask ? 'See it' : 'Do it'}</Button>
           </div>
         </div>
       ))}

@@ -14,15 +14,10 @@ import { shiftHeld } from '@/store/queue';
 import { launcherById } from '@/store/silos';
 import { plotCourse } from '@/sim/naval';
 import { useBuildAsk } from '@/store/buildAsk';
-import { build, developmentsAt, freeZone, priceOfBuild, buildOptions, startBlock } from '@/store/buildings';
-import { BUILDING_BY_NAME } from '@/config/buildings';
+import { developmentsAt, freeZone, buildOptions, startBlock } from '@/store/buildings';
 import { lineOfKind } from '@/config/levels';
-import { onlyOf } from '@/config/ores';
-import { resourceById } from '@/config/resources';
 import { depositOn, worksFor } from '@/store/deposits';
-import { earningsOf } from '@/store/earnings';
 import type { Chance } from '@/store/sources';
-import { amountGoods, amountOf } from '@/lib/amount';
 import { money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { bagShort, marchWay, orderCost } from '@/store/stockpiles';
@@ -31,7 +26,6 @@ import { forgetOrders, order } from '@/store/undo';
 import { lostSpan, strikeSays } from '@/store/strikeWords';
 import { useAttack } from '@/store/attackOpen';
 import { openAttack, targetAt } from '@/store/attackFlow';
-import { afterSays, priceSays } from '@/store/works';
 import { setMapClickHook, useUIStore, type Confirm } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, foesIn, goWhyNot, hoursTo, mapEnemies, marchLeft, onZone, useUnitStore } from '@/store/unitStore';
@@ -39,6 +33,7 @@ import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { capOn } from '@/store/baseRoom';
 import { seaOdds } from '@/store/navalWar';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
+import { openPage } from '@/store/pages';
 import { mapControl } from '@/map/mapControl';
 import { turnWord, whenWord } from '@/lib/turnText';
 import type { Advice } from '@/store/advisor';
@@ -196,18 +191,10 @@ export function lostUnder(kind: string, pid: number, zone?: number): { res: stri
   if (!d || !works || works === kind || !!lineOfKind(kind)) return null; // (air defence and bunkers share their zone with a mine)
   return developmentsAt(pid).some((x) => x.zone === d.zone && x.kind === works) ? null : { res: d.res, zone: d.zone };
 }
-/** Building over something raw is asked about first, with what would be lost by it. `back`: the picking of a zone goes on. */
-export function sureOver(kind: string, pid: number, zone: number | undefined, go: () => void, back: () => void): void {
-  const lost = lostUnder(kind, pid, zone); if (!lost) return go();
-  const works = BUILDING_BY_NAME.get(worksFor(lost.res)!)!, name = resourceById.get(lost.res)!.name.toLowerCase(), e = earningsOf(works.code, pid, lost.zone), a = (s: string) => `${/^[aeiou]/i.test(s) ? 'An' : 'A'} ${s.toLowerCase()}`, year = Math.max(0, e.net * 52), goods = e.stock.filter((x) => x.from !== 'saved').map((x) => `${amountGoods(x.id, x.perTurn)} a turn`);
-  const gives = [year > 0 ? `${money(year)} a year` : '', ...goods].filter(Boolean).join(' and ');
-  useUIStore.getState().setConfirm({ title: `This ground holds ${name}`, code: works.code, zone: lost.zone, detail: `${a(works.name)} here would earn ${gives || 'nothing in money'}. ${onlyOf(lost.res)}. While ${a(kind).toLowerCase()} stands here, the ${name} cannot be worked.`, yes: 'Build here anyway', no: { label: 'Pick another zone', go: back }, go });
-}
-
 export function askBuild(c: Chance): void {
   const at = useWorldStore.getState().provinces.get(c.pid)?.centroid;
   if (at) mapControl.focus(at[0], at[1]);
-  useUIStore.getState().setConfirm({ title: `${c.name} in ${placeName(c.pid)}`, detail: (() => { const p = priceOfBuild(c.code, c.pid); return `${p ? `${priceSays(p)} ${afterSays(p)}` : money(c.cost)} Then +${amountOf(c.id, c.gain)} a turn.`; })(), code: c.code, go: () => { build(c.code, c.pid); } });
+  openPage({ kind: 'build', pid: c.pid, code: c.code });
 }
 
 export function follow(a: Advice): void {

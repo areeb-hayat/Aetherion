@@ -90,6 +90,7 @@ import { useArmsStore } from '@/store/armsStore';
 import { useMemoryStore } from '@/store/memoryStore';
 import { useUnitStore } from '@/store/unitStore';
 import { landWarSteps } from '@/store/landWar';
+import { crewTurn } from '@/store/roadCrew';
 import { useRoadStore } from '@/store/roadStore';
 import { buildingsDay, publishLate } from '@/store/buildings';
 import { provincesSteps } from '@/store/provinceLife';
@@ -393,7 +394,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(() => useUnitStore.getState().tickUnits(gameHours));
     // Roads and highways laid between districts open (slice 12b).
     push(() => {
-      if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute();
+      if (useRoadStore.getState().tick(gameHours)) useEconomyStore.getState().recompute(); crewTurn();
     });
     // Buildings finish, are repaired or ruined; a month's worth of what they add up to (P-040).
     // Three jobs, not one: on the first day of a campaign each has a month's work for every country.

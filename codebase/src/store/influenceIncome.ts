@@ -1,4 +1,5 @@
 /** What a turn brings each country in Influence, line by line (config/influence SOURCES), and the turn itself. The card that explains it, the figure on the bar and the turn all read `influenceRows`. */
+import { work } from '@/sim/buildingChannel';
 import { bindsToFight } from '@/config/diplomacy';
 import { GROUNDS } from '@/config/diplomacyDictionary';
 import { INFLUENCE, SOURCES, type SourceId } from '@/config/influence';
@@ -48,7 +49,7 @@ function rowsOf(n: string, w: World, friends: number): InfluenceRow[] {
   const rows = [
     line('base', 1), line('standing', us ? prestigeOf() : nameInWorld(n)), line('friends', friends),
     line('allies', pacts.filter(([, l]) => l.some((t) => bindsToFight([t]))).length), line('treaties', pacts.reduce((k, [, l]) => k + l.length, 0)),
-    line('exercises', w.drills.get(n)?.size ?? 0), line('wonders', w.sights.get(n) ?? 0), line('makers', rankInfluence(n)), line('seat', w.council.includes(n) ? 1 : 0),
+    line('exercises', w.drills.get(n)?.size ?? 0), line('wonders', w.sights.get(n) ?? 0), line('makers', rankInfluence(n)), line('institutes', work.duty(n, 'influence')), line('seat', w.council.includes(n) ? 1 : 0),
     line('sanctioned', laidOn(D().sanctions, n).length), line('badWar', w.bad.has(n) ? 1 : 0),
     line('debt', (us ? Object.values(deals.owing).some((o) => o.missed > 0) : deals.lent.some((l) => l.borrower === n && l.missed > 0)) ? 1 : 0),
   ].filter((r) => r.n > 0 && Math.abs(r.sum) > 1e-9);
