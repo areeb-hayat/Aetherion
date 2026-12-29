@@ -923,7 +923,7 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - **No war falls out of the sky.** A quarrel climbs through calm, strained, sanctions, crisis, war; each step is a letter, takes at least four turns, and can be calmed. The page shows what drives it and what would calm it.
 - **An old hatred has a way out** in five steps (talks, a promise, open border, dispute settled, friendship), and trade warms both sides, between the other countries too.
 - **An embargo ends every deal between the two,** and lists them before it is sent.
-- **Wars counted over ten whole campaigns of 15 years:** 12 to 32 before (16 on average, Iran attacked 20 times); 2 to 5 now. India still comes for Pakistan: at turns 378 and 680, not without end.
+- **Wars counted over ten whole campaigns of 15 years:** 12 to 32 before (16 on average, Iran attacked 20 times); 3 to 6 now (4.2 on average). India still comes for Pakistan: at turns 389 and 647, not without end.
 - Found by the trace: a government lost its aim at the first turn of doubt, and hatred alone was never reason enough. Both put right.
 - Checks: `quarrel: 1` and on. Pictures: `docs/img/clear-play/14-*.jpg`.
 
@@ -935,3 +935,18 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - **The others do the same by the same rules,** and are caught by ours.
 - Found on the way: a second, older spy engine (gone), the letter showed one of its four choices, a country that hated us would not buy its own man back.
 - Checks: `agents: 1` to `9`; twelve older ones held the old rule and were brought up to date. Pictures: `docs/img/clear-play/15-*.jpg`.
+
+## Slice 16: the rest, the guide and the first campaign
+
+- **Every "no" has its button.** One place (`store/cure.ts`) answers each refusal: get money, find sellers, put it in the best place, show who can go. Greyed tiles answer a click with the reason and the button.
+- **The strikes of a turn are one line:** "They struck us 10 times: 9 hit, 6 aircraft lost". Ships too.
+- **Five first steps** instead of three, and two short lessons that come once: the first finished unit, the first war. "How to play", the manual and the guide speak of the new ways.
+- **What moves our growth** is a list with figures. The owner's swing from +18.6% to −9.2% was traced in the save: no fault. Factories, exports and farm credit had lifted it together, then the war took about 14 points at once.
+- **A player that only clicks** (`scripts/play/campaign.mjs`) played Pakistan. It has no code of its own to act with, only the mouse. What it found, all put right:
+  - The row of an enemy base had no Attack button.
+  - The lesson's buttons were cut off when a card was open at the right, and the lesson lay over waiting letters. It leaves by itself after a turn now.
+  - Money below zero had no way out on its own card: "Get money" stands there now.
+  - In the letters the unchosen answers took so much room that the text was cut.
+  - Ruined and 28.6 billion below zero, the country was above zero again 30 turns later, by clicks.
+- Whole suite: 9,372 checks, 13 red; all were older checks that still held an older rule or measured time while four runs shared the machine, two sentences too long, and one document. All put right and run again.
+- Checks: `cure: 1` and `2`, `rest: 1` to `4`, `start: 2b`. Pictures: `docs/img/clear-play/16-*.jpg`.

@@ -199,7 +199,9 @@ export const hasBackchannel = (a: string, b: string, years: number, ties: Ties) 
 
 /* -- self-check ------------------------------------------------------------------ */
 
-export function intelligenceSelfCheck(): boolean {
+/** (Services alone: networks that are in place already, in a campaign that goes on, would answer for themselves.) */
+export function intelligenceSelfCheck(): boolean { const kept = agentNet.level; agentNet.level = () => null; try { return checkServices(); } finally { agentNet.level = kept; } }
+function checkServices(): boolean {
   const ok = (cond: boolean, what: string) => {
     if (!cond) throw new Error(`intelligence self-check failed: ${what}`);
   };

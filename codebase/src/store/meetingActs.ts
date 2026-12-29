@@ -40,7 +40,7 @@ const FROM = { friendly: 'friendship', pressure: 'pressure', force: 'war' } as c
 /** The group an act of ours stands in. */
 export const groupOfAct = (id: string): MeetGroup => { const d = ACTION_BY_ID.get(id); return d ? home(d) : 'friendship'; };
 const home = (d: ActionDef): MeetGroup => HOME[d.id] ?? FROM[d.group];
-const price = (a: CountryAct) => (a.def.id === 'crisis_aid' ? 'You choose how much' : [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} standing` : ''].filter(Boolean).join(', ') || (a.influence ? 'No money' : 'Free'));
+const price = (a: CountryAct) => (a.def.id === 'crisis_aid' ? 'You choose how much' : [a.cost > 0 ? money(a.cost) : '', a.prestige ? `${a.prestige} standing` : ''].filter(Boolean).join(', ') || (a.influence ? 'Costs no money' : 'Free'));
 const why = (a: CountryAct) => (a.cooldownHours > 0 ? `Again in ${turnWord(a.cooldownHours / 24)}` : a.reason ?? 'Not now');
 
 /** An act that makes no sense between these two as they stand: not even named. */

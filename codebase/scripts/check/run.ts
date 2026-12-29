@@ -197,7 +197,7 @@ import { attackChecks } from './attackChecks';
 import { meetingChecks } from './meetingChecks';
 import { influenceChecks } from './influenceChecks';
 import { resetInfluence, useInfluence as useInfluenceCk } from '@/store/influence';
-import { resetQuarrels } from '@/store/quarrelState';
+import { resetQuarrels, setQuarrel } from '@/store/quarrelState';
 import { resetAgents } from '@/store/agentState';
 import { seedAgents } from '@/store/agents';
 import { mindTheShop } from './steward';
@@ -1787,9 +1787,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // (S7) A war of OURS never ends by itself: worn out, one side is forced to the table and the guns stop.
     freshCampaign('IND');
     solo(6, 0.6, 0.6);
-    let forcedAt = 0;
-    playPair(400, (day) => { if (d().peace[PK] && !forcedAt) forcedAt = day; });
-    ok(forcedAt > 0 && said(/can fight no longer/i) && !said(/has frozen/i), `our own war is forced to the table (day ${forcedAt}), never ended behind our back`);
+    let forcedAt = 0, told = false; // (asked on the day: a year of other notes pushes it out of the log)
+    playPair(400, (day) => { if (d().peace[PK] && !forcedAt) { forcedAt = day; told = said(/can fight no longer/i); } });
+    ok(forcedAt > 0 && told && !said(/has frozen/i), `our own war is forced to the table (day ${forcedAt}), never ended behind our back`);
     freshCampaign('BRA');
     d().addCasusBelli('PAK', 'IND', 'testing');
     solo(6, 0.6, 0.6);
@@ -6717,6 +6717,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const exposures: string[] = [];
     const spy = (day: number) => {
       if (day === 20) {
+        setNet('BRA', 'ARG', { at: 5, pay: 5 }); setNet('BRA', 'CHN', { at: 5, pay: 5 }); // (an operation needs agents there)
         for (const [k, t] of [['DISINFORMATION', 'ARG'], ['ELECTION', 'ARG'], ['COUP', 'CHN']] as const) {
           if (useCovertStore.getState().launch(k, t).ok) launched++;
         }
@@ -7258,6 +7259,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useDiplomacyStore.setState({ casusBelli: {} });
     for (let day = 1; day <= 50; day++) tickPretextsFn(day * 24);
     ok(useDiplomacyStore.getState().hasCasusBelli('IND', 'PAK'), 'after 45 days India holds grounds against Pakistan');
+    // (both quarrels climbed all the way first: what is measured is the reason, not the steps skipped)
+    for (const them of ['PAK', 'BRA']) setQuarrel('IND', them, { step: 3, by: 'IND', since: 0, why: 'test' } as never);
     const withCb = useDiplomacyStore.getState().availability('declare_war', 'PAK');
     const without = warPriceFn('IND', 'BRA');
     ok(withCb.ok && withCb.cost === 0 && (withCb.prestige ?? 0) <= without.prestige / 2 && /border/i.test(withCb.note ?? ''), `a war with grounds costs far less (${withCb.prestige} prestige against ${without.prestige}), and says why: ${withCb.note}`);
@@ -9063,7 +9066,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const f = spFlows();
     const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
     for (let k = 0; k < 5; k++) ok(Math.abs(made[k] / base[k] - 1) < 0.02, `after three years world making is still within 2% of world use for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
-    const short = [...f.keys()].filter((n) => stockViewSP(n).some((r) => r.short));
+    // (what went unmet: `short` also warns in the very week a store runs out, before the next purchase)
+    const short = [...f.keys()].filter((n) => stockViewSP(n).some((r) => r.short && r.fill < 0.98));
     if (short.length) console.log('SHORT', short.map((n) => n + ' ' + stockViewSP(n).filter((r) => r.short).map((r) => r.id + ' st' + Math.round(r.stock) + ' mk' + Math.round(r.made) + ' us' + Math.round(r.used) + ' fill' + r.fill.toFixed(2)).join(',') + ' wars:' + Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(n)).join(';')).join(' / '));
     const peaceful = short.filter((n) => !warred.has(n));
     ok(peaceful.length === 0, `no nation that stayed out of war is short after three years (${peaceful.slice(0, 5).join(', ') || 'none'}; ${short.length} short in all, all of them at war: ${short.slice(0, 5).join(', ') || 'none'})`);

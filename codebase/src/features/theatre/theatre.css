@@ -52,7 +52,7 @@
 .slip-rows button { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 18px; width: 100%; padding: 12px 14px 13px; text-align: left; background: transparent; border-top: 1px solid var(--th-hair); transition: background-color 140ms, padding 180ms var(--ease-out), opacity 260ms; }
 .slip-rows button:hover:not(:disabled) { background: rgb(from var(--th-action) r g b / 0.2); padding-left: 22px; }
 .slip-rows button:disabled { opacity: 1; cursor: default; }
-.slip-rows button.gone { opacity: 0.34; } .slip-rows button.took { background: rgb(from var(--th-action) r g b / 0.2); }
+.slip-rows button.gone { opacity: 0.34; } .slip-rows button.gone .slip-says, .slip-rows button.gone .slip-chips { display: none; } /* what was not chosen makes room for the answer */ .slip-rows button.took { background: rgb(from var(--th-action) r g b / 0.2); }
 .slip-rows b { display: block; font-size: 23px; line-height: 1.15; }
 .slip-box { display: grid; place-items: center; width: 40px; height: 40px; margin-top: 2px; border: 2px solid var(--th-ink); font-size: 19px; font-weight: 600; background: rgb(255 255 255 / 0.3); color: var(--th-muted); }
 .slip-rows button:hover:not(:disabled) .slip-box { background: #fffbef; color: var(--th-ink); }

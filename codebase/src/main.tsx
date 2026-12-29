@@ -40,7 +40,8 @@ if (import.meta.env.DEV) {
       });
     });
 
-  afterWorld(() => {
+  // They measure the world as it opens: a campaign that lies behind "Continue" is in memory already, and has rightly moved on from it.
+  if (!booted.opened) afterWorld(() => {
     // The growth model is the one piece of the economy that compounds silently
     // over decades, so it proves its own invariants on every dev boot rather
     // than waiting for someone to notice a nation quietly became a superpower.

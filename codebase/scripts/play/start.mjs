@@ -1,4 +1,4 @@
-// node start.mjs "Estonia" : begins a campaign by real clicks from the title, does the three first steps, plays to turn 5 and answers what is asked. Says how long each part took and what had come by when. Pictures: SHOTS/start-<name>-*.jpg
+// node start.mjs "Estonia" : begins a campaign by real clicks from the title, does the first steps, plays to turn 5 and answers what is asked. Says how long each part took and what had come by when. Pictures: SHOTS/start-<name>-*.jpg
 import fs from 'node:fs';
 import { page } from './cdp.mjs';
 const S = process.env.SHOTS || '../.scratch/shots', name = process.argv[2] ?? 'Estonia';

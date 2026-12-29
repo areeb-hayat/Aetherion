@@ -88,7 +88,7 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
   } else if (t.paper === 'path') { body = <PathPaper them={them} run={run} />;
   } else if (t.paper === 'demand') { title = `We demand that ${name}`; body = <DemandPaper us={me} them={them} run={run} />;
   } else if (t.paper === 'programme') {
-    body = <p>They may take their weapons programme apart, freeze it, or refuse. If they refuse, we have a reason for war. It costs <b>{t.price} Influence</b>.</p>;
+    body = <p>They may give up their weapons, freeze the work, or refuse. A no is a reason for war. It costs <b>{t.price} Influence</b>.</p>;
     go = <Button data-do="programme" kind="danger" onClick={() => run('Demanded an end to their bomb', () => { const r = useNuclearStore.getState().demandHalt(them); return r.ok ? { ok: true, reply: r.outcome === 'comply' ? '“We will take it apart.”' : r.outcome === 'negotiate' ? '“We stop here, and keep what we built.”' : '“Never.” They refuse.' } : r; })}>Demand it</Button>;
   } else if (t.paper === 'leave') {
     const p = pactsWith(them).find((x) => x.type === t.treaty); if (!p) return null;
@@ -101,7 +101,7 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
   } else if (t.paper === 'blockade') {
     const port = portsOf(them)[0]; body = port ? <BlockadeMaker cell={port[1]} target={them} title={`Off ${useWorldStore.getState().provinces.get(port[0])?.name ?? name}`} run={(go2) => run('Sent ships to blockade them', go2)} /> : null;
   } else if (t.paper === 'host' && t.war) {
-    body = <p>We invite both sides to our capital. If both are ready to talk, the guns stop while they do, and our name gains by it. It costs <b>{t.price} Influence</b>.</p>;
+    body = <p>Both sides come to our capital. While they talk, the guns stop, and our name gains by it. It costs <b>{t.price} Influence</b>.</p>;
     go = <Button data-do="host" kind="primary" onClick={() => run('Offered to host talks', () => mediateWar(t.war!))}>Invite them</Button>;
   }
   return (

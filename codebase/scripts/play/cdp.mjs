@@ -1,5 +1,5 @@
 // A line to the page of the app started by app.sh
-export async function page(port = 9333) {
+export async function page(port = Number(process.env.APP_PORT || 9333)) {
   const pg = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page');
   const ws = new WebSocket(pg.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
   let id = 0; const p = new Map(), errs = [], on = new Map();

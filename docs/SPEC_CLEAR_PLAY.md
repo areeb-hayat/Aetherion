@@ -2,7 +2,7 @@
 
 Written 2026-12-28, on the owner's words of that day: *"it is fun but confusing. there are so many stuff we need to fix ... find more such fixes required. make a spec and ask instead of assuming"*.
 
-**Status: approved by the owner on 2026-12-28 ("Start building"), being built on branch `clear-play`. Slices 1 to 15 are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
+**Status: approved by the owner on 2026-12-28 ("Start building"), built on branch `clear-play`. All 16 slices are built.** The findings come from reading the code (0.11.0) and from the owner's own save (Pakistan, turn 122, at war with India), which was only read.
 
 One rule runs through all of it: **every job has one starting button, one place on the screen, and says what happens next.**
 
@@ -804,3 +804,8 @@ The owner was not asked about these.
 107. A prisoner can be sold back to anybody, also to a country that will not deal with us in anything else: against money, or one of ours for one of theirs.
 108. The older engine that drew caught spies by chance is gone. It also sent agents of ours nobody had ordered. There is one engine and one list now.
 109. A unit nobody has seen cannot be aimed at: level 4, a radar, a satellite or troops beside it show it. Strikes on a country where we are at level 4 or deeper land 15% harder, theirs on us too.
+110. The credit note comes when a new rating has held for four turns. The strikes of one turn on one side are one line, ships included.
+111. **Growth, +18.6% to −9.2%: no fault, no number changed.** Traced in your save: the high figure was belts of factories, a boom in exports and credit for farms together; then India attacked, and a war takes about 14 points at once. The list "What moves our growth" now adds up to the figure.
+112. A refusal stands beside one button. Where only time or another unit helps, the button says so ("See how far it is", "Pick another unit").
+113. Five first steps instead of three: a figure, a place, a factory, a neighbour, End turn. Two short lessons more, each once: the first finished unit and the first war. All of it can be turned off in Settings.
+114. Everything that makes fuel or electricity stands under the tab Energy.

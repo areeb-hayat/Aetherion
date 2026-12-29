@@ -153,7 +153,7 @@ Notes on the rows:
 - **Data centre** (NXT-06): A data centre is a few hundred jobs and a lot of power.
 - **Infrastructure** (SLOT-INF): Rail, highways and grids: crews, then maintainers; every tier delivered calms the province for good.
 - **Fortifications** (SLOT-FORT): Garrisons and works: some jobs, a drain on the town, and it must be fed and kept up.
-- **Airfield** (SLOT-AIR): Noise and land taken: the neighbours do not thank you.
+- **Civil airfield** (SLOT-AIR): Noise and land taken: the neighbours do not thank you.
 - **Special Economic Zone** (SLOT-SEZ): The zone draws workers from far beyond its own province.
 - **Army base** (BASE-ACADEMY): Soldiers spend their pay in town and contractors work; each level takes more land and more young men, and past the first it is a worse neighbour.
 - **Air base** (BASE-AIR): A runway takes land and makes noise; the town gets ground crew, caterers and a few hundred contractors.
@@ -170,11 +170,11 @@ A slot is built a tier at a time in a province; price and time are for a provinc
 | SLOT-INF | Infrastructure | 5 | $1.2bn → $14.06bn | 5% | 9 → 24 | 6,032 | 1,200 | +0.25 | -2 | 50% | 6% | 8% | 48 materials | – | years | 3.8 | army speed +10%, pollution +0.5 |
 | SLOT-IND | Industry | 5 | $1.6bn → $20.85bn | 6% | 10 → 29 | 6,703 | 3,500 | +0.15 | -2 | 50% | 8% | 3% | 64 materials | – | years | 4.3 | pollution +3 |
 | SLOT-SEZ | Special Economic Zone | 3 | $3bn → $13.23bn | 3% | 17 → 30 | 7,540 | 6,000 | +0.4 | -2 | 50% | 12% | 5% | 120 materials | – | years | 3.4 | pollution +1 |
-| SLOT-PORT | Port | 5 | $1.4bn → $14.7bn | 5% | 14 → 32 | 4,399 | 2,000 | +0.15 | -2 | 50% | 2% | 12% | 56 materials | – | years | 12.3 | a naval wing, pollution +1.5 |
+| SLOT-PORT | Trading port | 5 | $1.4bn → $14.7bn | 5% | 14 → 32 | 4,399 | 2,000 | +0.15 | -2 | 50% | 2% | 12% | 56 materials | – | years | 12.3 | a naval wing, pollution +1.5 |
 | SLOT-FORT | Fortifications | 5 | $900M → $7.52bn | 4% | 7 → 16 | 5,655 | 400 | -0.05 | +0.3 | – | – | – | 36 materials | 0.1 materials, 0.05 food | service | never | defence +25% |
-| SLOT-AIR | Airfield | 5 | $1.1bn → $10.32bn | 5% | 8 → 19 | 5,925 | 500 | -0.03 | +0.4 | – | – | – | 44 materials | – | service | never | army speed +2%, an air wing, pollution +1 |
+| SLOT-AIR | Civil airfield | 5 | $1.1bn → $10.32bn | 5% | 8 → 19 | 5,925 | 500 | -0.03 | +0.4 | – | – | – | 44 materials | – | service | never | army speed +2%, an air wing, pollution +1 |
 
-Build time per tier grows by Infrastructure ×1.3, Industry ×1.3, Special Economic Zone ×1.35, Port ×1.25, Fortifications ×1.25, Airfield ×1.25; price per tier by ×1.85, ×1.9, ×2.1, ×1.8, ×1.7, ×1.75. An effect phases in over 90 days after a tier is finished. The special economic zone's `taxPerTier` is in the table but nothing reads it yet (reported).
+Build time per tier grows by Infrastructure ×1.3, Industry ×1.3, Special Economic Zone ×1.35, Trading port ×1.25, Fortifications ×1.25, Civil airfield ×1.25; price per tier by ×1.85, ×1.9, ×2.1, ×1.8, ×1.7, ×1.75. An effect phases in over 90 days after a tier is finished. The special economic zone's `taxPerTier` is in the table but nothing reads it yet (reported).
 
 ## Military bases (per level)
 
@@ -290,8 +290,8 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Infrastructure**: Gives work to about 1,200 people for each tier (0.3% of the workforce of 1,000,000 people). Calms the province by about 2 points for each tier. Quickens the province's growth by 0.3 points a year for each tier, for 8 years. If it is bombed or closed the district turns angry.
 - **Industry**: Gives work to about 3,500 people for each tier (0.8% of the workforce of 1,000,000 people). Calms the province by about 2 points for each tier. Quickens the province's growth by 0.2 points a year for each tier, for 8 years. If it is bombed or closed the district turns angry.
 - **Fortifications**: Gives work to about 400 people for each tier (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points for each tier. Slows the province's growth by 0.1 points a year for each tier, for 8 years. Uses 100 t of materials and 50 t of food a turn.
-- **Port**: Gives work to about 2,000 people for each tier (0.5% of the workforce of 1,000,000 people). Calms the province by about 2 points for each tier. Quickens the province's growth by 0.2 points a year for each tier, for 8 years. If it is bombed or closed the district turns angry.
-- **Airfield**: Gives work to about 500 people for each tier (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points for each tier. Slows the province's growth by 0 points a year for each tier, for 8 years.
+- **Trading port**: Gives work to about 2,000 people for each tier (0.5% of the workforce of 1,000,000 people). Calms the province by about 2 points for each tier. Quickens the province's growth by 0.2 points a year for each tier, for 8 years. If it is bombed or closed the district turns angry.
+- **Civil airfield**: Gives work to about 500 people for each tier (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points for each tier. Slows the province's growth by 0 points a year for each tier, for 8 years.
 - **Special Economic Zone**: Gives work to about 6,000 people for each tier (1.4% of the workforce of 1,000,000 people). Calms the province by about 2 points for each tier. Quickens the province's growth by 0.4 points a year for each tier, for 8 years. If it is bombed or closed the district turns angry.
 - **Army base**: Gives work to about 1,500 people for each level (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.6 points for each level. Slows the province's growth by 0.1 points a year for each level, for 8 years. Uses 100 t of food a turn.
 - **Air base**: Gives work to about 1,100 people for each level (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.5 points for each level. Slows the province's growth by 0 points a year for each level, for 8 years. Uses 6.0K barrels of oil a turn.

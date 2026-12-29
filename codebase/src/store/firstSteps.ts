@@ -59,17 +59,20 @@ export function litNow(): Lit | null {
   return { step: 4, end: true, text: FIRST_STEPS[4].says };
 }
 const ourSites = (): number => { const me = playerActor(); return Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === me).length; };
+/** The lesson that lay on the table when the last turn ended. */
+let toldAt: LessonId | null = null;
 /** Listens for each step being done. */
 export function watchFirstSteps(): () => void {
   let sites = ourSites();
   const off = [
     useFirstSteps.subscribe((s, p) => { if (s.at === 0 && p.at !== 0) kept = null; sites = ourSites(); }),
     useUIStore.subscribe((s, p) => { if (s.subject !== p.subject && s.subject?.kind === 'stock') next(0); }),
-    useBuildingStore.subscribe(() => { const n = ourSites(); if (n > sites) next(1); sites = n; }),
+    useBuildingStore.subscribe(() => { const n = ourSites(); if (n > sites && litNow()?.step === 1) { next(1); useUIStore.setState({ subject: null }); } sites = n; }),
     useFactory.subscribe((s, p) => { if (p.at && !s.at) next(2); if (s.ready && !p.ready) learned('ready'); }),
     useMeeting.subscribe((s, p) => { if (p.them && !s.them) next(3); }),
     useAttack.subscribe((s) => { if (s.now) learned('war'); }),
-    useTurns.subscribe((s, p) => { if (s.running && !p.running && useFirstSteps.getState().at !== null) skipFirstSteps(); }),
+    // it was read for a whole turn: said is said
+    useTurns.subscribe((s, p) => { if (!s.running || p.running) return; const l = lessonNow(); if (useFirstSteps.getState().at !== null) skipFirstSteps(); else if (l && toldAt !== l) toldAt = l; else if (l) learned(l); }),
   ];
   return () => off.forEach((f) => f());
 }

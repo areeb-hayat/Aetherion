@@ -130,6 +130,7 @@ function Value({ id }: { id: ValueId }) {
       {id === 'influence' && <InfluenceFacts me={me} />}
       {places.length > 0 && id !== 'prestige' && id !== 'influence' && <><Head>{id === 'support' ? 'Where they are against us: unrest there' : id === 'unrest' ? MOOD[1] : id === 'soldiers' ? 'Where they stand' : id === 'money' ? 'Where most is produced, a turn' : 'Where most live'}</Head>{places.slice(0, 5).map((s) => <PlaceRow key={s.pid} pid={s.pid} text={id === 'unrest' || id === 'support' ? String(Math.round(s.amount)) : id === 'money' ? money(s.amount) : compact(s.amount)} />)}</>}
       <Button className="mt-3 w-full" onClick={() => openTopic(v.topic)}>{BUTTON[id]}</Button>
+      {id === 'money' && <Button kind={now.money < 0 ? 'primary' : undefined} className="mt-2 w-full" data-noorder onClick={() => openTopic('nation.debt')}>Get money</Button>}
     </CardFrame>
   );
 }

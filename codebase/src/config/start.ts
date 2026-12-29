@@ -44,5 +44,5 @@ export const FIRST_STEPS = [
 export type LessonId = 'ready' | 'war';
 export const LESSONS: Record<LessonId, { says: string; button: string }> = {
   ready: { says: 'Our factory finished something. Recruit it: places light up on the map, click one. Or sell it.', button: 'Show it' },
-  war: { says: 'We are at war. Click a zone the enemy holds, choose land, air or naval, read the odds, confirm.', button: 'Show the nearest' },
+  war: { says: 'We are at war. Click a zone the enemy holds, choose land, air or naval, read the odds, confirm.', button: 'Show one' },
 };

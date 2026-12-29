@@ -1,4 +1,6 @@
 /** The other countries play the game, and allies fight as one (docs/SPEC_REALISM.md 15 and 18.4): plans, mistakes, great moves, shared bases, one request at a time, and land to whoever's war it is. */
+import { QUARREL } from '@/config/quarrel';
+import { setQuarrel } from '@/store/quarrelState';
 import { GREAT, MOVES, PLANS, type MoveId } from '@/config/aiPlans';
 import { ALLIES } from '@/config/allies';
 import { seenOdds, warOdds, ACTING_POWERS } from '@/sim/aiForeignPolicy';
@@ -191,8 +193,9 @@ export function alliesChecks({ run, ok, freshCampaign, play }: Tools) {
 
   run('real: great moves 1. each kind does what it says, by the same rules as everything else', () => {
     const go = (kind: MoveId, by: string, on: string, third?: string) => { const m: Move = { id: `t:${kind}`, kind, by, on, third, from: 0, at: hours(), signs: 2 }; useGreatMoves.setState({ list: [m] }); return happen(m); };
-    freshCampaign('NZL'); play(0.1); U().ensureOrbat('IND'); U().ensureOrbat('PAK'); D().addCasusBelli('IND', 'PAK', 'testing'); useSimStore.setState({ gameHours: 8766 });
-    const fields = usableBases('PAK', 'AIR_BASE').map((i) => i.province); ok(go('strike', 'IND', 'PAK') && !!D().wars[pairKey('IND', 'PAK')] && fields.some((p) => baseState(p, 'AIR_BASE').health < 1), 'a strike at dawn: it is war, and airfields are hit');
+    freshCampaign('NZL'); play(0.1); U().ensureOrbat('IND'); U().ensureOrbat('PAK'); D().addCasusBelli('IND', 'PAK', 'testing'); useSimStore.setState({ gameHours: 8766 }); setQuarrel('IND', 'PAK', { step: 3, by: 'IND', since: 0, why: 'test' } as never); // (nobody strikes out of a clear sky)
+    const Q = QUARREL as { bold: number }, bold = Q.bold; Q.bold = 0; // (whatever temper India drew in this world)
+    const fields = usableBases('PAK', 'AIR_BASE').map((i) => i.province), struck = go('strike', 'IND', 'PAK'); Q.bold = bold; ok(struck && !!D().wars[pairKey('IND', 'PAK')] && fields.some((p) => baseState(p, 'AIR_BASE').health < 1), 'a strike at dawn: it is war, and airfields are hit');
     ok(useFrontPage.getState().pages[0]?.title === 'India strikes at dawn' && useTimeline.getState().entries.some((e) => e.name === 'India strikes at dawn'), 'the world reads it on its front page, and the chronicle keeps it');
     ok(go('peace', 'PAK', 'IND') && !!D().peace[pairKey('IND', 'PAK')], 'an offer of peace: the guns stop while they talk');
     ok(go('pact', 'BGD', 'IND', 'LKA') && (D().treaties[pairKey('BGD', 'LKA')] ?? []).includes('DEFENCE'), 'a pact comes to light'); const poor = 'NPL', saw = D().opinionOf(poor, 'CHN'); ok(go('debt', 'CHN', poor) && D().opinionOf(poor, 'CHN') > saw, 'a debt is bought, and paid for out of a treasury');

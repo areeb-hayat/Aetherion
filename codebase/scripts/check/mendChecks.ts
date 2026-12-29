@@ -97,7 +97,7 @@ export function mendChecks({ run, ok, freshCampaign }: Kit) {
     const map = warMap({ alt: 0.05, w: 1920, h: 1080, project: (x: number, y: number, o: { x: number; y: number }) => { o.x = ((x * 40) % 1900 + 1900) % 1900; o.y = ((y * 40) % 1000 + 1000) % 1000; return true; }, panels: [], picked: [], standing: new Set(), units: true, living: true } as never).marks.filter((m) => m.kind === 'broken');
     ok(new Set(list.map((b) => b.pid)).size === map.length, `a mark for each on the map: ${map.map((m) => (m as { says: string }).says).join(' | ')}`);
     // why it cannot
-    const need = brokenAt(pid, id)!; fill('PAK', { METAL: 0 }); const short = brokenAt(pid, id)!; ok(!!short.reason && /material/i.test(short.reason) && html(DamagedList).includes('Find sellers'), `short of a good: ${short.reason}`); fill('PAK');
+    const need = brokenAt(pid, id)!; fill('PAK', { METAL: 0 }); const short = brokenAt(pid, id)!; ok(!!short.reason && /material/i.test(short.reason) && html(DamagedList).includes('Get materials'), `short of a good: ${short.reason}`); fill('PAK');
     useUnitStore.setState((s) => ({ control: { ...s.control, [pid]: 'IND' }, rev: s.rev + 1 })); ok(brokenAt(pid, id)!.reason === 'The enemy holds it', brokenAt(pid, id)!.reason!); useUnitStore.setState((s) => { const control = { ...s.control }; delete control[pid]; return { control, rev: s.rev + 1 }; });
     // several at one word
     const m0 = cash(), s0 = stockOf('PAK', 'METAL'), now = brokenAll(), sum = mendSum(now), r = mendMany(now.map((b) => b.key)); ok(r.done === 3 && Math.abs(m0 - cash() - sum.money) < 1 && s0 - stockOf('PAK', 'METAL') > 0, `three at once for the sum of their first turns: ${Math.round((m0 - cash()) / 1e6)} million`);

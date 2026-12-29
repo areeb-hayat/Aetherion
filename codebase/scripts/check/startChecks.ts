@@ -1,4 +1,5 @@
 /** Slice 15: the first ten minutes. Every country can be judged before the start, three things light up in turn, and by turn 5 there is a building, a deal, a rival and a story. */
+import { initAiScheduler } from '@/sim/aiScheduler';
 import { createElement } from 'react';
 import { existsSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -82,7 +83,7 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
   run('start: 5. a new campaign finds nothing of the last one', () => {
     // (what each store would save; `rev` only counts changes)
     const saved = () => CAMPAIGN.map((s) => { const o = s.persist.getOptions(); return [o.name ?? '', JSON.stringify(o.partialize ? o.partialize(s.getState() as never) : s.getState()).replace(/"rev":\d+/g, '')] as const; });
-    const begin = () => { useSimStore.setState({ gameHours: 0 }); startCampaign('GBR'); useSimStore.setState({ gameHours: 0 }); return saved(); };
+    const begin = () => { useSimStore.setState({ gameHours: 0 }); startCampaign('GBR'); useSimStore.setState({ gameHours: 0 }); initAiScheduler(0); return saved(); }; // (the engine starts the world's clockwork)
     begin(); const first = begin();
     useDiplomacyStore.getState().aiAct('GBR', 'FRA', 'declare_war', 'test'); useDiplomacyStore.getState().aiAct('RUS', 'UKR', 'declare_war', 'test'); blowUp('channel', 'GBR'); play(0.4);
     const moved = saved().filter((x, i) => x[1] !== first[i][1]).length, again = begin(), left = again.filter((x, i) => x[1] !== first[i][1]).map((x) => x[0]);
