@@ -34,6 +34,7 @@ A **turn-based** game of leading one real country on a map of the whole world, o
   - **Slice 16, the way out of a no:** any refusal shown to the player goes through `<Cure>` (`ui/Cure.tsx`, answers in `store/cure.ts`); a new reason needs a line there, and `cure: 1` finds the ones without. First steps and lessons: `config/start.ts`, `store/firstSteps.ts`.
   - **A whole campaign by clicks:** `node scripts/play/campaign.mjs Pakistan 781` plays in the open game window (`APP_PORT`, `APP_URL`, `SHOTS` say where); `continue` as third word goes on from the newest save, `again` in the game as it lies open. What led nowhere is in `campaign-bad.json`.
   - **Version 0.12.0 is built** and lies as `Daisy Doctrine.exe` in the main folder. Saves of 0.11.0 do not open in it (the owner's choice: start fresh); `release/0.11.0` still opens them.
+  - **The whole suite passes** on it: 9,375 checks. Two whole games were played by clicks to an ending (`docs/RUN_LOG.md`, last chapter).
   - **Speed after it:** a quiet turn 0.98 s to watch, a turn in a world war about 2.2 s, just inside its limit. Measure with nothing else running.
   - **Probing the running game:** after an edit, a plain `import()` gives a second copy of a module; take the copy the page already loaded.
 - **Landmarks, wonders and captured ground** (2026-12-26, in `main` on the owner's word): 186 landmarks and 39 natural wonders (`config/landmarks.ts`; gallery at `?landmarks`). Who earns anything on the ground is one question, `earnerOf(pid, zone)` in `store/zoneHold.ts`: new income goes through it.

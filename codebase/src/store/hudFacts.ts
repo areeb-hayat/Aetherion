@@ -35,5 +35,5 @@ export function turnWill(me: string): string {
   done += Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === me && s.doneAt > h && s.doneAt <= end).length;
   const b = ourBattles(me).length;
   const fights = b ? count(b, 'battle on', 'battles on') : '';
-  return done ? `${done} done${fights ? `, ${fights}` : ' next turn'}` : fights || 'Nothing finishes yet';
+  return done ? `${done} done${fights ? `, ${fights}` : ' next turn'}` : fights || 'Nothing done yet';
 }
