@@ -2,6 +2,7 @@
 import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
 import { setWaterZones, waterProvinces, type WaterFile } from '@/sim/waterZones';
 import { setReaches, allReaches, type ReachFile } from '@/sim/reaches';
+import { setDamPlaces, type DamPlace } from '@/sim/dams';
 import { setZones, setCities, type ZoneFile } from '@/sim/zones';
 import { setTerrainFeatures } from '@/sim/terrain';
 import type { WorldData } from '@/types';
@@ -138,6 +139,7 @@ async function loadOnce(): Promise<FlatMapData> {
   const zones = await Promise.all([json<ZoneFile>('/data/map/zones.json'), bufOpt('/data/map/zones_poly.bin')]).catch(() => null);
   setZones(zones?.[0] ?? null, zones?.[1] as ArrayBuffer | undefined);
   setCities(cities);
+  setDamPlaces(((await json<{ sites: DamPlace[] }>('/data/map/dams.json').catch(() => null)) ?? { sites: [] }).sites);
 
   return {
     world,

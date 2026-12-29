@@ -3,6 +3,7 @@
 import { FIRST_USE, NUKE_BLAST, type StrikeKind } from '@/config/nuclear';
 import { INSTALLATION_LABEL, WORKS_AS } from '@/config/installations';
 import { STRIKE } from '@/config/strikes';
+import { struckBy } from '@/sim/dams';
 import { isLake, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { strikeTargets } from '@/sim/nuclear';
 import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
@@ -73,7 +74,7 @@ export function applyBlast(by: string, kind: StrikeKind, zones: readonly Zone[],
     infra = { ...infra, [`${z.p}:RAIL`]: { health: 0, until: h + FIRST_USE.roadDays * 24 } };
   });
   // the buildings go before the bases do: a base decides which zone it stands on by what is beside it
-  for (const z of zones) for (const d of developmentsAt(z.p)) if (d.zone === z.id) ruin(d.id, h);
+  for (const z of zones) for (const d of developmentsAt(z.p)) if (d.zone === z.id) struckBy(by, () => ruin(d.id, h));
   const gone: string[] = [];
   useUnitStore.setState((s) => ({
     infra, rev: s.rev + 1,

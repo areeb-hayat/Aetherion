@@ -5,7 +5,8 @@ import { useSimStore } from '@/store/simStore';
 import { sortedDeposits, resourceById } from '@/config/resources';
 import { BUILDINGS, BUILDING_BY_NAME } from '@/config/buildings';
 import { LAKES } from '@/config/zones';
-import { findIn } from '@/sim/findsChannel';
+import { isFlooded, damOfBasin, mudUntil, watersRev } from '@/sim/dams';
+import { findsIn, type Find } from '@/sim/findsChannel';
 import { isLake, zonesOf, type Zone } from '@/sim/zones';
 import { wonderOn } from '@/config/landmarks';
 import { zoneWhyNot } from '@/sim/zoneRules';
@@ -23,17 +24,19 @@ const scatter = (s: string) => [...s].reduce((h, c) => Math.imul(h ^ c.charCodeA
 
 /** What the world began with there, and what was found since (sim/findsChannel). */
 export function depositsOf(pid: number): Deposit[] {
-  const f = findIn(pid), base = laidDown(pid); if (!f) return base;
-  const had = withFind.get(f); if (had) return had;
-  const all = [...base, { zone: f.zone, res: f.res }]; withFind.set(f, all); return all;
+  const f = findsIn(pid), base = laidDown(pid); if (!f) return base;
+  if (withFind.rev !== watersRev()) withFind = { rev: watersRev(), by: new WeakMap() };
+  const had = withFind.by.get(f); if (had) return had;
+  // under the water behind a dam only oil and gas can still be reached; for the rest there are fish
+  const dry = base.filter((d) => !isFlooded(d.zone) || d.res === 'oil' || d.res === 'gas'), all = [...dry, ...f.filter((x) => !dry.some((d) => d.zone === x.zone)).map((x) => ({ zone: x.zone, res: x.res }))]; withFind.by.set(f, all); return all;
 }
-const withFind = new WeakMap<object, Deposit[]>();
+let withFind = { rev: 0, by: new WeakMap<readonly Find[], Deposit[]>() };
 function laidDown(pid: number): Deposit[] {
   const p = useWorldStore.getState().provinces.get(pid);
   if (!p || p.isSea || !p.data.resources) return [];
   const hit = cache.get(p.data.resources);
   if (hit) return hit;
-  const zones = zonesOf(pid).filter((z) => !z.g.includes('urban') && !wonderOn(z.id)); // nobody digs up a natural wonder
+  const zones = zonesOf(pid).filter((z) => !z.g.includes('urban') && !wonderOn(z.id) && !damOfBasin(z.id)?.real); // nobody digs up a natural wonder
   if (!zones.length) return [];
   const out: Deposit[] = [];
   const taken = new Set<number>();
@@ -60,7 +63,8 @@ export function placeWhyNot(kind: string, pid: number, z: Zone): string | null {
 }
 /** Why `kind` cannot stand on this zone, now or ever: resource works only on their own deposit, everything else by the ground. */
 export function soilWhyNot(kind: string, pid: number, z: Zone): string | null {
-  const def = BUILDING_BY_NAME.get(kind);
+  const def = BUILDING_BY_NAME.get(kind), mud = mudUntil(z.id) - useSimStore.getState().gameHours;
+  if (mud > 0) return `Mud of the old lake: nobody can build here for ${Math.ceil(mud / 168)} more turns`;
   if (def?.group !== 'Resources' || wonderOn(z.id)) return zoneWhyNot(kind, z);
   const d = depositOn(pid, z.id);
   if (d && def.needs?.includes(d.res)) return null;

@@ -68,7 +68,7 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | PWR-02 | Nuclear power station | Power | $9bn | 3% | 115 | 3,240 | 1,400 | +0.12 | +0.3 | none | – | 1% | – | 360 materials, 30 uranium, 6 rare, 20 STEEL | 1 uranium | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; coast or river | security -0.3, pollution +1, power +1.2 GW |
 | PWR-03 | Solar farm | Power | $600M | 2% | 19 | 1,309 | 140 | +0.08 | -0.1 | none | 50% | – | – | 24 materials, 1 rare | – | service | 43.7 | 1,000,000 | 1 | not polar ice, rainforest, mangrove, swamp, taiga | power +0.35 GW |
 | PWR-04 | Wind farm | Power | $800M | 2.5% | 23 | 1,440 | 110 | +0.06 | +0.1 | none | – | – | – | 32 materials | – | service | never | 1,000,000 | 1 | not rainforest, mangrove, swamp | power +0.3 GW |
-| PWR-05 | Dam | Power | $5bn | 1.5% | 103 | 2,000 | 450 | +0.15 | +0.8 | 6y → 40% | – | 1.5% | – | 200 materials, 12 STEEL | – | service | never | 1,000,000 | 1 | only hills, highlands, mountains, alpine peaks, forest, taiga; navigable river | living +0.3, power +0.8 GW, defence -10% |
+| PWR-05 | Dam | Power | $5bn | 1.5% | 103 | 2,000 | 450 | +0.15 | +0.3 | 6y → 40% | – | 1.5% | – | 200 materials, 12 STEEL | – | service | never | 1,000,000 | 1 | only hills, highlands, mountains, alpine peaks, forest, taiga; navigable river | living +0.3, power +0.8 GW, defence -10% |
 | PWR-09 | Battery store | Power | $700M | 3% | 14 | 2,100 | 80 | +0.02 | -0.1 | none | 50% | 0.2% | – | 28 materials, 5 rare | – | service | never | 1,000,000 | 2 | not wetland, swamp, mangrove; research: Great batteries | – |
 | PWR-06 | Refinery | Power | $6bn | 4% | 63 | 3,927 | 1,500 | +0.1 | +0.4 | none | – | 10% | 4% | 240 materials | 15 gas+coal | decades | 25.0 | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +12, power -0.15 GW |
 | MIL-03 | Missile silo | Military | $500M | 5% | 31 | 667 | 160 | -0.03 | +0.3 | none | – | – | – | 20 materials, 3 rare, 6 STEEL | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove, rainforest | security +0.2, defence +5% |
@@ -145,7 +145,7 @@ Notes on the rows:
 - **Gas power station** (PWR-07): It burns its Energy only as far as its Power is used.
 - **Oil power station** (PWR-08): It burns its oil only as far as its Power is used.
 - **Nuclear power station** (PWR-02): The first fuel load is bought with the plant; after that it needs a little every turn.
-- **Dam** (PWR-05): A valley is flooded and its people moved: the anger is real and wears off in about six years.
+- **Dam** (PWR-05): A valley is flooded and its people moved. How angry they stay depends on the homes they get.
 - **Air defence site** (MIL-04): Air defence, level 1: gun crews. Materials only to build, so a destroyed one can always be rebuilt.
 - **Trenches** (MIL-09): Bunkers, level 1: spades and timber.
 - **Bunkers** (MIL-10): Bunkers, level 2: concrete, and a small crew to look after it.
@@ -260,7 +260,7 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Nuclear power station**: Gives work to about 1,400 people (0.3% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1 t of uranium a turn.
 - **Solar farm**: Gives work to about 140 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Wind farm**: Gives work to about 110 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Quickens the province's growth by 0.1 points a year, for 8 years.
-- **Dam**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.8 points. The anger fades to 40% over 6 years. Quickens the province's growth by 0.2 points a year, for 8 years.
+- **Dam**: Gives work to about 450 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. The anger fades to 40% over 6 years. Quickens the province's growth by 0.2 points a year, for 8 years.
 - **Battery store**: Gives work to about 80 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Refinery**: Gives work to about 1,500 people (0.4% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 15.0K t of energy a turn.
 - **Missile silo**: Gives work to about 160 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.3 points. Slows the province's growth by 0 points a year, for 8 years.

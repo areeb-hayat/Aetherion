@@ -30,6 +30,9 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { mapDragHook, useUIStore } from '@/store/uiStore';
 import { useSessionStore, type Screen } from '@/store/sessionStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
+import { floodedZones } from '@/sim/dams';
+import { ringsOfZone, zoneById } from '@/sim/zones';
+import { useDams } from '@/store/damState';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { getProvince, useWorldStore } from '@/store/worldStore';
@@ -189,6 +192,14 @@ export class GlobeScene {
     }
     const lakes = new THREE.Mesh(sphereGeo(spherifyPositions(data.lakes, R.lake), {}, data.lakesIdx), lake); lakes.renderOrder = 2;
     this.scene.add(lakes);
+    // the lakes behind dams, as they stand today
+    const dammed = new THREE.Mesh(new THREE.BufferGeometry(), lake); dammed.renderOrder = 2; dammed.frustumCulled = false; this.scene.add(dammed);
+    const fill = () => {
+      const at: number[] = [], idx: number[] = [];
+      for (const id of floodedZones()) { const z = zoneById(id); if (!z) continue; const v = ringsOfZone(z).map((r) => Array.from({ length: r.length / 2 }, (_, i) => new THREE.Vector2(r[2 * i], r[2 * i + 1]))), o = at.length / 2; for (const p of v.flat()) at.push(p.x, p.y); for (const t of THREE.ShapeUtils.triangulateShape(v[0], v.slice(1))) idx.push(...t.map((i) => o + i)); }
+      const had = dammed.geometry; dammed.geometry = sphereGeo(spherifyPositions(new Float32Array(at), R.lake), {}, new Uint32Array(idx)); dammed.visible = idx.length > 0; had.dispose(); this.wake();
+    };
+    fill(); this.offDams = useDams.subscribe((s, p) => { if (s.dams !== p.dams) fill(); });
 
     this.names = new Names(data.world.provinces, data.world.nations, { positions: fillGeo.getAttribute('position').array as Float32Array, ids: data.fillId, index: data.fillIdx }, () => this.wake());
     this.scene.add(this.names.mesh);
@@ -667,7 +678,9 @@ export class GlobeScene {
     useLabelStore.getState().setLabels(out);
   }
 
+  private offDams = () => {};
   dispose() {
+    this.offDams();
     this.disposed = true;
     registerMapControl(null);
     cancelAnimationFrame(this.raf);

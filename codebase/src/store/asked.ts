@@ -10,7 +10,11 @@ import { useSimStore } from '@/store/simStore';
 import { givers } from '@/sim/stockpiles';
 import { depositsOf } from '@/store/deposits';
 import { forcePlaces } from '@/store/forceBook';
-import { foundPlaces } from '@/store/mapFind';
+import { DAM } from '@/config/dams';
+import { zoneProvince } from '@/config/zones';
+import { damPlaces } from '@/sim/dams';
+import { useDams } from '@/store/damState';
+import { FIND_ITEMS, foundPlaces, useFind } from '@/store/mapFind';
 import { playerActor } from '@/store/diplomacyStore';
 import { ourStations } from '@/store/gridWays';
 import { placesOf, sourcesOf } from '@/store/sources';
@@ -21,13 +25,26 @@ export interface Asked { made: ReadonlySet<number>; could: ReadonlySet<number> }
 /** The very zones of a good: those with works on them, and those where works could stand, each with the kind of ground it is. By-products too. */
 export interface AskedZones { made: Map<number, string>; could: Map<number, string> }
 export function zonesAsked(s: Subject, me = playerActor() ?? ''): AskedZones {
-  const made = new Map<number, string>(), could = new Map<number, string>(); if (s.kind !== 'stock') return { made, could };
+  const made = new Map<number, string>(), could = new Map<number, string>(); if (s.kind === 'find') return findZones(made, could); if (s.kind !== 'stock') return { made, could };
   const from = givers(s.id), sites = useBuildingStore.getState().sites, h = useSimStore.getState().gameHours, maker = s.id === 'AMMO' ? 'MIL-06' : s.id in WORKS ? WORKS[s.id as keyof typeof WORKS].code : null;
   for (const pid of provincesOf(me)) {
     const here = sites[pid] ?? [], done = new Set(here.filter((x) => x.doneAt <= h).map((x) => x.zone));
     for (const d of depositsOf(pid)) if (from.includes(d.res)) (done.has(d.zone) ? made : could).set(d.zone, d.res);
     if (maker) for (const x of here) if (x.code === maker && x.zone !== undefined && x.doneAt <= h) made.set(x.zone, maker);
   }
+  return { made, could };
+}
+/** What is ticked under "Find on the map", zone by zone. For the whole world the provinces are light enough. */
+function findZones(made: Map<number, string>, could: Map<number, string>): AskedZones {
+  const { ticks, whose } = useFind.getState(); if (whose === 'all' || !ticks.length) return { made, could };
+  const { sites, hurt } = useBuildingStore.getState(), h = useSimStore.getState().gameHours, codes = new Set(ticks.flatMap((t) => FIND_ITEMS.get(t)?.codes ?? [])), { dams } = useDams.getState(), spots = ticks.includes('dams') ? damPlaces() : [];
+  const lit = new Set(foundPlaces().map((x) => x.pid));
+  for (const pid of lit) {
+    const here = sites[pid] ?? [], runs = (x: { id: string; doneAt: number }) => x.doneAt <= h && !hurt[x.id], done = new Set(here.filter(runs).map((x) => x.zone));
+    for (const d of depositsOf(pid)) if (ticks.includes(d.res)) (done.has(d.zone) ? made : could).set(d.zone, d.res);
+    for (const x of here) if (x.zone !== undefined && codes.has(x.code)) (runs(x) ? made : could).set(x.zone, x.code);
+  }
+  for (const d of spots) if (lit.has(zoneProvince(d.wall))) (dams[d.id] && dams[d.id].phase !== 'raising' ? made : could).set(d.wall, DAM.code);
   return { made, could };
 }
 export const useAsked = create<{ asked: Asked | null; rev: number }>(() => ({ asked: null, rev: 0 }));

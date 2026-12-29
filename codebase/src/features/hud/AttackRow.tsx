@@ -1,6 +1,7 @@
 /** An attack being put together (docs/SPEC_CLEAR_PLAY.md 6): who attacks, which of ours go, how it is likely to end, and the word. The odds move with every unit put in or left out. */
 import { Cure } from '@/ui/Cure';
 import { useState } from 'react';
+import { floodIf } from '@/store/dams';
 import { whenWord } from '@/lib/turnText';
 import { confirmNow } from '@/store/askOrder';
 import { ARM_WORDS, chooseArm, daysOf, toggleGoer } from '@/store/attackFlow';
@@ -35,7 +36,8 @@ function Unseen({ f }: { f: Attack }) {
 }
 
 /** What a strike does, costs and meets, in four short columns. */
-function StrikeSums({ plans, sea }: { plans: readonly Omit<StrikePlan, 'zone'>[]; sea: boolean }) {
+function StrikeSums({ plans, sea, zone }: { plans: readonly Omit<StrikePlan, 'zone'>[]; sea: boolean; zone: number | null }) {
+  const wave = zone === null ? null : floodIf(zone), breaks = plans.some((p) => p.building && (p.building.next === 'destroyed' || p.building.next === 'lost'));
   const pct = (x: number) => Math.round(x * 100), list = (l: readonly string[], none: string) => (l.length ? [...l.slice(0, 2), ...(l.length > 2 ? [`and ${l.length - 2} more`] : [])] : [none]);
   const hit = plans.flatMap((p) => [...p.units.map((u) => `${u.name}: ${pct(u.lo)} to ${pct(u.hi)}%`), ...[p.base, p.building, ...(p.shares ?? [])].filter((x) => !!x).map((x) => `${cap(x.name)}: ${x.next === 'destroyed' || x.next === 'lost' ? 'gone' : 'out of work'}`), ...(p.ground ? [`The ground stops giving ${p.ground}`] : [])]).filter((x, i, l) => l.indexOf(x) === i);
   const ours = plans.flatMap((p) => { const [lo, hi] = p.aircraft ? lostSpan(p.aircraft.lost, p.aircraft.of) : [0, 0]; return [...(p.aircraft ? [hi < 1 ? 'No aircraft' : `${lo === hi ? lo : `${lo} to ${hi}`} of ${p.aircraft.of} aircraft`] : []), ...(p.missiles ? [`${p.missiles.stopped} of ${p.missiles.fired} missiles are stopped`] : []), ...(p.answer ? ['Their guns will answer'] : [])]; });
@@ -48,6 +50,7 @@ function StrikeSums({ plans, sea }: { plans: readonly Omit<StrikePlan, 'zone'>[]
       {cell(plans.some((p) => p.missiles) ? 'missile' : plans.some((p) => p.aircraft) ? 'jet' : 'gun', 'We lose', list(ours, 'Nothing'))}
       {cell('airdef', 'In the way', list([...word(of('fighter'), 'fighter squadron', 'fighter squadrons'), ...word(of('site'), 'air defence site', 'air defence sites'), ...word(of('ship'), 'ship', 'ships')], 'Nothing we know of'), meets.length > 0)}
       {!sea && cell('people', 'Civilians at risk', [people[1] ? `${people[0].toLocaleString('en-US')} to ${people[1].toLocaleString('en-US')} may die` : 'Hardly any'])}
+      {wave && wave.people > 0 && <p className="strike-uses text-th-war" data-testid="strike-flood">{breaks ? 'This breaks the dam' : 'This knocks the dam out, and the next hit breaks it'}: a flood over {wave.zones.length} zone{wave.zones.length === 1 ? '' : 's'}, about {wave.dead.toLocaleString('en-US')} dead</p>}
       {uses.length > 0 && <p className="strike-uses">It uses {uses.join(', ')}</p>}
     </div>
   );
@@ -68,7 +71,7 @@ export function AttackRow({ f, refuse }: { f: Attack; refuse: () => void }) {
       <Dealt i={1}><div role="status" data-testid="attack-bar" className="paper order attack">
         <div className="order-says"><h2>{c.title}{(c.who ?? chance) && <small className={chance ? 'chance' : ''}>{c.who ?? chance}</small>}</h2>{c.why && <p data-testid="confirm-why" className={f.arm ? '!text-th-war font-semibold' : ''}>{c.why}</p>}
           {c.odds && <OddsBar share={c.odds.share} colors={colorsOf(c.odds.us, c.odds.them)} says={c.odds.says} left={<Flag iso2={flagOf(c.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(c.odds.them)} className="h-4" />} />}
-          {c.strikes?.length ? <StrikeSums plans={c.strikes} sea={f.zone === null} /> : lines.length > 0 && <ul data-testid="attack-says" className={f.arm === 'land' ? 'one' : chance ? 'even' : ''}>{lines.map((x, i) => <li key={i} title={cap(x)}>{cap(x)}</li>)}</ul>}</div>
+          {c.strikes?.length ? <StrikeSums plans={c.strikes} sea={f.zone === null} zone={f.zone} /> : lines.length > 0 && <ul data-testid="attack-says" className={f.arm === 'land' ? 'one' : chance ? 'even' : ''}>{lines.map((x, i) => <li key={i} title={cap(x)}>{cap(x)}</li>)}</ul>}</div>
         <div className="order-do">
           <button data-noorder data-plain data-testid="confirm-go" className="gold" title={c.why ?? 'Enter'} disabled={!!c.why} onClick={confirmNow}>{c.why ? 'Not yet' : c.yes}</button>
           {c.why && f.arm && <Cure plain="plain" why={c.why} at={{ pid: f.pid, unit: f.picked[0] ?? null }} />}

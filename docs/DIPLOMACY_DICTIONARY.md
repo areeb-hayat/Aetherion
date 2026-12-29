@@ -116,6 +116,7 @@ What acts are paid with: at most 100 can be held, a campaign begins with 30, and
 | Treaties in force | +0.25 | +3 |
 | Joint exercises | +1 | +2 |
 | Landmarks and wonders | +0.25 | +2 |
+| Institutes abroad and monuments | +1 | +6 |
 | First among those who make it | +1 | +5 |
 | A seat on the Security Council | +1 | +1 |
 | Countries that sanction us | -0.5 | -4 |

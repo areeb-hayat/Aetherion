@@ -21,13 +21,15 @@ import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { UnitVerbs, unitDoing } from '@/features/units/UnitVerbs';
 import { compact, money, signedMoney } from '@/lib/format';
+import { damAtWall, damOfBasin } from '@/sim/dams';
+import { DamLines } from '@/features/district/DamLines';
 import { TERRAIN_NAMES } from '@/config/terrain';
 import { bookOf, wouldEarn } from '@/store/provinceBooks';
 import { growthOfProvince, peopleOf } from '@/store/provinceLife';
 import { outputOfProvince } from '@/store/townLife';
 import { domainOfType, drives, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
-import { zonesOf, type Zone } from '@/sim/zones';
+import { isLake, zonesOf, type Zone } from '@/sim/zones';
 import { mainZone } from '@/store/zonePlace';
 import { besiegedZones, zoneHealth } from '@/store/zoneSiege';
 import { townHealth } from '@/store/townHealth';
@@ -290,10 +292,11 @@ export function ZoneRow({ pid, zone }: { pid: number; zone: Zone }) {
   const res = dep && resourceById.get(dep.res), works = dep && worksFor(dep.res);
   return (
     <>
-      <Dealt><Head title={town ? `${p.name}, the town` : `${TERRAIN_NAMES[zone.t] ?? zone.t}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} more={false}>
+      <Dealt><Head title={town ? `${p.name}, the town` : `${isLake(zone) ? 'Lake' : TERRAIN_NAMES[zone.t] ?? zone.t}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} more={false}>
         {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
-        {res && <p className="dim" data-testid="zone-ground">{stands.some((d) => d.state !== 'building') ? `${res.name} is dug here` : `${res.name} in the ground${works ? `: a ${works.toLowerCase()} would dig it` : ''}`}</p>}
-        {!res && !stands.length && !town && <p className="dim">Nothing is built here</p>}
+        {res && <p className="dim" data-testid="zone-ground">{isLake(zone) && res.id === 'fish' ? (stands.some((d) => d.state !== 'building') ? 'Boats fish here' : 'Fish in the lake: a fishing harbour can stand here') : stands.some((d) => d.state !== 'building') ? `${res.name} is dug here` : `${res.name} in the ground${works ? `: a ${works.toLowerCase()} would dig it` : ''}`}</p>}
+        {!res && !stands.length && !town && !damAtWall(zone.id) && !damOfBasin(zone.id) && <p className="dim">Nothing is built here</p>}
+        <DamLines zone={zone.id} foreign={!ours} />
         {town && (left < 1 || nation?.id !== p.nationId) && <HealthBar value={left} label="Town" />}
         {siege && <HealthBar value={zoneHealth(pid, zone.id)} label="What stands here" />}
         <button data-noorder data-plain className="head-more" onClick={() => useZoneSelect.setState({ pid: null, zone: null })}>The province<Icon name="right" size={16} /></button>

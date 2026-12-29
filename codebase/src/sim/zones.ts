@@ -9,6 +9,7 @@
  */
 import { ZONE_SHIFT, zoneProvince, type ZoneTag } from '@/config/zones';
 import type { TerrainId } from '@/config/terrain';
+import { isFlooded, watersRev } from '@/sim/dams';
 
 export interface Zone {
   id: number;
@@ -62,11 +63,12 @@ export function setCities(list: readonly { name: string; pop: number; province: 
 export const cityPeople = (z: Zone): number => (z.n ? cityPops.get(`${z.p}:${z.n}`) ?? 0 : 0);
 export const zoneById = (id: number): Zone | undefined => byId.get(id);
 export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
-/** A zone of open water: a lake. */
-export const isLake = (z: Zone): boolean => z.g.includes('water');
-let dryBy = new Map<number, readonly Zone[]>();
+/** A zone of open water: a lake, or the lake behind a dam. */
+export const isLake = (z: Zone): boolean => z.g.includes('water') || isFlooded(z.id);
+let dryBy = new Map<number, readonly Zone[]>(), dryAt = 0;
 /** The zones of a province a unit can stand on or a road can cross: all but its lakes. */
 export function landZones(pid: number): readonly Zone[] {
+  if (dryAt !== watersRev()) { dryAt = watersRev(); dryBy = new Map(); }
   let l = dryBy.get(pid);
   if (!l) { const all = zonesOf(pid); l = all.some(isLake) ? all.filter((z) => !isLake(z)) : all; dryBy.set(pid, l); }
   return l;

@@ -4,6 +4,7 @@
  * is. The rest comes from rivers, wind and sun. The numbers that are not from there are our pick, and say so.
  */
 import { BUILDINGS, type BuildingDef } from '@/config/buildings';
+import { damAtWall } from '@/sim/dams';
 import { GRID_BURN } from '@/config/gridBurn';
 
 /** Who draws on the grid. The towns are all homes, shops, schools and offices; civil works are works, mines and refineries; arms works are arms factories, bases, radar and shields. */
@@ -134,6 +135,7 @@ export const GRID = {
   /** Power sold to a neighbour: dollars for a gigawatt a turn (168 GWh at $65 a MWh), and the most of the need that may come from abroad. */
   price: 11e6, abroad: 0.3,
   /** The others: they build a station when less than this is left over, and choose what to cut by whether they fight. */
+  /** The least a dam must give before a country other than ours drowns a valley for it, in GW. */ aiDam: 0.5, /** How often one that has gas to burn looks to its rivers first. */ aiRiver: 0.35,
   aiSlack: 0.02,
 } as const;
 
@@ -146,8 +148,8 @@ export const FIRE_NAME: Record<Fire, string> = { gas: 'New gas stations', coal: 
 export const FIRE_CODE: Partial<Record<Fire, string>> = { gas: 'PWR-07', coal: 'PWR-01', oil: 'PWR-08' };
 export const ATOM_STATION = 'PWR-02';
 const GW = new Map(BUILDINGS.map((b) => [b.code, b.eff.power ?? 0]));
-/** GW it makes at full work; 0 for whatever is no station. */
-export const makesGw = (code: string): number => Math.max(0, GW.get(code) ?? 0);
+/** GW it makes at full work (a dam: by its place); 0 for whatever is no station. */
+export const makesGw = (code: string, zone?: number): number => (code === 'PWR-05' && zone !== undefined ? damAtWall(zone)?.gw : undefined) ?? Math.max(0, GW.get(code) ?? 0);
 const isMine = (b: BuildingDef) => b.group === 'Resources' && ['RES-01', 'RES-02', 'RES-03', 'RES-10', 'RES-11', 'RES-12', 'RES-14'].concat(MINES).includes(b.code);
 const MINES = ['RES-20', 'RES-21', 'RES-22', 'RES-23', 'RES-25', 'RES-26', 'RES-27', 'RES-28', 'RES-29'];
 const DRAWS = new Map(BUILDINGS.map((b) => [b.code, (b.eff.power ?? 0) < 0 ? -b.eff.power! : isMine(b) ? GRID.mine : 0]));

@@ -174,7 +174,7 @@ export const DEVS: DevSpec[] = [
   B('PWR-02', 'service',  1400,  0.12,   0.3, { stock: { URANIUM: 30, RARE: 6 }, run: { URANIUM: 1 }, note: 'The first fuel load is bought with the plant; after that it needs a little every turn.' }),
   B('PWR-03', 'service',   140,  0.08,  -0.1, { stock: { RARE: 1 } }),
   B('PWR-04', 'service',   110,  0.06,   0.1),
-  B('PWR-05', 'service',   450,  0.15,   0.8, { fade: [6, 0.4], note: 'A valley is flooded and its people moved: the anger is real and wears off in about six years.' }),
+  B('PWR-05', 'service',   450,  0.15,   0.3, { fade: [6, 0.4], note: 'A valley is flooded and its people moved. How angry they stay depends on the homes they get.' }),
   B('PWR-09', 'service', 80, 0.02, -0.1, { stock: { RARE: 5 } }),
   B('PWR-06', 'decades',  1500,  0.10,   0.4, { run: { POWER: 15 } }),
   /* -- military sites ----------------------------------------------------------------------------------------------------- */

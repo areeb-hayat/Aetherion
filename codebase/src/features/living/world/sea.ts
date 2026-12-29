@@ -32,7 +32,7 @@ export class Sea {
   water(rivers: Stretch[], lakes: Plot[]): THREE.Mesh | null {
     const pos: number[] = [], run: number[] = [], wide: number[] = [], idx: number[] = [], put = (x: number, y: number, z: number, a: number, b: number, w: number) => { pos.push(x, y, z); run.push(a, b); wide.push(w); return pos.length / 3 - 1; };
     for (const s of rivers) {
-      const y = s.step * STEP + WATER_Y, a = put(s.l0[0], y, s.l0[1], -s.w, s.run0, s.w), b = put(s.r0[0], y, s.r0[1], s.w, s.run0, s.w), c = put(s.l1[0], y, s.l1[1], -s.w, s.run1, s.w), d = put(s.r1[0], y, s.r1[1], s.w, s.run1, s.w); idx.push(a, c, b, b, c, d);
+      const y = s.step * STEP + WATER_Y, k = s.still ? 0 : 1, a = put(s.l0[0], y, s.l0[1], -s.w * k, s.run0 * k, s.w * k), b = put(s.r0[0], y, s.r0[1], s.w * k, s.run0 * k, s.w * k), c = put(s.l1[0], y, s.l1[1], -s.w * k, s.run1 * k, s.w * k), d = put(s.r1[0], y, s.r1[1], s.w * k, s.run1 * k, s.w * k); idx.push(a, c, b, b, c, d);
       // where the next stretch lies lower the water falls: a step, like the land's
       const face = (l: XZ2, r: XZ2, at: number, to: number, on: number) => { const p = put(l[0], y, l[1], -s.w, at, s.w), q = put(r[0], y, r[1], s.w, at, s.w), m = (to < 15 ? to * STEP + WATER_Y : WATER_Y) - 0.02, t = at + on * (y - m), u = put(l[0], m, l[1], -s.w, t, s.w), v = put(r[0], m, r[1], s.w, t, s.w); idx.push(p, u, q, q, u, v); };
       if (s.after < s.step || (s.after === 15 && s.step > 0)) face(s.l1, s.r1, s.run1, s.after, 1); if (s.before < s.step || (s.before === 15 && s.step > 0)) face(s.l0, s.r0, s.run0, s.before, -1);

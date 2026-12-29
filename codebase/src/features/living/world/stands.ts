@@ -9,12 +9,14 @@ import { BUILDING_BY_CODE } from '@/config/buildings';
 import { resourceById } from '@/config/resources';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 import { lineOfKind } from '@/config/levels';
+import { damAtWall, homesOn, mudUntil, type DamPlace } from '@/sim/dams';
 import { cityPeople, isLake, zonesOf } from '@/sim/zones';
 import { BASE as BASE_RULES, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { baseState } from '@/store/baseHealth';
 import { baseZones } from '@/store/baseZones';
 import { growthOf, useBuildingStore } from '@/store/buildings';
 import { depositOn } from '@/store/deposits';
+import { useDams } from '@/store/damState';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRiverPorts } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
@@ -38,7 +40,7 @@ import { greatCities, sizeFrom, type Part } from './spill';
 type Infra = ReturnType<typeof useUnitStore.getState>['infra'];
 /** `id`: a row of sites.ts, or 'city', 'villages', 'riverPort', 'bridge'. */
 export interface Stand { id: string; /** A resource: people work it. */ worked: boolean; /** Being built (1, 2), looted (X), under repair (R). */ stage: '' | '1' | '2' | 'X' | 'R'; side: Side; region: Region; /** 0 poor, 1 getting by, 2 rich, and between them. */ wealth: number; /** City: 0 to 9, and between them. Villages: how many. */ size: number; /** Which house of prayer. */ faith: number; /** A base that was struck: scarred, half wrecked, out of work. */ harm?: 1 | 2 | 3; /** ...and it is being repaired. */ mend?: boolean;
-  /** A city too great for one zone: which part of it stands here. */ part?: Part; /** The landmarks of this city, wherever in it they stand. */ marks?: readonly Mark[]; /** A natural wonder: it has the zone to itself. */ wonder?: LandmarkPiece;
+  /** A city too great for one zone: which part of it stands here. */ part?: Part; /** The landmarks of this city, wherever in it they stand. */ marks?: readonly Mark[]; /** A natural wonder: it has the zone to itself. */ wonder?: LandmarkPiece; /** The place of a dam whose wall this is. */ wall?: DamPlace;
   /** Buildings that stand among the houses of a city. */ among?: Extra[]; /** Air defence and bunkers, small beside whatever else is on the zone. */ beside?: Extra[] }
 export interface Extra { id: string; stage: Stand['stage'] }
 /** The game's names against the rows of sites.ts, where they differ. */
@@ -91,10 +93,10 @@ function builtIn(pid: number): Built {
   const monuments = (useBuildingStore.getState().sites[pid] ?? []).filter((x) => x.code === MONUMENT.code);
   for (const s of sitesOf(p, true)) {
     if (!s.zone || s.zone.id === wonderIn(pid)?.zone) continue; const [name, stage = ''] = s.kind.split('|'), town = s.zone.g.includes('urban') || famous.has(s.zone.id), guard = !!lineOfKind(name); if (!town && !guard && out.has(s.zone.id)) continue; if (!on[name === 'RAW' ? 'resources' : layerOf(name)]) { hidden.add(s.zone.id); continue; }
-    if (name === 'RAW') { out.set(s.zone.id, { ...plain, id: stage }); continue; }
+    if (name === 'RAW') { if (mudUntil(s.zone.id) > useSimStore.getState().gameHours) continue; out.set(s.zone.id, { ...plain, id: stage }); continue; }
     const st = (['1', '2', 'X', 'R'].includes(stage) ? stage : '') as Stand['stage'], def = BUILDING_BY_NAME.get(name), res = def?.group === 'Resources' || name === 'Offshore rig' && !def?.atSea ? depositOn(pid, s.zone.id)?.res ?? def?.needs?.find((r) => p.data.resources?.[r]) ?? def?.needs?.[0] : undefined;
     if (town || guard) { const mine = name === 'Monument' ? monuments.shift()?.own : undefined, id = mine ? `lm:${WONDER_FORMS[mine.form].shape(look.faith).piece}` : NAMED[name]; if (id) put(guard ? guards : towns, s.zone.id, { id, stage: st }); continue; }
-    const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st });
+    const id = res && !(isLake(s.zone) && name.startsWith('Offshore')) && resourceById.has(res) ? res : NAMED[name]; if (id) out.set(s.zone.id, { ...plain, id, worked: !!res, stage: st, ...(id === 'damSite' ? { wall: damAtWall(s.zone.id) } : {}) });
   }
   if (on.military) for (const b of baseZones(pid, basesIn(pid))) { if (b.kind === 'ACADEMY' && famous.has(b.zone)) { put(towns, b.zone, { id: 'barracks', stage: '' }); continue; } /* no other ground: it stands among the houses, and the landmark stays */ const had = out.get(b.zone); out.set(b.zone, { ...plain, stage: had?.id === BASE[b.kind] ? had.stage : '', id: BASE[b.kind], side: sideOf(b.nation), ...harmOf(pid, b.kind) }); }
   const made: Built = { out, hidden, towns, guards, plain }; rough.set(pid, made); return made;
@@ -104,7 +106,7 @@ export function standsIn(pid: number): Map<number, Stand> {
   const { out: was, hidden, towns, guards, plain } = builtIn(pid), on = useLayers.getState(), wonder = wonderIn(pid); out = new Map(was); known.set(pid, out); if (wonder) out.set(wonder.zone, { ...plain, id: 'wonder', wonder: `nat:${wonder.piece}` });
   const times = peopleTimes(pid), people = new Map(growthOf(pid).zones.map((z) => [z.zone, z.people * times]));
   if (on.towns) for (const z of zonesOf(pid)) {
-    if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; const n = people.get(z.id) ?? 0;
+    if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; if (mudUntil(z.id) > useSimStore.getState().gameHours) { out.set(z.id, { ...plain, id: 'mud' }); continue; } const n = Math.max(people.get(z.id) ?? 0, homesOn(z.id));
     const town = z.g.includes('urban') || landmarksIn(pid).some((l) => landmarkZone(l) === z.id) ? sizeFrom(n) : -1, part = greatCities().get(z.id);
     if (part && part.size >= town) out.set(z.id, { ...plain, id: 'city', size: part.size, wealth: wealthOf(part.pid), part, ...seen(marksOf(ownOf(part) ?? -1)) });
     // a town that keeps its own look beside a greater city still has what that city put on its ground
@@ -134,7 +136,7 @@ export function watchStands(changed: () => void): () => void {
     again(); if (late) setTimeout(again, LANDS + 60);
   };
   const again = () => { known.clear(); rough.clear(); marked.clear(); looks.clear(); standsRev++; changed(); }, off = [
-    useLayers.subscribe(again), useOurWonders.subscribe(again),
+    useLayers.subscribe(again), useDams.subscribe((s, p) => { if (s.dams !== p.dams || s.mud !== p.mud) again(); }), useOurWonders.subscribe(again),
     useEconomyStore.subscribe((s, p) => { if (s.built !== p.built || s.projects !== p.projects) again(); }), useRiverPorts.subscribe((s, p) => { if (s.built !== p.built) again(); }), useBuildingStore.subscribe((s, p) => { if (s.sites !== p.sites || s.hurt !== p.hurt) again(); }),
     useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); if (s.infra !== p.infra) struck(s.infra, p.infra); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];
   again(); return () => off.forEach((f) => f());

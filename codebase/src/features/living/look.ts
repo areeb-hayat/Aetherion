@@ -59,7 +59,7 @@ export const RESOURCES = {
   // the levels of a mine take the colours of its ore
   stone: lies(6, '#9a8f7e', '#b3a894', '#a3957c'),
   // laid by people
-  concrete: lies(12, '#b3ab9a', '#a39b8b', '#8d8576'), gravel: lies(12, '#a5987f', '#b0a48b', '#8a7d66'), tarmac: lies(12, '#6f6c67', '#7c7972', '#5a5752'), plaza: lies(12, '#cdbfa2', '#c2b190', '#a89a7f'), lawn: lies(11, '#8aa05a', '#97aa64', '#c2b190'),
+  mud: lies(12, '#75604a', '#846d54', '#5f4d3b'), concrete: lies(12, '#b3ab9a', '#a39b8b', '#8d8576'), gravel: lies(12, '#a5987f', '#b0a48b', '#8a7d66'), tarmac: lies(12, '#6f6c67', '#7c7972', '#5a5752'), plaza: lies(12, '#cdbfa2', '#c2b190', '#a89a7f'), lawn: lies(11, '#8aa05a', '#97aa64', '#c2b190'),
 } satisfies Record<string, { kind: number; c: string[] }>;
 export type ResourceId = keyof typeof RESOURCES;
 /** The levels of an open mine: the same colours, another pattern. */

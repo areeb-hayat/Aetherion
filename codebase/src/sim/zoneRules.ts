@@ -8,14 +8,19 @@ import { TERRAIN_NAMES } from '@/config/terrain';
 import { LAKES, TOWN, waterNeed } from '@/config/zones';
 import { wonderOn } from '@/config/landmarks';
 import { lineOfKind } from '@/config/levels';
-import type { Zone } from '@/sim/zones';
+import { damAtWall, damWork } from '@/sim/dams';
+import { isLake, type Zone } from '@/sim/zones';
+
+const DAM = 'Dam';
 
 export function zoneWhyNot(kind: string, z: Zone): string | null {
   const wonder = wonderOn(z.id);
   if (wonder) return `${wonder.name}: nobody builds here`;
   // a city's zone is the city's: only what belongs in a town is raised in it, on any ground the town itself stands on
   if (z.g.includes('urban')) return TOWN.kinds.includes(kind) || lineOfKind(kind) || (TOWN.shore.includes(kind) && z.g.includes('coast')) ? null : `${z.n ?? 'The city'} stands here`;
-  if (z.g.includes('water')) return LAKES.builds.includes(kind) ? null : `${kind} cannot be built on a lake`;
+  if (isLake(z)) return LAKES.builds.includes(kind) ? null : `${kind} cannot be built on a lake`;
+  // the places for a dam are fixed: a river between high ground, with a valley above it
+  if (kind === DAM) return damAtWall(z.id) ? damWork.whyNot(z.id) : 'No dam can stand here: it needs a river between high ground, and a valley above it to fill';
   const g = TOWN.shore.includes(kind) ? null : groundReason(kind, z.t, TERRAIN_NAMES);
   if (g) return g;
   const need = waterNeed(kind, BUILDING_BY_NAME.get(kind));

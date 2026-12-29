@@ -3,6 +3,9 @@ import { create } from 'zustand';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import type { InstallationKind } from '@/config/installations';
 import { landmarksIn } from '@/config/landmarks';
+import { zoneProvince } from '@/config/zones';
+import { damPlaces } from '@/sim/dams';
+import { useDams } from '@/store/damState';
 import { RESOURCES } from '@/config/resources';
 import { depositsOf, worksFor } from '@/store/deposits';
 import { mapEnemies, controllerOf, useUnitStore } from '@/store/unitStore';
@@ -13,9 +16,9 @@ import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { PaintedName } from '@/ui/icons/Painted';
 
-export interface FindItem { id: string; label: string; /** A raw resource's own sign, or a painted one. */ raw?: string; icon?: PaintedName; codes?: readonly string[]; base?: InstallationKind; special?: 'hurt' | 'landmark' }
+export interface FindItem { id: string; label: string; /** A raw resource's own sign, or a painted one. */ raw?: string; icon?: PaintedName; codes?: readonly string[]; base?: InstallationKind; special?: 'hurt' | 'landmark' | 'dam' }
 export const FIND_GROUPS: readonly { name: string; items: readonly FindItem[] }[] = [
-  { name: 'Fuel and power', items: [...RESOURCES.filter((r) => r.category === 'FUEL').map((r) => ({ id: r.id, label: r.name, raw: r.id })), { id: 'power', label: 'Power stations', icon: 'b_PWR01', codes: ['PWR-07', 'PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02', 'NXT-01'] }, { id: 'refinery', label: 'Refineries', icon: 'b_PWR06', codes: ['PWR-06'] }] },
+  { name: 'Fuel and power', items: [...RESOURCES.filter((r) => r.category === 'FUEL').map((r) => ({ id: r.id, label: r.name, raw: r.id })), { id: 'dams', label: 'Dams, and places for them', icon: 'b_PWR05', special: 'dam' }, { id: 'power', label: 'Power stations', icon: 'b_PWR01', codes: ['PWR-07', 'PWR-01', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'SEA-02', 'NXT-01'] }, { id: 'refinery', label: 'Refineries', icon: 'b_PWR06', codes: ['PWR-06'] }] },
   { name: 'Food and crops', items: RESOURCES.filter((r) => r.category === 'AGRICULTURE').map((r) => ({ id: r.id, label: r.name, raw: r.id })) },
   { name: 'Metals and wood', items: RESOURCES.filter((r) => r.category !== 'FUEL' && r.category !== 'AGRICULTURE').map((r) => ({ id: r.id, label: r.name, raw: r.id })) },
   { name: 'Factories', items: [
@@ -58,6 +61,7 @@ export function foundPlaces(ticks = useFind.getState().ticks, whose = useFind.ge
     for (const code of it.codes ?? []) for (const s of sitesCoded(code)) if (counts(s.pid)) add(s.pid, id, t >= s.doneAt && !hurt[s.id]);
     if (it.base) for (const i of useUnitStore.getState().installations) if (i.kind === it.base && counts(i.province)) add(i.province, id, true);
     if (it.special === 'hurt') { for (const k of Object.keys(hurt)) { const pid = Number(k.split(':')[0]); if (counts(pid)) add(pid, id, false); } for (const p of W.values()) if (!p.isSea && counts(p.id) && whose !== 'all' && depositsOf(p.id).some((d) => groundHurt(d.zone))) add(p.id, id, false); }
+    if (it.special === 'dam') { const { dams } = useDams.getState(); for (const d of damPlaces()) { const pid = zoneProvince(d.wall); if (counts(pid)) add(pid, id, dams[d.id]?.phase === 'full' || dams[d.id]?.phase === 'filling'); } }
     if (it.special === 'landmark') for (const p of W.values()) if (landmarksIn(p.id).length && counts(p.id)) add(p.id, id, true);
   }
   return [...by.values()].sort((a, b) => b.items.length - a.items.length || Number(b.items.some((x) => x.works)) - Number(a.items.some((x) => x.works)) || (W.get(b.pid)?.data.population ?? 0) - (W.get(a.pid)?.data.population ?? 0));

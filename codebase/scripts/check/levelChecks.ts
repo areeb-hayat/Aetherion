@@ -121,7 +121,7 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     const h = stand(pid, WORK.hospital.code, z[0].id, 'PAK');
     ok(Math.abs(recoveryPerDay(u) / rest - WORK.hospital.heal) < 1e-9 && recoveryPerDay({ ...u, type: 'FRIGATE' }) === ship, `beside a hospital a brigade gets back ${(recoveryPerDay(u) * 100).toFixed(2)}% a day (${(rest * 100).toFixed(2)}% without), a ship no more than before`);
     const big = land('PAK').sort((a, b) => useWorldStore.getState().provinces.get(b)!.data.population - useWorldStore.getState().provinces.get(a)!.data.population)[1], fever = () => ripe('sickness', 'PAK', hours())!, was = fever().weight;
-    stand(fever().pid, WORK.hospital.code, zonesOf(big)[0].id, 'PAK'); ok(Math.abs(fever().weight / was - WORK.hospital.fever) < 1e-9, 'a fever is half as likely where a hospital stands');
+    stand(fever().pid, WORK.hospital.code, zonesOf(big)[0].id, 'PAK'); { const k = fever().weight / was; ok(k <= WORK.hospital.fever + 1e-9 && k > WORK.hospital.fever * 0.85, `a fever is half as likely where a hospital stands, and rarer in the whole country: ${k.toFixed(3)}`); }
     const river = ripe('flood', 'PAK', hours())!; stand(river.pid, WORK.dam.code, zonesOf(river.pid)[0].id, 'PAK'); ok(Math.abs(ripe('flood', 'PAK', hours())!.weight / river.weight - WORK.dam.floods) < 1e-9, 'and floods are rarer where a dam holds the river');
     pillageAt(pid, 'strike', hours(), h); ok(recoveryPerDay(u) === rest, 'a bombed hospital heals nobody');
     ok(work.closer('PAK', pid) === 0 && !radarNear('PAK', pid), 'no depot and no radar yet');

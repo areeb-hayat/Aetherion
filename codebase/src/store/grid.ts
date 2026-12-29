@@ -12,6 +12,8 @@ import { STOCK_RULES, TURN_DAYS } from '@/config/stockpiles';
 import { firedAtFirst, firstDay, livingFactor, oldRate, type Old } from '@/sim/oldGrid';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { gameDate } from '@/lib/format';
+import { DAM } from '@/config/dams';
+import { lakeShare } from '@/sim/dams';
 import { isKnockedOut, knockedOut } from '@/sim/damageChannel';
 import { yearsElapsed } from '@/sim/growth';
 import { oreOf, stepGain } from '@/sim/oreChannel';
@@ -82,7 +84,13 @@ export function reckon(q: Ask): Map<string, Grid> {
   for (const pid of knockedOut('POWER')) { const o = old.at.get(pid), who = U.control[pid] ?? useWorldStore.getState().provinces.get(pid)?.nationId; if (!o || !who) continue; const m = shift(sovereignOf(who)); for (const k of ['fuel', 'atom', 'clean'] as const) m[k] -= o[k]; }
   // what was built since
   for (const [p, list] of Object.entries(useBuildingStore.getState().sites)) for (const x of list) {
-    if (t < x.doneAt || x.seed) continue; const gw = makesGw(x.code), draw = drawsGw(x.code); if (!gw && !draw) continue;
+    // a great old dam is in its country's own stations: what is lost of it is taken from them, and whoever holds it now has it
+    if (x.seed && x.code === DAM.code && x.zone !== undefined) {
+      const pid = Number(p), holder = earnerOf(pid, x.zone) || x.nation, from = sovereignOf(x.nation), to = sovereignOf(holder), v = stateAt(x, t), left = isKnockedOut(pid, 'POWER') ? 0 : v.output * lakeShare(x.zone), gw = makesGw(x.code, x.zone);
+      if (from === to) { if (left < 1) shift(from).clean -= gw * (1 - left); } else { shift(from).clean -= gw; shift(to).clean += gw * left * takenShare(pid, holder); }
+      continue;
+    }
+    if (t < x.doneAt || x.seed) continue; const gw = makesGw(x.code, x.zone) * (x.code === DAM.code && x.zone !== undefined ? lakeShare(x.zone) : 1), draw = drawsGw(x.code); if (!gw && !draw) continue;
     const pid = Number(p), who = earnerOf(pid, x.zone) || x.nation, n = sovereignOf(who); if (!n || !want(n)) continue;
     const v = stateAt(x, t), a = of(n);
     if (draw) { a.need[groupOfWorks(x.code)] += draw * (v.state === 'intact' ? 1 : 0.5); continue; }

@@ -749,6 +749,14 @@ From the third message, also mine:
 - (Slice 8) A monument gives a third of its gift on the first day and all of it after ten years. Of several with the same gift the greatest counts.
 - (Slice 8) A road, highway or railway runs from the middle of one province to the middle of the next; the roads inside a province come with it. The crew lays one stretch at a time, waits at the front, and goes on by itself when the land is safe.
 - (Slice 8) Enlarging a base that stands is done at once by a click; every new building opens its window first. The list of best steps still takes one yes for many.
+- Dams (8.5): 1,935 fixed places in 118 countries, 66 of them real dams by name; no town, landmark or border is ever drowned. At most six zones to a lake.
+- A dam costs by its GW, and new homes by the person: good homes 25,000 dollars each, poor ones 6,000. Poor homes keep people angry for six years. At most four zones take the new homes.
+- A lake rises one zone every two turns, once the wall stands and everybody has left. Units or a base standing in the valley hold the water back, and the game says so.
+- Real dams that stand today are part of a country's existing clean power, so nobody starts with free extra power.
+- Agents who break a dam are not caught in this version, so nobody is blamed for it by name.
+- Ground a lake has left is mud for two years: no building, no farming, slow marching.
+- Other countries look to their rivers when they run short of Power: always if they lack fuel, else about one time in three, and only for 0.5 GW or more.
+- A desalination plant (CIV-09) waters one free desert or steppe zone beside it, and wheat can be grown there.
 
 ---
 

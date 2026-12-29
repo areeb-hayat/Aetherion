@@ -1,4 +1,5 @@
 /** What stands on a zone has to be beaten down before the ground is taken (docs/SPEC_DOMINATION.md 4.1): troops on an enemy's zone wear down what is built there, turn by turn, and hold the zone once nothing of it is left. The town is another matter (store/townHealth): with it the rest of the province comes over as it stands. */
+import { struckBy } from '@/sim/dams';
 import { HEALTH } from '@/config/health';
 import { ROLES } from '@/config/combat';
 import { INSTALLATION_LABEL, type InstallationKind } from '@/config/installations';
@@ -52,7 +53,7 @@ export function wearZones(h: number): void {
   const me = playerActor();
   for (const { pid, zone, by, force } of besiegedZones()) {
     const list = standingOn(pid, zone), loss = HEALTH.troops * Math.min(2, force), holder = controllerOf(pid), done: string[] = [];
-    for (const x of list) { const did = x.base ? hitBase(pid, x.base, loss).did : hitBuilding(x.id, 'raid', h, loss); if (did === 'destroyed') done.push(x.name); }
+    for (const x of list) { const did = x.base ? hitBase(pid, x.base, loss).did : struckBy(by, () => hitBuilding(x.id, 'raid', h, loss)); if (did === 'destroyed') done.push(x.name); }
     if (!done.length || (by !== me && holder !== me)) continue;
     const place = useWorldStore.getState().provinces.get(pid)?.name ?? '', free = !standing.on(pid, zone);
     useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'MILITARY', severity: 'MEDIUM', headline: `${done[0]} in ${place} ${HIT_WORDS.destroyed}`, detail: `${by === me ? 'Our' : 'Their'} troops beat it down.${free ? ` The zone is ${by === me ? 'ours' : 'theirs'}.` : ''}` });

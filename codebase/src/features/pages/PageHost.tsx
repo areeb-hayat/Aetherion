@@ -5,7 +5,9 @@ import { motion as M } from '@/config/tokens';
 import { closePage, usePages } from '@/store/pages';
 import { useSheet } from '@/ui/sheet';
 import { BuildPage } from './BuildPage';
+import { DAM } from '@/config/dams';
 import { CarrierPage } from './CarrierPage';
+import { DamPage } from './DamPage';
 import { LetGoPage } from './LetGoPage';
 import { SiloPage } from './SiloPage';
 import '@/features/meeting/meeting.css';
@@ -30,7 +32,7 @@ export function PageHost() {
       {now && (
         <motion.div ref={box} tabIndex={-1} data-hud data-testid={`page-${now.kind}`} className="meet pointer-events-auto fixed inset-0 z-[54]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: M.duration.fast }}
           onPointerDown={(e) => { if (e.target === e.currentTarget) closePage(); }}>
-          {now.kind === 'silo' && <SiloPage site={now.site} />}{now.kind === 'carrier' && <CarrierPage id={now.id} />}{now.kind === 'build' && <BuildPage key={`${now.pid}${now.code ?? now.base}${now.zone}`} {...now} />}{now.kind === 'letgo' && <LetGoPage key={now.ids.join()} ids={now.ids} />}
+          {now.kind === 'silo' && <SiloPage site={now.site} />}{now.kind === 'carrier' && <CarrierPage id={now.id} />}{now.kind === 'build' && now.code === DAM.code && <DamPage key={`${now.pid}${now.zone}`} pid={now.pid} zone={now.zone} after={now.after} />}{now.kind === 'build' && now.code !== DAM.code && <BuildPage key={`${now.pid}${now.code ?? now.base}${now.zone}`} {...now} />}{now.kind === 'letgo' && <LetGoPage key={now.ids.join()} ids={now.ids} />}
         </motion.div>
       )}
     </AnimatePresence>

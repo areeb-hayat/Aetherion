@@ -4,7 +4,7 @@
  */
 import type { Put } from '../crowd';
 import { plume, type Air, type Mark, type P3, type Puff } from '../fx';
-import { zoneAt, type Sheet, type XZ, type Zone } from '../land';
+import { seedOf, zoneAt, type Sheet, type XZ, type Zone } from '../land';
 import { STEP, WATER_Y, type Hold, type Side } from '../look';
 import { PIECES, type PieceId } from '../pieces';
 import { between, SIZES, SPREAD } from '../cities';
@@ -77,16 +77,23 @@ const bankOf = (z: Plot) => { let low = 0; if (!z.kinds.some((k, i) => i % 2 ===
 
 /** The houses of prayer, as `faith` counts them. */
 const PRAYER = ['mosque', 'latinMark', 'temple', 'islesMark', 'eastMark'];
+/** The wall of a dam: where it crosses the river, turned down the river, and the height of its lake. */
+export interface Wall { x: number; z: number; heading: number; top: number; size: number }
 /** Puts up one zone. `rough`: what stands there and what it does to the ground; `fine`: what grows round it. */
-export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean, core?: XZ, marks?: (Landmark & { on: XZ })[]) {
+export function furnish(yard: Yard, z: Plot, stand: Stand | undefined, pass: 'rough' | 'fine', road: (x: number, z: number) => boolean, core?: XZ, marks?: (Landmark & { on: XZ })[], wall?: Wall) {
+  // the tops of drowned hills stand out of the lake
+  if (z.hill && z.main && pass === 'rough' && z.r > 3) { const q = seedOf(z.id), n = 7, k = z.r * 0.24, [x, y] = [z.c[0] + (q - 0.5) * z.r * 0.7, z.c[1] + (((q * 7) % 1) - 0.5) * z.r * 0.7]; yard.sheets.push({ zone: z, ring: Array.from({ length: n }, (_, i): XZ => { const a = (i / n) * Math.PI * 2 + q * 6, r = k * (0.7 + 0.5 * ((q * (i + 3) * 5) % 1)); return [x + Math.cos(a) * r, y + Math.sin(a) * r]; }), y: z.y + 0.12, from: z.y + WATER_Y - 0.4, hold: { id: 'none' } }); }
   if (z.r < 0.9) return; const id = stand?.id, wide = Math.min(3.2, Math.max(0.35, (z.r / 9) ** 2));
   if (!stand || (!z.main && !stand.part)) { if (pass === 'fine' && !z.lake) { const c = new Corner(yard, z, 0, pass, '', 0, road), s = new Site(c, '', z.c, z.id, false, c.own); s.green(Math.round((WILD[z.t] ?? 8) * wide)); } return; }
   const shore = SHORE.has(id!) && !z.lake, turn = shore ? waterside(z, [4, 6]) ?? waterside(z, [3]) : 0, c = new Corner(yard, z, stand.side, pass, stand.stage, turn ?? 0, road, stand.harm, stand.mend), s = new Site(c, id!, z.c, z.id, false, c.own); s.water = z.lake ? c.own.y : bankOf(z); s.fit = Math.min(MOST, z.r / (ROOM[id!] ?? 8.8));
   if (shore && turn !== null) c.own.kinds.forEach((k, i) => { if (i % 2 === 0 && k === 3 && waterside(z, [4, 6]) === null) c.own.kinds[i] = 4; });
   if (id === 'city') { const part = stand.part && core ? { x: core[0] - z.c[0], z: core[1] - z.c[1], wide: stand.part.wide, mark: stand.part.mark && z.main, full: stand.part.full } : undefined; s.reach = Math.min(z.r, between(SPREAD, stand.size) / between(SIZES, stand.size)); s.city(stand.region, stand.size, stand.wealth, stand.among?.map((e) => ({ id: (e.id === 'market' ? 'marketHall' : e.id === 'worship' ? PRAYER[stand.faith] : e.id) as PieceId, o: STAGE[e.stage] })).filter((e) => e.id in PIECES), part, marks?.map((m) => ({ piece: m.piece, x: m.on[0] - z.c[0], z: m.on[1] - z.c[1], r: m.r, size: m.size, here: m.zone === z.id && z.main }))); }
+  else if (z.lake && !stand.worked && id !== 'fish' && !id!.startsWith('sea')) return; // what lies under a lake is not seen
+  else if (id === 'mud') { s.hold('mud', true); s.green(3); }
+  else if (id === 'damSite' && wall) { s.at('dam', wall.x, wall.z, wall.top + 0.45 - 1.3 * wall.size, wall.heading, { size: wall.size }); s.water = wall.top - 1; if (!stand.stage && !stand.harm) s.spill(wall.x, wall.z, wall.heading); s.put('inverter', 0, 0, 0.3); s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
   else if (id === 'wonder') { s.wonder(stand.wonder!); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.6)); }
   else if (id === 'villages') { s.villages(stand.region, stand.wealth, stand.size); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.7)); }
-  else if (id === 'fish' && !stand.worked) { if (z.lake) s.shoal(); else if (turn !== null) { const [x, y] = s.coast(0), wet = new Site(c, 'fish', [x, y + 5], z.id, true); wet.shoal(); } s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
+  else if (id === 'fish' && !stand.worked) { if (z.lake) s.shoal(); else if (turn !== null) { const [x, y] = s.coast(0), wet = new Site(c, 'fish', [x, y + 5], z.id, true); wet.shoal(); } if (!z.lake) s.green(Math.round((WILD[z.t] ?? 8) * wide)); }
   else if (id === 'fish' && z.lake) { s.shoal(); for (const [i, [x, y]] of [[-0.5, 0.1], [0.4, 0.4], [0.2, -0.5]].entries()) s.float(i % 2 ? 'boatRed' : 'boatBlue', s.c[0] + x * z.r, s.c[1] + y * z.r, i * 1.9); }
   else if (id === 'airDefence') { s.hold('gravel', true); for (const [x, y] of [[-3.8, -1.4], [3.8, -1.8], [0, 2.8]]) { s.put('flak', x, y, 0.5, { size: 1.25 }); s.put('revetment', x, y, 0.5 + Math.PI, { size: 0.86 }); } s.put('radarLorry', 0.2, -1, 0.6); s.yard(['crates', 'jeep', 'lamps', 'truck'], 4); } // level 1 is guns; the missiles come with the shield sites
   else if (id === 'trenches') { for (const [x, y, a] of [[-4.4, 0.6, 0.35], [0, 2, 0], [4.4, 0.8, -0.35], [-2.2, -2.6, 0.1], [2.4, -2.4, -0.1]]) s.put('trench', x, y, a, { size: 0.9 }, 1); for (const [x, y, a] of [[-3, 5, 0.2], [1.6, 5.4, 0]]) s.put('teeth', x, y, a, { size: 0.9 }, 1); s.green(Math.round((WILD[z.t] ?? 8) * wide * 0.6)); }

@@ -11,8 +11,9 @@ import { filmOver } from '@/features/menu/opening';
 import { Glass } from '../glass';
 import { makeRoads } from '../roads';
 import { LAMPS } from '../glsl';
-import { useZones } from '../land';
-import { STEP } from '../look';
+import { useZones, type XZ } from '../land';
+import { STEP, WATER_Y } from '../look';
+import { watersRev } from '@/sim/dams';
 import { PIECES, type PieceId } from '../pieces';
 import { LOOP } from '../site';
 import { Stage } from '../stage';
@@ -27,7 +28,7 @@ import { calm, NEAR } from '../shown';
 import { Troops, type Ground } from './troops';
 import { Ways } from './ways';
 import { Strikes } from './strikes';
-import { furnish, Yard } from './yard';
+import { furnish, Yard, type Wall } from './yard';
 
 /** Where the globe's camera stands. */
 export interface Eye { lng: number; lat: number; /** Globe radii above the ground. */ alt: number; tilt: number; /** Half the lens, as a tangent. */ lens: number }
@@ -42,7 +43,13 @@ interface Piece {
 }
 
 /** The middle of the great city a zone holds a part of, as this piece of ground has it. */
-const coreOf = (head: Head, s?: Stand) => (s?.part ? place(head.frame, s.part.at[0], s.part.at[1]) : undefined);
+const coreOf = (head: Head, s?: Stand): XZ | undefined => (s?.part ? place(head.frame, s.part.at[0], s.part.at[1]) : undefined);
+/** Where the wall of a dam crosses the river, which way it looks (down the river), and how high its lake may stand. */
+const wallOf = (earth: Earth, head: Head, s?: Stand): Wall | undefined => {
+  if (!s?.wall) return undefined; const size = 1 + Math.min(0.9, s.wall.gw * 0.05), top = earth.level(s.wall.basin[0]) * STEP + WATER_Y, m = earth.mouth(head, s.wall); if (m) return { x: m.x, z: m.z, heading: Math.atan2(-m.dx, m.dz), top, size: m.wide ? Math.max(0.8, Math.min(2, m.wide / 9.4)) : size };
+  const [x, z] = place(head.frame, s.wall.at[0], s.wall.at[1]), [a, b] = place(head.frame, s.wall.at[0] + Math.cos(s.wall.to) * 1e-4, s.wall.at[1] + Math.sin(s.wall.to) * 1e-4), l = Math.hypot(a - x, b - z) || 1;
+  return { x, z, heading: Math.atan2(-(a - x) / l, (b - z) / l), top, size };
+};
 /** The landmarks of a city, as this piece of ground has them. */
 const marksOf = (head: Head, s?: Stand) => s?.marks?.map((m) => ({ ...m, on: place(head.frame, m.at[0], m.at[1]) }));
 export class World {
@@ -64,9 +71,9 @@ export class World {
   private use(plots: Plot[]) { if (this.using !== plots) { this.using = plots; useZones(plots, STEP); } }
   private make(head: Head): Piece {
     const plots = this.earth.plots(head), group = new THREE.Group(), free: (() => void)[] = []; group.matrixAutoUpdate = false; const road = this.ways.over(head); this.using = null; this.use(plots);
-    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', road.at, coreOf(head, stands[i]), marksOf(head, stands[i])));
+    const yard = new Yard(), stands = this.standsOf(plots); plots.forEach((p, i) => furnish(yard, p, stands[i], 'rough', road.at, coreOf(head, stands[i]), marksOf(head, stands[i]), wallOf(this.earth, head, stands[i])));
     const ground = makeGround(plots, this.stage.shared, this.owners, yard.holds, yard.sheets), water = this.sea.water(this.earth.rivers(head), plots.filter((p) => p.lake)), coast = this.sea.coast(plots); for (const m of [ground, water]) if (m) { group.add(m); free.push(m.userData.free as () => void); } if (coast) { this.sea.coasts.add(coast); free.push(() => { this.sea.coasts.remove(coast); (coast.userData.free as () => void)(); }); }
-    return this.finish({ head, group, plots, coast, used: this.tick, free, word: `${stands.map(wordOf).join(';')}#${road.word}`, road: road.at, rev: this.rev, yard, stands, built: new Part(head.frame, yard.still), fx: null, grown: null, growing: new Yard(), next: 0 });
+    return this.finish({ head, group, plots, coast, used: this.tick, free, word: `${stands.map(wordOf).join(';')}#${road.word}#${this.earth.lakes(head)}`, road: road.at, rev: this.rev, yard, stands, built: new Part(head.frame, yard.still), fx: null, grown: null, growing: new Yard(), next: 0 });
   }
   private finish(p: Piece): Piece {
     const { stage } = this, { yard, group, free } = p; group.visible = false; stage.scene.add(group);
@@ -75,7 +82,7 @@ export class World {
   }
   private drop(p: Piece) { this.crowd.uproot(p.group); p.free.forEach((f) => f()); this.stage.scene.remove(p.group); if (this.pieces.get(p.head.id) === p) this.pieces.delete(p.head.id); }
   /** The state of the campaign has changed: is this piece still true? */
-  private fresh(p: Piece): Piece { const stands = this.standsOf(p.plots); if (`${stands.map(wordOf).join(';')}#${this.ways.over(p.head).word}` === p.word) { p.rev = this.rev; return p; } const n = this.make(p.head); this.drop(p); this.pieces.set(p.head.id, n); return n; }
+  private fresh(p: Piece): Piece { const stands = this.standsOf(p.plots); if (`${stands.map(wordOf).join(';')}#${this.ways.over(p.head).word}#${this.earth.lakes(p.head)}` === p.word) { p.rev = this.rev; return p; } const n = this.make(p.head); this.drop(p); this.pieces.set(p.head.id, n); return n; }
   private get rev() { return standsRev * 1e6 + this.ways.rev; }
   /** Things at sea are few: all of them are made again when one changes. */
   private rigs() {
@@ -86,15 +93,15 @@ export class World {
   }
   /** Plants of the next zone. */
   private grow(p: Piece) {
-    this.use(p.plots); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', p.road, coreOf(p.head, p.stands[i]), marksOf(p.head, p.stands[i]));
+    this.use(p.plots); const i = p.next++, z = p.plots[i], one = new Yard(); furnish(one, z, p.stands[i], 'fine', p.road, coreOf(p.head, p.stands[i]), marksOf(p.head, p.stands[i]), wallOf(this.earth, p.head, p.stands[i]));
     for (const [, l] of one.still) { if (l.puts.length > 400) this.crowd.plant(l.id, l.puts.map((q) => ({ ...q, y: q.y - fall(q.x, q.z) })), l.far, l.puts.length > 900 ? 1 : 0, 0, p.group); else for (const q of l.puts) p.growing.add(l.id, l.far > 200 ? GROW : l.far, q); }
     if (p.next >= p.plots.length) { p.next = 1e9; p.grown = new Part(p.head.frame, p.growing.still); }
   }
   private lay(p: Piece) { const m = p.group.matrix; layOn(this.frame, p.head.frame, m); p.group.matrixWorldNeedsUpdate = true; if (p.coast) { p.coast.matrix.copy(m); p.coast.matrixWorldNeedsUpdate = true; } p.fx?.follow(m); }
   private see(p: Piece, on: boolean, smoke = on) { p.group.visible = on; if (p.coast) p.coast.visible = on; if (p.fx) { p.fx.puffs.visible = p.fx.shade.visible = smoke && p.yard.puffs.length > 0; p.fx.marks.visible = smoke && p.yard.marks.length > 0; } }
-  private readonly heights = new Map<number, number>();
+  private readonly heights = new Map<number, number>(); private heightsAt = 0;
   /** How high a zone lies, in globe radii. */
-  height(zone?: number): number { if (zone === undefined) return 0; let h = this.heights.get(zone); if (h === undefined) { h = 0; const z = zoneById(zone); if (z) for (const { p } of this.earth.near(this.earth.up(z.c), 150)) { const on = this.earth.plots(p).find((q) => q.id === zone); if (on) { h = on.y / RADIUS; break; } } this.heights.set(zone, h); } return h; }
+  height(zone?: number): number { if (zone === undefined) return 0; if (this.heightsAt !== watersRev()) { this.heightsAt = watersRev(); this.heights.clear(); } let h = this.heights.get(zone); if (h === undefined) { h = 0; const z = zoneById(zone); if (z) for (const { p } of this.earth.near(this.earth.up(z.c), 150)) { const on = this.earth.plots(p).find((q) => q.id === zone); if (on) { h = on.y / RADIUS; break; } } this.heights.set(zone, h); } return h; }
   /**
    * Before a picture. Says how much of what we would see is ready, 0 to 1. `goal`: where the camera is going, if that is somewhere else. Its ground is made
    * first, or ground we only fly over would keep it waiting; the paper map is on the screen till then (map/core/GlobeScene).

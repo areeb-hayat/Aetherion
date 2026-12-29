@@ -33,4 +33,5 @@ buildReaches(); // navigable rivers, ids after the last province
 buildZones(); // building zones on the coast-clean fill
 buildRiverZones(); // each province's share of the navigable river
 buildHarbours(); // which provinces truly lie on the sea, and how far each great river takes a ship
+execFileSync(process.execPath, ['scripts/etl/build-dams.mjs'], { stdio: 'inherit' }); // where a river can be dammed, and what goes under
 log.step(`ALL DONE in ${((Date.now() - t0) / 1000).toFixed(1)}s — data in public/data/`);

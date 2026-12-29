@@ -25,7 +25,7 @@ export type CovertOp = 'DISINFORMATION' | 'ELECTION' | 'INSURGENCY' | 'COUP' | '
 export const COVERT_OPS: readonly CovertOp[] = ['DISINFORMATION', 'ELECTION', 'INSURGENCY', 'COUP', 'THEFT', 'SABOTAGE'];
 
 /** What saboteurs can go for (war spec 24.3), in the order a service picks when nobody tells it. */
-export type SabotageAim = 'shield' | 'plant' | 'bridge' | 'depot';
+export type SabotageAim = 'shield' | 'plant' | 'bridge' | 'depot' | 'dam';
 export const SABOTAGE = {
   /** Chance that it works at our best reach. */
   chance: 0.75,
@@ -34,6 +34,7 @@ export const SABOTAGE = {
     plant: { label: 'Arms plant', loss: 1 },
     bridge: { label: 'Railway and bridges', loss: 1 },
     depot: { label: 'Depots', loss: 0.2 },
+    dam: { label: 'Greatest dam', loss: 2.8 },
   } as Record<SabotageAim, { label: string; /** Share of it lost: of a site’s health, of the ammunition and oil in store. */ loss: number }>,
 } as const;
 

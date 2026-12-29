@@ -2,6 +2,9 @@
  * Spies against what an army lives on (war spec 24.3): an air defence site, a weapons factory, the railway behind the front, the depots. The covert system runs the
  * operation and says whether it is caught (store/covertStore); this says what there is to break and what is broken. The same for every country.
  */
+import { damNow, damName } from '@/store/dams';
+import { damPlaces } from '@/sim/dams';
+import { zoneProvince } from '@/config/zones';
 import { SABOTAGE, type SabotageAim } from '@/config/covert';
 import { INFRA_TARGETS, repairDays } from '@/config/air';
 import { TURN_DAYS } from '@/config/stockpiles';
@@ -10,7 +13,7 @@ import { neighbours } from '@/sim/graph';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { unit } from '@/sim/people';
 import { capitalProvinceOf } from '@/sim/territory';
-import { pillageAt, useBuildingStore } from '@/store/buildings';
+import { hitBuilding, pillageAt, useBuildingStore } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
 import { hitShield, workingShields } from '@/store/shields';
 import { plantsOf } from '@/store/plants';
@@ -36,6 +39,10 @@ export function assetOf(n: string, aim: SabotageAim): Asset | null {
     return x ? { aim, what: `the weapons factory in ${place(x.pid)}`, pid: x.pid, id: x.id } : null;
   }
   if (aim === 'depot') return stockOf(n, 'AMMO') + stockOf(n, 'OIL') > 0 ? { aim, what: 'their depots' } : null;
+  if (aim === 'dam') {
+    const p = damPlaces().filter((d) => damNow(d.id)?.phase === 'full' && controllerOf(zoneProvince(d.wall)) === n).sort((a, b) => b.gw - a.gw || a.id - b.id)[0];
+    return p ? { aim, what: `the ${damName(p)}`, pid: zoneProvince(p.wall), id: damNow(p.id)!.site } : null;
+  }
   // the railway behind the front, or into the capital in peace
   const foe = (o: string | null) => !!o && o !== n && mapEnemies(n, o), land = provincesOf(n).filter((p) => controllerOf(p) === n && !useWorldStore.getState().provinces.get(p)?.isSea && !isKnockedOut(p, 'RAIL'));
   const front = land.filter((p) => [...neighbours(p)].some((q) => foe(controllerOf(q)))).sort((a, b) => a - b)[0] as number | undefined;
@@ -48,6 +55,7 @@ function wreck(n: string, a: Asset, h: number): string {
   const loss = SABOTAGE.aims[a.aim].loss;
   if (a.aim === 'shield') return hitShield(a.id!, loss, h) ? 'It is destroyed.' : 'It covers far less until it mends.';
   if (a.aim === 'plant') { pillageAt(a.pid!, 'sabotage', h, a.id); return 'It makes nothing until it is repaired.'; }
+  if (a.aim === 'dam') { const did = hitBuilding(a.id!, 'sabotage', h, loss); return did === 'destroyed' ? 'The wall is gone and the valley below it is under water.' : 'It makes no Power until it is repaired. The wall holds.'; }
   if (a.aim === 'depot') { spendBag(n, { AMMO: stockOf(n, 'AMMO') * loss, OIL: stockOf(n, 'OIL') * loss }, 'Saboteurs'); return `${Math.round(loss * 100)}% of the shells and oil in store is gone.`; }
   const infra = { ...useUnitStore.getState().infra, [`${a.pid}:RAIL`]: { health: 0, until: h + repairDays('RAIL') * 24 } };
   useUnitStore.setState({ infra }); publishInfra(infra);

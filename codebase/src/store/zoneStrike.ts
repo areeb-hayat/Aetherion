@@ -29,6 +29,7 @@ import { isSea, portCell } from '@/sim/naval';
 import { kmApart as apart, missileOf, reachKm } from '@/sim/reach';
 import { groundOf } from '@/sim/terrain';
 import { domainOfType, effectiveness, isActive, unitName, type Unit } from '@/sim/units';
+import { struckBy } from '@/sim/dams';
 import { isLake, landZones, linkZones, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { leasesAt } from '@/sim/leaseChannel';
 import { oilRefusal } from '@/sim/stockChannel';
@@ -396,7 +397,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
   const site = w.on.site;
   // a hit puts everything that is built there out of work, and the raw ground with it, until it is repaired
   if (hit) {
-    for (const x of [site, ...w.on.shares]) { const did = x && hitBuilding(x.id, 'strike', h, row.wears * (x === site ? 1 : 0.6)); if (x && did) { done.push(`${x.name} ${HIT_WORDS[did]}`); if (did !== 'worse') points++; } }
+    for (const x of [site, ...w.on.shares]) { const did = x && struckBy(side, () => hitBuilding(x.id, 'strike', h, row.wears * (x === site ? 1 : 0.6))); if (x && did) { done.push(`${x.name} ${HIT_WORDS[did]}`); if (did !== 'worse') points++; } }
     if (w.on.rising && loseBaseSite(pid)) { done.push(`${INSTALLATION_LABEL[w.on.rising]} ${HIT_WORDS.lost}`); points++; }
     const raw = groundOn(z, side); if (raw && strikeGround(zone, 'strike', h)) { done.push(`${raw.split(',')[0]} ground struck flat (${raw.split(', ')[1]})`); points++; }
   }

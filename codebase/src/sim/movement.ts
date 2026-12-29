@@ -18,6 +18,8 @@ import { DEV_SLOTS } from '@/config/infrastructure';
 import { roundAt } from '@/map/data/sphere';
 import { perDay } from '@/sim/bits';
 import { hopCost, seasonOf } from '@/sim/zoneMove';
+import { mudUntil } from '@/sim/dams';
+import { landZones } from '@/sim/zones';
 import { specOf } from '@/config/unitSpecs';
 import { groundOf } from '@/sim/terrain';
 import { PACE } from '@/config/combatDictionary';
@@ -125,8 +127,8 @@ const widthOf = (pid: number): number => {
 
 /** What the season does to a leg into `to` at `gameHours`: mud in spring and autumn, snow in winter, heat on the desert (config/combatDictionary SEASON_MOVE) over the same ground in summer. Applied where a leg starts, so a leg is the same hours however many times it is asked about. */
 export const seasonLeg = (to: number, gameHours: number): number => {
-  const t = groundOf(to).terrain;
-  return t ? hopCost({ terrain: t }, seasonOf(latitudeOf(to), gameHours)) / hopCost({ terrain: t }) : 1;
+  const t = groundOf(to).terrain, l = landZones(to), mud = l.length ? l.filter((z) => mudUntil(z.id) > gameHours).length / l.length : 0;
+  return (t ? hopCost({ terrain: t }, seasonOf(latitudeOf(to), gameHours)) / hopCost({ terrain: t }) : 1) * (1 + mud);
 };
 
 /** Hours for one leg between neighbouring provinces: the zones between the two centres, each costing what its ground costs (config/combatDictionary HOP_COST), at the unit's zones a turn, lifted by roads, links and bridged borders. A barge on a river or canal keeps its km pace. */

@@ -34,6 +34,9 @@ import { earnerOf, heldWaters, heldZones, holdKey, takenShare } from '@/store/zo
 import { wonderIn, wonderOn } from '@/config/landmarks';
 import { DEV_SLOT_ORDER } from '@/config/infrastructure';
 import { FUELLED, GRID, makesGw } from '@/config/grid';
+import { DAM, damSize } from '@/config/dams';
+import { damAtWall, damWork, homesOn, homeZones, movedAnger } from '@/sim/dams';
+import { foundPoints } from '@/sim/findsChannel';
 import { depot } from '@/sim/stockChannel';
 import { gridOf, gridRev, gridWork, poweredShare } from '@/sim/powerChannel';
 import { buildingCost, buildingDays, damagedOutput, groundWhyNot, repairCost, repairDays, repairShare } from '@/sim/buildings';
@@ -51,7 +54,7 @@ import { GROWS, ORES, ORE_MONEY, ORE_OF_CODE } from '@/config/ores';
 import { oreOf, publishOres, stepGain } from '@/sim/oreChannel';
 import { trendRateAt, yearsElapsed } from '@/sim/growth';
 import { TRADE } from '@/config/economy';
-import type { StockId } from '@/config/stockpiles';
+import type { Bag, StockId } from '@/config/stockpiles';
 import { baseInfra, mergeLevels } from '@/sim/infrastructure';
 import { provinceGdp, perCapitaFor } from '@/sim/economy';
 import { devIndex } from '@/config/economy';
@@ -307,6 +310,7 @@ const siteZones = (pid: number): Use => {
   if (port !== undefined) put(out, port);
   const wonder = wonderIn(pid);
   if (wonder) out.set(wonder.zone, WHOLE); // a natural wonder takes its zone, for good
+  if (homeZones().size) for (const z of zonesOf(pid)) if (homesOn(z.id) && !isTown(z)) out.set(z.id, WHOLE); // the new homes of those who made room for a lake
   for (const z of leasedZones(pid)) out.set(z, WHOLE); // given up to a foreign base for as long as it stands (S7b)
   return out;
 };
@@ -324,7 +328,7 @@ const makingRoom = (pid: number): Use => {
 };
 /** The same, and the zones of the bases with it: what the player and the others may still build on. */
 const openZones = (pid: number, kind?: string): Use => {
-  const out = kind && BUILDING_BY_NAME.get(kind)?.group === 'Resources' ? makingRoom(pid) : usedZones(pid);
+  const out = kind && (BUILDING_BY_NAME.get(kind)?.group === 'Resources' || kind === 'Dam') ? makingRoom(pid) : usedZones(pid);
   for (const b of baseZones(pid)) out.set(b.zone, WHOLE);
   return out;
 };
@@ -447,7 +451,7 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (controllerOf(pid) !== nation) return p.nationId === nation ? 'The enemy holds it' : 'Not our territory';
   const g = def.atSea ? (def.needs && !def.needs.some((r) => p.data.resources[r]) ? 'Nothing under this water to drill' : null) : def.group === 'Resources' || TOWN.shore.includes(def.name) ? null : groundWhyNot(def.name, p);
   if (g) return g;
-  if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r])) return 'No such deposit here';
+  if (!def.atSea && def.needs && !def.needs.some((r) => p.data.resources?.[r] || foundPoints(pid, r) > 0)) return 'No such deposit here';
   // a naval shipyard grows out of a naval base (A5)
   if (def.code === PLANTS.SHIP.code && !useUnitStore.getState().installations.some((i) => i.nation === nation && i.kind === 'NAVAL_YARD' && i.province === pid && !i.lease)) return 'Needs a naval base of ours here first';
   if (def.one) for (const l of Object.values(st().sites)) { const o = l.find((s) => s.code === def.code && s.nation === nation); if (o) return `One is enough for a country: ours is in ${getProvince(o.pid)?.name}`; }
@@ -464,7 +468,10 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
 /** Why this cannot be started here (our own money aside), or null; and what it costs here. */
 export const startBlock = (code: string, pid: number, nation = playerActor() ?? ''): string | null => { const def = BUILDING_BY_CODE.get(code), p = getProvince(pid); return def ? whyNot(def, pid, nation) ?? (p ? cannotStart(nation, 0, stockToBuild(code), buildingDays(def, p)) : null) : 'Unknown building'; };
 /** What it asks a turn, for how long, and in all. */
-export const priceOfBuild = (code: string, pid: number) => { const def = BUILDING_BY_CODE.get(code), p = getProvince(pid); return def && p ? priceEach(buildingCost(def, p), stockToBuild(code), buildingDays(def, p)) : null; };
+export const priceOfBuild = (code: string, pid: number, at?: number) => { const def = BUILDING_BY_CODE.get(code), p = getProvince(pid), k = sizeAt(code, at); return def && p ? priceEach(buildingCost(def, p) * k, bagTimes(stockToBuild(code), k), buildingDays(def, p)) : null; };
+/** A dam is as great as its place: the table's price is for one of 0.8 GW. */
+const sizeAt = (code: string, zone?: number): number => { const d = code === DAM.code && zone !== undefined ? damAtWall(zone) : undefined; return d ? damSize(d.gw) : 1; };
+const bagTimes = (bag: Bag, k: number): Bag => (k === 1 ? bag : Object.fromEntries(Object.entries(bag).map(([id, v]) => [id, Math.round(v! * k * 10) / 10])));
 export const priceHere = (code: string, pid: number): number => { const def = BUILDING_BY_CODE.get(code), p = getProvince(pid); return def && p ? buildingCost(def, p) : 0; };
 
 /* -- actions ---------------------------------------------------------------- */
@@ -505,17 +512,18 @@ export function build(code: string, pid: number, nation?: string, at?: number): 
   if (why) return { ok: false, reason: why };
   const picked = at === undefined ? undefined : zoneChoices(code, pid).find((c) => c.zone.id === at);
   if (at !== undefined && (!picked || picked.reason)) return { ok: false, reason: picked?.reason ?? 'No such zone' };
-  const cost = buildingCost(def, p);
+  const zone = at ?? freeZone(def.name, pid, true).zone?.id, k = sizeAt(code, zone), bag = bagTimes(stockToBuild(code), k);
+  const cost = buildingCost(def, p) * k;
   const days = buildingDays(def, p);
   const isPlayer = who === playerActor();
   const t = now();
   const seq = st().seq + 1;
   const id = `${pid}:${code}#${seq}`;
-  const zone = at ?? freeZone(def.name, pid, true).zone?.id;
-  const went = startWork({ id, kind: 'site', nation: who, cost, bag: stockToBuild(code), days });
+  const went = startWork({ id, kind: 'site', nation: who, cost, bag, days });
   if (!went.ok) return { ok: false, reason: went.reason, cost };
   useBuildingStore.setState((s) => ({ seq, sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id, code, pid, nation: who, since: t, doneAt: t + days * DAY, zone, cost, days }] } }));
-  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, priceSays(priceEach(cost, stockToBuild(code), days)), signOfBuilding(code));
+  if (code === DAM.code && zone !== undefined) damWork.begun(id, zone, who);
+  if (isPlayer) noteQuiet(`${def.name} started in ${p.name}`, priceSays(priceEach(cost, bag, days)), signOfBuilding(code));
   return { ok: true, cost, days, id, zone };
 }
 
@@ -681,9 +689,18 @@ export function destroySite(id: string): boolean {
   if (!site || now() < site.doneAt) return false;
   forget([`up:${id}`, `fix:${id}`]);
   useBuildingStore.setState((s) => { const hurt = { ...s.hurt }, shieldHp = { ...s.shieldHp }; delete hurt[id]; delete shieldHp[id]; return { hurt, shieldHp, sites: { ...s.sites, [site.pid]: s.sites[site.pid].filter((x) => x.id !== id) } }; });
+  if (site.code === DAM.code && site.zone !== undefined) damWork.fell(site.zone, now());
   if (site.nation === playerActor()) note('HIGH', `${BUILDING_BY_CODE.get(site.code)?.name ?? 'A development'} destroyed in ${getProvince(site.pid)?.name}`, 'Nothing of it can be saved: it has to be built again.');
   publish(now());
   return true;
+}
+
+/** The water comes over a zone, or has run out of it: whatever was built there is gone. */
+export function drown(zone: number): void {
+  const pid = zoneProvince(zone), gone = (st().sites[pid] ?? []).filter((s) => s.zone === zone); if (!gone.length) return;
+  forget(gone.flatMap((s) => [s.id, `up:${s.id}`, `fix:${s.id}`]));
+  useBuildingStore.setState((s) => { const hurt = { ...s.hurt }; for (const x of gone) delete hurt[x.id]; return { hurt, sites: { ...s.sites, [pid]: s.sites[pid].filter((x) => x.zone !== zone) } }; });
+  publish(now());
 }
 
 /** A development is destroyed beyond repair, whatever kind it is: one that was built is gone, one that came with the country has to be built again. */
@@ -809,7 +826,7 @@ export function developmentIndex(): DevIndex {
   memo = { day, sites: s.sites, hurt: s.hurt, built: eco.built, projects: eco.projects, inst: U.installations, building: U.building, bases: O.bases, sieges: siegeEffects(), control: U.control, held: worksHeld(), grid: gridRev(), idx };
   return idx;
 }
-setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0) - landmarkCalm(pid); });
+setDevMood((pid, n) => { const i = developmentIndex(); return (i.provinces.get(pid)?.unrest ?? 0) + (i.nation.get(n) ?? 0) + movedAnger(pid) - landmarkCalm(pid); });
 
 /** Stock a turn the developments of each nation burn (gas and coal, oil, materials...): the stockpiles add it to what the nation uses. */
 export const developmentBurn = (): ReadonlyMap<string, Float64Array> => developmentIndex().burn;
@@ -1102,7 +1119,13 @@ const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'S
 const AI_PROVINCES = 5;
 const stationComing = (n: string): boolean => { const t = now(); return sitesByNation().get(n)?.some(([, l]) => l.some((x) => x.doneAt > t && makesGw(x.code) > 0)) ?? false; };
 /** What it would build for Power, the best first: gas where it has fuel to spare, else what burns nothing. */
-const stationsFor = (n: string): string[] => (gridOf(n).energy > 0.97 && depot.of(n, 'POWER') > 4 * GRID.fires['PWR-07'].per ? ['PWR-07', 'PWR-01', 'PWR-04', 'PWR-03'] : ['PWR-04', 'PWR-03', 'PWR-05', 'PWR-07', 'PWR-01']);
+const stationsFor = (n: string, month: number): string[] => (gridOf(n).energy > 0.97 && depot.of(n, 'POWER') > 4 * GRID.fires['PWR-07'].per ? [...(hash(`${n}:river:${month}`) < GRID.aiRiver ? ['PWR-05'] : []), 'PWR-07', 'PWR-01', 'PWR-04', 'PWR-03'] : ['PWR-05', 'PWR-04', 'PWR-03', 'PWR-07', 'PWR-01']);
+/** The dam a country would raise next: at least GRID.aiDam GW, the most for the fewest who must move, and only where nobody it is at war with stands near. */
+function aiDam(n: string): boolean {
+  if (sitesByNation().get(n)?.some(([, l]) => l.some((s) => s.code === DAM.code && s.doneAt > now()))) return false;
+  const p = damWork.free(n).filter((d) => d.gw >= GRID.aiDam).sort((a, b) => b.gw / b.basin.length - a.gw / a.basin.length || a.id - b.id).slice(0, 6).find((d) => build(DAM.code, zoneProvince(d.wall), n, d.wall).ok);
+  return !!p;
+}
 function* aiBuild(month: number): Bits {
   const player = playerActor();
   const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
@@ -1120,7 +1143,7 @@ function* aiBuild(month: number): Bits {
     const spots = where === 'front' && edge?.size ? [...own.filter((p) => edge.has(p)).slice(0, PLAN.places / 2), ...own.filter((p) => !edge.has(p)).slice(0, PLAN.places / 2)] : where === 'inland' ? own.slice(0, 40).filter((p) => neighbours(p).every((q) => getProvince(q)?.nationId === n)).concat(own.slice(0, AI_PROVINCES)) : own;
     const big = [...new Set(spots)].slice(0, own.length > 60 ? PLAN.places : AI_PROVINCES);
     const has = (pid: number, code: string) => (st().sites[pid] ?? []).some((s) => s.code === code);
-    if (needy && stationsFor(n).some((code) => own.slice(0, 40).some((pid) => build(code, pid, n).ok))) { if (purse < PLAN.purse) spentAll(n); continue; }
+    if (needy && stationsFor(n, month).some((code) => code === DAM.code ? aiDam(n) : own.slice(0, 40).some((pid) => build(code, pid, n).ok))) { if (purse < PLAN.purse) spentAll(n); continue; }
     if (needy && grid.asked >= 3) continue; // it saves for one, and builds nothing that would need more
     const wants = planBuilds(n, AI_WANTS).filter((c) => priceHere(c, big[0]) * purse <= have).map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(spare >= GRID.aiSlack && makesGw(w.code) > 0)).sort((a, b) => a.have - b.have || a.i - b.i).slice(0, 8);
     build: for (const w of wants) for (const pid of big) if (!has(pid, w.code) && build(w.code, pid, n).ok) { if (purse < PLAN.purse) spentAll(n); break build; }
@@ -1151,7 +1174,7 @@ export function growthOf(pid: number): GrowthView {
   // City people live in their city's own zone (never more than the province holds); the rest settle the other zones.
   const listed = zs.reduce((n, z) => n + cityPeople(z), 0);
   const fit = listed > pop && listed > 0 ? pop / listed : 1;
-  const wts = zs.map((z) => (cityPeople(z) > 0 ? 0 : z.a * (used.has(z.id) ? SETTLE_PULL : 1)));
+  const wts = zs.map((z) => (cityPeople(z) > 0 || isLake(z) ? 0 : z.a * (used.has(z.id) || homesOn(z.id) ? SETTLE_PULL : 1)));
   const tot = wts.reduce((a, b) => a + b, 0) || 1;
   const rest = pop - listed * fit;
   const zones = zs.map((z, i): ZoneLife => {

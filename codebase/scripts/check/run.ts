@@ -308,7 +308,7 @@ import { canalLift as canalLiftFn, linkSupplyCost as linkSupplyCostFn } from '@/
 import { setCities, cityPeople, setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zoneByIdFn, allZones as allZonesFn, ringsOfZone as ringsOfZoneFn, gate as gateFn, linkZones as linkZonesFn, zonesSelfCheck } from '@/sim/zones';
 import { zoneCountFor as zoneCountForFn, townsFor as townsForFn, TOWN as TOWN_FN } from '@/config/zones';
 import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
-import { useBuildingStore, slotLayout as slotLayoutFn, townRoom as townRoomFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
+import { useBuildingStore, slotLayout as slotLayoutFn, townRoom as townRoomFn, placesIn as placesInFn, growthOf as growthOfFn, economicZones as economicZonesFn } from '@/store/buildings';
 import { reachesAt as reachesAtFn } from '@/sim/reaches';
 import { riverPortView as riverPortViewFn, buildRiverPort as buildRiverPortFn, useRiverPorts } from '@/store/riverPorts';
 import { freeZone as freeZoneFn, yearlyGain as yearlyGainFn } from '@/store/buildings';
@@ -435,6 +435,8 @@ import { usedChecks } from './usedChecks';
 import { landChecks } from './landChecks';
 import { carrierChecks } from './carrierChecks';
 import { townWorksChecks } from './townWorksChecks';
+import { damChecks } from './damChecks';
+import { setDamPlaces } from '@/sim/dams';
 import { wayChecks } from './wayChecks';
 import { nameChecks } from './nameChecks';
 import { faultChecks } from './faultChecks';
@@ -585,11 +587,12 @@ function loadWorld() {
   setTerrainFeatures(slice('public/data/map/terrain_prov.bin'), slice('public/data/map/terrain_edge.bin'));
   { const zp = readFileSync('public/data/map/zones_poly.bin'); setZones(JSON.parse(readFileSync('public/data/map/zones.json', 'utf8')), zp.buffer.slice(zp.byteOffset, zp.byteOffset + zp.byteLength)); }
   setCities(JSON.parse(readFileSync('public/data/map/cities.json', 'utf8')));
+  setDamPlaces(JSON.parse(readFileSync('public/data/map/dams.json', 'utf8')).sites);
 }
 
 /** Put every store back to a fresh campaign for `nationId`. */
 /** A move to another base takes days now (S7b): this one has arrived. */
-const arrived = (id: string) => useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === id && x.order?.kind === 'TRANSFER' ? { ...x, location: x.order.dest, order: undefined } : x)), rev: s.rev + 1 }));
+const arrived = (id: string) => useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === id && x.order?.kind === 'TRANSFER' ? { ...x, location: x.order.dest, order: undefined } : x.id === id && x.order?.kind === 'MOVE' ? { ...x, location: x.order.path[x.order.path.length - 1], zone: undefined, order: undefined } : x)), rev: s.rev + 1 })); // by air, or by road as a battery goes
 drawEvents.luck = () => 7; // which great events come is drawn at the start and saved: a campaign replayed has the same draw
 function freshCampaign(nationId: string) {
   useEconomyStore.getState().reset();
@@ -4077,7 +4080,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const dryRiver = all.find((z) => !z.g.includes('river') && !z.g.includes('urban') && ['HILLS', 'HIGHLANDS', 'MOUNTAINS'].includes(z.t));
     ok(/river/.test(zoneWhyNotFn('Dam', dryRiver!) ?? ''), 'a dam needs a river zone');
     const dryHigh = all.find((z) => z.g.includes('river') && !z.g.includes('urban') && ['GRASSLAND', 'STEPPE'].includes(z.t));
-    ok(/only on/.test(zoneWhyNotFn('Dam', dryHigh!) ?? ''), 'and hills or mountains');
+    ok(/high ground/.test(zoneWhyNotFn('Dam', dryHigh!) ?? ''), 'and high ground on both sides');
     freshCampaign('IND');
     useSimStore.setState({ treasury: 1e13 });
     const bank = [...world.provinces.values()].find((p) => p.nationId === 'IND' && !p.isSea && controllerOfFn(p.id) === 'IND' && reachesAtFn(p.id).length > 0 && zonesOfFn(p.id).some((z) => z.g.includes('river') && !z.g.includes('urban')) && riverPortViewFn(p.id)?.options.some((o) => o.ok));
@@ -4100,14 +4103,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // what belongs in a town stands in the town, several together, and costs the province no zone
     const market = buildFn('LIF-02', site.id), school = buildFn('LIF-01', site.id), inTown = zoneByIdFn(market.zone ?? -1);
     ok(market.ok && school.ok && !!inTown?.g.includes('urban') && !!zoneByIdFn(school.zone ?? -1)?.g.includes('urban'), `a market and a school stand in the town (${market.reason ?? ''} ${school.reason ?? ''})`);
-    ok(townRoomFn(site.id, inTown!.id)! < TOWN_FN.room && townRoomFn(site.id, first.zone!) === null, 'and the town says how much room is left');
+    ok(townRoomFn(site.id, inTown!.id)! < placesInFn(inTown!) && townRoomFn(site.id, first.zone!) === null, 'and the town says how much room is left');
     const opts = buildOptionsFn(site.id);
     ok(used.size <= zonesOfFn(site.id).length, 'never more buildings than zones');
     const perZone = (pid: number) => { const n = new Map<number, number>(); for (const d of developmentsAtFn(pid)) if (d.zone !== null && !/^(MIL-04|MIL-07|MIL-08|MIL-09|MIL-10|MIL-11)$/.test(d.code ?? '')) n.set(d.zone, (n.get(d.zone) ?? 0) + 1); return [...n]; };
-    ok(perZone(site.id).every(([z, n]) => n <= (zoneByIdFn(z)!.g.includes('urban') ? TOWN_FN.room : 1)), 'no open zone holds two developments, and no town more than it has room for');
+    ok(perZone(site.id).every(([z, n]) => n <= (zoneByIdFn(z)!.g.includes('urban') ? placesInFn(zoneByIdFn(z)!) : 1)), 'no open zone holds two developments, and no town more than it has room for');
     // Fill the province: nothing more can be built, and it says why
     for (const o of opts) if (o.ok) for (let i = 0; i < 6; i++) if (!buildFn(o.code, site.id).ok) break;
-    ok(perZone(site.id).every(([z, n]) => n <= (zoneByIdFn(z)!.g.includes('urban') ? TOWN_FN.room : 1)), 'and still so when everything that can be built is built');
+    ok(perZone(site.id).every(([z, n]) => n <= (zoneByIdFn(z)!.g.includes('urban') ? placesInFn(zoneByIdFn(z)!) : 1)), 'and still so when everything that can be built is built');
     const left = buildOptionsFn(site.id).filter((o) => o.ok);
     const g = growthOfFn(site.id);
     ok(g.zones.length === zonesOfFn(site.id).length && g.zones.reduce((a, z) => a + z.people, 0) > 0, 'growth: people are spread over the zones');
@@ -7197,6 +7200,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   landChecks({ run, ok, freshCampaign, play: playCampaign });
   carrierChecks({ run, ok, freshCampaign });
   townWorksChecks({ run, ok, freshCampaign });
+  damChecks({ run, ok, freshCampaign });
   nameChecks({ run, ok, freshCampaign });
   faultChecks({ run, ok, freshCampaign });
   endChecks({ run, ok, freshCampaign });

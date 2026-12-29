@@ -12,6 +12,8 @@ import { Mend, MendHere } from './Broken';
 import { canTake, developmentsAt, stateWord, townRoom, useBuildingStore } from '@/store/buildings';
 import { coBelligerents, useUnitStore } from '@/store/unitStore';
 import { Flag } from '@/ui/Flag';
+import { damOfBasin } from '@/sim/dams';
+import { DamLines } from './DamLines';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUIStore } from '@/store/uiStore';
 import { useSimStore } from '@/store/simStore';
@@ -55,7 +57,8 @@ export function ZoneCard({ pid, zone, onBuild, foreign }: { pid: number; zone: n
       <WhoEarns pid={pid} zone={zone} />
       {wonderOn(zone) && <WonderRow w={wonderOn(zone)!} />}
       {landmarksSeen(pid, zone).map((l) => <KnownBy key={l.piece} l={l} />)}
-      {lake && <p className="mt-1 text-th-label text-th-muted">Open water. Units go round it. A rig, a fishing harbour or a wind farm can stand here.</p>}
+      {lake && !damOfBasin(zone) && <p className="mt-1 text-th-label text-th-muted">Open water. Units go round it. A rig, a fishing harbour or a wind farm can stand here.</p>}
+      <DamLines zone={zone} foreign={foreign} />
       {deposit && (
         <p className="mt-1 flex items-center gap-2 text-th-row">
           <RawIcon res={deposit.res} /> <b>{resourceById.get(deposit.res)?.name}</b>
