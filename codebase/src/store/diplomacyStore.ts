@@ -660,7 +660,15 @@ function signTreaty(
   });
 
   const agreed = get().peace[pk]?.agreed, host = get().peace[pk]?.mediator;
-  if (host) statecraft().hosted(pk, host, true);
+  if (host) {
+    statecraft().hosted(pk, host, true);
+    // GDD Ch.07: the host of a signed peace — "huge prestige gain; boosts own international standing". Every capital watched it work.
+    set((st) => {
+      const deltas = { ...st.deltas };
+      useWorldStore.getState().nations.forEach((_n, id) => { if (id !== host && isSovereign(id)) deltas[dirKey(id, host)] = (deltas[dirKey(id, host)] ?? 0) + MEDIATION.success; });
+      return { deltas, rev: st.rev + 1 };
+    });
+  }
   if (agreed) return settleTable(get, set, pk, war, agreed, now);
 
   const outcome: WarOutcome = terms.winner
@@ -686,18 +694,6 @@ function signTreaty(
           WAR_RULES.indemnity.negotiated * terms.indemnityShare /
           ((PEACE.normalization.years * 360) / PEACE.normalization.everyDays))
       : 0;
-    // GDD Ch.07: the host of a signed peace — "huge prestige gain; boosts
-    // own international standing". Every capital watched it work.
-    let deltas = st.deltas;
-    if (talks.mediator) {
-      deltas = { ...st.deltas };
-      const host = talks.mediator;
-      useWorldStore.getState().nations.forEach((_n, id) => {
-        if (id === host || !isSovereign(id)) return;
-        const k = dirKey(id, host);
-        deltas[k] = (deltas[k] ?? 0) + MEDIATION.success;
-      });
-    }
     peace[pk] = {
       ...talks,
       stage: 'NORMALIZATION',
@@ -726,7 +722,7 @@ function signTreaty(
         until: now + PEACE.ratification.decreeHumiliationYears * 360 * 24,
       };
     }
-    return { peace, regimeEffects, deltas, rev: st.rev + 1 };
+    return { peace, regimeEffects, rev: st.rev + 1 };
   });
 
   const t = get().peace[pk];

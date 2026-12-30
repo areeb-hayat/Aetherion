@@ -56,7 +56,7 @@ for (const n of w.nations) {
   const inTowns = [...town.values()].reduce((a, b) => a + b, 0), rest = Math.max(all * 0.22, all - inTowns), k = inTowns > 0 ? (all - rest) / inTowns : 0;
   const g = l.reduce((t, p) => t + (good.get(p.id) ?? 1), 0) || 1, places = (p) => Math.sqrt((best.get(p.id) ?? []).length * (good.get(p.id) ?? 1)), v = l.reduce((t, p) => t + places(p), 0), u = l.reduce((t, p) => t + town.get(p.id) ** 0.6, 0);
   const share = l.map((p) => town.get(p.id) * k + rest * (0.25 * ((good.get(p.id) ?? 1) / g) + 0.35 * (v > 0 ? places(p) / v : (good.get(p.id) ?? 1) / g) + 0.4 * (u > 0 ? town.get(p.id) ** 0.6 / u : (good.get(p.id) ?? 1) / g))), sum = share.reduce((a, b) => a + b, 0);
-  l.forEach((p, i) => { p.data.population = Math.max(Math.min(20, Math.floor(all / l.length)), Math.round((all * share[i]) / sum)); });
+  l.forEach((p, i) => { p.data.population = Math.max(Math.min(20, Math.floor(all / l.length)), Math.round(sum > 0 ? (all * share[i]) / sum : all / l.length)); });
   l.reduce((a, b) => (b.data.population > a.data.population ? b : a)).data.population += all - l.reduce((t, p) => t + p.data.population, 0);
   for (const p of l) p.data.economy.gdp = p.data.population * 4000 + (p.data.economy.resourceOutput || 0);
 }

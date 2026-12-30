@@ -2913,7 +2913,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(d().openContact(PK, 'IND', 0) !== null, 'talks open');
     playPair(3000);
     const t = d().peace[PK];
-    if (t?.stage === 'NORMALIZATION' && t.mediator === host) {
+    if ((t?.stage === 'NORMALIZATION' && t.mediator === host) || (!t && !d().wars[PK])) { // (terms they wrote themselves are carried out on the spot)
       const gains = watch.map((x) => (d().deltas[dirKey(x, host)] ?? 0) - before.get(x)!);
       ok(gains.every((g) => g > MEDIATION.success * 0.5),
         `the peace is signed, and every capital thinks better of ${nameOf(host)} for it (${gains.map((g) => g.toFixed(1)).join(' ')})`);
