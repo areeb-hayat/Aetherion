@@ -6,6 +6,7 @@
  * countries. The land hides whatever lies on the far side of the globe. The words, units and buildings are drawn over it by React,
  * placed by `project` after every picture. Colours and widths: config/mapLook.
  */
+import { usePeoples } from '@/store/peoples';
 import { useLit } from '@/store/lit';
 import * as THREE from 'three';
 import { useLayers } from '@/features/map/layers';
@@ -242,6 +243,7 @@ export class GlobeScene {
       useAsked.subscribe((s) => { this.land.setAsked(!!s.asked); repaint(); }),
       useLit.subscribe((s, prev) => { if (s.rev !== prev.rev) { this.lit.value = s.ok ? 1 : 0; repaint(); } }),
       useNuclearStore.subscribe((s, prev) => { if (s.fallout !== prev.fallout && useUIStore.getState().activeOverlay === 'fallout') repaint(); }),
+      usePeoples.subscribe((s, prev) => { if (s.week !== prev.week || s.rev !== prev.rev) { const a = useUIStore.getState().activeOverlay; if (a === 'religion' || a === 'culture' || a === 'wish' || a === 'content' || a === 'support') repaint(); } }),
       // a peace has moved a border: every map is painted by owner
       useWorldStore.subscribe((s, prev) => { if (s.sovereigntyRev !== prev.sovereigntyRev) { this.syncLand('owners'); repaint(); } }),
       // a country is founded, renamed or flies another flag

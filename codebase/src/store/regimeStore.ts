@@ -18,6 +18,7 @@
  *  before, and a replayed campaign changes the same governments on the same
  *  days.
  */
+import { peoples } from '@/sim/peoples';
 import { whole, type Bits } from '@/sim/bits';
 import { coupDue, coupHook } from '@/store/moveState';
 import { PRESTIGE, losePrestige } from '@/store/prestige';
@@ -312,7 +313,7 @@ export const useRegimeStore = create<RegimeState>()(
           // Rented loyalty, plus what the dials are worth to the apparatus.
           boughtLoyalty: (get().loyalty[id] ?? 0) + policyEffects(id).loyalty,
           policy: policyEffects(id, familyOf(governmentFor(id))).legitimacy + effectsOf(id).legitimacy + siegeLegitimacy(id, gameHours),
-          earned: homePolitics().credit(id),
+          earned: homePolitics().credit(id), ranks: peoples.home(id),
           humiliation: still, badWar: !!sore?.war, pride: prideOf(id),
           // Who would actually do it (GDD Ch.13).
           officerMilitancy: officerMilitancy(popsFor(id, gameHours)),

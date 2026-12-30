@@ -1,4 +1,7 @@
 /** What the top bar says (docs/SPEC_SHIP.md 5): six values of the country and its eleven stocks, each with what a turn changes. It reads and changes nothing. */
+import { faithName, peopleName } from '@/sim/peoples';
+import { folkOf } from '@/store/peoples';
+import { useAsks } from '@/store/peoplesTurn';
 import { enrichers, fuelOf, loadedCount, warheadPlants, warheadsOf } from '@/store/warheads';
 import { amountNumber, amountOf } from '@/lib/amount';
 import { computingOf } from '@/store/research';
@@ -100,6 +103,12 @@ export interface AtomFact { n: number; loaded: number; says: string }
 export function atomFact(me = playerActor() ?? ''): AtomFact | null {
   const n = warheadsOf(me), loaded = loadedCount(me), fuel = fuelOf(me), on = enrichers(me, true).length + warheadPlants(me, true).length > 0; if (!n && !fuel && !on) return null;
   return { n, loaded, says: n ? `${n} nuclear ${n === 1 ? 'warhead' : 'warheads'}, ${loaded} of them loaded. Only a loaded one can be used.` : `No warhead yet. We hold ${Math.round(fuel)} kg of weapon fuel.` };
+}
+export interface FaithFact { text: string; says: string; bad: boolean; /** Regions that want to leave. */ loud: number }
+/** The greatest faith of the country, and whether a people wants out. */
+export function faithFact(me = playerActor() ?? ''): FaithFact | null {
+  const f = folkOf(me); if (!f) return null; const [id, share] = f.faiths[0], asks = Object.values(useAsks.getState().asks).filter((a) => a.nation === me);
+  return { text: `${Math.round(share * 100)}%`, bad: asks.length > 0, loud: asks.length, says: `${Math.round(share * 100)} in 100 are of one faith: ${faithName(id)}. ${asks.length ? `${asks.map((a) => peopleName(a.c)).join(', ')}: a region of theirs wants to leave.` : 'No region wants to leave.'}` };
 }
 /** Computing, beside Power, once a country has any or wants any. */
 export function computingFact(me = playerActor() ?? ''): GridFact | null {

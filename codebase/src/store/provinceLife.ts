@@ -311,6 +311,8 @@ export function* provincesSteps(h: number): Bits {
   // look at a seventh of those that move at the end of this turn
   for (let i = next % G.turns, k = 0; i < ids.length; i += G.turns, k++) if (k % 7 === day % 7) { if (k % 210 === day % 7) yield; const p = all.get(ids[i]); if (p?.nationId && p.data.population > 0) { scores[ids[i]] = score(ids[i]); if (births.length === born.length) births[ids[i]] = birthSum(ids[i]); } }
 }
+/** People who come (or leave, below nought) in a hundred a year, by its engines as last counted. */
+export function movesRate(pid: number): number { const p = provinces().get(pid); if (!p?.nationId || p.isSea || !(p.data.population > 0)) return 0; const m = middleOf(p.nationId); return drawOf(p) + G.follow * scoreOf(pid) - 100 * G.peopleSettle * people[pid] - m.people; }
 export const forgetProvinceLife = (): void => { seen = null; scores = new Float32Array(0); births = new Float32Array(0); flows = null; middles.clear(); wholes = null; dayDone = -1; };
 
 /* ---- who moves where ------------------------------------------------------------------------------------------------------------------------------------- */

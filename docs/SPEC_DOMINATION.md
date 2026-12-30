@@ -573,7 +573,9 @@ Arms, money or advisers for rebels or for one side of a war. Costs little, and h
 ## 14A. Peoples and faiths
 
 ### 14A.1 What a province is
-- **Every province has one culture and one religion**, the same in all its zones: that of the greater part of the people who really live there. A country can have as many as its provinces hold.
+- **Every province has a real mix of peoples and faiths** (owner, 2026-12-30), the same in all its zones: the greater part gives it its colour on the map, and its page shows the shares. A country can have as many as its provinces hold.
+- **People take their people and their faith with them.** Whoever moves for work changes the mix of the place they come to; whoever flees or is driven out leaves it changed. A province, and in time a country, can get another majority.
+- **Decisions are made for each people and each faith on its own**, in the whole country, with exceptions for single provinces.
 - **Religions are real denominations**, in families. Christianity: Catholic, Eastern Catholic, Eastern Orthodox, Oriental Orthodox, Lutheran, Reformed, Anglican, Evangelical and Pentecostal, Latter-day Saints. Islam: Sunni (Hanafi, Shafi'i, Maliki, Hanbali), Twelver Shia, Zaidi, Ismaili, Alawite, Ibadi. Druze. Judaism. Hinduism: Vaishnava, Shaiva, Shakta, Balinese. Buddhism: Theravada, Mahayana, Vajrayana. Sikhism. Jainism. Shinto. Chinese folk religion and Taoism. Korean and Vietnamese folk religion. Tengrist and shamanist. African traditional. Native American. Non-religious.
 - **Cultures are real peoples**, in families (Punjabi, Pashtun, Baloch and Sindhi are different, but the first three nearer to each other than to Han). Two provinces can be the same, related, or foreign to each other.
 
@@ -586,6 +588,10 @@ Arms, money or advisers for rebels or for one side of a war. Costs little, and h
 ### 14A.3 Minorities
 - **A province foreign to the country in culture or faith wants something**: at first rights, then self-rule, then a country of its own. The wish (0 to 100) is on its page with its causes.
 - Real restless regions begin with some of it. Conquered land has much more.
+- **Every province has two numbers of its own: how content its people are, and how far they stand behind the government**, each with its causes. Both count in the country's support and unrest.
+- **Who wants to leave: mostly minorities** (owner). A province of our own people does so only in a collapse: long war, hunger, no work.
+- **It asks first** (owner): a border or coastal province that has been unhappy for long demands a vote. We choose: let it vote, give it self-rule, spend on it, let it go as our vassal, or refuse. Refused and still unhappy, it rises; and if the rising wins it is gone.
+- **Letting go as a vassal is done on the map** (owner): click as many provinces as you like, they go together as one country.
 - **Risen and won, it becomes a new country** (with its real would-be name where there is one), or joins a neighbour of its own culture that wants it.
 - A quiet minority with rights is a gain: trade with its kin, good soldiers, a warmer world.
 
@@ -601,7 +607,8 @@ Arms, money or advisers for rebels or for one side of a war. Costs little, and h
 
 - **They are shown as what they are:** a sober window with the numbers and the consequences, no pictures, a second question before it is done, and a place in the history of the country and in the losses of the war. No goal, praise or reward ever asks for them.
 - **How hard the world punishes them depends on power** (owner). The weak: sanctions from nearly all, broken alliances, a reason for war for all kin. The strong, with a bomb, many buyers or a veto, get away with more: words and few sanctions. **Never without a price:** resistance for a generation, refugees, workers and taxes lost, support at home, and trials if the war is lost.
-- **The computer's countries** do it only under brutal governments, and seldom. You can condemn it, take in the refugees, send help, or go to war for it.
+- **Cruelty can win support at home** (owner): under a harsh government (army rule, one party, religious law) the majority stands closer behind it for a time when a minority is pressed. The same rule for all, us too. The gain is short, the price is long: resistance, people who flee, lost work and taxes, sanctions, kin countries that turn away.
+- **The computer's countries** do it only under brutal governments, and seldom. Army governments press their minorities to hold on to power. You can condemn it, take in the refugees, send help, or go to war for it.
 
 ### 14A.5 The place of religion in the state
 A law with five steps: **no religion allowed, secular, favoured religion, state religion, religious law.** Each changes support by faith, relations, research, unrest, and which acts are open. Changing it takes time and angers those who lose by it.
@@ -612,6 +619,10 @@ A law with five steps: **no religion allowed, secular, favoured religion, state 
 - **The country's page:** a part "Peoples and faiths" with shares, laws and acts. Other countries' pages show theirs.
 - **The province's page:** its people, faith, how far assimilated, what they want.
 - **Diplomacy:** the reasons for warmth or coldness name faith and culture.
+
+### 14A.6a Views of the map (owner, 2026-12-30)
+- **One button, every view.** Countries, peoples, faiths, wish to leave, content, support, people, growth, output, what a place is worth, what it leaves us, jobs, food and each good, terrain, season and weather, roads, health of works, units, who holds the ground.
+- **From afar each province has its colour and figure; close up each zone has its own.** Every view has its key with the numbers, and says whose it is.
 
 ### 14A.7 With everything else
 - **Resistance and rebels (5.4)** rise with difference, fall with rights. **War goals (12.1):** free or protect our kin. **Peace (12.2):** rights for a minority, handing back a kindred province. **Crises (14):** a banned feast, a burnt holy place, a language law, pilgrims. **Requests (14.1)** from minorities ask for schools in their language, or a holy place. **Agents:** stir up or calm a people abroad. **Recruiting:** fewer volunteers from a people that wants to leave, and they fight worse against their kin. **Migration:** people go first to their kin. **Domination (15):** a province that wants to leave counts half, as occupied land does.
@@ -659,7 +670,62 @@ A law with five steps: **no religion allowed, secular, favoured religion, state 
 ### 14B.7 The others do all of this too
 - Brutal governments raze, drive out and settle, seldom. Others tear down what they do not need, found towns in empty land, and rename what they have won. They hold sanctions against each other and against us by the same rules.
 
+
+## 14C. Seasons, weather and disasters (owner, 2026-12-30)
+
+### 14C.1 Seasons
+- **Four seasons, by the date and by where a place lies**: turned round south of the equator, wet and dry instead of warm and cold in the tropics. The turn button and the map show which it is.
+- **Winter puts snow on the ground**: always on high mountains, in winter on highlands and in cold countries, further down the colder it is. It is drawn on the map and comes and goes softly.
+- **Snow makes war hard**: marching in snowy highlands takes far longer, supplies use more, units without them lose health, attacks in the mountains are weaker. Mountain troops hardly mind. Roads and rail are cleared and help more than in summer. Mud in the thaw and the rains slows wheels.
+- **The seas**: ice shuts cold harbours, storms hinder ships and aircraft.
+- **Food follows the harvest**: farms give most in late summer and autumn and little in winter. A country eats every turn: whoever has no stores buys dear, for the whole half of the earth needs it at the same time. Barns (food stores) hold more.
+- **Cold takes Energy**: more is burnt for warmth in winter, more Power in great heat.
+
+### 14C.2 Disasters
+- **Real, seasonal and seldom.** Each belongs to its season and its ground: **floods** only in zones on a river (and below a broken dam) in the rains or the thaw; **storms** (typhoons, hurricanes, cyclones) only on warm coasts in their months, moving inland and dying out; **droughts** in dry lands in the hot season, for many turns; **heat and wildfires** in dry forest and savanna in summer; **blizzards** in cold lands in winter; **earthquakes** only on the great faults, any time; **landslides** on steep wet ground; **volcanoes** where they stand; **epidemics** where people live close and hospitals are few.
+- **How often**: a large country has one that needs its attention about once in twenty turns or more, and a terrible one once in some years. Small ones pass in the week's report.
+- **What they do is what is there**: people die and lose homes in the zones they hit, buildings lose health, crops fail, roads and dams break. Nothing is lost by a dice on the whole country.
+- **What we can do**: before: dikes on river zones, storm shelters, fire and rescue, hospitals, stores of food, a weather warning a turn ahead when we know how. After: a window with what is hit, how many, what it costs: send the army, open the stores, ask for help, rebuild. How we act counts in the support of that province; help from others, or to others, warms relations.
+- **They are seen**: rain and rising water over the river's zones, a turning storm that moves over the sea, cracked yellow land, smoke and fire, snow, shaking and dust, each with its sign, for as long as it lasts. Calm movement is kept for who wants less of it.
+
+### 14C.3 One world, not parts beside each other
+Drought raises the price of food and the anger of the hungry; people leave a flooded poor province for a rich one and bring their faith; a cold winter stops an attack in the mountains; a storm that breaks a harbour stops the trade through it; a badly helped minority wants to leave sooner. Every effect goes through the numbers the rest of the game already uses, and each number names its causes.
+
 ---
+
+## 14D. People without a home (owner, 2026-12-30)
+
+### 14D.1 When a camp must be built
+
+- People lose their homes when a dam floods their land, a town is razed, a disaster or a war drives them out, or when they flee here from another country.
+- Each such group is a demand with a number, a cause and a deadline of a few turns: place a camp for them. The turn can always be ended.
+- A camp stands on a free zone of the same province or of one that touches it; for people from abroad, of a province at that border. The zones that will do light up on the map, and the minimap shows them too.
+- After the deadline, whoever has no roof begins to die, more in winter and more where food is short. Disease breaks out among them and spreads to our own people in the province and then to its neighbours. Each turn costs approval, prestige and calm, until there is room for all.
+- Hospitals, clean water and food slow the disease; a camp that is too full feeds it.
+
+### 14D.2 The border
+
+- People who flee stand at the border and we are asked. We may refuse them, at a price: some die there, others go to other neighbours, we lose prestige and the goodwill of their kin and of open countries. Those at home who dislike strangers approve.
+
+### 14D.3 What a camp becomes
+
+- A camp, an informal settlement, a village and a suburb make the people of their zone grow fast, and each costs money and food to run. A click on it opens how it is run, from bare to very good, with the price a turn and what it brings.
+- Run badly: deaths, disease and anger. Run well: the people there take root in the zone and find work.
+- Run very well for long enough, a camp turns into an informal settlement by itself, then into a village or suburb, and at last into a town of its own, so that a province can have a second urban zone.
+- It can also be raised by hand for money, or taken down once it is empty; taking it down with people in it drives them out again, and is judged as such.
+- When their home is safe again most people go back. The longer they have stayed, the more of them settle for good, and they bring their people and their faith into the province (14A).
+- On the map each stage has its own look and fits the land around it: tents, then huts, then houses, then a town.
+
+### 14D.4 The others
+
+- Other countries face the same demands by the same rules: poor and harsh ones often fail them, and their refugees move on to us.
+
+## 14E. Every alert leads to its place (owner, 2026-12-30)
+
+- Nobody can be expected to know where things are, or what a province is called. Everything that happens and matters to us raises an alert, and every alert that has a place carries a button that moves the map there and marks the place until it has been seen.
+- This holds for the news, letters and decisions, waiting work, the turn report, pages and lists: wherever a province, zone, unit, building or battle is named, a click shows it on the map.
+- Alerts of one kind in one region are put together, so that they inform and do not bury. What cannot wait stands first.
+- The place itself carries a sign on the map as long as the matter is open: a demand for a camp, a rising, a disaster, an attack, a vote, a works that stands still.
 
 ## 15. Winning and losing
 
@@ -756,6 +822,10 @@ Each slice ends with a game that can be played, its own checks, all older checks
 | 13c | Razing, driving out, founding and renaming; the engine of sanctions and embargoes | 13b |
 | 13d | Growth and moving between provinces | 13a |
 | 13e | Technology, design, factory, unit: the base technologies, who knows what, licences, locked buildings, cost and prestige, any number at once | 11, 12 |
+| 13f | Seasons, weather and disasters, seen on the map | 13b |
+| 13g | Every view of the map, provinces from afar and zones close up; letting land go by clicking it on the map | 13b |
+| 13h | People without a home: demands for camps, the border, disease, camps that are run and grow into towns | 13c, 13f |
+| 13i | Every alert leads to its place on the map, and the place carries a sign | 13h |
 | 14 | War goals, score, peace on the map | 13c |
 | 15 | The arms and goods market: one place for everything military, licences and technology | 11, 10, 13e |
 | 16 | The other countries: plans, building, research, war; difficulty | 9, 12, 15 |
@@ -859,6 +929,17 @@ From the third message, also mine:
 - 13d: births are each province's own: its hospitals, schools, university, homes and sport raise them; hunger, dark towns, unrest, war, siege, ash and crowding lower them. The country's people are the sum of its provinces.
 - 13d: people move only inside a country, to where a person earns more; young, growing countries move more than old ones. The poorest places stand still or shrink by themselves; only our own orders empty a place faster.
 - 13d: the People tab says births, who comes or leaves in a turn, where to, and what would keep them; the people's map has a second view, How they grow (red loses people).
+- A camp in very good condition for long becomes a town of its own: I read "giving the province too" as the province getting a second urban zone.
+- The deadline for a camp is six turns for people from abroad and for war, four after a disaster; a dam or a razing we order ourselves shows the places for a camp in its own window before we confirm.
+- How a camp is run has four steps: bare, enough, good, very good. The first step is what it gets if nothing is chosen.
+- Self-rule and other rights that a country already gives on the first day are in its budget already; only changes cost or save money.
+- Acts that a country has long practised on the first day still change people, but at an eighth of the pace: most of their work is done.
+- A region that rises and holds half of its provinces goes its own way; it joins its kin next door only if that country is at least half its size.
+- There is now room for 24 new countries in a campaign instead of 8.
+- Unanswered letters now take their default answer in full, also those about nuclear weapons.
+- Razing (13c): the window offers three fates (move within the country, drive over the border, kill), shows the numbers and what each government would do, and asks twice. Not possible in our own capital, nor against the greater part of our own people.
+- Sanctions (13c): a government speaks from 32 points, puts on sanctions from 46, stops all trade from 66; words after one turn, the first to act after two, those who follow them from five; it fades in 2 to 8 years, faster once the land is given back, those who suffered are paid, or another government rules.
+- Founding (13c): 5,000 to 400,000 people from another province of ours, at most a quarter of it; they bring their people and faith along. On taken land it counts as a crime.
 
 ---
 
@@ -916,6 +997,8 @@ From the third message, also mine:
 | Nuclear weapons: counter, a real way there, in the tree, never intercepted, only silos, submarines and bombers; fear, embargoes, sides, world war | 6A |
 | Friends turn against our enemy in a war | 12.4b |
 | Religions with denominations and cultures for each province; kin as allies; joint enemies; conversion, expulsion, massacres, rights, assimilation, independence; header, map filter, country page | 14A |
+| Forced to house refugees and the displaced; camps that are run, sicken or grow into towns | 14D |
+| Alerts for everything, each leading to its place on the map | 14E |
 | Requests from real places for what they lack | 14.1 |
 | Extra for much of one resource; an effect of each on its province; the top producers | 8.6 |
 | Groups, rebels, war goals, proxy wars, turn report, difficulty, filters | 5.2, 5.4, 12.1, 12.5, 11.3, 13, 8.7 |

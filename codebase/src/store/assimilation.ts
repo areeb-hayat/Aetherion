@@ -9,7 +9,7 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { gameDate, money } from '@/lib/format';
 import { ASSIMILATE as A, WAYS, type Way, type WayDef } from '@/config/assimilate';
-import { cultureOf } from '@/config/people';
+import { peoples } from '@/sim/peoples';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { setNewLandSource, setPlaceSource, settleShare } from '@/sim/homeChannel';
 import { dirKey } from '@/sim/diplomacy';
@@ -63,7 +63,7 @@ export function paceOf(pid: number, x: Settling, paid = true): Pace {
   const from = taken()[pid]?.from ?? '', by = x.by, d = provinceDev(pid), p = place(pid)!, sites = useBuildingStore.getState().sites[pid] ?? [];
   const has = (...codes: string[]) => sites.some((s) => codes.includes(s.code) && s.doneAt <= useSimStore.getState().gameHours);
   const roads = by === me() ? useEconomyStore.getState().levels(pid).infrastructure : baseInfra(p, devIndex(getNationStat(by)?.gdpPerCapita ?? 0)).infrastructure;
-  const like = cultureOf(from) === cultureOf(by), helps = [
+  const like = peoples.like(pid, by) >= 0.5, helps = [
     { label: 'Soldiers stand there', has: soldiersAt(pid, by) > 0, adds: A.soldiers },
     { label: 'A school or a university', has: has('LIF-01', 'CIV-02'), adds: A.schools },
     { label: 'Work for its people', has: d.unemployed <= (p.data.population || 1) * A.idle, adds: A.work },

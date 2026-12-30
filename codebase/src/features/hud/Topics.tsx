@@ -1,4 +1,6 @@
 /** The cards that are about no place on the map (S13): one for each topic of a lens (config/hud). What used to stand in the six drawers, one thing at a time. */
+import { Sanctions } from '@/features/pages/SanctionsPage';
+import { Peoples } from '@/features/pages/PeoplesPage';
 import { Producers } from '@/features/market/Producers';
 import { StepsList } from '@/features/district/NextSteps';
 import { amountNumber, amountOf } from '@/lib/amount';
@@ -231,6 +233,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'nation.government': return <><Ministers me={me} /><div className="panel-cols"><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><Section id="gov.flag" title="Our flag" picture="prestige"><OurFlag key={me} target={me} /></Section><HomeFront me={me} /></div></>;
     case 'nation.policy': return <><Laws me={me} /><div className="page-more panel-cols"><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></div></>;
     case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;
+    case 'nation.peoples': return <Peoples me={me} />;
     case 'people.security': return <SecurityTab nation={me} />;
     case 'people.standing': return <StandingTab nation={me} />;
     case 'briefing': return <BriefingPanel />;
@@ -263,6 +266,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'world.countries': return <Countries me={me} />;
     case 'trade': return <TradePanel />;
     case 'world.relations': return <Relations />;
+    case 'world.sanctions': return <Sanctions me={me} />;
     case 'world.abroad': return <AbroadTab nation={me} />;
     case 'world.un': return <><UnTab /><SummitTab /></>;
   }

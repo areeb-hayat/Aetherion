@@ -1,0 +1,452 @@
+# WHO LIVES WHERE (docs/SPEC_DOMINATION.md 14A.1). Read by build-peoples.mjs.
+# The greater part of the people who really live in a region: its people (culture) and its denomination. A place counts as "none" only where more than about half have no religion.
+# COUNTRY Culture faith | Region,Region: Culture faith !restless | @Town,Town: ... Later rules win. Region>N30 is its part north of 30 degrees; >S >E >W likewise. !n: how much it wants to leave today, 0 to 100.
+# From general knowledge of censuses and surveys (Pew, national censuses, Ethnologue); regions are those of Natural Earth.
+#
+# families: people who are nearer to each other than to others
+= Nordic: Danish Norwegian Swedish Icelandic Faroese
+= German: German Bavarian Austrian Swiss_German Dutch Fleming Frisian Alsatian Luxembourgish
+= British: English Scottish Welsh Irish Ulster_Scot
+= Latin_European: French Breton Corsican Walloon Romand Spanish Catalan Basque Galician Portuguese Italian Sicilian Sardinian Maltese Romanian Moldovan
+= West_Slavic: Polish Czech Slovak
+= East_Slavic: Russian Ukrainian Belarusian
+= South_Slavic: Serb Croat Bosniak Slovene Montenegrin Macedonian Bulgarian
+= Romani: Roma
+= Baltic: Latvian Latgalian Lithuanian
+= Finno-Ugric: Finnish Estonian Sami Hungarian Komi Udmurt Mari Mordvin
+= Greek_and_Albanian: Greek Albanian
+= North_American: African_American American Southern_American Hispanic_American English_Canadian French_Canadian Acadian Cajun
+= Australasian: Australian New_Zealander
+= Latin_American: Mexican Central_American Cuban Dominican Puerto_Rican Colombian Venezuelan Ecuadorian Peruvian Camba Chilean Argentine Uruguayan Paraguayan Brazilian Gaucho
+= Caribbean: West_Indian Haitian French_Caribbean Dutch_Caribbean Indo-Caribbean
+= First_American: Maya Zapotec Quechua Aymara Mapuche Amazonian Miskito Guna Inuit Dene Navajo Greenlandic
+= Arab: Egyptian Levantine Palestinian Iraqi Najdi Hejazi Gulf_Arab Omani Yemeni Mehri Libyan Maghrebi Sahrawi Moor Sudanese_Arab Chadian_Arab Bedouin
+= Berber: Kabyle Chaoui Riffian Shilha Mozabite Tuareg
+= Jewish: Israeli
+= Iranian: Persian Kurdish Lur Gilaki Mazandarani Baloch Pashtun Tajik Pamiri Hazara Aimaq Ossetian Talysh Nuristani
+= Turkic: Turkish Azerbaijani Turkmen Uzbek Kazakh Kyrgyz Uyghur Karakalpak Tatar Bashkir Chuvash Gagauz Karachay Yakut Tuvan Altai
+= Caucasian: Georgian Armenian Abkhaz Chechen Dagestani Circassian Lezgin
+= North_Indian: Hindi Rajasthani Bihari Chhattisgarhi Pahari Dogra Kashmiri Punjabi Saraiki Sindhi Muhajir Gujarati Marathi Konkani Bengali Odia Assamese Nepali Sinhalese Dhivehi Rohingya Santhal South_Asian_Workers
+= South_Indian: Tamil Telugu Kannada Malayali Lankan_Moor
+= Himalayan: Tibetan Ladakhi Balti Sherpa Bhutanese Naga Mizo Meitei Khasi Arunachali Chakma
+= Burmese: Bamar Rakhine Chin Kachin Karen Karenni Shan Mon
+= Tai: Thai Isan Lao Dai Zhuang Tay
+= Khmer_and_Vietnamese: Vietnamese Khmer Montagnard Hmong
+= Chinese: Manchu Han Hui Cantonese Hokkien Taiwanese Miao Yi
+= Mongolian: Mongol Buryat Kalmyk
+= Siberian: Nenets Chukchi
+= Korean: Korean
+= Japanese: Japanese Ryukyuan
+= Malay: Malay Javanese Sundanese Acehnese Minangkabau Batak Banjar Bugis Minahasan Butonese Balinese Sasak Florenese Timorese Moluccan Dayak Bajau
+= Filipino: Tagalog Ilocano Visayan Hiligaynon Bicolano Moro Igorot
+= Melanesian: Papuan Bougainvillean Tolai Melanesian Fijian Kanak
+= Polynesian: Maori Polynesian Micronesian Hawaiian
+= Aboriginal: Aboriginal Formosan
+= Horn_of_Africa: Amhara Tigrinya Tigre Oromo Somali Afar Sidama Beja Berta
+= Nile: Nubian Dinka Nuer Bari Azande Toposa Fur Nuba Funj Luo Acholi Lango Lugbara Karamojong Turkana Kalenjin Maasai Teso
+= Sahel: Hausa Fulani Kanuri Kanembu Toubou Zaghawa Maba Zarma Songhai Sara Runga
+= Mande: Bambara Mandinka Soninke Susu Mende Kpelle Dan
+= West_African: Wolof Serer Diola Balanta Temne Senufo Mossi Gurma Bobo Lobi Dagomba Dagaaba Akan Baoule Kru Ga Ewe Kabye Fon Bariba Yoruba Edo Igbo Ijaw Ibibio Tiv Jukun Berom Nupe Igala Idoma Creole_African
+= Central_African: Fang Bubi Bamileke Bamenda Duala Gbaya Banda Mongo Teke Mbochi Kongo Kimbundu Ovimbundu Chokwe Nganguela Luba Kusu Punu Nande Shi
+= East_African: Swahili Mijikenda Kikuyu Kamba Luhya Ganda Nyankole Nyoro Soga Rwandan Rundi Sukuma Gogo Chagga Haya Hehe Nyakyusa Comorian
+= Southern_African: Bemba Lozi Tonga Chewa Lunda Tumbuka Yao Makua Sena Tsonga Shona Ndebele Tswana Sotho Pedi Zulu Xhosa Swazi Ovambo Herero Nama Kavango Afrikaner
+= Malagasy: Merina Betsileo Betsimisaraka Sakalava Antandroy
+#
+# Asia
+CHN Han none | Fujian: Hokkien folk | Guangdong: Cantonese folk | Zhejiang,Jiangxi,Hainan,Hunan: Han folk | Guangxi: Zhuang folk | Guizhou>E107.3: Miao folk | Xinjiang: Uyghur hanafi !50 | Xinjiang>N44: Kazakh hanafi !18 | Xizang: Tibetan vajrayana !55 | Qinghai: Tibetan vajrayana !35 | Sichuan>W102: Tibetan vajrayana !35 | Sichuan>S29>W103.4: Yi folk | Yunnan>N27.3>W100: Tibetan vajrayana !20 | Yunnan>S24: Dai theravada | Ningxia: Hui hanafi !8 | Gansu>S36>W103.4: Hui hanafi !8 | Inner Mongol>N43.2: Mongol vajrayana !12 | Jilin>E128.5: Korean none | @Urumqi,Shihezi,Karamay,Xining: Han none | @Kashgar,Hotan: Uyghur hanafi !60
+TWN Taiwanese folk | Taitung,Hualien: Formosan catholic
+HKG Cantonese folk
+MAC Cantonese folk
+MNG Mongol vajrayana | Bayan-Ölgiy: Kazakh hanafi
+KOR Korean none
+PRK Korean none
+JPN Japanese shinto | @Naha: Ryukyuan shinto !12
+IND Hindi vaishnava | Rajasthan: Rajasthani vaishnava | Bihar,Jharkhand: Bihari vaishnava | Chhattisgarh: Chhattisgarhi vaishnava | Himachal Pradesh,Uttarakhand: Pahari shaiva | Jammu and Kashmir: Kashmiri hanafi !60 | Jammu and Kashmir>S33.2: Dogra vaishnava | Ladakh: Ladakhi vajrayana !8 | @Kargil: Balti twelver !10 | Gujarat,Dadra and Nagar Haveli and Daman and Diu: Gujarati vaishnava | Maharashtra: Marathi vaishnava | Goa: Konkani vaishnava | Andhra Pradesh: Telugu vaishnava | Telangana: Telugu shaiva | Karnataka: Kannada shaiva | Tamil Nadu: Tamil shaiva | Kerala: Malayali vaishnava | @Malappuram: Malayali shafii | Lakshadweep: Malayali shafii | West Bengal: Bengali shakta | @Darjiling: Nepali shaiva !20 | @Murshidabad,Baharampur: Bengali hanafi | Tripura,Andaman and Nicobar: Bengali shakta | Odisha: Odia vaishnava | Assam: Assamese vaishnava !15 | Assam>W90.6: Bengali hanafi | Sikkim: Nepali shaiva | Arunachal Pradesh: Arunachali evangelical !8 | Arunachal Pradesh>W92.4: Tibetan vajrayana | Nagaland: Naga evangelical !40 | Manipur: Meitei vaishnava !35 | Mizoram: Mizo reformed !12 | Meghalaya: Khasi reformed !12 | Punjab: Punjabi sikh !18
+PAK Punjabi hanafi | Punjab>S30.4: Saraiki hanafi !6 | Sind: Sindhi hanafi !10 | @Karachi,Hyderabad: Muhajir hanafi | Baluchistan: Baloch hanafi !48 | Baluchistan>N30.1>E66.3: Pashtun hanafi !15 | K.P.: Pashtun hanafi !10 | F.A.T.A.: Pashtun hanafi !30 | Azad Kashmir: Kashmiri hanafi !15 | Northern Areas: Balti twelver !12 | @Gilgit,Karimabad: Balti ismaili !12
+BGD Bengali hanafi | @Rangamati,Bandarban,Khagrachhari: Chakma theravada !25
+NPL Nepali shaiva | Janakpur: Bihari shaiva !10 | Sagarmatha>N27.5: Sherpa vajrayana
+BTN Bhutanese vajrayana | Geylegphug,Samdrup Jongkhar: Nepali shaiva !15
+LKA Sinhalese theravada | Yāpanaya,Kilinŏchchi,Mannārama,Mulativ,Vavuniyāva,Maḍakalapuva,Trikuṇāmalaya: Tamil shaiva !40 | Ampāra: Lankan_Moor shafii | Nuvara Ĕliya: Tamil shaiva
+MDV Dhivehi shafii
+AFG Pashtun hanafi | Hirat,Badakhshan,Parwan,Kapisa,Takhar,Kabul,Baghlan,Balkh,Badghis: Tajik hanafi !12 | Faryab,Jawzjan,Sari Pul,Samangan,Kunduz: Uzbek hanafi !12 | Bamyan: Hazara twelver !25 | Uruzgan>N33.3,Ghazni>W67.6: Hazara twelver !25 | Ghor: Aimaq hanafi | Nuristan: Nuristani hanafi | Nimroz: Baloch hanafi
+IRN Persian twelver | Kordestan: Kurdish shafii !30 | Kermanshah,Ilam: Kurdish twelver !10 | West Azarbaijan: Azerbaijani twelver !10 | West Azarbaijan>S37.2: Kurdish shafii !30 | East Azarbaijan,Ardebil,Zanjan: Azerbaijani twelver !10 | Khuzestan: Lur twelver | Khuzestan>S32>W49.3: Iraqi twelver !28 | Lorestan,Kohgiluyeh and Buyer Ahmad,Chahar Mahall and Bakhtiari: Lur twelver | Sistan and Baluchestan: Baloch hanafi !40 | @Zabol: Persian twelver | Golestan>N37.1: Turkmen hanafi !8 | Gilan: Gilaki twelver | Mazandaran: Mazandarani twelver
+IRQ Iraqi twelver | Al-Anbar,Ninawa,Sala ad-Din: Iraqi hanafi !18 | Diyala: Iraqi hanafi !10 | Dihok,Arbil,As-Sulaymaniyah: Kurdish shafii !55 | At-Ta'mim: Kurdish shafii !40 | @Sinjar: Kurdish yazidi !30
+SYR Levantine hanafi | Lattakia,Tartus: Levantine alawite !35 | As Suwayda',HaZafon: Levantine druze !35 | Hasaka (Al Haksa): Kurdish shafii !45 | Dayr Az Zawr: Bedouin hanafi
+LBN Levantine eastcatholic | An Nabatiyah,South Lebanon,Beqaa: Levantine twelver | North Lebanon: Levantine hanafi
+ISR Israeli judaism | HaZafon: Levantine shafii !20
+PSX Palestinian shafii
+JOR Levantine hanafi | @Ma`an,Al Mafraq,`Aqaba: Bedouin shafii
+SAU Najdi hanbali | Makkah,Al Madinah,Tabuk: Hejazi hanbali !5 | `Asir,Al Bahah,Jizan: Yemeni shafii | Najran: Yemeni ismaili !10 | @Al Qatif,Al Hufuf: Gulf_Arab twelver !18
+YEM Yemeni shafii | Sa`dah,Amran,Sana'a,Hajjah,Dhamar,Al Mahwit,Al Jawf: Yemeni zaidi !25 | Lahij,Abyan,Shabwah,Hadramawt,Al Dali': Yemeni shafii !38 | @Aden: Yemeni shafii !45 | Al Mahrah: Mehri shafii !20
+OMN Omani ibadi | Dhofar: Mehri shafii !8 | Ash Sharqiyah South,Musandam: Omani shafii
+ARE Gulf_Arab maliki
+QAT Gulf_Arab hanbali
+KWT Gulf_Arab maliki
+BHR Gulf_Arab twelver
+TUR Turkish hanafi | Diyarbakir,Mardin,Siirt,Sirnak,Hakkari,Van,Bitlis,Mus,Agri,Bingöl: Kurdish shafii !40 | Sanliurfa,Iğdir,Adiyaman: Kurdish shafii !22 | Tunceli: Kurdish alevi !35 | Hatay: Levantine alawite
+CYP Greek orthodox
+CYN Turkish hanafi
+ESB English anglican
+WSB English anglican
+CNM Greek orthodox
+GEO Georgian orthodox | Abkhazia: Abkhaz orthodox !70 | Shida Kartli>N42.15: Ossetian orthodox !60 | Samtskhe-Javakheti>S41.6: Armenian oriental !12 | Kvemo Kartli: Azerbaijani twelver
+ARM Armenian oriental
+AZE Azerbaijani twelver | Qusar,Xaçmaz: Lezgin shafii !8 | Zaqatala,Qax,Şəki: Azerbaijani hanafi | Lerik: Talysh twelver
+KAZ Kazakh hanafi | North Kazakhstan,Qostanay: Russian orthodox !12
+KAB Russian orthodox
+KGZ Kyrgyz hanafi | @Osh,Uzgen: Uzbek hanafi !12
+TJK Tajik hanafi | Gorno-Badakhshan: Pamiri ismaili !25
+UZB Uzbek hanafi | Karakalpakstan: Karakalpak hanafi !20 | Samarkand,Bukhoro: Tajik hanafi
+TKM Turkmen hanafi
+MMR Bamar theravada | Rakhine: Rakhine theravada !45 | Rakhine>N20.5>W92.8: Rohingya hanafi !50 | Chin: Chin evangelical !40 | Kachin: Kachin evangelical !45 | Shan: Shan theravada !40 | Kayin: Karen theravada !45 | Kayah: Karenni catholic !45 | Mon: Mon theravada !25
+THA Thai theravada | Nakhon Phanom,Maha Sarakham,Chaiyaphum,Udon Thani,Khon Kaen,Bueng Kan,Ubon Ratchathani,Sakon Nakhon,Kalasin,Loei,Roi Et,Yasothon,Mukdahan,Amnat Charoen,Nong Bua Lam Phu,Nong Khai: Isan theravada | Surin,Buri Ram,Si Sa Ket: Khmer theravada | Pattani,Yala,Narathiwat: Malay shafii !45 | Satun: Malay shafii !8 | Mae Hong Son: Karen theravada
+LAO Lao theravada | Houaphan,Phôngsali,Xiangkhoang,Oudômxai,Louang Namtha: Hmong shaman !8
+KHM Khmer theravada | Rôtânôkiri,Môndól Kiri: Montagnard shaman
+VNM Vietnamese vietfolk | Cao Bằng,Hà Giang,Lạng Sơn,Tuyên Quang,Đông Bắc: Tay vietfolk | Son La,Điện Biên,Lai Chau,Lào Cai: Hmong shaman !8 | Gia Lai,Kon Tum,Đắk Lắk,Đắk Nông: Montagnard evangelical !18 | Trà Vinh,Sóc Trăng: Khmer theravada | An Giang: Vietnamese mahayana
+MYS Malay shafii | Sarawak: Dayak evangelical !15 | Sabah: Bajau shafii !15 | Pulau Pinang: Hokkien mahayana
+SGP Hokkien mahayana
+BRN Malay shafii
+IDN Javanese shafii | Jawa Barat,Banten: Sundanese shafii | Aceh: Acehnese shafii !30 | Sumatera Utara: Malay shafii | Sumatera Utara>S2.9>W99.9: Batak lutheran | Sumatera Barat: Minangkabau shafii | Riau,Jambi,Kepulauan Riau,Sumatera Selatan,Bangka-Belitung,Bengkulu: Malay shafii | Kalimantan Barat,Kalimantan Tengah: Dayak catholic | Kalimantan Selatan,Kalimantan Timur: Banjar shafii | Sulawesi Selatan,Sulawesi Barat,Sulawesi Tengah: Bugis shafii | Sulawesi Tenggara,Gorontalo: Butonese shafii | Sulawesi Utara: Minahasan reformed | Bali: Balinese balinese | Nusa Tenggara Barat: Sasak shafii | Nusa Tenggara Timur: Florenese catholic | Nusa Tenggara Timur>S9.2>E123.3: Timorese reformed | Maluku: Moluccan reformed !12 | Maluku Utara: Moluccan shafii | Papua,Papua Barat: Papuan reformed !50
+TLS Timorese catholic
+PHL Tagalog catholic | Abra,Ilocos Norte,La Union,Pangasinan,Cagayan,Isabela,Quirino,Nueva Vizcaya: Ilocano catholic | Apayao,Benguet,Ifugao,Kalinga,Mountain Province: Igorot catholic | Camarines Sur,Albay,Sorsogon,Catanduanes,Masbate: Bicolano catholic | Aklan,Antique,Capiz,Iloilo,Guimaras,Negros Occidental: Hiligaynon catholic | Agusan del Norte,Agusan del Sur,Biliran,Bohol,Bukidnon,Camiguin,Cebu,Davao Oriental,Davao del Norte,Davao,Sarangani,Surigao del Norte,Samar,Lanao del Norte,Leyte,Misamis Occidental,Negros Oriental,Eastern Samar,Northern Samar,Davao del Sur,Siquijor,General Santos,Southern Leyte,Surigao del Sur,Zamboanga del Norte,Zamboanga del Sur,Sultan Kudarat: Visayan catholic | Lanao del Sur,Basilan,Sulu,Tawi-Tawi,Cotabato: Moro shafii !38
+# Europe
+RUS Russian orthodox | Tatarstan: Tatar hanafi !12 | Bashkortostan: Bashkir hanafi !8 | Chechnya: Chechen shafii !45 | Dagestan: Dagestani shafii !25 | Kabardin-Balkar: Circassian hanafi !12 | Karachay-Cherkess: Karachay hanafi !10 | North Ossetia: Ossetian orthodox | Kalmyk: Kalmyk vajrayana !6 | Tuva: Tuvan vajrayana !12 | Buryat: Buryat vajrayana !6 | Sakha (Yakutia): Yakut shaman !10 | Chuvash: Chuvash orthodox | Mariy-El: Mari orthodox | Udmurt: Udmurt orthodox | Mordovia: Mordvin orthodox | Komi: Komi orthodox | Khakass,Gorno-Altay: Altai shaman | Yamal-Nenets,Nenets: Nenets shaman | Chukchi Autonomous Okrug: Chukchi shaman
+UKR Ukrainian orthodox | L'viv,Ternopil',Ivano-Frankivs'k: Ukrainian eastcatholic | Crimea: Russian orthodox !35 | Donets'k,Luhans'k: Ukrainian orthodox !22
+BLR Belarusian orthodox | Grodno: Belarusian catholic
+MDA Moldovan orthodox | Comrat: Gagauz orthodox !25 | Stîngă Nistrului,Camenca,Bender: Russian orthodox !60
+ROU Romanian orthodox | Harghita: Hungarian catholic !12
+BGR Bulgarian orthodox | Kardzhali,Razgrad: Turkish hanafi !8
+SRB Serb orthodox | Severno-Backi: Hungarian catholic | @Novi Pazar: Bosniak hanafi !15 | Pcinjski>S42.5: Albanian hanafi !20
+MNE Montenegrin orthodox
+XKX Albanian hanafi | Leposavić: Serb orthodox !65
+MKD Macedonian orthodox | Tetovo,Mavrovo and Rostusa: Albanian hanafi !22
+ALB Albanian hanafi | @Lezhe: Albanian catholic
+BIH Bosniak hanafi | Banja Luka,Doboj,Bijeljina,Vlasenica,Foča,Trebinje: Serb orthodox !45 | West Bosnia,Herzegovina-Neretva: Croat catholic !22
+HRV Croat catholic
+SVN Slovene catholic
+HUN Hungarian catholic | @Debrecen: Hungarian reformed
+SVK Slovak catholic
+POL Polish catholic
+CZE Czech none
+AUT Austrian catholic
+CHE Swiss_German catholic | Zürich,Bern,Thurgau,Aargau: Swiss_German reformed | Vaud: Romand reformed | Genève,Valais,Jura: Romand catholic | Ticino: Italian catholic
+LIE Swiss_German catholic
+DEU German lutheran | Bayern: Bavarian catholic !5 | Nordrhein-Westfalen,Rheinland-Pfalz,Saarland,Baden-Württemberg: German catholic | Brandenburg,Mecklenburg-Vorpommern,Sachsen-Anhalt,Sachsen,Thüringen: German none
+NLD Dutch none | Noord-Brabant,Limburg: Dutch catholic | Zeeland: Dutch reformed | Friesland: Frisian reformed
+BEL Walloon catholic | Antwerp,Limburg,East Flanders,Flemish Brabant,West Flanders: Fleming catholic !22
+LUX Luxembourgish catholic
+FRA French catholic | Côtes-d'Armor,Finistère,Morbihan: Breton catholic !6 | Corse-du-Sud,Haute-Corse: Corsican catholic !30 | Bas-Rhin,Haute-Rhin,Moselle: Alsatian catholic | @Bayonne: Basque catholic !10
+MCO French catholic
+AND Catalan catholic
+ESP Spanish catholic | Barcelona,Gerona,Lérida,Tarragona: Catalan catholic !45 | Baleares,Valencia,Castellón,Alicante: Catalan catholic !5 | Bizkaia,Gipuzkoa: Basque catholic !32 | La Coruña,Lugo,Orense,Pontevedra: Galician catholic !8
+PRT Portuguese catholic
+ITA Italian catholic | Bozen: Austrian catholic !20 | Cagliari,Sassari,Ogliastra,Olbia-Tempio,Oristrano,Carbonia-Iglesias,Nuoro: Sardinian catholic !10 | Palermo,Catania,Messina,Siracusa,Trapani,Caltanissetta: Sicilian catholic
+SMR Italian catholic
+MLT Maltese catholic
+GBR English anglican | Dumfries and Galloway,East Ayrshire,Edinburgh,Eilean Siar,Highland,North Ayshire,Moray,Orkney,Scottish Borders,Shetland Islands,South Ayrshire,South Lanarkshire,Aberdeenshire,Argyll and Bute,Angus,Glasgow,Fife,Perthshire and Kinross,Stirling: Scottish reformed !38 | Anglesey,Gwynedd,Conwy,Powys,Ceredigion,Pembrokeshire,Swansea,Rhondda (Cynon Taff),Caerphilly: Welsh reformed !12 | Armagh,Derry,Fermanagh,Omagh: Irish catholic !35 | Antrim,Ards,Ballymoney,Ballymena,Banbridge: Ulster_Scot reformed
+IMN English anglican
+JEY English anglican
+GGY English anglican
+GIB English catholic
+IRL Irish catholic
+NOR Norwegian lutheran | Finnmark: Sami lutheran
+SWE Swedish lutheran | Norrbotten>N67.3: Sami lutheran
+FIN Finnish lutheran | Ostrobothnia: Swedish lutheran | Lapland>N68.3: Sami lutheran
+ALD Swedish lutheran
+DNK Danish lutheran
+FRO Faroese lutheran
+ISL Icelandic lutheran
+GRL Greenlandic lutheran !35
+EST Estonian none | Ida-Viru: Russian orthodox !18
+LVA Latvian lutheran | Rezeknes,Ludzas,Balvu,Kraslavas,Varkavas,Livanu: Latgalian catholic | Daugavpils: Russian orthodox !12
+LTU Lithuanian catholic
+GRC Greek orthodox | @Komotini,Xanthi: Turkish hanafi !8
+# North Africa and the Horn
+EGY Egyptian shafii | @Arish,El Tor,Siwa: Bedouin shafii
+LBY Libyan maliki | Ajdabiya,Al Butnan,Al Qubbah,Al Marj,Al Jabal al Akhdar,Benghazi: Libyan maliki !25 | Al Kufrah,Murzuq: Toubou maliki !15 | Ghat: Tuareg maliki !12 | Mizdah: Mozabite ibadi !10
+TUN Maghrebi maliki
+DZA Maghrebi maliki | Béjaïa,Bouira: Kabyle maliki !28 | @Tizi Ouzou: Kabyle maliki !30 | Batna,Khenchela: Chaoui maliki | Ghardaïa: Mozabite ibadi !8 | Tamanghasset,Illizi: Tuareg maliki !8
+MAR Maghrebi maliki | Souss - Massa - Draâ,Marrakech - Tensift - Al Haouz,Tadla - Azilal: Shilha maliki | Taza - Al Hoceima - Taounate: Riffian maliki !12 | Guelmim - Es-Semara,Laâyoune - Boujdour - Sakia El Hamra: Sahrawi maliki !45
+SAH Sahrawi maliki !55
+ESH Sahrawi maliki !55
+MRT Moor maliki | Guidimaka,Gorgol: Fulani maliki !12
+SDN Sudanese_Arab maliki | Red Sea,Kassala: Beja maliki !20 | Northern: Nubian maliki | Western Darfur,Central Darfur,North Darfur: Fur maliki !45 | Southern Darfur,Eastern Darfur: Sudanese_Arab maliki !25 | South Kordufan: Nuba maliki !45 | Blue Nile: Funj maliki !35
+SDS Dinka catholic | Upper Nile,Unity: Nuer reformed !30 | Jonglei: Nuer reformed !20 | Western Equatoria: Azande anglican !12 | Central Equatoria: Bari anglican !12 | Eastern Equatoria: Toposa african
+SSD Dinka catholic
+ERI Tigrinya oriental | Semenawi Keyih Bahri,Anseba,Gash Barka: Tigre shafii !8 | Debubawi Keyih Bahri: Afar shafii !12
+ETH Amhara oriental !12 | Oromiya: Oromo shafii !30 | Dire Dawa: Oromo shafii !12 | @Addis Ababa: Amhara oriental | Tigray: Tigrinya oriental !48 | Somali: Somali shafii !38 | Afar: Afar shafii !15 | Southern Nations (Nationalities and Peoples): Sidama evangelical !12 | Gambela Peoples: Nuer reformed !15 | Benshangul-Gumaz: Berta hanafi !20
+DJI Somali shafii | Tadjourah,Obock,Dikhil: Afar shafii !12
+SOM Somali shafii
+SOL Somali shafii
+# West Africa
+MLI Bambara maliki | Kayes: Soninke maliki | Sikasso: Senufo maliki | Mopti: Fulani maliki !25 | Gao: Songhai maliki !28 | Timbuktu,Kidal: Tuareg maliki !50
+NER Hausa maliki | Tillabéri,Dosso: Zarma maliki | Agadez: Tuareg maliki !28 | Tahoua>N15.5: Tuareg maliki !18 | Diffa: Kanuri maliki !15
+TCD Chadian_Arab maliki | Logone Occidental,Logone Oriental,Mandoul,Moyen-Chari,Tandjilé,Mayo-Kebbi Est,Mayo-Kebbi Ouest: Sara catholic !18 | Kanem,Lac,Barh El Gazel: Kanembu maliki | Borkou,Tibesti: Toubou maliki !18 | Ennedi,Wadi Fira: Zaghawa maliki | Ouaddaï,Sila: Maba maliki
+BFA Mossi maliki | Séno,Oudalan,Soum,Yagha: Fulani maliki !28 | Gnagna,Gourma,Komondjari,Tapoa,Kompienga,Koulpélogo: Gurma african !15 | Houet,Mou Houn,Balé,Tuy,Kossi,Banwa,Kénédougou: Bobo maliki | Bougouriba,Poni,Noumbiel,Ioba: Lobi african | Komoé,Léraba: Senufo maliki
+SEN Wolof maliki | Matam,Saint-Louis,Tambacounda,Kolda,Kédougou: Fulani maliki | Ziguinchor: Diola maliki !35 | Sédhiou: Mandinka maliki !15 | Fatick: Serer maliki
+GMB Mandinka maliki
+GNB Balanta african | Bafatá,Gabú: Fulani maliki
+GIN Fulani maliki | Kankan,Siguiri,Kouroussa,Kérouané,Mandiana,Dabola,Faranah,Dinguiraye,Kissidougou: Mandinka maliki | Boffa,Boke,Coyah,Fria,Forécariah,Kindia: Susu maliki | Beyla,Guéckédou,Lola,Macenta,Nzérékoré,Yomou: Kpelle african !12
+SLE Mende maliki | Northern: Temne maliki | Western: Creole_African anglican
+LBR Kpelle evangelical | Grand Gedeh,Grand Kru,Sinoe,River Gee,River Cess,Grand Bassa: Kru evangelical | Nimba: Dan evangelical | Lofa,Grand Cape Mount: Mandinka maliki
+CIV Baoule catholic | Savanes: Senufo maliki !15 | Denguélé,Worodougou,Bafing: Mandinka maliki !15 | Zanzan: Akan maliki | Cavally,Fromager,Bas-Sassandra,Haut-Sassandra,Sud-Bandama: Kru evangelical | Dix-Huit Montagnes: Dan evangelical | Sud-Comoé,Comoe,Agnéby,N'zi-Comoé: Akan catholic
+GHA Akan evangelical | Volta: Ewe evangelical !20 | Northern: Dagomba maliki | Upper East,Upper West: Dagaaba catholic | Greater Accra: Ga evangelical
+TGO Ewe catholic | Kara: Kabye african | Centre: Dagomba maliki | Savanes: Gurma african
+BEN Fon african | Ouémé,Plateau,Collines: Yoruba catholic | Borgou,Alibori: Bariba maliki | Donga: Dagomba maliki | Atakora: Gurma african
+NGA Hausa maliki | Borno,Yobe: Kanuri maliki !35 | Adamawa,Gombe: Fulani maliki !12 | Taraba: Jukun evangelical | Benue: Tiv catholic !12 | Plateau,Nassarawa: Berom evangelical !15 | Niger,Federal Capital Territory: Nupe maliki | Kwara: Yoruba maliki | Oyo,Osun,Ogun,Ondo,Ekiti: Yoruba evangelical !15 | @Lagos: Yoruba evangelical | Anambra,Imo,Enugu,Abia,Ebonyi: Igbo catholic !42 | Rivers,Bayelsa,Delta: Ijaw evangelical !28 | Akwa Ibom,Cross River: Ibibio evangelical !12 | Edo: Edo evangelical | Kogi: Igala maliki
+CPV Creole_African catholic
+STP Creole_African catholic
+SHN English anglican
+# Central, eastern and southern Africa
+CMR Fang catholic | Ouest: Bamileke catholic | Littoral: Duala reformed | Nord-Ouest,Sud-Ouest: Bamenda reformed !52 | Nord,Extrême-Nord,Adamaoua: Fulani maliki | Est: Gbaya catholic
+CAF Banda evangelical | Vakaga,Bamingui-Bangoran,Haute-Kotto: Runga maliki !35 | Ouham,Ouham-Pendé,Nana-Mambéré,Mambéré-Kadéï: Gbaya evangelical | Haut-Mbomou,Mbomou: Azande catholic
+GNQ Fang catholic | Bioko Norte,Bioko Sur: Bubi catholic !20 | Annobón: Creole_African catholic
+GAB Fang catholic | Ngounié,Nyanga: Punu catholic | Haut-Ogooué,Ogooué-Lolo: Teke catholic
+COG Kongo catholic | Cuvette,Cuvette-Ouest,Likouala,Sangha: Mbochi catholic | Plateaux: Teke catholic
+COD Kongo catholic | Bandundu: Teke catholic | Équateur: Mongo catholic | Orientale: Azande catholic | Orientale>S1.5: Mongo catholic | Nord-Kivu: Nande catholic !25 | Sud-Kivu: Shi catholic !22 | Maniema: Kusu catholic | Kasaï-Occidental,Kasaï-Oriental: Luba catholic !10 | Katanga: Luba catholic !22 | Kinshasa City: Kongo evangelical
+UGA Ganda catholic | Lamwo,Pader,Agago,Gulu,Amuru,Nwoya: Acholi catholic !10 | Alebtong,Lira,Apac,Oyam,Amolatar: Lango anglican | Moyo,Yumbe,Arua,Nebbi: Lugbara catholic | Kaabong,Kotido,Abim,Nakapiripirit,Napak,Amudat: Karamojong anglican | Katakwi,Amuria,Kaberamaido,Kumi,Serere,Budaka: Teso anglican | Tororo: Luo anglican | Iganga,Namutumba,Kamuli,Buyende,Jinja,Namayingo,Bulambuli: Soga anglican | Kiryandongo,Masindi,Hoima,Kibale,Kabarole,Kyenjojo,Kyegegwa,Kasese,Ntoroko,Kamwenge: Nyoro catholic | Ibanda,Rubirizi,Mbarara,Mitooma,Ntungamo,Kabale,Kisoro,Isingiro: Nyankole anglican
+RWA Rwandan catholic
+BDI Rundi catholic
+KEN Kikuyu evangelical | Rift Valley: Kalenjin evangelical | Rift Valley>N1.7: Turkana african | Rift Valley>S-0.9: Maasai evangelical | Western: Luhya evangelical | Nyanza: Luo anglican | Eastern: Kamba catholic | Eastern>N0.8: Oromo shafii !8 | North-Eastern: Somali shafii !18 | Coast: Mijikenda evangelical !8 | @Mombasa,Lamu,Malindi: Swahili shafii !12
+TZA Sukuma catholic | Pwani,Dar-Es-Salaam,Lindi,Mtwara,Tanga,Morogoro: Swahili shafii | Kusini-Pemba,Zanzibar South and Central: Swahili shafii !30 | Kilimanjaro: Chagga lutheran | Arusha,Manyara: Maasai lutheran | Kagera: Haya catholic | Dodoma,Singida: Gogo anglican | Iringa,Njombe: Hehe catholic | Mbeya,Rukwa,Katavi: Nyakyusa evangelical | Mara: Luo evangelical
+MWI Chewa reformed | Mangochi,Machinga,Balaka: Yao shafii | Chitipa,Rumphi,Mzimba,Nkhata Bay,Likoma: Tumbuka reformed | Mulanje,Phalombe,Thyolo,Chikwawa,Nsanje: Sena catholic
+ZMB Bemba catholic | Eastern: Chewa reformed | Southern,Central: Tonga evangelical | Western: Lozi reformed !22 | North-Western: Lunda evangelical
+MOZ Makua catholic | Nampula: Makua shafii | Cabo Delgado: Makua shafii !30 | Niassa: Yao shafii | Tete,Sofala: Sena catholic !10 | Manica: Shona evangelical | Gaza,Maputo,Inhambane: Tsonga evangelical
+ZWE Shona evangelical | Matabeleland North,Matabeleland South,Bulawayo: Ndebele evangelical !20
+AGO Ovimbundu catholic | Luanda,Bengo,Cuanza Norte,Malanje: Kimbundu catholic | Zaire,Uíge: Kongo catholic !8 | Cabinda: Kongo catholic !45 | Lunda Norte,Lunda Sul,Moxico: Chokwe catholic !15 | Cuando Cubango: Nganguela catholic | Cunene: Ovambo lutheran | Namibe: Herero catholic
+NAM Ovambo lutheran | Otjozondjupa,Omaheke,Kunene: Herero lutheran | Karas,Hardap: Nama lutheran | Khomas,Erongo: Ovambo lutheran | Caprivi: Lozi evangelical !15 | Kavango: Kavango catholic
+BWA Tswana evangelical
+ZAF Zulu evangelical | KwaZulu-Natal: Zulu evangelical !10 | Eastern Cape: Xhosa evangelical | Western Cape,Northern Cape: Afrikaner reformed !12 | North West: Tswana evangelical | Free State: Sotho reformed | Limpopo: Pedi evangelical | Mpumalanga: Swazi evangelical
+LSO Sotho catholic
+SWZ Swazi evangelical
+MDG Betsimisaraka catholic | Analamanga,Vakinankaratra,Itasy,Bongolava,Alaotra-Mangoro: Merina reformed | Haute Matsiatra,Amoron'i Mania,Ihorombe: Betsileo catholic | Sofia,Boeny,Melaky,Betsiboka,Menabe,Diana: Sakalava african | Atsimo-Andrefana,Androy,Anosy: Antandroy african
+COM Comorian shafii
+MUS Indo-Caribbean vaishnava
+SYC Creole_African catholic
+IOT English anglican
+# The Americas
+USA American evangelical | New York,New Jersey,Massachusetts,Rhode Island,Connecticut,Pennsylvania,Illinois,Wisconsin,Delaware,Maryland: American catholic | Maine,New Hampshire,Vermont,Oregon,Washington,Colorado: American none | Minnesota,North Dakota,South Dakota: American lutheran | Utah: American lds | Idaho>S44: American lds | Nevada,Arizona: American catholic | California: Hispanic_American catholic | California>N37: American none | New Mexico: Hispanic_American catholic | Texas>S30.2: Hispanic_American catholic | Florida>S26.8: Hispanic_American catholic | Alabama,Mississippi,Georgia,South Carolina,North Carolina,Tennessee,Arkansas,Kentucky,Virginia,Oklahoma,Louisiana: Southern_American evangelical | Texas>N30.2: Southern_American evangelical | Louisiana>S30.6: Cajun catholic | Alaska: American none | Alaska>N62: Inuit evangelical | Hawaii: Hawaiian catholic !10 | @Farmington: Navajo native | @Shiprock,Kayenta,Tuba City: Navajo native
+CAN English_Canadian catholic | British Columbia,Alberta,Yukon: English_Canadian none | Newfoundland and Labrador: English_Canadian anglican | Québec: French_Canadian catholic !35 | Québec>N55: Inuit anglican | New Brunswick>N46.6: Acadian catholic | Nunavut: Inuit anglican | Northwest Territories: Dene catholic
+MEX Mexican catholic | Yucatán,Campeche,Quintana Roo: Maya catholic | Chiapas: Maya catholic !22 | Oaxaca: Zapotec catholic !8
+GTM Central_American catholic | Quiché,Totonicapán,Huehuetenango,Alta Verapaz,Baja Verapaz,Chimaltenango,San Marcos: Maya catholic !12 | Petén: Maya evangelical
+BLZ West_Indian catholic
+HND Central_American catholic | Gracias a Dios: Miskito evangelical !8
+SLV Central_American catholic
+NIC Central_American catholic | Atlántico Norte: Miskito evangelical !18 | Atlántico Sur: Miskito evangelical !10
+CRI Central_American catholic
+PAN Central_American catholic | Kuna Yala,Emberá: Guna native !12
+CUB Cuban catholic
+DOM Dominican catholic
+HTI Haitian catholic
+PRI Puerto_Rican catholic !20
+JAM West_Indian evangelical
+BHS West_Indian evangelical
+TTO Indo-Caribbean catholic
+BRB West_Indian anglican
+ATG West_Indian anglican
+KNA West_Indian anglican !8
+DMA West_Indian catholic
+LCA West_Indian catholic
+VCT West_Indian anglican
+GRD West_Indian catholic
+VIR West_Indian evangelical
+VGB West_Indian evangelical
+AIA West_Indian anglican
+MSR West_Indian anglican
+CYM West_Indian evangelical
+TCA West_Indian evangelical
+BMU West_Indian anglican
+CUW Dutch_Caribbean catholic
+ABW Dutch_Caribbean catholic
+SXM Dutch_Caribbean catholic
+MAF French_Caribbean catholic
+BLM French_Caribbean catholic
+SPM French catholic
+COL Colombian catholic | Cauca,Nariño: Quechua catholic !12 | Amazonas,Vaupés,Guainía: Amazonian native
+VEN Venezuelan catholic | @Puerto Ayacucho: Amazonian native
+GUY Indo-Caribbean vaishnava | Upper Takutu-Upper Essequibo,Potaro-Siparuni,Barima-Waini,Cuyuni-Mazaruni: Amazonian anglican !8
+SUR Indo-Caribbean vaishnava | Sipaliwini,Brokopondo,Marowijne: West_Indian evangelical
+ECU Ecuadorian catholic | Chimborazo,Cotopaxi,Bolivar,Imbabura,Cañar: Quechua catholic !8 | Morona Santiago,Pastaza,Napo,Orellana: Amazonian catholic !10
+PER Peruvian catholic | Apurímac,Ayacucho,Cusco,Huancavelica,Huánuco,Junín,Pasco,Áncash: Quechua catholic !12 | Puno: Aymara catholic !20 | Loreto,Ucayali,Madre de Dios: Amazonian catholic
+BOL Quechua catholic | La Paz,Oruro: Aymara catholic !10 | Santa Cruz,El Beni,Pando,Tarija: Camba catholic !28
+CHL Chilean catholic | La Araucanía: Mapuche evangelical !22
+ARG Argentine catholic | Jujuy: Quechua catholic
+URY Uruguayan none
+PRY Paraguayan catholic
+BRA Brazilian catholic | Rio Grande do Sul,Santa Catarina,Paraná: Gaucho catholic !5 | Acre,Rondônia,Roraima,Rio de Janeiro,Espírito Santo: Brazilian evangelical | Amazonas>W64: Amazonian catholic
+FLK English anglican
+SGS English anglican
+# Oceania
+AUS Australian catholic | Queensland,South Australia,Tasmania: Australian anglican | Western Australia: Australian none | Northern Territory: Aboriginal lutheran !8 | @Darwin: Australian none
+NFK Australian anglican
+NZL New_Zealander none | Gisborne District,Northland: Maori anglican !8
+PNG Papuan lutheran | Sandaun,East Sepik,Madang,Western Highlands,Chimbu,Gulf: Papuan catholic | Southern Highlands,Western: Papuan evangelical | East New Britain,West New Britain,New Ireland,Manus: Tolai catholic | Milne Bay,Northern: Papuan anglican | North Solomons: Bougainvillean catholic !65
+SLB Melanesian anglican
+VUT Melanesian reformed
+FJI Fijian evangelical | Western: Indo-Caribbean vaishnava
+NCL Kanak catholic !40
+WSM Polynesian reformed
+TON Polynesian evangelical
+TUV Polynesian reformed
+NIU Polynesian reformed
+COK Polynesian reformed
+WLF Polynesian catholic
+PYF Polynesian reformed !15
+ASM Polynesian reformed
+PCN Polynesian evangelical
+KIR Micronesian catholic
+MHL Micronesian reformed
+FSM Micronesian catholic
+PLW Micronesian catholic
+NRU Micronesian reformed
+GUM Micronesian catholic
+MNP Micronesian catholic
+USG American evangelical
+#
+# MINORITIES: how many in a hundred, in every province of the country, or of a region (which then has only its own list). ~ is the people (or the faith) of the greater part there.
+# What lies beside each other also mixes by itself, and great cities hold something of the whole country (build-peoples.mjs), so only what is more than that stands here.
++ IND ~ hanafi 12, ~ evangelical 2 | Uttar Pradesh: ~ hanafi 19 | Bihar,Jharkhand: ~ hanafi 16, Santhal native 6 | West Bengal: ~ hanafi 27 | Assam: Bengali hanafi 30, Bengali shakta 8 | Kerala: ~ shafii 26, ~ catholic 18 | Karnataka,Telangana,Andhra Pradesh: ~ hanafi 12, ~ shakta 4 | Tamil Nadu: ~ catholic 6, ~ hanafi 6 | Punjab: Hindi vaishnava 36 | Jammu and Kashmir: Dogra vaishnava 4, Kashmiri twelver 9 | Jammu and Kashmir>S33.2: Kashmiri hanafi 30, Punjabi sikh 3 | Ladakh: Balti twelver 40 | Goa: ~ catholic 25 | Maharashtra: ~ hanafi 11, ~ theravada 6 | Gujarat: ~ hanafi 9, ~ jain 2 | Rajasthan: ~ hanafi 9, ~ jain 2 | Haryana: ~ hanafi 7, Punjabi sikh 5 | Delhi: ~ hanafi 13, Punjabi sikh 4 | Uttarakhand: ~ hanafi 13 | Himachal Pradesh: ~ hanafi 2 | Odisha: ~ evangelical 3, ~ hanafi 2 | Madhya Pradesh,Chhattisgarh: ~ hanafi 6 | Manipur: Naga evangelical 24, Mizo evangelical 16, Meitei hanafi 8 | Tripura: Mizo vaishnava 28, ~ hanafi 8 | Arunachal Pradesh: ~ shaman 27, Hindi vaishnava 28 | Meghalaya: ~ shaman 9, Bengali vaishnava 11 | Nagaland: Hindi vaishnava 9 | Sikkim: Tibetan vajrayana 27, ~ evangelical 10
++ PAK ~ twelver 13, ~ evangelical 2 | Sind: Sindhi vaishnava 11, ~ twelver 10, Muhajir hanafi 10 | Baluchistan: Pashtun hanafi 22, Hazara twelver 3 | Baluchistan>N30.1>E66.3: Baloch hanafi 25, Hazara twelver 8 | K.P.,F.A.T.A.: ~ twelver 5, Punjabi hanafi 6 | Northern Areas: ~ hanafi 27, ~ ismaili 18 | Punjab>S30.4: Punjabi hanafi 25, ~ twelver 14
++ BGD ~ shakta 8 | Khulna,Sylhet,Rangpur: ~ shakta 13
++ LKA Tamil shaiva 5, Lankan_Moor shafii 8, ~ catholic 6
++ NPL ~ vajrayana 9, Bihari hanafi 5
++ AFG Tajik hanafi 8, ~ twelver 4 | Kabul: Pashtun hanafi 38, Hazara twelver 14 | Baghlan,Balkh,Badghis: Pashtun hanafi 32 | Faryab,Jawzjan,Sari Pul,Samangan,Kunduz: Pashtun hanafi 25 | Hirat: Pashtun hanafi 36, ~ twelver 12
++ IRN ~ hanafi 4 | Tehran,Alborz: Azerbaijani twelver 25 | Khuzestan: Persian twelver 25, Iraqi twelver 25 | Sistan and Baluchestan: Persian twelver 25
++ IRQ ~ hanafi 10 | Baghdad: ~ hanafi 38 | Al-Basrah: ~ hanafi 12, ~ eastcatholic 1 | Al-Anbar,Ninawa,Sala ad-Din: Kurdish shafii 12, ~ twelver 8, ~ eastcatholic 3 | Diyala: ~ twelver 38, Kurdish shafii 12 | At-Ta'mim: Iraqi hanafi 27, Turkmen hanafi 16 | Dihok,Arbil,As-Sulaymaniyah: Iraqi eastcatholic 3, ~ yazidi 3
++ SYR ~ alawite 7, ~ orthodox 6, Kurdish shafii 6 | Lattakia,Tartus: ~ hanafi 28, ~ orthodox 10 | Hasaka (Al Haksa): Bedouin hanafi 38, ~ orthodox 6
++ LBN ~ twelver 18, ~ hanafi 18, ~ orthodox 9, ~ druze 8 | An Nabatiyah,South Lebanon,Beqaa: ~ hanafi 12, ~ eastcatholic 14 | North Lebanon: ~ eastcatholic 25, ~ orthodox 12
++ ISR Levantine shafii 17 | HaZafon: Israeli judaism 40, Levantine druze 7
++ SAU ~ twelver 5, South_Asian_Workers hanafi 14 | Ash Sharqiyah: ~ twelver 28, South_Asian_Workers hanafi 14
++ ARE South_Asian_Workers hanafi 38, Malayali vaishnava 10, Tagalog catholic 6
++ QAT South_Asian_Workers hanafi 36, Malayali vaishnava 14, Tagalog catholic 8
++ KWT South_Asian_Workers hanafi 20, Gulf_Arab twelver 22, Malayali vaishnava 10
++ BHR ~ maliki 28, South_Asian_Workers hanafi 20
++ OMN ~ shafii 30, South_Asian_Workers hanafi 18
++ YEM ~ zaidi 12
++ TUR ~ alevi 9, Kurdish shafii 7 | Istanbul,Izmir,Mersin,Adana: Kurdish shafii 16, ~ alevi 10 | Sivas,Tokat,Amasya,Çorum: ~ alevi 28 | Diyarbakir,Mardin,Siirt,Sirnak,Hakkari,Van,Bitlis,Mus,Agri,Bingöl: Turkish hanafi 12
++ KAZ Russian orthodox 18 | North Kazakhstan,Qostanay: Kazakh hanafi 38 | Pavlodar,Aqmola,Qaraghandy,East Kazakhstan: Russian orthodox 36 | Mangghystau,Qyzylorda,Atyrau: Russian orthodox 5 | South Kazakhstan: Uzbek hanafi 17
++ KGZ Russian orthodox 5, Uzbek hanafi 12
++ UZB Tajik hanafi 5, Russian orthodox 2
++ TJK Uzbek hanafi 13
++ TKM Uzbek hanafi 7, Russian orthodox 2
++ AZE ~ hanafi 28 | Lerik: ~ hanafi 5
++ GEO Azerbaijani twelver 4, Armenian oriental 4 | Ajaria: ~ hanafi 38 | Kvemo Kartli: Georgian orthodox 42
++ CHN ~ folk 25, ~ mahayana 16, ~ evangelical 5 | Xinjiang: Han none 38, Kazakh hanafi 7 | Xinjiang>N44: Han none 40, Uyghur hanafi 15 | Xizang: Han none 10 | Qinghai: Han none 38, Hui hanafi 14 | Ningxia: Han none 45 | Inner Mongol>N43.2: Han none 40 | Inner Mongol: Mongol vajrayana 14, ~ folk 20 | Guangxi: Han folk 45 | Guizhou>E107.3: Han folk 45 | Yunnan: Yi folk 11, Dai theravada 5, ~ mahayana 14 | Sichuan>W102: Han none 25, Yi folk 10 | Liaoning,Jilin,Heilongjiang: Manchu none 8, ~ folk 20 | Fujian,Guangdong,Zhejiang,Hainan,Hunan,Jiangxi: ~ none 30, ~ mahayana 16
++ TWN ~ mahayana 30, ~ evangelical 4
++ KOR ~ mahayana 16, ~ evangelical 19, ~ catholic 9
++ JPN ~ mahayana 38
++ MNG ~ none 34
++ VNM ~ mahayana 13, ~ catholic 7 | Gia Lai,Kon Tum,Đắk Lắk,Đắk Nông: Vietnamese vietfolk 45
++ THA ~ shafii 2 | Songkhla,Satun: Malay shafii 25 | Pattani,Yala,Narathiwat: Thai theravada 17 | Bangkok Metropolis: Hokkien mahayana 14
++ MYS Hokkien mahayana 21, Tamil shaiva 7 | Kelantan,Terengganu: Hokkien mahayana 3 | Sarawak: Malay shafii 28, Hokkien mahayana 22 | Sabah: Dayak catholic 26, Hokkien mahayana 9
++ SGP Malay shafii 15, Tamil shaiva 9, ~ none 18
++ IDN ~ catholic 3, ~ reformed 5 | Aceh,Sumatera Barat: ~ reformed 1 | Kalimantan Barat,Kalimantan Tengah: Malay shafii 42, Hokkien mahayana 5 | Sulawesi Utara: ~ shafii 30 | Maluku: ~ shafii 44 | Nusa Tenggara Timur: ~ shafii 9, ~ reformed 20 | Papua,Papua Barat: Javanese shafii 24 | Bali: Javanese shafii 11 | Riau,Jambi,Kepulauan Riau,Sumatera Selatan,Lampung: Javanese shafii 22 | Sumatera Utara: Batak lutheran 26, Javanese shafii 18
++ PHL ~ evangelical 10 | Cotabato,Sultan Kudarat,Zamboanga del Sur,Lanao del Norte: Moro shafii 25
++ MMR ~ evangelical 4, Karen theravada 4 | Shan: Bamar theravada 20, Kachin evangelical 8 | Kachin: Bamar theravada 30, Shan theravada 20 | Kayin,Mon: Bamar theravada 28 | Rakhine: Rohingya hanafi 18, Bamar theravada 8
++ RUS ~ none 18, Tatar hanafi 3 | Tatarstan: Russian orthodox 40 | Bashkortostan: Russian orthodox 36, Tatar hanafi 25 | Chechnya: Russian orthodox 2 | Dagestan: Azerbaijani twelver 4, Russian orthodox 4 | Kabardin-Balkar: Russian orthodox 22 | Karachay-Cherkess: Russian orthodox 31, Circassian hanafi 12 | North Ossetia: Russian orthodox 21, Chechen shafii 4 | Kalmyk: Russian orthodox 30 | Tuva: Russian orthodox 16 | Buryat: Russian orthodox 45 | Sakha (Yakutia): Russian orthodox 38 | Chuvash,Mariy-El,Udmurt,Mordovia,Komi: Russian orthodox 40 | Khakass,Gorno-Altay,Yamal-Nenets,Nenets,Chukchi Autonomous Okrug: Russian orthodox 45 | Moskva: ~ none 22, Tatar hanafi 5, Uzbek hanafi 5, Chechen shafii 3
++ UKR Russian orthodox 8, ~ none 8 | L'viv,Ternopil',Ivano-Frankivs'k: ~ orthodox 28 | Crimea: Ukrainian orthodox 16, Tatar hanafi 13 | Donets'k,Luhans'k: Russian orthodox 38 | Kharkiv,Zaporizhzhya,Odessa: Russian orthodox 24
++ BLR Russian orthodox 8, ~ catholic 9 | Grodno: ~ orthodox 38, Polish catholic 12
++ MDA Russian orthodox 9, Ukrainian orthodox 8
++ ROU Roma orthodox 4, ~ reformed 2 | Cluj,Bihor,Satu Mare,Salaj: Hungarian reformed 20, Roma orthodox 5 | Mures: Hungarian reformed 36
++ BGR Turkish hanafi 7, Roma orthodox 5
++ HUN ~ reformed 17, Roma catholic 6, ~ none 20
++ SVK Hungarian catholic 8, Roma catholic 5, ~ lutheran 6
++ SRB Roma orthodox 3 | Severno-Backi,Severno-Banatski: Serb orthodox 30
++ BIH Serb orthodox 9, Croat catholic 8
++ MKD Albanian hanafi 18, Roma hanafi 3
++ MNE Serb orthodox 28, Bosniak hanafi 13
++ ALB ~ orthodox 9, ~ catholic 10
++ HRV Serb orthodox 4
++ GRC ~ none 9, Albanian hanafi 4
++ CZE ~ catholic 12
++ POL ~ none 9
++ DEU ~ catholic 14, ~ none 27, Turkish hanafi 5 | Bayern: ~ lutheran 16, ~ none 22, Turkish hanafi 4 | Nordrhein-Westfalen,Rheinland-Pfalz,Saarland,Baden-Württemberg: ~ lutheran 22, ~ none 24, Turkish hanafi 7 | Brandenburg,Mecklenburg-Vorpommern,Sachsen-Anhalt,Sachsen,Thüringen: ~ lutheran 17, ~ catholic 4 | Hamburg: ~ none 38, Turkish hanafi 9
++ AUT ~ none 22, Turkish hanafi 6
++ CHE ~ none 28, Turkish hanafi 4
++ NLD ~ catholic 17, ~ reformed 13, Maghrebi maliki 4 | Zuid-Holland,Noord-Holland: ~ catholic 14, Maghrebi maliki 8, Turkish hanafi 6
++ BEL ~ none 32, Maghrebi maliki 6 | Brussels: Maghrebi maliki 23, ~ none 30
++ LUX Portuguese catholic 16, ~ none 24
++ FRA ~ none 38, Maghrebi maliki 6 | Bouches-du-Rhône,Seine-Maritime,Val-d'Oise,Yvelines: ~ none 34, Maghrebi maliki 14 | Corse-du-Sud,Haute-Corse: French catholic 22, Maghrebi maliki 5
++ ESP ~ none 30, Maghrebi maliki 3 | Barcelona,Gerona,Lérida,Tarragona: Spanish catholic 28, ~ none 20, Maghrebi maliki 6 | Bizkaia,Gipuzkoa: Spanish catholic 30, ~ none 22
++ PRT ~ none 11
++ ITA ~ none 14, Romanian orthodox 3, Maghrebi maliki 2 | Bozen: Italian catholic 26
++ IRL ~ none 17, English anglican 3
++ GBR ~ none 40, ~ catholic 7, Punjabi hanafi 3 | Tower Hamlets,Hillingdon,Luton: ~ none 25, Bengali hanafi 22, ~ catholic 10 | Leeds,Lancashire,Walsall,Coventry: ~ none 33, Punjabi hanafi 13 | Leicestershire: ~ none 30, Gujarati vaishnava 13 | Armagh,Derry,Fermanagh,Omagh: Ulster_Scot reformed 34 | Antrim,Ards,Ballymoney,Ballymena,Banbridge: Irish catholic 28
++ NOR ~ none 24
++ SWE ~ none 34, Levantine hanafi 5 | Skåne,Stockholm: ~ none 32, Levantine hanafi 10
++ FIN ~ none 28
++ DNK ~ none 22, Levantine hanafi 5
++ ISL ~ none 28
++ EST ~ lutheran 10, Russian orthodox 20 | Ida-Viru: Estonian none 20
++ LVA Russian orthodox 25, ~ none 20 | Daugavpils: Latvian lutheran 18, Polish catholic 14
++ LTU Polish catholic 5, Russian orthodox 5
++ EGY ~ oriental 10 | Al Bahr al Ahmar: ~ oriental 6
++ SDN ~ oriental 1 | Western Darfur,Central Darfur,North Darfur: Sudanese_Arab maliki 30, Zaghawa maliki 10 | South Kordufan,Blue Nile: Sudanese_Arab maliki 32, ~ anglican 10
++ SDS Nuer reformed 10, ~ african 14
++ ERI ~ catholic 4, Tigre shafii 12
++ ETH ~ hanafi 14, ~ evangelical 6 | Oromiya: ~ oriental 28, ~ evangelical 18, Amhara oriental 7 | Tigray: ~ hanafi 4 | Southern Nations (Nationalities and Peoples): ~ oriental 20, ~ hanafi 14 | Dire Dawa: Somali shafii 24, Amhara oriental 20 | Benshangul-Gumaz: Amhara oriental 33, Oromo shafii 13 | Gambela Peoples: Luo reformed 21
++ KEN ~ hanafi 3, ~ catholic 20 | Coast: Swahili shafii 30 | @Nairobi: Luhya evangelical 16, Luo anglican 15, Kamba catholic 16
++ UGA ~ anglican 32, ~ hanafi 12
++ TZA ~ shafii 26, ~ evangelical 14 | Kusini-Pemba,Zanzibar South and Central: ~ catholic 1 | Pwani,Dar-Es-Salaam,Lindi,Mtwara,Tanga,Morogoro: ~ catholic 30
++ RWA ~ evangelical 38, ~ hanafi 2
++ BDI ~ evangelical 24, ~ hanafi 3
++ COD ~ evangelical 34, ~ african 5
++ COG ~ evangelical 38
++ CMR ~ evangelical 26, ~ african 8 | Nord,Extrême-Nord,Adamaoua: ~ african 18, Gbaya evangelical 18
++ CAF ~ catholic 28, Runga maliki 8
++ TCD ~ catholic 4, Sara catholic 4 | Logone Occidental,Logone Oriental,Mandoul,Moyen-Chari,Tandjilé,Mayo-Kebbi Est,Mayo-Kebbi Ouest: ~ evangelical 24, Chadian_Arab maliki 14, ~ african 12
++ NGA ~ evangelical 4 | Kaduna: ~ evangelical 38 | Plateau,Nassarawa,Taraba: Hausa maliki 32 | Adamawa,Gombe: ~ evangelical 36 | Niger,Federal Capital Territory: Hausa maliki 20, ~ evangelical 25 | Kwara: ~ evangelical 25 | Oyo,Osun: ~ maliki 44 | Ogun: ~ maliki 32 | Ondo,Ekiti: ~ maliki 8 | Kogi: ~ catholic 40 | Benue: Igala maliki 6, Idoma evangelical 25 | Edo: ~ maliki 8 | Rivers,Bayelsa,Delta: Igbo catholic 28 | Borno,Yobe: Hausa maliki 14, ~ evangelical 6
++ NER Tuareg maliki 6, Fulani maliki 6
++ MLI Fulani maliki 10, ~ african 5
++ BFA ~ catholic 18, ~ african 12, Fulani maliki 7
++ SEN Fulani maliki 14, ~ catholic 4 | Ziguinchor: ~ catholic 22, Mandinka maliki 12
++ GIN ~ african 4, Susu maliki 6
++ SLE ~ evangelical 21, Creole_African anglican 1
++ LBR ~ maliki 10, ~ african 6
++ CIV ~ maliki 20, ~ evangelical 14, ~ african 8
++ GHA ~ catholic 10, ~ maliki 14
++ TGO ~ african 28, ~ evangelical 14, ~ maliki 14
++ BEN ~ catholic 25, ~ maliki 12, ~ evangelical 14
++ GNB ~ maliki 24, ~ catholic 14
++ AGO ~ evangelical 38
++ ZMB ~ evangelical 40
++ MWI ~ catholic 20, ~ evangelical 18, Yao shafii 7
++ MOZ ~ evangelical 26, ~ shafii 12
++ ZWE ~ african 10, ~ catholic 9, Ndebele evangelical 4
++ BWA ~ none 14, ~ african 5
++ NAM ~ catholic 18, Afrikaner reformed 6
++ ZAF ~ african 10, Zulu evangelical 6 | KwaZulu-Natal: Tamil shaiva 7, Afrikaner reformed 4, ~ african 10 | Gauteng: Sotho evangelical 24, Afrikaner reformed 14, Tswana evangelical 9, Xhosa evangelical 7 | Western Cape: Xhosa evangelical 33, ~ shafii 5 | Northern Cape: Tswana evangelical 36 | Free State: Afrikaner reformed 10
++ MDG ~ catholic 18, ~ african 30
++ MUS ~ hanafi 17, Creole_African catholic 27
++ USA ~ none 27, ~ catholic 12, African_American evangelical 9 | Alabama,Mississippi,Georgia,South Carolina,Louisiana,Maryland: African_American evangelical 30, ~ none 15 | New York,New Jersey,Illinois,Pennsylvania,Delaware: African_American evangelical 14, ~ none 26, ~ evangelical 14, Israeli judaism 4 | California: American none 28, American evangelical 18, Tagalog catholic 5 | Texas>S30.2: American evangelical 34 | Texas>N30.2: Hispanic_American catholic 26, African_American evangelical 13 | New Mexico: American none 28, Navajo native 9 | Florida: Hispanic_American catholic 16, African_American evangelical 15, ~ none 22 | Utah: ~ none 28 | Alaska: Inuit evangelical 15, ~ evangelical 25 | Hawaii: Japanese mahayana 9, American none 26 | Oklahoma: Navajo native 8, ~ none 20 | Montana,South Dakota,North Dakota: Dene catholic 7, ~ none 24
++ CAN ~ none 34, Punjabi sikh 2, Dene catholic 3 | British Columbia: ~ catholic 14, Punjabi sikh 6, Cantonese none 9 | Alberta: ~ catholic 24, Punjabi sikh 4 | Ontario: ~ none 31, Punjabi sikh 3, Punjabi hanafi 6, French_Canadian catholic 4 | Québec: ~ none 27, English_Canadian catholic 8, Maghrebi maliki 5
++ MEX ~ evangelical 11, ~ none 8 | Yucatán,Campeche,Quintana Roo: Mexican catholic 38 | Chiapas: ~ evangelical 32, Mexican catholic 20 | Oaxaca: Mexican catholic 35, ~ evangelical 12 | Veracruz,Puebla,Guerrero,Hidalgo: Zapotec catholic 16, ~ evangelical 10
++ GTM ~ evangelical 40, Maya catholic 12
++ HND ~ evangelical 41
++ SLV ~ evangelical 38
++ NIC ~ evangelical 36
++ CRI ~ evangelical 20, ~ none 12
++ PAN ~ evangelical 20, Guna native 6
++ CUB ~ none 24, ~ african 12
++ DOM ~ evangelical 24, Haitian catholic 6
++ HTI ~ evangelical 29, ~ african 5
++ PRI ~ evangelical 32
++ JAM ~ none 21, ~ anglican 4
++ TTO West_Indian evangelical 34, ~ vaishnava 18
++ GUY West_Indian evangelical 35, ~ hanafi 7
++ SUR West_Indian evangelical 30, Javanese shafii 13
++ COL ~ evangelical 15, ~ none 8 | Chocó: West_Indian catholic 40, Amazonian native 9 | La Guajira: Amazonian native 38 | Cauca,Nariño: Colombian catholic 40, West_Indian catholic 12
++ VEN ~ evangelical 18
++ ECU ~ evangelical 14, Quechua catholic 7 | Esmeraldas: West_Indian catholic 40
++ PER ~ evangelical 15, Quechua catholic 14
++ BOL ~ evangelical 16 | Santa Cruz,El Beni,Pando,Tarija: Quechua catholic 26, ~ evangelical 16
++ CHL ~ none 27, ~ evangelical 15, Mapuche catholic 7 | La Araucanía: Chilean catholic 38, Chilean none 14
++ ARG ~ none 17, ~ evangelical 14
++ URY ~ catholic 38, ~ evangelical 8
++ PRY ~ evangelical 7
++ BRA ~ evangelical 28, ~ none 9, ~ african 2 | Rio Grande do Sul,Santa Catarina: ~ evangelical 22, ~ lutheran 7 | Acre,Rondônia,Roraima,Rio de Janeiro,Espírito Santo: ~ catholic 40, ~ none 11 | Bahia: ~ evangelical 22, ~ none 13, ~ african 5
++ AUS ~ none 39, ~ evangelical 6 | Northern Territory: Australian none 38 | Western Australia: ~ catholic 22, ~ anglican 14
++ NZL ~ catholic 12, ~ anglican 9, Maori anglican 13, Polynesian reformed 6 | Gisborne District,Northland: New_Zealander none 38
++ FJI Indo-Caribbean vaishnava 25, ~ catholic 9
++ NCL French catholic 28, Polynesian catholic 9
++ PNG ~ evangelical 24

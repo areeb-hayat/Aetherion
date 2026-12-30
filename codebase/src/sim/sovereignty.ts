@@ -38,7 +38,7 @@ export function autonomyTier(id: string): AutonomyTier {
 /** Ground with no government of its own (Antarctica, reefs, buffer strips, and the disputed patches, whose ids are numbers): on the map, but not a country to list, play, talk to, trade with or seat at the UN. */
 const NO_STATE: ReadonlySet<string> = new Set(['ATA', 'BJN', 'BRI', 'BRT', 'CNM', 'KAS', 'PGA', 'SCR', 'SER', 'SPI']);
 /** Places kept in the world's list for countries that are founded during a campaign (store/release): nothing at all until one is. */
-export const SPARE_COUNTRIES: readonly string[] = ['FREE1', 'FREE2', 'FREE3', 'FREE4', 'FREE5', 'FREE6', 'FREE7', 'FREE8'];
+export const SPARE_COUNTRIES: readonly string[] = Array.from({ length: 24 }, (_, i) => `FREE${i + 1}`);
 const spare: ReadonlySet<string> = new Set(SPARE_COUNTRIES);
 let founded: ReadonlySet<string> = new Set();
 export const setFounded = (ids: Iterable<string>): void => { founded = new Set(ids); };

@@ -1,3 +1,4 @@
+import { isRazed, useRaze } from '@/store/raze';
 import { basesIn } from '@/store/worldBases';
 /** What stands on each zone of the living map, read from the campaign: the same list the paper drawings use, plus cities by people and wealth, and villages. */
 import { layerOf, useLayers } from '@/features/map/layers';
@@ -108,6 +109,7 @@ export function standsIn(pid: number): Map<number, Stand> {
   const people = peopleByZone(pid);
   if (on.towns) for (const z of zonesOf(pid)) {
     if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; if (mudUntil(z.id) > useSimStore.getState().gameHours) { out.set(z.id, { ...plain, id: 'mud' }); continue; } const n = Math.max(people.get(z.id) ?? 0, homesOn(z.id));
+    if (isRazed(z.id)) { out.set(z.id, { ...plain, id: 'mud', harm: 3 }); continue; }
     const town = z.g.includes('urban') || landmarksIn(pid).some((l) => landmarkZone(l) === z.id) ? sizeFrom(n) : -1, part = greatCities().get(z.id);
     if (part && part.size >= town) out.set(z.id, { ...plain, id: 'city', size: part.size, wealth: wealthOf(part.pid), part, ...seen(marksOf(ownOf(part) ?? -1)) });
     // a town that keeps its own look beside a greater city still has what that city put on its ground
@@ -137,7 +139,7 @@ export function watchStands(changed: () => void): () => void {
     again(); if (late) setTimeout(again, LANDS + 60);
   };
   const again = () => { known.clear(); rough.clear(); marked.clear(); looks.clear(); standsRev++; changed(); }, off = [
-    useLayers.subscribe(again), useDams.subscribe((s, p) => { if (s.dams !== p.dams || s.mud !== p.mud) again(); }), useOurWonders.subscribe(again),
+    useLayers.subscribe(again), useDams.subscribe((s, p) => { if (s.dams !== p.dams || s.mud !== p.mud) again(); }), useOurWonders.subscribe(again), useRaze.subscribe((s, p) => { if (s.razed !== p.razed) again(); }),
     useEconomyStore.subscribe((s, p) => { if (s.built !== p.built || s.projects !== p.projects) again(); }), useRiverPorts.subscribe((s, p) => { if (s.built !== p.built) again(); }), useBuildingStore.subscribe((s, p) => { if (s.sites !== p.sites || s.hurt !== p.hurt) again(); }),
     useSimStore.subscribe((s, p) => { if (Math.floor(s.gameHours / 24) !== Math.floor(p.gameHours / 24)) again(); }), useUnitStore.subscribe((s, p) => { if (s.installations !== p.installations || s.control !== p.control || s.building !== p.building || s.baseAt !== p.baseAt) again(); if (s.infra !== p.infra) struck(s.infra, p.infra); }), useWorldStore.subscribe((s, p) => { if (s.sovereigntyRev !== p.sovereigntyRev) again(); }) ];
   again(); return () => off.forEach((f) => f());

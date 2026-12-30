@@ -12,11 +12,15 @@ import { damAtWall, damWork } from '@/sim/dams';
 import { isLake, type Zone } from '@/sim/zones';
 
 const DAM = 'Dam';
+/** Towns that lie in ruins (store/raze): a village or a suburb can rise there again. */
+export const ruins = { on: (_zone: number): boolean => false };
+const RISES = ['Village', 'Suburb'];
 
 export function zoneWhyNot(kind: string, z: Zone): string | null {
   const wonder = wonderOn(z.id);
   if (wonder) return `${wonder.name}: nobody builds here`;
   // a city's zone is the city's: only what belongs in a town is raised in it, on any ground the town itself stands on
+  if (z.g.includes('urban') && ruins.on(z.id)) return RISES.includes(kind) ? null : 'The town lies in ruins: found it anew first';
   if (z.g.includes('urban')) return TOWN.kinds.includes(kind) || lineOfKind(kind) || (TOWN.shore.includes(kind) && z.g.includes('coast')) ? null : `${z.n ?? 'The city'} stands here`;
   if (isLake(z)) return LAKES.builds.includes(kind) ? null : `${kind} cannot be built on a lake`;
   // the places for a dam are fixed: a river between high ground, with a valley above it

@@ -9,7 +9,7 @@ import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { Icon, type IconName } from '@/ui/icons';
 
-const GROUPS: [string, string[]][] = [['Politics', ['sovereignty', 'diplomatic', 'coalition']], ['Economy', ['gdp', 'population', 'industrial', 'resource', 'terrain']], ['War', ['sides', 'military', 'intelligence', 'fallout']]];
+const GROUPS: [string, string[]][] = [['Politics', ['sovereignty', 'diplomatic', 'coalition']], ['Economy', ['gdp', 'population', 'industrial', 'resource', 'terrain']], ['People', ['religion', 'culture', 'content', 'support', 'wish']], ['War', ['sides', 'military', 'intelligence', 'fallout']]];
 
 export function MapTools() {
   const active = useUIStore((s) => s.activeOverlay), on = useLayers(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), live = overlayList.filter((o) => o.live);

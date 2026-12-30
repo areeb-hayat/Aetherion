@@ -1,4 +1,5 @@
 /** Loads the vector-map binaries + metadata the ETL produced. */
+import { setPeoples, type PeoplesFile } from '@/sim/peoples';
 import { setAdjacency, setSeaAdjacency } from '@/sim/graph';
 import { setWaterZones, waterProvinces, type WaterFile } from '@/sim/waterZones';
 import { setReaches, allReaches, type ReachFile } from '@/sim/reaches';
@@ -140,6 +141,7 @@ async function loadOnce(): Promise<FlatMapData> {
   setZones(zones?.[0] ?? null, zones?.[1] as ArrayBuffer | undefined);
   setCities(cities);
   setTowns(await json<[number, string, number][]>('/data/map/towns.json').catch(() => []));
+  setPeoples(await json<PeoplesFile>('/data/map/peoples.json').catch(() => null), Math.max(...world.provinces.map((p) => p.id)));
   setDamPlaces(((await json<{ sites: DamPlace[] }>('/data/map/dams.json').catch(() => null)) ?? { sites: [] }).sites);
 
   return {

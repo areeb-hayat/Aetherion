@@ -101,7 +101,7 @@ export function suppliesOf(id: StockId, me = playerActor() ?? ''): Supply[] {
 export function placesOf(id: ValueId, me = playerActor() ?? '', most = 24): { pid: number; amount: number }[] {
   const w = useWorldStore.getState().provinces, ours = provincesOf(me).filter((p) => !w.get(p)?.isSea), top = (f: (p: number) => number, least = 0) => ours.map((pid) => ({ pid, amount: f(pid) })).filter((x) => x.amount > least).sort((a, b) => b.amount - a.amount || a.pid - b.pid).slice(0, most);
   if (id === 'money' || id === 'people') return top((p) => shadeAmount(id, p));
-  if (id === 'unrest' || id === 'support') { const st = usePoliticsStore.getState(); return top((p) => st.unrestOf(w.get(p)!), 25); }
+  if (id === 'unrest' || id === 'support') { const all = usePoliticsStore.getState(), at = top((p) => all.unrestOf(w.get(p)!)), loud = at.filter((x) => x.amount > 25); return loud.length ? loud : at.slice(0, 5); } // (a calm country shows its least calm places)
   if (id === 'soldiers') {
     const at = new Map<number, number>();
     for (const u of useUnitStore.getState().units) if (u.nation === me && u.strength > 0 && isActive(u) && domainOfType(u.type) === 'land') at.set(u.location, (at.get(u.location) ?? 0) + crewSize(u.type) * u.strength);

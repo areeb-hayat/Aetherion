@@ -17,9 +17,9 @@ import { span, tell } from './orderMove';
 import { MISSION_LABEL } from '@/config/air';
 import { useSimStore } from '@/store/simStore';
 
-const SAYS: Record<string, string> = { pillage: 'Take what is there, once', aim: 'What it strikes first', fortify: 'Hold, give ground or dig in', port: 'Back to its harbour', landing: 'To an enemy coast or a port of ours', drop: 'Onto a place in reach of its base', mines: 'Close this water with mines', home: 'Back to its air base', deck: 'Fly from a carrier', halt: 'Stop where it is', off: 'Turn back from its task' };
+const SAYS: Record<string, string> = { pillage: 'Take what is there, once', raze: 'What becomes of the town and its people', aim: 'What it strikes first', fortify: 'Hold, give ground or dig in', port: 'Back to its harbour', landing: 'To an enemy coast or a port of ours', drop: 'Onto a place in reach of its base', mines: 'Close this water with mines', home: 'Back to its air base', deck: 'Fly from a carrier', halt: 'Stop where it is', off: 'Turn back from its task' };
 
-const ORDER_ICON: Record<string, PaintedName> = { pillage: 'riot', aim: 'aim', fortify: 'dig', landing: 'land', drop: 'drop', port: 'port', mines: 'mines', home: 'base', deck: 'carrier', halt: 'halt', off: 'halt' };
+const ORDER_ICON: Record<string, PaintedName> = { pillage: 'riot', raze: 'refugees', aim: 'aim', fortify: 'dig', landing: 'land', drop: 'drop', port: 'port', mines: 'mines', home: 'base', deck: 'carrier', halt: 'halt', off: 'halt' };
 /** What it is doing now, in one line. */
 export function unitDoing(u: Unit): string {
   const provinceName = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?', gameHours = useSimStore.getState().gameHours;

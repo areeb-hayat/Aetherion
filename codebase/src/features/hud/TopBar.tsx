@@ -1,5 +1,6 @@
 /** Top left, on one strip of paper: the state of the country, and under it every stock, always all of them. A figure, the change a turn, and a click that shows on the
  *  map where it comes from. End turn stands at the top right (TurnCorner). */
+import type { FaithFact } from '@/store/barFacts';
 import { useEffect, useRef, useState } from 'react';
 import { STOCKS } from '@/config/stockpiles';
 import { signedMoney } from '@/lib/format';
@@ -8,7 +9,7 @@ import { Tooltip } from '@/ui/kit';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { openTopic } from '@/store/askOrder';
 import { useGrid } from '@/store/grid';
-import { atomFact, type AtomFact, computingFact, gridFact, type GridFact, barStocks, barValues, STOCK_GROUPS, VALUES, type BarStock, type BarValue } from '@/store/barFacts';
+import { atomFact, faithFact, type AtomFact, computingFact, gridFact, type GridFact, barStocks, barValues, STOCK_GROUPS, VALUES, type BarStock, type BarValue } from '@/store/barFacts';
 import { playerActor } from '@/store/diplomacyStore';
 import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
@@ -93,11 +94,11 @@ function Grid({ g, on, lit }: { g: GridFact; on: boolean; lit?: boolean }) {
 export function TopBar() {
   useNow();
   const first = useFirstSteps((s) => s.at), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
-  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][]; forces: ForceCount[]; grid: GridFact; think: GridFact | null; atom: AtomFact | null } | null>(null);
+  const running = useTurns((s) => s.running), shown = useRef<{ values: BarValue[]; stocks: BarStock[][]; forces: ForceCount[]; grid: GridFact; think: GridFact | null; atom: AtomFact | null; faith: FaithFact | null } | null>(null);
   useGrid((s) => s.cut); useUnitStore((s) => s.rev); usePlants((s) => s.lines);
   if (!me || !nation) return null;
   // while the week goes by the figures stand still, and roll to their new places when it is over
-  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me), forces: forceCounts(), grid: gridFact(), think: computingFact(), atom: atomFact() };
+  if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me), forces: forceCounts(), grid: gridFact(), think: computingFact(), atom: atomFact(), faith: faithFact() };
   return (
     <header data-hud data-hud-name="top bar" className="tape paper pointer-events-auto z-20">
       <div className="tape-row">
@@ -119,6 +120,12 @@ export function TopBar() {
           <Tooltip tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Nuclear weapons</b>{shown.current.atom.says}</span>}>
             <button data-noorder data-plain data-testid="strip-nuclear" aria-label="Nuclear weapons" onClick={() => openTopic('army.nuclear')}>
               <Painted name="b_MIL19" size={20} /><i>Nuclear</i><Roll text={String(shown.current.atom.n)} className="text-th-row font-semibold" />{shown.current.atom.n > 0 && <span className="text-th-micro text-th-muted">{shown.current.atom.loaded} loaded</span>}
+            </button>
+          </Tooltip>)}
+        {shown.current.faith && (
+          <Tooltip tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Peoples and faiths</b>{shown.current.faith.says}</span>}>
+            <button data-noorder data-plain data-testid="strip-faith" aria-label="Peoples and faiths" onClick={() => openTopic('nation.peoples')} className={shown.current.faith.bad ? 'low' : ''}>
+              <Painted name="faith" size={20} /><i>Faith</i><b className="text-th-row">{shown.current.faith.text}</b>{shown.current.faith.loud > 0 && <span className="text-th-micro text-th-war">{shown.current.faith.loud} want out</span>}
             </button>
           </Tooltip>)}
         <span><button data-noorder data-plain data-testid="strip-find" title="Tick what you want to see on the map: oil, farms, factories, bases" aria-pressed={subject?.kind === 'find'} onClick={() => useUIStore.getState().openSubject({ kind: 'find', id: 'find' })}><Painted name="map" size={20} /><b className="text-th-row">Find on the map</b></button></span>

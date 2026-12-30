@@ -26,6 +26,8 @@
  *  is diplomacyStore's (`joinWar`), the way `aiForeignPolicy` proposes moves
  *  and `aiAct` makes them — which is what keeps the store from importing this.
  */
+import { peoples } from '@/sim/peoples';
+import { roll } from '@/sim/luck';
 import { isDeclaredNeutral } from '@/config/neutrality';
 import { COALITION } from '@/config/coalition';
 import { joinBlock } from '@/sim/escalationChannel';
@@ -206,13 +208,15 @@ function wantedSide(war: War, id: string): { side: Side; reason: string } | null
   const ofAtt = d.opinionOf(id, war.attacker);
   const ofDef = d.opinionOf(id, war.defender);
 
-  const forDefender = ofAtt <= I.hostileEnough || ofDef >= I.friendlyEnough;
-  const forAttacker = ofDef <= I.hostileEnough && ofAtt >= I.friendlyEnough;
+  // peoples of one blood or one faith feel an attack on the other as one on themselves: likely, never certain (docs/SPEC_DOMINATION.md 14A.2)
+  const near = peoples.kin(id, war.defender) - peoples.kin(id, war.attacker), kin = near >= I.kinFrom && ofDef > I.hostileEnough / 2 && roll(`kin|${id}|${war.attacker}|${war.defender}|${war.since}`) < near;
+  const forDefender = kin || ofAtt <= I.hostileEnough || ofDef >= I.friendlyEnough;
+  const forAttacker = !kin && ofDef <= I.hostileEnough && ofAtt >= I.friendlyEnough;
   if (forDefender === forAttacker) return null; // both, or neither: stay out
   if (forDefender) {
     return {
       side: 'defender',
-      reason: ofAtt <= I.hostileEnough ? 'seizing the chance against an old enemy' : 'standing by a friend under attack',
+      reason: kin ? 'standing by its own kin' : ofAtt <= I.hostileEnough ? 'seizing the chance against an old enemy' : 'standing by a friend under attack',
     };
   }
   return { side: 'attacker', reason: 'settling its own account with the defender' };

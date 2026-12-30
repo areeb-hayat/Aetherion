@@ -185,6 +185,8 @@ import { nuclearChecks } from './nuclearChecks';
 import { unitChecks } from './unitChecks';
 import { lossChecks } from './lossChecks';
 import { peopleChecks } from './peopleChecks';
+import { folkChecks } from './folkChecks';
+import { deedChecks } from './deedChecks';
 import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
 import { addMade as addMadeSP } from '@/store/plants';
@@ -314,6 +316,7 @@ import { tickBuildings as tickBuildingsFn, publish as publishBuildingsFn, build 
 import { pillage as pillageFn, outputOf as bOutputOfFn } from '@/sim/buildingChannel';
 import { researchSelfCheck, techTree as techTreeFn, researchRate as researchRateFn, startResearch as startResearchFn, tickResearch as tickResearchFn, knows as knowsFn, useResearchStore } from '@/store/research';
 import { canalLift as canalLiftFn, linkSupplyCost as linkSupplyCostFn } from '@/sim/roads';
+import { setPeoples } from '@/sim/peoples';
 import { setCities, setTowns, cityPeople, setZones, hasZones as hasZonesFn, zonesOf as zonesOfFn, zoneById as zoneByIdFn, allZones as allZonesFn, ringsOfZone as ringsOfZoneFn, gate as gateFn, linkZones as linkZonesFn, zonesSelfCheck } from '@/sim/zones';
 import { zoneCountFor as zoneCountForFn, townsFor as townsForFn, TOWN as TOWN_FN } from '@/config/zones';
 import { zoneWhyNot as zoneWhyNotFn } from '@/sim/zoneRules';
@@ -598,6 +601,7 @@ function loadWorld() {
   { const zp = readFileSync('public/data/map/zones_poly.bin'); setZones(JSON.parse(readFileSync('public/data/map/zones.json', 'utf8')), zp.buffer.slice(zp.byteOffset, zp.byteOffset + zp.byteLength)); }
   setCities(JSON.parse(readFileSync('public/data/map/cities.json', 'utf8')));
   setTowns(JSON.parse(readFileSync('public/data/map/towns.json', 'utf8')));
+  setPeoples(JSON.parse(readFileSync('public/data/map/peoples.json', 'utf8')), 65_535 >> 1);
   setDamPlaces(JSON.parse(readFileSync('public/data/map/dams.json', 'utf8')).sites);
 }
 
@@ -8585,6 +8589,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   unitChecks({ run, ok, freshCampaign });
   lossChecks({ run, ok, freshCampaign });
   peopleChecks({ run, ok, freshCampaign });
+  folkChecks({ run, ok, freshCampaign });
+  deedChecks({ run, ok, freshCampaign });
   studyChecks({ run, ok, freshCampaign });
   researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });

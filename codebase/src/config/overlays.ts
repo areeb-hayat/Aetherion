@@ -12,6 +12,8 @@
  *  deterministic placeholder ramps so the whole toolbar is wired end-to-end;
  *  they light up as their systems land in later phases (`live: false`).
  */
+import { faithColor, peopleColor } from '@/sim/peoples';
+import { contentOf, supportOf, topOf, wishOf } from '@/store/peoples';
 import { peopleOf } from '@/store/provinceLife';
 import { outputOfProvince } from '@/store/townLife';
 import type { OverlayDef, OverlayId, Province } from '@/types';
@@ -149,6 +151,11 @@ const logRamp = (v: number, lo: number, hi: number) =>
 // Pass sim/growth's multiplier here if the ramp is ever narrowed to a band.
 const gdpOf = (p: Province) => outputOfProvince(p.id);
 
+const lived = (p: Province): boolean => !p.isSea && !!p.nationId && p.data.population > 0;
+const red = hexToRgb('#b03a24'), sand = hexToRgb('#e0c98a'), green = hexToRgb('#3d7a4a');
+/** From red (0) over sand (50) to green (100). */
+const moodShade = (v: number): string => rgbToHex(v < 50 ? heat(v / 50, red, sand) : heat((v - 50) / 50, sand, green));
+
 const defs: Record<OverlayId, OverlayDef> = {
   sovereignty: {
     id: 'sovereignty',
@@ -189,6 +196,46 @@ const defs: Record<OverlayId, OverlayDef> = {
     hint: 'People per province',
     live: true,
     colorFor: (p) => rgbToHex(heat(logRamp(peopleOf(p.id), 3, 7.3) ** 1.6, cold, hexToRgb('#2f5f95'))),
+  },
+  religion: {
+    id: 'religion',
+    label: 'Religion',
+    short: 'REL',
+    hint: 'The faith most people of a province share',
+    live: true,
+    colorFor: (p) => { const t = lived(p) ? topOf(p.id) : null; return t ? faithColor(t.f) : color.neutralGrey; },
+  },
+  culture: {
+    id: 'culture',
+    label: 'Peoples',
+    short: 'CUL',
+    hint: 'The people that is the greater part of a province',
+    live: true,
+    colorFor: (p) => { const t = lived(p) ? topOf(p.id) : null; return t ? peopleColor(t.c) : color.neutralGrey; },
+  },
+  wish: {
+    id: 'wish',
+    label: 'Wish to leave',
+    short: 'WIS',
+    hint: 'How much a province wants to be a country of its own',
+    live: true,
+    colorFor: (p) => rgbToHex(heat(lived(p) ? wishOf(p.id) / 80 : 0, cold, enemy)),
+  },
+  content: {
+    id: 'content',
+    label: 'How content they are',
+    short: 'CON',
+    hint: 'How well people live there, from angry to calm',
+    live: true,
+    colorFor: (p) => (lived(p) ? moodShade(contentOf(p.id)) : color.neutralGrey),
+  },
+  support: {
+    id: 'support',
+    label: 'Behind the government',
+    short: 'SUP',
+    hint: 'How far a province stands behind the government of its country',
+    live: true,
+    colorFor: (p) => (lived(p) ? moodShade(supportOf(p.id)) : color.neutralGrey),
   },
   industrial: {
     id: 'industrial',
@@ -285,7 +332,7 @@ const defs: Record<OverlayId, OverlayDef> = {
 
 /** Toolbar order (TDD Ch.06 numbering). */
 export const OVERLAY_ORDER: OverlayId[] = [
-  'sovereignty', 'diplomatic', 'coalition', 'gdp', 'population', 'industrial',
+  'sovereignty', 'diplomatic', 'coalition', 'gdp', 'population', 'religion', 'culture', 'content', 'support', 'wish', 'industrial',
   'sides', 'military', 'resource', 'tension', 'trade', 'intelligence', 'ideology',
   'terrain', 'satellite', 'fallout',
 ];

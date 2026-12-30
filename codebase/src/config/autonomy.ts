@@ -156,11 +156,6 @@ export const POLITICS = {
       // The worst governance grievance on the board, and earned.
       'Military Junta': 16,
     } as Record<string, number>,
-    /** Latent separatist identity: ~this share of provinces carry a hotspot
-     *  bonus up to hotspotMax (deterministic per province — the ethnic/identity
-     *  proxy until real culture data lands). */
-    hotspotShare: 0.1,
-    hotspotMax: 16,
     /** Built infrastructure calms a province (per tier, capped). */
     infraReliefPerTier: 1.2,
     infraReliefMax: 6,

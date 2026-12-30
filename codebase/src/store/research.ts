@@ -6,6 +6,7 @@
  *  academy, the rest in its universities. A project asks for something first (PROJECTS), takes goods every turn, and waits without losing anything when
  *  they are missing. An AI takes the cheapest for its use to it (usefulness). Weekly, persisted ('aetherion-research').
  */
+import { peoples } from '@/sim/peoples';
 import { isNuclearTech, NUCLEAR_TECHS } from '@/config/nuclear';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -147,7 +148,7 @@ export const studyTurns = baseTurns;
 /** What a turn of a country's own work on it takes of what it takes in, and how much of a usual turn's work that is (config/armsDictionary STUDY_PACE). */
 export function studyPace(nation: string, x: Tech): { pace: number; money: number } {
   const full = (x.cost * STUDY.point) / studyTurns(x), share = Math.max(1, (STUDY_PACE.share * (nationLedger(nation)?.revenue.total ?? 0)) / 52);
-  const pace = 1 / Math.max(STUDY_PACE.quick, Math.min(STUDY_PACE.slow, Math.pow(full / share, STUDY_PACE.bend)));
+  const pace = peoples.research(nation) / Math.max(STUDY_PACE.quick, Math.min(STUDY_PACE.slow, Math.pow(full / share, STUDY_PACE.bend)));
   return { pace, money: Math.min(full * pace, share) };
 }
 /** Turns one factory of this country needs from the start. */

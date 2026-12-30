@@ -65,8 +65,11 @@ export const cityPeople = (z: Zone): number => (z.n ? cityPops.get(`${z.p}:${z.n
 let townRows = new Map<number, { n: string; people: number }>();
 export const setTowns = (rows: readonly (readonly [number, string, number])[]): void => { townRows = new Map(rows.map(([z, n, people]) => [z, { n, people }])); };
 export const townPeople = (zone: number): number => townRows.get(zone)?.people ?? 0;
-/** What a zone is called: its city, or the largest town on it. */
-export const zoneName = (z: Zone): string | undefined => z.n ?? townRows.get(z.id)?.n;
+/** Names given in the game (store/ownNames), by zone. */
+let given = new Map<number, string>();
+export const setGivenNames = (names: ReadonlyMap<number, string>): void => { given = new Map(names); };
+/** What a zone is called: the name given to it, its city, or the largest town on it. */
+export const zoneName = (z: Zone): string | undefined => given.get(z.id) ?? z.n ?? townRows.get(z.id)?.n;
 export const zoneById = (id: number): Zone | undefined => byId.get(id);
 export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
 /** A zone of open water: a lake, or the lake behind a dam. */

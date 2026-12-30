@@ -10,7 +10,7 @@
  *    tax strain        heavy extraction WITHOUT services (discounted by dev)
  *    governance        weak/repressive archetypes carry a legitimacy penalty
  *    dependency        administered territories resent distance (tier bias)
- *    hotspots          ~10% of provinces carry latent separatist identity
+ *    peoples           who lives there, what they want, what is done to them
  *    war weariness     the GRIND of a war, scaled by how exhausted the
  *                      country is — not the declaration (sim/war)
  *    purge             a government that has just shot its own officers is
@@ -29,6 +29,7 @@
  *  Tunables: config/autonomy.ts POLITICS.unrest. Design goal is OVERSIGHT, not
  *  micromanagement: a few provinces simmer, the player has a few real levers.
  */
+import { peoples } from '@/sim/peoples';
 import type { Province, InfraLevels } from '@/types';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
 import { autonomyTier } from '@/sim/sovereignty';
@@ -108,15 +109,6 @@ function seasonalDrift(provinceId: number, gameHours: number): number {
   return (((h >>> 0) % 1300) / 100) - 6; // −6 .. +7
 }
 
-/** Latent separatist identity — a stable per-province hotspot bonus for about
- *  `hotspotShare` of provinces (the ethnic/identity proxy). */
-function hotspot(provinceId: number): number {
-  let h = Math.imul(provinceId ^ 0x9e3779b9, 2654435761);
-  h = Math.imul(h ^ (h >>> 15), 16777619) >>> 0;
-  if (h % 1000 >= U.hotspotShare * 1000) return 0;
-  return ((h >>> 10) % (U.hotspotMax * 10)) / 10;
-}
-
 /** One cause of unrest and its points, in plain words. */
 export interface UnrestPart { label: string; points: number }
 
@@ -174,9 +166,9 @@ export function provinceUnrest(p: Province, ctx: UnrestContext, parts?: UnrestPa
   u += AUTONOMY[autonomyTier(p.nationId)].unrestBias * 30;
   note('Ruled from far away');
 
-  // Latent separatist identity + slow seasonal breathing.
-  u += hotspot(p.id);
-  note('A people that wants its own country');
+  // Peoples who want out, and what is done to them (store/peoples), and slow seasonal breathing.
+  u += peoples.unrest(p.id);
+  note('Peoples who are not content');
   u += seasonalDrift(p.id, ctx.gameHours);
   note('The season');
 

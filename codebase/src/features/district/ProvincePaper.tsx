@@ -1,5 +1,8 @@
 /** The whole of a province on one paper (docs/SPEC_REALISM.md 14.1): its people, what it makes and why it grows, what it brings us, what it costs, what else it gives. Every figure is the one the
  *  treasury books (store/provinceBooks); a line opens what it speaks of. */
+import { openPage } from '@/store/pages';
+import { PeoplesHere } from '@/features/pages/PeoplesPage';
+import { contentOf, supportOf, type Cause } from '@/store/peoples';
 import type { ReactNode } from 'react';
 import { showPlace } from '@/store/askOrder';
 import { deadIn } from '@/store/census';
@@ -51,6 +54,7 @@ function Movers({ pid }: { pid: number }) {
   );
 }
 
+const supportParts = (pid: number): Cause[] => { const l: Cause[] = []; supportOf(pid, l); return l; };
 /** People, economy: what anyone can see of a place. */
 function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
   const p = useWorldStore.getState().provinces.get(pid)!, g = growthOfProvince(pid), people = peopleOf(pid), d = provinceDev(pid), unrest = usePoliticsStore.getState().unrestOf(p), made = ours ? bookOf(pid).output : outputOfProvince(pid);
@@ -66,6 +70,8 @@ function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
         {ours && <Line says="Out of work" value={compact(d.unemployed)} />}
         <Line says="Mood" value={{ calm: 'Calm', uneasy: 'Uneasy', volatile: 'Close to trouble', critical: 'About to revolt' }[unrestBand(unrest)]} tone={unrest >= 50 ? 'war' : undefined} go={() => openPlace('people')} />
       </Block>}
+      {part === 'people' && controllerOf(pid) === playerActor() && <div className="deed-here" data-testid="place-deeds">{ours && <button data-plain data-noorder type="button" className="page-two" onClick={() => openPage({ kind: 'found', pid })}>Found a new town…</button>}<button data-plain data-noorder type="button" className="page-two" onClick={() => openPage({ kind: 'raze', pid })}>Raze the town…</button></div>}
+      {part === 'people' && <Block icon="faith" title="Peoples and faiths"><PeoplesHere pid={pid} ours={ours} /><Line says="How content they are" value={`${Math.round(contentOf(pid))} of 100`} tone={contentOf(pid) < 40 ? 'war' : undefined} /><Line says={ours ? 'Behind our government' : 'Behind their government'} value={`${Math.round(supportOf(pid))} of 100`} tone={supportOf(pid) < 35 ? 'war' : undefined} />{ours && supportParts(pid).slice(0, 4).map((x) => <Line key={x.label} says={<span className="pl-4">{x.label}</span>} value={pts(x.points, 0)} tone={x.points < 0 ? 'war' : 'good'} />)}</Block>}
       {part === 'economy' && <Block icon="growth" title="Economy" value={<b className="tabular-nums">{money(made)} a year</b>}>
         <Line says="Made for each person" value={`$${Math.round(ours && people > 0 ? made / people : incomeOf(pid)).toLocaleString('en-US')}`} />
         <Line says={`Grows a year (the country ${pts(g.country)}%)`} value={`${pts(g.rate)}%`} tone={g.rate < 0 ? 'war' : 'good'} />

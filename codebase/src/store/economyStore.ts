@@ -26,6 +26,7 @@
  *                                           → bonds:   debt grows, treasury flat
  *                                           → reserves: treasury drains (crisis)
  */
+import { peoples } from '@/sim/peoples';
 import { atHome, newLandLost } from '@/sim/homeChannel';
 import { laidOn, pactsOf } from '@/sim/pairIndex';
 import { afterWarPerYear } from '@/store/manpower';
@@ -430,7 +431,7 @@ export const useEconomyStore = create<EconomyState>()(
           // What the armed forces actually cost — the Hardware Registry's
           // figure, not a flat share of GDP (sim/military).
           // ...plus what the player's own raised units cost to keep (it used to leave the treasury unseen, month by month)
-          militarySpend: (forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid)) * (1 - UNPAID.pay.saves * unpaid('pay')) + securityCostPerYear(pid) + agentBill(pid) * 52 + guardBill(pid) + settlingBill(pid) + afterWarPerYear(pid),
+          militarySpend: (forcesOf(pid, marketYears, get().growth.scar).budget + raisedUpkeepPerYear(pid)) * (1 - UNPAID.pay.saves * unpaid('pay')) + securityCostPerYear(pid) + agentBill(pid) * 52 + guardBill(pid) + settlingBill(pid) + peoples.bill(pid) + afterWarPerYear(pid),
           debt: fin.debt ?? undefined,
           // ...and a treasury below zero costs interest at today's rate
           extraInterest: fin.loans.length || hole ? loanInterestPerYear(fin.loans) + hole * RATING_INTEREST[fin.lastRating ?? 'B'] : undefined,

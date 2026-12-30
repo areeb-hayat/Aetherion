@@ -64,6 +64,8 @@ export const COALITION = {
     hostileEnough: -45,
     /** Opinion of the belligerent above which a state will fight FOR it. */
     friendlyEnough: 55,
+    /** Kin or brothers in faith of the one attacked, against strangers: from this difference in kinship (0 to 1). */
+    kinFrom: 0.35,
     /** A war beyond this reach (in `WAR_RULES.projectionRange` units) is
      *  somebody else's problem, for an ally as much as for an aggressor. */
     reachLimit: 1.5,

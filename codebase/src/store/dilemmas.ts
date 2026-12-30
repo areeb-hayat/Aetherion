@@ -351,7 +351,7 @@ export const useDilemmas = create<State>()(
         const done = list.filter((d) => d.state === 'decided');
         list = [...list.filter((d) => d.state === 'open'), ...done.filter((d) => d.nation !== me).slice(-D.keep), ...done.filter((d) => d.nation === me).slice(-D.keep)];
         set({ list, seq, lastMonth: Math.max(now, get().lastMonth) });
-        for (const d of lapsed) stories.answered(d, d.default, h);
+        for (const d of lapsed) { stories.answered(d, d.default, h); for (const a of askers) a.answered(d, d.default, h); }
       },
     }),
     { name: 'aetherion-dilemmas', version: 1, storage: deferredStorage(), partialize: (s) => ({ list: s.list, seq: s.seq, lastMonth: s.lastMonth }) as never },

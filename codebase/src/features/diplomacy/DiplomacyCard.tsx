@@ -3,6 +3,9 @@
  * It tells and does nothing: everything that can be done to a country is done at the table, one click away.
  * A dependency without its own foreign policy sees the relations its sovereign holds.
  */
+import { FAITH_LAWS } from '@/config/peoples';
+import { faithName, peopleName } from '@/sim/peoples';
+import { faithLaw, folkOf } from '@/store/peoples';
 import { useMemo } from 'react';
 import { compact, money } from '@/lib/format';
 import { Button } from '@/ui/kit';
@@ -73,6 +76,7 @@ export function DiplomacyCard({ targetNationId }: { targetNationId: string }) {
         <Fact label="Character" value={characterOf(them)} />
         {size && <Fact label="What it makes in a year" value={seen >= 1 ? money(size.gdp) : 'Agents would tell us'} />}
         <Fact label="People" value={compact(populationNow(them))} />
+        {folkOf(them) && <><Fact label="Its people" value={peopleName(folkOf(them)!.c)} /><Fact label="Its faith" value={faithName(folkOf(them)!.f)} /><Fact label="Religion and the state" value={FAITH_LAWS[faithLaw(them)].label} /></>}
         <Fact label="Its forces" value={`${nth(rankOf(them))} in the world`} />
       </div>
       {them !== actor && <KnownStrip them={them} />}

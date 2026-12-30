@@ -21,6 +21,7 @@ export const TOPICS = {
   'nation.government': { lens: 'overview', title: 'Government', tab: 'Cabinet', says: 'Stability, elections, ministers', icon: 'stability', find: 'legitimacy cabinet minister election coup stability' },
   'nation.policy': { lens: 'overview', title: 'Taxes and laws', says: 'Slide them freely; nothing happens until you apply them', icon: 'edit', find: 'law censorship welfare draft autonomy' },
   'nation.living': { lens: 'overview', title: 'People', says: 'How our people live', icon: 'people', find: 'population classes living standard' },
+  'nation.peoples': { lens: 'overview', title: 'Peoples and faiths', says: 'Who lives here, what they want, and what we do about it', icon: 'people', find: 'religion culture minority language independence separatist church mosque temple convert' },
   'people.security': { lens: 'overview', title: 'Security and plots', tab: 'Security', says: 'Spies, plots and guards', icon: 'intel', find: 'coup spy secret service police' },
   'people.standing': { lens: 'overview', title: 'Standing', says: 'What the world thinks of us', icon: 'info', find: 'prestige reputation name influence' },
   'briefing': { lens: 'overview', title: 'Briefing', says: 'Where things stand this month', icon: 'info', find: 'report' },
@@ -57,6 +58,7 @@ export const TOPICS = {
   'trade': { lens: 'diplomacy', title: 'Trade', says: 'Market, deals, arms, offers', icon: 'money', find: 'buy sell market deal arms import export' },
   'world.relations': { lens: 'diplomacy', title: 'Friends and rivals', tab: 'Friends', says: 'Who likes us, who does not', icon: 'people', find: 'relations opinion ally rival' },
   'world.abroad': { lens: 'diplomacy', title: 'Abroad', says: 'Bases, aid, routes, embargoes', icon: 'anchor', find: 'lease embargo aid route sanction' },
+  'world.sanctions': { lens: 'diplomacy', title: 'Sanctions', says: 'Who holds what against whom, why, and what would end it', icon: 'lock', find: 'sanction embargo outrage amends' },
   'world.un': { lens: 'diplomacy', title: 'Alliances and the UN', tab: 'UN and blocs', says: 'Blocs, votes and summits', icon: 'flag', find: 'nato resolution vote summit bloc' },
 } as const satisfies Record<string, Topic>;
 export type TopicId = keyof typeof TOPICS;
@@ -67,7 +69,7 @@ export type PanelId = 'country' | 'people' | 'build' | 'stocks' | 'research' | '
 /** The twelve panels. Every topic lies in exactly one of them. */
 export const PANELS: Record<PanelId, { view: LensId; title: string; icon: PaintedName; topics: readonly TopicId[]; wide?: 'table' }> = {
   country: { view: 'overview', title: 'Country', icon: 'country', topics: ['nation.summary', 'waiting', 'nation.goal', 'people.standing', 'briefing', 'history'] },
-  people: { view: 'overview', title: 'Government', icon: 'law', topics: ['nation.policy', 'nation.government', 'nation.living', 'people.security'] },
+  people: { view: 'overview', title: 'Government', icon: 'law', topics: ['nation.policy', 'nation.government', 'nation.living', 'nation.peoples', 'people.security'] },
   build: { view: 'economy', title: 'Build', icon: 'build', topics: ['build.steps', 'build.now', 'build.projects'] },
   stocks: { view: 'economy', title: 'Stocks', icon: 'stocks', topics: ['stocks'] },
   research: { view: 'economy', title: 'Research', icon: 'research', topics: ['build.research'] },
@@ -75,7 +77,7 @@ export const PANELS: Record<PanelId, { view: LensId; title: string; icon: Painte
   wars: { view: 'military', title: 'Wars', icon: 'war', topics: ['army.war', 'army.battles', 'army.strikes', 'army.fronts', 'army.sea', 'army.ground'] },
   forces: { view: 'military', title: 'Forces', icon: 'forces', topics: ['army.forces', 'army.strength', 'army.commanders', 'army.doctrine', 'army.standing', 'army.weapons', 'army.nuclear'] },
   recruit: { view: 'military', title: 'Recruit', icon: 'recruit', topics: ['army.recruit', 'army.paths', 'army.people'] },
-  countries: { view: 'diplomacy', title: 'Countries', icon: 'countries', topics: ['world.countries', 'world.relations', 'world.abroad'] },
+  countries: { view: 'diplomacy', title: 'Countries', icon: 'countries', topics: ['world.countries', 'world.relations', 'world.sanctions', 'world.abroad'] },
   trade: { view: 'diplomacy', title: 'Trade', icon: 'trade', topics: ['trade'], wide: 'table' },
   council: { view: 'diplomacy', title: 'Council', icon: 'council', topics: ['world.un'] },
 };

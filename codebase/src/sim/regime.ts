@@ -84,6 +84,8 @@ export interface RegimeFacts {
   policy?: number;
   /** Support earned by what we did for people, or lost by doing nothing (store/home): the country we play only. */
   earned?: number;
+  /** Support a harsh government wins for a while by pressing a minority (store/peoples). */
+  ranks?: number;
 }
 
 /* -- runtime channel: what a purge is still costing -------------------------
@@ -221,6 +223,8 @@ function reckon(f: RegimeFacts, parts?: LegitimacyPart[], slow = true): number {
   v += f.policy ?? 0;
   note('Our laws');
 
+  v += f.ranks ?? 0;
+  note('The majority closes ranks');
   v += f.earned ?? 0;
   note((f.earned ?? 0) < 0 ? 'Little done for them' : 'What we did for them');
 

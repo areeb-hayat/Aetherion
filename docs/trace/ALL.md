@@ -338,3 +338,19 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | A bomb kept secret frightens only those who find it out, and a test tells everyone | `nuclear: 7.` |
 | A secret bomb can still be given up, and its first use tells everyone | `nuclear: 7.` |
 | The way to the bomb, from the first stone to the weapon, by its buttons | `nuclear: 10.` |
+| Every province has a true mix of peoples and faiths, as in life | `folk: 1.` |
+| People who move bring their people and faith, and change the place they come to | `folk: 2.` |
+| Another decision for each people and each faith, also for one province alone | `folk: 3.` |
+| Pressure is quick and hurts, peaceful change is slow; the driven flee to kin | `folk: 4.` |
+| The wish to leave with its causes; content and support of each province; five map views | `folk: 5.` |
+| A region asks for a vote first; then self-rule, money, letting go as a vassal or free, or a rising | `folk: 6.` |
+| Border regions may join their kin next door | `folk: 7.` |
+| Kin and faith bring countries together, and pressing kin turns them away | `folk: 8.` |
+| Harsh governments, above all generals, press minorities to win support | `folk: 9.` |
+| The place of religion in the state, five steps | `folk: 10.` |
+| A town can be razed: its people move, are driven out or are killed, and every one is counted once | `deeds: 1.` |
+| One people can be driven from a province, and goes to its kin | `deeds: 2.` |
+| Every government weighs a cruel deed by its own reasons | `deeds: 3.` |
+| Sanctions and embargoes come in waves, cost trade, and end when mended or forgotten | `deeds: 4.` |
+| A new town with a name of our own, on free ground or on ruins; a crime on taken land | `deeds: 5.` |
+| The other countries raze, drive out and are judged by the same rules | `deeds: 6.` |

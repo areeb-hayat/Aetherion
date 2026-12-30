@@ -6,7 +6,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { OCCUPY, type Guard } from '@/config/govern';
-import { cultureOf } from '@/config/people';
+import { peoples } from '@/sim/peoples';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { setSettleSource, setYieldSource } from '@/sim/homeChannel';
 import { unit } from '@/sim/people';
@@ -65,7 +65,7 @@ export function moodOf(pid: number, h: Held | undefined = S().land[pid]): Mood {
   const parts = [
     { label: 'A foreign army has taken it', points: OCCUPY.base },
     { label: 'Pride in their country', points: OCCUPY.pride * nationalismOf(owner) },
-    { label: 'We share no ways with them', points: cultureOf(owner) === cultureOf(by) ? 0 : OCCUPY.unlike },
+    { label: 'We share no ways with them', points: by ? OCCUPY.unlike * Math.max(0, 1 - 1.5 * peoples.like(pid, by)) : OCCUPY.unlike },
     { label: 'They trusted their own government', points: OCCUPY.loyal * trust },
     { label: `${OCCUPY.guards[guard].label} of ours on the streets`, points: -OCCUPY.guards[guard].calm },
     { label: 'They go hungry', points: by && unmetOf(by, 'FOOD') > 0.1 ? OCCUPY.hungry : 0 },
@@ -124,7 +124,7 @@ export function annex(pid: number, by = me()!): Offer {
   return o;
 }
 /** Years until a people taken from `from` accepts `to`, as a share of the usual generation. */
-setSettleSource((from, to) => Math.max(OCCUPY.settle.floor, (cultureOf(from) === cultureOf(to) ? OCCUPY.settle.like : 1) * (1 - OCCUPY.settle.pride / 2 + OCCUPY.settle.pride * nationalismOf(from))));
+setSettleSource((from, to) => Math.max(OCCUPY.settle.floor, (peoples.kin(from, to) >= 0.5 ? OCCUPY.settle.like : 1) * (1 - OCCUPY.settle.pride / 2 + OCCUPY.settle.pride * nationalismOf(from))));
 
 /* ---- time ------------------------------------------------------------------------------------------------------------------------------------ */
 

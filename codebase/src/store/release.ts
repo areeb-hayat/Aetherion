@@ -103,7 +103,7 @@ export function releaseWhyNot(pids: readonly number[], by = me()): string | null
 }
 export interface Wish { name: string; design: FlagDesign | null; real?: string }
 /** Let it go. It is our vassal from today; what its people held against us is over. */
-export function release(pids: readonly number[], wish: Wish, by = me()): { ok: boolean; reason?: string; id?: string } {
+export function release(pids: readonly number[], wish: Wish, by = me(), how: 'vassal' | 'free' = 'vassal'): { ok: boolean; reason?: string; id?: string } {
   const no = releaseWhyNot(pids, by);
   if (no) return { ok: false, reason: no };
   sweep();
@@ -125,11 +125,11 @@ export function release(pids: readonly number[], wish: Wish, by = me()): { ok: b
   // nobody took it from anybody any more: the grudge, the unrest and the revolts end here
   useDiplomacyStore.setState((s) => { const annexations = { ...s.annexations }; for (const p of pids) { if (wish.real && homeOf(p) !== id) annexations[p] = { from: homeOf(p), to: id, since: now() }; else delete annexations[p]; } return { annexations, rev: s.rev + 1 }; });
   usePoliticsStore.setState((s) => { const breakaways = { ...s.breakaways }, resentment = { ...s.resentment }; for (const p of pids) { delete breakaways[p]; delete resentment[p]; } return { breakaways, resentment, rev: s.rev + 1 }; });
-  makeVassal(id, by); D().applyDelta(id, by, R.regard);
+  if (how === 'vassal') makeVassal(id, by); D().applyDelta(id, by, how === 'vassal' ? R.regard : R.freeRegard / 2);
   if (by === playerActor()) {
     if (cost) losePrestige(cost, `gave away land that was always ours (${name})`);
     useEconomyStore.getState().recompute();
-    news(wish.real ? `${name} stands again` : `A new country: ${name}`, 'It is our vassal: it pays us tribute, starts no wars and joins ours.', pids[0]);
+    news(wish.real ? `${name} stands again` : `A new country: ${name}`, how === 'vassal' ? 'It is our vassal: it pays us tribute, starts no wars and joins ours.' : 'It goes its own way.', pids[0]);
   }
   return { ok: true, id };
 }
