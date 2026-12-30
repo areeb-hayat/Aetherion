@@ -146,18 +146,21 @@ export function Folk({ label, share, mood, anger, title }: { label: string; shar
   );
 }
 
-export interface TreeNode { id: string; name: string; icon: PaintedName; needs: readonly string[]; state: 'known' | 'researching' | 'available' | 'locked'; progress: number; /** Shown under the name. */ sub: string }
+export interface TreeNode { id: string; name: string; icon: PaintedName; needs: readonly string[]; state: 'known' | 'researching' | 'available' | 'locked'; progress: number; /** Shown under the name. */ sub: string; /** A photograph of what it opens. */ src?: string }
 /** A tree from left to right: what is known, what is being studied, what can start, what must wait. */
 export function Tree({ nodes, picked, onPick }: { nodes: readonly TreeNode[]; picked: string | null; onPick: (id: string) => void }) {
   const by = new Map(nodes.map((n) => [n.id, n])), depth = new Map<string, number>();
   const deep = (id: string): number => { const h = depth.get(id); if (h !== undefined) return h; depth.set(id, 0); const n = by.get(id), d = n ? Math.max(0, ...n.needs.filter((x) => by.has(x)).map((x) => deep(x) + 1)) : 0; depth.set(id, d); return d; };
   nodes.forEach((n) => deep(n.id));
-  const NW = 148, NH = 56, GX = 24, GY = 8, pos = new Map<string, { x: number; y: number }>();
+  const NW = 188, NH = 64, GX = 20, COLS = 4, GY = 8, pos = new Map<string, { x: number; y: number }>();
   // children stand beside their parent: walk from the roots
   let line = 0; const taken = new Set<string>(), key = (c: number, r: number) => `${c}:${r}`;
   const walk = (id: string, row: number): void => { if (pos.has(id)) return; const c = depth.get(id)!; let r = row; while (taken.has(key(c, r))) r++; taken.add(key(c, r)); pos.set(id, { x: c * (NW + GX), y: r * (NH + GY) }); line = Math.max(line, r); nodes.filter((n) => n.needs.includes(id) && depth.get(n.id) === c + 1).forEach((k, i) => walk(k.id, r + (i ? 1 : 0))); };
-  for (const n of nodes) if (depth.get(n.id) === 0) walk(n.id, pos.size ? line + 1 : 0);
-  for (const n of nodes) if (!pos.has(n.id)) walk(n.id, line + 1);
+  // whatever nothing leads to or from stands together, in rows, under the trees
+  const alone = new Set(nodes.filter((n) => depth.get(n.id) === 0 && !nodes.some((k) => k.needs.includes(n.id))).map((n) => n.id));
+  for (const n of nodes) if (depth.get(n.id) === 0 && !alone.has(n.id)) walk(n.id, pos.size ? line + 1 : 0);
+  for (const n of nodes) if (!pos.has(n.id) && !alone.has(n.id)) walk(n.id, line + 1);
+  const from = pos.size ? line + 1 : 0; [...alone].forEach((id, i) => { line = from + Math.floor(i / COLS); pos.set(id, { x: (i % COLS) * (NW + GX), y: line * (NH + GY) }); });
   const W = Math.max(...[...pos.values()].map((p) => p.x)) + NW, H = (line + 1) * (NH + GY);
   const skin: Record<TreeNode['state'], string> = { known: 'bg-th-chip-good-bg border-th-good', researching: 'bg-th-panel border-th-action border-2', available: 'bg-th-panel border-th-ink', locked: 'bg-th-header border-th-hair' };
   return (
@@ -165,8 +168,8 @@ export function Tree({ nodes, picked, onPick }: { nodes: readonly TreeNode[]; pi
       <div className="relative" style={{ width: W, height: H }}>
         <svg className="absolute inset-0" width={W} height={H} aria-hidden>{nodes.flatMap((n) => n.needs.filter((x) => pos.has(x)).map((x) => { const a = pos.get(x)!, b = pos.get(n.id)!, x0 = a.x + NW, y0 = a.y + NH / 2, y1 = b.y + NH / 2, m = b.x - GX / 2; return <path key={`${x}${n.id}`} d={`M${x0} ${y0}H${m}V${y1}H${b.x}`} fill="none" stroke={by.get(x)!.state === 'known' ? 'var(--th-good)' : 'var(--th-line)'} strokeWidth={2} />; }))}</svg>
         {nodes.map((n) => { const p = pos.get(n.id)!; return (
-          <button key={n.id} data-noorder data-tech={n.id} aria-pressed={picked === n.id} onClick={() => onPick(n.id)} title={n.name} className={`absolute flex items-center gap-2 border px-2 text-left ${skin[n.state]} ${picked === n.id ? 'ring-2 ring-th-action' : ''}`} style={{ left: p.x, top: p.y, width: NW, height: NH }}>
-            <Painted name={n.icon} size={24} /><span className="min-w-0 flex-1 leading-tight"><span className="line-clamp-2 text-th-label font-semibold">{n.name}</span><span className="block text-th-label text-th-muted">{n.sub}</span></span>
+          <button key={n.id} data-noorder data-tech={n.id} aria-pressed={picked === n.id} onClick={() => onPick(n.id)} title={n.name} className={`absolute flex items-center gap-2 border pr-2 text-left ${skin[n.state]} ${picked === n.id ? 'ring-2 ring-th-action' : ''}`} style={{ left: p.x, top: p.y, width: NW, height: NH }}>
+            {n.src ? <img src={n.src} alt="" draggable={false} className={`h-full w-16 shrink-0 object-cover ${n.state === 'locked' ? 'opacity-50 grayscale' : ''}`} /> : <span className="grid h-full w-16 shrink-0 place-items-center"><Painted name={n.icon} size={32} /></span>}<span className="min-w-0 flex-1 leading-tight"><span className="line-clamp-2 text-th-label font-semibold">{n.name}</span><span className="block text-th-label text-th-muted">{n.sub}</span></span>
             {n.state === 'researching' && <span className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-th-hair"><span className="block h-full bg-th-action" style={{ width: `${n.progress * 100}%` }} /></span>}
           </button>); })}
       </div>

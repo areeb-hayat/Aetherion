@@ -181,6 +181,7 @@ import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
 import { studyChecks } from './studyChecks';
+import { addStock, researchChecks } from './researchChecks';
 import { factoryChecks } from './factoryChecks';
 import { armsAgeChecks } from './armsAgeChecks';
 import { aiMindChecks } from './aiMindChecks';
@@ -4020,8 +4021,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const tree = techTreeFn('IND');
     ok(tree.length === TECHS_CFG.length && tree.find((x) => x.id === 'fusion')!.state === 'locked', 'the tree lists every tech; fusion is locked');
     ok(researchRateFn('IND') > 10, `India earns research points (${researchRateFn('IND').toFixed(0)}/yr)`);
-    ok(!startResearchFn('fusion').ok && startResearchFn('cyber').ok, 'a locked tech is refused, an open one starts');
-    for (let m = 0; m < 48; m++) tickResearchFn(useSimStore.getState().gameHours + m * 24 * 30);
+    ok(!startResearchFn('fusion').ok && (addStock('IND'), startResearchFn('cyber').ok), 'a locked tech is refused, an open one starts');
+    for (let m = 0; m < 48; m++) addStock('IND'), tickResearchFn(useSimStore.getState().gameHours + m * 24 * 30);
     ok(knowsFn('IND', 'cyber'), 'research completes');
     ok(buildOptionsFn(site.id).find((o) => o.code === 'GOV-06')!.reason !== 'Needs research: cyber', 'and opens the building it unlocks');
     ok(useResearchStore.getState().done['USA']?.length > 0, 'AI nations research on their own');
@@ -8853,6 +8854,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
   studyChecks({ run, ok, freshCampaign });
+  researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });
   armsAgeChecks({ run, ok, freshCampaign });
   aiMindChecks({ run, ok, freshCampaign, play: playCampaign });

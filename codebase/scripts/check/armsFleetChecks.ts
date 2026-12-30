@@ -1,4 +1,5 @@
 /** A5 (docs/SPEC_ARMS.md 3, 4, 9.5): ships, tanks and guns, and what the infantry carries, out of plants. Registered from run.ts. */
+import { ARMS_BRANCH } from '@/config/research';
 import { batchOf, CARRIES_KIT, DESIGNS, GEAR, isKit, kitOf, KITS, pieces, PLANTS, SHIPS, VEHICLES } from '@/config/armsDictionary';
 import { MODELS, PLAIN } from '@/config/models';
 import { TECHS } from '@/config/research';
@@ -49,7 +50,7 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     ok(batchOf('ARM-02')!.size === 90 && batchOf('FIR-02')!.size === 54 && batchOf('NAV-02')!.size === 1 && batchOf('RIFLES')!.size === 40, 'ninety tanks or fifty-four guns are a brigade, one hull is a ship');
     const needs = (id: string): string[] => { const t = TECHS.find((x) => x.id === id)!; return [...t.needs, ...t.needs.flatMap(needs)]; };
     ok(['carriers', 'submarines', 'missileSubs'].every((t) => needs(t).includes('navalReactors')), 'carriers and submarines come after the reactor');
-    for (const t of TECHS.filter((x) => x.branch === 'Arms')) ok(!WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120, `${t.name}: ${t.says}`);
+    for (const t of TECHS.filter((x) => ARMS_BRANCH.has(x.branch))) ok(!WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120, `${t.name}: ${t.says}`);
     start();
     const old = [...useWorldStore.getState().nations.keys()].sort().find((n) => !knows(n, 'destroyers'))!;
     ok(mayMake('IND', 'NAV-03') && mayMake('IND', 'SUB-02') && mayMake('IND', 'ARM-02') && !mayMake('IND', 'ARM-03') && !!old && !mayMake(old, 'NAV-02') && mayMake(old, 'ARM-01') && mayMake(old, 'NAV-04'), `who starts with what follows the generation of its forces; the plain ones are open to all (not ${useWorldStore.getState().nations.get(old)?.name})`);

@@ -1,4 +1,5 @@
 /** Factories that work out what they will build, and units that need a home (owner, 2026-12-24; docs/SPEC_LIVING_MAP.md). Registered from run.ts. */
+import { ARMS_BRANCH } from '@/config/research';
 import { useFactory } from '@/store/factoryOpen';
 import { stepBack } from '@/store/basePanel';
 import { DESIGNS, PLANTS, STUDIED_AT } from '@/config/armsDictionary';
@@ -30,7 +31,7 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
   const jets = () => plantsOf('IND').filter((s) => s.code === PLANTS.AIRCRAFT.code);
 
   run('study: every weapon has a factory that works it out, and a national programme cannot', () => {
-    const arms = TECHS.filter((t) => t.branch === 'Arms');
+    const arms = TECHS.filter((t) => ARMS_BRANCH.has(t.branch) && !['drones', 'directedEnergy', 'paratroops', 'specialForces'].includes(t.id));
     ok(arms.every((t) => STUDIED_AT[t.id]), `all ${arms.length} are worked out in a factory (${arms.filter((t) => !STUDIED_AT[t.id]).map((t) => t.name).join(', ') || 'none left out'})`);
     ok(Object.values(DESIGNS).every((d) => !d.tech || !STUDIED_AT[d.tech] || TECHS.some((t) => t.id === d.tech)), 'and every design points at one that exists');
     start();
@@ -42,6 +43,8 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
     start();
     const [a, b] = jets(); ok(!!a && !!b, 'India has two aircraft factories');
     const tech = 'stealthFighter', jet = 'AIR-03', old = 'AIR-02';
+    // what the project asks for: a factory of the third level and pilots who have flown
+    usePlants.setState((s) => ({ lines: { ...s.lines, [a.id]: { ...lineOf(a.id), level: 3 } } })); useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.nation === 'IND' && domainOfType(u.type) === 'air' ? { ...u, record: { ...u.record, exercises: 3 } } : u)) }));
     ok(!knows('IND', tech) && !mayMake('IND', jet) && !setDesign(a.id, jet).ok, 'the stealth fighter cannot be made yet');
     setDesign(b.id, old); orderMade(b.id, 5000); work(PLANTS.AIRCRAFT.tool.turns + 1); addMade('IND', old, -madeOf('IND', old));
     ok(setStudy(a.id, tech).ok, 'one factory is set to it');

@@ -15,7 +15,7 @@ import '@/features/meeting/meeting.css';
 import './pages.css';
 
 /** Pages that lay out their own columns. */
-const OWN: ReadonlySet<TopicId> = new Set(['nation.policy', 'nation.government', 'nation.budget', 'trade', 'army.forces']);
+const OWN: ReadonlySet<TopicId> = new Set(['nation.policy', 'nation.government', 'nation.budget', 'trade', 'army.forces', 'build.research']);
 const close = () => useUIStore.getState().openTopic(null);
 
 function Panel({ topic }: { topic: TopicId }) {

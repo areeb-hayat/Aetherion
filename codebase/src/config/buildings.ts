@@ -173,6 +173,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('MIL-14', 'Recruiting office', 'Military', 0.06 * bn, 120, 0.1, STEEP, { power: -0.002 }, 'A desk, a doctor and a uniform.', { covers: 3e6 }),
   D('MIL-15', 'Training ground', 'Military', 0.3 * bn, 240, 0.06, [...SOFT, 'POLAR'], { power: -0.004 }, 'Open ground with ranges and a village of empty houses.', { }),
   D('MIL-16', 'Laser defence site', 'Military', 2.4 * bn, 300, 0.05, SOFT, { defence: 0.07, power: -0.12 }, 'Air defence, level 4: a beam of light. It covers as much as the large shield site, hits more, and needs Power instead of missiles.', { max: 3, tech: 'directedEnergy' }),
+  D('MIL-17', 'Military academy', 'Military', 0.6 * bn, 360, 0.06, BASE, { power: -0.01 }, 'Officers learn their trade here, and new kinds of infantry are worked out: paratroopers and special forces.', { max: 1 }),
   // ---- Industry: what the made stocks come from (config/armsDictionary WORKS) ----
   D('IND-01', 'Steelworks', 'Industry', 1.4 * bn, 300, 0.04, BASE, { gdp: 0.02, trade: 0.02, pollution: 9, power: -0.12 }, `Turns 1,600 tonnes of materials into 1,000 tonnes of steel a turn. Bases, plants, ships and tanks are built of it.`, { max: 3 }),
   D('IND-02', 'Recycling plant', 'Industry', 0.7 * bn, 210, 0.04, BASE, { gdp: 0.012, trade: 0.01, pollution: -2, power: -0.08 }, `Melts down the scrap of our towns: 40 tonnes of aluminium a turn, and materials with it.`, { max: 3, minPop: 100_000 }),

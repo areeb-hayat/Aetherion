@@ -13,7 +13,7 @@ import { allFactories, boardOf, doing, idleFactories, pickedOf, restOf, techOf, 
 import { basesFor, moreRoom, noPlace, placeBest, placeUnit, readyList, storageOf, zonesFor, zoneSays, askPlace, madeButton } from '@/store/placing';
 import { capOn, zoneOfBase } from '@/store/baseRoom';
 import { neighbours } from '@/sim/graph';
-import { addMade, lineOf, MADE_NOTICE, madeOf, orderMade, plantsOf, plantView, setDesign, setMore, setStudy, setThen, startMaking, studyBill, studyLeft, studyWhyNot, tellMade, tickPlants, workedOn } from '@/store/plants';
+import { usePlants, addMade, lineOf, MADE_NOTICE, madeOf, orderMade, plantsOf, plantView, setDesign, setMore, setStudy, setThen, startMaking, studyBill, studyLeft, studyWhyNot, tellMade, tickPlants, workedOn } from '@/store/plants';
 import { controllerOf, movesFor, usableBases, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { useBuildingStore } from '@/store/buildings';
@@ -79,7 +79,7 @@ export function factoryChecks({ run, ok, freshCampaign }: Tools) {
       const bills = open.map((t) => ({ t, turns: turnsToStudy(n, t), money: studyBill(t.id, n).money })), top = bills.reduce((a, b) => (b.turns > a.turns ? b : a), bills[0]);
       ok(!!top && bills.every((b) => b.turns >= least && b.turns <= most && b.money > 0), `${n}: ${bills.length} to work out, none takes over ${most} turns (${top?.t.name}: ${top?.turns}, $${Math.round((top?.money ?? 0) / 1e6)}M a turn)`);
     }
-    start(); const s = plant('AIRCRAFT'), left = studyLeft('stealthFighter', 'IND'); ok(setStudy(s.id, 'stealthFighter', 'IND', true).ok, 'set to the stealth fighter, then build one');
+    start(); const s = plant('AIRCRAFT'); usePlants.setState((q) => ({ lines: { ...q.lines, [s.id]: { ...lineOf(s.id), level: 3 } } })); useUnitStore.setState((q) => ({ units: q.units.map((u) => (u.nation === 'IND' && u.type === 'FIGHTER' ? { ...u, record: { ...u.record, exercises: 9 } } : u)) })); const left = studyLeft('stealthFighter', 'IND'); ok(setStudy(s.id, 'stealthFighter', 'IND', true).ok, 'set to the stealth fighter, then build one');
     const t = thenOf(s.id)!; ok(t.kind === 'research' && t.build, 'the board shows both'); setThen(s.id, false); ok(!(thenOf(s.id) as { build: boolean }).build, 'the second can be taken back'); setThen(s.id, true);
     ok(plantView(s.id)!.bar!.left === left, `${left} turns, on the bar too`); work(left);
     ok(knows('IND', 'stealthFighter') && lineOf(s.id).design === 'AIR-03' && plantView(s.id)!.bar !== null, `known after ${left} turns, and it is being set up to build the first squadron`);

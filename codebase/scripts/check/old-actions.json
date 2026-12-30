@@ -208,7 +208,7 @@
 "reputation:reputationOf",
 "reputation:trustOf",
 "research:knows",
-"research:researchRate",
+"research:stopResearch",
 "research:startResearch",
 "research:techTree",
 "ring:ringOrders",

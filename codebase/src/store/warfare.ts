@@ -31,7 +31,8 @@ import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { pushUnrest } from '@/store/emblemStore';
-import { knows, knewAtStart } from '@/store/research';
+import { computingOf, knows, knewAtStart } from '@/store/research';
+import { COMPUTING } from '@/config/research';
 import { MISSILES, MISSILE_IDS, START_MISSILES, type MissileId } from '@/config/armsDictionary';
 import { isSea } from '@/sim/naval';
 import type { SkyState } from '@/sim/airFight';
@@ -253,6 +254,7 @@ export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: bo
   if (!knows(nation, 'cyber')) return { ok: false, reason: 'Needs research: Cyber warfare' };
   const owner = controllerOf(pid);
   if (!owner || owner === nation) return { ok: false, reason: 'Pick a province of another nation' };
+  const c = computingOf(nation); if (c.made - c.used < COMPUTING.attack) return { ok: false, reason: c.made ? 'Our data centres are busy with research' : 'Needs Computing: build a data centre' };
   const last = useWarfare.getState().cyberAt[nation];
   if (last !== undefined && t - last < CYBER.cooldownDays * DAY) return { ok: false, reason: `Our access takes time to rebuild (${turnWord(Math.ceil(CYBER.cooldownDays - (t - last) / DAY))})` };
   useWarfare.setState((s) => ({ cyberAt: { ...s.cyberAt, [nation]: t } }));

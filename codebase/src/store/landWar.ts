@@ -110,6 +110,7 @@ import { ALLIES } from '@/config/allies';
 import { wishOf } from '@/store/allyState';
 import { capOn } from '@/store/baseRoom';
 import { warOwnerOf, resetRouteMemo, dryTanks, unitsOf, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
+import { takeApart } from '@/store/research';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -1187,7 +1188,7 @@ export function* landWarSteps(gameHours: number): Bits {
     if (starved.some((x) => x.id === id) || siege.surrender.includes(id)) { // a surrender to hunger, not to a unit: whoever is around it takes the prisoners
       const holder = controllerOf(u.location);
       const captor = siege.fell.get(u.location)?.by ?? (mapEnemies(holder, u.nation) ? holder : [u.location, ...neighbours(u.location)].flatMap((p) => at.get(p) ?? []).find((v) => mapEnemies(v.nation, u.nation))?.nation);
-      if (captor) { taken(captor, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); spoils(captor, u); }
+      if (captor) { if (takeApart(captor, u.model) && captor === me) notify('INFO', `We take apart what is left of ${unitName(u)}`, 'It is of a kind we do not know: our engineers learn from it.'); taken(captor, u.nation, Math.round(u.strength * TIMELINE.menPerBrigade)); spoils(captor, u); }
       continue;
     }
     const b = fightOf(u);

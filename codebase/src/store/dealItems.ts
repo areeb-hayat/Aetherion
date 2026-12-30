@@ -41,7 +41,7 @@ import { baseCost, baseName, investmentsOf, openBase, setBases } from '@/store/o
 import { leaseWorth, minded, mostTurns, siteOf, standing, termOf } from '@/store/leaseTerms';
 import { baseFor, crewOf, modelWhyNot, priceOf, turnsFor } from '@/store/recruit';
 import { STUDIED_AT, STUDY, unitOf } from '@/config/armsDictionary';
-import { knows, licencePrice, researchRate, studyTurns, useResearchStore } from '@/store/research';
+import { goingOn, knows, labTurns, licencePrice, researchRate, studyTurns, useResearchStore } from '@/store/research';
 import { hasPlant } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
 import { publishRaisedOf, useUnitStore } from '@/store/unitStore';
@@ -366,7 +366,7 @@ const canStart = (nation: string, t: Tech): string | null => {
 const learning = (nation: string, what: string) => dealsNow().learning.some((l) => l.nation === nation && l.what === what);
 const licence = licencePrice;
 /** Turns to learn to use a technology somebody else found out. */
-export const absorbTurns = (nation: string, t: Tech): number => Math.max(TECH.turns[0], Math.min(TECH.turns[1], Math.round(STUDIED_AT[t.id] ? studyTurns(t) * STUDY.learn : (t.cost / researchRate(nation)) * TURNS_A_YEAR * TECH.absorb)));
+export const absorbTurns = (nation: string, t: Tech): number => Math.max(TECH.turns[0], Math.min(TECH.turns[1], Math.round(STUDIED_AT[t.id] ? studyTurns(t) * STUDY.learn : labTurns(nation, t) * TECH.absorb * 2)));
 export const teach = (nation: string, what: string, turns: number, from: string, design?: true) => setDeals({ learning: [...dealsNow().learning, { nation, what, from, began: hours(), ready: hours() + turns * TURN_H, ...(design ? { design } : {}) }] });
 const techItem: Handler<'tech'> = {
   tier: (i) => { const t = techBy.get(i.tech); return t ? techTier(t) : 4; }, mutual: true,
@@ -422,7 +422,7 @@ const jointItem: Handler<'joint'> = {
   deliver: (i, _g, c) => {
     setDeals({ joint: [...dealsNow().joint, { a: c.me, b: c.them, tech: i.tech }] });
     if (STUDIED_AT[i.tech]) return; // each works on it in a factory of its own, and what one finds out counts for both (store/plants)
-    useResearchStore.setState((s) => { const current = { ...s.current }; for (const n of [c.me, c.them]) if (current[n]?.id !== i.tech) current[n] = { id: i.tech, points: Math.floor((current[n]?.points ?? 0) / 2) }; return { current }; });
+    for (const n of [c.me, c.them]) if (!goingOn(n, i.tech)) useResearchStore.setState((s) => ({ current: { ...s.current, [n]: [...(s.current[n] ?? []), { id: i.tech, points: s.kept[n]?.[i.tech] ?? 0 }] } })); // (work together has a place of its own)
   },
   words: (i) => `both of us work on ${lower(techBy.get(i.tech)!.name)} together, and both get it`,
 };

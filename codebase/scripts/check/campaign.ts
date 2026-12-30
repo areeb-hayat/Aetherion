@@ -19,7 +19,7 @@ import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { usePrestige } from '@/store/prestige';
 import { nextStage, offered, runsOf, stageOf, startProject, doneBy } from '@/store/projects';
-import { startResearch, techTree, useResearchStore } from '@/store/research';
+import { noPlace, startResearch, techTree, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { useStories } from '@/store/stories';
 import { share, useVictories } from '@/store/victories';
@@ -44,7 +44,7 @@ export function campaignPlays(run: Run, ok: (v: boolean, says: string) => void, 
       if (plan !== 'idle') {
         for (const d of dilemmas(us)) choose(d.id, d.options[Math.floor(unit(`${d.id}:bot`) * d.options.length)].id);
         const tree = techTree(us), want = plan === 'knowledge' ? GREAT_IDS.map((g) => PROJECTS[g].tech!) : ['prefab', 'procurement'];
-        if (!useResearchStore.getState().current[us]) { const next = tree.filter((t) => t.state === 'available').sort((a, b) => Number(want.includes(b.id)) - Number(want.includes(a.id)) || a.cost - b.cost)[0]; if (next) startResearch(next.id); }
+        if (!noPlace(us)) { const next = tree.filter((t) => t.state === 'available').sort((a, b) => Number(want.includes(b.id)) - Number(want.includes(a.id)) || a.cost - b.cost)[0]; if (next) startResearch(next.id); }
         for (const r of runsOf(us)) if (r.waits !== undefined && money() > stageOf(us, r.what, 'safe').cost) nextStage(r.id, 'safe');
         if (plan === 'knowledge') for (const p of provincesOf(us).slice(0, 40)) { if ((unis ?? 0) >= 10) break; const o = buildOptions(p).find((x) => x.code === 'CIV-02'); if (o?.ok && o.cost < money() * 0.3 && build('CIV-02', p).ok) unis++; }
         const free = offered(us).filter((o) => !o.why && stageOf(us, o.what, 'safe').cost < money() * 0.5), great = (x: string) => Number(GREAT_IDS.includes(x as 'space'));

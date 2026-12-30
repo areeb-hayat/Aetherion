@@ -99,6 +99,7 @@ import { provincesSteps } from '@/store/provinceLife';
 import { shieldsDay } from '@/store/shields';
 import { bites, running, type Bits } from '@/sim/bits';
 import '@/store/buildingWork';
+import '@/store/researchGround';
 import { tickResearch } from '@/store/research';
 import { tickWarfare } from '@/store/warfare';
 import { useStatsStore } from '@/store/statsStore';

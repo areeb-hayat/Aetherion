@@ -31,14 +31,15 @@ import { lacksInfluence, payInfluence } from '@/store/influence';
 import { gainPrestige, losePrestige } from '@/store/prestige';
 import { sabotageTurn } from '@/store/sabotage';
 import { atWar, caseOf, closeTo, foesOf, hours, me, nm, theirMost, theirRate, TURN_H, TURNS_A_YEAR, warsOf, type Case } from '@/store/dealCase';
-import { TREATY_ACT, absorbTurns, costOfItem, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, fairPower, loanMost, sanctioning, spareUnits, worthToUs, type Giver } from '@/store/dealItems';
+import { TREATY_ACT, costOfItem, handOver, priceAt, friendOf, handlerOf, baseFor, fairMade, fairPower, loanMost, sanctioning, spareUnits, worthToUs, type Giver } from '@/store/dealItems';
 import { dealsNow, nextId, setDeals, type DealOffer, type UnitOrder } from '@/store/dealState';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { formingUnit, keepPerYear, modelWhyNot, wanted } from '@/store/recruit';
 import { adjust } from '@/store/reputation';
-import { knows, licencePrice, useResearchStore, worthStealing } from '@/store/research';
+import { advance, knows, leak, learn, licencePrice, worthStealing } from '@/store/research';
+import { SPOILS } from '@/config/research';
 import { useCovertStore } from '@/store/covertStore';
 import { useSimStore } from '@/store/simStore';
 import { news, onStatecraftTurn, resting, setRest } from '@/store/statecraft';
@@ -399,18 +400,19 @@ function ordersTurn(h: number): void {
   setDeals({ orders: left });
 }
 
-const learnt = (nation: string, tech: string) => useResearchStore.setState((s) => { const current = { ...s.current }; if (current[nation]?.id === tech) delete current[nation]; return { current, done: { ...s.done, [nation]: [...new Set([...(s.done[nation] ?? []), tech])] } }; });
+const learnt = learn;
 /** Our spies come home (covert operation THEFT): with what they went for, or without it. Being caught is the covert system's. */
 function theftTurn(h: number): void {
   for (const op of useCovertStore.getState().ops) {
     if (op.kind === 'THEFT' && op.exposedAt !== undefined && op.exposedAt > h - TURN_H && op.exposedAt <= h) {
       moveTrust(op.target, op.actor, -TECH.theft.caught.trust);
+      if (op.target === me()) { const t = worthStealing(op.actor, op.target); if (t) leak({ id: t.id, who: op.actor, at: h, ours: true, share: 0 }); }
       if (op.actor === me()) losePrestige(TECH.theft.caught.prestige, `caught stealing from ${nm(op.target)}`);
     }
     if (op.kind !== 'THEFT' || op.exposedAt !== undefined || op.until > h || op.until <= h - TURN_H) continue;
     const t = worthStealing(op.actor, op.target), won = !!t && unit('theft', op.id) < TECH.theft.chance * op.reach;
-    if (won) setDeals({ learning: [...dealsNow().learning, { nation: op.actor, what: t.id, from: op.target, stolen: true, began: h, ready: h + Math.round(absorbTurns(op.actor, t) * TECH.theft.slower) * TURN_H }] });
-    if (op.actor === me()) news(won ? 'INFO' : 'LOW', won ? `We have copied ${t.name.toLowerCase()}` : `Our people come back from ${nm(op.target)} with nothing`, won ? `Nobody in ${nm(op.target)} has noticed. Our own engineers now have to learn it.` : 'What they were after was too well kept.');
+    if (won) { advance(op.actor, t.id, SPOILS.theft); if (op.actor === me()) leak({ id: t.id, who: op.target, at: h, ours: false, share: SPOILS.theft }); }
+    if (op.actor === me()) news(won ? 'INFO' : 'LOW', won ? `Our agents bring home ${Math.round(SPOILS.theft * 100)}% of ${t.name.toLowerCase()}` : `Our people come back from ${nm(op.target)} with nothing`, won ? `Nobody in ${nm(op.target)} has noticed. Our own engineers go on from there.` : 'What they were after was too well kept.');
   }
 }
 function learningTurn(h: number): void {

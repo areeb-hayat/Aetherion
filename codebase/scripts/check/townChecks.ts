@@ -1,11 +1,12 @@
 /** The towns on the living map follow the people and the wealth of their province; and a first discovery takes about as long as a design in a factory. */
+import { ARMS_BRANCH } from '@/config/research';
 import { TECHS } from '@/config/research';
 import { greatCities, sizeFrom } from '@/features/living/world/spill';
 import { standsIn, watchStands } from '@/features/living/world/stands';
 import { cityPeople, zonesOf } from '@/sim/zones';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { useBuildingStore } from '@/store/buildings';
-import { researchRate, startResearch, studyTurns, techTree, tickResearch, useResearchStore } from '@/store/research';
+import { labTurns, startResearch, studyTurns, techTree, tickResearch, useResearchStore } from '@/store/research';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { incomeOf, peopleTimes, wealthFrom, wealthOf } from '@/store/townLife';
@@ -49,16 +50,16 @@ export function townChecks({ run, ok, freshCampaign }: Tools) {
   });
 
   run('research: a first discovery takes about as long as a design in a factory, everywhere', () => {
-    const design = studyTurns(TECHS.find((t) => t.branch === 'Arms' && t.cost === 150) ?? { ...TECHS[0], cost: 150 }), weeks: Record<string, number> = {};
-    for (const n of ['USA', 'IND', 'BRA', 'PAK', 'EST']) { freshCampaign(n); weeks[n] = (150 / researchRate(n)) * 52; }
-    ok(weeks.USA < weeks.IND && weeks.IND < weeks.PAK && weeks.PAK < weeks.EST, `the rich are faster: ${Object.entries(weeks).map(([n, w]) => `${n} ${Math.round(w)}`).join(', ')} weeks`);
-    ok(weeks.USA > design * 0.5 && weeks.IND < design * 1.6 && weeks.EST < 60, `a factory needs ${design} for a design of that size, and even the smallest finishes one in about a year`);
+    const x = TECHS.find((t) => t.id === 'batteries')!, weeks: Record<string, number> = {};
+    for (const n of ['USA', 'IND', 'BRA', 'PAK', 'EST']) { freshCampaign(n); weeks[n] = labTurns(n, x); }
+    ok(weeks.USA < weeks.IND && weeks.IND <= weeks.PAK && weeks.PAK <= weeks.EST, `the rich are faster: ${Object.entries(weeks).map(([n, w]) => `${n} ${w}`).join(', ')} turns`);
+    ok(weeks.USA > studyTurns(x) * 0.6 && weeks.EST < studyTurns(x) * 1.6, `a factory needs ${studyTurns(x)} for a design of that size`);
     freshCampaign('IND'); at(0); const first = techTree('IND').filter((t) => t.state === 'available' && !t.at).sort((a, b) => a.cost - b.cost)[0]; ok(startResearch(first.id, 'IND').ok, `India starts on ${first.name}`);
     let n = 0; while (n < 60 && !(useResearchStore.getState().done.IND ?? []).includes(first.id)) { n++; at(n * WEEK); tickResearch(n * WEEK); }
-    ok(Math.abs(n - Math.ceil((first.years ?? 0) * 52)) <= 2, `and it is finished when it says: ${n} weeks, ${Math.ceil((first.years ?? 0) * 52)} promised`);
+    ok(Math.abs(n - first.turns) <= 2, `and it is finished when it says: ${n} turns, ${first.turns} promised`);
     const said = useNotificationStore.getState().log.find((e) => e.headline === `Research complete: ${first.name}`)?.detail ?? ''; ok(said.length > 0 && !/[A-Z]{2,}-\d|undefined/.test(said), `the news names what it opens: "${said}"`);
     const next = techTree('IND').find((t) => t.state === 'available' && !t.at)!; startResearch(next.id, 'IND'); at((n + 1) * WEEK); tickResearch((n + 1) * WEEK); flushDeferred();
-    const points = () => useResearchStore.getState().current.IND?.points ?? -1, before = points(); (useResearchStore as unknown as { persist: { rehydrate: () => unknown } }).persist.rehydrate(); tickResearch((n + 1) * WEEK);
+    const points = () => useResearchStore.getState().current.IND?.[0]?.points ?? -1, before = points(); (useResearchStore as unknown as { persist: { rehydrate: () => unknown } }).persist.rehydrate(); tickResearch((n + 1) * WEEK);
     ok(before > 0 && points() === before, 'loading a game gives no week of research for nothing'); at(0);
   });
 }

@@ -3,7 +3,7 @@
 import { poweredShare } from '@/sim/powerChannel';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
-import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, MISSILES, PLANTS, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
+import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, START_SCIENCE, MISSILES, PLANTS, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { groundWhyNot } from '@/sim/buildings';
 import { stoppedBySiege } from '@/sim/siegeChannel';
@@ -17,6 +17,8 @@ import { useUnitStore } from '@/store/unitStore';
 import { earnerOf } from '@/store/zoneHold';
 import { useBuildingStore, freeZone, zoneChoices } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
+import { ACADEMY, COMPUTING } from '@/config/research';
+import { knewAtStart } from '@/store/research';
 import { countsOf, type Installation } from '@/sim/orbat';
 
 export const FACTORY = 'MIL-06';
@@ -54,13 +56,14 @@ function startWorks(nation: string): void {
   // shipyards by the hulls it keeps at sea, vehicle plants by its brigades (A5)
   const c = countsOf(nation), yards = each ? START_YARDS.filter((x) => c.surface + c.subs + c.carriers >= x).length : 0, vehicles = each ? START_VEHICLES.filter((x) => c.brigades >= x).length : 0;
   const stations = START_STATIONS[nation] ?? 0;
-  if (!each && !plants && !stations) return;
+  const colleges = START_SCIENCE.universities.filter((x) => gdp >= x).length, academy = c.brigades >= START_SCIENCE.academy ? 1 : 0, servers = knewAtStart(nation, 'datacentres') ? START_SCIENCE.computing.filter((x) => gdp >= x).length : 0;
+  if (!each && !plants && !stations && !colleges && !academy) return;
   const ports = new Set(useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD').map((i) => i.province));
   const world = useWorldStore.getState();
   const homes = provincesOf(nation).map((id) => world.provinces.get(id)!).filter((p) => !p.isSea).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
   const t = useSimStore.getState().gameHours;
   let at = 0;
-  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const, [PLANTS.AIRCRAFT.code, jets] as const, [PLANTS.SHIP.code, yards] as const, [PLANTS.VEHICLE.code, vehicles] as const, ['PWR-02', stations] as const]) {
+  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const, [PLANTS.AIRCRAFT.code, jets] as const, [PLANTS.SHIP.code, yards] as const, [PLANTS.VEHICLE.code, vehicles] as const, ['PWR-02', stations] as const, ['CIV-02', colleges] as const, [ACADEMY.code, academy] as const, [COMPUTING.code, servers] as const]) {
     const def = BUILDING_BY_CODE.get(code)!;
     for (let n = 0; n < count; n++) {
       // the next big province with ground and a free zone for it

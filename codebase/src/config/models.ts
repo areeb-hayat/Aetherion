@@ -82,8 +82,8 @@ export const MODELS: ModelDef[] = [
   m('ADA-05', 'Coastal anti-ship battery', 'COASTAL', 2026, 3, 1, 1, 60, 300, { tech: 'launchers', ...cm }),
   // infantry
   m('INF-01', 'Rifle brigade', 'INFANTRY', 2026, 2, 1, 1, 100, 1),
-  m('INF-02', 'Special forces', 'SPECIAL_FORCES', 2026, 3, 1, 1, 100, 1),
-  m('INF-03', 'Paratroopers', 'AIRBORNE', 2026, 2.5, 1, 1, 100, 1),
+  m('INF-02', 'Special forces', 'SPECIAL_FORCES', 2026, 3, 1, 1, 100, 1, { tech: 'specialForces' }),
+  m('INF-03', 'Paratroopers', 'AIRBORNE', 2026, 2.5, 1, 1, 100, 1, { tech: 'paratroops' }),
   m('INF-04', 'Mortar brigade', 'ARTILLERY', 2026, 2, 0.4, 0.4, 100, 8),
   m('INF-05', 'Militia', 'INFANTRY', 2026, 2, 0.45, 0.25, 80, 1),
   // fleet

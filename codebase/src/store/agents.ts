@@ -39,7 +39,7 @@ import { sharesBorder } from '@/store/pretexts';
 import { stepOf, stir } from '@/store/quarrel';
 import { quarrelOf } from '@/store/quarrelState';
 import { adjust } from '@/store/reputation';
-import { useResearchStore } from '@/store/research';
+import { underWay } from '@/store/research';
 import { postureOf } from '@/store/security';
 import { useSimStore } from '@/store/simStore';
 import { onStatecraftTurn } from '@/store/statecraft';
@@ -107,7 +107,7 @@ export function look(whom: string, level: number): Sight {
     return { turn, lines, lacks: [...lacks] };
   } else if (level === 3) {
     for (const o of dealsNow().arms.filter((x) => (x.buyer === whom || x.seller === whom) && x.left > 0 && x.buyer !== us() && x.seller !== us()).slice(0, 3)) lines.push(o.buyer === whom ? `Buys ${o.total} ${DESIGNS[o.design]?.name ?? 'weapons'} from ${nm(o.seller)}` : `Makes ${o.total} ${DESIGNS[o.design]?.name ?? 'weapons'} for ${nm(o.buyer)}`);
-    const made = [...new Set(plantsOf(whom).filter((p) => lineOf(p.id).level > 0).map((p) => DESIGNS[lineOf(p.id).design]?.name).filter(Boolean))] as string[], cur = useResearchStore.getState().current[whom];
+    const made = [...new Set(plantsOf(whom).filter((p) => lineOf(p.id).level > 0).map((p) => DESIGNS[lineOf(p.id).design]?.name).filter(Boolean))] as string[], cur = underWay(whom)[0];
     lines.push(made.length ? `Its factories make ${list(made.slice(0, 3))}` : 'It has no arms factory at work'); if (cur) lines.push(`It studies ${(TECHS.find((t) => t.id === cur.id)?.name ?? '').toLowerCase()}`);
   } else if (level === 4) {
     let n = 0, top = { pid: -1, n: 0 }; for (const [pid, l] of worldBases()) for (const b of l) if (holderOf(b) === whom) { n++; const k = unitsOn(b).length; if (k > top.n) top = { pid, n: k }; }

@@ -1,4 +1,5 @@
 /** Slice 12 of docs/SPEC_CLEAR_PLAY.md (9c): one sign for each thing, a tag on the map for everything that is being built or made, and marches that can be seen. Registered from run.ts. */
+import { playerActor } from '@/store/diplomacyStore';
 import { readFileSync } from 'node:fs';
 import { DESIGNS, isKit, MISSILES } from '@/config/armsDictionary';
 import { BUILDINGS } from '@/config/buildings';
@@ -66,7 +67,7 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
     const read = (f: string) => readFileSync(`src/features/${f}`, 'utf8');
     ok(/sign=\{signOfBuilding\(o\.code\)\}/.test(read('hud/BuildRow.tsx')) && /sign=\{signOfBase\(k\)\}/.test(read('hud/BuildRow.tsx')), 'the build list');
     ok(/signOfKind\(d\.kind, d\.code\)/.test(read('hud/WorksCard.tsx')) && /signOfBase\(kind\)/.test(read('map/BaseMarkers.tsx')) && /signFor\(n\.id\)/.test(read('factory/FactoryBoard.tsx')), 'the cards of a building, a base and a factory');
-    ok(/signOfBase\(k\.kind\)/.test(read('war/WarMap.tsx')) && /signOfStudy\(t\.id/.test(read('state/ResearchTab.tsx')) && /signOfDesign\(i\.design\)/.test(read('meeting/Chips.tsx')), 'the tags of bases, the research tree, the trade table');
+    ok(/signOfBase\(k\.kind\)/.test(read('war/WarMap.tsx')) && /signOfStudy\(t\.id/.test(read('pages/ResearchPage.tsx')) && /signOfDesign\(i\.design\)/.test(read('meeting/Chips.tsx')), 'the tags of bases, the research tree, the trade table');
     const items = FIND_GROUPS.flatMap((g) => g.items), wrong = items.filter((i) => i.codes?.length === 1 && i.icon !== Sg.signOfBuilding(i.codes[0]) || (i.base && i.icon !== Sg.signOfBase(i.base)));
     ok(!wrong.length, `the search on the map${wrong.map((i) => ` ${i.id}`).join('')}`);
     ok([...ORE_OF_CODE].every(([code, res]) => Sg.signOfBuilding(code) === Sg.signOfRaw(res)), 'the works on a raw resource carry its own sign');
@@ -88,10 +89,11 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('map work: 4. a factory shows what it makes, or what it studies with a flask; paused, it says for want of what', () => {
+    if (playerActor() !== 'PAK') { freshCampaign('PAK'); rich('PAK'); }
     const f = plantsOf('PAK').map((s) => s.id).find((id) => { const v = plantView(id); return v && v.level > 0; });
     ok(!!f, 'Pakistan has a factory'); if (!f) return;
-    startMaking(f, plantView(f)!.design, 2); const t = () => workTags().find((x) => x.key === `f${f}`);
-    ok(t()?.kind === 'unit' && t()!.sign === Sg.signOfDesign(plantView(f)!.design) && t()!.turns === plantView(f)!.bar!.left, `${t()?.name}, ${t()?.turns} turns`);
+    const began = startMaking(f, plantView(f)!.design, 2); const t = () => workTags().find((x) => x.key === `f${f}`);
+    ok(t()?.kind === 'unit' && t()!.sign === Sg.signOfDesign(plantView(f)!.design) && t()!.turns === plantView(f)!.bar!.left, `${t()?.name}, ${t()?.turns} turns${t() ? '' : ` (${plantView(f)!.design}, ${plantView(f)!.rest}, ${playerActor()}, ${JSON.stringify(began)})`}`);
     useWorks.setState((s) => ({ waits: { ...s.waits, [`line:${f}`]: { why: 'STEEL', at: hours() } } })); ok(t()?.stop === 'No steel', `short of steel: "${t()?.stop}"`);
     useWorks.setState((s) => ({ waits: { ...s.waits, [`line:${f}`]: { why: 'money', at: hours() } } })); ok(t()?.stop === 'No money', `short of money: "${t()?.stop}"`);
     useWorks.setState({ waits: {} }); const study = plantView(f)!.studies.find((x) => !x.why);

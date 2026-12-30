@@ -39,6 +39,7 @@ import { nationCoastal } from '@/sim/geography';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
 import { countsOf } from '@/sim/orbat';
+import { dutyOf } from '@/store/buildingWork';
 import { drives, domainOfType, domainWeight, powerDomain, freshRecord, isActive, type Unit } from '@/sim/units';
 import { isSovereign } from '@/sim/sovereignty';
 import { knows, perkOf } from '@/store/research';
@@ -135,6 +136,8 @@ export function recruitOptions(nation: string): RecruitOption[] {
   });
 }
 
+/** Its officers come from the military academy: they know it all from exercises already. */
+function schooled(nation: string, t: number): ReturnType<typeof freshRecord> { const n = Math.round(dutyOf(nation, 'officers')); return n ? { ...freshRecord(t), exercises: n, lastDrill: t } : freshRecord(t); }
 /** A unit still forming, ready to add to the store. */
 export function formingUnit(nation: string, type: UnitType, code: string | undefined, province: number, turns: number, t: number, units: readonly Unit[]): Unit {
   const number = 1 + Math.max(0, ...units.filter((u) => u.nation === nation && u.type === type).map((u) => u.number)), morale = newcomers(nation), title = code === 'INF-05' ? undefined : freeTitle(nation, type, titlesIn(nation, units)); // (a militia is its town's own, and has no name in the army's list)
@@ -142,7 +145,7 @@ export function formingUnit(nation: string, type: UnitType, code: string | undef
     id: `${nation}:${type}:${number}@${t}`,
     nation, type, model: code, number, ...(title ? { title } : {}), location: province, strength: 0, born: t, ...(domainOfType(type) === 'land' ? { gen: Math.round(forcesOf(nation).generation * 100) / 100 } : {}),
     order: { kind: 'FORMING', until: t + turns * TURN_DAYS * DAY },
-    record: freshRecord(t), awards: [], ...(morale < 1 ? { morale } : {}),
+    record: schooled(nation, t), awards: [], ...(morale < 1 ? { morale } : {}),
   };
 }
 

@@ -1,6 +1,7 @@
 /** What certain buildings do besides money and mood (config/buildingWork), and the room supply depots give the stores (config/stockpiles DEPOT_ROOM). */
 import { poweredShare } from '@/sim/powerChannel';
 import { GRID } from '@/config/grid';
+import { ACADEMY, ASKED_FOR, COMPUTING } from '@/config/research';
 import { DUTIES, MONUMENT, monumentNow, WORK, type MonumentGift, type Duty, type DutyRow } from '@/config/buildingWork';
 import { oreOf } from '@/sim/oreChannel';
 import { DEPOT_ROOM, type StockId } from '@/config/stockpiles';
@@ -11,7 +12,7 @@ import { sitesCoded, useBuildingStore } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
 import { controllerOf } from '@/store/unitStore';
 
-const CODES: readonly string[] = [...new Set([WORK.hospital.code, WORK.depot.code, WORK.radar.code, WORK.bank.code, WORK.dam.code, WORK.reserve.code, MONUMENT.code, ...Object.keys(DUTIES)])];
+const CODES: readonly string[] = [...new Set([WORK.hospital.code, WORK.depot.code, WORK.radar.code, WORK.bank.code, WORK.dam.code, WORK.reserve.code, MONUMENT.code, ACADEMY.code, COMPUTING.code, COMPUTING.ground.code, ...ASKED_FOR, ...Object.keys(DUTIES)])];
 const ROWS = new Map<Duty, [string, DutyRow][]>();
 for (const [code, rows] of Object.entries(DUTIES)) for (const r of rows) (ROWS.get(r.key) ?? ROWS.set(r.key, []).get(r.key)!).push([code, r]);
 /** What the buildings of `nation` do of one kind: in the province asked about, or in the whole country. The kinds of building add up; each has its own most. */

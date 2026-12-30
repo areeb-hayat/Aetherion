@@ -1,4 +1,5 @@
 /** Slice S7c (D4): the deal desk: how close, what they ask, counters, loans, orders for units, knowledge, promises, offers. Registered from run.ts. */
+import { goingOn } from '@/store/research';
 import { setNet } from '@/store/agentState';
 import { readFileSync } from 'node:fs';
 import { dealsDictionaryMarkdown } from './dealsDoc';
@@ -291,7 +292,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     // joint work
     const j = TECHS.find((x) => x.id !== t.id && x.needs.every((n) => knows('IND', n) && knows(them, n)) && x.year <= 2026 && !knows(them, x.id))!;
     const jd = K.quoteDeal(deal(them, [], [{ kind: 'joint', tech: j.id }])), go = jd.ok ? deal(them, [], [{ kind: 'joint', tech: j.id }]) : jd.counters[0]?.deal;
-    ok(!!go && K.sendDeal(go).ok && useResearchStore.getState().current.IND?.id === j.id && useResearchStore.getState().current[them]?.id === j.id, `both work on ${j.name.toLowerCase()}`);
+    ok(!!go && K.sendDeal(go).ok && !!goingOn('IND', j.id) && !!goingOn(them, j.id), `both work on ${j.name.toLowerCase()}`);
     pass(6);
     if (!dealsNow().joint.length) ok(false, 'joint work goes on'); else { useResearchStore.setState((s) => ({ done: { ...s.done, [them]: [...s.done[them], j.id] } })); pass(1); ok(knows('IND', j.id) && !dealsNow().joint.length, 'and what one finds, both have'); }
     // theft
@@ -299,7 +300,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     setNet('IND', other, { at: 5, pay: 5 });
     const p = useCovertStore.getState().preview('THEFT', other);
     ok(p.ok, `our service can go after ${nm(other)}'s secrets (${p.reason ?? `${Math.round(p.reach * 100)}% reach`})`);
-    let won = 0; for (let k = 0; k < 60; k++) { const h = hours() + 168; useCovertStore.setState({ ops: [{ id: `T${k}`, kind: 'THEFT', actor: 'IND', target: other, since: 0, until: h, reach: 0.8, evidence: 0, sight: 0, sightAt: 0 }] }); setDeals({ learning: [] }); pass(1); if (dealsNow().learning.some((x) => x.stolen)) won++; }
+    let won = 0; for (let k = 0; k < 60; k++) { const h = hours() + 168; useCovertStore.setState({ ops: [{ id: `T${k}`, kind: 'THEFT', actor: 'IND', target: other, since: 0, until: h, reach: 0.8, evidence: 0, sight: 0, sightAt: 0 }] }); useResearchStore.setState({ leaks: [] }); pass(1); if (useResearchStore.getState().leaks.some((x) => !x.ours)) won++; }
     { const t0 = trustOf(other, 'IND'); useCovertStore.setState({ ops: [{ id: 'TX', kind: 'THEFT', actor: 'IND', target: other, since: 0, until: hours() + 900, reach: 0.8, evidence: 1, sight: 1, sightAt: 0, exposedAt: hours() + 100 }] }); pass(1); ok(trustOf(other, 'IND') < t0 - 5, `caught at it: trust ${t0.toFixed(0)} to ${trustOf(other, 'IND').toFixed(0)}`); }
     ok(won > 20 && won < 48, `sixty tries at good reach: ${won} come back with something`);
   });

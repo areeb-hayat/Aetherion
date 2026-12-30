@@ -763,6 +763,11 @@ From the third message, also mine:
 - Slice 10: the twelve panels are one full page with all of them down its left side; battle, works, a unit's full sheet, a base and 'find on the map' stay as a card at the right, because one needs the map beside them.
 - Slice 10: our own laws have no lock any more. What is applied is a goal: each law moves a quarter of a step a turn toward it (a whole step takes four turns), and it can be changed again at any time. A new government's own platform still takes effect at once.
 - Slice 10: the page of a province closes when a unit on it is clicked; that unit is then picked on the map. Defending and connecting stay a card beside the map, because the neighbour is clicked there.
+- Research (slice 11): a project takes 10 to 40 turns by its size in a middling country; a strong science needs 0.74 of that, a weak one 1.4. Places at once: two, a third with 3 universities, a fourth with 6 (a research campus counts as one); studies in factories take a place too, for every country alike. A project laid aside keeps all its work.
+- Demands that speak of battles count fights AND exercises of the units still in service, so that a country at peace can meet them by training.
+- Agents bring home 40% of a project; a machine of a kind we do not know, taken from a beaten unit, gives 8%, and such pieces never more than half. The page says who went after ours.
+- Computing: a data centre makes 2 a turn, a base on the Moon 4; large projects take 1 to 4 while they run, a satellite ground station 1, an attack on a network needs 1 free. Shown beside Power as soon as a country has or wants any.
+- Military academy (MIL-17), a zone of its own, one a province: paratroopers and special forces are worked out there; new units start with the experience of two exercises, two more for each further academy, at most six. Countries start with universities by their wealth (up to 4), one academy from ten brigades on, and the two richest groups of modern countries with data centres.
 
 ---
 

@@ -4,7 +4,6 @@
  */
 import { BUILDING_BY_CODE, SLOT_KIND } from '@/config/buildings';
 import { DESIGNS, PLANTS } from '@/config/armsDictionary';
-import { YEAR_HOURS } from '@/config/economy';
 import { poweredShare } from '@/sim/powerChannel';
 import { domainOfType, unitName } from '@/sim/units';
 import { CROSSINGS } from '@/config/crossings';
@@ -107,8 +106,8 @@ export function workTags(): WorkTag[] {
     const from = x.order.since ?? (x.order.refit || x.order.back ? t : x.born ?? t), left = x.order.until - t, d = x.type, by = domainOfType(d), kind: InstallationKind = by === 'naval' ? 'NAVAL_YARD' : by === 'land' ? 'ACADEMY' : 'AIR_BASE';
     add({ key: `u${x.id}`, nation: me, own: true, kind: 'unit', sign: signOfUnit(d) ?? 'infantry', name: unitName(x), pid: x.location, zone: x.zone ?? baseZones(x.location).find((b) => b.kind === kind)?.zone, part: Math.max(0, Math.min(1, (t - from) / Math.max(1, x.order.until - from))), turns: Math.max(1, Math.ceil(left / TURN - 1e-6)), stop: null, opens: 'unit', ref: x.id });
   }
-  const cur = r.current[me], cap = cur && capitalProvinceOf(me);
-  if (cur && cap != null) { const x = techTree(me).find((y) => y.id === cur.id); if (x) { const left = Math.max(1, Math.ceil(((x.years ?? 0) * YEAR_HOURS) / TURN - 1e-6)); list.push({ key: `study${x.id}`, nation: me, own: true, kind: 'study', sign: signOfStudy(x.id, x.unlocks), name: x.name, pid: cap, part: Math.max(0, Math.min(1, x.progress)), turns: left, stop: null, opens: 'research', ref: x.id }); } }
+  const cap = capitalProvinceOf(me);
+  if (cap != null) for (const cur of r.current[me] ?? []) { const x = techTree(me).find((y) => y.id === cur.id); if (x) { const left = x.left; list.push({ key: `study${x.id}`, nation: me, own: true, kind: 'study', sign: signOfStudy(x.id, x.unlocks), name: x.name, pid: cap, part: Math.max(0, Math.min(1, x.progress)), turns: left, stop: null, opens: 'research', ref: x.id }); } }
   kept = { of, list };
   return list;
 }

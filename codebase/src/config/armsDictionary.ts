@@ -160,8 +160,8 @@ export const isKit = (design: string): boolean => design in KITS;
 const G = (name: string, cost: number, perTurn: number, needs: Bag, size: number, tech?: string): Design => ({ name, kind: 'ARMS', tech, cost, needs, perTurn, size });
 export const GEAR: Readonly<Record<string, Design>> = {
   'INF-04': G('Heavy mortar',       0.2e6, 12, { STEEL: 0.1, BLAST: 0.05 }, 72),
-  'INF-03': G('Parachute kit',      1e6,   8,  { ALLOY: 0.1, CHIPS: 0.05, BLAST: 0.05 }, 40),
-  'INF-02': G('Special forces kit', 5e6,   4,  { ALLOY: 0.1, CHIPS: 0.3, BLAST: 0.05, RARE: 0.1 }, 20),
+  'INF-03': G('Parachute kit',      1e6,   8,  { ALLOY: 0.1, CHIPS: 0.05, BLAST: 0.05 }, 40, 'paratroops'),
+  'INF-02': G('Special forces kit', 5e6,   4,  { ALLOY: 0.1, CHIPS: 0.3, BLAST: 0.05, RARE: 0.1 }, 20, 'specialForces'),
   'FUT-04': G('Powered armour',     25e6,  2,  { STEEL: 0.2, ALLOY: 0.6, CHIPS: 1.2, RARE: 0.4 }, 40, 'directedEnergy'),
 };
 /** Who can carry it. */
@@ -253,6 +253,8 @@ export const START_MISSILES = { split: { ANTI_SHIP: 0.15, FAST_CRUISE: 0.1, MRBM
 export const START_AIRCRAFT = [100, 700, 2000];
 
 /** The same by warships and submarines for shipyards, by brigades for vehicle plants. */
+/** Universities by what a country makes a year, an academy for whoever keeps so many brigades, and data centres where the knowledge is there already. */
+export const START_SCIENCE = { universities: [0.15e12, 1.2e12, 5e12, 15e12], academy: 10, computing: [3e12, 15e12] } as const;
 export const START_YARDS = [8, 45, 130];
 /** Countries with a nuclear power station on the grid (the world as it is at the end of 2025), and how many stand on our map: one, or more for the big fleets. */
 export const START_STATIONS: Readonly<Record<string, number>> = {

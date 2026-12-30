@@ -50,7 +50,7 @@ import { DomesticSection } from '@/features/domestic/DomesticSection';
 import { wishViews } from '@/store/home';
 import { HomeFront, Wishes } from '@/features/home/HomeFront';
 import { DecisionsTab, Questions } from '@/features/state/DecisionsTab';
-import { ResearchTab } from '@/features/state/ResearchTab';
+import { ResearchPage } from '@/features/pages/ResearchPage';
 import { SecurityTab } from '@/features/state/SecurityTab';
 import { StandingTab } from '@/features/state/StandingTab';
 import { AbroadTab } from '@/features/state/AbroadTab';
@@ -240,7 +240,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'build.steps': return <StepsList />;
     case 'build.now': return <><WaitingWorks /><DamagedList /><Construction /><MostNeeded me={me} /><Section id="build.done" title="Completed"><Construction done /></Section></>;
     case 'build.projects': return <Projects />;
-    case 'build.research': return <ResearchTab nation={me} />;
+    case 'build.research': return <ResearchPage me={me} />;
     case 'nation.makers': return <Producers />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <><GetMoney /><SovereignFinance ledger={ledger} playerNation={me} /></>;

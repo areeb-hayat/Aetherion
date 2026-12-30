@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-118 developments, one row each: 106 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+119 developments, one row each: 107 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -84,6 +84,7 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | MIL-13 | Command bunker | Military | $500M | 5% | 19 | 1,091 | 120 | – | – | none | – | – | – | 20 materials | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove; research: Hardened command | security +0.2, power -0.02 GW |
 | MIL-14 | Recruiting office | Military | $60M | 10% | 7 | 360 | 60 | – | – | none | – | – | – | 2 materials | – | service | never | 3,000,000 | 1 | not mountains, alpine peaks | power -0.002 GW |
 | MIL-15 | Training ground | Military | $300M | 6% | 14 | 900 | 200 | -0.01 | +0.2 | none | – | – | – | 12 materials | 0.5 oil | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove, polar ice | power -0.004 GW |
+| MIL-17 | Military academy | Military | $600M | 6% | 21 | 1,200 | 700 | – | – | none | – | – | – | 24 materials | 0.05 food | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | power -0.01 GW |
 | MIL-16 | Laser defence site | Military | $2.4bn | 5% | 18 | 5,760 | 300 | -0.02 | +0.1 | none | – | – | – | 96 materials, 6 rare, 8 CHIPS | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove; research: Directed energy and railguns | power -0.12 GW, defence +7% |
 | IND-01 | Steelworks | Industry | $1.4bn | 4% | 18 | 3,360 | 3,200 | +0.05 | +0.4 | none | – | 2% | 2% | 56 materials | 1.6 materials, 0.8 gas+coal | decades | 27.1 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +9, power -0.12 GW |
 | IND-02 | Recycling plant | Industry | $700M | 4% | 12 | 2,400 | 900 | +0.03 | -0.2 | none | 50% | 1.2% | 1% | 28 materials, 4 STEEL | 0.2 gas+coal | decades | 19.7 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; 100,000+ people | pollution -2, power -0.08 GW |
@@ -276,6 +277,7 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Command bunker**: Gives work to about 120 people (0% of the workforce of 1,000,000 people).
 - **Recruiting office**: Gives work to about 60 people (0% of the workforce of 1,000,000 people).
 - **Training ground**: Gives work to about 200 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Military academy**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Uses 50 t of food a turn.
 - **Laser defence site**: Gives work to about 300 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Steelworks**: Gives work to about 3,200 people (0.8% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1.6K t of materials and 800 t of energy a turn.
 - **Recycling plant**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.2 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry. Uses 200 t of energy a turn.

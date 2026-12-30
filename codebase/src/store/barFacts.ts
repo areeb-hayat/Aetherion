@@ -1,5 +1,6 @@
 /** What the top bar says (docs/SPEC_SHIP.md 5): six values of the country and its eleven stocks, each with what a turn changes. It reads and changes nothing. */
 import { amountNumber, amountOf } from '@/lib/amount';
+import { computingOf } from '@/store/research';
 import { POPS } from '@/config/pops';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { TopicId } from '@/config/hud';
@@ -93,6 +94,12 @@ export function barStocks(me: string): BarStock[][] {
   }));
 }
 
+/** Computing, beside Power, once a country has any or wants any. */
+export function computingFact(me = playerActor() ?? ''): GridFact | null {
+  const c = computingOf(me); if (!c.made && !c.used) return null;
+  const over = c.made - c.used, bad = over < 0;
+  return { text: `${c.used} of ${c.made}`, change: over < 0 ? `${-over} short` : `${over} spare`, tone: bad ? -1 : 0, bad, says: `${c.made ? `Our data centres make ${c.made} a turn.` : 'We have no data centre that works.'} ${c.by.map((x) => `${x.says}: ${x.n}`).join('. ')}${c.by.length ? '. ' : ''}Large projects, satellites and attacks on networks need it; it cannot be stored.` };
+}
 /** Power, beside the stocks: "18.3 of 19.1", and what is left over or missing next turn. */
 export interface GridFact { text: string; change: string; tone: 1 | 0 | -1; bad: boolean; says: string }
 export function gridFact(me = playerActor() ?? ''): GridFact {

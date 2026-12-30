@@ -1,4 +1,5 @@
 /** The arms track (docs/SPEC_ARMS.md). A1: the four made stocks, the works that make them, and what they go into. */
+import { ARMS_BRANCH } from '@/config/research';
 import { goOn } from '@/store/works';
 import { HOP_KM, MADE, MADE_DEPOT, MISSILE_IDS, MISSILES, PLANTS, SILO, START_WORKS, STEEL_IN, WORKS, type MissileId } from '@/config/armsDictionary';
 import { TECHS } from '@/config/research';
@@ -191,7 +192,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(!MISSILES.SRBM.tech && !MISSILES.CRUISE.tech && year('ANTI_SHIP') === 2026 && year('MRBM') === 2028 && year('FAST_CRUISE') === 2029 && year('IRBM') === 2032 && year('GLIDER') === 2034, 'two are open to all, the rest open in 2026, 2028, 2029, 2032 and 2034');
     ok(needs('IRBM') === 'mediumMissiles' && needs('GLIDER') === 'mediumMissiles,fastCruise', 'the long one needs the medium one; the glider needs that and the fast cruise missile');
     for (const id of MISSILE_IDS) { const m = MISSILES[id]; ok(m.cost > 0 && m.perTurn > 0 && Object.keys(m.needs).filter((k) => MADE.includes(k as never)).length === 4 && !WORDS.test(m.name + ' ' + m.short), `${m.name}: ${m.cost / 1e6} million, ${m.perTurn} a turn on a line`); }
-    ok(TECHS.filter((t) => t.branch === 'Arms').every((t) => !WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120), 'the research says what it gives in plain words');
+    ok(TECHS.filter((t) => ARMS_BRANCH.has(t.branch)).every((t) => !WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120), 'the research says what it gives in plain words');
     ok(MISSILES.FAST_CRUISE.dodge > 0.4 && MISSILES.GLIDER.dodge > MISSILES.MRBM.dodge, 'the fast ones are hard to stop');
   });
 
@@ -324,7 +325,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(Object.keys(AIRCRAFT).length === air.length, 'and none that is not in the game');
     ok(Object.values(AIRCRAFT).every((d) => d.cost > 0 && (d.needs.ALLOY ?? 0) > 0 && (d.needs.CHIPS ?? 0) > 0 && (d.needs.STEEL ?? 0) > 0), 'each takes steel, aluminium and electronics');
     ok(AIRCRAFT['AIR-02'].perTurn === 1 && AIRCRAFT['BMB-02'].perTurn === 0.4 && UNIT_OF.AIRCRAFT.size === 18, 'a line makes a fighter a turn, two bombers in five; eighteen make a squadron');
-    for (const t of TECHS.filter((x) => x.unlocks.some((u) => AIRCRAFT[u]))) ok(t.branch === 'Arms' && t.unlocks.every((u) => AIRCRAFT[u].tech === t.id && MODELS.find((m) => m.code === u)!.year <= Math.max(t.year, 2026)) && !WORDS.test(`${t.name} ${t.says}`), `${t.name}: ${t.says}`);
+    for (const t of TECHS.filter((x) => x.unlocks.some((u) => AIRCRAFT[u]))) ok(ARMS_BRANCH.has(t.branch) && t.unlocks.every((u) => AIRCRAFT[u].tech === t.id && MODELS.find((m) => m.code === u)!.year <= Math.max(t.year, 2026)) && !WORDS.test(`${t.name} ${t.says}`), `${t.name}: ${t.says}`);
     start('IND');
     ok(knows('IND', 'multirole') && !knows('IND', 'stealthFighter') && knows('USA', 'stealthFighter') && knows('CHN', 'stealthFighter') && !knows('NGA', 'multirole') && !knows('USA', 'sixthGen'), 'who starts with what follows the generation of its forces');
     const x = MODELS.find((m) => m.code === 'AIR-03')!;

@@ -2,15 +2,14 @@
  * ============================================================================
  *  AETHERION — RESEARCH  (P-041)
  * ============================================================================
- *  Every nation earns research points (economy + universities and the like,
- *  sim/buildingChannel research), works on one tech at a time, and unlocks the
- *  buildings and units the tree names (config/research). The player chooses;
- *  an AI takes the cheapest for its use to it (usefulness). Weekly, persisted
- *  ('aetherion-research' v1).
+ *  Every country works on two to four projects at once (config/research PLACES): weapons in their factories (store/plants), infantry in the military
+ *  academy, the rest in its universities. A project asks for something first (PROJECTS), takes goods every turn, and waits without losing anything when
+ *  they are missing. An AI takes the cheapest for its use to it (usefulness). Weekly, persisted ('aetherion-research').
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { AI_RESEARCH, TECHS, RESEARCH, PERK_FLOOR, type Tech, type Perk } from '@/config/research';
+import { AI_RESEARCH, ARMS_BRANCH, COMPUTING, FOR_WAR, PACE, PLACES, PROJECTS, SPOILS, TECHS, RESEARCH, PERK_FLOOR, type Demand, type Lived, type Tech, type Perk } from '@/config/research';
+import { STOCKS, type Bag, type StockId } from '@/config/stockpiles';
 import { MISSILES, PLANTS, STUDIED_AT, STUDY, STUDY_PACE, type PlantKind } from '@/config/armsDictionary';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { modelByCode } from '@/config/models';
@@ -29,10 +28,16 @@ import { gameDate } from '@/lib/format';
 import { TECH } from '@/config/dealsDictionary';
 import { dealsNow, partnersOn } from '@/store/dealState';
 
+export interface Going { id: string; points: number; /** What it waits for this turn. */ waits?: string }
+/** Something of ours that others got hold of, or what we took from them. */
+export interface Leak { id: string; who: string; at: number; /** Taken from us. */ ours: boolean; share: number }
 interface State {
   done: Record<string, string[]>;
-  /** Tech under way per nation, and points put into it. */
-  current: Record<string, { id: string; points: number }>;
+  /** Projects under way per nation outside the factories, and points put into each. */
+  current: Record<string, readonly Going[]>;
+  /** Work done on projects that are not going on now: laid aside, stolen, or learnt from what was captured. */
+  kept: Record<string, Record<string, number>>;
+  leaks: Leak[];
   /** The last week counted: ours, and the others'. */
   counted: [number, number];
   reset: () => void;
@@ -40,8 +45,8 @@ interface State {
 
 export const useResearchStore = create<State>()(
   persist(
-    (set) => ({ done: {}, current: {}, counted: [-1, -1], reset: () => set({ done: {}, current: {}, counted: [-1, -1] }) }),
-    { name: 'aetherion-research', version: 1, storage: deferredStorage<Partial<State>>(), partialize: (s) => ({ done: s.done, current: s.current, counted: s.counted }) },
+    (set) => ({ done: {}, current: {}, kept: {}, leaks: [], counted: [-1, -1], reset: () => set({ done: {}, current: {}, kept: {}, leaks: [], counted: [-1, -1] }) }),
+    { name: 'aetherion-research', version: 2, storage: deferredStorage<Partial<State>>(), migrate: () => ({}), partialize: (s) => ({ done: s.done, current: s.current, kept: s.kept, leaks: s.leaks, counted: s.counted }) },
   ),
 );
 
@@ -65,37 +70,79 @@ export function researchRate(nation: string): number {
   return Math.max(RESEARCH.floor, RESEARCH.base * Math.pow(gdp / 1e12, RESEARCH.exponent)) + effectsOf(nation).research;
 }
 
+const NO_GOING: readonly Going[] = [];
+/** What a country works on outside its factories. */
+export const underWay = (nation: string): readonly Going[] => useResearchStore.getState().current[nation] ?? NO_GOING;
+export const goingOn = (nation: string, id: string): Going | undefined => underWay(nation).find((p) => p.id === id);
+/** What the rest of the game tells about a country (store/researchGround fills it in): buildings that work, the level of its best factory of a kind, what its units have lived through, its stores. */
+export const ground: { built: (n: string, code: string) => number; plant: (n: string, kind: PlantKind) => number; lived: (n: string, l: Lived) => number; short: (n: string, b: Bag) => StockId | null; take: (n: string, b: Bag) => void; factories: (n: string) => string[]; add: (n: string, id: string, share: number, most: number) => void } =
+  { built: () => 0, plant: () => 0, lived: () => 0, short: () => null, take: () => {}, factories: () => [], add: () => {} };
+
+/** Turns a project takes in a middling country, by its size. */
+export const baseTurns = (x: Tech): number => { const [a, b] = PACE.turns, [lo, hi] = PACE.cost, k = Math.log(x.cost / lo) / Math.log(hi / lo); return Math.round(a + (b - a) * Math.max(0, Math.min(1, k))); };
+/** How quick its science is, against a middling country's. */
+export const sciencePace = (nation: string): number => Math.max(PACE.slow, Math.min(PACE.quick, Math.pow(researchRate(nation) / PACE.usual, PACE.bend)));
+/** Turns a project of the universities or the academy takes here from the start. */
+export const labTurns = (nation: string, x: Tech): number => Math.max(1, Math.round(baseTurns(x) / sciencePace(nation)));
+/** Projects it can have at once, and with how many universities the next place comes. */
+export function placesOf(nation: string): { all: number; used: number; next: number | null; has: number } {
+  const has = ground.built(nation, 'CIV-02') + ground.built(nation, 'NXT-12'), more = PLACES.more.filter((n) => has >= n).length;
+  return { all: PLACES.least + more, used: underWay(nation).length + ground.factories(nation).length, next: PLACES.more[more] ?? null, has };
+}
+/** Why there is no place for one more, or null. */
+export function noPlace(nation: string): string | null { const p = placesOf(nation); return p.used < p.all ? null : `We work on ${p.used} projects already${p.next ? `. Another place comes with ${p.next} universities (we have ${p.has})` : ''}`; }
+
+/** Computing: what the data centres make a turn, and what takes it. */
+export function computingOf(nation: string): { made: number; used: number; by: { says: string; n: number }[] } {
+  const by = [...[...underWay(nation).map((p) => p.id), ...ground.factories(nation)].map((id) => ({ says: techById.get(id)?.name ?? id, n: PROJECTS[id]?.thinks ?? 0 })), { says: 'Satellite ground stations', n: ground.built(nation, COMPUTING.ground.code) * COMPUTING.ground.takes }].filter((x) => x.n > 0);
+  return { made: ground.built(nation, COMPUTING.code) * COMPUTING.each + makesComputing.of(nation), used: by.reduce((t, x) => t + x.n, 0), by };
+}
+/** Computing from elsewhere: a great work on the Moon (store/projects). */
+export const makesComputing: { of: (nation: string) => number } = { of: () => 0 };
+
+export interface Asked { says: string; have: number; need: number; ok: boolean; /** What to build for it. */ code?: string; lived?: Lived; plant?: PlantKind }
+const LIVED: Record<Lived, string> = { tanks: 'battles or exercises with tanks', foot: 'battles or exercises with infantry', air: 'fights or exercises in the air', sea: 'fights or exercises at sea' };
+const many = (n: number, name: string): string => (n === 1 ? `${/^[aeiou]/i.test(name) && !/^uni/i.test(name) ? 'An' : 'A'} ${name.toLowerCase()}` : `${n} ${name.toLowerCase().replace(/y$/, 'ie').replace(/(s|x|ch)$/, '$1e')}s`);
+function askedOne(nation: string, id: string, d: Demand): Asked {
+  if (d.built) { const have = d.built.reduce((k, c) => k + ground.built(nation, c), 0), name = BUILDING_BY_CODE.get(d.built[0])?.name ?? ''; return { says: d.built.length > 2 ? many(d.n, 'arms factory') : many(d.n, name), have, need: d.n, ok: have >= d.n, code: d.built[0] }; }
+  if (d.lived) { const have = ground.lived(nation, d.lived); return { says: `${d.n} ${LIVED[d.lived]}`, have, need: d.n, ok: have >= d.n, lived: d.lived }; }
+  const kind = STUDIED_AT[id]!, have = ground.plant(nation, kind), name = factoryName(kind); return { says: `${/^[aeiou]/.test(name) ? 'An' : 'A'} ${name} at level ${d.n}`, have, need: d.n, ok: have >= d.n, plant: kind, code: PLANTS[kind].code };
+}
+/** What a project asks for before it can begin, each with what we have of it. */
+export const askedOf = (nation: string, id: string): Asked[] => (PROJECTS[id]?.demands ?? []).map((d) => askedOne(nation, id, d));
+/** What it takes from the stores each turn it runs in the universities or the academy. */
+export const usesOf = (id: string): Bag => (PROJECTS[id]?.uses ?? {}) as Bag;
+
 export interface TechView {
   id: string; name: string; branch: Tech['branch']; says: string;
-  year: number; cost: number; needs: string[]; unlocks: string[];
+  cost: number; needs: string[]; unlocks: string[];
   state: 'known' | 'researching' | 'available' | 'locked';
   /** 0..1 on the one under way. */
   progress: number;
-  /** The kind of factory that works it out; absent = the country's own research. */
+  /** The kind of factory that works it out; absent: the universities or the academy. */
   at?: PlantKind;
-  /** Turns in one factory. */
-  turns?: number;
-  /** Plain reason it is locked, and years left at today's rate for an available or current one. */
+  /** Turns from the start, and turns still to go. */
+  turns: number; left: number;
+  /** Plain reason it cannot begin. */
   why?: string;
-  years?: number;
+  /** What it waits for this turn. */
+  waits?: string;
 }
 
 export function techTree(nation: string): TechView[] {
-  const s = useResearchStore.getState();
-  const rate = researchRate(nation);
-  const cur = s.current[nation];
+  const kept = useResearchStore.getState().kept[nation];
   return TECHS.map((x): TechView => {
-    const at = STUDIED_AT[x.id], base = { id: x.id, name: x.name, branch: x.branch, says: x.says, year: x.year, cost: x.cost, needs: x.needs, unlocks: x.unlocks, progress: 0, ...(at ? { at, turns: turnsToStudy(nation, x) } : {}) };
-    if (knows(nation, x.id)) return { ...base, state: 'known', progress: 1 };
-    if (cur?.id === x.id) return { ...base, state: 'researching', progress: cur.points / x.cost, years: Math.max(0, (x.cost - cur.points) / rate) };
+    const at = STUDIED_AT[x.id], turns = at ? turnsToStudy(nation, x) : labTurns(nation, x), base = { id: x.id, name: x.name, branch: x.branch, says: x.says, cost: x.cost, needs: x.needs, unlocks: x.unlocks, turns, ...(at ? { at } : {}) };
+    if (knows(nation, x.id)) return { ...base, state: 'known', progress: 1, left: 0 };
+    const cur = goingOn(nation, x.id), f = at ? inFactory.of(nation, x.id) : null, progress = Math.min(1, cur ? cur.points / x.cost : f ? f.done : (kept?.[x.id] ?? 0) / x.cost), left = Math.max(1, Math.ceil(turns * (1 - progress) - 1e-6));
+    if (cur || f?.at) return { ...base, state: 'researching', progress, left, ...(cur?.waits ? { waits: cur.waits } : {}) };
     const why = lockedBecause(nation, x);
-    if (at && !why) { const f = inFactory.of(nation, x.id); return { ...base, state: f.at ? 'researching' : 'available', progress: f.done }; }
-    return why ? { ...base, state: 'locked', why } : { ...base, state: 'available', years: x.cost / rate };
+    return { ...base, progress, left, ...(why ? { state: 'locked' as const, why } : { state: 'available' as const }) };
   });
 }
 
 /** Turns one factory needs to work a design out. */
-export const studyTurns = (x: Tech): number => Math.max(STUDY.least, Math.round(Math.sqrt(x.cost) * STUDY.turns));
+export const studyTurns = baseTurns;
 /** What a turn of a country's own work on it takes of what it takes in, and how much of a usual turn's work that is (config/armsDictionary STUDY_PACE). */
 export function studyPace(nation: string, x: Tech): { pace: number; money: number } {
   const full = (x.cost * STUDY.point) / studyTurns(x), share = Math.max(1, (STUDY_PACE.share * (nationLedger(nation)?.revenue.total ?? 0)) / 52);
@@ -113,15 +160,20 @@ const factoryName = (k: PlantKind) => BUILDING_BY_CODE.get(PLANTS[k].code)!.name
 export function learn(nation: string, id: string): void {
   const x = techById.get(id), s = useResearchStore.getState();
   if (!x || knows(nation, id)) return;
-  const current = { ...s.current }; if (current[nation]?.id === id) delete current[nation];
-  useResearchStore.setState({ done: { ...s.done, [nation]: [...(s.done[nation] ?? []), id] }, current });
+  const kept = { ...s.kept[nation] }; delete kept[id];
+  useResearchStore.setState({ done: { ...s.done, [nation]: [...(s.done[nation] ?? []), id] }, current: { ...s.current, [nation]: underWay(nation).filter((p) => p.id !== id) }, kept: { ...s.kept, [nation]: kept } });
 }
 /** Why a nation cannot start on a design today: it knows it, somebody must find something else out first, or it is too early. Null: it can. */
 export const cannotStudy = (nation: string, id: string): string | null => { const x = techById.get(id); return !x ? 'Nobody knows how' : knows(nation, id) ? 'We know it already' : lockedBecause(nation, x); };
 
-function lockedBecause(nation: string, x: Tech): string | null {
+/** The projects that come before it and are not known. */
+function needsFirst(nation: string, x: Tech): string | null {
   const missing = x.needs.filter((n) => !knows(nation, n)).map((n) => techById.get(n)!.name);
   return missing.length ? `Needs ${missing.join(' and ')}` : null;
+}
+function lockedBecause(nation: string, x: Tech): string | null {
+  const first = needsFirst(nation, x); if (first) return first;
+  const a = askedOf(nation, x.id).find((q) => !q.ok); return a ? `Asks for ${a.says.charAt(0).toLowerCase()}${a.says.slice(1)}${a.have > 0 ? ` (we have ${a.plant ? 'level ' : ''}${Math.floor(a.have)})` : ''}` : null;
 }
 
 export function startResearch(id: string, nation?: string): { ok: boolean; reason?: string } {
@@ -132,16 +184,34 @@ export function startResearch(id: string, nation?: string): { ok: boolean; reaso
   const why = lockedBecause(who, x);
   if (why) return { ok: false, reason: why };
   if (STUDIED_AT[id]) return { ok: false, reason: `Worked out in ${/^[aeiou]/.test(factoryName(STUDIED_AT[id])) ? 'an' : 'a'} ${factoryName(STUDIED_AT[id])}` };
-  const cur = useResearchStore.getState().current[who];
-  if (cur?.id === id) return { ok: false, reason: 'Already under way' };
-  // Switching keeps half the points already spent: a project shelved is not wholly lost.
-  useResearchStore.setState((s) => ({ current: { ...s.current, [who]: { id, points: cur ? Math.floor(cur.points / 2) : 0 } } }));
+  if (goingOn(who, id)) return { ok: false, reason: 'Already under way' };
+  const full = noPlace(who); if (full) return { ok: false, reason: full };
+  useResearchStore.setState((s) => { const kept = { ...s.kept[who] }, points = kept[id] ?? 0; delete kept[id]; return { current: { ...s.current, [who]: [...(s.current[who] ?? []), { id, points }] }, kept: { ...s.kept, [who]: kept } }; });
   return { ok: true };
+}
+/** Laid aside: its place is free, and nothing done so far is lost. */
+export function stopResearch(id: string, nation = playerActor() ?? ''): { ok: boolean; reason?: string } {
+  const cur = goingOn(nation, id); if (!cur) return { ok: false, reason: 'Nobody works on it' };
+  useResearchStore.setState((s) => ({ current: { ...s.current, [nation]: s.current[nation].filter((p) => p.id !== id) }, kept: { ...s.kept, [nation]: { ...s.kept[nation], [id]: cur.points } } }));
+  return { ok: true };
+}
+/** A part of a project comes from elsewhere: stolen, or learnt from a captured machine. `most`: no further than this by such means. */
+export function advance(nation: string, id: string, share: number, most = 0.95): void {
+  const x = techById.get(id); if (!x || knows(nation, id) || share <= 0) return;
+  if (STUDIED_AT[id]) return ground.add(nation, id, share, most);
+  const up = (p: number) => Math.max(p, Math.min(x.cost * most, p + x.cost * share));
+  useResearchStore.setState((s) => (goingOn(nation, id) ? { current: { ...s.current, [nation]: s.current[nation].map((p) => (p.id === id ? { ...p, points: up(p.points) } : p)) } } : { kept: { ...s.kept, [nation]: { ...s.kept[nation], [id]: up(s.kept[nation]?.[id] ?? 0) } } }));
+}
+export const leak = (l: Leak): void => useResearchStore.setState((s) => ({ leaks: [l, ...s.leaks].slice(0, 12) }));
+/** A machine of a kind we do not know fell into our hands: our engineers take it apart. */
+export function takeApart(nation: string, code: string | undefined): string | null {
+  const tech = code ? modelByCode.get(code)?.tech : undefined, x = tech ? techById.get(tech) : undefined; if (!x || knows(nation, x.id)) return null;
+  advance(nation, x.id, SPOILS.piece, SPOILS.most); return x.id;
 }
 
 /** The dearest technology `from` knows that `to` does not and could start on today: what a spy would copy. */
 export function worthStealing(to: string, from: string): Tech | null {
-  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !lockedBecause(to, x) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
+  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !needsFirst(to, x) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
   return can.sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
@@ -151,7 +221,7 @@ export function usefulness(n: string): (x: Tech) => number {
   const war = Object.values(d.wars).some((w) => w.attacker === n || w.defender === n), arms = war ? A.war : rivalsOf(n).length ? A.rival : 1;
   const fits = (code: string) => { const m = modelByCode.get(code); return !m || (UNIT_TYPES[m.type].domain === 'naval' ? (m.type === 'SUBMARINE' ? c.subs : m.type === 'CARRIER' ? c.carriers : c.surface) > 0 : UNIT_TYPES[m.type].domain === 'air' ? c.aircraft > 0 : UNIT_TYPES[m.type].domain !== 'missile' || rockets); };
   const missiles = new Set(Object.values(MISSILES).map((m) => m.tech));
-  return (x) => (x.branch !== 'Arms' && x.branch !== 'Security' ? (war ? A.civilWar : A.civilPeace) : arms * (x.branch === 'Arms' && ((x.unlocks.length > 0 && !x.unlocks.some(fits)) || (missiles.has(x.id) && !rockets) || (x.id === 'navalReactors' && !c.subs)) ? A.useless : 1));
+  return (x) => (!ARMS_BRANCH.has(x.branch) && !FOR_WAR.has(x.id) ? (war ? A.civilWar : A.civilPeace) : arms * (ARMS_BRANCH.has(x.branch) && ((x.unlocks.length > 0 && !x.unlocks.some(fits)) || (missiles.has(x.id) && !rockets) || (x.id === 'navalReactors' && !c.subs)) ? A.useless : 1));
 }
 
 /** Every week each sovereign nation adds a week of research; a finished tech opens its buildings and units. Ours on the day the turn ends, the others' in the middle of
@@ -161,27 +231,40 @@ export function tickResearch(t: number): void {
   const me = playerActor();
   const s = useResearchStore.getState(), ours = week !== s.counted[0], theirs = half !== s.counted[1];
   if (!ours && !theirs) return;
-  const done = { ...s.done };
-  const current = { ...s.current };
+  const found: [string, Tech][] = [], current = { ...s.current };
   for (const n of useWorldStore.getState().nations.keys()) {
     if (!(n === me ? ours : theirs) || !isSovereign(n)) continue;
-    let cur = current[n];
-    if (!cur && n !== me) {
-      const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !(done[n] ?? []).includes(x.id) && !knewAtStart(n, x.id) && x.needs.every((k) => (done[n] ?? []).includes(k) || knewAtStart(n, k)));
-      const use = can.length > 1 ? usefulness(n) : () => 1, next = can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))[0];
-      if (next) cur = { id: next.id, points: 0 };
-    }
-    if (!cur) continue;
-    const x = techById.get(cur.id)!;
-    // a joint programme (S7c): each partner works on the same thing, and what one finds the other has
-    const points = cur.points + (researchRate(n) + partnersOn(n, cur.id).reduce((t, p) => t + (s.current[p]?.id === cur.id ? TECH.joint * researchRate(p) : 0), 0)) / 52;
-    if (points >= x.cost) {
-      done[n] = [...(done[n] ?? []), x.id];
-      delete current[n];
-      if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', kind: 'works', severity: 'INFO', headline: `Research complete: ${x.name}`, detail: `${x.says}${opened(x) ? ` It opens: ${opened(x)}.` : ''}` });
-    } else current[n] = { id: cur.id, points };
+    if (n !== me) choose(n, week);
+    const list = underWay(n); if (!list.length) continue;
+    const pace = sciencePace(n); const free = computingOf(n); let think = free.made - free.used + list.reduce((k, p) => k + (PROJECTS[p.id]?.thinks ?? 0), 0);
+    current[n] = list.map((p): Going => {
+      const x = techById.get(p.id)!, thinks = PROJECTS[p.id]?.thinks ?? 0, uses = usesOf(p.id), short = ground.short(n, uses);
+      if (thinks > think) return { id: p.id, points: p.points, waits: 'Computing' };
+      if (short) return { id: p.id, points: p.points, waits: STOCKS[short].label.toLowerCase() };
+      think -= thinks; ground.take(n, uses);
+      // a joint programme (S7c): each partner works on the same thing, and what one finds the other has
+      const work = 1 + partnersOn(n, p.id).reduce((k, q) => k + (goingOn(q, p.id) ? (TECH.joint * sciencePace(q)) / pace : 0), 0), points = p.points + (x.cost * pace * work) / baseTurns(x);
+      if (points >= x.cost - 1e-6) found.push([n, x]);
+      return { id: p.id, points };
+    });
   }
-  useResearchStore.setState({ done, current, counted: [week, half] });
+  useResearchStore.setState((st) => ({ current: { ...st.current, ...current }, counted: [week, half] }));
+  for (const [n, x] of found) {
+    learn(n, x.id);
+    if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', kind: 'works', severity: 'INFO', topic: 'build.research', headline: `Research complete: ${x.name}`, detail: `${x.says}${opened(x) ? ` It opens: ${opened(x)}.` : ''}` });
+  }
+}
+/** An AI country fills its places with what is of most use to it for its size and can begin. */
+function choose(n: string, week: number): void {
+  let room = placesOf(n); if (room.used >= room.all) return;
+  const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !goingOn(n, x.id) && !knows(n, x.id) && !lockedBecause(n, x)); if (!can.length) return;
+  const use = usefulness(n), free = computingOf(n); let think = free.made - free.used;
+  for (const x of can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))) {
+    // one place is left to its factories, when it has any; what they do not take in eight turns the universities do
+    if (room.used >= Math.max(1, room.all - (week % 8 && (ground.plant(n, 'VEHICLE') || ground.plant(n, 'AIRCRAFT')) ? 1 : 0))) return;
+    const thinks = PROJECTS[x.id]?.thinks ?? 0; if (thinks > think || ground.short(n, usesOf(x.id))) continue;
+    if (startResearch(x.id, n).ok) { think -= thinks; room = { ...room, used: room.used + 1 }; }
+  }
 }
 /** What it opens, by name. */
 const opened = (x: Tech): string => x.unlocks.map((c) => BUILDING_BY_CODE.get(c)?.name ?? modelByCode.get(c)?.name).filter(Boolean).join(', ');
@@ -193,6 +276,7 @@ export function researchSelfCheck(): boolean {
     ok(x.needs.every((n) => ids.has(n) && n !== x.id), `${x.id} needs only techs that exist`);
     ok(x.needs.every((n) => techById.get(n)!.year <= x.year), `${x.id} is not older than what it needs`);
   }
+  ok(Object.keys(PROJECTS).every((k) => ids.has(k)), 'every demand belongs to a project that exists');
   // No cycle: repeatedly learn what can be learned; everything must be reached.
   const known = new Set<string>();
   for (let i = 0; i < TECHS.length; i++) for (const x of TECHS) if (x.needs.every((n) => known.has(n))) known.add(x.id);

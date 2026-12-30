@@ -21,14 +21,14 @@ import { recipeOf } from '@/sim/stockpiles';
 import { domainOfType, isActive } from '@/sim/units';
 import { stockToBuild } from '@/sim/developments';
 import { build, priceHere, sitesCoded, startBlock, useBuildingStore, type Site } from '@/store/buildings';
-import { TURN_H, TURNS_A_YEAR } from '@/store/dealCase';
+import { TURN_H } from '@/store/dealCase';
 import { dealsNow, mayBuild } from '@/store/dealState';
 import { playerActor } from '@/store/diplomacyStore';
 import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, plantsOf, plantView, startMaking, stopped, studyBill, studyInFactory, workedOn } from '@/store/plants';
 import { poolShort } from '@/store/manpower';
 import { baseFor, batteryBill, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
 import { askPlace, madeButton, noPlace } from '@/store/placing';
-import { knows, researchRate, startResearch, studyTurns, useResearchStore } from '@/store/research';
+import { goingOn, knows, labTurns, startResearch, studyTurns } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { stockOf } from '@/store/stockpiles';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
@@ -114,10 +114,10 @@ export function chainOf(tech: string, nation = me(), seen = new Set<string>()): 
   seen.add(tech);
   return [...t.needs.flatMap((n) => chainOf(n, nation, seen)), t];
 }
-const labTurns = (t: Tech): number => { const cur = useResearchStore.getState().current[me()]; return Math.max(1, Math.ceil(((t.cost - (cur?.id === t.id ? cur.points : 0)) / researchRate(me())) * TURNS_A_YEAR)); };
+const labLeft = (t: Tech): number => Math.max(1, Math.ceil(labTurns(me(), t) * (1 - (goingOn(me(), t.id)?.points ?? 0) / t.cost)));
 /** Turns and money one of them still takes: in one factory, or in the laboratories (which cost nothing more). */
 const effort = (t: Tech): { turns: number; cost: number } => {
-  if (!STUDIED_AT[t.id]) return { turns: labTurns(t), cost: 0 };
+  if (!STUDIED_AT[t.id]) return { turns: labLeft(t), cost: 0 };
   const left = Math.max(1, Math.ceil(studyTurns(t) - workedOn(me(), t.id) - 1e-6));
   return { turns: left, cost: left * studyBill(t.id).money };
 };
@@ -133,9 +133,9 @@ export function knowStep(tech: string | undefined, right: boolean): PathStep {
   if (lesson) { const t = turnsTo(lesson.ready); return { ...base, tech: undefined, state: 'going', says: `We are being taught: ${techBy.get(lesson.what)!.name.toLowerCase()}, ${turnsText(t)} more.${then}`, turns: Math.max(t, sum.turns - effort(techBy.get(lesson.what)!).turns + t) }; }
   const kind = STUDIED_AT[first.id];
   if (!kind) {
-    const on = useResearchStore.getState().current[me()], e = effort(first).turns;
-    if (on?.id === first.id) return { ...base, state: 'going', says: `Our laboratories work on ${first.name.toLowerCase()}, ${turnsText(e)} more.${then}`, bar: on.points / first.cost };
-    return { ...base, state: 'now', says: `Our laboratories can find it out: ${first.name.toLowerCase()}, ${turnsText(e)}.${on ? ' They leave what they work on now, and half of it is lost.' : ''}${then}`, act: { label: 'Set our laboratories to it', run: () => { const r = startResearch(first.id); return r.ok ? 'Our laboratories are on it.' : r.reason ?? 'Not possible'; } } };
+    const on = goingOn(me(), first.id), e = effort(first).turns;
+    if (on) return { ...base, state: 'going', says: `Our laboratories work on ${first.name.toLowerCase()}, ${turnsText(e)} more.${then}`, bar: on.points / first.cost };
+    return { ...base, state: 'now', says: `Our laboratories can find it out: ${first.name.toLowerCase()}, ${turnsText(e)}.${then}`, act: { label: 'Set our laboratories to it', run: () => { const r = startResearch(first.id); return r.ok ? 'Our laboratories are on it.' : r.reason ?? 'Not possible'; } } };
   }
   const at = plantsOf(me()).find((s) => lineOf(s.id).study === first.id), e = effort(first);
   if (at) return { ...base, state: 'going', says: `The factory in ${nameOf(at.pid)} works on ${first.name.toLowerCase()}, ${turnsText(e.turns)} more.${then}`, bar: workedOn(me(), first.id) / studyTurns(first) };

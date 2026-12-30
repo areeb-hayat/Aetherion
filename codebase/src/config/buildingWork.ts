@@ -5,7 +5,7 @@
 /** What a building does for its province, its neighbours or its country, beyond the figures every building has. `by`: how much one of them does; `most`: all of them together. */
 export type Duty =
   /** here */ 'harm' | 'dead' | 'works' | 'study' | 'fight' | 'town' | 'drill' | 'settle'
-  /** the whole country */ | 'fever' | 'healAll' | 'weary' | 'influence' | 'agents' | 'guard' | 'catch' | 'smugglers' | 'men' | 'food' | 'sun' | 'closer' | 'mend';
+  /** the whole country */ | 'fever' | 'healAll' | 'weary' | 'influence' | 'agents' | 'guard' | 'catch' | 'smugglers' | 'men' | 'food' | 'sun' | 'closer' | 'mend' | 'officers';
 export interface DutyRow { key: Duty; by: number; most: number; /** Where it is felt: its province, the next ones too, or the whole country. */ wide: 'here' | 'near' | 'land'; says: string }
 const du = (key: Duty, by: number, most: number, wide: DutyRow['wide'], says: string): DutyRow => ({ key, by, most, wide, says });
 export const DUTIES: Readonly<Record<string, readonly DutyRow[]>> = {
@@ -24,6 +24,7 @@ export const DUTIES: Readonly<Record<string, readonly DutyRow[]>> = {
   'MIL-12': [du('town', 0.35, 0.35, 'here', 'The town takes 35% less from attacks and strikes')],
   'MIL-13': [du('fight', 0.6, 0.6, 'here', 'Our units defend this province 15% better')],
   'MIL-14': [du('men', 0.03, 0.15, 'land', '3% more people of service age come forward'), du('mend', 0.25, 0.25, 'near', 'Units here and next door refill 25% faster')],
+  'MIL-17': [du('officers', 2, 6, 'land', 'New units start with more experience')],
   'MIL-15': [du('drill', 0.5, 0.5, 'near', 'Exercises here and next door cost half as much')],
   'IND-09': [du('study', 0.3, 0.3, 'here', 'Factories here work out new weapons 30% faster')],
   'IND-10': [du('food', 0.025, 0.1, 'land', 'Every farm gives 2.5% more')],

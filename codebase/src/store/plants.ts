@@ -35,7 +35,8 @@ import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { earnerOf, takenShare } from '@/store/zoneHold';
 import { NUCLEAR } from '@/config/nuclear';
 import { programmeStage } from '@/sim/nuclearChannel';
-import { cannotStudy, inFactory, knows, learn, studyPace, studyTurns, usefulness } from '@/store/research';
+import { cannotStudy, computingOf, inFactory, knows, learn, noPlace, studyPace, studyTurns, usefulness } from '@/store/research';
+import { PROJECTS as DEMANDS } from '@/config/research';
 import { mayBuild, owedBy, partnersOn } from '@/store/dealState';
 import { armyOf } from '@/store/dealItems';
 import { CARRIERS } from '@/config/carriers';
@@ -253,7 +254,7 @@ interface Work { study?: string; bomb?: true; work: number; money: number; bag: 
 function workOf(s: Site, l: Line, turns: number, ready = false): Work | null {
   if (stopped(s)) return null;
   if (l.study) {
-    if (knows(s.nation, l.study)) return null;
+    if (knows(s.nation, l.study) || !thinks(s.nation, l.study)) return null;
     const bill = studyBill(l.study, s.nation), work = Math.max(0, Math.min(turns * bill.pace * studySpeed(s.nation, l.study) * willing(s) * (1 + does.duty(s.nation, 'study', s.pid)), bill.turns - workedOn(s.nation, l.study)));
     return work > 1e-9 ? { study: l.study, work, money: (work / bill.pace) * bill.money, bag: times(bill.bag, work / bill.pace) } : null;
   }
@@ -332,6 +333,15 @@ export function studyBill(tech: string, nation = playerActor() ?? ''): { turns: 
 }
 /** Turns this work still takes with so many factories at it. */
 export const studyLeft = (tech: string, nation = playerActor() ?? '', by = 1): number => { const b = studyBill(tech, nation); return Math.max(1, Math.ceil((b.turns - workedOn(nation, tech)) / (b.pace * Math.max(1, by)) - 1e-6)); };
+/** The kind of factory a works is. */
+export const kindOfPlant = (s: Site): PlantKind | undefined => kindOf(s);
+/** Part of a study comes from elsewhere: what spies brought, what a captured machine showed. */
+export function addStudy(nation: string, id: string, share: number, most: number): void {
+  const x = techBy.get(id); if (!x) return; const all = studyTurns(x), had = workedOn(nation, id);
+  usePlants.setState((st) => ({ studies: { ...st.studies, [nation]: { ...st.studies[nation], [id]: Math.max(had, Math.min(all * most, had + all * share)) } } }));
+}
+/** A study that needs Computing waits while the data centres cannot carry it. */
+const thinks = (nation: string, id: string): boolean => { if (!DEMANDS[id]?.thinks) return true; const c = computingOf(nation); return c.used <= c.made; };
 export const workedOn = (nation: string, tech: string): number => usePlants.getState().studies[nation]?.[tech] ?? 0;
 const onIt = (nation: string, tech: string): Site[] => plantsOf(nation).filter((s) => lineOf(s.id).study === tech);
 export const hasPlant = (nation: string, kind: PlantKind): boolean => plantsOf(nation).some((s) => kindOf(s) === kind && lineOf(s.id).level > 0);
@@ -363,7 +373,7 @@ export function studyWhyNot(site: Site, tech: string): string | null {
 export function setStudy(id: string, tech: string | null, nation = playerActor() ?? '', /** ...and build one of it afterwards. */ then?: boolean): Result {
   const s = siteById(id), lent = lentWhy(id); if (lent) return { ok: false, reason: lent };
   if (!s || !kindOf(s) || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
-  const why = tech === null ? null : studyWhyNot(s, tech);
+  const why = tech === null ? null : studyWhyNot(s, tech) ?? (onIt(nation, tech).length || lineOf(id).study ? null : noPlace(nation));
   if (why) return { ok: false, reason: why };
   put(id, { study: tech ?? undefined, bomb: undefined, from: now(), then: tech && then ? true : undefined });
   return { ok: true };
@@ -380,7 +390,7 @@ function aiStudy(s: Site, l: Line): void {
   const kind = kindOf(s)!;
   if (l.study || l.level === 0 || stopped(s) || (l.toolUntil !== undefined && now() < l.toolUntil)) return;
   const can = TECHS.filter((x) => STUDIED_AT[x.id] === kind && !knows(s.nation, x.id) && studySpeed(s.nation, x.id, 2.5) >= STUDY.slowest && !onIt(s.nation, x.id).length && cannotStudy(s.nation, x.id) === null);
-  if (!can.length) return;
+  if (!can.length || noPlace(s.nation)) return;
   const use = usefulness(s.nation), best = can.filter((x) => studySpeed(s.nation, x.id, use(x)) >= STUDY.slowest).sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))[0];
   if (best) save(s.id, { study: best.id });
 }
