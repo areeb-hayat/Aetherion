@@ -202,17 +202,18 @@ function raisedBurn(): Map<string, Float64Array> {
 }
 
 /** What rests in the world because it stands cheap (config/stockMarket ebb). */
-function ebbNow(): Inputs['ebb'] {
-  const price = useMarket.getState().price, E = MARKET_RULES.ebb, by = new Float64Array(STOCK_IDS.length); if (!price) return undefined;
-  for (const id of E.of) { const k = STOCK_IDS.indexOf(id as StockId), p = price[k]; if (p) by[k] = Math.max(0, Math.min(E.most, (E.below - p / REAL[id as StockId].price) * E.rate)); }
+export function ebbNow(): Inputs['ebb'] {
+  const { price, curve } = useMarket.getState(), E = MARKET_RULES.ebb, by = new Float64Array(STOCK_IDS.length); if (!price) return undefined;
+  for (const id of E.of) { const k = STOCK_IDS.indexOf(id as StockId); let rests = 0; for (const x of curve ?? []) { const p = x[k]; if (p) rests += (Math.max(0, Math.min(E.most, (E.below - p / REAL[id as StockId].price) * E.rate)) - rests) * E.pace; } by[k] = rests; }
   return { by, me: playerActor() };
 }
-function inputs(): Inputs {
+/** `past`: at the end of a turn, in the season that turn began in, which is what the bar has promised. */
+function inputs(past = 0): Inputs {
   const hours = useSimStore.getState().gameHours;
   const blockaded = blockadeCuts();
   const { hostile, atWar } = hostileNow();
   return {
-    at: Math.floor(hours / 24) * 24, crops: cropsLost(),
+    at: Math.floor(hours / 24) * 24 - past, crops: cropsLost(),
     dark: winterNow(Math.floor(hours / 24) * 24).loss, ebb: ebbNow(),
     years: yearsElapsed(Math.floor(hours / 24) * 24),
     control: useUnitStore.getState().control,
@@ -324,7 +325,7 @@ export function* stockpilesDay(gameHours: number): Bits {
   cache = null;
   noteForces();
   gridWork.again(); // what each station makes this turn, by the fuel that was there last turn
-  const given = inputs();
+  const given = inputs(168);
   yield;
   const flows = computeFlows(given);
   yield;

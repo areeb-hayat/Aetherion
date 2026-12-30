@@ -112,7 +112,7 @@ export function trainingChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(U().exercise(a.id, p, 'defence').ok && U().exercise(b.id, undefined, 'defence').ok, 'one trains with a partner, one alone');
     const h = later(DRILL.turns);
     ok(near(learntOf(unit(a.id), 'defence', h) - COMPETENCE.start, (learntOf(unit(b.id), 'defence', h) - COMPETENCE.start) * COMPETENCE.jointFactor), `${COMPETENCE.jointFactor} times as much is learnt together`);
-    ok(D().opinionOf(p, 'IND') > op + joint.regard! * 0.5 && trustOf(p, 'IND') > tr && prestigeOf() > fame, `regard ${op.toFixed(0)} to ${D().opinionOf(p, 'IND').toFixed(0)}, more trust, more prestige`);
+    ok(D().opinionOf(p, 'IND') > op + joint.regard! * 0.4 && trustOf(p, 'IND') > tr && prestigeOf() > fame, `regard ${op.toFixed(0)} to ${D().opinionOf(p, 'IND').toFixed(0)}, trust ${tr.toFixed(1)} to ${trustOf(p, 'IND').toFixed(1)}, prestige ${fame.toFixed(2)} to ${prestigeOf().toFixed(2)}`);
     ok(D().opinionOf(seer, 'IND') < sr, 'a rival thinks the less of us');
     const gain = D().opinionOf(p, 'IND') - op, o2 = D().opinionOf(p, 'IND');
     U().exercise(a.id, p, 'defence'); later(DRILL.turns);

@@ -40,7 +40,7 @@ function useLook(on: boolean, zoned: boolean, view: View): Look {
       const spots: Spot[] = [], used: Box[] = [];
       if (!close && near.length < MOST) {
         if (useLayers.getState().names) for (const l of useLabelStore.getState().labels) if (l.alpha >= 0.4 && mapControl.project(l.at[0], l.at[1], p)) used.push(nameBox(l, p));
-        for (const q of near.sort((a, b) => b.n - a.n)) { if (spots.length >= SEEN) break; if (mapControl.project(q.c[0], q.c[1], p) && p.x > 0 && p.y > 140 && p.x < window.innerWidth && p.y < window.innerHeight) spots.push({ pid: q.id, x: p.x, y: p.y, w: 6 + (wordsAt(view, useWorldStore.getState().provinces.get(q.id)!)?.length ?? 5) * 3.2 }); }
+        for (const q of near.sort((a, b) => b.n - a.n)) { if (spots.length >= SEEN) break; if (mapControl.project(q.c[0], q.c[1], p) && p.x > 0 && p.y > 160 && p.x < window.innerWidth && p.y < window.innerHeight) spots.push({ pid: q.id, x: p.x, y: p.y, w: 6 + (wordsAt(view, useWorldStore.getState().provinces.get(q.id)!)?.length ?? 5) * 3.2 }); }
       }
       const tags = [...placeTags(spots, used)], pids = close ? near.filter((q) => mapControl.project(q.c[0], q.c[1], p) && p.x > -160 && p.y > -60 && p.x < window.innerWidth + 160 && p.y < window.innerHeight + 120).map((q) => q.id) : [], key = `${close}|${pids.join()}|${tags.join(';')}`; if (key !== last) { last = key; set({ close, pids, tags }); }
     };
@@ -81,7 +81,7 @@ export function ViewLayer() {
   const { layers, words } = useMemo(() => {
     const by = new Map<string, number[]>(), words: { id: number; at: readonly number[]; text: string }[] = []; if (!on || !look.close || !m?.zones) return { layers: [] as ZoneLayer[], words };
     const P = useWorldStore.getState().provinces;
-    for (const pid of look.pids) { const p = P.get(pid)!, n = m.zones(p); for (const x of zonesOf(pid)) { const v = n.get(x.id); if (v === undefined) continue; const c = stepColour(view, v, true); (by.get(c) ?? by.set(c, []).get(c)!).push(x.id); words.push({ id: x.id, at: x.c, text: m.say(v) }); } }
+    for (const pid of look.pids) { const p = P.get(pid)!, n = m.zones(p); for (const x of zonesOf(pid)) { const v = n.get(x.id); if (v === undefined) continue; const c = stepColour(view, v, true); (by.get(c) ?? by.set(c, []).get(c)!).push(x.id); if (v) words.push({ id: x.id, at: x.c, text: m.say(v) }); } }
     return { layers: [...by].map(([fill, zones]): ZoneLayer => ({ key: fill, zones, fill, opacity: 0.8, line: '#231d18', width: 1 })), words };
   }, [on, look, view, day, light, control, units, folk, sites]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return null;
@@ -90,7 +90,7 @@ export function ViewLayer() {
     <ZonePaint id="view-zones" layers={layers} />
     <MapSheet className="" style={{ zIndex: z.mapLabels + 1 }} data-testid="view-figures">
       {words.length <= ZONES && words.map((x) => <Pinned key={x.id} at={x.at} style={{ width: 0, height: 0 }}><span className="absolute mt-6 -translate-x-1/2 whitespace-nowrap border border-th-ink bg-th-panel px-1 text-th-micro font-semibold text-th-ink">{x.text}</span></Pinned>)}
-      {!look.close && look.tags.map(([pid, dy]) => { const p = P.get(pid), t = p?.centroid && wordsAt(view, p); return t ? <Pinned key={pid} at={p.centroid!} style={{ width: 0, height: 0 }}><button data-noorder data-plain title={p.name} aria-label={`${p.name}: ${t}`} onClick={() => showPlace(pid)} style={{ marginTop: dy }} className="pointer-events-auto absolute flex h-6 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap border border-th-ink bg-th-panel px-1 text-th-micro font-semibold text-th-ink hover:bg-th-header">{t}</button></Pinned> : null; })}
+      {!look.close && look.tags.map(([pid, dy]) => { const p = P.get(pid), t = p?.centroid && (!m || m.of(p)) && wordsAt(view, p); return t ? <Pinned key={pid} at={p.centroid!} style={{ width: 0, height: 0 }}><button data-noorder data-plain title={p.name} aria-label={`${p.name}: ${t}`} onClick={() => showPlace(pid)} style={{ marginTop: dy }} className="pointer-events-auto absolute flex h-6 -translate-x-1/2 -translate-y-1/2 items-center whitespace-nowrap border border-th-ink bg-th-panel px-1 text-th-micro font-semibold text-th-ink hover:bg-th-header">{t}</button></Pinned> : null; })}
     </MapSheet>
   </>);
 }

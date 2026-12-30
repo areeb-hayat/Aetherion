@@ -96,7 +96,7 @@ export function stepsFor(pid: number, most = 3): Step[] {
     else if (short) why = `We run short of ${STOCKS[short].label.toLowerCase()}, and it can be had here`;
     else if (goods > revenue) why = 'What lies in its ground is not being used';
     else if (idle && pv.jobs > 500) why = `${compact(d.unemployed)} people here look for work`;
-    else if (pv.growth > 0.02) why = `Nothing yet of its kind serves these ${compact(peopleOf(pid))} people`;
+    else if (pv.growth > 0.02) why = `The ${compact(peopleOf(pid))} people there have none yet`;
     else why = 'It earns more than it costs to keep';
     if (worth < 0.06) continue;
     if (!urgent) worth *= size(cost);

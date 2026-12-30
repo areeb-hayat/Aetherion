@@ -4,6 +4,8 @@ export const MARKUPS: readonly Markup[] = [-0.3, -0.15, 0, 0.15, 0.3, 0.5];
 export const CONTRACT_TURNS: readonly number[] = [1, 4, 13, 26, 52];
 
 export const MARKET_RULES = {
+  /** So much of the way to the price that supply and need ask for is gone in a turn: buyers and sellers look before they leap. */
+  sticks: 0.5,
   /** Turns of its own use a nation keeps back before anything is spare (= STOCK_RULES.startTurns). */
   reserveTurns: 8,
   /** What the way adds to the price of a normal import, on average (measured over the first turn): the opening budgets pay it already. */
@@ -26,8 +28,8 @@ export const MARKET_RULES = {
   sellerExp: 0.5,
   lo: 0.45,
   hi: 3.2,
-  /** Below this share of the opening price the other countries' wells and pits rest, `rate` for every whole step under it, `most` at the most: nobody pumps on into a glut. Food grows whatever it costs. */
-  ebb: { below: 0.85, rate: 0.25, most: 0.08, of: ['OIL', 'POWER', 'METAL', 'RARE', 'URANIUM'] },
+  /** Below this share of the opening price the other countries' wells and pits rest, `rate` for every whole step under it, `most` at the most, `pace` of the way there a turn, for a well is not a tap: nobody pumps on into a glut. Food grows whatever it costs. */
+  ebb: { below: 0.85, rate: 0.25, most: 0.08, pace: 0.12, of: ['OIL', 'POWER', 'METAL', 'RARE', 'URANIUM'] },
   /** A seller counts towards the price only if it lists this share of the world's making. */
   countedSeller: 0.01,
   /** Delivered price: freight per unit of war.reachBetween (0 over a land border or inside a trade bloc); sanctions add. */

@@ -15,10 +15,11 @@ export const steps = () => [
   { t: 'Our country', b: 'We lead the country we pick. Click any place, unit or country on the map: its card says what it is and what we can do there.' },
   { t: 'Turns', b: `One turn is one week. Nothing happens until End turn, or ${keyFace(KEYS.endTurn)}. Until then the last order can be taken back.` },
   { t: 'Money and goods', b: 'Everything we build is paid turn by turn. When money or a good runs out, the work stops and says so. Get more, then let it go on.' },
-  { t: 'Factories', b: 'Click a factory: research on one tab, build on the other. What it finished is recruited or sold. A recruit goes on a lit place.' },
+  { t: 'Weapons', b: 'First the technology, then the design, then the factory, then the unit. Or buy it on the arms market. A unit is recruited at its own kind of base.' },
+  { t: 'Peoples', b: 'Each province has its own peoples and faiths. Give them what they lack and they stand by us. Neglect them and they ask to leave, then rise.' },
   { t: 'Attacks', b: 'Click a zone the enemy holds. Choose land, air or naval, pick who goes, read the odds, confirm. Repair what was hit from its card.' },
   { t: 'Other countries', b: 'Click one, then Interact. Trade, treaties, threats and agents are all at that table, and each says what it costs in Influence.' },
-  { t: 'Winning', b: 'Five ways: conquest, wealth, friendship, knowledge, or the best name when the end year comes. The world view shows who is ahead.' },
+  { t: 'Winning', b: 'One way: we and our vassals hold half of the world, its land and its people. Others want the same. Country, Winning shows who is how far.' },
 ];
 export function StepList() {
   return (

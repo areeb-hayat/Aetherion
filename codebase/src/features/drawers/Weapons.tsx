@@ -1,11 +1,13 @@
 /** Missile stocks, cyber attack and sea mines on the Army drawer: every button shows its price, odds or stock, and asks before it spends
  *  (store/warfare, config/warfare). */
-import { signOfDesign } from '@/config/signs';
-import { Painted } from '@/ui/icons/Painted';
+import { purposeOf } from '@/config/purpose';
+import { pathShot } from '@/features/hud/PathCard';
+import { openTopic } from '@/store/askOrder';
+import { openMarket } from '@/store/marketOpen';
+import { Shot } from '@/features/living/Shot';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
-import { Bar } from '@/ui/Bar';
 import { useWarfare, roundsOf, openingRounds, cyberAttack, cyberOdds, hasCommand, worksThere } from '@/store/warfare';
 import { MISSILES, MISSILE_IDS, type MissileId } from '@/config/armsDictionary';
 import { mayMake } from '@/store/plants';
@@ -16,7 +18,6 @@ import { useUIStore } from '@/store/uiStore';
 import { knows } from '@/store/research';
 import { CYBER, SEA_MINES } from '@/config/warfare';
 import { tell } from '@/features/units/orderMove';
-
 
 export function Weapons({ me }: { me: string }) {
   useWarfare((s) => s.stocks);
@@ -44,33 +45,31 @@ export function Weapons({ me }: { me: string }) {
     } });
   };
   return (
-    <div className="space-y-2 text-th-row" data-testid="weapons">
-      {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => (
-        <div key={k} title={k === 'interceptor' ? 'Built back a little every four turns' : `Reaches ${MISSILES[k].reach} provinces. Made at a missile factory`}>
-          <div className="flex items-center gap-2"><Painted name={signOfDesign(k === 'interceptor' ? 'INTERCEPTOR' : k)!} size={24} /><span className="flex-1">{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</span><span className="tabular-nums">{cur[k].toLocaleString('en-US')}{k === 'interceptor' ? '' : ` · ${MISSILES[k].reach} provinces`}</span></div>
-          <Bar value={Math.min(1, cur[k] / Math.max(1, max[k], cur[k]))} color="var(--th-action)" height={3} />
-        </div>
-      ))}
-      <div className="border-t border-th-hair pt-2">
-        <div className="flex items-center justify-between gap-2">
-          <Painted name="hacking" size={24} /><span className="flex-1">Cyber attack <span className="text-th-muted">{known ? `· works ${Math.round(CYBER.odds * 100)}% of the time` : '· needs research: Cyber warfare'}</span></span>
-          <Button disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${turnWord(wait)} more to rebuild` : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? turnWord(wait) : 'Choose target'}</Button>
-        </div>
+    <div className="arms-page" data-testid="weapons">
+      <section><h2>In store</h2><div className="arms-cards">
+        {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => { const d = k === 'interceptor' ? 'INTERCEPTOR' : k; return (
+          <article key={k}><Shot src={pathShot(d)} className="shot" /><div><h3>{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</h3><b>{cur[k].toLocaleString('en-US')}</b><p>{k === 'interceptor' ? 'Fired by themselves at what comes in. Built back a little every four turns.' : `${purposeOf(k)} Reaches ${MISSILES[k].reach} provinces.`}</p></div></article>); })}
+      </div>{!kinds.length && <p>We have no missiles. A missile factory makes them, or the arms market sells them.</p>}
+        <div className="flex gap-2 pt-4"><Button data-noorder onClick={() => openMarket('sale')}>Arms market</Button><Button data-noorder onClick={() => openTopic('army.paths')}>How to get a weapon</Button></div>
+      </section>
+      <aside>
+        <h2>Cyber attack</h2>
+        <p>{known ? `It cuts a province's power for ${turnWord(CYBER.days)}${hasCommand(me) ? ', or wrecks its factories' : '. A cyber command makes it likelier and reaches into factories'}. It works ${Math.round((CYBER.odds + (hasCommand(me) ? CYBER.command.adds : 0)) * 100)}% of the time against an open network.` : 'It cuts the power of a province abroad. First we need the research: Cyber warfare.'}</p>
+        <Button icon="hacking" disabled={!known || wait > 0} title={wait > 0 ? `Our access takes ${turnWord(wait)} more to rebuild` : !known ? 'Needs research: Cyber warfare' : 'Black out a foreign province\'s grid'} onClick={pick}>{wait > 0 ? turnWord(wait) : 'Choose target'}</Button>
         {target !== null && (
-          <div className="mt-1 border-b border-th-hair py-3 text-th-label">
-            <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. If it works the grid is dark for {turnWord(CYBER.days)}. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {turnWord(CYBER.cooldownDays)} to rebuild.</p>
-            <div className="mt-1 flex gap-1">
+          <div className="border-b border-th-hair py-3">
+            <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {turnWord(CYBER.cooldownDays)} to rebuild.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
               <Button kind="danger" onClick={() => attack('grid')}>Confirm: the grid</Button>
               {works > 0 && <Button kind="danger" onClick={() => attack('works')}>{works === 1 ? 'The factory there' : `The ${works} factories there`}</Button>}
               <Button onClick={() => setTarget(null)}>Cancel</Button>
             </div>
           </div>
         )}
-      </div>
-      <div className="flex items-start gap-2 border-t border-th-hair pt-2 text-th-label text-th-muted"><Painted name="mines" size={24} /><span>
-        Sea mines: {fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''} of ours` : 'none laid'}. A submarine, frigate or destroyer at sea lays one from its own card; an enemy ship inside loses {Math.round((1 - (1 - SEA_MINES.damage) ** 7) * 100)}% of its strength each turn it stays.
-      </span></div>
-      {msg && <p role="status" className="text-th-label">{msg}</p>}
+        <h2>Sea mines</h2>
+        <p>{fields.length ? `${fields.length} field${fields.length > 1 ? 's' : ''} of ours lie${fields.length > 1 ? '' : 's'} at sea.` : 'None laid.'} A submarine, frigate or destroyer lays them from its own card. An enemy ship inside loses {Math.round((1 - (1 - SEA_MINES.damage) ** 7) * 100)}% of its strength each turn it stays.</p>
+        {msg && <p role="status"><b>{msg}</b></p>}
+      </aside>
     </div>
   );
 }

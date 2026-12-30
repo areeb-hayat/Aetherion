@@ -6,6 +6,7 @@ import { SUPPLY } from '@/config/combat';
 import { surrounded, shut, ringPlan, storesFor, dayOfSiege, givesUp, turnsToFall, siegeUnrest, cityShare, breakoutOdds, assaultFire, foodWords, siegeSelfCheck, type Approach, type SiegeState } from '@/sim/siege';
 import { siegeEffects, isShutIn, siegeLegitimacy, siegeUnrestAt, stoppedBySiege } from '@/sim/siegeChannel';
 import { occupiedShare } from '@/sim/occupationChannel';
+import { useCamps } from '@/store/campState';
 import { useSieges, siegeAt, cityZone, stormedToday, surroundCity, assaultCity, offerCorridor, surrenderCity, breakOut, siegeWords } from '@/store/siegeWar';
 import { useLandBattles } from '@/store/landBattles';
 import { landWarDay, battlePids, battleAt } from '@/store/landWar';
@@ -217,7 +218,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     }
     // a besieger's corridor
     {
-      const dead = (open: boolean) => { const { pid } = stage(); surroundCity(pid); day(); if (open) ok(offerCorridor(pid).ok && siegeWords(pid).some((t) => /let out/.test(t)), 'we let civilians leave'); day(14); return { dead: siegeAt(pid)!.dead, shame: siegeLegitimacy('IND', hours()) }; };
+      const dead = (open: boolean) => { const { pid } = stage(); surroundCity(pid); day(); if (open) ok(offerCorridor(pid).ok && siegeWords(pid).some((t) => /let out/.test(t)), 'we let civilians leave'); day(14); if (open) { ok(siegeAt(pid)!.gone! > 0, 'the first are on their way'); useSieges.setState((s) => ({ sieges: { ...s.sieges, [pid]: { ...s.sieges[pid], gone: 9000 } } })); day(); const g = Object.values(useCamps.getState().groups).find((x) => x.from === pid && x.cause === 'war'); ok(!!g && g.pid !== pid && siegeAt(pid)!.gone === 0, `once they are many they need a roof next door: ${Math.round(g?.n ?? 0)} walked`); } return { dead: siegeAt(pid)!.dead, shame: siegeLegitimacy('IND', hours()) }; };
       const shutRing = dead(false), corridor = dead(true);
       ok(corridor.dead < shutRing.dead && corridor.shame > shutRing.shame, 'fewer die and it costs our name less');
     }

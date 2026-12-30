@@ -1,5 +1,5 @@
 /* The factory's board (docs/SPEC_CLEAR_PLAY.md 8; the picture the owner picked: docs/mockups/factory/C-family-tree.jpg). Colours: config/tokens `theme`. */
-.fac { position: fixed; left: 24px; right: 24px; top: 146px; z-index: 40; height: min(760px, calc(100vh - 164px)); min-height: 420px; display: flex; flex-direction: column; color: var(--th-ink); outline: none; }
+.fac { position: fixed; left: 24px; right: 24px; top: 168px; z-index: 40; height: min(760px, calc(100vh - 186px)); min-height: 420px; display: flex; flex-direction: column; color: var(--th-ink); outline: none; }
 .fac-top { position: relative; display: flex; align-items: stretch; flex: none; flex-wrap: wrap; border-bottom: 2px solid var(--th-ink); }
 .fac-name { flex: 1 1 300px; min-width: 0; padding: 12px 18px; }
 .fac-name h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; line-height: 1.15; font-weight: 700; }

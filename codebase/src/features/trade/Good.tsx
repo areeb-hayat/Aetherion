@@ -59,7 +59,7 @@ export function BuyGood({ me, id, row }: { me: string; id: StockId; row: StockRo
   const [how, setHow] = useState<How>(row.used > 0 ? 'turn' : 'once');
   const [more, setMore] = useState(false), [pick, setPick] = useState<string | null>(null), [typed, setTyped] = useState<string | null>(null), [turns, setTurns] = useState<number>(26), [said, setSaid] = useState<Said>(null);
   const can = (s: Seller1) => (how === 'turn' ? s.turn : s.once);
-  const all = sellersOf(id).filter((s) => can(s) >= 1), open = all.filter((s) => s.ok), shown = more ? all : open.slice(0, 5), top = Math.max(1, ...shown.map(can));
+  const all = sellersOf(id).filter((s) => can(s) >= 1), open = all.filter((s) => s.ok), shown = more || !open.length ? all : open.slice(0, 5), top = Math.max(1, ...shown.map(can));
   const chosen = open.find((s) => s.seller === pick) ?? open[0];
   const room = Math.max(0, Math.floor(row.cap - row.stock)), most = chosen ? Math.floor(how === 'turn' ? chosen.turn : Math.min(chosen.once, room)) : 0;
   const amount = typed === null ? Math.min(most, Math.max(1, Math.ceil(how === 'turn' ? need || row.used * 0.1 : row.used * 4 || most))) : typedToUnits(id, Number(typed) || 0);
@@ -77,6 +77,7 @@ export function BuyGood({ me, id, row }: { me: string; id: StockId; row: StockRo
       <HowMuch how={how} onChange={(h) => { setHow(h); setTyped(null); setPick(null); setSaid(null); }} />
       {all.length === 0 ? <p className="text-th-row text-th-muted">{how === 'turn' ? 'Nobody makes more than it uses just now. Some may sell once, out of their stores.' : 'Nobody has any to sell just now.'}</p> : (
         <div>
+          {!open.length && <p className="mb-2 text-th-row text-th-war">Nobody sells it to us just now. Each says why:</p>}
           <div className="flex items-center gap-2 border-b border-th-ink pb-1 text-th-micro font-semibold text-th-muted"><span className="flex-1">Seller</span><span className="w-24 text-right">{REAL[id].per === 1 ? 'Price' : `Price ${unitOne(id)}`}</span><span className="w-16 text-right">{how === 'turn' ? 'A turn' : 'Has now'}</span></div>
           <div className={more ? 'hud-scroll max-h-72 overflow-y-auto' : ''}>
             {shown.map((s) => (

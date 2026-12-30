@@ -168,3 +168,7 @@
 .place-link { display: inline; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; } .place-link:hover { text-decoration-style: solid; }
 
 .research-leads { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; } .research-leads button { text-decoration: underline; text-underline-offset: 3px; }
+
+/* weapons without a unit */
+.arms-page { display: grid; grid-template-columns: minmax(0, 1fr) 460px; gap: 48px; align-items: start; font-size: 16px; } .arms-page h2 { font-size: 20px; margin: 0 0 12px; } .arms-page aside { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; } .arms-page aside h2:not(:first-child) { margin-top: 24px; }
+.arms-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; } .arms-cards article { display: flex; gap: 12px; border: 1px solid var(--th-line); background: var(--th-panel); padding: 8px; } .arms-cards .shot { width: 128px; height: 96px; flex: none; object-fit: cover; } .arms-cards h3 { font-size: 16px; } .arms-cards b { font-size: 24px; } .arms-cards p { color: var(--th-muted); }

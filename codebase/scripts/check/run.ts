@@ -490,7 +490,7 @@ import { addMade as addMadeAC, plantView } from '@/store/plants';
 import { legFuel as legFuelFn, wayBetween as wayBetweenFn, MARCH as MARCH_FN } from '@/sim/marchFuel';
 import { marchFuel as marchFuelFn, marchHours as marchHoursFn } from '@/store/unitStore';
 import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
-import { recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
+import { ebbNow, recruitPrice as recruitPriceSP, orderCost as orderCostSP, stockView as stockViewSP, flowsNow as flowsNowSP, tickStockpiles as tickStockpilesSP, useStockpiles as useStockpilesSP, stockOf as stockOfSP, turnOf as turnOfSP } from '@/store/stockpiles';
 import { RAISE_TURNS as RAISE_TURNS_R, RAISED_AT as RAISED_AT_R } from '@/config/installations';
 import { domainOfType as domainOfType_R } from '@/sim/units';
 import { worldMaking as worldMakingSP, baseline as baselineSP, unitBurn as unitBurnSP, groundYield as groundYieldSP, worksYield as worksYieldSP } from '@/sim/stockpiles';
@@ -8841,7 +8841,7 @@ pleaChecks({ run, ok, freshCampaign, play: playCampaign });
     ok(t >= 3 * 51 && t <= 3 * 53, `a turn is one week of the campaign clock: ${t} turns in three years`);
     const f = spFlows();
     const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
-    for (let k = 0; k < 5; k++) ok(Math.abs(made[k] / base[k] - 1) < 0.02, `after three years world making is still within 2% of world use for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
+    const rest = ebbNow()!.by; for (let k = 0; k < 5; k++) { const could = made[k] / (1 - rest[k]) / base[k]; ok(could > 0.98 && could < 1.08, `after three years the wells and pits of the world could still make what it uses, and little more, for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])}, ${Math.round(rest[k] * 100)}% rest)`); };
     // (what went unmet: `short` also warns in the very week a store runs out, before the next purchase)
     const short = [...f.keys()].filter((n) => stockViewSP(n).some((r) => r.short && r.fill < 0.98));
     if (short.length) console.log('SHORT', short.map((n) => n + ' ' + stockViewSP(n).filter((r) => r.short).map((r) => r.id + ' st' + Math.round(r.stock) + ' mk' + Math.round(r.made) + ' us' + Math.round(r.used) + ' fill' + r.fill.toFixed(2)).join(',') + ' wars:' + Object.keys(useDiplomacyStore.getState().wars).filter((k) => k.split('|').includes(n)).join(';')).join(' / '));

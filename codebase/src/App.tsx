@@ -310,7 +310,7 @@ export default function App() {
             {/* the figures top left, the end of the turn top right, the table bottom left, what a figure or a view opens at the right: the rest is map (docs/DESIGN.md) */}
             <TopBar />
             <TurnCorner onMenu={openGameMenu} />
-            <div className="pointer-events-none absolute left-3 top-36 z-10"><ViewKey /></div>
+            <div className="pointer-events-none under-head absolute left-3 z-10"><ViewKey /></div>
             <div className="dock-room pointer-events-none absolute z-10 flex items-start justify-end"><Dock /></div>
             <Table />
             <OrderNotes />

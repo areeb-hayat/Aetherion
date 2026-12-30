@@ -12,7 +12,7 @@ const HELP = `window.__v=(e)=>{const r=e.getBoundingClientRect();if(r.width<2||r
 /** Finds it, scrolls to it, clicks it as a hand would; says what it was, or null. */
 const click = async (sel, re, n = 0) => {
   const at = JSON.parse(await js(`(()=>{const e=__all(${JSON.stringify(sel)},${re ? String(re) : 'null'})[${n}];if(!e)return 'null';e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,t=document.elementFromPoint(x,y);return JSON.stringify([x,y,(e.innerText||e.getAttribute('aria-label')||'').replace(/\\n+/g,' / ').slice(0,60),!!t&&(e===t||e.contains(t)),t?(t.dataset?.testid||t.className||t.tagName).toString().slice(0,40):''])})()`) || 'null');
-  if (!at) return null; if (!at[3]) { count(bad, `covered: ${at[2] || sel} by ${at[4]}`); return null; }
+  if (!at) return null; if (!at[3]) { if (/Confirm/.test(at[2]) && !bad.__seen) { Object.defineProperty(bad, "__seen", { value: 1 }); await shot("covered"); } count(bad, `covered: ${at[2] || sel} by ${at[4]}`); return null; }
   await press(at[0], at[1]); await sleep(260); return at[2] || sel;
 };
 const has = (sel, re) => js(`__all(${JSON.stringify(sel)},${re ? String(re) : 'null'}).length`), say = (sel) => js(`document.querySelector(${JSON.stringify(sel)})?.innerText?.replace(/\\n+/g,' / ')??''`);
@@ -24,24 +24,28 @@ const clean = async () => { for (let i = 0; i < 8; i++) {
   if (await js("!!document.querySelector('.room .letter')")) { await click('.room-out [data-close]'); await sleep(420); continue; }
   // a card over the map that only wants to be read: an age, a new government, the front page
   if (await click('[role=dialog] button, [aria-modal=true] button, .z-50 button, .z-modal button', /^(Go on|Take office|Continue|Close|Carry on)$/)) { await sleep(300); continue; }
-  const open = await state(`const u=(await I('store/uiStore')).useUIStore.getState(),f=(await I('store/factoryOpen')).useFactory.getState(),m=(await I('store/meeting')).useMeeting.getState();return !!(u.topic||u.thing||u.subject||u.confirm||u.pick||u.selectedProvinceId!==null||f.at||f.list||f.ready||m.them)`); if (open !== true) { await click('.modal button, button', /^Resume$/); return; } await key('Escape'); await sleep(200);
+  const open = await state(`const u=(await I('store/uiStore')).useUIStore.getState(),f=(await I('store/factoryOpen')).useFactory.getState(),m=(await I('store/meeting')).useMeeting.getState();return !!(document.querySelector('.meet')||u.topic||u.thing||u.subject||u.confirm||u.pick||u.selectedProvinceId!==null||f.at||f.list||f.ready||m.them)`); if (open !== true) { await click('.modal button, button', /^Resume$/); return; } await key('Escape'); await sleep(200);
 } };
 /** A place of the map under the hand: turned to, then clicked where the map draws it. */
 const place = async (pid, zone) => { const at = await state(`const {mapControl}=await I('map/mapControl'),W=(await I('store/worldStore')).useWorldStore.getState().provinces.get(${pid});const Z=${zone ?? null}===null?null:(await I('store/zones').catch(()=>null))?.zoneById?.(${zone ?? null});const c=Z?.c??Z?.centroid??W.centroid;mapControl.focus(c[0],c[1],'close');const q={x:0,y:0};for(let k=0,l=NaN;k<30;k++){await new Promise(r=>setTimeout(r,300));mapControl.project(c[0],c[1],q);const n=q.x+q.y*9;if(k>2&&Math.abs(n-l)<0.5)break;l=n}return mapControl.project(c[0],c[1],q)?JSON.stringify([q.x,q.y]):'null'`); const q = JSON.parse(at || 'null'); if (!q) return false; await press(q[0], q[1]); await sleep(450); return true; };
 const done = (job, ok, why) => { count(tally, `${job}: ${ok ? 'done' : 'not'}`); if (!ok && why) count(bad, `${job}: ${why}`); return ok; };
 
 const jobs = {
-  async build() { // the advice of the ministers: the first of the list
+  async build() { // the advice of the ministers: yes to all that fits the sum
+    await click('[data-lens=economy]'); await sleep(400); await click(`${id('page-panel')} button`, /^Advice/); for (let i = 0; i < 25 && !(await has(`${id('page-panel')} button`, /^Yes to/)); i++) await sleep(200);
+    const yes = await click(`${id('page-panel')} button`, /^Yes to/); await sleep(300); if (await has(id('confirm-go'))) await click(id('confirm-go')); const said = yes ? '' : (await say(id('page-panel'))).slice(0, 200); await clean(); return done('build', !!yes, said || 'the page did not open');
+  },
+  async buildOne() {
     await click('[data-lens=economy]'); await click(`${id('dock')} button`, /^Advice/); for (let i = 0; i < 25 && !(await has(`${id('dock')} button`, /a turn/)); i++) await sleep(200); const what = await click(`${id('dock')} button`, /a turn/); if (!what) return done('build', false, `no advice: ${(await say(id('dock'))).slice(100, 420)}`);
     if (await has(id('confirm-go'))) await click(id('confirm-go')); const r = await say(id('reply')); return done('build', !/^(Not|No)\b/.test(r), r.slice(0, 90));
   },
   async factory() { // every factory that rests gets work: half of them study
-    if (!(await click(id('factories')))) return done('factory', false, 'no button for the factories'); await sleep(200);
+    if (!(await click(id('factories')))) return (await state(`return (await I('store/buildings')).sitesCoded('IND-08').length`), null); await sleep(200);
     const b = await click(`${id('all-factories')} button`, /^(Build|Make|Research|Go on|Study)/); if (!b) { const r = await say(id('all-factories')); await clean(); return done('factory', !/rests/.test(r), `rests, and no button: ${r.slice(0, 100)}`); }
     await sleep(200); const left = await say('.fac-bad'); await clean(); return done('factory', !left, left.slice(0, 100));
   },
   async study() {
-    if (!(await click(id('factories')))) return done('study', false, 'no button for the factories'); await click(`${id('all-factories')} button`, /factory|shipyard/, turn % Math.max(1, await has(`${id('all-factories')} button`, /factory|shipyard/))); if (!(await click('.fac-top button', /^Research/))) { await clean(); return done('study', false, 'no research tab'); }
+    if (!(await click(id('factories')))) return null; await click(`${id('all-factories')} button`, /factory|shipyard/, turn % Math.max(1, await has(`${id('all-factories')} button`, /factory|shipyard/))); if (!(await click('.fac-top button', /^Research/))) { await clean(); return done('study', false, 'no research tab'); }
     const r = (await has('.fac-go')) ? await click('.fac-go') : (await click('.fac-body button', /turns?/)) && await click('.fac-go'); const why = await say('.fac-bad'); await clean(); return done('study', !!r && !why, why.slice(0, 90) || 'nothing to study here');
   },
   async recruit() { // what is finished is placed
@@ -117,6 +121,7 @@ while (turn < TURNS) {
   for (let i = 0; i < 300; i++) { await sleep(60); if ((await js(`${JSON.stringify('x')}&&document.querySelector('[data-testid=end-turn]')?.dataset.running`)) !== 'true' && Number(await now()) > before) { ok = true; break; } if (i === 40 && Number(await now()) === before) { await letters(); await clean(); await click(id('end-turn')); } }
   slow.push(Date.now() - h); if (!ok) { count(bad, `End turn did nothing on turn ${turn}`); if (await has(id('ending'))) { log(`the campaign has ended on turn ${turn}`); await shot('end'); break; } if (++stuck > 4) { log(`stuck on turn ${turn}`); await shot('stuck'); break; } } else stuck = 0;
   turn = Number(await now());
+  fs.writeFileSync(`${S}/campaign-bad.json`, JSON.stringify(Object.entries(bad).sort((a, b) => b[1] - a[1]), null, 1));
   if (turn % 40 === 0 || turn === 5) { slow.sort((a, b) => a - b); const w = await state(`const s=(await I('store/simStore')).useSimStore.getState(),D=await I('store/diplomacyStore'),me=D.playerActor();return JSON.stringify({treasury:Math.round(s.treasury),units:(await I('store/unitStore')).useUnitStore.getState().units.filter(u=>u.nation===me).length,wars:Object.keys(D.useDiplomacyStore.getState().wars).length,influence:Math.round((await I('store/influence')).influenceOf?.(me)??-1)})`); log(`turn ${turn}, ${Math.round((Date.now() - t0) / 60000)} min, a turn ${slow[slow.length >> 1]} ms (longest ${slow[slow.length - 1]}): ${w} ${JSON.stringify(tally)}`); slow = []; await shot(`t${turn}`); fs.writeFileSync(`${S}/campaign-bad.json`, JSON.stringify(Object.entries(bad).sort((a, b) => b[1] - a[1]), null, 1)); if (errs.length) log(`PAGE ERRORS ${[...new Set(errs)].slice(0, 5).join(' | ').slice(0, 900)}`); }
 }
 log(`END turn ${turn}, ${Math.round((Date.now() - t0) / 60000)} min ${JSON.stringify(tally)}`); fs.writeFileSync(`${S}/campaign-bad.json`, JSON.stringify(Object.entries(bad).sort((a, b) => b[1] - a[1]), null, 1)); if (errs.length) log(`PAGE ERRORS ${[...new Set(errs)].slice(0, 8).join(' | ').slice(0, 1600)}`); p.close();

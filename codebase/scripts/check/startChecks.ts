@@ -94,7 +94,7 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
   run('start: 4. the title, the choice and the speed test say what is true', () => {
     freshCampaign('IND'); const src = ['package.json', 'src-tauri/tauri.conf.json', 'src-tauri/Cargo.toml'].map((f) => readFileSync(f, 'utf8').match(/^\s*"?version"?\s*[:=]\s*"([^"]+)"/m)?.[1]);
     ok(src.every((v) => v === VERSION), `one version everywhere: ${[VERSION, ...src].join(', ')}`);
-    ok(!/every province/i.test(JSON.stringify(steps())) && /Five ways/.test(JSON.stringify(steps())), '"take every province" is no longer the advice');
+    ok(/One way/.test(JSON.stringify(steps())) && /half of the world/.test(JSON.stringify(steps())), 'the guide names the one way to win');
     useSessionStore.setState({ setupNationId: 'IND' }); const setup = html(NewGameSetup), title = html(MainMenu); useSessionStore.setState({ setupNationId: null });
     ok(RECOMMENDED.every((r) => setup.includes(useWorldStore.getState().nations.get(r.id)!.name)) && /Strengths/.test(setup) && /Dangers/.test(setup) && /Our aims|aims/i.test(setup) && !/How long|Standard|Grim/.test(setup) && /as India/.test(setup), 'six countries, the card with how hard it is and what it sets out to do, Start, and nothing else to choose');
     ok(['Continue', 'New game', 'Load', 'Settings'].every((x) => title.includes(x)), 'the title has its four ways in'); ok(!existsSync('src/features/menu/XRayWorld.tsx'), 'and no drawing of a map');

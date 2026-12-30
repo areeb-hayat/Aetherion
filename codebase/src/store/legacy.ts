@@ -14,13 +14,14 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useTimeline, timeline, type TimelineEntry } from '@/store/timeline';
+import { capitalProvinceOf } from '@/sim/territory';
+import { distanceKm } from '@/sim/movement';
 import { securityView } from '@/store/security';
 import { reputationOf } from '@/store/reputation';
 import { livingView } from '@/store/living';
 import { coupView } from '@/store/coups';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
-import { unit } from '@/sim/people';
 import { useEconomyStore } from '@/store/economyStore';
 import { useTransition } from '@/store/transition';
 import { nationLedger } from '@/sim/nationLedger';
@@ -104,9 +105,11 @@ export function newspaper(region?: string, opts: { limit?: number } = {}): Issue
   const player = playerActor();
   const h = useSimStore.getState().gameHours;
   const recent = timeline({ from: h - META.newspaper.windowDays * 24, limit: 100 }).entries.filter((e) => e.importance >= 1).sort((a, b) => b.importance - a.importance || b.at - a.at);
+  // each story stands in one paper: that of the part of the world where it happened
+  const seat = new Map(META.newspaper.regions.map((r) => [r.id, capitalProvinceOf(r.source)])), homeOf = new Map(recent.map((e) => { const at = e.nations.length ? capitalProvinceOf(e.nations[0]) : null; let best: string | null = null, far = Infinity; if (at != null) for (const [id, pid] of seat) if (pid != null) { const d = distanceKm(at, pid); if (d < far) { far = d; best = id; } } return [e.id, best]; }));
   return META.newspaper.regions.filter((r) => !region || r.id === region).map((r) => {
     const tone = toneOf(r.source, player);
-    const picks = recent.filter((e) => e.nations.length && (e.importance >= 2 || unit(r.id, e.id) < 0.5)).slice(0, opts.limit ?? META.newspaper.perIssue);
+    const picks = recent.filter((e) => homeOf.get(e.id) === r.id).slice(0, opts.limit ?? META.newspaper.perIssue);
     return { region: r.id, label: r.label, source: r.source, tone, month: Math.floor(h / 720), headlines: picks.map((e) => { const [headline, standfirst] = line(e, tone, player); return { headline, standfirst, source: r.source, sourceName: nm(r.source), tone, entryId: e.id, at: e.at }; }) };
   });
 }

@@ -205,6 +205,7 @@
 .sheet-tabs button:hover, .sheet-tabs button[aria-selected='true'] { color: var(--th-ink); }
 .sheet-tabs i { position: absolute; inset: auto 0 1px; height: 3px; background: var(--th-action); }
 /* the right-hand side: one sheet, hung under the end of the turn */
+.under-head { top: 168px; }
 .dock-room { top: 168px; bottom: 14px; right: 14px; }
 .hang { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); width: 330px; max-height: 60vh; padding: 14px; text-align: left; }
 .hang button:hover { background: rgb(from var(--th-brass-deep) r g b / 0.16); }

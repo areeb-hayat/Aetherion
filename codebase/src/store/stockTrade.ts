@@ -368,7 +368,7 @@ function setPrices(world = sides()): void {
     n0[k] = st.n0?.[k] ?? n;
     // the opening price is the price of the opening world: what counts is how far wanted and offered have moved since
     even[k] = st.even?.[k] ?? (want > 0 && off > 0 ? want / off : 1);
-    { const p = standardPrice(p0[k], index[k], want / even[k], off, n, n0[k]); price[k] = p === null ? p : p * squeezePrice(id); }
+    { const p = standardPrice(p0[k], index[k], want / even[k], off, n, n0[k]); const now = p === null ? p : p * squeezePrice(id), was = st.price?.[k]; price[k] = now === null || was == null ? now : was + (now - was) * R.sticks; }
     aiStep[k] = aiMarkup(n, n0[k], off, want / even[k]);
   });
   const round = price.map((p) => (p === null ? null : Number(p.toPrecision(4))));

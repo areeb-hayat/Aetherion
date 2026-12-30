@@ -35,6 +35,8 @@ import { useWorldStore } from '@/store/worldStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { homeless } from '@/sim/homeless';
+import { CAMP } from '@/config/camps';
 import { useRefugeeStore } from '@/store/refugees';
 import { civiliansKilled } from '@/store/warfare';
 import { gainPrestige, losePrestige } from '@/store/prestige';
@@ -60,6 +62,7 @@ export interface Siege extends SiegeState {
   /** Orders standing: the besieger storms it, or lets civilians out; the holder gives it up, or cuts its way out. */
   assault?: boolean;
   corridor?: boolean;
+  /** Those who have walked out and are too few yet to be a group of their own. */ gone?: number;
   yields?: boolean;
   breakout?: boolean;
   /** Hour guns last fell on it. */
@@ -363,7 +366,11 @@ export function siegeDay(c: SiegeCtx): SiegeResult {
     next[pid] = n;
     const dead = Math.floor(n.dead) - Math.floor(s.dead);
     if (dead > 0) civiliansKilled(s.by, s.holder, die(pid, dead, 'siege', s.zone));
-    if (left > 0) useRefugeeStore.getState().flee(s.holder, left);
+    if (left > 0) {
+      // they walk out to the next province of their own, and need a roof there
+      const gone = (s.gone ?? 0) + left, to = gone < CAMP.least ? undefined : [...neighbours(pid)].find((q) => { const p = useWorldStore.getState().provinces.get(q); return !!p && !p.isSea && p.nationId === s.holder && controllerOf(q) === s.holder && !cur[q]; });
+      useRefugeeStore.getState().flee(s.holder, left); n.gone = to === undefined ? gone : 0; if (to !== undefined) homeless.lost({ pid: to, n: gone, cause: 'war', from: pid, walk: true });
+    }
     if (shame.besieger) strain(s.by, -shame.besieger, c.gameHours);
     if (shame.holder) strain(s.holder, -shame.holder, c.gameHours);
     if (n.openDays >= SIEGE.liftDays) { lifted(s, c); delete next[pid]; continue; }
