@@ -87,7 +87,8 @@ const jobs = {
     for (const arm of turn % 2 ? ['air', 'land'] : ['land', 'air']) if (await click(id(`arm-${arm}`))) break; await sleep(300); const go = await click(id('confirm-go'), /^(?!Not yet)/); const why = go ? '' : await say(id('confirm-why')); await clean(); return done('attack', !!go || !!why, 'neither a yes nor a reason') && !!go;
   },
   async peace() { if (turn % 6) return null; const foe = await state(`const D=await I('store/diplomacyStore'),me=D.playerActor(),W=await I('store/worldStore');const w=Object.values(D.useDiplomacyStore.getState().wars).find(w=>w.attacker===me||w.defender===me);return w?1:null`); if (!foe) return null;
-    await click('[data-lens=military]'); const b = await click('button', /^Talk of peace/); await sleep(400); const s = await say(id('meeting')); await clean(); return done('talk of peace', !!b && !!s, 'no way from the war to the table'); },
+    await click('[data-lens=military]'); await sleep(500); const b = await click(id('open-peace')); await sleep(1500); const s = await say(id('peace-desk')); if (!b || !s) { await clean(); return done('talk of peace', false, 'no way from the war to the table'); }
+    await shot('peace'); await click(`${id('peace-desk')} button`, /^All they would sign/); await sleep(500); const sent = await click(id('peace-send')); await sleep(600); const r = await say('.peace-says'); await click('.peace-x') ?? await click(`${id('peace-desk')} button`, /^Back to/); await clean(); return done('talk of peace', !!r, `sent: ${!!sent}, and no word`); },
 };
 /** What waits: a letter is opened and one of its answers clicked. */
 const letters = async () => {

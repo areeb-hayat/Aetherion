@@ -106,10 +106,10 @@ export function newspaper(region?: string, opts: { limit?: number } = {}): Issue
   const h = useSimStore.getState().gameHours;
   const recent = timeline({ from: h - META.newspaper.windowDays * 24, limit: 100 }).entries.filter((e) => e.importance >= 1).sort((a, b) => b.importance - a.importance || b.at - a.at);
   // each story stands in one paper: that of the part of the world where it happened
-  const seat = new Map(META.newspaper.regions.map((r) => [r.id, capitalProvinceOf(r.source)])), homeOf = new Map(recent.map((e) => { const at = e.nations.length ? capitalProvinceOf(e.nations[0]) : null; let best: string | null = null, far = Infinity; if (at != null) for (const [id, pid] of seat) if (pid != null) { const d = distanceKm(at, pid); if (d < far) { far = d; best = id; } } return [e.id, best]; }));
+  const seat = META.newspaper.regions.flatMap((r) => META.newspaper.near[r.id].map((n) => [r.id, capitalProvinceOf(n)] as const)), homeOf = new Map(recent.map((e) => { const at = e.nations.length ? capitalProvinceOf(e.nations[0]) : null; let best: string | null = null, far = Infinity; if (at != null) for (const [id, pid] of seat) if (pid != null) { const d = distanceKm(at, pid); if (d < far) { far = d; best = id; } } return [e.id, best]; }));
   return META.newspaper.regions.filter((r) => !region || r.id === region).map((r) => {
     const tone = toneOf(r.source, player);
-    const picks = recent.filter((e) => homeOf.get(e.id) === r.id).slice(0, opts.limit ?? META.newspaper.perIssue);
+    const told = new Set<string>(), picks = recent.filter((e) => { if (homeOf.get(e.id) !== r.id) return false; const [, says] = line(e, tone, player); return !told.has(says) && !!told.add(says); }).slice(0, opts.limit ?? META.newspaper.perIssue);
     return { region: r.id, label: r.label, source: r.source, tone, month: Math.floor(h / 720), headlines: picks.map((e) => { const [headline, standfirst] = line(e, tone, player); return { headline, standfirst, source: r.source, sourceName: nm(r.source), tone, entryId: e.id, at: e.at }; }) };
   });
 }

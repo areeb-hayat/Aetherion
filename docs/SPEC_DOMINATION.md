@@ -2,7 +2,7 @@
 
 Written 2026-12-29, on the owner's long message of that day, a second one the same day (use of goods, fuels, dams, requests, producers), and the answers to the questions asked after each.
 
-**Status: approved by the owner on 2026-12-29 with the second message's additions, which are in.** A third message the same day (4.1 health of every building, 8.5 dams that break in two steps, lakes that lie in the land) added to it and said: **carry on and build all of it, checked and working.** The drawings (`docs/mockups/domination/index.html`) are therefore the guide and no longer wait for a yes. Before the building began only the missile battery fix is in the code (section 2, first row), without a new exe, on the owner's word.
+**Status: built, slices 0 to 19 (2026-12-30); slice 20, whole games by clicks, is written down in `docs/RUN_LOG.md`.** Approved by the owner on 2026-12-29 with the second message's additions, which are in. A third message the same day (4.1 health of every building, 8.5 dams that break in two steps, lakes that lie in the land) added to it and said: **carry on and build all of it, checked and working.** The drawings (`docs/mockups/domination/index.html`) are therefore the guide and no longer wait for a yes. Before the building began only the missile battery fix is in the code (section 2, first row), without a new exe, on the owner's word.
 
 How to read it: section 1 is what the owner chose. Section 2 is what was wrong and why. Sections 3 to 16 are the game as it will be. Section 17 is how it is kept free of faults. Section 18 is the order of building. **Section 19 lists every choice I made myself: strike what you do not want.** Section 20 shows that no wish was lost.
 
@@ -1060,3 +1060,14 @@ From the third message, also mine:
 | Requests from real places for what they lack | 14.1 |
 | Extra for much of one resource; an effect of each on its province; the top producers | 8.6 |
 | Groups, rebels, war goals, proxy wars, turn report, difficulty, filters | 5.2, 5.4, 12.1, 12.5, 11.3, 13, 8.7 |
+| People and output by zone, most in the towns; the dead taken off where they lived; both as a view of the map | 14B |
+| Razing towns, founding and renaming, tearing down our own; condemned, with sanctions and embargoes | 14B |
+| Province names from the towns there | 14B |
+| Growth by province from health care, schools and work; people move to where they earn more and bring their faith and culture | 14B, 14A |
+| Technology first, then the design, the factory, the unit; cost in money, goods, turns and prestige; any number at once | 10 |
+| An arms market for everything military | 12.6 |
+| Content and support by province; border land that wants out asks first; land let go by choosing it on the map | 14A |
+| Harsh regimes are cruel to minorities, by the same rules for all | 14A |
+| Seasons, snow, harvests; droughts, storms and floods where they belong | 14C |
+| Views of the map for everything, by province from afar and by zone close up | 11.3 |
+| The header grouped by what belongs together | 11 |

@@ -14,6 +14,8 @@ export const META = {
   },
   legacy: { weights: { prosperity: 0.2, living: 0.15, security: 0.15, standing: 0.15, expansion: 0.05, stability: 0.15, solvency: 0.15 } },
   newspaper: {
+    /** Whose news each paper carries: that of the countries nearest to these. */
+    near: { europe: ['DEU', 'ITA', 'GBR', 'SWE'], northamerica: ['USA', 'CAN'], eurasia: ['RUS', 'KAZ', 'UKR'], eastasia: ['CHN', 'JPN', 'VNM', 'IDN'], southasia: ['IND'], middleeast: ['SAU', 'EGY', 'IRN', 'TUR'], africa: ['NGA', 'MAR', 'KEN', 'ZAF'], latinamerica: ['BRA', 'MEX', 'COL', 'ARG'], oceania: ['AUS', 'NZL'] },
     regions: [
       { id: 'europe', label: 'Europe', source: 'DEU' }, { id: 'northamerica', label: 'North America', source: 'USA' },
       { id: 'eurasia', label: 'Russia and Eurasia', source: 'RUS' }, { id: 'eastasia', label: 'East Asia', source: 'CHN' },
