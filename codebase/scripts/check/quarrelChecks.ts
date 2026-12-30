@@ -36,7 +36,7 @@ export function quarrelChecks({ run, ok, freshCampaign, play }: Kit) {
 
   run('quarrel: 1. three years: every war another country starts comes out of a Crisis of four turns, but for answers and calls', () => {
     freshCampaign('IND'); const crisis: Record<string, number> = {}; const seen = new Set(Object.entries(D().wars).map(([k, w]) => `${k}@${w.since}`)), climbs: string[] = []; let bad = 0, wars = 0;
-    const off = useQuarrels.subscribe((s, p) => { for (const [k, q] of Object.entries(s.quarrels)) { const was = p.quarrels[k]; if (was?.step === q.step) continue; if (q.step - (was?.step ?? 0) > 1 && q.step !== 2) climbs.push(k); if (q.step === 3) crisis[k] = q.since; } });
+    const off = useQuarrels.subscribe((s, p) => { for (const [k, q] of Object.entries(s.quarrels)) { const was = p.quarrels[k]; if (was?.step === q.step) { if (q.aim && !was.aim && climbs.includes(k)) climbs.splice(climbs.lastIndexOf(k), 1); continue; } /* (a spark at the border goes straight to a Crisis, and says so: store/flashpoints) */ if (q.step - (was?.step ?? 0) > 1 && q.step !== 2) climbs.push(k); if (q.step === 3) crisis[k] = q.since; } });
     const offWar = useDiplomacyStore.subscribe((s) => { for (const [k, w] of Object.entries(s.wars)) { const id = `${k}@${w.since}`; if (seen.has(id)) continue; seen.add(id); if (w.ground && QUARREL_ANSWERS.has(w.ground)) continue; wars++; if (!(H() - (crisis[k] ?? Infinity) >= QUARREL.up * 168 - 1)) { bad++; console.log('  war out of nothing:', k, w.attacker, w.ground); } } });
     try { play(3); } finally { off(); offWar(); }
     ok(bad === 0, `${wars} wars begun, ${bad} without the steps`); ok(climbs.length === 0, `${climbs.length} quarrels jumped a step`);

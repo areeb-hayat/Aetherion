@@ -1,4 +1,9 @@
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
+import { provincesOf } from '@/store/worldStore';
+import { peopleOf } from '@/store/provinceLife';
+import { folkOf, usePeoples } from '@/store/peoples';
+import { showPlace } from '@/store/askOrder';
+import { colorOf, labelOf, MixBar, openPeoples } from '@/features/pages/PeoplesPage';
 import { Country } from '@/ui/Country';
 import { breakLoan } from '@/store/loans';
 import { useMemo, useState } from 'react';
@@ -103,6 +108,20 @@ function GrowthList({ parts, rate }: { parts: GrowthPart[]; rate: number }) {
   );
 }
 
+/** Who lives in the country and where: a bar of peoples, a bar of faiths, the largest provinces. Every line opens its page or its place. */
+function WhoLivesHere({ me }: { me: string }) {
+  const rev = usePeoples((s) => s.rev), week = useSimStore((s) => Math.floor(s.gameHours / 168)), owners = useWorldStore((s) => s.sovereigntyRev);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const f = useMemo(() => folkOf(me), [me, rev, week, owners]), big = useMemo(() => provincesOf(me).map((pid) => ({ pid, n: peopleOf(pid) })).sort((a, b) => b.n - a.n).slice(0, 6), [me, rev, week, owners]);
+  const list = (l: readonly (readonly [string, number])[], pre: string) => <><MixBar parts={l.map(([k, share]) => ({ t: `${pre}${k}`, share }))} onPick={(t) => openPeoples(t)} /><ul className="nation-list">{l.slice(0, 4).map(([k, share]) => <li key={k}><button data-plain data-noorder type="button" onClick={() => openPeoples(`${pre}${k}`)}><i style={{ backgroundColor: colorOf(`${pre}${k}`) }} /><span>{labelOf(`${pre}${k}`)}</span><b>{share >= 0.01 ? Math.round(share * 100) : (share * 100).toFixed(1)}%</b></button></li>)}</ul></>;
+  return (
+    <>
+      {f && <><section data-testid="state-peoples"><h2>Peoples</h2>{list(f.cultures, '')}</section><section data-testid="state-faiths"><h2>Faiths</h2>{list(f.faiths, 'f:')}</section></>}
+      <section><h2>Largest provinces</h2><ul className="nation-list">{big.map((x) => <li key={x.pid}><button data-plain data-noorder type="button" onClick={() => { useUIStore.getState().openTopic(null); showPlace(x.pid); }}><Painted name="map" size={20} /><span>{useWorldStore.getState().provinces.get(x.pid)?.name}</span><b>{compact(x.n)}</b></button></li>)}</ul></section>
+    </>
+  );
+}
+
 export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury: number }) {
   const perTurn = nextTurnMoney().total;
   const playerNation = useSessionStore((s) => s.playerNation);
@@ -139,9 +158,9 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
   const marks = useMemo(() => told.filter((e) => e.importance === 3 && e.nations.includes(playerNation ?? '')).slice(-10).map((e) => ({ t: e.at, says: `${e.date}: ${e.name}`, good: e.category === 'tech' || e.category === 'economy' || e.category === 'diplomacy' })), [told, playerNation]);
 
   return (
-    <>
+    <div className="nation-page"><div>
       <Line label="What the country makes in a year" show={money} points={line} marks={marks} />
-      <div className="mt-3 grid grid-cols-2 gap-x-6">
+      <div className="nation-figures">
         <Cell icon="money" label="Treasury" value={money(treasury)} accent={tc.ink} title="Money we can spend now" />
         <Cell icon="pay" label="Each turn" value={signedMoney(perTurn)} accent={balanceColor(perTurn)} title="What next turn should add or take, bonds and trade included" />
         <Cell icon="machines" label="Yearly output" value={money(ledger.gdp)} accent={tc.ink} title="Everything the country makes in a year" />
@@ -156,15 +175,6 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
           accent={balanceColor(rate)}
           title="How fast output grows this year, after wars, sanctions and revolts take their share"
         />
-      </div>
-
-      {why.length > 0 && <GrowthList parts={why} rate={rate} />}
-      {playerNation && <HoldingBack nation={playerNation} />}
-
-      {playerNation && <Goals nation={playerNation} />}
-
-      <SectionTitle>Standing</SectionTitle>
-      <div className="grid grid-cols-3 gap-2">
         <Cell icon="war" label="Wars" value={String(standing.wars)} accent={standing.wars ? tc.war : undefined} />
         <Cell icon="ally" label="Treaties" value={String(standing.treaties)} title="Agreements we have signed" />
         <Cell
@@ -175,8 +185,8 @@ export function Overview({ ledger, treasury }: { ledger: NationLedger; treasury:
           title="Provinces held by rebels"
         />
       </div>
-
-    </>
+      <div className="nation-why">{why.length > 0 && <GrowthList parts={why} rate={rate} />}{playerNation && <HoldingBack nation={playerNation} />}{playerNation && <Goals nation={playerNation} />}</div>
+    </div>{playerNation && <aside><WhoLivesHere me={playerNation} /></aside>}</div>
   );
 }
 

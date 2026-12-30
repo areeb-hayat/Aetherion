@@ -989,6 +989,12 @@ From the third message, also mine:
 - **Great works:** one at a time. For ever after: high-speed rail doubles the speed of units by rail, an end to cancer lets more people live, fusion saves a third of the fuel of power stations, the Moon base gives Computing.
 - **The report of a turn** opens by itself after a battle, a strike, a change of land or grave news. After any other turn the small paper comes, five lines at most, with a link to the report. It can be switched off on the page and in the settings. What only had to be read no longer piles up on the desk; questions stay.
 - **Glory and the extra goals stay, but they win nothing.** Glory is how the people look back on us at the end; extra goals are taken on freely, for a reward.
+- The header groups by what a figure is about. First line: money and people, then how content they are (support, unrest, faith), then how the world sees us (standing, influence). Second: fuel and power, then food and raw materials, then made goods. Third: soldiers and the three forces, then what they fire.
+- Minorities ask for schools in their language or care for their holy places where they are at least 30 in 100; granting it is the act for that people in that province.
+- Of a people that wants to leave altogether, 6 in 10 stay away when called. An army with the enemy's own people in it loses up to 4 tenths of its fight, by their share.
+- A police station holds two caught agents. One without a cell slips away after six turns.
+- A cyber command adds 15 points to the chance of an attack on a grid, opens attacks on factories, and halves the chance of one against us.
+- No site takes more than about 60 turns at the start prices of time: the nuclear station, dam, fusion station, spaceport and refinery were shortened.
 
 ---
 

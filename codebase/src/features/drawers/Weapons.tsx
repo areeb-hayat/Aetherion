@@ -6,7 +6,7 @@ import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
 import { Button } from '@/ui/kit';
 import { Bar } from '@/ui/Bar';
-import { useWarfare, roundsOf, openingRounds, cyberAttack } from '@/store/warfare';
+import { useWarfare, roundsOf, openingRounds, cyberAttack, cyberOdds, hasCommand, worksThere } from '@/store/warfare';
 import { MISSILES, MISSILE_IDS, type MissileId } from '@/config/armsDictionary';
 import { mayMake } from '@/store/plants';
 import { controllerOf } from '@/store/unitStore';
@@ -33,7 +33,8 @@ export function Weapons({ me }: { me: string }) {
   const fields = Object.values(useWarfare.getState().mines).filter((m) => m.nation === me && m.strength > 0);
   const name = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '?';
   const owner = target !== null ? controllerOf(target) : null;
-  const odds = owner && knows(owner, 'cyber') ? CYBER.defendedOdds : CYBER.odds;
+  const odds = owner ? cyberOdds(me, owner) : CYBER.odds, works = target !== null && hasCommand(me) ? worksThere(target).length : 0;
+  const attack = (what: 'grid' | 'works') => { const r = cyberAttack(target!, me, what); if (r.ok) { setTarget(null); setMsg(r.worked ? what === 'works' ? 'Their machines are wrecked.' : 'The grid is dark.' : 'The attack failed.'); } else setMsg(r.reason ?? 'Not possible'); };
   const pick = () => {
     setMsg(''); setTarget(null);
     useUIStore.getState().setPick({ label: 'Click a province of another nation to cut the power of', go: (pid) => {
@@ -59,7 +60,8 @@ export function Weapons({ me }: { me: string }) {
           <div className="mt-1 border-b border-th-hair py-3 text-th-label">
             <p><b>{name(target)}</b>: odds {Math.round(odds * 100)}%{owner && knows(owner, 'cyber') ? ' (they defend their networks)' : ''}. If it works the grid is dark for {turnWord(CYBER.days)}. {Math.round(CYBER.traced * 100)}% it is traced to us and relations sour. No money cost; our access takes {turnWord(CYBER.cooldownDays)} to rebuild.</p>
             <div className="mt-1 flex gap-1">
-              <Button kind="danger" onClick={() => { const r = cyberAttack(target, me); if (r.ok) { setTarget(null); setMsg(r.worked ? 'The grid is dark.' : 'The attack failed.'); } else setMsg(r.reason ?? 'Not possible'); }}>Confirm</Button>
+              <Button kind="danger" onClick={() => attack('grid')}>Confirm: the grid</Button>
+              {works > 0 && <Button kind="danger" onClick={() => attack('works')}>{works === 1 ? 'The factory there' : `The ${works} factories there`}</Button>}
               <Button onClick={() => setTarget(null)}>Cancel</Button>
             </div>
           </div>

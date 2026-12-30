@@ -37,6 +37,8 @@ import { zoneById, zoneProvince } from '@/sim/zones';
 import { workingShields } from '@/store/shields';
 import { skyReader } from '@/store/sky';
 import { freshlyDrilled, unsureOf } from '@/store/training';
+import { peoples } from '@/sim/peoples';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { coBelligerents, controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 
@@ -77,12 +79,14 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
   const bases = () => (barracks ??= new Set(useUnitStore.getState().installations.filter((i) => i.kind === 'ACADEMY').map((i) => `${i.nation}:${i.province}`)));
   const heart = (u: Unit, h = gameHours) => moraleOf(u, h, (bases().has(`${u.nation}:${u.location}`) ? MORALE.basePerTurn : MORALE.restPerTurn) + atHome(u.nation).heart);
   const shells = new Map<string, boolean>(), noShells = (n: string) => { let v = shells.get(n); if (v === undefined) shells.set(n, (v = !shellsOf(n))); return v; };
+  // who has kin on the other side fights with half a heart
+  const torn = new Map<string, number>(), kinDrag = (n: string) => { let v = torn.get(n); if (v === undefined) { v = 1; for (const w of Object.values(useDiplomacyStore.getState().wars)) if (w.attacker === n || w.defender === n) v = Math.min(v, peoples.heart(n, w.attacker === n ? w.defender : w.attacker)); torn.set(n, v); } return v; };
   /** What it fights at: what it is worth, at the supply it has, worn by fatigue and, if it holds the ground, by how long it has had to dig in. */
   const fighter = (u: Unit, defending = false, h = gameHours): Fighter => {
     const dig = defending ? digIn(stoodDays(u, h) * (engineersAt(u.nation, u.location) ? 2 : 1), u.posture, groundOf(u.location).scores.building) : 0;
     return {
       id: u.id, type: u.type, model: u.model, kit: u.kit, posture: u.posture,
-      power: landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * ((u.supply ?? 1) <= 0 && (u.food ?? OUT.carries) <= OUT.carries - OUT.ammoTurns ? OUT.fireWhenOut : 1) * (noShells(u.nation) ? OUT.noShells : 1) * ((u.shaken ?? 0) > h || heart(u, h) < MORALE.rout ? 0.6 : 1),
+      power: landWorth(u) * kinDrag(u.nation) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * ((u.supply ?? 1) <= 0 && (u.food ?? OUT.carries) <= OUT.carries - OUT.ammoTurns ? OUT.fireWhenOut : 1) * (noShells(u.nation) ? OUT.noShells : 1) * ((u.shaken ?? 0) > h || heart(u, h) < MORALE.rout ? 0.6 : 1),
       edge: tiredness(fatigueNow(u, h)) * fireFactor(competenceOf(u, h)) * (1 + dig),
     };
   };

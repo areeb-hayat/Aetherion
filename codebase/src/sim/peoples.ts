@@ -48,5 +48,7 @@ export const peoples = {
   /** The same between two countries. */ kin: (_a: string, _b: string): number => 0,
   /** What a country spends a year on its peoples, $. */ bill: (_nation: string): number => 0,
   /** Points of support a government has won for a while by pressing a minority. */ home: (_nation: string): number => 0,
+  /** The share of those of service age who come when called: fewer from a people that wants to leave. */ willing: (_nation: string): number => 1,
+  /** What is left of its fight against a country of its own people's kin. */ heart: (_nation: string, _foe: string): number => 1,
   /** Research goes this much faster. */ research: (_nation: string): number => 1,
 };

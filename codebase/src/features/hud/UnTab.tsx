@@ -61,7 +61,7 @@ export function UnTab() {
           <span className="text-th-ink">{r.body === 'ORG' ? allOrgs(st.custom).find((o) => o.id === r.org)?.name : r.body === 'UNSC' ? 'Security Council' : 'General Assembly'}</span> · {r.proposer === 'UN' ? 'The Secretary-General' : name(r.proposer)} asks to {KIND_LABEL[r.kind]} {subject}</span>
         </div>
         <div role="img" aria-label={`${yes} yes, ${no} no, ${members.length - yes - no} undecided`} className="my-1 flex h-2 overflow-hidden bg-th-hair"><span className="bg-th-good" style={{ width: `${(yes / Math.max(1, members.length)) * 100}%` }} /><span className="ml-auto bg-th-war" style={{ width: `${(no / Math.max(1, members.length)) * 100}%` }} /></div>
-        <div className="text-th-micro text-th-muted">
+        <div className="text-th-label text-th-muted">
           today: {yes} yes, {no} no, {members.length - yes - no} undecided · the vote closes in {turnWord(Math.max(0, (r.closes - hours) / 24))}
           {r.body === 'UNSC' && UNSC.permanent.some((p) => votes[p] === 'NO') && <span className="flex items-center gap-2 text-th-war">Veto by <FlagRow ids={UNSC.permanent.filter((p) => votes[p] === 'NO')} /></span>}
         </div>
@@ -76,10 +76,10 @@ export function UnTab() {
         )}
         {r.body !== 'ORG' && (
           <details className="mt-1">
-            <summary className="cursor-pointer text-th-micro text-th-muted">win over a member ({money(VOTING.lobbyCost)})</summary>
+            <summary className="cursor-pointer text-th-label text-th-muted">win over a member ({money(VOTING.lobbyCost)})</summary>
             <div className="mt-1 flex flex-wrap gap-1">
               {members.filter((m) => m !== me).slice(0, 15).map((m) => (
-                <span key={m} className="flex w-full items-center gap-1 text-th-micro text-th-muted">
+                <span key={m} className="flex w-full items-center gap-1 text-th-label text-th-muted">
                   <Country id={m} className="flex-1">{name(m)}, {SAID[votes[m]]}</Country>
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, 1))}>For</button>
                   <button className={btn} onClick={() => setMsg(st.lobby(r.id, m, -1))}>Against</button>
@@ -93,6 +93,9 @@ export function UnTab() {
   };
 
   const kinds = BODY_RULES[body].kinds;
+  // those we get on with worst come first: they are the ones a vote is asked against
+  const foes = me ? countriesFor(me).map((w) => ({ id: w.id, v: useDiplomacyStore.getState().opinionOf(me, w.id) })).sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1)).slice(0, 6).map((x) => x.id) : [];
+  const chips = <T extends string>(label: string, l: readonly (readonly [T, string])[], on: T, pick: (v: T) => void) => <div className="chips" role="group" aria-label={label}>{l.map(([v, says]) => <button key={v} data-plain data-noorder type="button" aria-pressed={v === on} onClick={() => pick(v)}>{says.replace(/^./, (c) => c.toUpperCase())}</button>)}</div>;
   return (
     <div className="space-y-1 text-th-label text-th-ink">
       <div className={head}>Security Council · respected {Math.round(st.credibility * 100)}%</div>
@@ -106,38 +109,29 @@ export function UnTab() {
       <div className="text-th-label text-th-muted">Five can veto (in gold). {UNSC.votesNeeded} of 15 votes are needed.</div>
 
       <div className={head}>Votes now</div>
-      {st.open.length === 0 && <div className="text-th-micro text-th-muted">Nothing is being voted on.</div>}
+      {st.open.length === 0 && <div className="text-th-label text-th-muted">Nothing is being voted on.</div>}
       {st.open.map(row)}
 
       <div className={head}>Ask for a vote</div>
-      <div className="grid grid-cols-2 gap-1">
-        <select className={sel} value={body} onChange={(e) => { const b = e.target.value as 'UNSC' | 'UNGA'; setBody(b); setKind(BODY_RULES[b].kinds[0]); }}>
-          <option value="UNGA">General Assembly (advice only)</option>
-          <option value="UNSC">Security Council (must be obeyed)</option>
-        </select>
-        <select className={sel} value={kind} onChange={(e) => setKind(e.target.value as ResolutionKind)}>
-          {kinds.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-        </select>
-      </div>
+      {chips('Where', (['UNGA', 'UNSC'] as const).map((b) => [b, b === 'UNGA' ? 'General Assembly: advice' : 'Security Council: must be obeyed']), body, (b) => { setBody(b); setKind(BODY_RULES[b].kinds[0]); })}
+      {chips('To', kinds.map((k) => [k, KIND_LABEL[k]]), kind, setKind)}
       {kind === 'CEASEFIRE' ? (
-        <select className={sel} value={war} onChange={(e) => setWar(e.target.value)}>
-          <option value="">which war?</option>
-          {wars.map((w) => <option key={w} value={w}>{warName(w)}</option>)}
-        </select>
+        <div className="chips" role="group" aria-label="Which war">{wars.map((w) => <button key={w} data-plain data-noorder type="button" aria-pressed={w === war} onClick={() => setWar(w)}><FlagRow ids={w.split('|')} />{warName(w)}</button>)}{!wars.length && <p>The world is at peace.</p>}</div>
       ) : (
-        <select className={sel} value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">against whom?</option>
-          {countriesFor(me ?? '').map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
-        </select>
+        <div className="chips" role="group" aria-label="Against whom">{foes.map((id) => <button key={id} data-plain data-noorder type="button" aria-pressed={id === target} onClick={() => setTarget(id)}><Country id={id} /></button>)}
+          <select className={sel} aria-label="Another country" value={foes.includes(target) ? '' : target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">Another country…</option>
+            {countriesFor(me ?? '').filter((w) => !foes.includes(w.id)).map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </select></div>
       )}
-      <button className={btn} onClick={() => setMsg(st.propose('UN', body, kind, { target: kind === 'CEASEFIRE' ? undefined : target || undefined, war: kind === 'CEASEFIRE' ? war || undefined : undefined }) ?? 'It goes to a vote.')}>
+      <button className="page-two" data-plain disabled={kind === 'CEASEFIRE' ? !war : !target} onClick={() => setMsg(st.propose('UN', body, kind, { target: kind === 'CEASEFIRE' ? undefined : target || undefined, war: kind === 'CEASEFIRE' ? war || undefined : undefined }) ?? 'It goes to a vote.')}>
         Ask for it
       </button>
 
       <div className={head}>Our clubs</div>
-      {clubs.length === 0 && <div className="text-th-micro text-th-muted">None yet.</div>}
+      {clubs.length === 0 && <div className="text-th-label text-th-muted">None yet.</div>}
       {clubs.map((o) => (
-        <div key={o.id} className="text-th-micro text-th-muted">
+        <div key={o.id} className="text-th-label text-th-muted">
           <span className="text-th-ink">{o.name}</span> · {o.members.length} members · {RULE_LABEL[o.rule]}<FlagRow ids={o.members} />
           <div>{o.programmes.map((p) => PROGRAMME_LABEL[p].split(':')[0]).join(', ') || 'no joint work'}</div>
           {me && o.members.includes(me) && <button className={btn} onClick={() => st.leave(o.id, me)}>leave</button>}
@@ -145,16 +139,10 @@ export function UnTab() {
       ))}
       <Section id="council.found" title="Found a club" summary={money(EFFECTS.foundingCost)}><div className="space-y-1">
       <input className={sel} placeholder="Name" value={clubName} onChange={(e) => setClubName(e.target.value)} />
-      <div className="grid grid-cols-2 gap-1">
-        <select className={sel} value={clubKind} onChange={(e) => setClubKind(e.target.value as typeof clubKind)}>
-          <option value="ECONOMIC">economic</option><option value="DEFENCE">defence</option><option value="POLITICAL">political</option>
-        </select>
-        <select className={sel} value={rule} onChange={(e) => setRule(e.target.value as typeof rule)}>
-          {(['MAJORITY', 'SUPERMAJORITY', 'CONSENSUS', 'FOUNDER_VETO'] as const).map((r) => <option key={r} value={r}>{RULE_LABEL[r]}</option>)}
-        </select>
-      </div>
+      {chips('What for', [['ECONOMIC', 'Trade'], ['DEFENCE', 'Defence'], ['POLITICAL', 'Politics']] as const, clubKind, setClubKind)}
+      {chips('How it decides', (['MAJORITY', 'SUPERMAJORITY', 'CONSENSUS', 'FOUNDER_VETO'] as const).map((r) => [r, RULE_LABEL[r]] as const), rule, setRule)}
       {(Object.keys(PROGRAMME_LABEL) as Programme[]).map((p) => (
-        <label key={p} className="flex items-center gap-1 text-th-micro text-th-muted">
+        <label key={p} className="flex items-center gap-1 text-th-label text-th-muted">
           <input type="checkbox" checked={progs.includes(p)} onChange={(e) => setProgs(e.target.checked ? [...progs, p] : progs.filter((x) => x !== p))} />
           {PROGRAMME_LABEL[p]}
         </label>

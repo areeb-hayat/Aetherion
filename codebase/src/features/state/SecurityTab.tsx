@@ -10,7 +10,8 @@ import { useSecurity, guardMoney, securityView, terrorView, setDial, setLaw, cra
 import { money, gameDate } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { LEVEL_OF_US } from '@/config/agents';
-import { sendOff, watchers } from '@/store/agents';
+import { cellsOf, sendOff, watchers } from '@/store/agents';
+import { AGENTS } from '@/config/agents';
 import { useAgents } from '@/store/agentState';
 import { playerActor } from '@/store/diplomacyStore';
 import { openTable } from '@/store/meeting';
@@ -43,6 +44,7 @@ function WhatTheyKnow() {
     <Section title="What others know of us">
       {!list.length && <Empty>Our Guard has marked nobody. A stronger Guard sees more.</Empty>}
       {list.slice(0, 8).map((w) => <p key={w.who} data-watcher={w.who} className="flex items-center gap-2 border-b border-th-hair py-2 text-th-row"><FlagRow ids={[w.who]} /><span className="min-w-0 flex-1"><b>{nm(w.who)}</b> knows {LEVEL_OF_US[w.level]}</span><span className="text-th-label text-th-muted">{w.sure ? `caught ${w.turns ? `${turnsText(w.turns)} ago` : 'this turn'}` : 'we believe'}</span></p>)}
+      {held.length > cellsOf(playerActor() ?? '') && <p className="py-2 text-th-row text-th-war">Our police stations have cells for {cellsOf(playerActor() ?? '')} of the {held.length} we hold. The rest slip away within {turnsText(AGENTS.cells.slips)}: build a police station.</p>}
       {held.map((h) => <div key={h.id} data-held={h.from} className="flex flex-wrap items-center gap-2 border-b border-th-hair py-2 text-th-row"><p className="flex w-full items-center gap-2"><Painted name="cuffs" size={24} /><span>An agent of <b>{nm(h.from)}</b> in our prison</span></p><Button onClick={() => sendOff(h.id, 'public')}>Make public</Button><Button onClick={() => openTable(h.from, { partner: h.from, turns: 1, give: [{ kind: 'agent' }], get: [] })}>Trade him</Button><Button onClick={() => sendOff(h.id, 'expel')}>Expel</Button></div>)}
     </Section>
   );

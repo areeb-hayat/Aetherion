@@ -24,6 +24,7 @@ import { unit } from '@/sim/people';
 import { familyOf } from '@/sim/regime';
 import { domainOfType } from '@/sim/units';
 import { costOfLevel } from '@/store/agentCost';
+import { sitesCoded } from '@/store/buildings';
 import { dropHeld, levelOf, netOf, setNet, useAgents, type Net, type Sight } from '@/store/agentState';
 import { planSeen, told as aiTold, useAiPlans } from '@/store/aiPlans';
 import { temperOf } from '@/store/aiTemper';
@@ -210,6 +211,14 @@ function report(): void {
   useAgents.setState((s) => ({ known, told: said, ...(best ? { reports: [{ turn: t, about: best.about, says: best.says }, ...s.reports].slice(0, 40) } : {}) }));
   if (best) say('INFO', `From our agents in ${nm(best.about)}`, `${best.says}.`, undefined, true);
 }
+/** How many caught agents a country's police can hold. */
+export const cellsOf = (n: string): number => AGENTS.cells.each * sitesCoded(AGENTS.cells.code).filter((s) => s.nation === n && s.doneAt <= hours()).length;
+/** Those there is no cell for slip away; the longest held keep theirs. */
+export function cellsTurn(turn: number): void {
+  const seen = new Map<string, number>(), gone = S().held.filter((h) => { const k = (seen.get(h.by) ?? 0) + 1; seen.set(h.by, k); return turn - h.turn >= AGENTS.cells.slips && k > cellsOf(h.by); }); if (!gone.length) return;
+  useAgents.setState((s) => ({ held: s.held.filter((h) => !gone.includes(h)) }));
+  for (const h of gone) if (h.by === us()) say('MEDIUM', `The agent of ${nm(h.from)} has slipped away`, `No police station had a cell for him. Each one holds ${AGENTS.cells.each}.`); else if (h.from === us()) say('INFO', `Our agent is back from ${nm(h.by)}`, 'They had no cell for him.');
+}
 export function* agentsTurn(h: number): Bits {
   const me = us(); if (!me) return; if (S().turn < 0) seedAgents();
   const turn = Math.floor(h / 168 + 1e-6); if (S().turn >= turn) return;
@@ -224,7 +233,7 @@ export function* agentsTurn(h: number): Bits {
     for (const [whom, v] of nets) { const p = paid ? dangerOf(who, whom, v.pay) : 0; grow(who, whom, v, paid); if (p > 0 && unit(who, whom, 'agent', turn) < p) caught(who, whom); }
     if (++k % 12 === 0) yield;
   }
-  useAgents.setState({ turn }); report();
+  cellsTurn(turn); useAgents.setState({ turn }); report();
 }
 onStatecraftTurn(agentsTurn);
 

@@ -6,7 +6,7 @@ import { coverage } from '@/sim/intelligence';
 import { liveTies } from '@/sim/intelView';
 import { whole } from '@/sim/bits';
 import { agentBill, costOfLevel } from '@/store/agentCost';
-import { agentsTurn, caught, dangerOf, dangerWords, dossier, knownAt, lacksKnown, openLevel, paceOf, paceParts, payFor, sendOff, turnsUp, watchers } from '@/store/agents';
+import { cellsOf, cellsTurn, agentsTurn, caught, dangerOf, dangerWords, dossier, knownAt, lacksKnown, openLevel, paceOf, paceParts, payFor, sendOff, turnsUp, watchers } from '@/store/agents';
 import { agentsSee, heldBy, levelOf, netOf, setNet, useAgents, wellAimed } from '@/store/agentState';
 import { planSeen, useAiPlans } from '@/store/aiPlans';
 import { useCovertStore } from '@/store/covertStore';
@@ -69,6 +69,7 @@ export function agentChecks({ run, ok, freshCampaign }: Kit) {
     const deal = { partner: 'IND', turns: 1, give: [{ kind: 'agent' as const }], get: [{ kind: 'money' as const, amount: 1e6 }] }, q = quoteDeal(deal); ok(q.ok, `they pay to have him back (${q.says})`); const r = sendDeal(deal); ok(r.ok && !heldBy('PAK', 'IND'), 'signed, he goes home');
     caught('IND', 'PAK'); const h = heldBy('PAK', 'IND')!, w = D().opinionOf('FRA', 'IND'); ok(sendOff(h.id, 'public').ok && D().opinionOf('FRA', 'IND') < w && !heldBy('PAK', 'IND'), 'made public, the world thinks less of India');
     useSimStore.setState((s) => ({ gameHours: s.gameHours + T })); caught('IND', 'PAK'); ok(sendOff(heldBy('PAK', 'IND')!.id, 'expel').ok && !heldBy('PAK', 'IND'), 'or expelled');
+    useAgents.setState({ held: [] }); const t0 = Math.floor(useSimStore.getState().gameHours / T); useAgents.setState({ held: Array.from({ length: cellsOf('PAK') + 2 }, (_, i) => ({ id: `IND:PAK:c${i}`, by: 'PAK', from: 'IND', turn: t0 })) }); cellsTurn(t0 + 5); ok(useAgents.getState().held.length === cellsOf('PAK') + 2, 'five turns on all sit where they sat'); cellsTurn(t0 + 6); ok(useAgents.getState().held.length === cellsOf('PAK'), `on the sixth those without a cell are gone: ${cellsOf('PAK')} stay`);
   });
   run('agents: 7. secret operations need a level, and the deeper the safer', () => {
     open('PAK'); const C = useCovertStore.getState; setNet('PAK', 'IND', { at: 1, pay: 1 }); ok(/level 4/.test(C().preview('SABOTAGE', 'IND').reason ?? ''), `sabotage: ${C().preview('SABOTAGE', 'IND').reason}`);

@@ -37,6 +37,10 @@ import { influenceWays } from '@/store/influenceWays';
 import { useSimStore } from '@/store/simStore';
 import { useUIStore, type Subject } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
+import { provincesOf } from '@/store/worldStore';
+import { startBlock } from '@/store/buildings';
+import { peopleOf } from '@/store/provinceLife';
+import { openPage } from '@/store/pages';
 import { Button } from '@/ui/kit';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { CardFrame } from './CardFrame';
@@ -88,11 +92,17 @@ function Stock({ id }: { id: StockId }) {
       {lines.map((l) => <UseRow key={l.id} l={l} id={id} top={top} />)}
       {r.sold > 0 && <BarRow icon="money" label="Sold abroad" value={r.sold} of={top} text={less(id, r.sold)} tone="muted" />}
       <p data-testid="good-net" className="mt-2 flex items-baseline justify-between gap-2 border-t border-th-ink pt-2 text-th-row"><span>A turn, in {REAL[id].unit === 't' ? 'tonnes' : REAL[id].unit}{bill > 0 && <span className="text-th-muted">, for {money(bill)}</span>}</span><b className={`text-th-title ${still ? '' : net < 0 ? 'text-th-war' : 'text-th-good'}`}>{still ? '0' : `${net < 0 ? '−' : '+'}${amountNumber(id, Math.abs(net))}`}</b></p>
+      {isFull(r) && side !== 'sell' && <Overflow id={id} />}
       <div className="mb-3 mt-3"><Choice label={`What to do about ${name}`} value={side} onChange={(v) => useTrade.setState({ side: v })} options={[{ v: 'buy' as const, text: 'Buy' }, { v: 'sell' as const, text: asked ? 'Sell: answered' : 'Sell' }, { v: 'make' as const, text: 'Make more' }]} /></div>
       {side !== 'make' && <Running id={id} way={side} />}
       {side === 'buy' ? <BuyGood key={id} me={me} id={id} row={r} /> : side === 'sell' ? <SellGood key={id} id={id} row={r} /> : <MakeMore id={id} r={r} />}
     </CardFrame>
   );
+}
+/** A full store: what comes on top is lost, so it offers the two ways out. */
+function Overflow({ id }: { id: StockId }) {
+  const depot = ['OIL', 'FOOD', 'AMMO'].includes(id) ? provincesOf(playerActor() ?? '').filter((p) => startBlock('TRN-06', p) === null).sort((a, b) => peopleOf(b) - peopleOf(a))[0] : undefined;
+  return <div className="mt-2 flex gap-2" data-testid="overflow"><Button kind="primary" className="flex-1" data-noorder onClick={() => useTrade.setState({ side: 'sell' })}>Sell what is over</Button>{depot !== undefined && <Button className="flex-1" data-noorder onClick={() => openPage({ kind: 'build', pid: depot, code: 'TRN-06' })}>Build a supply depot</Button>}</div>;
 }
 const isBar = (id: StockId) => BAR_STOCKS.includes(id);
 /** How many of the missiles we can make the explosives in store would fill. */

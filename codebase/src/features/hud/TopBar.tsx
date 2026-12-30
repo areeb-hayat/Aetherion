@@ -2,14 +2,14 @@
  *  map where it comes from. End turn stands at the top right (TurnCorner). */
 import type { FaithFact } from '@/store/barFacts';
 import { useEffect, useRef, useState } from 'react';
-import { STOCKS } from '@/config/stockpiles';
+import { STOCKS, type StockId } from '@/config/stockpiles';
 import { signedMoney } from '@/lib/format';
 import { Flag } from '@/ui/Flag';
 import { Tooltip } from '@/ui/kit';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { openTopic } from '@/store/askOrder';
 import { useGrid } from '@/store/grid';
-import { atomFact, faithFact, type AtomFact, computingFact, gridFact, type GridFact, barStocks, barValues, STOCK_GROUPS, VALUES, type BarStock, type BarValue } from '@/store/barFacts';
+import { atomFact, faithFact, type AtomFact, computingFact, gridFact, type GridFact, barStocks, barValues, VALUES, type BarStock, type BarValue, type ValueId } from '@/store/barFacts';
 import { playerActor } from '@/store/diplomacyStore';
 import { useFirstSteps } from '@/store/firstSteps';
 import { useHints } from '@/store/hints';
@@ -46,19 +46,19 @@ function MoneyTip() {
   );
 }
 
-function Value({ v, on }: { v: BarValue; on: boolean }) {
+function Value({ v, on, apart }: { v: BarValue; on: boolean; apart?: boolean }) {
   return (
-    <Tooltip tip={v.id === 'money' ? <MoneyTip /> : <span className="block w-56 whitespace-normal"><b className="block text-th-row">{VALUES[v.id].label}</b>{VALUES[v.id].why}</span>}>
+    <Tooltip className={apart ? 'made' : ''} tip={v.id === 'money' ? <MoneyTip /> : <span className="block w-56 whitespace-normal"><b className="block text-th-row">{VALUES[v.id].label}</b>{VALUES[v.id].why}</span>}>
       <button data-noorder data-plain data-testid={`strip-${v.id}`} aria-label={VALUES[v.id].label} aria-pressed={on} onClick={() => useUIStore.getState().openSubject({ kind: 'value', id: v.id })}>
-        <Painted name={v.icon} size={20} /><Roll text={v.text} className={`text-th-title font-semibold leading-none ${v.bad ? 'text-th-war' : ''}`} /><Roll text={v.change} className={`text-th-row ${TONE[v.tone]}`} />
+        <Painted name={v.icon} size={24} /><span className="tape-fact"><i>{VALUES[v.id].label}</i><Roll text={v.text} className={`tape-big ${v.bad ? 'text-th-war' : ''}`} /><Roll text={v.change} className={`text-th-label ${TONE[v.tone]}`} /></span>
       </button>
     </Tooltip>
   );
 }
 
-function Stock({ s, on, hint, lit, made }: { s: BarStock; on: boolean; hint?: string; /** The first step: it breathes. */ lit?: boolean; made?: string }) {
+function Stock({ s, on, hint, lit, apart }: { s: BarStock; on: boolean; hint?: string; /** The first step: it breathes. */ lit?: boolean; /** The first of its group. */ apart?: boolean }) {
   return (
-    <Tooltip className={made ? 'made' : ''} tip={<span className="block w-60 whitespace-normal"><b className="mb-1 block text-th-row">{STOCKS[s.id].label}, a turn</b>{s.lines.map((l) => <span key={l.label} className="flex min-h-5 items-center justify-between gap-2"><span>{l.label}</span><b className={TONE[l.tone]}>{l.text}</b></span>)}<span className="mb-1 flex min-h-5 items-center justify-between gap-2 border-t border-th-hair"><span>Together</span><b className={TONE[s.tone]}>{s.change}</b></span>{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
+    <Tooltip className={apart ? 'made' : ''} tip={<span className="block w-60 whitespace-normal"><b className="mb-1 block text-th-row">{STOCKS[s.id].label}, a turn</b>{s.lines.map((l) => <span key={l.label} className="flex min-h-5 items-center justify-between gap-2"><span>{l.label}</span><b className={TONE[l.tone]}>{l.text}</b></span>)}<span className="mb-1 flex min-h-5 items-center justify-between gap-2 border-t border-th-hair"><span>Together</span><b className={TONE[s.tone]}>{s.change}</b></span>{s.says}{hint && <b className="mt-1 block">{hint}</b>}</span>}>
       <button data-noorder data-plain data-testid={`strip-stock-${s.id}`} aria-label={STOCKS[s.id].label} aria-pressed={on} onClick={() => openGood(s.id)} className={`${s.bad ? 'low' : ''} ${hint ? 'ringed' : ''} ${hint && lit ? 'hud-lit' : ''}`}>
         <Painted name={s.id as PaintedName} size={24} />
         <span className="tape-stock"><i>{STOCKS[s.id].label}</i><Roll text={s.text} className={`text-th-row font-semibold ${s.bad ? 'text-th-war' : ''}`} /><span className="flex items-center gap-1"><Roll text={s.change} className={`text-th-micro ${TONE[s.tone]}`} />{s.abroad && <span data-testid="from-abroad" aria-label="Some of it comes from abroad" className="abroad" />}</span></span>
@@ -91,6 +91,11 @@ function Grid({ g, on, lit }: { g: GridFact; on: boolean; lit?: boolean }) {
   );
 }
 
+/** What stands together. The state: what we have, how it is at home, how we stand abroad. The goods: fuel and power, what the land gives, what our works make. War: who fights, and what they fight with. */
+const STATE: readonly (readonly ValueId[])[] = [['money', 'people'], ['support', 'unrest'], ['prestige', 'influence']];
+const GOODS: readonly (readonly StockId[])[] = [['OIL', 'POWER', 'URANIUM'], ['FOOD', 'METAL', 'RARE'], ['STEEL', 'ALLOY', 'CHIPS']];
+const SHELLS: readonly StockId[] = ['AMMO', 'BLAST'];
+
 export function TopBar() {
   useNow();
   const first = useFirstSteps((s) => s.at), me = useSessionStore((s) => s.playerNation), nation = useWorldStore((s) => (me ? s.nations.get(me) : undefined)), subject = useUIStore((s) => s.subject), hints = useHints();
@@ -99,36 +104,42 @@ export function TopBar() {
   if (!me || !nation) return null;
   // while the week goes by the figures stand still, and roll to their new places when it is over
   if (!running || !shown.current) shown.current = { values: barValues(), stocks: barStocks(playerActor() ?? me), forces: forceCounts(), grid: gridFact(), think: computingFact(), atom: atomFact(), faith: faithFact() };
+  const { values, stocks, forces, grid, think, atom, faith } = shown.current, goods = new Map(stocks.flat().map((s) => [s.id, s]));
+  const value = (id: ValueId, apart: boolean) => { const v = values.find((x) => x.id === id); return v && <Value key={id} v={v} apart={apart} on={subject?.kind === 'value' && subject.id === id} />; };
+  const stock = (id: StockId, apart: boolean) => <Stock key={id} s={goods.get(id)!} apart={apart} on={subject?.kind === 'stock' && subject.id === id} hint={hints.stocks.get(id)} lit={first === 0} />;
+  const force = (f: ForceCount) => (
+    <Tooltip key={f.id} tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">{FORCES[f.id].label}</b>{f.says}</span>}>
+      <button data-noorder data-plain data-testid={`strip-force-${f.id}`} aria-label={FORCES[f.id].label} aria-pressed={subject?.kind === 'force' && subject.id === f.id} onClick={() => useUIStore.getState().openSubject({ kind: 'force', id: f.id })} className={f.id === 'MISSILES' && !f.n ? 'low' : ''}>
+        <Painted name={FORCES[f.id].icon} size={24} /><span className="tape-fact"><i>{FORCES[f.id].label}</i><Roll text={String(f.n)} className="text-th-row font-semibold" />{f.coming > 0 && <Roll text={`+${f.coming}`} className="text-th-micro text-th-good" />}</span>
+      </button>
+    </Tooltip>
+  );
   return (
     <header data-hud data-hud-name="top bar" className="tape paper pointer-events-auto z-20">
       <div className="tape-row">
         <span className="tape-us"><button data-noorder data-plain title="Our country" onClick={() => openTopic('nation.summary')} className="!justify-start !px-4"><Flag iso2={nation.flag} className="h-5 shrink-0" /><b className="max-w-40 truncate text-th-title">{nation.name}</b></button></span>
-        {shown.current.values.map((v) => <Value key={v.id} v={v} on={subject?.kind === 'value' && subject.id === v.id} />)}
+        {STATE.flatMap((g, i) => [...g.map((id, k) => value(id, i > 0 && !k)), ...(i === 1 && faith ? [
+          <Tooltip key="faith" tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Peoples and faiths</b>{faith.says}</span>}>
+            <button data-noorder data-plain data-testid="strip-faith" aria-label="Peoples and faiths" onClick={() => openTopic('nation.peoples')} className={faith.bad ? 'low' : ''}>
+              <Painted name="faith" size={24} /><span className="tape-fact"><i>Faith</i><b className="tape-big">{faith.text}</b>{faith.loud > 0 && <span className="text-th-label text-th-war">{faith.loud} want out</span>}</span>
+            </button>
+          </Tooltip>] : [])])}
       </div>
       <div data-hud-name="stock bar" className="tape-row">
-        {shown.current.stocks.flatMap((g, i) => g.flatMap((s, k) => [<Stock key={s.id} s={s} made={i && !k ? STOCK_GROUPS[i].label : undefined} on={subject?.kind === 'stock' && subject.id === s.id} hint={hints.stocks.get(s.id)} lit={first === 0} />, ...(s.id === 'POWER' ? [<Grid key="grid" g={shown.current!.grid} on={subject?.kind === 'grid'} />, ...(shown.current!.think ? [<Computing key="think" g={shown.current!.think} />] : [])] : [])]))}
+        {GOODS.flatMap((g, i) => [...g.map((id, k) => stock(id, i > 0 && !k)), ...(i === 0 ? [<Grid key="grid" g={grid} on={subject?.kind === 'grid'} />] : i === 2 && think ? [<Computing key="think" g={think} />] : [])])}
       </div>
       <div data-hud-name="forces bar" className="tape-row tape-forces">
-        {shown.current.forces.map((f) => (
-          <Tooltip key={f.id} tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">{FORCES[f.id].label}</b>{f.says}</span>}>
-            <button data-noorder data-plain data-testid={`strip-force-${f.id}`} aria-label={FORCES[f.id].label} aria-pressed={subject?.kind === 'force' && subject.id === f.id} onClick={() => useUIStore.getState().openSubject({ kind: 'force', id: f.id })} className={f.id === 'MISSILES' && !f.n ? 'low' : ''}>
-              <Painted name={FORCES[f.id].icon} size={20} /><i>{FORCES[f.id].label}</i><Roll text={String(f.n)} className="text-th-row font-semibold" />{f.coming > 0 && <Roll text={`+${f.coming}`} className="text-th-micro text-th-good" />}
-            </button>
-          </Tooltip>
-        ))}
-        {shown.current.atom && (
-          <Tooltip tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Nuclear weapons</b>{shown.current.atom.says}</span>}>
+        {value('soldiers', false)}
+        {forces.filter((f) => f.id !== 'MISSILES').map(force)}
+        {SHELLS.map((id, k) => stock(id, !k))}
+        {forces.filter((f) => f.id === 'MISSILES').map(force)}
+        {atom && (
+          <Tooltip tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Nuclear weapons</b>{atom.says}</span>}>
             <button data-noorder data-plain data-testid="strip-nuclear" aria-label="Nuclear weapons" onClick={() => openTopic('army.nuclear')}>
-              <Painted name="b_MIL19" size={20} /><i>Nuclear</i><Roll text={String(shown.current.atom.n)} className="text-th-row font-semibold" />{shown.current.atom.n > 0 && <span className="text-th-micro text-th-muted">{shown.current.atom.loaded} loaded</span>}
+              <Painted name="b_MIL19" size={24} /><span className="tape-fact"><i>Nuclear</i><Roll text={String(atom.n)} className="text-th-row font-semibold" />{atom.n > 0 && <span className="text-th-micro text-th-muted">{atom.loaded} loaded</span>}</span>
             </button>
           </Tooltip>)}
-        {shown.current.faith && (
-          <Tooltip tip={<span className="block w-56 whitespace-normal"><b className="block text-th-row">Peoples and faiths</b>{shown.current.faith.says}</span>}>
-            <button data-noorder data-plain data-testid="strip-faith" aria-label="Peoples and faiths" onClick={() => openTopic('nation.peoples')} className={shown.current.faith.bad ? 'low' : ''}>
-              <Painted name="faith" size={20} /><i>Faith</i><b className="text-th-row">{shown.current.faith.text}</b>{shown.current.faith.loud > 0 && <span className="text-th-micro text-th-war">{shown.current.faith.loud} want out</span>}
-            </button>
-          </Tooltip>)}
-        <span><button data-noorder data-plain data-testid="strip-find" title="Tick what you want to see on the map: oil, farms, factories, bases" aria-pressed={subject?.kind === 'find'} onClick={() => useUIStore.getState().openSubject({ kind: 'find', id: 'find' })}><Painted name="map" size={20} /><b className="text-th-row">Find on the map</b></button></span>
+        <span className="made"><button data-noorder data-plain data-testid="strip-find" title="Tick what you want to see on the map: oil, farms, factories, bases" aria-pressed={subject?.kind === 'find'} onClick={() => useUIStore.getState().openSubject({ kind: 'find', id: 'find' })}><Painted name="map" size={24} /><b className="text-th-row">Find on the map</b></button></span>
       </div>
     </header>
   );

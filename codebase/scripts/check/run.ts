@@ -138,7 +138,7 @@ import { legacyView, newspaper } from '@/store/legacy';
 import { blockadeCuts, publishBlockade, seaCuts, straitsHeld } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
-import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, laySeaMines, seaHazardsDay, useWarfare } from '@/store/warfare';
+import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, cyberOdds, laySeaMines, seaHazardsDay, useWarfare } from '@/store/warfare';
 import { promise, payAid } from '@/store/pledges';
 import { KEEP_MOST as KEEP_MOST_CK, MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
 import { recoveryPerDay as recoveryPerDayCk } from '@/store/unitStore';
@@ -3276,6 +3276,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       if (!worked) useSimStore.setState({ gameHours: useSimStore.getState().gameHours + 61 * 24 });
     }
     ok(worked && isKnockedOutFn(site, 'POWER'), 'and when it works the province goes dark');
+    ok(/cyber command/.test(cyberAttack(site, 'IND', 'works').reason ?? ''), 'factories need a cyber command'); const plain = cyberOdds('IND', 'PAK'); putWorks('IND', 'GOV-06', 1); ok(cyberOdds('IND', 'PAK') > plain, 'a command makes it likelier'); const odd = cyberOdds('IND', 'PAK'); putWorks('PAK', 'GOV-06', 1); ok(cyberOdds('IND', 'PAK') < odd * 0.6, 'and theirs halves it');
 
     // Sea mines.
     const cell = [...world.provinces.values()].find((p) => p.isSea)!.id;
@@ -5645,7 +5646,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // months the labourers must be on STRIKE and the state collecting less.
     const dropFood = (target: string) => {
       const sanctions = { ...useDiplomacyStore.getState().sanctions };
-      for (const id of foodSuppliers(target, tradeView())) sanctions[dirKey(id, target)] = ['EMBARGO'];
+      // everybody who could sell shuts the door, or the stand-in player buys from the next
+      for (const id of useWorldStore.getState().nations.keys()) if (id !== target) sanctions[dirKey(id, target)] = ['EMBARGO'];
       useDiplomacyStore.setState({ sanctions });
     };
     freshCampaign('EGY');
@@ -7690,7 +7692,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   run('weapons screens: stocks, cyber attack and sea mines each show their price or odds and ask first; units show their model', () => {
     const wp = readFileSync('src/features/drawers/Weapons.tsx', 'utf8'), ms = readFileSync('src/features/units/MinesSection.tsx', 'utf8');
     ok(/MISSILE_IDS/.test(wp) && /Interceptors/.test(wp) && /roundsOf\(me\)/.test(wp) && /openingRounds\(me\)/.test(wp), 'the Army drawer lists every missile type and the interceptors against what the campaign opened with');
-    ok(/CYBER\.odds/.test(wp) && /CYBER\.traced/.test(wp) && /Confirm/.test(wp) && /cyberAttack\(target, me\)/.test(wp), 'a cyber attack shows its odds, the chance it is traced and the wait, and asks before it fires');
+    ok(/CYBER\.odds/.test(wp) && /CYBER\.traced/.test(wp) && /Confirm/.test(wp) && /cyberAttack\(target!, me, what\)/.test(wp), 'a cyber attack shows its odds, the chance it is traced and the wait, and asks before it fires');
     ok(/SEA_MINES\.damage/.test(ms) && /Confirm/.test(ms) && /laySeaMines\(u\.id\)/.test(ms), 'a mine-laying ship shows what a field does and asks before laying one');
     ok(/'army\.weapons': return <><Weapons/.test(readFileSync('src/features/hud/Topics.tsx', 'utf8')) && /laySeaMines/.test(readFileSync('src/store/ring.ts', 'utf8')) && /MODELS\.find/.test(readFileSync('src/features/units/UnitCard.tsx', 'utf8')), 'the weapons drawer is mounted, mines are on the ring, and the unit card names the model (config/models) beside the type');
     freshCampaign('USA'); useWarfare.getState().reset();

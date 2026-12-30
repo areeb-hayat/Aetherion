@@ -125,7 +125,7 @@ export function NewGameSetup() {
             <span className="min-w-0"><b className="block text-th-title">Start</b><span className="block truncate text-th-row">{name ? `as ${name}` : 'Pick a country first'}</span></span>
             <Icon name="play" size={24} fill="currentColor" />
           </button>
-          <div className="mt-2 flex items-center justify-between border border-th-hair bg-th-panel px-3 py-1 text-th-ink"><span className="text-th-label text-th-muted">8 to 12 hours, four rivals</span><Toggle on={options.ironman} label="One save only" onChange={(ironman) => setOptions({ ironman })} /></div>
+          <div className="mt-2 flex items-center justify-between border border-th-hair bg-th-panel px-3 py-1 text-th-ink"><span className="text-th-label text-th-muted">Hold half the world to win</span><Toggle on={options.ironman} label="One save only" onChange={(ironman) => setOptions({ ironman })} /></div>
         </div>
       </div>
     </motion.div>

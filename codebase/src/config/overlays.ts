@@ -103,7 +103,7 @@ const GOV_COLOR: Record<string, string> = { 'Federal Republic': '#2f5f95', 'Parl
 
 /* ---- the list ---- */
 const list: View[] = [];
-const LACK_COLOR: Record<LackId, string> = { hospital: '#b4483c', school: '#5b7fa6', university: '#3c5a80', water: '#6fa8b5', power: '#e0b13a', food: '#a8853a', homes: '#a4715a', work: '#7d6a8c', road: '#8d8573', police: '#46526b', flood: '#3f7f86', shelter: '#6d3b36', repair: '#2f2b28', air: '#8aa06a' };
+const LACK_COLOR: Record<LackId, string> = { tongue: '#7a5a9e', shrine: '#c98a3a', hospital: '#b4483c', school: '#5b7fa6', university: '#3c5a80', water: '#6fa8b5', power: '#e0b13a', food: '#a8853a', homes: '#a4715a', work: '#7d6a8c', road: '#8d8573', police: '#46526b', flood: '#3f7f86', shelter: '#6d3b36', repair: '#2f2b28', air: '#8aa06a' };
 const measure = (id: OverlayId, group: ViewGroup, label: string, hint: string, m: Measure): void => { const v: View = { id, group, label, hint, measure: m, colorFor: (p) => { const n = held(p) ? m.of(p) : null; return n === null ? NOTHING : stepColour(v, n); } }; list.push(v); };
 const kinds = (id: OverlayId, group: ViewGroup, label: string, hint: string, k: Kinds): void => { list.push({ id, group, label, hint, kinds: k, colorFor: (p) => k.of(p)?.color ?? NOTHING }); };
 

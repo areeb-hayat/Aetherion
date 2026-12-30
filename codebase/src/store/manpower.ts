@@ -23,6 +23,7 @@ import { aiPay } from '@/store/aiTreasury';
 import { temperOf } from '@/store/aiTemper';
 import { moveTrust } from '@/store/bonds';
 import { losePrestige } from '@/store/prestige';
+import { peoples } from '@/sim/peoples';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { pushUnrestMany } from '@/store/emblemStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -88,7 +89,7 @@ export const goingTo = (n: string): Step | null => { const s = S().level[n]; ret
 
 export interface Pool { cap: number; serving: number; lost: number; left: number }
 export function poolOf(n: string): Pool {
-  const cap = populationNow(n) * (1 - newLandLost(n)) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool * (1 + work.duty(n, 'men'));
+  const cap = populationNow(n) * (1 - newLandLost(n)) * MANPOWER.workingShare * SERVICE.share[draft(n)] * MOBILISE.levels[levelOf(n)].pool * (1 + work.duty(n, 'men')) * peoples.willing(n);
   const l = S().lost[n], lost = l ? Math.max(0, l.v - (cap * SERVICE.refill * (now() - l.at)) / YEAR_HOURS) : 0, serving = drawn(n);
   return { cap, serving, lost, left: Math.max(0, cap - serving - lost + (S().home[n] ?? 0)) };
 }

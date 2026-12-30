@@ -5,7 +5,7 @@
 import type { GroupId } from '@/config/home';
 import type { PaintedName } from '@/ui/icons/Painted';
 
-export type LackId = 'hospital' | 'school' | 'university' | 'water' | 'power' | 'food' | 'homes' | 'work' | 'road' | 'police' | 'flood' | 'shelter' | 'repair' | 'air';
+export type LackId = 'hospital' | 'school' | 'university' | 'water' | 'power' | 'food' | 'homes' | 'work' | 'road' | 'police' | 'flood' | 'shelter' | 'repair' | 'air' | 'tongue' | 'shrine';
 export interface LackDef {
   /** After "Multan asks for", and as a short name. */ asks: string; short: string; icon: PaintedName; group: GroupId;
   /** The buildings that end it, the one asked for first; none: something else ends it. */ codes: readonly string[];
@@ -26,6 +26,9 @@ export const LACKS: Record<LackId, LackDef> = {
   flood: { asks: 'a river wall', short: 'A river wall', icon: 'flood', group: 'farmers', codes: ['CIV-10', 'PWR-05'], instead: { code: 'CIV-04', label: 'A fire and rescue station' }, weight: 1.1 },
   shelter: { asks: 'shelters', short: 'Civil shelters', icon: 'siren', group: 'state', codes: ['CIV-05'], instead: { code: 'CIV-04', label: 'A fire and rescue station' }, weight: 1.2 },
   repair: { asks: 'repairs', short: 'The repairs', icon: 'dig', group: 'business', codes: [], weight: 1.3 },
+  // of a people or a faith that is not the country's own: no building, an act for them there (config/peoples)
+  tongue: { asks: 'schools in its own language', short: 'Schools in their language', icon: 'talk', group: 'thinkers', codes: [], weight: 0.95 },
+  shrine: { asks: 'care for its holy places', short: 'Care for their holy places', icon: 'faith', group: 'faithful', codes: [], weight: 0.85 },
   air: { asks: 'cleaner air', short: 'Something green', icon: 'sickness', group: 'faithful', codes: ['LIF-06', 'PWR-04', 'PWR-03', 'IND-02'], instead: { code: 'CIV-01', label: 'A hospital' }, weight: 0.7 },
 };
 export const LACK_IDS = Object.keys(LACKS) as LackId[];

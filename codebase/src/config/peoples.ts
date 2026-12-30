@@ -89,6 +89,8 @@ export const PEOPLES = {
   wish: { foreign: 18, related: 9, faith: 10, branch: 4, /** Kin rule the country next door. */ kin: 7, /** Taken not long ago, on its first day. */ taken: 25, /** Poorer than the country, at the most. */ poor: 8, /** For each step of open society; and of a police state. */ free: -3, /** What was done to them, in full. */ grief: 40 },
   /** From here they ask for something: rights, self-rule, a country of their own. */
   steps: [20, 45, 70] as const,
+  /** Of a people that wants to leave altogether this share stays away when called; and how much of the fight goes out of an army whose people are all of the enemy's kin. */
+  service: { stay: 0.6, kin: 0.4 },
   /** Unrest where they live: so much for each point of wish above it. */
   unrest: { from: 25, a: 0.34 },
   /** Below this share of foreign people a province does not leave; its wish is as strong as their share from here on. */

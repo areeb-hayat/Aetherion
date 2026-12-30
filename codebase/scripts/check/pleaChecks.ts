@@ -1,4 +1,7 @@
 /** What places ask for (docs/SPEC_DOMINATION.md 14.1): only what is really missing there, never more than three at once; a kept word pays for years, a broken one is remembered next door. */
+import { peoples } from '@/sim/peoples';
+import { poolOf } from '@/store/manpower';
+import { actsAt } from '@/store/peoples';
 import { HOME } from '@/config/home';
 import { LACKS, PLEA } from '@/config/placeNeeds';
 import { startBlock, useBuildingStore } from '@/store/buildings';
@@ -50,5 +53,12 @@ export function pleaChecks({ run, ok, freshCampaign, play }: Kit): void {
     }, a = live(true), b = live(false);
     ok(a.most <= PLEA.open && a.asked >= 4 * years && a.what.size >= 3, `${a.asked} requests in ${years} years, ${[...a.what].map((x) => LACKS[x as keyof typeof LACKS].short.toLowerCase()).join(', ')}; ${a.most} open at most`);
     ok(a.kept >= a.asked * 0.4 && a.kept > a.broken, `${a.kept} kept, ${a.broken} broken`); ok(a.credit > b.credit + 4, `support earned, on average over the time (nothing else was done for anybody, not even in disasters): ${a.credit.toFixed(1)} against ${b.credit.toFixed(1)}`); ok(a.war || b.war || a.anger < b.anger + 1, `unrest: ${a.anger.toFixed(1)} against ${b.anger.toFixed(1)}`);
+  });
+  run('pleas: 4. a people of its own asks for schools in its language or care for its holy places; granting it ends the asking; a people that wants out sends fewer soldiers', () => {
+    freshCampaign('PAK'); const at = provincesOf('PAK').flatMap((p) => lacksAt(p).filter((l) => l.id === 'tongue')); ok(at.length > 0, `${at.length} places ask for schools in their language, e.g. ${at[0]?.says}`); if (!at[0]) return;
+    const l = at[0], h = useSimStore.getState().gameHours; usePleas.setState({ list: [{ id: 'T1', pid: l.pid, lack: 'tongue', code: l.code, at: h, until: h + 13 * 168 }] });
+    const v = pleaViews(h)[0]; ok(/asks for schools in its own language/.test(v.says) && v.why.length > 20, v.says); ok(promisePlea('T1').ok && beginPlea('T1').ok && 'tongue' in actsAt(l.pid, 'PAK', l.code), 'we gave our word, and granted it');
+    ok(!lacksAt(l.pid).some((x) => x.id === 'tongue'), 'they no longer ask'); usePleas.setState({ week: -1 }); pleasWeek(h + 168); ok(!usePleas.getState().list.some((p) => p.id === 'T1') && usePleas.getState().kept === 1, 'and the word is kept');
+    const all = peoples.willing('PAK'); ok(all > 0.5 && all <= 1 && poolOf('PAK').cap > 0, `${Math.round(all * 100)} in 100 come when called`); ok(peoples.heart('PAK', 'AFG') < 1 && peoples.heart('PAK', 'IND') > peoples.heart('PAK', 'AFG'), `against Afghanistan ${peoples.heart('PAK', 'AFG').toFixed(2)}, against India ${peoples.heart('PAK', 'IND').toFixed(2)}`);
   });
 }

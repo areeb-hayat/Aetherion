@@ -27,6 +27,8 @@ export const AGENTS = {
   /** What agents make visible at level 4: the share of its brigades we can place. */
   see: { from: 4, share: 0.9 },
   /** One of theirs in our hands: what they lose in the world when we make it public, the worth of handing one back in parts of their services' yearly money, and what they think of us for it. */
+  /** Caught agents a police station holds; with no cell for him, a man is gone again after so many turns. */
+  cells: { code: 'GOV-03', each: 2, slips: 6 },
   held: { name: -4, world: -3, public: -6, worth: 0.006, least: 1e7, regard: 5, trust: 3 },
   /** How well a level hears what a government means to do, 0 to 1 (sim/intelligence, the part of it that is agents). */
   hears: [0.02, 0.15, 0.3, 0.45, 0.65, 0.85],

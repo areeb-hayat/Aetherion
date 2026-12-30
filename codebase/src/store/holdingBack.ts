@@ -36,12 +36,12 @@ export function balanceOf(nation: string): BalanceView {
   // the treasury lives off everything that comes in; the deficit is what is left without the money borrowed
   const next = nextTurnMoney(), monthly = Math.abs(next.total) < 1e5 ? 0 : (next.total * 52) / 12, year = (next.total - next.bonds) * 52;
   const mil = l.spending.military / Math.max(1, l.revenue.total);
-  if (mil > 0.3) holding.push({ icon: 'soldiers', label: 'Army upkeep', says: `The armed forces take ${pct(mil)} of revenue${monthly < 0 && treasury > 0 ? `; at this balance the treasury is empty in ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)}` : ''}.`, size: mil });
+  if (mil > 0.3) holding.push({ icon: 'soldiers', label: 'Army upkeep', says: `The armed forces take ${pct(mil)} of revenue${monthly < 0 && treasury > 0 && treasury / -monthly < 60 ? `; at this balance the treasury is empty in ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)}` : ''}.`, size: mil });
   const ds = l.spending.debtInterest / Math.max(1, l.revenue.total);
   if (ds > META.dilemmas.balanceShare) holding.push({ icon: 'debt', label: 'Debt service', says: `Interest takes ${pct(ds)} of revenue.`, size: ds });
   if (year < 0) {
     const gap = -year / l.gdp;
-    holding.push({ icon: 'crash', label: 'The deficit', says: `The budget is ${pct(gap, 1)} of output in the red${treasury > 0 && monthly < 0 ? `; ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)} of treasury left` : ''}.`, size: gap });
+    holding.push({ icon: 'crash', label: 'The deficit', says: `The budget is ${pct(gap, 1)} of output in the red${treasury > 0 && monthly < 0 && treasury / -monthly < 60 ? `; ${turnWord(Math.max(1, Math.round(treasury / -monthly)) * 30)} of treasury left` : ''}.`, size: gap });
   } else carrying.push({ icon: 'money', label: 'A surplus', says: `The budget is ${pct(year / l.gdp, 1)} of output in the black.`, size: year / l.gdp });
   const drag = manpowerDrag(nation, populationNow(nation));
   if (drag > 0.002) holding.push({ icon: 'recruit', label: 'Workers in uniform', says: `${Math.round(raisedPersonnel(nation) / 1000)}k people raised for the army would have made ${pct(drag, 1)} of output.`, size: drag });

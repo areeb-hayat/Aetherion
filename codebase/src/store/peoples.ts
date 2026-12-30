@@ -252,6 +252,13 @@ peoples.unrest = (pid) => (peoplesFile.on ? unrestFrom(pid) : 0);
 peoples.kin = (a, b) => (peoplesFile.on ? kinship(a, b) : 0);
 peoples.like = (pid, nation) => { const y = folkOf(nation); if (!y) return 0.5; let v = 0; for (const [i, s] of sharesAt(pid)) { const g = groupOf(i); v += s * (0.6 * likeCulture(g.c, y.c) + 0.4 * likeFaith(g.f, y.f)); } return v; };
 peoples.home = homeSupport;
+let called = { key: -1, by: new Map<string, number>() };
+peoples.willing = (n) => {
+  if (!peoplesFile.on) return 1; const key = stamp(); if (called.key !== key) called = { key, by: new Map() }; let v = called.by.get(n); if (v !== undefined) return v; let all = 0, away = 0;
+  for (const pid of provincesOf(n)) { const k = W().provinces.get(pid)?.data.population ?? 0; all += k; away += k * clamp((wishOf(pid) - P.steps[0]) / (100 - P.steps[0]), 0, 1); }
+  called.by.set(n, (v = 1 - P.service.stay * (all ? away / all : 0))); return v;
+};
+peoples.heart = (n, foe) => { if (!peoplesFile.on) return 1; const a = folkOf(n), b = folkOf(foe); return !a || !b || a.c === b.c ? 1 : 1 - P.service.kin * (a.cultures.find(([c]) => c === b.c)?.[1] ?? 0); };
 peoples.research = (n) => FAITH_LAWS[faithLaw(n)].research;
 let bills = { key: -1, by: new Map<string, number>() };
 /** What its acts cost a country in a year, for each people by what they make: against those of the first day, which its budget holds already. */

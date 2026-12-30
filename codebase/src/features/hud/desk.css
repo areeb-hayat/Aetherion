@@ -12,30 +12,25 @@
 .tape button { position: relative; display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 0 8px; background: transparent; text-align: left; transition: background-color 140ms; }
 .tape button:hover, .tape button[aria-pressed='true'] { background: rgb(from var(--th-brass-deep) r g b / 0.16); }
 .tape button[aria-pressed='true']::after, .tape button.ringed::after { content: ''; position: absolute; inset: auto 6px 0; height: 3px; background: var(--th-action); }
-.tape-row:first-child button { height: 42px; }
-.tape-row:last-child button { height: 44px; }
-.tape-row.tape-forces button { height: 36px; }
-.tape-forces i { font-size: 14px; color: var(--th-muted); }
-.tape-row:nth-child(2) button { height: 44px; }
-.tape .made { border-left: 3px double var(--th-line); }
+.tape-row:first-child button { height: 46px; } .tape-row:nth-child(2) button { height: 52px; } .tape-row.tape-forces button { height: 42px; }
+/* the first of what stands together */
+.tape .made { border-left: 3px double var(--th-ink); }
 .tape .low { background: rgb(from var(--th-war) r g b / 0.14); }
-.tape-stock { display: grid; grid-template-columns: auto auto; column-gap: 6px; line-height: 1.15; }
-.tape-stock i { grid-column: 1 / 3; font-size: 12px; color: var(--th-muted); }
-.tape-stock b { font-size: 14px; }
-.tape-stock small { font-size: 12px; align-self: center; }
-@media (max-width: 1640px) { .tape-stock { grid-template-columns: auto; } .tape-stock i { display: none; } .tape button { padding: 0 5px; gap: 6px; } }
-
-/* -- top right: the end of the turn ------------------------------------------------------------------------------------------------------------- */
+/* a name, and under it the figure with its change */
+.tape-fact, .tape-stock { display: grid; grid-template-columns: auto 1fr; align-items: baseline; column-gap: 6px; line-height: 1.15; min-width: 0; }
+.tape-fact > i, .tape-stock > i { grid-column: 1 / 3; font-size: 12px; color: var(--th-muted); overflow: hidden; text-overflow: ellipsis; }
+.tape-big { font-size: 20px; font-weight: 600; line-height: 1.05; } .tape-forces .tape-big { font-size: 15px; }
+@media (max-width: 1640px) { .tape-row:nth-child(2) .tape-stock { grid-template-columns: auto; } .tape-row:nth-child(2) .tape-stock > i { grid-column: 1; } .tape button { padding: 0 5px; gap: 6px; } }
 .turn { position: absolute; right: 14px; top: 14px; width: 264px; display: flex; flex-direction: column; gap: 6px; }
-.turn-go { position: relative; display: block; width: 100%; height: 80px; overflow: hidden; padding: 0 18px; text-align: left; color: var(--th-on-action); background: linear-gradient(160deg, rgb(255 240 195 / 0.55), transparent 46%), var(--th-paper), var(--th-action);
+.turn-go { position: relative; display: block; width: 100%; height: 96px; overflow: hidden; padding: 0 18px; text-align: left; color: var(--th-on-action); background: linear-gradient(160deg, rgb(255 240 195 / 0.55), transparent 46%), var(--th-paper), var(--th-action);
   box-shadow: inset 0 0 0 2px rgb(from var(--th-brass-deep) r g b / 0.75), inset 0 2px 0 3px rgb(255 240 200 / 0.32), var(--th-shadow-card); transition: translate 90ms, filter 140ms, box-shadow 90ms; }
 .turn-go:hover { filter: brightness(1.06); }
 .turn-go:active { translate: 0 2px; box-shadow: inset 0 0 0 2px rgb(from var(--th-brass-deep) r g b / 0.75), inset 0 3px 6px rgb(0 0 0 / 0.3); }
 .turn-go > span { position: relative; }
 .turn-go b { font-size: 24px; line-height: 1; }
 .turn-week { position: absolute; inset: 0; transform-origin: left; background: rgb(from var(--th-brass-deep) r g b / 0.38); }
-.turn-row { display: flex; height: 38px; }
-.turn-row > button, .turn-row > div > button { height: 38px; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; }
+.turn-row { display: flex; height: 40px; }
+.turn-row > button, .turn-row > div > button { height: 40px; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; }
 .turn-row > * + * { border-left: 1px solid var(--th-hair); }
 .turn-row button:hover:not(:disabled) { background: rgb(from var(--th-brass-deep) r g b / 0.16); }
 .turn-row button:disabled { color: var(--th-muted); opacity: 0.75; }
@@ -210,7 +205,7 @@
 .sheet-tabs button:hover, .sheet-tabs button[aria-selected='true'] { color: var(--th-ink); }
 .sheet-tabs i { position: absolute; inset: auto 0 1px; height: 3px; background: var(--th-action); }
 /* the right-hand side: one sheet, hung under the end of the turn */
-.dock-room { top: 148px; bottom: 14px; right: 14px; }
+.dock-room { top: 168px; bottom: 14px; right: 14px; }
 .hang { position: absolute; z-index: 30; right: 0; top: calc(100% + 8px); width: 330px; max-height: 60vh; padding: 14px; text-align: left; }
 .hang button:hover { background: rgb(from var(--th-brass-deep) r g b / 0.16); }
 .turn-row { position: relative; } .turn-row .turn-find { flex: 1; min-width: 0; }

@@ -22,6 +22,9 @@ import { countriesFor } from '@/store/orgStore';
 import { turnsText } from '@/lib/turnText';
 import { useAccount } from '@/store/accountState';
 import { openTrade, showNation, showPlace } from '@/store/askOrder';
+import { openMeeting } from '@/store/meeting';
+import { neighbours } from '@/sim/graph';
+import { provincesOf } from '@/store/worldStore';
 import { gloryOf } from '@/store/aims';
 import { offers as tradeOffers } from '@/store/dealDesk';
 import { useDialogueStore } from '@/store/dialogueStore';
@@ -204,25 +207,24 @@ function History() {
 function Strength({ me }: { me: string }) {
   const { ledger } = useLedger(), hours = useSimStore((s) => s.gameHours), scar = useEconomyStore((s) => s.growth.scar), years = yearsElapsed(hours);
   // the ranking is closed-form per date, so a game-year is the right grain
-  const ranking = useMemo(() => powerRanking(years), [Math.floor(years)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ranking = useMemo(() => powerRanking(years).filter((r) => r.id === me || r.forces.total >= 0.5), [Math.floor(years)]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = forcesOf(me, years, scar), peak = Math.max(mine.land, mine.air, mine.naval, 1), rank = ranking.findIndex((r) => r.id === me) + 1;
+  const beside = useMemo(() => { const l = new Set<string>(), P = useWorldStore.getState().provinces; for (const p of provincesOf(me)) for (const q of neighbours(p)) { const n = P.get(q)?.nationId; if (n && n !== me) l.add(n); } return ranking.filter((r) => l.has(r.id)); }, [me, ranking]);
+  const rows = (list: typeof ranking) => <ul className="nation-list">{list.map((r) => { const at = ranking.indexOf(r) + 1; return <li key={r.id} className={r.id === me ? 'font-semibold' : ''}><button data-plain data-noorder type="button" onClick={() => openMeeting(r.id)} disabled={r.id === me}><span className="w-8 flex-none text-th-muted">{at}</span><Country id={r.id} className="flex-1" /><span className="nation-bar"><Bar value={r.forces.total / Math.max(1, list[0].forces.total)} color="var(--th-action)" height={10} /></span><b className="w-20 text-right">{Math.round(r.forces.total).toLocaleString('en-US')}</b></button></li>; })}</ul>;
   return (
-    <>
-      <div className="grid grid-cols-3 gap-2">
+    <div className="nation-page"><div>
+      <div className="nation-figures">
         <Cell icon="pay" label="Cost a year" value={money(mine.budget)} />
         <Cell icon="soldiers" label="Soldiers" value={compact(mine.personnel)} title="People in uniform" />
         <Cell icon="machines" label="Of output" value={pct(mine.budget / Math.max(1, ledger?.gdp ?? 1), 1)} title="What the armed forces cost against everything the country makes" />
       </div>
-      <div className="pt-2" title="Numbers and how modern the weapons are, together">
+      <div className="force-bars" title="Numbers and how modern the weapons are, together">
         <ForceBar icon="armour" label="Ground forces" value={mine.land} of={peak} tint={tc.war} />
         <ForceBar icon="jet" label="Air forces" value={mine.air} of={peak} tint={themed.codeBlue} />
         <ForceBar icon="ship" label={mine.naval > 0 ? 'Naval forces' : 'Naval forces: none'} value={mine.naval} of={peak} tint={tc.muted} />
       </div>
-      <p className="pt-1 text-th-label text-th-muted">{rank ? `We are number ${rank} in the world.` : ''} The strongest:</p>
-      {ranking.slice(0, 5).map((r, i) => (
-        <div key={r.id} className={`flex min-h-8 items-center gap-2 border-b border-th-hair text-th-row last:border-b-0 ${r.id === me ? 'font-semibold' : ''}`}><span className="w-4 text-th-muted">{i + 1}</span><Country id={r.id} className="flex-1" /><Bar value={r.forces.total / ranking[0].forces.total} color="var(--th-action)" height={6} className="max-w-20" /><span className="w-16 text-right tabular-nums">{Math.round(r.forces.total).toLocaleString('en-US')}</span></div>
-      ))}
-    </>
+      {beside.length > 0 && <section><h2>Our neighbours</h2>{rows(beside)}</section>}
+    </div><aside><section><h2>The strongest</h2>{rows(ranking.slice(0, 8))}{rank > 8 && <><h2 className="pt-6">Around us</h2>{rows(ranking.slice(rank - 3, rank + 2))}</>}</section></aside></div>
   );
 }
 
@@ -233,7 +235,7 @@ export function TopicBody({ id }: { id: TopicId }) {
   switch (id) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
-    case 'nation.goal': return <><p className="text-th-row font-semibold">What we set out to do</p><OurAims /><Winning /><Section id="goal.glory" title="Our glory" summary={`${gloryOf(me).total} of 100`}><OurGlory /></Section></>;
+    case 'nation.goal': return <div className="nation-page"><div><Winning /></div><aside><section><h2>What we set out to do</h2><OurAims /></section><Section id="goal.glory" title="Our glory" summary={`${gloryOf(me).total} of 100`}><OurGlory /></Section></aside></div>;
     case 'nation.government': return <><Ministers me={me} /><div className="panel-cols"><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><Section id="gov.flag" title="Our flag" picture="prestige"><OurFlag key={me} target={me} /></Section><HomeFront me={me} /></div></>;
     case 'nation.policy': return <><Laws me={me} /><div className="page-more panel-cols"><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></div></>;
     case 'nation.living': return <><Pleas always /><Wishes me={me} /><PeopleSection playerNation={me} /></>;
@@ -272,7 +274,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'world.relations': return <Relations />;
     case 'world.sanctions': return <Sanctions me={me} />;
     case 'world.abroad': return <AbroadTab nation={me} />;
-    case 'world.un': return <><UnTab /><SummitTab /></>;
+    case 'world.un': return <div className="nation-page"><UnTab /><aside><SummitTab /></aside></div>;
   }
 }
 

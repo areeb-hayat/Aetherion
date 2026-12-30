@@ -407,3 +407,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | A vassal can break free by war, by a friend's help, or when its lord is weak; we can help one | `win: 8.` |
 | Great works, one at a time, each with a bonus for ever | `win: 5.` `win: 9.` |
 | After a turn one page: battles, losses, land, what is finished, what runs short, what others did, and what needs an answer with its button | `win: 10.` |
+| Header grouped by meaning, similar figures together | `hud: 1.` |
+| Minorities ask for schools and holy places; fewer volunteers; half a heart against kin | `pleas: 4.` |
+| Police hold caught agents | `agents: 6.` |
+| Cyber command attacks grids and factories, and guards ours | `war model: runways, stocks` |

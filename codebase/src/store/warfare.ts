@@ -30,6 +30,7 @@ import { MAP } from '@/config/gameConfig';
 import { bumpAnger } from '@/store/occupation';
 import { useUnitStore, mapEnemies, coBelligerents, controllerOf } from '@/store/unitStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
+import { hitBuilding, sitesCoded, useBuildingStore } from '@/store/buildings';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -252,23 +253,30 @@ export function seaHazardsDay(units: readonly Unit[]): Map<string, number> {
 /* -- cyber ------------------------------------------------------------------- */
 
 /** Black out a province's grid by network attack. */
-export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: boolean; reason?: string; worked?: boolean; traced?: boolean } {
+export const hasCommand = (n: string): boolean => sitesCoded(CYBER.command.code).some((s) => s.nation === n && s.doneAt <= useSimStore.getState().gameHours);
+/** The chance that an attack of `by` on `on` works. */
+export const cyberOdds = (by: string, on: string): number => ((knows(on, 'cyber') ? CYBER.defendedOdds : CYBER.odds) + (hasCommand(by) ? CYBER.command.adds : 0)) * (hasCommand(on) ? CYBER.command.guards : 1);
+/** The factories that stand in a province: what a cyber attack can wreck. */
+export const worksThere = (pid: number) => (useBuildingStore.getState().sites[pid] ?? []).filter((s) => s.code.startsWith('IND-') && s.doneAt <= useSimStore.getState().gameHours);
+export function cyberAttack(pid: number, nation = playerActor() ?? '', what: 'grid' | 'works' = 'grid'): { ok: boolean; reason?: string; worked?: boolean; traced?: boolean } {
   const t = useSimStore.getState().gameHours;
   if (!knows(nation, 'cyber')) return { ok: false, reason: 'Needs research: Cyber warfare' };
   const owner = controllerOf(pid);
   if (!owner || owner === nation) return { ok: false, reason: 'Pick a province of another nation' };
+  if (what === 'works' && !hasCommand(nation)) return { ok: false, reason: 'Only a cyber command reaches into factories' };
+  if (what === 'works' && !worksThere(pid).length) return { ok: false, reason: 'No factory stands there' };
   const c = computingOf(nation); if (c.made - c.used < COMPUTING.attack) return { ok: false, reason: c.made ? 'Our data centres are busy with research' : 'Needs Computing: build a data centre' };
   const last = useWarfare.getState().cyberAt[nation];
   if (last !== undefined && t - last < CYBER.cooldownDays * DAY) return { ok: false, reason: `Our access takes time to rebuild (${turnWord(Math.ceil(CYBER.cooldownDays - (t - last) / DAY))})` };
   useWarfare.setState((s) => ({ cyberAt: { ...s.cyberAt, [nation]: t } }));
   const key = `cyber:${nation}:${pid}:${Math.floor(t / DAY)}`;
-  const worked = draw(key) < (knows(owner, 'cyber') ? CYBER.defendedOdds : CYBER.odds);
+  const worked = draw(key) < cyberOdds(nation, owner);
   const traced = draw(`${key}:trace`) < CYBER.traced;
-  if (worked) useUnitStore.getState().knockOut(pid, 'POWER', CYBER.days);
+  if (worked && what === 'works') for (const s of worksThere(pid)) hitBuilding(s.id, 'sabotage', t, CYBER.wrecks); else if (worked) useUnitStore.getState().knockOut(pid, 'POWER', CYBER.days);
   if (traced) useDiplomacyStore.getState().applyDelta(owner, nation, CYBER.opinion);
   const me = playerActor();
-  if (nation === me) notify('MEDIUM', worked ? `${placeName(pid)} goes dark` : `The attack on ${placeName(pid)} fails`, traced ? `${nationName(owner)} has traced it to us.` : 'Nobody can prove it was us.');
-  else if (owner === me && worked) notify('HIGH', `Cyber attack blacks out ${placeName(pid)}`, traced ? `Traced to ${nationName(nation)}.` : 'We cannot tell who did it.');
+  if (nation === me) notify('MEDIUM', worked ? what === 'works' ? `The machines of ${placeName(pid)} run wild` : `${placeName(pid)} goes dark` : `The attack on ${placeName(pid)} fails`, traced ? `${nationName(owner)} has traced it to us.` : 'Nobody can prove it was us.');
+  else if (owner === me && worked) notify('HIGH', what === 'works' ? `Cyber attack wrecks the factories of ${placeName(pid)}` : `Cyber attack blacks out ${placeName(pid)}`, traced ? `Traced to ${nationName(nation)}.` : 'We cannot tell who did it.');
   return { ok: true, worked, traced };
 }
 

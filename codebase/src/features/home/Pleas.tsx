@@ -36,7 +36,7 @@ function Plea({ p }: { p: PleaView }) {
             {p.instead && <Button disabled={!!blocked} title={blocked ?? 'It helps a little too, and is worth a little less to them.'} onClick={() => does(`Promise ${p.place}: ${p.instead!.label.toLowerCase()}`, () => promisePlea(p.id, true))}>Offer {p.instead.label.toLowerCase()}</Button>}
             <Button data-noorder onClick={() => setNo(true)}>Say no</Button>
           </>}
-          {p.promised && !p.started && <Button kind="primary" onClick={() => does(`${p.short} in ${p.place}`, () => beginPlea(p.id))}>{L.codes.length ? `Build it${cost ? `, ${money(cost)}` : ''}` : p.lack === 'road' ? 'Lay the road' : 'Repair it'}</Button>}
+          {p.promised && !p.started && <Button kind="primary" onClick={() => does(`${p.short} in ${p.place}`, () => beginPlea(p.id))}>{L.codes.length ? `Build it${cost ? `, ${money(cost)}` : ''}` : p.lack === 'road' ? 'Lay the road' : p.lack === 'repair' ? 'Repair it' : 'Grant it'}</Button>}
           <Button data-noorder onClick={() => showPlace(p.pid)}>Show me</Button>
         </div>
         {no && <div className="noes" data-testid="plea-no">

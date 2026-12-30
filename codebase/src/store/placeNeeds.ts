@@ -22,6 +22,9 @@ import { useDisasters } from '@/store/disasterState';
 import { useNotificationStore } from '@/store/notificationStore';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { usePleas, type Plea } from '@/store/pleaState';
+import { actsAt, actsOn, folkOf, setAct, wantsOf } from '@/store/peoples';
+import { faithName, peopleName } from '@/sim/peoples';
+import type { ActId } from '@/config/peoples';
 import { peopleOf } from '@/store/provinceLife';
 import { linkBlock, useRoadStore } from '@/store/roadStore';
 import { useSimStore } from '@/store/simStore';
@@ -52,6 +55,9 @@ const far = (d: number | null, what: string): string => (d === null ? `There is 
 /** What can be begun there today, or once there is money and goods: not what the ground or the law forbids. */
 function possible(codes: readonly string[], pid: number, n: string): string | null { return codes.find((c) => { const why = startBlock(c, pid, n); return !why || /money|short|store|goods|treasury|afford|cost/i.test(why); }) ?? null; }
 
+/** Has a people or a faith this right already, there or everywhere? */
+const granted = (pid: number, n: string, t: string, act: ActId): boolean => act in actsAt(pid, n, t) || act in actsOn(n, t);
+const ACT_OF: Partial<Record<LackId, ActId>> = { tongue: 'tongue', shrine: 'shrines' };
 /** Everything one province lacks, the worst first. */
 export function lacksAt(pid: number, n = W().provinces.get(pid)?.nationId ?? ''): Lack[] {
   const p = W().provinces.get(pid), pop = peopleOf(pid), out: Lack[] = []; if (!p || p.isSea || !n || pop < 50_000 || controllerOf(pid) !== n) return out;
@@ -78,6 +84,12 @@ export function lacksAt(pid: number, n = W().provinces.get(pid)?.nationId ?? '')
   if (!has(pid, ['CIV-05'])) { const foe = [...neighbours(pid)].map((q) => W().provinces.get(q)?.nationId).find((x) => x && x !== n && (d.wars[[n, x].sort().join('|')] || d.opinionOf(x, n) < -45)); if (foe) put('shelter', d.wars[[n, foe].sort().join('|')] ? 0.9 : 0.5, `${W().nations.get(foe)?.name ?? 'The enemy'} is just across the border, and there is nowhere to hide from its aircraft.`); }
   const hurt = developmentsAt(pid).filter((x) => x.state === 'pillaged'); if (hurt.length) out.push({ id: 'repair', pid, size: clamp(0.45 + 0.15 * hurt.length), says: hurt.length === 1 ? `The ${hurt[0].kind.toLowerCase()} lies in ruins since it was hit.` : `${hurt.length} works lie in ruins since they were hit.`, code: hurt[0].id });
   const smoke = sitesAt(pid).filter((s) => (BUILDING_BY_CODE.get(s.code)?.eff.pollution ?? 0) >= 7).length; if (smoke >= 2 && !has(pid, ['LIF-06', 'PWR-04', 'PWR-03'])) put('air', clamp(0.3 + 0.15 * smoke), `${smoke} chimneys stand over the town. The washing is grey before it dries.`);
+  const own = folkOf(n); if (own) {
+    const by = (key: 'c' | 'f') => { const m = new Map<string, { share: number; wish: number }>(); for (const x of wantsOf(pid)) if (x[key] !== own[key] && x[key] !== 'none') { const y = m.get(x[key]) ?? { share: 0, wish: 0 }; m.set(x[key], { share: y.share + x.share, wish: Math.max(y.wish, x.wish) }); } return [...m].sort((a, b) => b[1].share - a[1].share)[0]; };
+    const c = by('c'), f = by('f');
+    if (c && c[1].share >= 0.3 && !granted(pid, n, c[0], 'tongue')) out.push({ id: 'tongue', pid, size: clamp(0.25 + c[1].share * 0.25 + c[1].wish / 160), says: `${Math.round(c[1].share * 100)} in 100 here are ${peopleName(c[0])}. Their children learn in a language they do not speak at home.`, code: c[0] });
+    if (f && f[1].share >= 0.3 && !granted(pid, n, `f:${f[0]}`, 'shrines')) out.push({ id: 'shrine', pid, size: clamp(0.2 + f[1].share * 0.25 + f[1].wish / 160), says: `${Math.round(f[1].share * 100)} in 100 here are of another faith: ${faithName(f[0])}. The roofs of their holy places are falling in, and nobody guards them.`, code: `f:${f[0]}` });
+  }
   return out.sort((a, b) => b.size * LACKS[b.id].weight - a.size * LACKS[a.id].weight || (a.id < b.id ? -1 : 1));
 }
 let farm: { at: number; n: string; by: Map<number, string> } = { at: -1, n: '', by: new Map() };
@@ -105,11 +117,12 @@ const wanted = (p: Plea): readonly string[] => (p.less ? [p.code] : [...LACKS[p.
 function met(p: Plea): boolean {
   const h = now(); if (p.lack === 'road') return Object.keys(useRoadStore.getState().links).some((k) => k.split('|').includes(String(p.pid)));
   if (p.lack === 'repair') return !developmentsAt(p.pid).some((x) => x.state === 'pillaged' || x.state === 'repairing');
+  const act = ACT_OF[p.lack]; if (act) return granted(p.pid, me(), p.code, act);
   const codes = wanted(p); return sitesAt(p.pid).some((s) => codes.includes(s.code) && s.since >= p.at && s.doneAt <= h);
 }
 /** Work on it goes on. */
 function begun(p: Plea): Site | undefined { const codes = wanted(p); return sitesAt(p.pid).find((s) => codes.includes(s.code) && s.since >= p.at); }
-const termOf = (lack: LackId, code: string, pid: number): number => (lack === 'road' ? PLEA.roadTurns : lack === 'repair' ? PLEA.repairTurns : Math.ceil((priceOfBuild(code, pid)?.turns ?? 20) * PLEA.slack) + PLEA.spare);
+const termOf = (lack: LackId, code: string, pid: number): number => (lack === 'road' ? PLEA.roadTurns : lack === 'repair' || ACT_OF[lack] ? PLEA.repairTurns : Math.ceil((priceOfBuild(code, pid)?.turns ?? 20) * PLEA.slack) + PLEA.spare);
 export interface PleaView extends Plea { place: string; says: string; why: string; short: string; who: string; people: number; size: number; turnsLeft: number; term: number; started: boolean; /** Turns until it stands, while it is being built. */ ready: number | null; instead: { code: string; label: string } | null }
 export function pleaViews(h = now()): PleaView[] {
   return S().list.map((p) => {
@@ -132,13 +145,14 @@ export function beginPlea(id: string): { ok: boolean; reason?: string } {
   const p = S().list.find((x) => x.id === id); if (!p) return { ok: false, reason: 'They no longer ask for it' }; if (begun(p)) return { ok: false, reason: 'It is being built' };
   if (p.lack === 'road') return p.to === undefined ? { ok: false, reason: 'There is nowhere to go' } : useRoadStore.getState().lay(p.pid, p.to, 1);
   if (p.lack === 'repair') { const l = developmentsAt(p.pid).filter((x) => x.state === 'pillaged'); let r: { ok: boolean; reason?: string } = { ok: false, reason: 'Nothing is broken' }, any = false; for (const x of l) { r = repair(x.id); any ||= r.ok; } return any ? { ok: true } : r; }
+  const act = ACT_OF[p.lack]; if (act) return setAct(me(), p.code, act, true, p.pid);
   return build(p.code, p.pid);
 }
 /** Is it true, what we say no with? */
 export function noHolds(id: string, why: NoId): boolean {
   const p = S().list.find((x) => x.id === id), n = me(); if (!p) return false;
   if (why === 'war') return Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === n || w.defender === n);
-  if (why === 'money') { const c = p.code ? priceOfBuild(p.code, p.pid)?.cost ?? 0 : 0; return useSimStore.getState().treasury < Math.max(1, c) * 1.5; }
+  if (why === 'money') { const c = p.code && LACKS[p.lack].codes.length ? priceOfBuild(p.code, p.pid)?.cost ?? 0 : 0; return useSimStore.getState().treasury < Math.max(1, c) * 1.5; }
   const mine = lacksAt(p.pid).find((x) => x.id === p.lack); return !mine || lacksOfCountry().filter((x) => x.pid !== p.pid && x.size > mine.size + 0.05).length >= 3;
 }
 export function refusePlea(id: string, why: NoId): { ok: boolean; reason?: string; says?: string } {

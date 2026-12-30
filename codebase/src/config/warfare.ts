@@ -78,6 +78,8 @@ export const CYBER = {
    *  itself knows cyber defence. */
   odds: 0.7,
   defendedOdds: 0.35,
+  /** A cyber command of the attacker adds this; one of the defender leaves this part of the chance. What an attack on factories takes off the health of each. */
+  command: { code: 'GOV-06', adds: 0.15, guards: 0.5 }, wrecks: 0.35,
   /** Days the province's grid is dark. */
   days: 10,
   /** Chance it is traced, and what that costs in opinion. */
