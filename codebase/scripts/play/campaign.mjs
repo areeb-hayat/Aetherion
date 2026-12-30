@@ -44,6 +44,10 @@ const jobs = {
     const b = await click(`${id('all-factories')} button`, /^(Build|Make|Research|Go on|Study)/); if (!b) { const r = await say(id('all-factories')); await clean(); return done('factory', !/rests/.test(r), `rests, and no button: ${r.slice(0, 100)}`); }
     await sleep(200); const left = await say('.fac-bad'); await clean(); return done('factory', !left, left.slice(0, 100));
   },
+  async learn() { // the page of our laboratories: the first open project, begun
+    await click('[data-lens=economy]'); await sleep(400); await click(`${id('page-panel')} button`, /^Research/); await sleep(700); const many = await has('.page-go'); let go = many ? await click('.page-go') : null;
+    if (!go && (await click(`${id('page-panel')} button`, /\d+ turns/, turn % Math.max(1, await has(`${id('page-panel')} button`, /\d+ turns/))))) { await sleep(300); go = await click('.page-go'); } const s = go ? '' : (await say(id('page-panel'))).slice(-200); await clean(); return done('learn', !!go, `nothing to begin: ${s}`);
+  },
   async study() {
     if (!(await click(id('factories')))) return null; await click(`${id('all-factories')} button`, /factory|shipyard/, turn % Math.max(1, await has(`${id('all-factories')} button`, /factory|shipyard/))); if (!(await click('.fac-top button', /^Research/))) { await clean(); return done('study', false, 'no research tab'); }
     const r = (await has('.fac-go')) ? await click('.fac-go') : (await click('.fac-body button', /turns?/)) && await click('.fac-go'); const why = await say('.fac-bad'); await clean(); return done('study', !!r && !why, why.slice(0, 90) || 'nothing to study here');
@@ -71,7 +75,7 @@ const jobs = {
   },
   async repair() {
     if (!(await state(`return (await I('store/damage')).brokenAll().filter(b=>!b.mending&&!b.reason).length`))) return null;
-    await click('[data-lens=economy]'); await click(`${id('dock')} button`, /^Being built/); const b = await click(`${id('dock')} button`, /^Repair/); const s = b ? '' : await say(id('dock')); if (await has(id('confirm-go'))) await click(id('confirm-go')); await clean(); return done('repair', !!b, `no Repair button: ${s.slice(0, 160)}`);
+    await click('[data-lens=economy]'); await sleep(400); await click(`${id('page-panel')} button`, /^Being built/); await sleep(400); const b = await click(`${id('page-panel')} button`, /^(Repair|Build it again)/); await sleep(300); const s = b ? '' : await say(id('page-panel')); if (await has(id('confirm-go'))) await click(id('confirm-go')); await clean(); return done('repair', !!b, `no Repair button: ${s.slice(0, 160)}`);
   },
   async goon() {
     if (!(await state(`return Object.keys((await I('store/works')).useWorks.getState().waits).length`))) return null; if (await has('button', /^Go on/)) { await click('button', /^Go on/); await clean(); return done('go on', true); }
@@ -112,7 +116,7 @@ else if (!again) {
   await click('.tape .ringed'); await sleep(1200); await click('[data-ring=chance].hud-lit'); await click(id('confirm-go')); await sleep(1400); await click(id('first-mark')); await sleep(900); await click(`${id('factory-picked')} .fac-go, .fac-go`); await key('Escape'); await sleep(1600); await click(id('first-mark')); await sleep(700); await click(id('interact')); await sleep(900); await key('Escape'); await sleep(600); log(`first steps by clicks: at the end "${await say(id('welcome'))}"`); await shot('start');
 }
 const now = () => js(`+(document.querySelector('[data-testid=end-turn]')?.innerText.match(/Turn (\\d+)/)?.[1]??0)`);
-turn = Number(await now()); log(`turn ${turn}`); const order = ['build', 'factory', 'build', 'meet', 'study'];
+turn = Number(await now()); log(`turn ${turn}`); const order = ['build', 'factory', 'learn', 'build', 'meet', 'study'];
 while (turn < TURNS) {
   if ((await js('typeof __all')) !== 'function') { await js(HELP); if (!(await has(id('end-turn')))) { log(`turn ${turn}: the page has gone back to the title`); break; } }
   if ((await letters()) === 'end') { log(`the campaign has ended on turn ${turn}`); await shot('end'); break; }

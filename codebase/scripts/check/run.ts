@@ -138,7 +138,7 @@ import { legacyView, newspaper } from '@/store/legacy';
 import { blockadeCuts, publishBlockade, seaCuts, straitsHeld } from '@/sim/damageChannel';
 import { publishRaisedOf as publishRaisedOfFn } from '@/store/unitStore';
 import { airSelfCheck } from '@/sim/air';
-import { overflightBlocker, stockOf, spendStock, civilianDead, cyberAttack, cyberOdds, laySeaMines, seaHazardsDay, useWarfare } from '@/store/warfare';
+import { overflightBlocker, roundsOf, stockOf, spendStock, civilianDead, cyberAttack, cyberOdds, laySeaMines, seaHazardsDay, useWarfare } from '@/store/warfare';
 import { promise, payAid } from '@/store/pledges';
 import { KEEP_MOST as KEEP_MOST_CK, MODELS, MUNITIONS, ENGAGES, modelByCode as modelByCodeCk } from '@/config/models';
 import { recoveryPerDay as recoveryPerDayCk } from '@/store/unitStore';
@@ -4667,8 +4667,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(Math.abs((u(bat.id)!.salvos ?? 10) - (10 - 1 + 1 / 3)) < 1e-9, `a salvo is spent and a third of the next brought up (${(u(bat.id)!.salvos ?? 10).toFixed(2)} in hand)`);
     const hit = before.map(([id, st]) => 1 - (u(id)?.strength ?? 0) / st);
     ok(hit.every((h) => h > 0), `the brigades are hit (${hit.map((h) => pct(h, 1)).join(' ')})`);
-    advance(20);
-    ok((u(bat.id)!.salvos ?? 10) <= 1 + 1e-9, `three weeks of daily salvos empty the battery: it fires as fast as the next is brought up, one in three days (${(u(bat.id)!.salvos ?? 0).toFixed(2)} in hand) — the missiles run out, not the launchers`);
+    let least = 10; for (let i = 0; i < 20; i++) { advance(1); least = Math.min(least, u(bat.id)!.salvos ?? 10); } const left = roundsOf('IND').SRBM; // (once the country has none in store either, the launchers wait)
+    ok(least < 1 && ((u(bat.id)!.salvos ?? 10) <= 1 + 1e-9 || left < 12), `three weeks of daily salvos empty the battery: it fires as fast as the next is brought up, one in three days (${(u(bat.id)!.salvos ?? 0).toFixed(2)} in hand) — the missiles run out, not the launchers; ${left} left in the country`);
     const pakIntercepts = units().filter((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_MEDIUM')).reduce((n, x) => n + x.record.intercepts, 0);
     ok(pakIntercepts >= 0, `(Pakistan's air defences in range intercepted ${pakIntercepts.toFixed(0)} missiles)`);
 

@@ -960,3 +960,14 @@ Opened with an empty profile, driven by real clicks (`scripts/play/measure.mjs`)
 - **Alliances had become cheap:** trade and courting make friends now, and 149 pairs were allied after eight years (29 in 0.11.0). Each alliance a country has makes its next one harder to give (`QUARREL.ally`): 36, and the pairs make sense (Argentina and Brazil, Russia and Syria).
 - **Speed.** Measured alone, the new weekly work had made the world 1.75 times as dear as 0.11.0. The dearest part, who courts whom and who likes whom, asks its cheap questions first now, and the others court every other turn. A quiet turn takes 0.98 s to watch (0.93 before), a turn in a world war 2.2 s (2.0 before). The rest is the price of deals, agents, Power and the used market. The limits for a single day were rewritten: the week's reckoning falls on one day, cut up among the pictures.
 - Checks: `cure: 1` and `2`, `rest: 1` to `4`, `start: 2b`. Pictures: `docs/img/clear-play/16-*.jpg`.
+
+# Domination (2026-12-29 and 30)
+
+Prompt: the owner's messages, gathered in `docs/SPEC_DOMINATION.md`. Built in the slices of its section 18, one commit each, on the branch `domination`. What each slice holds is in its commit; what proves it is in `docs/trace/ALL.md`.
+
+## Whole games by clicks
+A program plays the running app with the mouse only (`scripts/play/campaign.mjs`): it takes the advice, builds, studies, buys, meets countries, answers letters, attacks when at war, and writes down every button that leads nowhere.
+
+| Country | Turns | What it showed, and what was done |
+|---|---|---|
+| Kenya (weak) | 60 | No dead end. Oil prices went up and down every turn: they now go half of the way. Every region's paper told the same stories: each now has its own. |

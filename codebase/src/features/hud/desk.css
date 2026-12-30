@@ -225,3 +225,6 @@
 .tile { position: relative; } .tile-sign { position: absolute; left: 5px; top: 5px; display: grid; width: 22px; height: 22px; place-items: center; background: var(--th-panel); color: var(--th-ink); } .tile-off .tile-sign { opacity: 0.7; }
 .strike-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 13px; line-height: 1.2; } .strike-sums h3 { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; } .strike-sums p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strike-uses { grid-column: 1 / -1; }
+
+/* a question asked from a full page lies in front of it */
+.ask-over { position: fixed; inset: 0; z-index: 58; display: grid; place-items: center; background: rgb(0 0 0 / 0.45); pointer-events: auto; }

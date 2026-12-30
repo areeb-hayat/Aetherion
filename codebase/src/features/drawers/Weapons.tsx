@@ -46,11 +46,10 @@ export function Weapons({ me }: { me: string }) {
   };
   return (
     <div className="arms-page" data-testid="weapons">
-      <section><h2>In store</h2><div className="arms-cards">
+      <section><header className="flex items-center gap-2 pb-3"><h2 className="flex-1 !m-0">In store</h2><Button data-noorder onClick={() => openMarket('sale')}>Arms market</Button><Button data-noorder onClick={() => openTopic('army.paths')}>How to get a weapon</Button></header><div className="arms-cards">
         {([...kinds, 'interceptor'] as (MissileId | 'interceptor')[]).map((k) => { const d = k === 'interceptor' ? 'INTERCEPTOR' : k; return (
           <article key={k}><Shot src={pathShot(d)} className="shot" /><div><h3>{k === 'interceptor' ? 'Interceptors' : MISSILES[k].short}</h3><b>{cur[k].toLocaleString('en-US')}</b><p>{k === 'interceptor' ? 'Fired by themselves at what comes in. Built back a little every four turns.' : `${purposeOf(k)} Reaches ${MISSILES[k].reach} provinces.`}</p></div></article>); })}
       </div>{!kinds.length && <p>We have no missiles. A missile factory makes them, or the arms market sells them.</p>}
-        <div className="flex gap-2 pt-4"><Button data-noorder onClick={() => openMarket('sale')}>Arms market</Button><Button data-noorder onClick={() => openTopic('army.paths')}>How to get a weapon</Button></div>
       </section>
       <aside>
         <h2>Cyber attack</h2>

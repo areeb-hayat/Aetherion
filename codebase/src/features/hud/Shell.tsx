@@ -1,5 +1,7 @@
 /** What the map is waiting for, what an order will do, and the list of the orders given. */
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { usePages } from '@/store/pages';
 import { OddsBar } from '@/ui/kit/pictures';
 import { Flag } from '@/ui/Flag';
 import { Painted } from '@/ui/icons/Painted';
@@ -32,7 +34,7 @@ const packed = (all: string[]) => [...all.slice(0, 1), ...all.slice(1).sort((a, 
 function ConfirmName({ name }: { name: NonNullable<Confirm['name']> }) { const [, again] = useState(0); return <NameField value={name.of()} shuffle={() => { name.shuffle(); again((n) => n + 1); }} set={(v) => { name.set(v); again((n) => n + 1); }} />; }
 const refuse = () => { const c = useUIStore.getState().confirm; useUIStore.getState().setConfirm(null); c?.no?.go(); };
 export function OrderBar() {
-  const attack = useAttack((s) => s.now), confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick);
+  const attack = useAttack((s) => s.now), confirm = useUIStore((s) => s.confirm), pick = useUIStore((s) => s.pick), page = usePages((s) => !!s.now), over = useUIStore((s) => s.topic !== null) || page;
   useEffect(() => { document.body.classList.toggle('picking', !!pick); return () => document.body.classList.remove('picking'); }, [pick]);
   useEffect(() => {
     if (!confirm && !pick) return;
@@ -47,7 +49,7 @@ export function OrderBar() {
   }, [confirm, pick]);
   const picked = useUnitMarkerStore((s) => s.selectedUnit ?? s.group[0]), who = confirm && picked ? useUnitStore.getState().units.find((u) => u.id === picked) : undefined;
   if (confirm?.attack && attack) return <AttackRow f={attack} refuse={refuse} />;
-  if (confirm) return (
+  const bar = confirm && (
     <Dealt><div role="status" data-testid="confirm-bar" className="paper order">
       {confirm.unit ? <Shot src={pathShot(confirm.unit)} className="order-shot" /> : confirm.code ? <Shot src={shotOfBuilding(confirm.code)} className="order-shot" /> : who && <Shot src={shotOfUnit(who)} className="order-shot" />}
       <div className="order-says"><h2>{confirm.title}</h2>{confirm.why && <p data-testid="confirm-why" className="!text-th-war font-semibold">{confirm.why}</p>}{confirm.odds && <OddsBar share={confirm.odds.share} colors={colorsOf(confirm.odds.us, confirm.odds.them)} says={confirm.odds.says} left={<Flag iso2={flagOf(confirm.odds.us)} className="h-4" />} right={<Flag iso2={flagOf(confirm.odds.them)} className="h-4" />} />}{confirm.name && <ConfirmName name={confirm.name} />}{confirm.detail && <ul>{packed(confirm.detail.split(/ · |(?<=[.!?]) (?=[A-Z])/)).map((x, i) => <li key={i}>{x.replace(/^./, (c) => c.toUpperCase()).replace(/\.$/, '')}</li>)}</ul>}</div>
@@ -58,6 +60,8 @@ export function OrderBar() {
       </div>
     </div></Dealt>
   );
+  // asked from a full page: it lies in front of the page, not on the table behind it
+  if (bar) return over ? createPortal(<div data-hud className="ask-over" onClick={(e) => { if (e.target === e.currentTarget) refuse(); }}>{bar}</div>, document.body) : bar;
   if (pick) return (
     <Dealt><div role="status" data-testid="pick-bar" className="paper order order-pick">
       {pick.placing ? <Shot src={pathShot(pick.placing)} className="order-shot" /> : <Painted name="aim" size={32} />}<div className="order-says"><h2>{pick.label}</h2><p>The places that can be picked are lit on the map.</p></div>
