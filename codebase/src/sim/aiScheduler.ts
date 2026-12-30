@@ -24,6 +24,7 @@ import { assimilationWeek } from '@/store/assimilation';
 import { namesTurn } from '@/store/ownNames';
 import { sweep } from '@/store/release';
 import { standingWeek } from '@/store/standing';
+import { usePolicyStore } from '@/store/policyStore';
 import { goalsDay } from '@/store/goals';
 import { aimsWeek } from '@/store/aims';
 import { alliesSteps } from '@/store/allies';
@@ -426,7 +427,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(bites(() => landWarSteps(gameHours)));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); });
-    push(() => { standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); unpaidWeek(gameHours); });
+    push(() => { usePolicyStore.getState().turn(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); unpaidWeek(gameHours); });
     if (influenceDue(gameHours)) { push(bites(() => influenceSteps(gameHours))); push(bites(courtingSteps)); } // what everybody's voice in the world brings in (store/influenceIncome)
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });

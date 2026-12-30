@@ -72,6 +72,8 @@ import { ActiveWars, ForceBar, NuclearRelease, OrderOfBattle } from '@/features/
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
 import { OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
+import { Ministers } from '@/features/drawers/Ministers';
+import { Laws } from '@/features/pages/LawsPage';
 import { ArmyGroups } from '@/features/units/ArmyGroup';
 import { Winning } from '@/features/winning/Winning';
 import { GetMoney, WaitingWorks } from '@/features/money/Money';
@@ -226,8 +228,8 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'waiting': return <Waiting me={me} />;
     case 'nation.summary': return <Overview ledger={ledger} treasury={treasury} />;
     case 'nation.goal': return <><p className="text-th-row font-semibold">What we set out to do</p><OurAims /><Winning /><Section id="goal.glory" title="Our glory" summary={`${gloryOf(me).total} of 100`}><OurGlory /></Section></>;
-    case 'nation.government': return <><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><Section id="gov.flag" title="Our flag" picture="prestige"><OurFlag key={me} target={me} /></Section><HomeFront me={me} /></>;
-    case 'nation.policy': return <><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></>;
+    case 'nation.government': return <><Ministers me={me} /><div className="panel-cols"><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><Section id="gov.flag" title="Our flag" picture="prestige"><OurFlag key={me} target={me} /></Section><HomeFront me={me} /></div></>;
+    case 'nation.policy': return <><Laws me={me} /><div className="page-more panel-cols"><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></div></>;
     case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;
     case 'people.security': return <SecurityTab nation={me} />;
     case 'people.standing': return <StandingTab nation={me} />;

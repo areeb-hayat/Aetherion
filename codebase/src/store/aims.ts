@@ -177,8 +177,9 @@ function ensure(): State | null {
   const us = playerActor(); if (!us || useEconomyStore.getState().ledger?.id !== us) return null;
   if (S().nation === us) return S();
   const specs = aimsFor(us), asked: Record<string, number[]> = {}; for (const a of specs) if (a.k === 'land') for (const x of a.who) asked[x] = provincesOf(x).filter((p) => !useWorldStore.getState().provinces.get(p)?.isSea);
-  useAims.setState({ ...fresh(), nation: us, at: now(), land: provincesOf(us).length, whole: now(), asked, world: economies().world, start: { [us]: startOf(us) } });
-  useAims.setState({ aims: specs.map((spec) => { const from = figure(spec, us); return { spec, from, to: markOf(spec, from) }; }) });
+  // (written without telling anybody: it is first asked for while the screen is being drawn, and whoever asks reads it right after)
+  Object.assign(S(), { ...fresh(), nation: us, at: now(), land: provincesOf(us).length, whole: now(), asked, world: economies().world, start: { [us]: startOf(us) } });
+  Object.assign(S(), { aims: specs.map((spec) => { const from = figure(spec, us); return { spec, from, to: markOf(spec, from) }; }) });
   return S();
 }
 

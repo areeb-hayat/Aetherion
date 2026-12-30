@@ -26,6 +26,8 @@ import { ArmsMarketHost } from '@/features/market/ArmsMarket';
 import { OrderAsk } from '@/features/market/OrderAsk';
 import { MeetingHost } from '@/features/meeting/MeetingHost';
 import { PageHost } from '@/features/pages/PageHost';
+import { PanelPage } from '@/features/pages/PanelPage';
+import { PlacePage } from '@/features/pages/PlacePage';
 import { PeopleScreens } from '@/features/theatre/PeopleScreens';
 import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
@@ -329,6 +331,8 @@ export default function App() {
           <ArmsMarketHost />
           <OrderAsk />
           <MeetingHost />
+          <PanelPage />
+          <PlacePage />
           <PageHost />
           <TheatreHost />
           <PeopleScreens />

@@ -100,7 +100,7 @@ export function GetMoney() {
   const run = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible now');
   return (
     <div data-testid="get-money">
-      <p className="text-th-row">{treasury < 0 ? `We are ${money(-treasury)} below zero.` : n === null ? 'We take in more than we spend.' : `At this rate our money lasts ${n > 104 ? 'more than two years' : n < 1 ? 'less than one turn' : turnsText(n)}.`}</p>
+      <p className="text-th-row">{treasury < 0 ? `We are ${money(-treasury)} below zero.` : n === null ? (nextTurnMoney().bonds > 0 ? 'We spend more than we take in; the bonds we sell each turn cover it.' : 'We take in more than we spend.') : `At this rate our money lasts ${n > 104 ? 'more than two years' : n < 1 ? 'less than one turn' : turnsText(n)}.`}</p>
       <Way test="goods" name="Sell goods" says={spare.length ? 'We make more of these than we use. Paid as they leave.' : 'We have nothing over just now.'}>{spare.length > 0 && <div className="flex flex-wrap gap-1">{spare.map((r) => <Button key={r.id} data-noorder icon={r.id} onClick={() => openGood(r.id, 'sell')}>{STOCKS[r.id].label}</Button>)}</div>}</Way>
       <Bonds />
       <Way test="loan" name="Borrow from a country" says={offers.length ? 'All of it at once. Their rivals will not like it.' : 'Nobody would lend to us now. Friendly countries do.'}>

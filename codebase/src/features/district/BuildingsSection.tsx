@@ -7,7 +7,8 @@ import { earningsOf, type Earning } from '@/store/earnings';
 import { Paused } from '@/features/money/Money';
 import { turnWord } from '@/lib/turnText';
 import { useState } from 'react';
-import { Button, Chip, Meter } from '@/ui/kit';
+import { Shot, shotOfBuilding, shotOfNamed } from '@/features/living/Shot';
+import { Button, Meter } from '@/ui/kit';
 import { DevGlyph } from '@/features/paper/paper';
 import { assetByCode } from '@/features/units3d/catalog';
 import { useWorldStore } from '@/store/worldStore';
@@ -49,7 +50,7 @@ export function Works({ d, pid, onSay }: { d: DevelopmentView; pid: number; onSa
 }
 
 /** What stands in the province: its state, its earnings, what can be raised or repaired. Building something new is done on the table (features/hud/BuildRow). */
-export function BuildingsSection({ pid }: { pid: number }) {
+export function BuildingsSection({ pid, onBuild }: { pid: number; onBuild?: () => void }) {
   useBuildingStore((s) => s.sites);
   useBuildingStore((s) => s.hurt);
   useRiverPorts((s) => s.built);
@@ -58,7 +59,7 @@ export function BuildingsSection({ pid }: { pid: number }) {
   const report = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
   // slot developments are listed above; here they only matter when damaged
   const standing = developmentsAt(pid).filter((d) => d.code !== null || d.state !== 'intact');
-  const port = riverPortView(pid);
+  const port = riverPortView(pid), open = standing.find((d) => d.id === openDev);
 
   return (
     <div>
@@ -66,17 +67,16 @@ export function BuildingsSection({ pid }: { pid: number }) {
       {portView(pid)?.coastal && <p className="mb-1 text-th-label text-th-muted">{portView(pid)!.says}</p>}
       {msg && <div className="flex flex-wrap items-center gap-2"><p role="status" className="text-th-label text-th-war">{msg}</p><Cure why={msg} at={{ pid }} onSaid={setMsg} /></div>}
       <MendHere pid={pid} />
-      {standing.map((d) => (
-        <div key={d.id} className="border-b border-th-hair py-1 last:border-b-0">
-          <div className="flex items-center gap-2 text-th-row">
-            <button className="min-w-0 flex-1 truncate text-left hover:underline" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>{d.kind}{d.code ? <span className="text-th-muted">{openDev === d.id ? ' ▾' : ' ▸'}</span> : null}</button>
-            {d.state !== 'intact' && <Chip tone={d.state === 'pillaged' ? 'war' : 'info'}>{stateWord(d)}{d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)}` : ''}</Chip>}
-          </div>
-          {d.state === 'building' && <Meter value={d.progress} />}
-          {openDev !== d.id && d.state !== 'repairing' && <Paused id={d.id} />}
-          {openDev === d.id && <Works d={d} pid={pid} onSay={setMsg} />}
-        </div>
-      ))}
+      <div className="tiles">
+        {onBuild && <button data-noorder data-plain type="button" className="paper sheet-press unit tile-add" data-testid="build-new" onClick={onBuild}><b aria-hidden>+</b><span>Build something new</span></button>}
+        {standing.map((d) => (
+          <button key={d.id} data-noorder data-plain type="button" className="paper sheet-press unit" title={d.code ? 'What it earns each turn' : d.says} aria-expanded={openDev === d.id} onClick={() => d.code && setOpenDev(openDev === d.id ? null : d.id)}>
+            <Shot src={d.code ? shotOfBuilding(d.code) : shotOfNamed(d.kind)} className="unit-shot" /><b>{d.kind}</b>
+            {d.state === 'building' ? <Meter value={d.progress} /> : <span className={d.state === 'pillaged' ? 'text-th-war' : ''}>{d.state === 'intact' ? (d.level ? `Level ${d.level}` : 'At work') : `${stateWord(d)}${d.daysLeft !== undefined ? `, ${turnWord(d.daysLeft)}` : ''}`}</span>}
+          </button>
+        ))}
+      </div>
+      {open && <section className="place-open" data-testid="open-building"><h2>{open.kind}</h2>{open.state !== 'repairing' && <Paused id={open.id} />}<Works d={open} pid={pid} onSay={setMsg} /></section>}
       {port && (
         <div className="mt-1">
           <p className="text-th-row">{['No river port', 'River landing', 'River port', 'Great river port'][port.tier]}</p>

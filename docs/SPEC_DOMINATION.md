@@ -760,6 +760,9 @@ From the third message, also mine:
 - (Slice 9) A river costs the whole turn unless a road is laid over it. On our own ground good country roads have their bridges; before the enemy every small bridge is blown. Special forces cross without waiting; marines and light tanks join them in slice 12.
 - (Slice 9) Cut off, a brigade carries food and oil for 4 turns and ammunition for 2. Soldiers on foot need no oil to march. Food and oil in enemy land grow with each stage from home, up to three times.
 - (Slice 9) An army group replaces the general who ran a whole front: it keeps the general as its leader. A line drawn on our ground is held or pushed forward from; a line drawn on enemy ground is where the group goes, and it holds it once it is ours. Falling back goes one province back and holds there. The order is carried out the moment it is given and again at the start of every turn. Its odds mark is 6 in 10 until the player sets another.
+- Slice 10: the twelve panels are one full page with all of them down its left side; battle, works, a unit's full sheet, a base and 'find on the map' stay as a card at the right, because one needs the map beside them.
+- Slice 10: our own laws have no lock any more. What is applied is a goal: each law moves a quarter of a step a turn toward it (a whole step takes four turns), and it can be changed again at any time. A new government's own platform still takes effect at once.
+- Slice 10: the page of a province closes when a unit on it is clicked; that unit is then picked on the map. Defending and connecting stay a card beside the map, because the neighbour is clicked there.
 
 ---
 

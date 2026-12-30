@@ -6932,20 +6932,19 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const led = () => useEconomyStore.getState().ledger!;
     const base = { tax: led().revenue.tax, social: led().spending.social, gdp: led().gdp };
     const baseMil = popOf(popsFor('DEU', 0), 'LABOURERS').militancy;
-    ok(P().setLevel('TAX', 2).ok, 'the player can raise taxes');
+    const turns = (n: number) => { for (let i = 1; i <= n; i++) P().turn(i * 168); };
+    ok(P().setLevel('TAX', 2).ok && P().levelsOf('DEU').TAX === 0, 'the player can raise taxes, and nothing is felt the same turn');
+    turns(1); ok(P().levelsOf('DEU').TAX === 0.25, 'they go up a quarter of a step each turn'); turns(7);
     ok(led().revenue.tax > base.tax * 1.15, `heavy taxation collects more (${money(base.tax)} → ${money(led().revenue.tax)})`);
     ok(led().gdp < base.gdp, 'and costs output');
-    ok(!P().setLevel('TAX', 0).ok, 'a dial cannot lurch straight back');
-    ok(P().cooldownLeft('DEU', 'TAX', 0) > 0, 'and says how long the wait is');
+    ok(P().setLevel('TAX', 0).ok && P().wish.TAX === 0 && P().setLevel('TAX', 2).ok && P().wish.TAX === undefined, 'they can be slid to and fro as often as wanted; only the last word counts');
     ok(!P().setLevel('RATIONING', -1).ok && !P().setLevel('TAX', 3).ok, 'dials stay in their range');
-    ok(P().setLevel('SUBSIDIES', 2).ok, 'and the player can spend');
+    ok(P().plan({ SUBSIDIES: 2, LIBERTIES: 0 }).ok, 'and the player can spend'); turns(8);
     ok(led().spending.social > base.social * 1.4, 'welfare raises the social budget');
     const calmer = popOf(popsFor('DEU', 0), 'LABOURERS').militancy;
     ok(calmer < baseMil + 1, `and does not leave the labourers angrier (${baseMil.toFixed(1)} → ${calmer.toFixed(1)})`);
 
-    // After the cooldown the dial moves again.
-    useSimStore.setState({ gameHours: (POLICY.cooldownDays + 1) * 24 });
-    ok(P().setLevel('TAX', 0).ok, 'once the wait is over a dial moves again');
+    ok(P().setLevel('TAX', 0).ok, 'and back'); turns(8);
     ok(Math.abs(led().revenue.tax / base.tax - 1) < 0.02, 'and returning it restores the books');
 
     /* -- liberties, rationing and conscription ----------------------------- */

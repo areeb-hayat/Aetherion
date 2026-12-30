@@ -2,6 +2,7 @@ import { askNuke } from '@/store/askNuke';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country, FlagRow } from '@/ui/Country';
 import { Button } from '@/ui/kit';
+import { Shot, shotOfUnit } from '@/features/living/Shot';
 import { useEffect, useState } from 'react';
 import { showUnit } from '@/store/askOrder';
 import { dropGroup, useStanding } from '@/store/standing';
@@ -9,7 +10,6 @@ import { turnWord, turnsOf } from '@/lib/turnText';
 import { CallFriends, PeaceTable } from './PeaceTable';
 import { AlliesAtWar, WarsWeHelp } from '@/features/war/Allies';
 import { openMeeting } from '@/store/meeting';
-import { unitPicture } from '@/ui/unitPicture';
 import { tc } from '@/config/tokens';
 import { Flag } from '@/ui/Flag';
 import { Bar } from '@/ui/Bar';
@@ -511,23 +511,18 @@ export function OrderOfBattle() {
           </button>
         ); })}
       </div>}
-      <div className="mb-1 grid grid-cols-3 gap-1">
-        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => setDomain(d)} className={`flex min-h-10 items-center justify-center gap-2 border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}><Painted name={DOMAIN_ICON[d]} size={24} />{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
+      <div className="mb-4 grid grid-cols-6 gap-2">
+        {DOMAIN_ORDER.map((d) => <button key={d} aria-pressed={d === domain} onClick={() => { setDomain(d); setOpen(null); }} className={`flex min-h-10 items-center justify-center gap-2 border border-th-hair px-1 text-th-label font-semibold ${d === domain ? 'bg-th-action text-th-onAction' : 'hover:bg-th-header'}`}><Painted name={DOMAIN_ICON[d]} size={24} />{DOMAIN_LABEL[d]} {mine.filter((u) => domainOfType(u.type) === d).length}</button>)}
       </div>
       {!shown.length && <p className="text-th-row text-th-muted">None of this kind.</p>}
-      {[...new Set(shown.map((u) => u.type))].map((type) => { const of = shown.filter((u) => u.type === type); return (
-        <div key={type}>
-          <button aria-expanded={open === type} onClick={() => setOpen(open === type ? null : type)} className={row}>
-            <span className="w-10 shrink-0"><Painted name={unitPicture(type)} size={24} /></span><span className="min-w-0 flex-1 truncate font-semibold">{UNIT_TYPES[type].label}</span><span className="tabular-nums">{of.length}</span>
-          </button>
-          {open === type && of.map((u) => (
-            <button key={u.id} title="Show it on the map and give orders" onClick={() => showUnit(u.id)} className="flex min-h-10 w-full flex-col justify-center border-b border-th-hair pl-6 text-left leading-tight hover:bg-th-header">
-              <span className="text-th-row">{unitName(u)}</span>
-              <span className="text-th-micro text-th-muted">{provinces.get(u.location)?.name ?? 'At sea'}, {Math.round(u.strength * 100)}% strong{u.order?.kind === 'EXERCISE' ? ', on exercise' : u.order ? ', under orders' : ''}</span>
-            </button>
-          ))}
-        </div>
-      ); })}
+      {open !== null && <button data-plain data-noorder type="button" className="meet-back mb-2" onClick={() => setOpen(null)}>‹ All kinds</button>}
+      <div className="tiles">
+        {open === null ? [...new Set(shown.map((u) => u.type))].map((type) => { const of = shown.filter((u) => u.type === type); return (
+          <button key={type} data-noorder data-plain type="button" className="paper sheet-press unit" title={`See each ${UNIT_TYPES[type].label.toLowerCase()}`} onClick={() => setOpen(type)}><Shot src={shotOfUnit(of[0])} className="unit-shot" /><b>{UNIT_TYPES[type].label}</b><span>{of.length} of them</span></button>
+        ); }) : shown.filter((u) => u.type === open).map((u) => (
+          <button key={u.id} data-noorder data-plain type="button" className="paper sheet-press unit" title="Show it on the map and give orders" onClick={() => showUnit(u.id)}><Shot src={shotOfUnit(u)} className="unit-shot" /><b>{unitName(u)}</b><span>{provinces.get(u.location)?.name ?? 'At sea'}, {Math.round(u.strength * 100)}%{u.order?.kind === 'EXERCISE' ? ', on exercise' : u.order ? ', under orders' : ''}</span></button>
+        ))}
+      </div>
     </>
   );
 }

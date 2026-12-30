@@ -12,14 +12,14 @@ import { Offers } from '@/features/trade/Offers';
 import { reportLine } from '@/store/tradeLine';
 
 export function TradePanel() {
-  const { want, tab } = useTrade();
+  const { tab } = useTrade();
   const me = useSessionStore((s) => s.playerNation);
   useTradeTick();
-  if (!want || !me) return null;
+  if (!me) return null;
   const waiting = offers().length;
   const last = reportLine(tradeReport());
   return (
-    <div data-testid="trade-panel" className="-m-4">
+    <div data-testid="trade-panel">
         <Tabs
           value={tab}
           onChange={(id) => useTrade.setState({ tab: id })}

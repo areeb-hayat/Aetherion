@@ -39,6 +39,8 @@ interface PolicyState {
   levels: Record<string, PolicyLevels>;
   /** nation → dial → gameHours it last moved. */
   movedAt: Record<string, Partial<Record<PolicyId, number>>>;
+  /** Where the player's laws are going: a quarter of a step each turn. */
+  wish: Partial<PolicyLevels>;
   history: PolicyMove[];
   rev: number;
 
@@ -47,8 +49,11 @@ interface PolicyState {
   blocked: (id: string, dial: PolicyId, to: number, now: number) => string | null;
   /** Days until a dial may move again (0 if free). */
   cooldownLeft: (id: string, dial: PolicyId, now: number) => number;
-  /** The player's own dial. */
+  /** The player's own laws, any number at once: the country moves there over a few turns. The last word counts. */
+  plan: (to: Partial<PolicyLevels>) => { ok: boolean; reason?: string };
   setLevel: (dial: PolicyId, level: number) => { ok: boolean; reason?: string };
+  /** Once a turn: the player's laws go on toward what was applied. */
+  turn: (now: number) => void;
   /** Anyone's dial — AI review, a platform, a check. `force` skips the cooldown
    *  (a new government is not bound by the last one's). */
   apply: (id: string, dial: PolicyId, to: number, now: number, why: string, force?: boolean) => boolean;
@@ -64,6 +69,7 @@ export const usePolicyStore = create<PolicyState>()(
     (set, get) => ({
       levels: {},
       movedAt: {},
+      wish: {},
       history: [],
       rev: 0,
 
@@ -86,15 +92,27 @@ export const usePolicyStore = create<PolicyState>()(
         return null;
       },
 
-      setLevel: (dial, level) => {
-        const player = useSessionStore.getState().playerNation;
-        if (!player) return { ok: false, reason: 'No nation' };
-        const now = useSimStore.getState().gameHours;
-        const to = clampLevel(dial, level);
-        const why = get().blocked(player, dial, to, now);
-        if (why) return { ok: false, reason: why };
-        get().apply(player, dial, to, now, 'Your decision.', false);
-        return { ok: true };
+      plan: (to) => {
+        const player = useSessionStore.getState().playerNation, s = get(); if (!player) return { ok: false, reason: 'No nation' };
+        const now = useSimStore.getState().gameHours, cur = s.levelsOf(player), wish = { ...s.wish }, history = [...s.history];
+        for (const [k, v] of Object.entries(to) as [PolicyId, number][]) {
+          const d = DIALS[k]; if (v < d.min || v > d.max) return { ok: false, reason: `${d.label} does not go that far.` };
+          const goal = clampLevel(k, v); if (goal === (wish[k] ?? cur[k])) continue;
+          const lock = homePolitics().lock(player, k); if (lock) return { ok: false, reason: lock };
+          if (goal === cur[k]) delete wish[k]; else { wish[k] = goal; history.unshift({ id: player, at: now, date: gameDate(now), dial: k, from: cur[k], to: goal, why: 'Your decision.' }); }
+        }
+        set({ wish, history: history.slice(0, 60), rev: s.rev + 1 }); return { ok: true };
+      },
+      setLevel: (dial, level) => get().plan({ [dial]: level }),
+      turn: (now) => {
+        const player = useSessionStore.getState().playerNation, s = get(); if (!player || !Object.keys(s.wish).length || Math.floor(now / 24) % 7) return; // (once a turn, as the turn begins)
+        const cur = { ...s.levelsOf(player) }, wish = { ...s.wish }, moved: Partial<Record<PolicyId, number>> = {};
+        for (const [k, goal] of Object.entries(wish) as [PolicyId, number][]) {
+          if (homePolitics().lock(player, k)) { delete wish[k]; continue; }
+          const left = goal - cur[k]; cur[k] = Math.abs(left) <= POLICY.perTurn ? goal : cur[k] + Math.sign(left) * POLICY.perTurn; moved[k] = now; if (cur[k] === goal) delete wish[k];
+        }
+        const levels = { ...s.levels }; if (isNeutral(cur)) delete levels[player]; else levels[player] = cur;
+        set({ levels, wish, movedAt: { ...s.movedAt, [player]: { ...s.movedAt[player], ...moved } }, rev: s.rev + 1 }); get().publish(); resetPops(); useEconomyStore.getState().recompute();
       },
 
       apply: (id, dial, to, now, why, force = false) => {
@@ -107,8 +125,9 @@ export const usePolicyStore = create<PolicyState>()(
         const levels = { ...s.levels };
         if (isNeutral(next)) delete levels[id];
         else levels[id] = next;
+        const wish = { ...s.wish }; if (id === useSessionStore.getState().playerNation) delete wish[dial]; // (a new government's platform takes the place of what was asked)
         set({
-          levels,
+          levels, wish,
           movedAt: { ...s.movedAt, [id]: { ...s.movedAt[id], [dial]: now } },
           history: [{ id, at: now, date: gameDate(now), dial, from: cur, to: target, why }, ...s.history].slice(0, 60),
           rev: s.rev + 1,
@@ -126,7 +145,7 @@ export const usePolicyStore = create<PolicyState>()(
       },
 
       reset: () => {
-        set({ levels: {}, movedAt: {}, history: [], rev: 0 });
+        set({ levels: {}, movedAt: {}, wish: {}, history: [], rev: 0 });
         get().publish();
       },
     }),
@@ -134,7 +153,7 @@ export const usePolicyStore = create<PolicyState>()(
       name: 'aetherion-policy',
       version: 1,
       storage: deferredStorage(),
-      partialize: (s) => ({ levels: s.levels, movedAt: s.movedAt, history: s.history }),
+      partialize: (s) => ({ levels: s.levels, movedAt: s.movedAt, wish: s.wish, history: s.history }),
       onRehydrateStorage: () => (state) => state?.publish(),
     },
   ),

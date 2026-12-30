@@ -9,13 +9,15 @@
  */
 import { turnWord } from '@/lib/turnText';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
-import { Meter, Section } from '@/ui/kit';
-import { Painted } from '@/ui/icons/Painted';
+import { Meter } from '@/ui/kit';
 import { waterZone } from '@/sim/waterZones';
 import { useEffect, useState } from 'react';
 import { CardFrame, Stat, Verbs, type Verb } from '@/features/hud/CardFrame';
-import { NationBlock, PortBlock, SeaBlock, SiegeBlock, SkyLine, TroopsBlock, UnitsHere } from '@/features/hud/Cards';
-import { setJob, useDesk } from '@/store/desk';
+import { NationBlock, PortBlock, SeaBlock, SiegeBlock, SkyLine, TroopsBlock } from '@/features/hud/Cards';
+import { setJob, useDesk, type PlaceTab } from '@/store/desk';
+import { Standing } from '@/features/hud/rows';
+import { seenIn } from '@/features/hud/seen';
+import { StepsHere } from './NextSteps';
 import { Flag } from '@/ui/Flag';
 import { TierPips } from '@/ui/TierPips';
 import { Bar } from '@/ui/Bar';
@@ -45,7 +47,6 @@ import { useNuclearStore } from '@/store/nuclearStore';
 import { falloutUnrest } from '@/sim/nuclearChannel';
 import { FIRST_USE } from '@/config/nuclear';
 import { BuildingsSection } from './BuildingsSection';
-import { ZoneCard } from './ZoneCard';
 import { LandmarksBlock } from './Landmarks';
 import { WhoEarns } from './WhoEarns';
 import { ProvincePaper } from './ProvincePaper';
@@ -54,7 +55,6 @@ import { TerritoryBanner } from '@/features/war/Territory';
 import { OccupiedBlock } from '@/features/drawers/govern';
 import { NewLand } from './NewLand';
 import { WaysHere } from './WaysHere';
-import { useZoneSelect } from '@/features/units3d/zoneSelect';
 
 /** Short "what this tier does" tag, driven by the slot's primary effect. */
 function slotSummary(id: DevSlotId, level: number): string {
@@ -314,7 +314,8 @@ function StabilitySection({ province, owned }: { province: Province; owned: bool
   );
 }
 
-export function DistrictDetailPanel() {
+/** With a tab: that part of the province's page. Without: what is done on the map itself, defending and connecting, in a card at the right. */
+export function DistrictDetailPanel({ tab }: { tab?: PlaceTab }) {
   const selectedId = useUIStore((s) => s.selectedProvinceId);
   const province = useWorldStore((s) => (selectedId ? s.provinces.get(selectedId) : undefined));
   const nation = useWorldStore((s) => (province ? s.nations.get(province.nationId) : undefined));
@@ -328,7 +329,6 @@ export function DistrictDetailPanel() {
   const [msg, setMsg] = useState<string | null>(null);
   const mode = useDesk((s) => s.job), job = mode === 'defend' || mode === 'connect' ? mode : null; // building and recruiting are done on the table (features/hud/BuildRow)
   const [to, setTo] = useState<number | null>(null); // the neighbour picked to connect to
-  const zoneSel = useZoneSelect((s) => (s.pid === selectedId ? s.zone : null));
   const setPick = useUIStore((s) => s.setPick);
   // connecting is done on the map: click the neighbour
   useEffect(() => {
@@ -382,94 +382,50 @@ export function DistrictDetailPanel() {
   };
 
   if (!province || !levels) return null;
+  const pid = province.id, water = !!waterZone(pid), dry = !province.isSea && !water, lived = !!province.nationId && dry && (province.data.population || 0) > 0;
+  if (!tab) return !job ? null : (
+    <CardFrame title={province.name} icon={nation ? <Flag iso2={nation.flag ?? null} className="h-4 shrink-0" /> : undefined} onClose={() => setJob(null)}>
+      {owned && mode === 'defend' && <WarSection pid={pid} />}
+      {owned && mode === 'connect' && (to !== null ? <WarSection pid={pid} part="connect" to={to} /> : <p className="text-th-row">Click a neighbouring province on the map.</p>)}
+    </CardFrame>
+  );
+  if (tab === 'overview') return (
+    <div data-testid="place-card" className="panel-cols">
+      {sovLine && <p className="text-th-label text-th-muted">{sovLine}</p>}
+      <TerritoryBanner pid={pid} /><HappensHere pid={pid} /><OccupiedBlock pid={pid} />
+      {water && <RiverCard pid={pid} />}
+      {dry && <WaysHere key={`way${pid}`} pid={pid} />}
+      <SkyLine pid={pid} /><SiegeBlock pid={pid} /><FalloutLine provinceId={pid} />
+      {province.isSea && !water && <SeaBlock key={pid} pid={pid} />}
+      {owned && lived && <StepsHere pid={pid} />}
+      <NewLand key={`new${pid}`} pid={pid} />
+      {!province.isSea && <LandmarksBlock pid={pid} zone={null} />}
+      {foreign && <NationBlock id={province.nationId!} />}
+      {!owned && province.nationId && dry && <WarSection pid={pid} />}
+      {dry && <ResourceList deposits={sortedDeposits(province)} />}
+      {!water && <GroundSection province={province} />}
+      {owned && dry && citiesIn(pid).length > 0 && <CityNames key={`names${pid}`} pid={pid} />}
+    </div>
+  );
+  if (tab === 'people') return <div data-testid="place-card" className="place-two"><ProvincePaper key={pid} pid={pid} part="people" />{lived && <StabilitySection province={province} owned={owned} />}</div>;
+  if (tab === 'economy') return <div data-testid="place-card" className="panel-cols"><ProvincePaper key={pid} pid={pid} part="economy" /><WhoEarns pid={pid} /></div>;
+  if (tab === 'units') return (
+    <div data-testid="place-card">
+      <div className="tiles"><Standing pid={pid} units={seenIn(pid)} stands={[]} from={0} /></div>
+      <div className="panel-cols">{dry && <TroopsBlock key={pid} pid={pid} />}{dry && <PortBlock pid={pid} />}<AskAlly key={`ask${pid}`} pid={pid} /></div>
+    </div>
+  );
   return (
-        <CardFrame title={province.name} icon={nation ? <Flag iso2={nation.flag ?? null} className="h-4 shrink-0" /> : undefined} onClose={() => useDesk.setState({ full: false })}>
-          <p className="mb-2 text-th-label text-th-muted">{nation?.name ?? (waterZone(province.id) ? 'Navigable river' : 'International waters')}{sovLine ? `, ${sovLine}` : ''}</p>
-          <div data-testid="place-card">
-          {waterZone(province.id) ? <RiverCard pid={province.id} /> : (<>
-          <TerritoryBanner pid={province.id} />
-          <HappensHere pid={province.id} />
-          <OccupiedBlock pid={province.id} />
-          <NewLand key={`new${province.id}`} pid={province.id} />
-          {!province.isSea && <WaysHere key={`way${province.id}`} pid={province.id} />}
-          <SkyLine pid={province.id} />
-          <SiegeBlock pid={province.id} />
-          {province.isSea && !waterZone(province.id) && <SeaBlock key={province.id} pid={province.id} />}
-          {foreign && !buildable && zoneSel !== null && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => {}} foreign />}
-          {!job && <ProvincePaper key={province.id} pid={province.id} />}
-          </>)}
-          <FalloutLine provinceId={province.id} />
-          {zoneSel === null && !job && <WhoEarns pid={province.id} />}
-          {!province.isSea && !job && <LandmarksBlock pid={province.id} zone={zoneSel} />}
-
-          {buildable && (
-            <div className="mb-1 grid grid-cols-4 gap-1">
-              {([['build', 'Build', 'build'], ['recruit', 'Recruit', 'recruit'], ['defend', 'Defend', 'forces'], ['connect', 'Connect', 'rail']] as const).filter(([id]) => id === 'build' || (owned && !province.isSea)).map(([id, label, icon]) => (
-                <button key={id} data-tour={id} aria-pressed={mode === id} onClick={() => setJob(mode === id ? null : id)}
-                  className={`flex min-h-12 flex-col items-center justify-center border border-th-hair text-th-label font-semibold ${mode === id ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>
-                  <Painted name={icon} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          {msg && <p className="text-th-label text-th-war">{msg}</p>}
-          {buildable && !province.isSea && zoneSel !== null && !job && <ZoneCard pid={province.id} zone={zoneSel} onBuild={() => setJob('build')} />}
-          {buildable && !job && <BuildingsSection key={province.id} pid={province.id} />}
-          {owned && mode === 'defend' && <WarSection pid={province.id} />}
-          {owned && mode === 'connect' && to !== null && <WarSection pid={province.id} part="connect" to={to} />}
-          {/* one job at a time: the rest of the card folds away until it is done */}
-          {!job && (<>
-          <UnitsHere pid={province.id} />
-          <AskAlly key={`ask${province.id}`} pid={province.id} />
-          {!province.isSea && <TroopsBlock key={province.id} pid={province.id} />}
-          {!province.isSea && <PortBlock pid={province.id} />}
-
-          {foreign && <NationBlock id={province.nationId!} />}
-          {!waterZone(province.id) && (
-            <Section id="card.ground" picture="p_land" title="Ground">
-              <GroundSection province={province} />
-            </Section>
-          )}
-          {owned && !province.isSea && citiesIn(province.id).length > 0 && <Section id="card.names" picture="p_land" title={citiesIn(province.id).length > 1 ? 'Its towns' : 'Its town'}><CityNames key={`names${province.id}`} pid={province.id} /></Section>}
-          {province.nationId && !province.isSea && (province.data.population || 0) > 0 && (
-            <Section id="card.stability" picture="calm" title="Stability">
-              <StabilitySection province={province} owned={owned} />
-            </Section>
-          )}
-          {!owned && province.nationId && !province.isSea && (
-            <Section id="card.war" title="War" picture="war">
-              <WarSection pid={province.id} />
-            </Section>
-          )}
-          {province.nationId && !province.isSea && (
-            <Section id="card.development" picture="growth" title="Development">
-              <div className="divide-y divide-th-hair">
-                {devSlotList.map((def) => (
-                  <DevRow
-                    key={def.id}
-                    province={province}
-                    id={def.id}
-                    levels={levels}
-                    owned={buildable}
-                    treasury={treasury}
-                    project={projects.find((c) => c.provinceId === province.id && c.slotId === def.id)}
-                    gameHours={gameHours}
-                    onDevelop={onDevelop}
-                    onCancel={onCancel}
-                  />
-                ))}
-              </div>
-            </Section>
-          )}
-          {!province.isSea && (
-            <Section id="card.resources" picture="METAL" title="Resources" summary={province.data.economy.resourceOutput > 0 ? `${money(province.data.economy.resourceOutput)} a year` : undefined}>
-              <ResourceList deposits={sortedDeposits(province)} />
-            </Section>
-          )}
-          </>)}
-          </div>
-        </CardFrame>
+    <div data-testid="place-card" className="place-two place-build">
+      <BuildingsSection key={pid} pid={pid} onBuild={buildable ? () => setJob('build') : undefined} />
+      <section>
+        <h2>Roads, power and defences</h2>
+        {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
+        <div className="divide-y divide-th-hair">
+          {devSlotList.map((def) => <DevRow key={def.id} province={province} id={def.id} levels={levels} owned={buildable} treasury={treasury} project={projects.find((c) => c.provinceId === pid && c.slotId === def.id)} gameHours={gameHours} onDevelop={onDevelop} onCancel={onCancel} />)}
+        </div>
+      </section>
+    </div>
   );
 }
 

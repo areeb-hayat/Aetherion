@@ -414,7 +414,7 @@
 "usePlants:made",
 "usePolicyStore:history",
 "usePolicyStore:rev",
-"usePolicyStore:setLevel",
+"usePolicyStore:plan",
 "usePoliticsStore:breakaways",
 "usePoliticsStore:reset",
 "usePoliticsStore:rev",

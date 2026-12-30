@@ -36,7 +36,7 @@ export interface PolicyEffects {
 const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Pin a level to the dial's own range. */
-export const clampLevel = (id: PolicyId, v: number) => clamp(Math.round(v), DIALS[id].min, DIALS[id].max);
+export const clampLevel = (id: PolicyId, v: number) => clamp(Math.round(v * 4) / 4, DIALS[id].min, DIALS[id].max);
 
 export const isNeutral = (l: Partial<PolicyLevels> | undefined) =>
   !l || POLICY_IDS.every((id) => (l[id] ?? 0) === 0);
@@ -120,7 +120,7 @@ export function policyEffects(id: string, family: Family = 'HYBRID'): PolicyEffe
 /* -- plain-words description of a setting, for the panel --------------------- */
 
 export function levelName(id: PolicyId, level: number): string {
-  const d = DIALS[id];
+  const d = DIALS[id]; level = Math.round(level); // (a law on its way from one step to the next bears the nearer name)
   if (level === d.min && d.min < 0) return d.lowName;
   if (level === d.max) return d.highName;
   if (level === d.min) return d.lowName;

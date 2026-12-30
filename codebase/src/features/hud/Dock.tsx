@@ -3,19 +3,13 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion, PresenceContext } from 'framer-motion';
 import { mapControl } from '@/map/mapControl';
-import { PANELS, panelOf, topicOf, viewPanels, type PanelId, type TopicId } from '@/config/hud';
 import { motion as M } from '@/config/tokens';
-import { openTopic } from '@/store/askOrder';
 import { useBasePanel } from '@/store/basePanel';
 import { useDesk } from '@/store/desk';
-import { useHints } from '@/store/hints';
 import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
-import { Icon } from '@/ui/icons';
-import { Painted } from '@/ui/icons/Painted';
-import { Tooltip } from '@/ui/kit';
 import { BaseCard } from '@/features/map/BaseMarkers';
 import { DistrictDetailPanel } from '@/features/district/DistrictDetailPanel';
 import { GroupCard } from '@/features/units/GroupCard';
@@ -25,57 +19,25 @@ import { PathCard } from './PathCard';
 import { BrokenCard } from '@/features/district/Broken';
 import { WorksCard } from './WorksCard';
 import { SubjectCard } from './SubjectCard';
-import { TopicBody } from './Topics';
-
-/** A panel: its sisters in the same view along the top, then its own parts, then what it holds. */
-export function PanelCard({ topic }: { topic: TopicId }) {
-  const id = panelOf(topic), p = PANELS[id], hints = useHints(), close = () => useUIStore.getState().openTopic(null);
-  const go = (x: PanelId) => openTopic(PANELS[x].topics[0]);
-  return (
-    <section data-card-title={p.title} aria-label={p.title} className="flex min-h-0 flex-col text-th-ink">
-      <header className="shrink-0 sheet-top px-4 pb-1 pt-2">
-        <div className="-ml-2 flex items-center gap-1">
-          {viewPanels(p.view).map((x) => (
-            <Tooltip key={x} tip={PANELS[x].title}>
-              <button data-noorder data-panel={x} aria-label={PANELS[x].title} aria-pressed={x === id} onClick={() => go(x)}
-                className={`flex h-10 items-center gap-2 px-2 ${x === id ? 'bg-transparent' : `bg-transparent opacity-60 hover:opacity-100 ${PANELS[x].topics.some((t) => hints.topics.has(t)) ? 'opacity-100 ring-2 ring-th-action' : ''}`}`}>
-                <Painted name={PANELS[x].icon} size={24} />{x === id && <h2 className="font-title text-th-title">{p.title}</h2>}
-              </button>
-            </Tooltip>
-          ))}
-          <button data-noorder aria-label="Close" title="Close (Esc)" onClick={close} className="-mr-2 ml-auto grid h-8 w-8 place-items-center bg-transparent hover:bg-th-header"><Icon name="close" size={16} /></button>
-        </div>
-        {p.topics.length > 1 && (
-          <div role="tablist" className="sheet-tabs">
-            {p.topics.map((t) => (
-              <button key={t} role="tab" data-noorder data-topic={t} aria-selected={t === topic} title={hints.topics.get(t) ?? topicOf(t).says} onClick={() => openTopic(t)} data-plain>{t === topic && <motion.i layoutId="topic" aria-hidden transition={M.spring.snappy} />}{hints.topics.has(t) && <span aria-hidden className="mr-1 inline-block h-2 w-2 bg-th-action" />}{topicOf(t).tab ?? topicOf(t).title}</button>
-            ))}
-          </div>
-        )}
-      </header>
-      <div className="hud-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4"><div key={topic} className="laid"><TopicBody id={topic} /></div></div>
-    </section>
-  );
-}
 
 type What = { key: string; wide: 'card' | 'panel' | 'table'; card: JSX.Element } | null;
 /** How much of the screen the card at the right takes, 0 when nothing is open. (The table keeps clear of it.) */
 export function useOpenCard(): number { const what = useWhat(); return what ? { card: 372, panel: 452, table: window.innerWidth < 1280 ? 612 : 772 }[what.wide] : 0; }
 function useWhat(): What {
   const topic = useUIStore((s) => s.topic), thing = useUIStore((s) => s.thing), sel = useUIStore((s) => s.selectedProvinceId), subject = useUIStore((s) => s.subject);
-  const full = useDesk((s) => s.full), base = useBasePanel((s) => (s.of ? null : s.pid)), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
+  const full = useDesk((s) => s.full), job = useDesk((s) => s.job), base = useBasePanel((s) => (s.of ? null : s.pid)), id = useUnitMarkerStore((s) => s.selectedUnit), group = useUnitMarkerStore((s) => s.group);
   useUnitStore((s) => s.rev);
-  if (topic) return { key: 'panel', wide: PANELS[panelOf(topic)].wide ?? 'panel', card: <PanelCard topic={topic} /> };
+  if (topic) return null; // (the panels are full pages: features/pages/PanelPage)
   if (subject) return { key: 'subject', wide: 'card', card: <SubjectCard key={subject.id} subject={subject} /> };
   if (thing) return { key: `thing-${thing.kind}`, wide: 'panel', card: thing.kind === 'battle' ? <BattleCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'works' ? <WorksCard key={thing.id} pid={thing.pid} id={thing.id} /> : thing.kind === 'broken' ? <BrokenCard key={thing.pid} pid={thing.pid} /> : thing.kind === 'path' ? <PathCard key={thing.id} id={thing.id} /> : <NationCard key={thing.id} id={thing.id} /> };
   // what is picked on the map lies on the table (Table); its full sheet stands here when it is asked for
+  if (sel !== null && (job === 'defend' || job === 'connect') && useWorldStore.getState().provinces.has(sel)) return { key: 'place', wide: 'panel', card: <DistrictDetailPanel key={sel} /> };
   if (!full) return null;
   if (base !== null) return { key: 'base', wide: 'panel', card: <BaseCard /> };
   if (group.length > 1) return { key: 'group', wide: 'panel', card: <GroupCard ids={group} /> };
   const unit = id ? useUnitStore.getState().units.find((u) => u.id === id) : undefined;
   if (unit) return { key: 'unit', wide: 'card', card: <UnitCard key={unit.id} unit={unit} /> };
-  if (sel !== null && useWorldStore.getState().provinces.has(sel)) return { key: 'place', wide: 'panel', card: <DistrictDetailPanel key={sel} /> };
-  return null;
+  return null; // (a province is a full page: features/pages/PlacePage)
 }
 const WIDTH = { card: 'w-80', panel: 'w-[400px]', table: 'w-[720px] max-xl:w-[560px]' } as const;
 

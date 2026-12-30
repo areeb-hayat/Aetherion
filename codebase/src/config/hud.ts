@@ -19,7 +19,7 @@ export const TOPICS = {
   'nation.summary': { lens: 'overview', title: 'Our country', tab: 'State', says: 'The state of the nation', icon: 'nation', find: 'summary growth output' },
   'nation.goal': { lens: 'overview', title: 'Aims and winning', tab: 'Winning', says: 'What we set out to do, and who is ahead', icon: 'flag', find: 'win victory goal aim glory end score' },
   'nation.government': { lens: 'overview', title: 'Government', tab: 'Cabinet', says: 'Stability, elections, ministers', icon: 'stability', find: 'legitimacy cabinet minister election coup stability' },
-  'nation.policy': { lens: 'overview', title: 'Policy', says: 'Laws, home rule and unrest', icon: 'edit', find: 'law censorship welfare draft autonomy' },
+  'nation.policy': { lens: 'overview', title: 'Taxes and laws', says: 'Slide them freely; nothing happens until you apply them', icon: 'edit', find: 'law censorship welfare draft autonomy' },
   'nation.living': { lens: 'overview', title: 'People', says: 'How our people live', icon: 'people', find: 'population classes living standard' },
   'people.security': { lens: 'overview', title: 'Security and plots', tab: 'Security', says: 'Spies, plots and guards', icon: 'intel', find: 'coup spy secret service police' },
   'people.standing': { lens: 'overview', title: 'Standing', says: 'What the world thinks of us', icon: 'info', find: 'prestige reputation name influence' },
@@ -66,8 +66,8 @@ export const topicsOf = (lens: LensId): TopicId[] => (Object.keys(TOPICS) as Top
 export type PanelId = 'country' | 'people' | 'build' | 'stocks' | 'research' | 'money' | 'wars' | 'forces' | 'recruit' | 'countries' | 'trade' | 'council';
 /** The twelve panels. Every topic lies in exactly one of them. */
 export const PANELS: Record<PanelId, { view: LensId; title: string; icon: PaintedName; topics: readonly TopicId[]; wide?: 'table' }> = {
-  country: { view: 'overview', title: 'Country', icon: 'country', topics: ['nation.summary', 'waiting', 'nation.goal', 'nation.government', 'people.standing', 'briefing', 'history'] },
-  people: { view: 'overview', title: 'People', icon: 'people', topics: ['nation.living', 'nation.policy', 'people.security'] },
+  country: { view: 'overview', title: 'Country', icon: 'country', topics: ['nation.summary', 'waiting', 'nation.goal', 'people.standing', 'briefing', 'history'] },
+  people: { view: 'overview', title: 'Government', icon: 'law', topics: ['nation.policy', 'nation.government', 'nation.living', 'people.security'] },
   build: { view: 'economy', title: 'Build', icon: 'build', topics: ['build.steps', 'build.now', 'build.projects'] },
   stocks: { view: 'economy', title: 'Stocks', icon: 'stocks', topics: ['stocks'] },
   research: { view: 'economy', title: 'Research', icon: 'research', topics: ['build.research'] },

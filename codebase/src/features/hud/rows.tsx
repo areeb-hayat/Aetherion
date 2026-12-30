@@ -58,7 +58,8 @@ import { basesIn, holderOf, type WorldBase } from '@/store/worldBases';
 import { forgetOrders } from '@/store/undo';
 import { developmentsAt, useBuildingStore, type DevelopmentView } from '@/store/buildings';
 import { allSpent, strikersPicked } from '@/store/clickStrike';
-import { clearDesk, setJob, useDesk, type Job } from '@/store/desk';
+import { clearDesk, openPlace, setJob, useDesk, type Job } from '@/store/desk';
+import { seenIn } from './seen';
 import { playerActor } from '@/store/diplomacyStore';
 import { useNotificationStore, type Notice } from '@/store/notificationStore';
 import { toastLine } from '@/store/pings';
@@ -93,17 +94,17 @@ export const Dealt = ({ i = 0, className = '', children }: { i?: number; classNa
 );
 
 /** The first sheet of a row: what is picked, how it is, a way out, and its full sheet. */
-function Head({ title, flag, src, close, more = true, children, wide }: { title: string; flag?: string | null; src?: string; close: () => void; more?: boolean; children?: ReactNode; wide?: boolean }) {
+function Head({ title, flag, src, close, more = true, onMore, children, wide }: { /** What "Open" opens, when it is a page and not the sheet at the right. */ onMore?: () => void; title: string; flag?: string | null; src?: string; close: () => void; more?: boolean; children?: ReactNode; wide?: boolean }) {
   const full = useDesk((s) => s.full);
   // the full sheet says all this itself, and the row needs the room
-  if (full && more) return null;
+  if (full && more && !onMore) return null;
   return (
     <section data-card-title={title} className={`paper head ${wide ? 'head-wide' : ''}`}>
       {src !== undefined && <Shot src={src} className="head-shot" />}
       <div className="head-says">
         <header>{flag !== undefined && <Flag iso2={flag} className="h-4 shrink-0" />}<h2 title={title}>{title}</h2><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={close}><Icon name="close" size={16} /></button></header>
         <div className="head-body">{children}</div>
-        {more && <button data-noorder data-plain className="head-more" onClick={() => useDesk.setState({ full: true })}>The full sheet<Icon name="right" size={16} /></button>}
+        {more && <button data-noorder data-plain className="head-more" onClick={onMore ?? (() => useDesk.setState({ full: true }))}>{onMore ? 'Open' : 'The full sheet'}<Icon name="right" size={16} /></button>}
       </div>
     </section>
   );
@@ -265,7 +266,7 @@ const RecruitTiles = (p: { pid: number; only: InstallationKind | null; onAway: (
 const JOBS: [Job, string, PaintedName][] = [['build', 'Build', 'build'], ['recruit', 'Recruit', 'recruit'], ['defend', 'Defend', 'forces'], ['connect', 'Connect', 'rail']];
 
 /** How many live here, what they make, how fast it grows, and what it leaves us a turn: the whole of it is on the full sheet. */
-function PlaceFigures({ pid }: { pid: number }) {
+export function PlaceFigures({ pid }: { pid: number }) {
   useNow();
   const p = useWorldStore.getState().provinces.get(pid)!; if (!(p.data.population > 0) || !p.nationId) return <p>Nobody lives here.</p>;
   const g = growthOfProvince(pid), ours = controllerOf(pid) === playerActor(), b = ours ? bookOf(pid) : null, left = b ? b.left / 52 : 0;
@@ -276,7 +277,7 @@ function PlaceFigures({ pid }: { pid: number }) {
 }
 
 /** Units and buildings, a sheet each: a click on a unit picks it, one on a building opens it. */
-function Standing({ pid, units, stands, from }: { pid: number; units: Unit[]; stands: DevelopmentView[]; from: number }) {
+export function Standing({ pid, units, stands, from }: { pid: number; units: Unit[]; stands: DevelopmentView[]; from: number }) {
   const me = playerActor();
   return (
     <>
@@ -285,8 +286,6 @@ function Standing({ pid, units, stands, from }: { pid: number; units: Unit[]; st
     </>
   );
 }
-/** Whose units may be seen in a place: ours, and those with a marker on the map. */
-const seenIn = (pid: number): Unit[] => { const me = playerActor(), known = new Set(useUnitMarkerStore.getState().markers.flatMap((m) => m.unitIds)); return useUnitStore.getState().units.filter((u) => u.location === pid && u.strength > 0 && !u.carrier && (u.nation === me || known.has(u.id))); };
 
 /** One zone of a province, clicked from close by: what the ground is, who holds it, who stands there, what is built there and what can be. */
 export function ZoneRow({ pid, zone }: { pid: number; zone: Zone }) {
@@ -296,7 +295,7 @@ export function ZoneRow({ pid, zone }: { pid: number; zone: Zone }) {
   const res = dep && resourceById.get(dep.res), works = dep && worksFor(dep.res);
   return (
     <>
-      <Dealt><Head title={town ? `${p.name}, the town` : `${isLake(zone) ? 'Lake' : TERRAIN_NAMES[zone.t] ?? zone.t}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} more={false}>
+      <Dealt><Head title={town ? `${p.name}, the town` : `${isLake(zone) ? 'Lake' : TERRAIN_NAMES[zone.t] ?? zone.t}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} onMore={() => openPlace('overview')}>
         {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
         {res && <p className="dim" data-testid="zone-ground">{isLake(zone) && res.id === 'fish' ? (stands.some((d) => d.state !== 'building') ? 'Boats fish here' : 'Fish in the lake: a fishing harbour can stand here') : stands.some((d) => d.state !== 'building') ? `${res.name} is dug here` : `${res.name} in the ground${works ? `: a ${works.toLowerCase()} would dig it` : ''}`}</p>}
         {!res && !stands.length && !town && !damAtWall(zone.id) && !damOfBasin(zone.id) && <p className="dim">Nothing is built here</p>}
@@ -323,7 +322,7 @@ export function PlaceRow({ pid }: { pid: number }) {
   const jobs = JOBS.filter(([id]) => id === 'build' ? buildable : owned && !p.isSea);
   return (
     <>
-      <Dealt><Head title={p.name} flag={nation ? nation.flag ?? null : undefined} close={clearDesk}>
+      <Dealt><Head title={p.name} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} onMore={() => openPlace('overview')}>
         {water ? <p>{waterZone(pid) ? 'A river ships can use' : nation ? `The waters of ${nation.name}` : 'International waters'}</p> : <>
           <p className="dim">{nation && p.nationId !== me ? <button data-noorder data-plain className="line-link" onClick={() => showNation(p.nationId)}>{nation.name}</button> : taken ? '' : 'Ours'}</p>
           {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
@@ -334,7 +333,7 @@ export function PlaceRow({ pid }: { pid: number }) {
       {buildable && job === 'build' ? <BuildRow pid={pid} onDone={() => setJob(null)} /> : owned && job === 'recruit' ? <RecruitRun pid={pid} onAway={() => openBase(pid)} />
         : (stands.length > 0 || units.length > 0 || famous.length > 0) && (
           <div className="felt-run hud-run felt-tall">
-            {famous.map((x, i) => <Dealt key={x.id} i={i + 2}><button data-noorder data-plain data-testid="famous" title={x.says} onClick={() => useDesk.setState({ full: true })} className="paper sheet-press unit"><Shot src={shot(x.id)} className="unit-shot" /><b>{x.name}</b><span className={x.ours ? 'text-th-good font-semibold' : ''}>{x.gain}</span></button></Dealt>)}
+            {famous.map((x, i) => <Dealt key={x.id} i={i + 2}><button data-noorder data-plain data-testid="famous" title={x.says} onClick={() => openPlace('overview')} className="paper sheet-press unit"><Shot src={shot(x.id)} className="unit-shot" /><b>{x.name}</b><span className={x.ours ? 'text-th-good font-semibold' : ''}>{x.gain}</span></button></Dealt>)}
             <Standing pid={pid} units={units} stands={stands} from={2} />
           </div>)}
     </>

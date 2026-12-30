@@ -39,3 +39,35 @@
 .sketch-pick { cursor: pointer; stroke-dasharray: 3 2; }
 .sketch-pick:hover, .sketch-pick:focus-visible { filter: brightness(1.12); outline: none; stroke-width: 2.5; }
 .sketch-pick.is-on { fill: #e0a23c; stroke-dasharray: none; stroke-width: 2.5; }
+
+/* The twelve panels: all of them down the side, the open one beside. */
+.panel-page { flex-direction: row; gap: 32px; padding: 24px 32px 24px 24px; width: min(1560px, 100%); }
+.panel-rail { flex: none; width: 176px; display: flex; flex-direction: column; gap: 16px; padding-right: 16px; border-right: 2px solid var(--th-ink); overflow-y: auto; }
+.panel-rail b { display: block; padding: 0 8px 4px; font-size: 14px; font-weight: 600; color: var(--th-muted); }
+.panel-rail button { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 12px; padding: 0 8px; text-align: left; font-size: 16px; font-weight: 600; color: var(--th-ink); background: transparent; }
+.panel-rail button:hover { background: rgb(from var(--th-action) r g b / 0.2); } .panel-rail button[aria-pressed='true'] { background: var(--th-action); color: #231d18; } .panel-rail .is-hint { box-shadow: inset 0 0 0 2px var(--th-action); }
+.panel-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.panel-tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; border-bottom: 1px solid var(--th-line); }
+.panel-tabs button { min-height: 44px; font-size: 16px; font-weight: 600; color: var(--th-muted); border-bottom: 4px solid transparent; } .panel-tabs button:hover { color: var(--th-ink); } .panel-tabs button[aria-selected='true'] { color: var(--th-ink); border-bottom-color: var(--th-action); }
+.panel-cols { columns: 360px 3; column-gap: 32px; column-rule: 1px solid var(--th-line); } .panel-cols :is(p, li, h3, h4, section, button, article, [class*='border-b'], [class*=' border ']) { break-inside: avoid; }
+@media (max-width: 1200px) { .panel-page { gap: 16px; padding: 16px; } .panel-rail { width: 148px; } }
+/* Taxes and laws. */
+.laws { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 32px; align-items: start; }
+.laws-list { display: flex; flex-direction: column; }
+.law { padding: 16px 0; border-bottom: 1px solid var(--th-line); } .law:first-child { padding-top: 0; }
+.law header { display: flex; align-items: flex-start; gap: 12px; } .law header div { flex: 1; min-width: 0; } .law header b { display: block; font-size: 18px; font-weight: 600; line-height: 1.2; } .law header small { display: block; max-width: 72ch; padding-top: 4px; font-size: 14px; line-height: 1.35; color: var(--th-muted); } .law header strong { font-size: 24px; font-weight: 600; white-space: nowrap; }
+.law-slide { position: relative; padding: 12px 0 4px; } .law-slide input { width: 100%; height: 24px; } .law-now { position: absolute; top: 8px; width: 4px; height: 32px; margin-left: -2px; background: var(--th-ink); opacity: 0.45; pointer-events: none; }
+.law footer { display: flex; justify-content: space-between; gap: 24px; font-size: 14px; color: var(--th-muted); } .law footer span:nth-child(2) { text-align: center; color: var(--th-ink); }
+.laws-sum { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 2px solid #231d18; box-shadow: 4px 4px 0 #231d18; } .laws-sum h2 { padding: 0; } .laws-sum .page-go { width: 100%; }
+.page-more { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--th-ink); }
+/* A province. */
+.place-figures dl { display: flex; flex-wrap: wrap; gap: 8px 48px; padding-bottom: 8px; } .place-figures dt { font-size: 14px; color: var(--th-muted); } .place-figures dd { font-size: 24px; font-weight: 600; line-height: 1.2; } .place-figures dd span { font-size: 16px; }
+.place-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; } .place-build { grid-template-columns: minmax(0, 1fr) 440px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 16px; padding: 4px 4px 24px; } .tiles .unit { width: 196px; height: 196px; padding: 8px; box-shadow: inset 0 0 0 2px #231d18, 4px 4px 0 #231d18; } .tiles .unit-shot { height: 116px; } .tiles .unit[aria-expanded='true'] { box-shadow: inset 0 0 0 4px var(--th-action), 4px 4px 0 #231d18; }
+.tile-add { display: grid; place-content: center; text-align: center; } .tile-add b { font-size: 48px; line-height: 1; }
+.place-open { padding: 16px; margin-bottom: 24px; border: 2px solid #231d18; }
+@media (max-width: 1200px) { .place-two, .place-build, .laws { grid-template-columns: minmax(0, 1fr); } }
+.cabinet { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; padding: 4px 4px 24px; } .cabinet li { display: flex; gap: 12px; padding: 12px; border: 2px solid #231d18; box-shadow: 4px 4px 0 #231d18; }
+.cabinet small { display: block; font-size: 14px; color: var(--th-muted); } .cabinet b { display: block; font-size: 18px; font-weight: 600; } .cabinet p { font-size: 14px; line-height: 1.4; }
+.place-figures { padding: 8px 0; } .tiles .unit b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; }
+.panel-cols :is(h2, h3, h4) { break-after: avoid; }

@@ -146,6 +146,8 @@ export const POLICY = {
   cooldownDays: 60,
   /** How far one decision can move a dial. */
   maxStep: 1,
+  /** The player's own laws have no lock: they move this much of a step each turn toward what was applied, so sliding to and fro gains nothing. */
+  perTurn: 0.25,
 
   /** AI governments review their dials this often (the regime pass runs every
    *  30 days; this is a multiple of it). */

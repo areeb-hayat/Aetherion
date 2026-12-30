@@ -7,7 +7,7 @@ import { tc } from '@/config/tokens';
 import { Bar } from '@/ui/Bar';
 import { Button } from '@/ui/kit';
 import { Dial, Folk, Line, Stacks } from '@/ui/kit/pictures';
-import { TaxDial } from './TaxDial';
+import { Laws } from '@/features/pages/LawsPage';
 import { WhatWePay } from '@/features/money/Money';
 import { moodOf } from '@/store/barFacts';
 import { nextTurnMoney } from '@/store/nextTurn';
@@ -495,7 +495,7 @@ export function Budget({ ledger }: { ledger: NationLedger }) {
       <p className="mt-4 flex items-baseline justify-between border-t border-th-hair pt-3 text-th-row"><span>{ledger.balance >= 0 ? 'Left over' : 'Missing'}</span><b className={ledger.balance >= 0 ? 'text-th-good' : 'text-th-war'}>{signedMoney(ledger.balance / 52)} a turn</b></p>
       {others.map((l) => <p key={l.label} className="mt-1 flex items-baseline justify-between text-th-row"><span className="text-th-muted">{l.label}</span><b>{signedMoney(l.amount)}</b></p>)}
       {others.length > 0 && <p className="mt-2 flex items-baseline justify-between border-t border-th-hair pt-2 text-th-row"><b>Next turn</b><b className={next.total >= 0 ? 'text-th-good' : 'text-th-war'}>{signedMoney(next.total)}</b></p>}
-      <TaxDial tax={r.tax} />
+      <div className="page-more"><Laws me={ledger.id} only={['TAX', 'SUBSIDIES']} /></div>
       <div className="mt-4 border-t border-th-hair pt-3"><p className="text-th-row font-semibold">What we pay every turn</p><WhatWePay /><Button className="mt-2 w-full" data-noorder onClick={() => useUIStore.getState().openTopic('nation.debt')}>Get money</Button></div>
     </>
   );

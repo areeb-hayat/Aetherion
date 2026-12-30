@@ -36,11 +36,13 @@ import { clickUnit } from '@/features/units/orderMove';
 import { controllerOf, usableBases, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { Dock } from '@/features/hud/Dock';
+import { PanelPage } from '@/features/pages/PanelPage';
+import { PlacePage } from '@/features/pages/PlacePage';
 import { Welcome } from '@/features/menu/Welcome';
 import { OrderBar, OrderNotes } from '@/features/hud/Shell';
 import { Table } from '@/features/hud/Table';
 import { TurnCorner } from '@/features/hud/TurnCorner';
-import { useDesk } from '@/store/desk';
+import { PLACE_TABS, useDesk } from '@/store/desk';
 import { TopBar } from '@/features/hud/TopBar';
 import { ART } from '@/ui/icons/art';
 import { hintsNow, RINGS } from '@/store/hints';
@@ -75,7 +77,11 @@ export function hudChecks({ run, ok, freshCampaign, play }: Tools) {
   const ui = () => useUIStore.getState(), U = () => useUnitStore.getState(), W = () => useWorldStore.getState(), D = () => useDiplomacyStore.getState();
   const start = (n: string) => { freshCampaign(n); useUnitMarkerStore.getState().selectUnit(null); useUIStore.setState({ topic: null, thing: null, subject: null, selectedProvinceId: null, pick: null, confirm: null, lens: 'overview' }); useBuildAsk.setState({ pid: null, code: null, why: '' }); };
   /** The sheet at the right, with the full sheet of what is picked asked for. */
-  const card = () => { useDesk.setState({ full: true }); const h = html(Dock); useDesk.setState({ full: false }); return h; };
+  const card = () => {
+    useDesk.setState({ full: true }); let h = html(Dock) + html(PanelPage);
+    if (!h && !useUnitMarkerStore.getState().selectedUnit) for (const [id] of PLACE_TABS) { useDesk.setState({ place: id }); h += html(PlacePage); }
+    useDesk.setState({ full: false, place: null }); return h;
+  };
   /** What lies on the table: the small map, the views and, for what is picked, its row. */
   const table = () => html(Table);
   const bars = () => html(TopBar) + html(TurnCorner, { onMenu: () => {} }) + table();

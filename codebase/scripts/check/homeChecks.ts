@@ -67,7 +67,7 @@ export function homeChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(support(n) > s0 && popsFor(n, hours()).find((p) => p.cls === 'CAPITALISTS')!.militancy < anger + 0.01, 'the country and the group both feel it');
     const third = H.promiseWish('W2'); ok(!third.ok && third.reason === 'We can carry 2 promises at a time', `a third is refused: ${third.reason}`);
     ok(!H.promiseWish('W0').ok, 'and none is given twice');
-    const before = credit(); ok(usePolicyStore.getState().setLevel('TAX', -1).ok, 'taxes are lowered'); week();
+    const before = credit(); ok(usePolicyStore.getState().setLevel('TAX', -1).ok, 'taxes are lowered'); for (let i = 1; i <= 4; i++) usePolicyStore.getState().turn(i * 168); week();
     ok(credit() > before + H.WANTS.taxes.points && !H.wishViews(n).some((w) => w.want === 'taxes'), `the promise is kept: ${before.toFixed(1)} to ${credit().toFixed(1)}`);
     const c1 = credit(); week(H.WANTS.homes.turns);
     ok(credit() < c1 - H.WANTS.homes.points * 1.5 && mood('workers') > 5, `the other is broken: ${c1.toFixed(1)} to ${credit().toFixed(1)}, and the workers hold it against us (${mood('workers').toFixed(0)})`);
