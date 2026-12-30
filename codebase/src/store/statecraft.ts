@@ -39,7 +39,9 @@ import { quarrelOf, setQuarrel } from '@/store/quarrelState';
 import { deedDone, stir } from '@/store/quarrel';
 import { agree, given, pathDeed, thrownBack } from '@/store/peacePath';
 import { setStatecraft } from '@/sim/statecraftChannel';
-import type { TermItem } from '@/sim/peaceTerms';
+import { FREE, type TermItem } from '@/sim/peaceTerms';
+import { peopleName } from '@/sim/peoples';
+import { GOAL, GOALS, type GoalId, type WarGoal } from '@/config/warGoals';
 import { ACTING_POWERS, warOdds } from '@/sim/aiForeignPolicy';
 import { capitalProvinceOf } from '@/sim/territory';
 import { neighbours } from '@/sim/graph';
@@ -80,7 +82,11 @@ const turns = (n: number) => turnWord(n * TURN_DAYS);
 
 export interface PactRec { /** We offered it ourselves this campaign. */ ours?: true; since: number; /** Hour it runs out; null: open-ended. */ until: number | null; notice?: { by: string; ends: number }; lord?: string; asked?: boolean }
 export interface Ultimatum { id: string; from: string; to: string; demands: Demand[]; sentAt: number; answerAt: number; deadline: number; state: 'sent' | 'countered' | 'refused'; /** Refused: the hour by which we must act, or be seen not to. */ actBy?: number }
-export interface Aims { who: string; demands: Demand[]; told?: boolean }
+export interface Aims { who: string; demands: Demand[]; told?: boolean; /** What the war is for (config/warGoals); an older save has only the demands. */ goal?: GoalId }
+/** Which goal a war begins with when nobody named one (store/warGoals sets this). */
+export const goals: { choose: (a: string, b: string, ground: GroundId) => WarGoal; named: { by: string; on: string; goal: WarGoal } | null } = { choose: () => ({ id: 'revenge' }), named: null };
+export const goalDemands = (g: WarGoal): Demand[] => (g.pids?.length ? [{ id: 'CEDE_LAND', pids: g.pids }] : []);
+const goalOfDemands = (l: readonly Demand[]): GoalId => (l.some((d) => d.id === 'CEDE_LAND') ? 'land' : l.some((d) => d.id === 'VASSAL') ? 'vassal' : l.some((d) => d.id === 'REGIME') ? 'regime' : 'revenge');
 export interface Coalition { target: string; members: string[]; since: number; until: number }
 interface State {
   pacts: Record<string, PactRec>;
@@ -574,18 +580,20 @@ function warBegan(pk: string, attacker: string, defender: string, ground: Ground
   setQuarrel(attacker, defender, null); thrownBack(attacker, defender, true);
   const h = now(), good = GROUNDS[ground].good;
   useWarLedger.getState().open(pk, { attacker, defender, since: h }, GROUNDS[ground].words);
-  addInfamy(attacker, WORLD.infamy.war * Math.min(1, warSize(attacker, defender)) + WORLD.infamy.groundless * (1 - good));
+  const u = S().ultimatums.find((x) => x.from === attacker && x.to === defender && x.state === 'refused'), said = goals.named?.by === attacker && goals.named.on === defender ? goals.named.goal : null;
+  const goal: WarGoal = said ?? (u ? { id: goalOfDemands(u.demands), pids: u.demands.flatMap((d) => (d.id === 'CEDE_LAND' ? d.pids ?? [] : [])) } : goals.choose(attacker, defender, ground)); goals.named = null;
+  addInfamy(attacker, (WORLD.infamy.war * Math.min(1, warSize(attacker, defender)) + WORLD.infamy.groundless * (1 - good)) * GOALS[goal.id].outrage);
   if (resuming(attacker, defender)) {
     adjust(attacker, defender, -PACTS.TRADE.name, `Went back to war with ${nm(defender)} after settling`, h, -WAR_COST.resume.trust);
     D().worldReaction(attacker, WAR_COST.resume.world);
   }
-  const u = S().ultimatums.find((x) => x.from === attacker && x.to === defender && x.state === 'refused');
   useStatecraft.setState((s) => {
     const settled = { ...s.settled }, lossesSeen = { ...s.lossesSeen };
     delete settled[pk]; delete lossesSeen[pk];
-    return { settled, lossesSeen, ultimatums: s.ultimatums.filter((x) => pairKey(x.from, x.to) !== pk), aims: u ? { ...s.aims, [pk]: { who: attacker, demands: u.demands } } : s.aims };
+    return { settled, lossesSeen, ultimatums: s.ultimatums.filter((x) => pairKey(x.from, x.to) !== pk), aims: { ...s.aims, [pk]: { who: attacker, goal: goal.id, demands: u && !said ? u.demands : goalDemands(goal) } } };
   });
-  if (u) for (const d of u.demands) useWarLedger.getState().addAim(pk, 'attacker', demandWords(d));
+  if (u && !said) for (const d of u.demands) useWarLedger.getState().addAim(pk, 'attacker', demandWords(d)); else useWarLedger.getState().addAim(pk, 'attacker', goalWords(goal.id, goal.pids));
+  if (defender === me()) news('HIGH', `${nm(attacker)} has gone to war with us to ${goalWords(goal.id, goal.pids)}`, `${GOALS[goal.id].how}, and they have what they came for. The Wars page shows how far they are.`);
   callPlayer(pk, attacker, defender, h);
 }
 /** An ultimatum of theirs was refused and they mean it: the war that follows is for what they demanded. */
@@ -593,14 +601,27 @@ function limited(who: string, them: string, id: Demand['id']): void {
   const pids = Object.entries(D().annexations).filter(([, a]) => a.from === who && a.to === them).map(([p]) => Number(p));
   const demands: Demand[] = id === 'RETURN_LAND' && pids.length ? [{ id: 'CEDE_LAND', pids }] : [{ id }], pk = pairKey(who, them);
   if (!D().wars[pk]) return;
-  useStatecraft.setState((s) => ({ aims: { ...s.aims, [pk]: { who, demands } } }));
+  useStatecraft.setState((s) => ({ aims: { ...s.aims, [pk]: { who, demands, goal: goalOfDemands(demands) } } }));
   useWarLedger.getState().addAim(pk, D().wars[pk].attacker === who ? 'attacker' : 'defender', demandWords(demands[0]));
 }
 export const resuming = (a: string, b: string): boolean => { const at = S().settled[pairKey(a, b)]; return at !== undefined && now() - at < WAR_COST.resume.turns * TURN_H; };
-/** The share of the land a war with limited aims was declared for that its side now holds (0 with no such aims). */
+/** What a war is for, in a few words: "Take land: Punjab and Sindh". */
+export const goalWords = (id: GoalId, pids: readonly number[] = []): string => `${GOALS[id].label.toLowerCase()}${GOALS[id].picks && pids.length ? `: ${landList([...pids])}` : ''}`;
+/** How far the side that began the war has come with what it wants: 0 to 1. */
 export function aimsHeld(pk: string, side: 'attacker' | 'defender'): number {
   const a = S().aims[pk], w = D().wars[pk];
   if (!a || !w || w[side] !== a.who) return 0;
+  const foe = w[side === 'attacker' ? 'defender' : 'attacker'];
+  if (a.goal === 'revenge') {
+    const gone = (useWarLedger.getState().wars[pk]?.score[side].losses ?? 0) / WAR_SCORE.perBrigade; let have = 0;
+    for (const u of useUnitStore.getState().units) if (u.nation === foe && u.strength > 0 && domainOfType(u.type) === 'land') have += u.strength;
+    return gone > 0 ? Math.min(1, gone / (gone + have) / GOAL.army) : 0;
+  }
+  if (a.goal === 'vassal' || a.goal === 'regime') {
+    const seat = capitalProvinceOf(foe), home = provincesOf(foe), taken = seat !== null && controllerOf(seat) === a.who; if (a.goal === 'regime' && taken) return 1;
+    let all = 0, ours = 0; for (const p of home) { const v = valueOf(p); all += v; if (controllerOf(p) === a.who) ours += v; }
+    const part = all > 0 ? ours / all : 0; return a.goal === 'regime' ? Math.min(0.9, part / GOAL.hold) : Math.min(1, part / (taken ? GOAL.holdWithSeat : GOAL.hold));
+  }
   const pids = a.demands.flatMap((d) => (d.id === 'CEDE_LAND' ? d.pids ?? [] : []));
   const all = pids.reduce((n, p) => n + valueOf(p), 0);
   return all > 0 ? pids.filter((p) => controllerOf(p) === a.who).reduce((n, p) => n + valueOf(p), 0) / all : 0;
@@ -638,7 +659,7 @@ function aimsTurn(): void {
     if (!w) { useStatecraft.setState((s) => { const aims = { ...s.aims }; delete aims[pk]; return { aims }; }); continue; }
     if (a.told || aimsHeld(pk, a.who === w.attacker ? 'attacker' : 'defender') < 1) continue;
     useStatecraft.setState((s) => ({ aims: { ...s.aims, [pk]: { ...a, told: true } } }));
-    if (a.who === me()) news('HIGH', 'We hold everything we demanded', `The war with ${nm(w.attacker === me() ? w.defender : w.attacker)} does not end by itself. We can offer to stop here, at the peace table (War, Wars): they must agree, and either side could start again.`);
+    if (a.who === me()) news('HIGH', 'We have what we went to war for', `The war with ${nm(w.attacker === me() ? w.defender : w.attacker)} does not end by itself. We can offer to stop here, at the peace table (Wars): they must agree.`);
   }
 }
 
@@ -785,10 +806,12 @@ function leaveBehind(gone: readonly string[]): void {
 
 /* ---- the signature ------------------------------------------------------------------------------------------------------------------------------------ */
 
+/** Everything a country can be made to pay after a war, over the years it is paid. */
+export const reparationsOf = (n: string): number => gdp(n) * WAR_RULES.indemnity.negotiated;
 export const termWords = (t: TermItem, to: string): string => {
   const who = t.from === me() ? 'We' : nm(t.from), s = t.from === me() ? '' : 's';
   switch (t.kind) {
-    case 'province': return `${who} give${s} up ${landName(t.pid!)}`;
+    case 'province': return `${who} ${t.to === FREE ? `let${s} ${landName(t.pid!)} go free` : `give${s} ${t.to ? `${nm(t.to)} ${landName(t.pid!)}` : `up ${landName(t.pid!)}`}`}`;
     case 'reparations': return `${who} pay${s} ${money(gdp(t.from) * WAR_RULES.indemnity.negotiated * (t.share ?? 1))} over ${PEACE.normalization.years} years`;
     case 'demilitarise': return `${who} keep${s} troops out of ${landName(t.pid!)}`;
     case 'arms': return `${who} keep${s} a smaller army for ${turns(TABLE.armsTurns)}`;
@@ -796,22 +819,27 @@ export const termWords = (t: TermItem, to: string): string => {
     case 'regime': return `${who} change${s} government`;
     case 'prisoners': return `${who} send${s} the prisoners home`;
     case 'recognise': return `${who} accept${s} the new border for good`;
+    case 'bases': return `${who} let${s} ${to === me() ? 'our' : `${nm(to)}'s`} aircraft use ${t.from === me() ? 'our' : 'its'} bases`;
+    case 'truce': return `No war between ${who === 'We' ? 'us' : who} and ${to === me() ? 'us' : nm(to)} for ${Math.round((t.share ?? 1) * TABLE.truceYears)} years`;
+    case 'rights': return `${who} give${s} the ${peopleName(t.c ?? '')} people their language and seats in government`;
   }
 };
 /** Whole terms in one breath: the places one side gives up are counted and named together, "Pakistan gives up 14 provinces: Astore, Badin and 12 more", not one sentence for each. */
 export function termsText(items: readonly TermItem[], other: (id: string) => string): string {
   const NAMED = 6, said = new Set<string>(), out: string[] = [];
   for (const t of items) {
-    const same = t.kind === 'province' || t.kind === 'demilitarise' ? items.filter((x) => x.kind === t.kind && x.from === t.from) : [t], k = `${t.kind}${t.from}`;
+    const same = t.kind === 'province' || t.kind === 'demilitarise' ? items.filter((x) => x.kind === t.kind && x.from === t.from && x.to === t.to) : [t], k = `${t.kind}${t.from}${t.to ?? ''}`;
     if (same.length === 1) { out.push(termWords(t, other(t.from))); continue; }
     if (said.has(k)) continue;
     said.add(k);
     const mine = t.from === me(), who = mine ? 'We' : nm(t.from), s = mine ? '' : 's', names = same.map((x) => landName(x.pid!)), more = names.length - NAMED;
     const list = more > 0 ? `${names.slice(0, NAMED).join(', ')} and ${more} more` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-    out.push(`${who} ${t.kind === 'province' ? `give${s} up` : `keep${s} troops out of`} ${same.length} provinces: ${list}`);
+    out.push(`${who} ${t.kind !== 'province' ? `keep${s} troops out of` : t.to === FREE ? `let${s} go free` : t.to ? `give${s} ${nm(t.to)}` : `give${s} up`} ${same.length} provinces: ${list}`);
   }
   return out.map((x) => `${x}.`).join(' ');
 }
+/** What the peace table itself carries out (it imports this store). */
+export const signing: { also: (attacker: string, defender: string, items: readonly TermItem[], h: number) => void } = { also: () => {} };
 function signed(pk: string, attacker: string, defender: string, items: readonly TermItem[], binding: boolean, h: number): void {
   const other = (id: string) => (id === attacker ? defender : attacker), us = me();
   for (const giver of [attacker, defender]) {
@@ -824,8 +852,13 @@ function signed(pk: string, attacker: string, defender: string, items: readonly 
     if (of('prisoners').length) sendHome(giver, to);
     if (of('province').length) addInfamy(to, Math.min(WORLD.infamy.provinceMost, WORLD.infamy.province * of('province').length));
   }
+  signing.also(attacker, defender, items, h);
   useStatecraft.setState((s) => { const aims = { ...s.aims }, settled = { ...s.settled }; delete aims[pk]; if (!binding) settled[pk] = h; return { aims, settled }; });
-  if (us !== attacker && us !== defender) return;
+  if (us !== attacker && us !== defender) {
+    const has = (k: TermItem['kind']) => items.find((t) => t.kind === k), v = has('vassal'), land = items.filter((t) => t.kind === 'province'), both = new Set(land.map((t) => t.from)).size > 1, loser = land[0]?.from ?? items[0]?.from;
+    news('LOW', v ? `${nm(v.from)} becomes a vassal of ${nm(other(v.from))}` : both ? `${nm(attacker)} and ${nm(defender)} trade land for peace` : !items.length ? `${nm(attacker)} and ${nm(defender)} stop where they began` : `${nm(loser)} gives way to ${nm(other(loser))}`, `${items.length ? termsText(items, other) : 'Each keeps its own land.'}${binding ? '' : ' Neither gives up its claims: the war may come back.'}`);
+    return;
+  }
   const foe = other(us), got = items.filter((t) => t.from === foe && t.kind !== 'prisoners' && t.kind !== 'recognise').length, gave = items.filter((t) => t.from === us && t.kind !== 'prisoners' && t.kind !== 'recognise').length;
   if (got > gave) gainPrestige(PRESTIGE.gain.warWon, `won the war with ${nm(foe)} at the table`); else if (gave > got) losePrestige(PRESTIGE.loss.warLost, `gave ground in the peace with ${nm(foe)}`);
   news('CRITICAL', `Peace with ${nm(foe)}`, `${items.length ? termsText(items, other) : 'Nobody gives anything up.'} ${binding ? 'The treaty binds both sides.' : 'It binds nobody: either side could start again, and would pay for it in the eyes of the world.'}`);

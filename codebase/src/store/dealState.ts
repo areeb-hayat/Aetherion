@@ -34,6 +34,8 @@ interface State {
   /** Designs a country may build under licence; technologies it may use but not pass on; units it promised not to. */
   designs: Record<string, string[]>; licensed: Record<string, string[]>; bound: string[];
   promises: Promise_[]; offers: DealOffer[]; power?: PowerLine[];
+  /** Designs of ours the world does not know of; and those it has just heard of: since when, and who has asked. */
+  secret?: string[]; shown?: { design: string; at: number; asked: string[] }[];
   seq: number;
   /** Loan payments of the last turn, for the turn's account. */
   turnIn: number; turnOut: number;

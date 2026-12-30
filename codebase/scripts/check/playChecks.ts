@@ -1,4 +1,5 @@
 import { gridWork } from '@/sim/powerChannel';
+import { harvestOf } from '@/sim/seasons';
 /** What the owner found by playing for a long while (2026-12-27), each as a rule that must hold: missiles ordered and counted, goods that come in when mines are built, blows that knock things out,
  *  orders that answer, land that falls, the counts and the finder at the top of the map. */
 import { SAVES_FUEL } from '@/config/buildings';
@@ -105,7 +106,7 @@ export function playChecks({ run, ok, freshCampaign }: Kit) {
 
   run('play: 4. works on raw ground bring in what their card says, the turn they stand; a fishery at sea brings food', () => {
     freshCampaign('PAK'); useSimStore.setState({ treasury: 9e11 }); hold('PAK', 1e6);
-    const made = (id: StockId) => flowsNow().get('PAK')!.made[STOCK_AT[id]];
+    const made = (id: StockId) => flowsNow().get('PAK')!.made[STOCK_AT[id]] / (id === 'FOOD' ? harvestOf('PAK', hours()) : 1); // (a card speaks of the whole year, a turn has its season)
     const done = () => { const s = useBuildingStore.getState().sites, end = Math.max(...Object.values(s).flat().filter((x) => x.nation === 'PAK').map((x) => x.doneAt)); set(Math.max(hours(), end) + 24); useStockpiles.setState((x) => ({ rev: x.rev + 1 })); };
     /** The same day without that building: what it alone brings. */
     const without = <T>(id: string, f: () => T): T => { const s = useBuildingStore.getState().sites; const touch = () => useStockpiles.setState((x) => ({ rev: x.rev + 1 })); useBuildingStore.setState({ sites: Object.fromEntries(Object.entries(s).map(([k, l]) => [k, l.filter((x) => x.id !== id)])) as never }); touch(); const v = f(); useBuildingStore.setState({ sites: s }); touch(); return v; };
@@ -137,7 +138,7 @@ export function playChecks({ run, ok, freshCampaign }: Kit) {
     const pid = provincesOf('IND').find((p) => depositsOf(p).some((d) => { const g = zoneGives(p, d.zone); return g?.id === 'FOOD' && g.itself > 0; }))!, d = depositsOf(pid).find((x) => zoneGives(pid, x.zone)?.id === 'FOOD')!, food = (x: string) => flowsNow().get(x)!.made[STOCK_AT.FOOD];
     const was = food('IND'), ours = food('PAK'), gives = zoneGives(pid, d.zone)!;
     ok(strikeGround(d.zone, 'strike') && !!groundHurt(d.zone), `the fields of ${name(pid)} are hit`);
-    ok(Math.abs(was - food('IND') - gives.itself) < 0.02 * gives.itself && food('PAK') === ours, `India makes ${(was - food('IND')).toFixed(3)} less food a turn (its card: ${gives.itself.toFixed(3)}), and we make the same`);
+    ok(Math.abs(was - food('IND') - gives.itself * harvestOf('IND', hours())) < 0.02 * gives.itself && food('PAK') === ours, `India makes ${(was - food('IND')).toFixed(3)} less food a turn (its card: ${gives.itself.toFixed(3)}), and we make the same`);
     // all of them: a country can be starved
     for (const p of provincesOf('IND')) for (const x of depositsOf(p)) if (zoneGives(p, x.zone)?.id === 'FOOD') strikeGround(x.zone, 'strike');
     ok(food('IND') < was * 0.2, `with every field hit India makes ${Math.round((food('IND') / was) * 100)}% of its food`);

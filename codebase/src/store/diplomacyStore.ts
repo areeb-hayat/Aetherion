@@ -27,10 +27,10 @@ import {
   type SanctionType,
   bindsToFight,
 } from '@/config/diplomacy';
-import { RELATION, DIPLO_CALIBRATION, GROUNDS, PACTS, VERBS, VERB_PRICE, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
+import { RELATION, DIPLO_CALIBRATION, GROUNDS, PACTS, TABLE, VERBS, VERB_PRICE, WAR_COST, type GroundId } from '@/config/diplomacyDictionary';
 import { statecraft } from '@/sim/statecraftChannel';
 import { sanctionAimOf } from '@/sim/tradeChannel';
-import { netLoss, type Agreed } from '@/sim/peaceTerms';
+import { amongThem, FREE, minds, netLoss, warTide, type Agreed, type TermItem } from '@/sim/peaceTerms';
 import { feel, freshness, goodwill, moveTrust } from '@/store/bonds';
 import {
   pairKey,
@@ -755,8 +755,10 @@ function settleTable(
 ) {
   const { items, binding } = agreed;
   const other = (id: string) => (id === war.attacker ? war.defender : war.attacker);
-  const moved = [war.attacker, war.defender].map((from) => ({ from, to: other(from), pids: items.filter((t) => t.kind === 'province' && t.from === from).map((t) => t.pid!), recognised: items.some((t) => t.kind === 'recognise' && t.from === from) })).filter((m) => m.pids.length);
+  // land goes to the other principal, or to a friend who fought beside it; what is to go free passes through its hands
+  const moved = [war.attacker, war.defender].flatMap((from) => { const land = items.filter((t) => t.kind === 'province' && t.from === from), to = (t: TermItem) => (t.to && t.to !== FREE ? t.to : other(from)); return [...new Set(land.map(to))].map((x) => ({ from, to: x, pids: land.filter((t) => to(t) === x).map((t) => t.pid!), recognised: items.some((t) => t.kind === 'recognise' && t.from === from) })); });
   for (const m of moved) useWorldStore.getState().transfer(m.pids, m.to);
+  const rest = Math.max(0, ...items.filter((t) => t.kind === 'truce').map((t) => (t.share ?? 1) * TABLE.truceYears * 8640));
   const pay = items.find((t) => t.kind === 'reparations');
   const each = pay ? Math.max(0, (getNationStat(pay.from)?.gdp ?? 0) * WAR_RULES.indemnity.negotiated * (pay.share ?? 1) / ((PEACE.normalization.years * 360) / PEACE.normalization.everyDays)) : 0;
   set((s) => {
@@ -765,7 +767,7 @@ function settleTable(
     for (const [a, b] of [[war.attacker, war.defender], [war.defender, war.attacker]]) {
       bump(a, b, WAR_RULES.opinion.negotiatedThaw);
       // a settlement of limited aims settles the aim and nothing else: both keep their reasons, and nothing binds them to peace
-      if (binding) { delete casusBelli[dirKey(a, b)]; delete grounds[dirKey(a, b)]; cooldowns[`${dirKey(a, b)}:declare_war`] = now + truceHours(a, b); }
+      if (binding) { delete casusBelli[dirKey(a, b)]; delete grounds[dirKey(a, b)]; cooldowns[`${dirKey(a, b)}:declare_war`] = now + Math.max(truceHours(a, b), rest); }
     }
     for (const m of moved) {
       bump(m.from, m.to, TERRITORY.revanchism.opinion);
@@ -787,10 +789,15 @@ function settleTable(
  *  agreed, which is not the same as what the front would have taken. `frozen`
  *  is GDD 28.8's frozen conflict: the guns stopped and nothing was agreed. */
 /** The same treaty in the words ratification reads: whose loss it is, and how much of one. */
-function tableTerms(agreed: Agreed, war: War): Terms {
+function tableTerms(agreed: Pick<Agreed, 'items'>, war: War, rejections = 0): Terms {
   const f = { held: () => true, weight: () => 1, total: () => 100 };
   const a = netLoss(war.attacker, agreed.items, f), d = netLoss(war.defender, agreed.items, f), loser = a > 0 || d > 0 ? (a > d ? war.attacker : war.defender) : null;
-  return { winner: loser ? (loser === war.attacker ? war.defender : war.attacker) : null, loser, territoryFront: 0, indemnityShare: 0, recognised: agreed.items.some((t) => t.kind === 'recognise'), concessionWeight: Math.min(0.5, Math.max(a, d, 0) / 150) };
+  return { winner: loser ? (loser === war.attacker ? war.defender : war.attacker) : null, loser, territoryFront: 0, indemnityShare: 0, recognised: agreed.items.some((t) => t.kind === 'recognise'), concessionWeight: Math.min(0.5, Math.max(a, d, 0) / 150) * (loser ? minds(warTide.of(pairKey(war.attacker, war.defender), loser), rejections) : 1) };
+}
+/** Whose parliament or generals would turn these terms down, and in what words; null: they pass on both sides. */
+export function votedDown(pk: string, items: Agreed['items']): { who: string; says: string } | null {
+  const s = useDiplomacyStore.getState(), war = s.wars[pk]; if (!war) return null; const terms = tableTerms({ items }, war, s.peace[pk]?.rejections ?? 0), view = s.peaceView();
+  for (const who of [war.attacker, war.defender]) { const r = ratifies(who, terms, view); if (!r.passed) return { who, says: r.reason }; } return null;
 }
 
 interface PeaceOpts {
@@ -1887,7 +1894,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
             // (our own war is signed for by us, at the table: nothing is agreed over our heads)
             const ours = war.attacker === player || war.defender === player;
             if (allAgreed(next) && (!ours || next.agreed)) {
-              next = { ...next, stage: 'RATIFICATION', since: gameHours };
+              next = { ...next, stage: 'RATIFICATION', since: gameHours, agreed: next.agreed ?? amongThem.terms(pk, gameHours) ?? undefined };
             } else if (days >= F.deadlockDays) {
               // GDD 28.1: deadlock "returns to preliminary ceasefire stage, NOT
               // war". The process falls back; the guns stay quiet — for now.
@@ -1904,7 +1911,7 @@ export const useDiplomacyStore = create<DiplomacyState>()(
               });
             }
           } else if (talks.stage === 'RATIFICATION' && days >= R.days) {
-            const terms = next.agreed ? tableTerms(next.agreed, war) : termsOf(next, war);
+            const terms = next.agreed ? tableTerms(next.agreed, war, next.rejections) : termsOf(next, war);
             const a = ratifies(war.attacker, terms, view);
             const b = ratifies(war.defender, terms, view);
             if (a.passed && b.passed) {

@@ -53,7 +53,7 @@ function useLook(on: boolean, zoned: boolean, view: View): Look {
 function Names({ view }: { view: View }) {
   const own = useUIStore((s) => s.selectedProvinceId), day = useSimStore((s) => Math.floor(s.gameHours / 168));
   const rows = useMemo(() => { const by = new Map<string, { color: string; n: number }>(); let all = 0; for (const p of useWorldStore.getState().provinces.values()) { const k = p.isSea ? null : view.kinds!.of(p); if (!k) continue; const n = Math.max(1, p.data.population); all += n; const x = by.get(k.name); if (x) x.n += n; else by.set(k.name, { color: k.color, n }); } return [...by].map(([name, x]) => ({ name, color: x.color, share: x.n / all })).sort((a, b) => b.share - a.share).slice(0, 9); }, [view, day, own]);
-  return <>{rows.map((r) => <p key={r.name} className="flex min-h-6 items-center gap-2 text-th-row"><i className="h-4 w-4 shrink-0 border border-th-ink" style={{ background: r.color }} /><span className="min-w-0 flex-1 truncate">{r.name}</span><b className="text-th-label">{r.share < 0.01 ? '<1%' : `${Math.round(r.share * 100)}%`}</b></p>)}<p className="mt-1 text-th-micro text-th-muted">Share of all people in the world</p></>;
+  return <>{rows.map((r) => <p key={r.name} className="flex min-h-6 items-center gap-2 text-th-row"><i className="h-4 w-4 shrink-0 border border-th-ink" style={{ background: r.color }} /><span className="min-w-0 flex-1 truncate">{r.name}</span><b className="text-th-label">{r.share < 0.01 ? '<1%' : `${Math.round(r.share * 100)}%`}</b></p>)}<p className="mt-1 text-th-micro text-th-muted">{view.kinds!.whose ?? 'Share of all people in the world'}</p></>;
 }
 
 export function ViewKey() {

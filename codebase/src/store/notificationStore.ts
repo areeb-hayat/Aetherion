@@ -46,7 +46,7 @@ const desk = new Map<string, { id: string; count: number }>();
 
 const GRAVE: Record<Severity, number> = { CRITICAL: 4, HIGH: 3, MEDIUM: 2, LOW: 1, INFO: 0 };
 /** Questions whose end is known by name: these leave when the matter is closed. */
-const ASKS = /^(offer|decide|trade|made):/;
+const ASKS = /^(offer|decide|plea|trade|made):/;
 
 /** A turn is being played. Between turns every event answers something the player just did, so even a small one is shown. */
 let playing = false;

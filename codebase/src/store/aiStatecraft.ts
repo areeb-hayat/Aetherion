@@ -26,6 +26,7 @@ import { unit } from '@/sim/people';
 import { controls, effectiveForeignPolicyNation, isSovereign } from '@/sim/sovereignty';
 import { statecraft } from '@/sim/statecraftChannel';
 import { quarrelTurn, warOpen } from '@/store/quarrel';
+import { flashWeek } from '@/store/flashpoints';
 import { pathTurn } from '@/store/peacePath';
 import { recallTurn } from '@/store/embargo';
 import { tradeBondTurn } from '@/store/tradeBond';
@@ -361,7 +362,7 @@ export function aiStatecraftTurn(h: number): void {
   foes.clear();
   // what has rested long enough is forgotten
   if (turn % 13 === 0) useStatecraft.setState((s) => ({ rest: Object.fromEntries(Object.entries(s.rest).filter(([, until]) => until > h)) }));
-  quarrelTurn(h); pathTurn(h); recallTurn(h);
+  flashWeek(h); quarrelTurn(h); pathTurn(h); recallTurn(h);
   tradeBondTurn(turn, Object.entries(D().treaties).filter(([, l]) => l.includes('TRADE')).map(([k]) => k));
   warsTurn(turn);
 }

@@ -4,7 +4,7 @@
  * An order to us is given to one factory of ours, which puts its own work aside until it is filled (docs/SPEC_CLEAR_PLAY.md 8b).
  * Orders are saved with the deals (store/dealState). The talking is done at the deal desk (store/dealItems `made`, store/dealDesk).
  */
-import { ARMS_TRADE, batchOf, DESIGNS, loadOf, isKit, INTERCEPTOR, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
+import { type PlantKind, ARMS_TRADE, batchOf, DESIGNS, loadOf, isKit, INTERCEPTOR, isMissileId, MISSILE_IDS, pieces, PLANT_BY_CODE, PLANTS, unitOf } from '@/config/armsDictionary';
 import { DRILL_FRIENDS, UNIT_STATE } from '@/config/combatDictionary';
 import { ORDER, type Tier } from '@/config/dealsDictionary';
 import { modelByCode } from '@/config/models';
@@ -57,7 +57,7 @@ function plantsBy(nation: string): Site[] {
   if (memo?.sites !== sites || memo.h !== h) { const by = new Map<string, Site[]>(); for (const s of plantsOf()) by.set(s.nation, [...(by.get(s.nation) ?? []), s]); memo = { sites, h, by }; }
   return memo.by.get(nation) ?? [];
 }
-const plantsFor = (nation: string, design: string): Site[] => plantsBy(nation).filter((s) => PLANT_BY_CODE.get(s.code) === DESIGNS[design].kind);
+export const plantsFor = (nation: string, design: string): Site[] => plantsBy(nation).filter((s) => PLANT_BY_CODE.get(s.code) === DESIGNS[design].kind);
 
 /** The factories of ours that could build this for somebody: the idle first, then the soonest done. `why`: what keeps one from it. `idle`: it stands still now anyway. */
 export function orderSites(design: string, count: number): { id: string; turns: number; idle: boolean; why: string | null }[] {
@@ -93,6 +93,7 @@ export function saleWhyNot(seller: string, buyer: string, design: string): strin
   if (seller !== us && ARMS_TRADE.kept.includes(design)) return `${who} sell${it} it to nobody`;
   const tech = DESIGNS[design].tech;
   if (dealsNow().designs[seller]?.includes(design) && tech && !knows(seller, tech)) return `${who} build${it} it under licence and may not sell it`;
+  if (seller === us && dealsNow().secret?.includes(design)) return 'We keep it secret';
   const kept = seller === us ? keptFor(design, buyer) : undefined;
   if (kept) return `We promised ${nm(kept)} not to pass these on`;
   const friend = foesOf(buyer).find((f) => f !== seller && D().opinionOf(seller, f) >= 30);
@@ -101,9 +102,21 @@ export function saleWhyNot(seller: string, buyer: string, design: string): strin
 }
 /** What one takes to make, its goods at their opening price counted in. */
 export const worthOf = (design: string): number => DESIGNS[design].cost + (Object.entries(DESIGNS[design].needs) as [StockId, number][]).reduce((n, [r, v]) => n + v * basePrice(r), 0);
-/** What one costs new from abroad: what it takes to make, and the maker's margin; more in a war, less from an army the buyer trains with. */
+/** What the order books of the world do to the price of a kind of weapon: orders that wait, against the countries that make it. */
+let books: { arms: unknown; sites: unknown; by: Map<PlantKind, { orders: number; makers: number; add: number }> } | null = null;
+export function needOf(design: string): { orders: number; makers: number; add: number } {
+  const arms = dealsNow().arms, sites = useBuildingStore.getState().sites, kind = DESIGNS[design].kind, N = ARMS_TRADE.need;
+  if (books?.arms !== arms || books.sites !== sites) books = { arms, sites, by: new Map() };
+  let x = books.by.get(kind);
+  if (!x) {
+    const orders = arms.filter((o) => DESIGNS[o.design]?.kind === kind).length, makers = new Set(plantsOf().filter((s) => PLANT_BY_CODE.get(s.code) === kind).map((s) => s.nation)).size;
+    books.by.set(kind, (x = { orders, makers, add: orders === 0 ? N.least : Math.min(N.most, Math.max(0, orders / Math.max(1, makers) - 1) * N.each * 4 + (orders > 1 ? 0 : N.least / 2)) }));
+  }
+  return x;
+}
+/** What one costs new from abroad: what it takes to make, and the maker's margin; more in a war and while many wait for the same, less from an army the buyer trains with. */
 export const fairPrice = (seller: string, buyer: string, design: string): number =>
-  worthOf(design) * (1 + ORDER.margin[designTier(design)] * (1 - DRILL_FRIENDS.margin * trainedWith(seller, buyer)) + (atWar(buyer) ? ORDER.warBuyer : 0));
+  worthOf(design) * (1 + needOf(design).add) * (1 + ORDER.margin[designTier(design)] * (1 - DRILL_FRIENDS.margin * trainedWith(seller, buyer)) + (atWar(buyer) ? ORDER.warBuyer : 0));
 
 /** What is paid at signing, and each turn while it is being made. */
 export function termsOf(total: number, turns: number): { signed: number; pay: number } {
@@ -151,13 +164,20 @@ const forceOf = (design: string): Force | undefined => FORCES.find((f) => unitOf
 const sizeOfForce = (n: string, f: Force): number => { const c = countsOf(n); return f === 'AIRCRAFT' ? c.aircraft / 18 : f === 'SHIP' ? c.surface + c.subs : c.brigades / 2; };
 /** Turns between the units it replaces. */
 const renewEvery = (n: string, f: Force): number => Math.min(ARMS_TRADE.renew[f].most, Math.max(13, YEAR_HOURS / TURN_H / Math.max(1e-6, sizeOfForce(n, f) * ARMS_TRADE.renew[f].year)));
+/** It is a good deal stronger than the best of its kind they have or could build: worth paying for, one unit at a time. */
+function outclasses(buyer: string, x: { type: UnitType; power: number; code: string }, units: readonly Unit[]): boolean {
+  const f = forceOf(x.code); if (!f || sizeOfForce(buyer, f) < 1 || resting(`renew:${f}:${buyer}`)) return false;
+  let best = 0; for (const u of units) if (u.nation === buyer && u.type === x.type) best = Math.max(best, modelByCode.get(u.model ?? '')?.power ?? 0);
+  if (!best || x.power < best * ARMS_TRADE.fresh.better) return false;
+  return !DESIGNS_OF(x.type).some((d) => modelByCode.get(d)!.power >= x.power && plantsFor(buyer, d).length && mayMake(buyer, d));
+}
 /** Would another lot of this be of use to them: they are short of its kind, or it is time to replace some and they cannot make one as good themselves. */
 export function hasUseFor(buyer: string, design: string, count: number, units: readonly Unit[]): boolean {
   if (design === INTERCEPTOR) return heldOf(buyer, design) + count <= Math.max(ARMS_TRADE.lot, openingRounds(buyer).interceptor);
   if (isMissileId(design)) return heldOf(buyer, design) + count <= Math.max(ARMS_TRADE.lot, openingRounds(buyer)[design]);
   if (isKit(design)) return heldOf(buyer, design) < lotOf(design); // one brigade's worth at a time
   const x = modelByCode.get(design)!, f = forceOf(design);
-  if (wanted(buyer, units).includes(x.type)) return true;
+  if (wanted(buyer, units).includes(x.type) || outclasses(buyer, x, units)) return true;
   // an army on the map replaces what is worn (A6); of the rest we know only its size
   const mine = units.filter((u) => u.nation === buyer);
   if (mine.length && !mine.some((u) => u.type === x.type && wearOf(u, hours()) >= UNIT_STATE.worn)) return false;
@@ -319,13 +339,13 @@ function bestSeller(buyer: string, designs: readonly string[], count: (design: s
   return best;
 }
 /** Who cannot make what it is short of looks for a seller: one order each at a time. What would come to us is returned, for the desk to put to us; `busy`: those who asked us not long ago. */
-export function aiMarket(busy: ReadonlySet<string>): ArmsAsk[] {
+export function aiMarket(busy: ReadonlySet<string>, /** Only these look: between the rounds, whoever is in a hurry. */ only?: ReadonlySet<string>): ArmsAsk[] {
   tiers.clear();
   const us = me(), asks: ArmsAsk[] = [], by = new Map<string, Unit[]>(), waiting = new Set(dealsNow().arms.map((o) => o.buyer));
   for (const u of useUnitStore.getState().units) { const l = by.get(u.nation); if (l) l.push(u); else by.set(u.nation, [u]); }
   const sellers = [...new Set(plantsOf().map((s) => s.nation))].sort();
   for (const buyer of [...by.keys()].sort()) {
-    if (buyer === us || waiting.has(buyer) || !isSovereign(buyer) || aiMoney(buyer) <= 0) continue;
+    if (buyer === us || (only && !only.has(buyer)) || waiting.has(buyer) || !isSovereign(buyer) || aiMoney(buyer) <= 0) continue;
     const not = new Set(busy.has(buyer) && us ? [us] : []);
     let found: (ArmsAsk & { seller: string }) | null = null;
     for (const type of wanted(buyer, by.get(buyer)!)) {
@@ -343,7 +363,7 @@ export function aiMarket(busy: ReadonlySet<string>): ArmsAsk[] {
   // and whoever uses what it cannot make replaces it as it wears out, whether its army is on the map or not
   const turn = Math.floor(hours() / TURN_H);
   for (const buyer of [...useWorldStore.getState().nations.keys()].sort()) {
-    if (buyer === us || !isSovereign(buyer)) continue;
+    if (buyer === us || (only && !only.has(buyer)) || !isSovereign(buyer)) continue;
     for (const f of FORCES) {
     const army = by.get(buyer), old = army?.filter((u) => isActive(u) && wearOf(u, hours()) >= UNIT_STATE.worn && ARMS_TRADE.renew[f].mix.some(([t]) => t === u.type)).sort((a, b) => wearOf(b, hours()) - wearOf(a, hours()) || (a.id < b.id ? -1 : 1))[0];
     if (army ? !old : unit(`renew ${f}`, buyer, turn) * renewEvery(buyer, f) >= ARMS_TRADE.every) continue;

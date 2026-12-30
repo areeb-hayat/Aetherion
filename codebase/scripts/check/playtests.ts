@@ -144,6 +144,7 @@ export function playtests({ run, ok: check, freshCampaign }: Tools) {
   scene('04-air', 'an air battle over shield sites', () => {
     start('IND'); day(); war('PAK'); fill('IND'); fill('PAK');
     const at = target(); shielded(at, 2);
+    { const near = [...provincesOf('IND')].sort((a, b) => distanceKm(a, at) - distanceKm(b, at))[0], armed = own('IND', (u) => RADIUS_KM[u.type] !== undefined && !u.order && !u.carrier).sort((a, b) => distanceKm(a.location, at) - distanceKm(b.location, at)).slice(0, 20); post(armed.map((u) => u.id), () => ({ location: near })); } // brought up to the border first, as a player would
     const jets = own('IND', (u) => RADIUS_KM[u.type] !== undefined && !u.order && !u.carrier), able = (m: 'STRIKE' | 'ESCORT') => jets.filter((u) => distanceKm(u.location, at) <= RADIUS_KM[u.type]! && U().fly(u.id, m, at, m === 'STRIKE' ? 'POWER' : undefined).ok).slice(0, 6);
     const patrol = able('ESCORT').map((u) => u.id), sent: string[] = []; for (const u of jets) if (!patrol.includes(u.id) && sent.length < 12) { const f = U().fly(u.id, 'STRIKE', at, 'AIR_DEFENCE'); if (f.ok) sent.push(u.id); }
     ok(sent.length > 0 && patrol.length > 0, `${sent.length} squadrons go for the missile sites of ${name(at)}, ${patrol.length} fly over it`);

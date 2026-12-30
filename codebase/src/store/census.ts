@@ -72,16 +72,28 @@ export function outputByZone(pid: number): Map<number, number> {
 
 /* ---- those who are gone ------------------------------------------------------------------------------------------------------------- */
 
-let index: { gone: unknown; by: Map<number, number[]> } | null = null;
+/** The table is large and changes thousands of times a turn. It is written in place for as long as nobody keeps an old copy: undo says so before it remembers (`holdCensus`), and the next change then makes a new one. */
+let own: unknown = null, ownDead: unknown = null;
+export const holdCensus = (): void => { own = ownDead = null; };
+function change(list: Iterable<readonly [number, number]>): void {
+  touched(); const was = useCensus.getState().gone, gone = was === own ? was : { ...was }, w = useWorldStore.getState();
+  for (const [z, by] of list) {
+    const pid = zoneById(z)?.p; if (pid === undefined) { gone[z] = (gone[z] ?? 0) + by; continue; }
+    if (!(z in gone)) (index!.by.get(pid) ?? index!.by.set(pid, []).get(pid)!).push(z);
+    gone[z] = (gone[z] ?? 0) + by; index!.lost.set(pid, (index!.lost.get(pid) ?? 0) + by); if (sums) { const n = w.provinces.get(pid)?.nationId; if (n) sums.by.set(n, (sums.by.get(n) ?? 0) + by); }
+  }
+  own = gone; index!.gone = gone; if (sums) sums.gone = gone; useCensus.setState((s) => ({ gone, rev: s.rev + 1 }));
+}
+let index: { gone: unknown; by: Map<number, number[]>; /** What each province misses, all its zones together. */ lost: Map<number, number> } | null = null;
+let sums: { gone: unknown; owners: number; by: Map<string, number> } | null = null;
 const touched = (): Map<number, number[]> => {
-  const { gone } = useCensus.getState(); if (index?.gone === gone) return index.by;
-  const by = new Map<number, number[]>(); for (const k of Object.keys(gone)) { const p = zoneById(Number(k))?.p; if (p !== undefined) (by.get(p) ?? by.set(p, []).get(p)!).push(Number(k)); } index = { gone, by }; return by;
+  const { gone } = useCensus.getState(); if (index?.gone === gone) return index.by; sums = null; const lost = new Map<number, number>();
+  const by = new Map<number, number[]>(); for (const k of Object.keys(gone)) { const p = zoneById(Number(k))?.p; if (p !== undefined) { (by.get(p) ?? by.set(p, []).get(p)!).push(Number(k)); lost.set(p, (lost.get(p) ?? 0) + gone[Number(k)]); } } index = { gone, by, lost }; return by;
 };
 // (asks nobody how many there would be: that sum asks this one)
-census.lostIn = (pid) => { const l = touched().get(pid); if (!l) return 0; const { gone } = useCensus.getState(); let n = 0; for (const z of l) n += gone[z]; return n; };
-let sums: { gone: unknown; owners: number; by: Map<string, number> } | null = null;
+census.lostIn = (pid) => { touched(); return index!.lost.get(pid) ?? 0; };
 census.lostOf = (nation) => {
-  const { gone } = useCensus.getState(), w = useWorldStore.getState(); let s = sums;
+  touched(); const { gone } = useCensus.getState(), w = useWorldStore.getState(); let s = sums;
   if (!s || s.gone !== gone || s.owners !== w.sovereigntyRev) { const by = new Map<string, number>(); for (const pid of touched().keys()) { const n = w.provinces.get(pid)?.nationId; if (n) by.set(n, (by.get(n) ?? 0) + census.lostIn(pid)); } sums = s = { gone, owners: w.sovereigntyRev, by }; }
   return s.by.get(nation) ?? 0;
 };
@@ -91,19 +103,19 @@ census.rev = () => useCensus.getState().rev;
 /** `n` fewer on these zones of a province, by how many live on each (or on one). Says how many it really were: nobody dies who does not live there. */
 function take(pid: number, n: number, zone?: number): number {
   const here = peopleByZone(pid), on = zone !== undefined && here.has(zone) ? new Map([[zone, here.get(zone)!]]) : here, all = [...on.values()].reduce((a, b) => a + b, 0), real = Math.round(Math.min(n, all)); if (!(real > 0)) return 0;
-  useCensus.setState((s) => { const gone = { ...s.gone }; for (const [z, k] of on) if (k > 0) gone[z] = (gone[z] ?? 0) + (real * k) / all; return { gone, rev: s.rev + 1 }; });
+  change([...on].filter(([, k]) => k > 0).map(([z, k]) => [z, (real * k) / all] as const));
   return real;
 }
 /** People of a province die, of one zone if it is known. Says how many. */
 export function die(pid: number, n: number, cause: Cause, zone?: number): number {
   const real = take(pid, n, zone), owner = useWorldStore.getState().provinces.get(pid)?.nationId; if (!real) return 0;
-  if (owner) useCensus.setState((s) => ({ deadIn: { ...s.deadIn, [pid]: (s.deadIn[pid] ?? 0) + real }, dead: { ...s.dead, [`${owner}|${cause}`]: (s.dead[`${owner}|${cause}`] ?? 0) + real } }));
+  if (owner) { const s = useCensus.getState(), kept = s.deadIn === ownDead, deadIn = kept ? s.deadIn : { ...s.deadIn }, dead = kept ? s.dead : { ...s.dead }, k = `${owner}|${cause}`; deadIn[pid] = (deadIn[pid] ?? 0) + real; dead[k] = (dead[k] ?? 0) + real; ownDead = deadIn; useCensus.setState((x) => ({ deadIn, dead, rev: x.rev + 1 })); }
   return real;
 }
 /** People move from one place to another. Says how many. */
 export function move(from: number, to: number, n: number, zoneFrom?: number, zoneTo?: number): number {
   const real = take(from, n, zoneFrom), into = zoneTo !== undefined ? new Map([[zoneTo, 1]]) : sharesOf(to); if (!real) return 0;
-  useCensus.setState((s) => { const gone = { ...s.gone }; for (const [z, k] of into) if (k > 0) gone[z] = (gone[z] ?? 0) - real * k; return { gone, rev: s.rev + 1 }; });
+  change([...into].filter(([, k]) => k > 0).map(([z, k]) => [z, -real * k] as const));
   return real;
 }
 /** Soldiers of a country who fell: they are missed where they came from, in a dozen of its places at a time. */

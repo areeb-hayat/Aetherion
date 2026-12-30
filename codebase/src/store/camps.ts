@@ -27,7 +27,7 @@ import { pushUnrest } from '@/store/emblemStore';
 import { deed } from '@/store/home';
 import { useNotificationStore } from '@/store/notificationStore';
 import { nameZone } from '@/store/ownNames';
-import { folkOf, isHarsh, mixOf, resettle, saveMix } from '@/store/peoples';
+import { folkOf, isHarsh, mixOf, resettle, saveMix, together } from '@/store/peoples';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { losePrestige } from '@/store/prestige';
 import { namesFor } from '@/store/raze';
@@ -205,6 +205,9 @@ export function campsTurn(h: number): void {
   // what was built, and what no longer stands
   const { sites } = useBuildingStore.getState(); for (const l of Object.values(sites)) for (const s of l) if (!s.seed && s.zone !== undefined && isHomeCode(s.code) && !S().camps[s.id]) putCamp(newCamp(s.id, s.code, s.zone, s.pid, s.nation));
   for (const c of Object.values(S().camps)) { if (!siteById(c.id)) { roofGone(c); continue; } const own = prov(c.pid)?.nationId; if (own && own !== c.nation) putCamp({ ...c, nation: own, run: usual(own) }); }
+  together(() => liveOn(h));
+}
+function liveOn(h: number): void {
   settle();
   const open = Object.values(S().camps).filter(isOpen), us = me(), purse = open.filter((c) => c.nation === us), sum = purse.reduce((t, c) => t + billOf(c).money, 0), can = sum <= useSimStore.getState().treasury; if (sum > 0 && can) spendTreasury(sum, 'home');
   for (const c of open) lifeOf(c, h, c.nation === us ? can : livesIn(c) < 1 || aiPay(c.nation, billOf(c).money));

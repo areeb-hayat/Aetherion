@@ -71,9 +71,13 @@ function middle(p: Proposal): Omit<Way, 'id'> | null {
       news('INFO', `${nm(p.from)} looks elsewhere`, 'The rent we asked was more than the base is worth to it.');
       return 'They walk away';
     } };
+    case 'PEACE': return p.war ? { label: 'Look at it on the map', hint: 'See which land it is about, sign it there, or change it', kind: 'secondary', run: () => { onMap.peace(p.war!); return ''; } } : null;
     default: return null;
   }
 }
+
+/** The peace table lies on the map (store/peaceDesk sets this: it needs the answers itself). */
+export const onMap = { peace: (_pk: string): void => {} };
 
 const YES: Partial<Record<Proposal['kind'], (p: Proposal) => string>> = {
   TREATY: (p) => PACTS[p.treaty!].oblige,

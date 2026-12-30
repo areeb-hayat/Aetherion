@@ -155,7 +155,7 @@ export const worthToUs = (i: DealItem, c: Case, turns: number): number => (i.kin
 /* ---- loans ---------------------------------------------------------------------------------------------------------------------- */
 
 const ourLoans = () => useEconomyStore.getState().finance.loans.filter((l) => l.kind === 'bilateral');
-const gdpOf = (n: string) => nationLedger(n)?.gdp ?? 0;
+export const gdpOf = (n: string) => nationLedger(n)?.gdp ?? 0;
 /** The largest loan between these two at this closeness. */
 export const loanMost = (lender: string, borrower: string, tier: Tier): number => SIZE.loan[tier] * Math.min(BILATERAL.borrowerGdpFrac * gdpOf(borrower), BILATERAL.lenderGdpFrac * gdpOf(lender));
 /** What we could pledge, in dollars: half our depots at the going price, or what we own abroad. */

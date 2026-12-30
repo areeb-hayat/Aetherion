@@ -64,7 +64,7 @@ export interface TradeReport {
   ended: { partner: string; why: string }[];
 }
 
-interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number; /** Turns the seller has waited for our money. */ waited?: number; /** Signed on one paper with others of another length: they stand and fall together. */ family?: string; /** What we would owe back if it ended after so many turns (on the longest of a family). */ owed?: number[];
+interface Contract { id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; arrives: number; /** turns in the term (older saves: worked out) */ term?: number; /** Turns the seller has waited for our money. */ waited?: number; /** We want it to run on, term after term. */ keep?: true; /** Signed on one paper with others of another length: they stand and fall together. */ family?: string; /** What we would owe back if it ended after so many turns (on the longest of a family). */ owed?: number[];
   /** Dollars handed over at the signing against what this deal still brings (above 0: they paid us ahead), and the turns it is earned over. */ ahead?: { money: number; turns: number } }
 const termOf = (c: Contract): number => Math.max(1, c.term ?? useMarket.getState().turn - c.since + c.turnsLeft);
 /** What ending `c` now costs in regard: the whole of it at the start, a quarter of it in the last stretch. */
@@ -79,6 +79,8 @@ interface State {
   /** Standard price by stock, fixed until the next turn (null: no sellers), and the turn before's. */
   price: (number | null)[] | null;
   last: (number | null)[] | null;
+  /** The price of every good at each turn's end, the newest last: a year of them. */
+  curve: (number | null)[][];
   sellers: number[];
   offered: number[];
   wanted: number[];
@@ -108,7 +110,7 @@ interface State {
 
 const noReport = (): TradeReport => ({ sold: [], bought: [], allowance: 0, ended: [] });
 const fresh = (): State => ({
-  posts: [], contracts: [], seq: 0, turn: 0, price: null, last: null,
+  posts: [], contracts: [], seq: 0, turn: 0, price: null, last: null, curve: [],
   sellers: [], offered: [], wanted: [], aiStep: [], n0: null, even: null, opening: null, openingFor: null, openBill: null, arrived: {}, left: {}, imported: {}, taken: {}, bills: {}, tradeNet: {}, report: noReport(),
 });
 export const useMarket = create<State>()(persist(() => fresh(), { name: 'aetherion-market', version: 1, storage: deferredStorage<State>() }));
@@ -369,7 +371,8 @@ function setPrices(world = sides()): void {
     { const p = standardPrice(p0[k], index[k], want / even[k], off, n, n0[k]); price[k] = p === null ? p : p * squeezePrice(id); }
     aiStep[k] = aiMarkup(n, n0[k], off, want / even[k]);
   });
-  useMarket.setState({ sellers, offered, wanted, price, last: st.price ?? price, aiStep, n0, even });
+  const round = price.map((p) => (p === null ? null : Number(p.toPrecision(4))));
+  useMarket.setState({ sellers, offered, wanted, price, last: st.price ?? price, aiStep, n0, even, curve: [...(st.curve ?? []), round].slice(-52) });
 }
 
 let flowCache: string | null = null;
@@ -643,7 +646,7 @@ export function* marketSteps(flows: Map<string, Flow>, stock: Depots): Bits<{ st
     const run = termOf(c) - c.turnsLeft;
     const gain = c.turnsLeft <= 0 ? R.finishOpinion : run % R.keepEvery === 0 ? R.keepOpinion : 0;
     if (gain > 0) keepRegard(c.partner, gain);
-    if (c.turnsLeft === R.endWarn && termOf(c) > R.endWarn) note('MEDIUM', `Deal with ${nameOf(c.partner)} ends in ${R.endWarn} turns`, `${bringsWords(c)} Renew it, or find another.`, `deal-end:${c.id}`);
+    if (c.turnsLeft === R.endWarn && termOf(c) > R.endWarn && !c.keep) note('MEDIUM', `Deal with ${nameOf(c.partner)} ends in ${R.endWarn} turns`, `${bringsWords(c)} Renew it, or find another.`, `deal-end:${c.id}`);
     if (c.turnsLeft <= 0) st.report.ended.push({ partner: c.partner, why: 'The term is over' });
   }
   tellWaiting(contracts.filter((c) => c.waited));
@@ -738,7 +741,19 @@ export function offersFor(res: StockId, world = sides()): Seller1[] {
   }
   return out.sort((a, b) => Number(b.ok) - Number(a.ok) || a.each - b.each || (a.seller < b.seller ? -1 : 1));
 }
+/** The price of a good at the end of each turn, a year back at most. */
+export const priceCurve = (res: StockId): number[] => { ready(); const k = STOCK_IDS.indexOf(res); return (useMarket.getState().curve ?? []).map((l) => l[k]).filter((p): p is number => p !== null && p !== undefined); };
+/** Who needs the most of it and does not make enough: units a turn, ours left out. */
+export function needing(res: StockId, most = 6): { nation: string; units: number; all: number }[] {
+  ready(); const me = playerActor(), k = STOCK_IDS.indexOf(res);
+  return [...sides().values()].filter((s) => s.id !== me).map((s) => ({ nation: s.id, units: wantOf(me, s, k), all: s.use[k] })).filter((x) => x.units >= 1).sort((a, b) => b.units - a.units || (a.nation < b.nation ? -1 : 1)).slice(0, most);
+}
 export const sellersOf = (res: StockId): Seller1[] => { ready(); return offersFor(res); };
+/** What a seller asks for a unit here today, whether it has more to spare or not; null: it does not sell to us. */
+export function askToday(res: StockId, seller: string): number | null {
+  ready(); const me = playerActor(), k = STOCK_IDS.indexOf(res), st = useMarket.getState(), price = st.price?.[k], add = me ? askExtra(seller, me) : null; if (!me || price == null || add === null) return null;
+  const l = links(res)(me, seller); return l.blocked || l.arrives <= 0 ? null : deliveredPrice(price * (1 + (st.aiStep[k] ?? 0)), l) * (1 + add);
+}
 /** So much a turn from one seller, for so many turns, starting with the turn that comes. `units`: what reaches us. */
 export function buyATurn(res: StockId, seller: string, units: number, turns: number): Result & { id?: string } {
   const x = sellersOf(res).find((s) => s.seller === seller);
@@ -953,22 +968,25 @@ export function signContract(partner: string, give: Offer, get: Offer, turns: nu
   return id;
 }
 
-export const deals = (): Deal[] => { ready(); return useMarket.getState().contracts.map((c) => ({ id: c.id, partner: c.partner, give: c.give, get: c.get, turnsLeft: c.turnsLeft, since: c.since, term: termOf(c), served: Math.max(0, termOf(c) - c.turnsLeft), cancelCost: cancelCostOf(c), payBack: Math.max(0, owedBack(c, familyOfDeal(c))), family: c.family, arrives: c.arrives, waited: c.waited ?? 0 })); };
+export const deals = (): Deal[] => { ready(); return useMarket.getState().contracts.map((c) => ({ id: c.id, partner: c.partner, give: c.give, get: c.get, turnsLeft: c.turnsLeft, since: c.since, term: termOf(c), served: Math.max(0, termOf(c) - c.turnsLeft), cancelCost: cancelCostOf(c), payBack: Math.max(0, owedBack(c, familyOfDeal(c))), family: c.family, arrives: c.arrives, waited: c.waited ?? 0, keep: !!c.keep })); };
 
 /** Run a deal on for another term, on the same terms. Returns the turns added (0: no such deal, or the partner can no longer trade with us). */
-export function renewDeal(id: string): number {
+export function renewDeal(id: string, /** Money a turn from now on, when the price has moved. */ pay?: number): number {
   const st = useMarket.getState();
   const c = st.contracts.find((x) => x.id === id);
   if (!c) return 0;
   const me = playerActor();
   if (me && links()(me, c.partner).blocked) return 0;
   const term = Math.max(1, Math.min(52, termOf(c)));
-  useMarket.setState({ contracts: st.contracts.map((x) => (x.id === id ? { ...x, turnsLeft: x.turnsLeft + term, term: termOf(x) + term } : x)) });
+  useMarket.setState({ contracts: st.contracts.map((x) => (x.id === id ? { ...x, ...(pay ? { give: { ...x.give, money: pay } } : {}), turnsLeft: x.turnsLeft + term, term: termOf(x) + term } : x)) });
   useNotificationStore.getState().dismiss(`deal-end:${id}`); // renewed: it no longer ends
   touchStockpiles();
   return term;
 }
 
+/** A standing order: it is signed again by itself as it runs out, if they still will. */
+export const keepDeal = (id: string, on: boolean): void => { useMarket.setState((s) => ({ contracts: s.contracts.map((c) => (c.id === id ? { ...c, keep: on ? true : undefined } : c)) })); touchStockpiles(); };
+export const keptDeals = (): string[] => useMarket.getState().contracts.filter((c) => c.keep && c.turnsLeft <= 1).map((c) => c.id);
 export function cancelDeal(id: string): void {
   const c = useMarket.getState().contracts.find((x) => x.id === id);
   if (!c) return;

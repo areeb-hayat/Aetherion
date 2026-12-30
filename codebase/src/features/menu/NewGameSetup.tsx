@@ -11,6 +11,7 @@ import { useSessionStore } from '@/store/sessionStore';
 import { useWorldStore } from '@/store/worldStore';
 import { getNationStat } from '@/features/menu/nationStats';
 import { startCard } from '@/store/startCard';
+import { HARDNESS, type Hardness } from '@/store/hardness';
 import { startCampaign } from '@/features/menu/startCampaign';
 import { isDependency, hasNoGovernment, sovereignOf } from '@/sim/sovereignty';
 import { Flag } from '@/ui/Flag';
@@ -103,18 +104,23 @@ function Card({ id }: { id: string }) {
 
 export function NewGameSetup() {
   const nations = useWorldStore((s) => s.nations), picked = useSessionStore((s) => s.setupNationId), hovered = useSessionStore((s) => s.setupHoverNationId), options = useSessionStore((s) => s.options), { setOptions, goMenu } = useSessionStore.getState();
+  const level = options.hardness ?? 'normal';
   const over = hovered && hovered !== picked ? nations.get(hovered) : undefined, name = picked ? nations.get(picked)?.name : undefined;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="pointer-events-none absolute inset-0 z-40 text-th-ink">
       <div className="pointer-events-auto flex h-14 items-center gap-3 border-b border-th-hair bg-th-panel px-3 text-th-ink">
         <Button onClick={goMenu}>Back</Button>
         <h1 className="text-th-title font-semibold">Pick a country</h1>
-        <span className="text-th-row text-th-muted">{over ? over.name : 'Click the globe, or choose one of the six. How hard the game is depends on the country.'}</span>
+        <span className="text-th-row text-th-muted">{over ? over.name : 'Click the globe, or choose one of the six. How hard the game is depends on the country, and on how well the others play.'}</span>
       </div>
       <div className="absolute left-6 top-20"><Recommended picked={picked} /></div>
       <div className="absolute bottom-6 right-6 top-20 flex w-[24rem] flex-col gap-3">
         {picked && <Card key={picked} id={picked} />}
         <div className="pointer-events-auto mt-auto">
+          <div role="radiogroup" aria-label="How hard the other countries play" data-testid="hardness-pick" className="mb-2 border-th border-th-line bg-th-panel p-2 text-th-ink">
+            <div className="grid grid-cols-3 gap-1">{(Object.keys(HARDNESS) as Hardness[]).map((k) => <button key={k} type="button" role="radio" aria-checked={level === k} data-hardness={k} onClick={() => setOptions({ hardness: k })} className={`h-9 border-th border-th-line text-th-row font-semibold ${level === k ? 'bg-th-action text-th-onAction' : 'bg-th-panel hover:bg-th-header'}`}>{HARDNESS[k].label}</button>)}</div>
+            <p className="mt-1 text-th-label text-th-muted">{HARDNESS[level].says}</p>
+          </div>
           <button data-testid="begin" disabled={!picked} onClick={() => picked && startCampaign(picked)} className="flex h-16 w-full items-center justify-between border-th border-th-line bg-th-action px-4 text-left leading-tight text-th-onAction shadow-th-card transition duration-th hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-50">
             <span className="min-w-0"><b className="block text-th-title">Start</b><span className="block truncate text-th-row">{name ? `as ${name}` : 'Pick a country first'}</span></span>
             <Icon name="play" size={24} fill="currentColor" />

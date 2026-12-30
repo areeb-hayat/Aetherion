@@ -94,7 +94,7 @@ export const PACT = {
 } as const;
 
 /** Reasons for war (spec 24.4), best first: how good the world finds each, 0 to 1. */
-export type GroundId = 'cutOff' | 'closedBorder' | 'defiedLease' | 'struckBase' | 'attacked' | 'authorised' | 'defendAlly' | 'refusedUltimatum' | 'brokenPact' | 'annexed' | 'blockade' | 'shipSunk' | 'theirTroops' | 'nuclear' | 'covert' | 'coalition' | 'unpaidDebt' | 'persecution' | 'heavySanctions' | 'incident' | 'secession' | 'harbouring' | 'border' | 'claim' | 'hostility' | 'none';
+export type GroundId = 'arming' | 'cutOff' | 'closedBorder' | 'defiedLease' | 'struckBase' | 'attacked' | 'authorised' | 'defendAlly' | 'refusedUltimatum' | 'brokenPact' | 'annexed' | 'blockade' | 'shipSunk' | 'theirTroops' | 'nuclear' | 'covert' | 'coalition' | 'unpaidDebt' | 'persecution' | 'heavySanctions' | 'incident' | 'secession' | 'harbouring' | 'border' | 'claim' | 'hostility' | 'none';
 export type GroundFamily = 'border and sovereignty' | 'hostile acts' | 'treaties and ultimatums' | 'protection' | 'no reason';
 export const GROUNDS: Record<GroundId, { good: number; family: GroundFamily; words: string }> = {
   attacked: { good: 1, family: 'hostile acts', words: 'they attacked us' },
@@ -110,6 +110,7 @@ export const GROUNDS: Record<GroundId, { good: number; family: GroundFamily; wor
   theirTroops: { good: 0.7, family: 'border and sovereignty', words: 'their troops stand on our land' },
   nuclear: { good: 0.55, family: 'hostile acts', words: 'they are building nuclear weapons within reach of us' },
   covert: { good: 0.55, family: 'hostile acts', words: 'their agents were caught at work here' },
+  arming: { good: 0.55, family: 'hostile acts', words: 'they arm our enemy' },
   coalition: { good: 0.7, family: 'protection', words: 'a coalition formed to stop them' },
   unpaidDebt: { good: 0.4, family: 'treaties and ultimatums', words: 'they do not pay what they owe' },
   persecution: { good: 0.5, family: 'protection', words: 'they put down people of ours by force' },
@@ -172,9 +173,12 @@ export const SCORE = {
 /** The peace table. A term has a price in points; a side signs when what it gives, less what it gets, is no more than it has lost by. */
 export const TABLE = {
   /** A province we already hold, one we do not; times its weight; and more for a country it is a large part of. */
-  held: 4, unheld: 9, shareOfCountry: 1.5,
+  held: 4, unheld: 9, /** Between two others: within so many points nobody has won; from so many on the beaten one also promises years of peace; and the chance that a treaty binds nobody. */ level: 10, beaten: 50, breaks: 0.18,
+   shareOfCountry: 1.5,
   /** Reparations at the full rate (3% of a year's output, over ten years); a zone kept free of troops; a limit on arms; a vassal; a new government; prisoners; recognition of the new border. */
-  reparations: 12, demilitarise: 6, armsLimit: 10, vassal: 60, regime: 40, prisoners: 3, recognise: 5,
+  reparations: 12, demilitarise: 6, armsLimit: 10, vassal: 60, regime: 40, prisoners: 3, recognise: 5, bases: 8, truce: 6, rights: 5,
+  /** Land that is to be a country of its own instead of ours is easier to let go. The longest time without war that can be asked for, in years. */
+  freed: 0.75, truceYears: 20,
   /** What a side counts a term worth when it is the one receiving it. */
   received: 0.8,
   /** A country worn out completely gives this many points away, and counts the other side's exhaustion against them at a share. */

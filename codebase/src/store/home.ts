@@ -9,18 +9,18 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { GROUPS, GROUP_IDS, HOME, type GroupId } from '@/config/home';
 import type { TopicId } from '@/config/hud';
 import { DIALS, type PolicyId } from '@/config/policy';
-import { POPS } from '@/config/pops';
+import { POPS, type PopClass } from '@/config/pops';
+import { nationLedger } from '@/sim/nationLedger';
 import { gameDate } from '@/lib/format';
 import { dilemmas } from '@/store/dilemmas';
 import { turnsText } from '@/lib/turnText';
-import { ORES } from '@/config/ores';
 import { deskRoom, setHomePolitics, type Fall } from '@/sim/homeChannel';
 import { governmentFor } from '@/sim/economy';
 import { unit } from '@/sim/people';
 import { cloutMilitancy } from '@/sim/pops';
+import { usePleas } from '@/store/pleaState';
 import { popsFor, resetPops } from '@/sim/popsView';
 import { electionResult, familyOf, legitimacyOf } from '@/sim/regime';
-import { useBuildingStore } from '@/store/buildings';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { holderOf } from '@/store/peopleStore';
@@ -30,7 +30,7 @@ import { fallAtTop, useRegimeStore } from '@/store/regimeStore';
 import { useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { deals, stockView } from '@/store/stockpiles';
-import { useUnitStore } from '@/store/unitStore';
+import { borderingNations, useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import type { Severity } from '@/types';
 
@@ -49,8 +49,6 @@ export const resetHome = (): void => { useHome.setState(fresh(), true); };
 
 const S = () => useHome.getState(), now = () => useSimStore.getState().gameHours, nm = (id?: string) => useWorldStore.getState().nations.get(id ?? '')?.name ?? 'the enemy';
 const dial = (n: string, d: PolicyId) => usePolicyStore.getState().levelsOf(n)[d];
-/** Buildings of these kinds begun since `at`: work the people can see starting. */
-const begun = (n: string, at: number, codes: readonly string[]): number => { let k = 0; for (const list of Object.values(useBuildingStore.getState().sites)) for (const s of list) if (s.nation === n && !s.seed && s.since >= at && codes.includes(s.code)) k++; return k; };
 const rebels = (n: string): number => { const w = useWorldStore.getState().provinces; let k = 0; for (const p of Object.keys(usePoliticsStore.getState().breakaways)) if (w.get(Number(p))?.nationId === n) k++; return k; };
 const taken = (n: string): number => { const w = useWorldStore.getState().provinces; let k = 0; for (const [p, by] of Object.entries(useUnitStore.getState().control)) if (by !== n && w.get(Number(p))?.nationId === n) k++; return k; };
 const army = (n: string): number => useUnitStore.getState().units.reduce((k, u) => k + Number(u.nation === n && u.strength > 0), 0);
@@ -64,35 +62,31 @@ interface Want {
   points: number; turns: number; need: number | ((n: string) => number);
   /** Grows toward `need` above where it stood when they asked. `at`: when they asked. */
   count: (n: string, at: number, other?: string) => number;
-  when?: (n: string) => boolean; other?: (n: string) => string | undefined;
+  /** Why now, in a sentence; null: they do not ask. */
+  why: (n: string) => string | null; other?: (n: string) => string | undefined;
   /** Where it is done. */
   open: TopicId;
 }
-const FARMS = ['wheat', 'maize', 'rice', 'livestock', 'fish', 'sugar', 'tea', 'coffee', 'cocoa', 'cotton'].map((r) => ORES[r].code), WORKS = ['IND-01', 'IND-02', 'IND-03', 'IND-04', 'IND-05', 'IND-06', 'IND-07', 'IND-08', 'MIL-06', 'PWR-01', 'PWR-07', 'PWR-02', 'PWR-03', 'PWR-04', 'PWR-05', 'PWR-06'], HOMES = ['SOC-01', 'SOC-02', 'SOC-04'];
 const def = <T extends Record<string, Want>>(x: T) => x;
+/** What only the whole country can give: single places ask for buildings (store/placeNeeds). Nobody asks without a reason that can be read. */
 export const WANTS = def({
-  welfare: { group: 'workers', asks: 'better welfare', short: 'Better welfare', points: 5, turns: 13, need: 1, count: (n) => dial(n, 'SUBSIDIES'), when: (n) => dial(n, 'SUBSIDIES') < 2, open: 'nation.policy' },
-  jobs: { group: 'workers', asks: 'work: two new factories or power stations', short: 'Two new factories', points: 4, turns: 26, need: 2, count: (n, at) => begun(n, at, WORKS), open: 'build.now' },
-  homes: { group: 'workers', asks: 'homes: two new villages or suburbs', short: 'Two places to live', points: 3, turns: 20, need: 2, count: (n, at) => begun(n, at, HOMES), open: 'build.now' },
-  bread: { group: 'workers', asks: 'full granaries, for half a year at least', short: 'Food for half a year', points: 5, turns: 20, need: 1, count: (n) => Number(granary(n)), when: (n) => !granary(n), open: 'stocks' },
-  farms: { group: 'farmers', asks: 'two new farms', short: 'Two new farms', points: 4, turns: 26, need: 2, count: (n, at) => begun(n, at, FARMS), open: 'build.now' },
-  sons: { group: 'farmers', asks: 'their sons home: fewer called up', short: 'Fewer called up', points: 4, turns: 13, need: 1, count: (n) => -dial(n, 'CONSCRIPTION'), when: (n) => dial(n, 'CONSCRIPTION') > 0, open: 'nation.policy' },
-  markets: { group: 'farmers', asks: 'two markets to sell at', short: 'Two new markets', points: 3, turns: 20, need: 2, count: (n, at) => begun(n, at, ['LIF-02']), open: 'build.now' },
-  taxes: { group: 'business', asks: 'lower taxes', short: 'Lower taxes', points: 6, turns: 13, need: 1, count: (n) => -dial(n, 'TAX'), when: (n) => dial(n, 'TAX') > -1, open: 'nation.policy' },
-  trade: { group: 'business', asks: 'a new trade deal with another country', short: 'A new trade deal', points: 4, turns: 13, need: 1, count: () => deals().length, open: 'trade' },
-  bank: { group: 'business', asks: 'a new airport or a central bank', short: 'An airport or a central bank', points: 3, turns: 26, need: 1, count: (n, at) => begun(n, at, ['LIF-05', 'GOV-05']), open: 'build.now' },
-  brigades: { group: 'state', asks: 'three new units', short: 'Three new units', points: 4, turns: 20, need: 3, count: (n) => army(n), open: 'army.recruit' },
-  police: { group: 'state', asks: 'two new police stations', short: 'Two police stations', points: 3, turns: 20, need: 2, count: (n, at) => begun(n, at, ['GOV-03']), open: 'build.now' },
-  land: { group: 'state', asks: 'our lost land back, half of it at least', short: 'Half our lost land back', points: 7, turns: 26, need: (n) => Math.ceil(taken(n) / 2), count: (n) => -taken(n), when: (n) => taken(n) > 0, open: 'army.war' },
-  university: { group: 'thinkers', asks: 'a new university', short: 'A new university', points: 4, turns: 26, need: 1, count: (n, at) => begun(n, at, ['CIV-02']), open: 'build.now' },
-  schools: { group: 'thinkers', asks: 'three new schools', short: 'Three new schools', points: 4, turns: 20, need: 3, count: (n, at) => begun(n, at, ['LIF-01']), open: 'build.now' },
-  freedom: { group: 'thinkers', asks: 'more freedom to speak', short: 'More freedom', points: 5, turns: 13, need: 1, count: (n) => dial(n, 'LIBERTIES'), when: (n) => dial(n, 'LIBERTIES') < 2, open: 'nation.policy' },
-  study: { group: 'thinkers', asks: 'a finished research', short: 'A finished research', points: 5, turns: 52, need: 1, count: (n) => (useResearchStore.getState().done[n] ?? []).length, open: 'build.research' },
-  peace: { group: 'faithful', asks: 'peace', short: 'Peace', points: 7, turns: 20, need: 1, count: (n, _at, o) => Number(!foes(n, 0).includes(o ?? '')), when: (n) => foes(n, 12).length > 0, other: (n) => foes(n, 12)[0], open: 'army.war' },
-  hospital: { group: 'faithful', asks: 'a new hospital', short: 'A new hospital', points: 4, turns: 26, need: 1, count: (n, at) => begun(n, at, ['CIV-01']), open: 'build.now' },
-  calm: { group: 'faithful', asks: 'quiet at home: half the rebel provinces back', short: 'Half the rebels gone', points: 7, turns: 26, need: (n) => Math.ceil(rebels(n) / 2), count: (n) => -rebels(n), when: (n) => rebels(n) >= 4, open: 'people.security' },
+  welfare: { group: 'workers', asks: 'better welfare', short: 'Better welfare', points: 5, turns: 13, need: 1, count: (n) => dial(n, 'SUBSIDIES'), why: (n) => (dial(n, 'SUBSIDIES') < 2 && angry(n, 'LABOURERS') >= 24 ? `Wages do not reach the end of the month: their anger stands at ${Math.round(angry(n, 'LABOURERS'))} of 100.` : null), open: 'nation.policy' },
+  bread: { group: 'workers', asks: 'full granaries, for half a year at least', short: 'Food for half a year', points: 5, turns: 20, need: 1, count: (n) => Number(granary(n)), why: (n) => (granary(n) ? null : `There is food in store for ${lastsFor(n, 'FOOD')}.`), open: 'stocks' },
+  sons: { group: 'farmers', asks: 'their sons home: fewer called up', short: 'Fewer called up', points: 4, turns: 13, need: 1, count: (n) => -dial(n, 'CONSCRIPTION'), why: (n) => (dial(n, 'CONSCRIPTION') > 0 ? 'More of them are called up than before, and the fields wait.' : null), open: 'nation.policy' },
+  fuel: { group: 'farmers', asks: 'fuel for the harvest: oil for a quarter of a year', short: 'Oil for the harvest', points: 4, turns: 20, need: 1, count: (n) => Number(stored(n, 'OIL', 13)), why: (n) => (stored(n, 'OIL', 13) ? null : `There is oil in store for ${lastsFor(n, 'OIL')}, and tractors drink it too.`), open: 'stocks' },
+  taxes: { group: 'business', asks: 'lower taxes', short: 'Lower taxes', points: 6, turns: 13, need: 1, count: (n) => -dial(n, 'TAX'), why: (n) => { const l = nationLedger(n), share = l && l.gdp > 0 ? l.revenue.total / l.gdp : 0; return dial(n, 'TAX') > 0 || (dial(n, 'TAX') > -1 && share > 0.3) ? `The state takes ${Math.round(share * 100)} of every 100 they earn.` : null; }, open: 'nation.policy' },
+  trade: { group: 'business', asks: 'a new trade deal with another country', short: 'A new trade deal', points: 4, turns: 13, need: 1, count: () => deals().length, why: () => (deals().length < 3 ? `We have ${['no lasting deal', 'one lasting deal', 'two lasting deals'][deals().length]} with the whole world.` : null), open: 'trade' },
+  brigades: { group: 'state', asks: 'three new units', short: 'Three new units', points: 4, turns: 26, need: 3, count: (n) => army(n), why: (n) => { const war = foes(n, 0)[0], near = [...borderingNations(n)].find((x) => useDiplomacyStore.getState().opinionOf(x, n) < -40); return war ? `We are at war with ${nm(war)}.` : near ? `${nm(near)} stands at our border and does not hide what it thinks of us.` : null; }, open: 'army.recruit' },
+  land: { group: 'state', asks: 'our lost land back, half of it at least', short: 'Half our lost land back', points: 7, turns: 26, need: (n) => Math.ceil(taken(n) / 2), count: (n) => -taken(n), why: (n) => (taken(n) > 0 ? `A foreign army stands in ${taken(n) === 1 ? 'one of our provinces' : `${taken(n)} of our provinces`}.` : null), open: 'army.war' },
+  freedom: { group: 'thinkers', asks: 'more freedom to speak', short: 'More freedom', points: 5, turns: 13, need: 1, count: (n) => dial(n, 'LIBERTIES'), why: (n) => (dial(n, 'LIBERTIES') < 1 ? 'Papers are read before they are printed, and some are not printed at all.' : null), open: 'nation.policy' },
+  study: { group: 'thinkers', asks: 'a finished research', short: 'A finished research', points: 5, turns: 52, need: 1, count: (n) => (useResearchStore.getState().done[n] ?? []).length, why: (n) => ((useResearchStore.getState().current[n] ?? []).length < 2 ? 'Half our laboratories have nothing to do.' : null), open: 'build.research' },
+  peace: { group: 'faithful', asks: 'peace', short: 'Peace', points: 7, turns: 20, need: 1, count: (n, _at, o) => Number(!foes(n, 0).includes(o ?? '')), why: (n) => (foes(n, 12).length ? 'The war has gone on for more than a dozen turns. There is a fresh grave in every village.' : null), other: (n) => foes(n, 12)[0], open: 'army.war' },
+  calm: { group: 'faithful', asks: 'quiet at home: half the rebel provinces back', short: 'Half the rebels gone', points: 7, turns: 26, need: (n) => Math.ceil(rebels(n) / 2), count: (n) => -rebels(n), why: (n) => (rebels(n) >= 4 ? `${rebels(n)} provinces have broken away.` : null), open: 'people.security' },
 });
-function granary(n: string): boolean { const f = stockView(n).find((r) => r.id === 'FOOD'); return !!f && !f.short && (f.turnsLeft === null || f.turnsLeft >= 26); }
+const angry = (n: string, c: PopClass): number => popsFor(n, now()).find((p) => p.cls === c)?.militancy ?? 0;
+function stored(n: string, id: 'FOOD' | 'OIL', turns: number): boolean { const f = stockView(n).find((r) => r.id === id); return !!f && !f.short && (f.turnsLeft === null || f.turnsLeft >= turns); }
+const lastsFor = (n: string, id: 'FOOD' | 'OIL'): string => { const f = stockView(n).find((r) => r.id === id); return !f || f.short || !f.turnsLeft ? 'not even this turn' : turnsText(Math.floor(f.turnsLeft)); };
+const granary = (n: string): boolean => stored(n, 'FOOD', 26);
 const want = (id: WantId): Want => WANTS[id];
 
 const say = (h: number, headline: string, detail: string, severity: Severity): void => useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'DOMESTIC', severity, headline, detail, kind: 'home' });
@@ -106,18 +100,18 @@ const feel = (g: GroupId, by: number): void => { useHome.setState((s) => ({ mood
 const cap = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
 
 /* -- wishes ------------------------------------------------------------------------------------------------------------------------------------------- */
-export interface WishView extends Wish { who: string; says: string; short: string; done: number; share: number; turnsLeft: number; points: number; open: TopicId; termTurns: number }
+export interface WishView extends Wish { who: string; says: string; why: string; short: string; done: number; share: number; turnsLeft: number; points: number; open: TopicId; termTurns: number }
 export function wishViews(n = playerActor() ?? '', h = now()): WishView[] {
   return S().wishes.map((w) => {
     const d = want(w.want), done = clamp(d.count(n, w.at, w.other) - w.from, 0, w.need);
-    return { ...w, who: GROUPS[w.group].label, says: `${GROUPS[w.group].label} ${w.group === 'business' ? 'wants' : 'want'} ${d.asks}${w.other ? ` with ${nm(w.other)}` : ''}`, short: d.short, done, share: w.need ? done / w.need : 1, turnsLeft: Math.max(0, Math.ceil((w.until - h) / WEEK)), points: d.points, open: d.open, termTurns: d.turns };
+    return { ...w, who: GROUPS[w.group].label, says: `${GROUPS[w.group].label} ${w.group === 'business' ? 'wants' : 'want'} ${d.asks}${w.other ? ` with ${nm(w.other)}` : ''}`, why: d.why(n) ?? '', short: d.short, done, share: w.need ? done / w.need : 1, turnsLeft: Math.max(0, Math.ceil((w.until - h) / WEEK)), points: d.points, open: d.open, termTurns: d.turns };
   });
 }
 export const promisesAllowed = (): number => (S().programme ? HOME.promisesUnder : HOME.promises);
 /** Why we cannot give our word on this now, or null. */
 export function promiseBlocked(id: string): string | null {
   const w = S().wishes.find((x) => x.id === id), max = promisesAllowed();
-  return !w ? 'They no longer ask for it' : w.promised ? 'Promised already' : S().wishes.filter((x) => x.promised).length >= max ? `We can carry ${max === 1 ? 'one promise' : `${max} promises`} at a time` : null;
+  return !w ? 'They no longer ask for it' : w.promised ? 'Promised already' : S().wishes.filter((x) => x.promised).length + usePleas.getState().list.filter((p) => p.promised).length >= max ? `We can carry ${max === 1 ? 'one promise' : `${max} promises`} at a time` : null;
 }
 export function promiseWish(id: string): { ok: boolean; reason?: string } {
   const reason = promiseBlocked(id); if (reason) return { ok: false, reason };
@@ -148,7 +142,7 @@ function ask(n: string, h: number, only?: GroupId): Wish | null {
   const press = (g: GroupId) => GROUPS[g].classes.reduce((k, c) => k + clout[c] * (20 + (pops.find((p) => p.cls === c)?.militancy ?? 0)), 0) * (0.35 + unit(n, g, t, 'press'));
   const groups = only ? [only] : GROUP_IDS.filter((g) => !s.wishes.some((w) => w.group === g)).sort((a, b) => press(b) - press(a));
   for (const group of groups) {
-    const list = (Object.keys(WANTS) as WantId[]).filter((id) => want(id).group === group && t - (s.asked[id] ?? -999) >= HOME.againAfter && (want(id).when?.(n) ?? true));
+    const list = (Object.keys(WANTS) as WantId[]).filter((id) => want(id).group === group && t - (s.asked[id] ?? -999) >= HOME.againAfter && want(id).why(n) !== null);
     if (!list.length) continue;
     const id = list[Math.floor(unit(n, t, group, 'want') * list.length)], d = want(id), other = d.other?.(n), need = typeof d.need === 'number' ? d.need : d.need(n);
     if (need <= 0) continue;
@@ -193,7 +187,7 @@ function fell(n: string, came: Fall, dials: PolicyId[], h: number): void {
   const votes = familyOf(governmentFor(n)) !== 'CLOSED', party = came === 'coup' ? 'the officers' : votes ? (g === 'faithful' ? GROUPS[g].party : `the ${GROUPS[g].party}`) : GROUPS[g].wing.replace(/^The /, 'the '), bound = [...new Set([...dials, 'TAX' as const, came === 'coup' ? ('LIBERTIES' as const) : ('SUBSIDIES' as const)])].slice(0, 3);
   useHome.setState((s) => ({ credit: HOME.fresh, mood: {}, wishes: [], struggleAt: null, past: [{ at: h, says: `${cap(party)} took over`, points: 0 }, ...s.past].slice(0, HOME.remember), programme: { party, came, since: h, until: h + HOME.programme[came] * WEEK, dials: bound } }));
   resetPops();
-  const w = ask(n, h, g); if (w) useHome.setState((s) => ({ wishes: s.wishes.map((x) => (x.id === w.id ? { ...x, promised: true, until: h + want(w.want).turns * WEEK } : x)) }));
+  const w = ask(n, h, g) ?? ask(n, h); if (w) useHome.setState((s) => ({ wishes: s.wishes.map((x) => (x.id === w.id ? { ...x, promised: true, until: h + want(w.want).turns * WEEK } : x)) }));
   say(h, `We govern on under ${party}`, `${cap(bound.map((d) => DIALS[d].label.toLowerCase()).join(', '))}: their programme sets them for ${turnsText(HOME.programme[came])}.${w ? ` They promised ${want(w.want).asks}; it is ours to keep.` : ''}`, 'CRITICAL');
 }
 

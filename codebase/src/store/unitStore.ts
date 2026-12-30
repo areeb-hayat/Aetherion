@@ -126,6 +126,9 @@ import { resetBaseSight } from '@/store/baseSight';
 import { resetDeals } from '@/store/dealState';
 import { asBooked, resetUsed } from '@/store/usedState';
 import { resetWarFriends } from '@/store/warCold';
+import { resetProxy } from '@/store/proxyState';
+import { resetFlashpoints } from '@/store/flashState';
+import { resetPleas } from '@/store/pleaState';
 import { resetProducers } from '@/store/producers';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
@@ -1761,7 +1764,7 @@ export const useUnitStore = create<UnitState>()(
         resetStatecraft();
         resetBaseSight();
         resetDeals(); resetUsed();
-        resetTradeState(); resetProducers(); resetWarFriends();
+        resetTradeState(); resetProducers(); resetWarFriends(); resetProxy(); resetFlashpoints(); resetPleas();
         resetTraining();
         resetAccount();
         resetPretexts();

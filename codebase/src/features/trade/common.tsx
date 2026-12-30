@@ -7,7 +7,7 @@ import { useWorldStore } from '@/store/worldStore';
 import type { StockId } from '@/config/stockpiles';
 
 export type Tab = 'market' | 'deals' | 'arms' | 'offers';
-export const useTrade = create<{ want: StockId | null; tab: Tab; /** What the page of a good is open at. */ side: 'buy' | 'sell' | 'make' }>(() => ({ want: null, tab: 'market', side: 'buy' }));
+export const useTrade = create<{ want: StockId | null; tab: Tab; /** The good the market page shows at the right. */ look?: StockId; /** What the page of a good is open at. */ side: 'buy' | 'sell' | 'make' }>(() => ({ want: null, tab: 'market', side: 'buy' }));
 
 /** The market views are plain functions: re-render once a game day, and after anything we or a turn changes. */
 export function useTradeTick(): void {

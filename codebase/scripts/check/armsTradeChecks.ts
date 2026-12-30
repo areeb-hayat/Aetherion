@@ -148,7 +148,7 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     const t1 = trustOf('EGY', 'IND'); pass(1); ok(!dealsNow().arms.length && trustOf('EGY', 'IND') < t1, 'banning the sale after signing is a recall');
     useTradeState.setState({ controls: {} }); near('EGY', 'IND', 60, 80);
     o = placeOrder('IND', 'EGY', 'AIR-02', 18, price); useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pairKey('IND', 'EGY')]: freshWar('EGY', 'IND', hours()) } }));
-    const t2 = trustOf('EGY', 'IND'); pass(1); ok(!dealsNow().arms.length && Math.abs(trustOf('EGY', 'IND') - t2) < 0.5, `a war ends it, and that is all (trust ${t2} to ${trustOf('EGY', 'IND')})`);
+    const t2 = trustOf('EGY', 'IND'); pass(1); ok(!dealsNow().arms.some((x) => x.id === o.id) && Math.abs(trustOf('EGY', 'IND') - t2) < 0.5, `a war ends it, and that is all (trust ${t2} to ${trustOf('EGY', 'IND')})`);
     useDiplomacyStore.setState({ wars: {} });
     // we do not pay
     near('FRA', 'IND', 75, 90); o = placeOrder('FRA', 'IND', 'AIR-02', 18, 9e7); addMade('FRA', 'AIR-02', 40); const t3 = trustOf('FRA', 'IND');

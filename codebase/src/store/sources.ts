@@ -64,7 +64,7 @@ export function sourcesOf(id: StockId, me = playerActor() ?? ''): Source[] {
 }
 
 /** Ground of ours that could give more of it, the best first, whether or not it can be built on today. */
-function groundFor(id: StockId, me: string): { pid: number; code: string; gain: number }[] {
+export function groundFor(id: StockId, me: string): { pid: number; code: string; gain: number }[] {
   const w = useWorldStore.getState().provinces, sites = useBuildingStore.getState().sites, ours = land(me).filter((p) => w.get(p)?.nationId === me), cand: { pid: number; code: string; gain: number }[] = [];
   const maker = id === 'AMMO' ? FACTORY : id in WORKS ? WORKS[id as keyof typeof WORKS].code : null;
   const from = givers(id);

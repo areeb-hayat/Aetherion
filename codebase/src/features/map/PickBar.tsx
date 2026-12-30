@@ -2,12 +2,15 @@
 import { useEffect } from 'react';
 import { z } from '@/config/tokens';
 import { endPick, toggleGroup, usePickLand } from '@/store/pickLand';
+import { frameLand } from '@/map/frameLand';
 import { Button } from '@/ui/kit';
+import { PeaceDesk } from '@/features/war/PeaceDesk';
 
 export function PickBar() {
   const { now, chosen } = usePickLand();
-  useEffect(() => { if (!now) return; const key = (e: KeyboardEvent) => { if (e.code !== 'Escape' && e.code !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (e.code === 'Escape') endPick(false); else if (chosen.size && !now.why?.([...chosen])) endPick(true); }; window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true); }, [now, chosen]);
-  if (!now) return null;
+  useEffect(() => { if (!now) return; const key = (e: KeyboardEvent) => { if (e.code !== 'Escape' && e.code !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (e.code === 'Escape') endPick(false); else if (!now.panel && chosen.size && !now.why?.([...chosen])) endPick(true); }; window.addEventListener('keydown', key, true); return () => window.removeEventListener('keydown', key, true); }, [now, chosen]);
+  useEffect(() => { if (now && !now.panel) frameLand(now.had.length ? now.had : [...now.can], 'below'); }, [now]);
+  if (!now) return null; if (now.panel === 'peace') return <PeaceDesk />;
   const pids = [...chosen].sort((a, b) => a - b), why = pids.length ? now.why?.(pids) ?? null : 'Nothing chosen yet';
   return (
     <div data-hud data-testid="pick-land" className="paper pointer-events-auto fixed left-1/2 top-4 flex w-[760px] -translate-x-1/2 flex-col gap-3 p-4" style={{ zIndex: z.hud }}>

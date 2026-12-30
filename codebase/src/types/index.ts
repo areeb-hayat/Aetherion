@@ -76,7 +76,7 @@ export interface TextureManifest {
 /* ---- Map overlays --------------------------------------------------------*/
 export type OverlayId =
   | 'sovereignty' | 'diplomatic' | 'coalition' | 'government' | 'intelligence'
-  | 'population' | 'growth' | 'culture' | 'religion' | 'content' | 'support' | 'wish'
+  | 'population' | 'growth' | 'culture' | 'religion' | 'content' | 'support' | 'wish' | 'lacks'
   | 'gdp' | 'worth' | 'leaves' | 'jobs' | 'industrial'
   | 'terrain' | 'season' | 'resource' | 'roads' | 'health'
   | 'sides' | 'units' | 'military' | 'fallout'

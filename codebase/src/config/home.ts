@@ -21,9 +21,9 @@ export const HOME = {
   /** Points of support a government loses each turn for doing nothing, and how far that goes down and good deeds go up. */
   fade: 0.16, floor: -28, ceiling: 24,
   /** Questions of every kind that wait for us at once; of those, wishes. */
-  atOnce: 3, waiting: 2,
+  atOnce: 3, waiting: 1,
   /** Wishes on the table (promises with them), turns between two new ones, and turns before the same wish may come again. */
-  open: 3, everyTurns: 4, againAfter: 60,
+  open: 2, everyTurns: 9, againAfter: 60,
   /** Turns an unanswered wish stands. */
   stands: 13,
   /** Promises we can carry at once: ours, and while we govern under somebody else's programme. */

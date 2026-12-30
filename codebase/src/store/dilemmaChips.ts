@@ -16,6 +16,8 @@ export function optionChips(d: Pick<Dilemma, 'tpl' | 'nation' | 'ctx'>, optionId
   if (fx.stock) out.push({ text: `${fx.stock[1] > 0 ? 'more' : 'less'} ${STOCKS[fx.stock[0]].label.toLowerCase()}`, tone: fx.stock[1] > 0 ? 'good' : 'bad' });
   if (fx.rep) out.push({ text: `standing abroad ${fx.rep > 0 ? '+' : '−'}${Math.abs(fx.rep)}`, tone: fx.rep > 0 ? 'good' : 'bad' });
   for (const [x, dl] of fx.opinion ?? []) out.push({ text: `${useWorldStore.getState().nations.get(x)?.name ?? x} ${dl > 0 ? '+' : '−'}${Math.abs(dl)}`, tone: dl > 0 ? 'good' : 'bad' });
+  if (fx.mood) out.push({ text: `${useWorldStore.getState().provinces.get(fx.mood[0])?.name ?? 'the place'} ${fx.mood[1] < 0 ? 'content' : 'angry'}`, tone: fx.mood[1] < 0 ? 'good' : 'bad' });
+  if (fx.calms) out.push({ text: 'they step back', tone: 'good' });
   if (fx.boost) out.push({ text: `growth ${fx.boost[1] > 0 ? '+' : ''}${(fx.boost[1] * 100).toFixed(1)}`, tone: fx.boost[1] > 0 ? 'good' : 'bad' });
   if (fx.crack) out.push({ text: 'crackdown', tone: 'neutral' });
   if (fx.sack) out.push({ text: 'someone is dismissed', tone: 'neutral' });

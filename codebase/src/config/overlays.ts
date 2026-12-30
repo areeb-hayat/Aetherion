@@ -15,6 +15,8 @@ import { compact, money } from '@/lib/format';
 import { primaryBlocOf } from '@/sim/diplomacy';
 import { governmentFor } from '@/sim/economy';
 import { yearsElapsed } from '@/sim/growth';
+import { LACKS, type LackId } from '@/config/placeNeeds';
+import { worstLacks } from '@/store/placeNeeds';
 import { industrialOutput } from '@/sim/infrastructure';
 import { intelReport } from '@/sim/intelView';
 import { forcesOf } from '@/sim/military';
@@ -60,7 +62,7 @@ export interface Measure {
   say(n: number): string; /** Where each step but the first begins; without them they follow what there is in the world. */ cuts?: readonly number[];
   /** The figure is its country's, not the place's. */ land?: boolean;
 }
-export interface Kinds { about: string; of(p: Province): { name: string; color: string; /** Of the place's people, 0 to 1. */ share?: number } | null; /** The same for the whole country. */ land?: boolean }
+export interface Kinds { about: string; of(p: Province): { name: string; color: string; /** Of the place's people, 0 to 1. */ share?: number } | null; /** The same for the whole country. */ land?: boolean; /** Of whom the shares are, if not of the world. */ whose?: string }
 export interface View { id: OverlayId; label: string; hint: string; group: ViewGroup; measure?: Measure; kinds?: Kinds; colorFor(p: Province): string }
 
 const W = () => useWorldStore.getState().provinces, hours = () => useSimStore.getState().gameHours;
@@ -101,6 +103,7 @@ const GOV_COLOR: Record<string, string> = { 'Federal Republic': '#2f5f95', 'Parl
 
 /* ---- the list ---- */
 const list: View[] = [];
+const LACK_COLOR: Record<LackId, string> = { hospital: '#b4483c', school: '#5b7fa6', university: '#3c5a80', water: '#6fa8b5', power: '#e0b13a', food: '#a8853a', homes: '#a4715a', work: '#7d6a8c', road: '#8d8573', police: '#46526b', flood: '#3f7f86', shelter: '#6d3b36', repair: '#2f2b28', air: '#8aa06a' };
 const measure = (id: OverlayId, group: ViewGroup, label: string, hint: string, m: Measure): void => { const v: View = { id, group, label, hint, measure: m, colorFor: (p) => { const n = held(p) ? m.of(p) : null; return n === null ? NOTHING : stepColour(v, n); } }; list.push(v); };
 const kinds = (id: OverlayId, group: ViewGroup, label: string, hint: string, k: Kinds): void => { list.push({ id, group, label, hint, kinds: k, colorFor: (p) => k.of(p)?.color ?? NOTHING }); };
 
@@ -113,6 +116,7 @@ measure('intelligence', 'Countries', 'What our agents see', 'How much we can see
 measure('population', 'People', 'How many live there', 'People of every province, and of every zone close by', { ramp: 'blue', about: 'People', of: (p) => (lived(p) ? peopleOf(p.id) : null), zones: (p) => peopleByZone(p.id), say: compact });
 measure('growth', 'People', 'Growth', 'Where there are more people every year, and where fewer', { ramp: 'mood', about: 'More or fewer people, in a year', cuts: [-0.5, 0, 0.75, 1.5], of: (p) => (lived(p) ? growthOfProvince(p.id).people : null), say: signed });
 kinds('culture', 'People', 'Peoples', 'The people that is the greater part of a province', { about: 'The greatest people there', of: (p) => { const t = lived(p) ? topOf(p.id) : null; return t && { name: peopleName(t.c), color: peopleColor(t.c), share: t.cs }; } });
+kinds('lacks', 'People', 'What places lack', 'The first thing each province of ours would ask for', { about: 'What it lacks most', whose: 'Share of our people', of: (p) => { if (!lived(p) || p.nationId !== playerActor()) return null; const l = worstLacks().get(p.id); return l ? { name: LACKS[l.id].short, color: LACK_COLOR[l.id] } : { name: 'Nothing much', color: '#c9cfae' }; } });
 kinds('religion', 'People', 'Faiths', 'The faith most people of a province share', { about: 'The greatest faith there', of: (p) => { const t = lived(p) ? topOf(p.id) : null; return t && { name: faithName(t.f), color: faithColor(t.f), share: t.fs }; } });
 measure('content', 'People', 'How content they are', 'How well people live there, from angry to calm', { ramp: 'mood', about: 'How content they are', cuts: [35, 50, 65, 80], of: (p) => (lived(p) ? contentOf(p.id) : null), say: of100 });
 measure('support', 'People', 'Behind the government', 'How far a province stands behind the government of its country', { ramp: 'mood', about: 'How far they stand behind their government', cuts: [30, 43, 57, 70], of: (p) => (lived(p) ? supportOf(p.id) : null), say: of100 });

@@ -1,0 +1,20 @@
+.pleas { grid-column: 1 / -1; column-span: all; margin-bottom: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.pleas > header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.pleas > header h2 { font-weight: 600; font-size: 1.2em; }
+.pleas > header > span { color: var(--th-muted); flex: 1; }
+.pleas > header .view { text-decoration: underline; text-underline-offset: 4px; }
+.pleas > header .view[aria-pressed='true'] { background: var(--th-action); color: var(--th-on-action); text-decoration: none; padding: 4px 8px; }
+.pleas > .none { grid-column: 1 / -1; color: var(--th-muted); }
+.plea { display: grid; grid-template-rows: auto 1fr; max-width: 560px; border: 2px solid var(--th-ink); background: var(--th-panel); box-shadow: 4px 4px 0 var(--th-ink); }
+.plea.given { background: var(--th-header); }
+.plea .shot { width: 100%; height: 152px; object-fit: cover; display: grid; place-items: center; border: 0; border-bottom: 2px solid var(--th-ink); background: var(--th-header); }
+.plea .body { padding: 12px 16px 16px; }
+.plea h3 { font-weight: 700; font-size: 1.15em; line-height: 1.2; }
+.plea p { margin-top: 8px; line-height: 1.35; }
+.plea .who { display: block; margin-top: 4px; color: var(--th-muted); }
+.plea .late, .plea .msg, .plea .bad { color: var(--th-war); }
+.plea .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.plea .noes { display: grid; gap: 8px; margin-top: 12px; }
+.plea .noes > p { margin: 0; }
+.plea .noes button { text-align: left; padding: 8px 12px; border: 2px solid var(--th-ink); display: grid; gap: 4px; }
+.plea .noes button:hover { background: var(--th-header); }

@@ -79,3 +79,5 @@
 .know li[data-state='now'] .know-n { background: var(--th-ink); color: var(--th-panel); border-color: var(--th-ink); }
 .know li[data-state='old'] .know-n { background: rgb(from var(--th-action) r g b / 0.34); color: var(--th-ink); }
 .know li[data-state='old'] { color: var(--th-muted); }
+.war-goals { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; } .war-goals h3 { font-size: 16px; font-weight: 600; } .war-goals > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 4px 4px 0; }
+.war-goals > div button { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 2px solid #231d18; text-align: left; font-size: 14px; line-height: 1.3; } .war-goals > div button b { display: block; font-size: 16px; font-weight: 600; } .war-goals > div button[aria-checked='true'] { background: var(--th-action); color: #231d18; box-shadow: 3px 3px 0 #231d18; }

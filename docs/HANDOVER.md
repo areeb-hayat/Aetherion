@@ -4,6 +4,15 @@ Any Claude can take over from this file. Last updated 2026-12-29.
 
 **The name is Daisy Doctrine** (owner, 2026-12-24, "for now"). It was called Aetherion. The old name lives on only where a change would cost players their saves (`com.aetherion.game`, the save folder, the storage keys) and in the repository's name. One place holds the shown name: `config/meta.ts`.
 
+## Domination: where it stands (2026-12-30)
+
+Branch `domination`, not pushed; main and the exe are still 0.12.0. Slices 0 to 13i are done. Slices 14 to 18 are built and committed together, with checks still open:
+
+- **Red:** `pleas: 3` (two years of keeping promises earns hardly more support than silence: -27.3 against -28.0, both near the floor); `path: 2` and `path: 3` (weapon paths too slow, or the bound is too tight); `ai economy` (the AI raised 0 units in two years; seen on older code); `real: others 1` not run again; campaign speed limits not measured again.
+- **Not run on the newest code:** hud, growth, unrest, govern, economy, town works, arms, peace, play, war and battle groups.
+- **Slice 19, not begun in code:** count living people (`peopleOf`) and provinces that want to leave at half in `store/victories.ts` `holdings`; the blow when a capital falls; vassals that break free; lasting effects of the great works; the turn report as one page (spec 11.3; the short paper in `store/weekCard.ts` exists).
+- **Slice 20:** three whole games by clicks. Then: all checks, docs, version, push to main, `pnpm desktop`.
+
 ## 1. What it is, and where it stands
 A **turn-based** game of leading one real country on a map of the whole world, one week a turn. Vite, React, TypeScript, Three.js, Zustand, Tailwind, in a Tauri 2 Windows app. Code in `codebase/`, branch `main`.
 

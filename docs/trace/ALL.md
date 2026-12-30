@@ -379,3 +379,26 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | About a hundred turns to a jet fighter of our own; it costs prestige, money and goods | `chain: 2.` |
 | Among the first with something great brings prestige back; the way there can be begun in one go | `chain: 3.` |
 | Any number of projects at once; beyond what the universities carry all go slower | `projects: any number at once` |
+| A war is declared with a goal, which counts in the score and costs less at the table | `peace: 1.` |
+| Every country has a goal that fits its reason | `peace: 2.` |
+| Peace on the map: keep, set free, no troops, hand to a friend; the colours and the words say what is too much | `peace: 3.` |
+| What is signed happens: land, a new country, bases, rights, years without war | `peace: 4.` |
+| Their offers lie on the same table and can be changed | `peace: 5.` |
+| Who wants what: every wish has a purse and somebody to fear, and our offer shows their answer before it is sent | `market place: 1.` |
+| The world hears of a new design and asks for it; kept secret it is neither sold nor stolen | `market place: 2.` |
+| Arms prices follow the order books; whoever is at war does not wait | `market place: 3.` |
+| Licences and technologies are bought and sold in the same place | `market place: 4.` |
+| A good has a price line, who has it and who needs it; a standing order runs on by itself | `market place: 5.` |
+| Others build what they lack, on their own ground, before what they would like | `rivals: 1.` |
+| Their research follows their plan | `rivals: 2.` |
+| Easy, normal and hard change how well they play and never a price | `rivals: 3.` |
+| Weapons, money or advisers for one side of a war that is not ours | `proxy: 1.` |
+| It may be found out: a reason for war, colder friends, a worse name | `proxy: 2.` |
+| Other countries help a side too, and pay for it | `proxy: 3.` |
+| Wars of others end on land, a vassal, money, a trade or nothing; some treaties bind nobody | `others: 1.` |
+| A named place asks for what it really lacks and could have; at most three at once; promise, offer something smaller, or say no with a reason | `pleas: 1.` |
+| A kept word makes a place loyal and grow for years, a broken one is heard next door; a tale is not believed | `pleas: 2.` |
+| Building what places ask for leaves a better country than silence | `pleas: 3.` |
+| Fifty-three stories out of what really happened, two at once at most, one question every few turns, not twice in three years | `stories: 1.` `stories: 3.` `stories: 4.` |
+| What we answered comes back years later; we can sit between two neighbours before their war | `stories: 5.` |
+| Wars between others begin for a reason, in a place, a few a year, some settled by talks | `rivals: 4.` |

@@ -23,7 +23,7 @@
 .mk-looks li, .mk-maker { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 15px; border-bottom: 1px solid var(--th-hair); }
 .mk-looks small { margin-left: auto; font-size: 13px; color: var(--th-muted); text-align: right; } .mk-maker > span { flex: 1; min-width: 0; } .mk-maker small { display: block; font-size: 13px; color: var(--th-muted); }
 .mk-maker .fac-two { margin: 4px 0; } .fac-side h4 { font-size: 15px; font-weight: 600; padding-top: 8px; } .fac-side details { font-size: 14px; padding-top: 8px; } .fac-side summary { cursor: pointer; min-height: 32px; }
-.mk-tabs { grid-template-columns: repeat(4, auto); width: auto; } .mk-tabs button { padding: 0 16px; font-size: 15px; }
+.mk-tabs { grid-template-columns: repeat(6, auto); width: auto; } .mk-tabs button { padding: 0 16px; font-size: 15px; }
 .mk-orders { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 0; } .mk-order { display: grid; grid-template-columns: 104px minmax(0, 1.6fr) minmax(0, 1fr) 272px; gap: 16px; align-items: center; padding: 8px 16px; border-bottom: 1px solid var(--th-hair); } .mk-order b { display: flex; gap: 8px; align-items: center; font-size: 17px; font-weight: 600; } .mk-order small { font-size: 14px; color: var(--th-muted); } .mk-order .mk-held { display: block; } .mk-sure { display: flex; gap: 8px; justify-content: flex-end; }
 .mk-narrow .mk-order { grid-template-columns: 72px minmax(0, 1fr) auto; } .mk-narrow .mk-order .fac-row-shot { width: 72px; height: 48px; } .mk-narrow .mk-paid { display: none; } .mk-narrow .mk-order b { font-size: 15px; }
 .mk-choose { flex: 1; min-width: 0; overflow-y: auto; padding: 16px; font-size: 15px; } .mk-choose h3 { font-size: 17px; font-weight: 600; padding: 16px 0 8px; }
@@ -41,3 +41,14 @@
 .ask footer { display: flex; gap: 12px; align-items: center; padding: 16px 24px; border-top: 2px solid var(--th-line); margin-top: 16px; } .ask footer .fac-go { flex: 1; } .ask .fac-go:disabled { opacity: 0.5; }
 .name-field span { display: flex; border: 2px solid var(--th-line); max-width: 480px; } .name-field input { flex: 1; min-width: 0; min-height: 36px; padding: 0 12px; font-size: 16px; font-weight: 600; color: var(--th-ink); background: var(--th-panel); outline: none; } .name-field input:focus { background: var(--th-header); }
 .name-field button { padding: 0 12px; font-size: 14px; color: var(--th-ink); background: var(--th-header); border-left: 2px solid var(--th-line); } .name-field button:hover { background: var(--th-panel); } .name-field small { display: block; font-size: 13px; color: var(--th-muted); padding-top: 4px; }
+/* Who wants what, and technology: rows, the picked one large at the right. */
+.mk-wants { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 16px; }
+.mk-wants > button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 64px; padding: 4px 12px 4px 4px; text-align: left; color: var(--th-ink); background: transparent; border-bottom: 1px solid var(--th-hair); }
+.mk-wants > button:hover { background: var(--th-header); } .mk-wants > button[aria-pressed='true'] { background: var(--th-header); outline: 3px solid var(--th-ink); outline-offset: -3px; }
+.mk-wants .mk-far { opacity: 0.6; } .mk-low { height: 80px; } .mk-thumb { width: 96px; height: 56px; flex: none; border: 2px solid var(--th-line); }
+.mk-is { flex: 1; min-width: 0; padding-left: 4px; } .mk-is b, .mk-end b { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; } .mk-is small, .mk-end small { display: block; font-size: 13px; color: var(--th-muted); }
+.mk-end { flex: none; width: 176px; text-align: right; } .mk-end b { justify-content: flex-end; }
+.mk-yes, .mk-end small.mk-yes { color: var(--th-good); font-weight: 600; }
+.mk-way { padding-bottom: 8px; }
+.mk-picks { display: flex; flex-wrap: wrap; gap: 4px; } .mk-picks button { padding: 4px 8px; font-size: 14px; color: var(--th-ink); background: var(--th-panel); border: 2px solid var(--th-line); } .mk-picks button:hover { background: var(--th-header); } .mk-picks button[aria-pressed='true'] { background: var(--th-action); font-weight: 600; }
+.mk-secret { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; padding: 8px 0; color: var(--th-muted); } .mk-secret input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--th-action); }

@@ -10,7 +10,7 @@ import type { Deal } from '@/sim/deals';
 import { netOf } from '@/store/barFacts';
 import { renewStanding } from '@/store/dealDesk';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
-import { askOf, buy, buyATurn, canPost, deals, listingsFor, post, posts, reprice, sellersOf, sellTo, withdraw, type Post, type Seller1, type StockRow } from '@/store/stockpiles';
+import { keepDeal, askOf, buy, buyATurn, canPost, deals, listingsFor, post, posts, reprice, sellersOf, sellTo, withdraw, type Post, type Seller1, type StockRow } from '@/store/stockpiles';
 import { openTable } from '@/store/meeting';
 import { Bar } from '@/ui/Bar';
 import { Country } from '@/ui/Country';
@@ -45,7 +45,8 @@ export function Running({ id, way }: { id: StockId; way: 'buy' | 'sell' }) {
         <div key={d.id} data-deal={d.partner} className="flex min-h-9 items-center gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0">
           <span className="min-w-0 flex-1 leading-tight"><Country id={d.partner} className="font-semibold" /><span className="block text-th-label text-th-muted">{d.waited ? 'waits for our money' : `${d.turnsLeft} turn${d.turnsLeft === 1 ? '' : 's'} left`}{pay ? `, ${money(pay * (inn ? d.arrives : 1))} a turn` : ''}</span></span>
           <b className={`shrink-0 tabular-nums ${inn ? 'text-th-good' : ''}`}>{inn ? '+' : '−'}{amountNumber(id, n)}</b>
-          {d.turnsLeft <= 13 && <Button className="shrink-0" title={`For ${d.term} turns more, on the same terms`} onClick={() => { const r = renewStanding(d.id); setSaid(r.ok ? null : r.reason ?? 'They will not renew'); changed(); }}>Renew</Button>}
+          {!d.family && <label className="flex shrink-0 items-center gap-1 text-th-label" title="Signed again by itself as it runs out, at the price it has then, if they still will"><input type="checkbox" checked={!!d.keep} onChange={(e) => { keepDeal(d.id, e.target.checked); changed(); }} />Goes on</label>}
+          {d.turnsLeft <= 13 && !d.keep && <Button className="shrink-0" title={`For ${d.term} turns more, at the price it has then`} onClick={() => { const r = renewStanding(d.id); setSaid(r.ok ? null : r.reason ?? 'They will not renew'); changed(); }}>Renew</Button>}
         </div>
       ); })}
       {said && <Note bad>{said}</Note>}

@@ -91,7 +91,7 @@ export interface Price { money: number; bag: Bag; turns: number }
 /** What one side hands over: money, resources (barter) or both. */
 export interface Offer { money?: number; bag?: Bag }
 
-export interface Deal { /** Turns the seller has waited for our money (0: none). */ waited: number; /** Signed on one paper with others: they end together. */ family?: string; id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
+export interface Deal { /** Turns the seller has waited for our money (0: none). */ waited: number; /** It is signed again by itself as it runs out. */ keep?: boolean; /** Signed on one paper with others: they end together. */ family?: string; id: string; partner: string; give: Offer; get: Offer; turnsLeft: number; since: number; /** turns in the term, and turns run so far */ term: number; served: number; /** what ending it now would cost us in regard (a negative number), and what keeping it has earned */ cancelCost: number; /** dollars they paid ahead that ending it now gives back */ payBack: number; /** the share of the goods that gets through, 0..1 */ arrives: number }
 
 export type Result = { ok: boolean; reason?: string };
 
@@ -553,5 +553,5 @@ function depotLess(nation: string, bag: Bag, why: string): Depot {
 export const recruitPrice = (nation: string, type: UnitType, model?: string): Price => { const b = model ? batteryBill(nation, model) : null; return { money: b?.money ?? priceOf(nation, type, model), bag: b?.bag ?? recipeOf(type), turns: turnsFor(nation, type, model) }; };
 
 /* ---- the market, contracts and offers (docs/SPEC_MARKET.md) --------------------------------------------------------- */
-export { deals, cancelDeal, renewDeal, marketView, listingsFor, posts, post, reprice, withdraw, sellTo, askOf, canPost, buy, sellersOf, buyATurn, tradeReport } from '@/store/stockTrade';
+export { priceCurve, needing, keepDeal, deals, cancelDeal, renewDeal, marketView, listingsFor, posts, post, reprice, withdraw, sellTo, askOf, canPost, buy, sellersOf, buyATurn, tradeReport } from '@/store/stockTrade';
 export type { Post, Bid, Seller1, MarketRow, Listing, TradeReport } from '@/store/stockTrade';

@@ -49,6 +49,8 @@ import { useDiplomacyStore, warSize } from '@/store/diplomacyStore';
 import { statecraft } from '@/sim/statecraftChannel';
 import { WAR_COST, WORLD } from '@/config/diplomacyDictionary';
 import { useSimStore } from '@/store/simStore';
+import { FLASH } from '@/config/flashpoints';
+import { flash } from '@/sim/flash';
 import { WAR_RULES } from '@/config/war';
 import { coalitionStrength, newWar, reachBetween, sideOf } from '@/sim/war';
 import { sanctionPressure } from '@/sim/coalition';
@@ -204,7 +206,14 @@ function defendersOf(them: string): string[] {
  *  it is a different kind of decision. Everything here is a REASON NOT TO —
  *  a state at war has to have run out of them. */
 function warPermitted(actor: string, them: string, s: Store): boolean {
-  if (!s.hasCasusBelli(actor, them)) return false;
+  return s.hasCasusBelli(actor, them) && allowed(actor, them, s);
+}
+/** Would it go for them, had it a reason? (store/flashpoints asks before anything happens) */
+export const couldFight = (actor: string, them: string): boolean => !safeFrom(actor, them) && allowed(actor, them, useDiplomacyStore.getState()) && !declareBlock(actor, them, false);
+/** What it would see in such a war once its blood is up: the odds, less the trade it would lose. */
+export const angryOdds = (actor: string, them: string): number => seenOdds(actor, them) - QUARREL.tradeInWar * tradeAtStake(actor, them) - busy(actor);
+/** Nothing forbids it, whatever the reason. */
+function allowed(actor: string, them: string, s: Store): boolean {
   if (statecraft().warBlock(actor, them)) return false; // a vassal starts no wars, a border kept free of troops is no road (S7)
   // You do not invade someone you are bound to, or someone in your own camp.
   const mods = s.pairMods(actor, them);
@@ -255,7 +264,8 @@ function warMargin(actor: string, them: string): number {
   const odds = seenOdds(actor, them) - QUARREL.tradeInWar * tradeAtStake(actor, them);
   if (!Number.isFinite(odds)) return -1;
   // A terrified power near parity may strike first (pre-emption).
-  const margin = odds + planWar(actor, them) - busy(actor) - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
+  // whose soldiers were shot, or whose land was taken, looks at the odds alone
+  const margin = flash.hot(actor, them) ? odds + Math.max(0, planWar(actor, them)) - busy(actor) - FLASH.odds : odds + planWar(actor, them) - busy(actor) - WAR.aiPowerRatioToAttack / warMood(actor, them) + (fearOf(actor, them) >= FEAR.preemptAt && odds > 0.7 ? FEAR.preemptMargin : 0);
   // GDD 4.1: the same four locks the player faces. Tested last: it is the dear check.
   return margin > 0 && declareBlock(actor, them, false) ? -1 : margin;
 }

@@ -49,7 +49,7 @@ export const PLAN = {
   /** It lets units go only when it has more than this share too many; one a month. */
   slack: 1.12,
   /** Months between two things it builds, by plan or not, and how many times the price it must hold. */
-  buildEvery: 5, purse: 1.6, places: 10, leastGdp: 4e9,
+  buildEvery: 5, purse: 1.6, /** With so many times the price of one thing it goes on to a second the same month. */ flush: 30, places: 10, leastGdp: 4e9,
   /** What we must see of a country to know its plan, and to guess it. */
   known: 0.62, guessed: 0.35,
   /** Bold enough, and hated enough, to want a bomb. */

@@ -75,7 +75,7 @@ export function startChecks({ run, ok, freshCampaign, play }: Kit): void {
         useFirstSteps.setState({ at: 1 }); const c = litNow()?.chance; useFirstSteps.setState({ at: null }); if (!when.building && c) { askBuild(c); const w = usePages.getState().now; if (w?.kind === 'build' && w.code) build(w.code, w.pid); usePages.setState({ now: null }); }
         if (Object.values(useBuildingStore.getState().sites).flat().some((s) => s.nation === me && s.since !== undefined ? true : s.nation === me)) mark('building', t);
         if (!when.deal) { const i = dealIdea(); if (i && sendDeal(i.deal).ok) mark('deal', t); }
-        if (useStories.getState().live) mark('story', t);
+        if (useStories.getState().live.length) mark('story', t);
       };
       look(1); play(28 / 360, (d) => { if (d % 7 === 0) look(1 + d / 7); });
       ok(['building', 'deal', 'story'].every((k) => when[k] <= 5), `${me}: ${['building', 'deal', 'story'].map((k) => `${k} ${when[k] ? `in turn ${when[k]}` : 'not yet'}`).join(', ')}${h() < 0 ? '!' : ''}`);

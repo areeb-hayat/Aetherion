@@ -13,6 +13,7 @@ import { forgetMeeting, unDone } from '@/store/meeting';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
+import { holdCensus } from '@/store/census';
 import { holdBonds } from '@/store/bonds';
 import { CAMPAIGN } from '@/store/campaignStores';
 import { touchStockpiles } from '@/store/stockpiles';
@@ -37,7 +38,7 @@ function owners(): Map<number, string> {
   return land;
 }
 
-export const remember = (): Snap => { holdBonds(); const n = useNotificationStore.getState(); return { land: owners(), states: CAMPAIGN.map((s) => s.getState()), treasury: useSimStore.getState().treasury, toasts: n.toasts, log: n.log }; };
+export const remember = (): Snap => { holdBonds(); holdCensus(); const n = useNotificationStore.getState(); return { land: owners(), states: CAMPAIGN.map((s) => s.getState()), treasury: useSimStore.getState().treasury, toasts: n.toasts, log: n.log }; };
 
 /** What a store works out for itself while somebody only looks: a change in these is not an order. */
 const NOT_ORDERS = new Set(['rev', 'ledger', 'financing', 'units', 'installations', 'loyalty', 'sideRev', 'seenAt', 'seen', 'looked', 'lastTick']);

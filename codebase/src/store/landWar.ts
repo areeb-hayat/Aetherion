@@ -122,6 +122,7 @@ import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { hard } from '@/store/hardness';
 import { gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
 
@@ -1688,7 +1689,7 @@ function* attackSteps(side: string, foe: string): Bits {
   const posts = [...neighbours(w.target)].filter((p) => controllerOf(p) === side || coBelligerents(controllerOf(p), side)).sort((a, b) => a - b);
   let sent = 0;
   for (const u of w.short) {
-    if (sent >= AI_CAMPAIGN.gather || !posts.length) break;
+    if (sent >= hard().gathers || !posts.length) break;
     if (!posts.includes(u.location) && store.order(u.id, posts[sent % posts.length])) sent++;
   }
 }

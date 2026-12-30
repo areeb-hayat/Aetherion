@@ -20,7 +20,7 @@ export interface Went { nation: string; id: string; turns: number | null; clicks
 export const oneDay = (): void => { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); const s = useSimStore.getState(); s.setSnapshot(h, s.treasury + ((useEconomyStore.getState().financing?.treasuryDriftPerYear ?? 0) * 24) / 8760); };
 /** Follows the way until one more of it stands (or, for missiles, lies ready). `how`: make it, or buy it as soon as somebody sells. */
 export function followWay(nation: string, id: string, most: number, how: 'make' | 'buy' | 'learn' = 'make'): Went {
-  const cash = () => useSimStore.getState().treasury, said: string[] = [], first = pathOf(id), goal = first.have + 1; let clicks = 0, last = '', spent = 0;
+  const cash = () => useSimStore.getState().treasury, said: string[] = [], first = pathOf(id), goal = first.have + 1; let clicks = 0, last = '', spent = 0; const seen = new Set<string>();
   const from = cash();
   for (let turn = 0; turn <= most; turn++) {
     for (let press = 0; press < 6; press++) {
@@ -33,7 +33,7 @@ export function followWay(nation: string, id: string, most: number, how: 'make' 
       let bought = false;
       for (const r of press ? [] : p.steps.flatMap((s) => s.lacks ?? [])) { const l = listingsFor(nation, r).find((x) => x.ok); if (l) { let n = Math.min(l.units, Math.floor((cash() * 0.2) / Math.max(1, l.delivered))); while (n >= 1) { if (buyNow(l.id, n).ok) { clicks++; bought = true; break; } n = Math.floor(n / 2); } } }
       const a = p.next?.act;
-      if (!a) { const why = p.next ? `${p.next.id}: ${p.next.says}` : ''; if (why && why !== last) said.push(`${turn}: ${(last = why)}`); if (!bought) break; continue; }
+      if (!a) { const why = p.next ? `${p.next.id}: ${p.next.says}` : ''; const now3 = p.steps.filter((s) => s.state !== 'done').map((s) => `${s.id} ${s.state}: ${s.says}`).join(' | '), plain = now3.replace(/[0-9.,]+/g, '#'); if (why && !seen.has(plain)) { seen.add(plain); said.push(`${turn}: ${now3}`); } if (!bought) break; continue; }
       const r = a.run(); if (useUIStore.getState().pick?.placing) { useUIStore.setState({ pick: null }); placeBest(id); clicks++; } const now = pathOf(id).next; clicks++;
       const line = `${turn}: [${a.label}] ${typeof r === 'string' ? r : ''}`;
       if (line.slice(line.indexOf('[')) !== last) said.push(line); last = line.slice(line.indexOf('['));
@@ -52,7 +52,7 @@ export function pathFair({ run, ok, freshCampaign }: Kit) {
     for (const job of process.env.FAIR!.split(',')) {
       const [nation, id, how, most] = job.split(':'); freshCampaign(nation); useUnitStore.getState().ensureOrbat(nation); useSimStore.setState({ gameHours: 24 });
       const w = followWay(nation, id, Number(most ?? 130), (how || 'make') as 'make');
-      console.log(`== ${nation} ${id} ${how ?? 'make'}: ${w.turns ?? 'NOT'} turns (the card said ${w.planned}), ${w.clicks} clicks, treasury ${money(-w.spent)}, uranium ${Math.round(stockOf(nation, 'URANIUM'))}`); for (const s of w.says.slice(0, 40)) console.log(`   ${s.slice(0, 260)}`);
+      console.log(`== ${nation} ${id} ${how ?? 'make'}: ${w.turns ?? 'NOT'} turns (the card said ${w.planned}), ${w.clicks} clicks, treasury ${money(-w.spent)}, uranium ${Math.round(stockOf(nation, 'URANIUM'))}`); for (const s of w.says.slice(-40)) console.log(`   ${s.slice(0, 260)}`);
     }
     ok(true, 'followed');
   });

@@ -16,13 +16,15 @@ import { portsOf } from '@/store/blockades';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { startPretext, pretextOptions, PRETEXT, usePretexts } from '@/store/pretexts';
 import { useSimStore } from '@/store/simStore';
-import { breakPact, giveNotice, mediateWar, pactsWith, releasePrisoners } from '@/store/statecraft';
+import { breakPact, giveNotice, goals, mediateWar, pactsWith, releasePrisoners } from '@/store/statecraft';
 import { deals, touchStockpiles } from '@/store/stockpiles';
 import { beginDrill, drillPrice, drillWatchers } from '@/store/training';
 import { lastOrder, order } from '@/store/undo';
 import { useWorldStore } from '@/store/worldStore';
+import { goalWhyNot, planFor, usePlan } from '@/store/warGoals';
+import { WarGoals } from './WarGoals';
 import { BlockadeMaker } from '@/features/hud/Cards';
-import { ActiveWars } from '@/features/drawers/army';
+import { ActiveWars } from '@/features/war/WarCards';
 import { dealTerms } from '@/features/trade/Deals';
 import { SanctionAims } from '@/features/diplomacy/SanctionAims';
 import { IntelCard } from '@/features/intel/IntelCard';
@@ -64,7 +66,7 @@ function Changes({ rows }: { rows: [string, number, number][] }) {
 }
 
 function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; run: (says: string, go: () => Went) => void; drop: () => void }) {
-  const name = nameOf(them);
+  const name = nameOf(them); usePlan();
   let title = t.label, body: ReactNode = null, go: ReactNode = null;
   const box = useRef<HTMLElement>(null); useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, []);
   if (t.paper === 'act' && t.act) {
@@ -73,13 +75,14 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
     body = (<>
       <p>{d.blurb}{a.note ? ` ${a.note}` : ''}</p>
       {a.signs && <p className={refuse ? 'text-th-war' : 'text-th-good'}><b>{refuse ? 'They would refuse' : 'They would sign'}:</b> {a.signs.why}.{refuse ? ' Asking all the same costs some of their regard.' : ''}</p>}
+      {d.effect.war && <WarGoals us={me} them={them} />}
       {d.effect.war && <p className="flex flex-wrap items-center gap-2">{joins.length ? <>May join against us: <FlagRow ids={joins} most={8} /></> : 'No country is bound to help it.'} A war ends only by talks.</p>}
       {d.effect.war && <WarFriends them={them} />}
       {d.id === 'embargo' && <EmbargoList them={them} />}
       <p>It costs <b>{cost}</b>{f && Math.abs(f.prestige) >= 0.5 && !d.effect.war ? <> and brings <b>{sign(f.prestige)} standing</b></> : null}{d.cooldownDays > 0 && !d.effect.war ? <>. Again in {turnWord(d.cooldownDays)}</> : null}.</p>
       {f && !refuse && <Changes rows={[[`${name} sees us`, ...f.theirs], [`We see ${name}`, ...f.ours]]} />}
     </>);
-    go = <Button data-do={d.id} kind={d.effect.war ? 'danger' : 'primary'} onClick={() => run(d.label, () => { const r = useDiplomacyStore.getState().act(d.id, them); return r.ok && a.signs ? { ok: true, reply: '“Agreed.” Both names are under it.' } : r; })}>{d.effect.war ? 'Begin the war' : refuse ? 'Ask all the same' : 'Do it'}</Button>;
+    go = <Button data-do={d.id} kind={d.effect.war ? 'danger' : 'primary'} disabled={!!d.effect.war && !!goalWhyNot(them, planFor(me, them))} onClick={() => run(d.label, () => { if (d.effect.war) goals.named = { by: me, on: them, goal: planFor(me, them) }; const r = useDiplomacyStore.getState().act(d.id, them); return r.ok && a.signs ? { ok: true, reply: '“Agreed.” Both names are under it.' } : r; })}>{d.effect.war ? 'Begin the war' : refuse ? 'Ask all the same' : 'Do it'}</Button>;
   } else if (t.paper === 'aid' && t.act) {
     title = t.label; body = <AidPaper them={them} usual={t.act.cost} price={t.act.influence ?? 0} blurb={t.act.def.blurb} run={run} />;
   } else if (t.paper === 'exercise') {

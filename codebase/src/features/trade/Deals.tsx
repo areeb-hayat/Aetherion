@@ -1,7 +1,7 @@
 /** The Deals tab: our contracts, and asking a country for a new one. */
 import { Country } from '@/ui/Country';
 import { useMemo, useState } from 'react';
-import { deals, cancelDeal, type Deal, type Offer } from '@/store/stockpiles';
+import { deals, cancelDeal, keepDeal, type Deal, type Offer } from '@/store/stockpiles';
 import { renewStanding, dealIdea } from '@/store/dealDesk';
 import { Owed } from './Owed';
 import { Button } from '@/ui/kit';
@@ -43,6 +43,7 @@ export function Deals({ me }: { me: string }) {
               <p className="text-th-muted">{d.cancelCost < 0 ? `Keeping it builds trust with them. Ending it now costs ${Math.abs(d.cancelCost)} points of their regard, and so does failing to deliver.${d.payBack > 0 ? ` What they paid ahead goes back too: ${money(d.payBack)}.` : ''}` : ''}</p>
             </>); })()}
           </div>
+          {!d.family && <label className="flex shrink-0 items-center gap-2 text-th-label" title="Signed again by itself as it runs out, at the price it has then, if they still will"><input type="checkbox" checked={!!d.keep} onChange={(e) => { keepDeal(d.id, e.target.checked); changed(); }} />Goes on</label>}
           {sure === d.id ? (
             <>
               <Button kind="danger" className="shrink-0" title="They will think less of us" onClick={() => { cancelDeal(d.id); setSure(null); changed(); }}>End it</Button>
@@ -50,7 +51,7 @@ export function Deals({ me }: { me: string }) {
             </>
           ) : (
             <>
-              <Button className="shrink-0" title="Run on for another term, same terms" onClick={() => { const r = renewStanding(d.id); setSaid(r.ok ? null : r.reason ?? 'They will not renew'); changed(); }}>Renew</Button>
+              <Button className="shrink-0" title="Run on for another term, at the price it has then" onClick={() => { const r = renewStanding(d.id); setSaid(r.ok ? null : r.reason ?? 'They will not renew'); changed(); }}>Renew</Button>
               <Button className="shrink-0" onClick={() => setSure(d.id)}>Cancel</Button>
             </>
           )}

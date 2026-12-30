@@ -30,6 +30,7 @@ import { addBoost, boostsOf } from '@/store/boosts';
 import { nationLedger } from '@/sim/nationLedger';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRegimeStore } from '@/store/regimeStore';
+import { usePoliticsStore } from '@/store/politicsStore';
 import { useTransition } from '@/store/transition';
 import { useObjectives } from '@/store/objectives';
 import { usePolicyStore } from '@/store/policyStore';
@@ -53,9 +54,9 @@ const D = META.dilemmas;
 const nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 const gdp = (n: string) => { const s = getNationStat(n); return s ? s.population * s.gdpPerCapita : 0; };
 
-export interface Fx { /** Something that happened in one place, settled by this (store/placeEvents). */ place?: string; treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string]; /** Points of support, of prestige; goods into a stock (below 0: out of it). */ support?: number; fame?: number; stock?: [StockId, number] }
+export interface Fx { /** What a province thinks of us: points of anger (below 0: they forget some). */ mood?: [number, number]; /** Two others step back from a war. */ calms?: [string, string]; /** Something that happened in one place, settled by this (store/placeEvents). */ place?: string; treasury?: number; unrest?: number; rep?: number; opinion?: [string, number][]; crack?: boolean; sack?: SlotId; boost?: [string, number, number]; dial?: [PolicyId, number][]; cb?: [string, string]; /** Points of support, of prestige; goods into a stock (below 0: out of it). */ support?: number; fame?: number; stock?: [StockId, number] }
 export interface Opt { /** The chance that it goes well, where there is one. */ odds?: number; id: string; label: string; says: string; fx: (n: string, ctx: Ctx) => Fx }
-export interface Ctx { other?: string; /** What happened, where the question is about one place. */ place?: string }
+export interface Ctx { other?: string; /** The place and the third country of a story. */ pid?: number; third?: string; /** What happened, where the question is about one place. */ place?: string }
 interface Tpl { id: string; slot: SlotId; title: (n: string, c: Ctx) => string; body: (n: string, c: Ctx) => string; when: (n: string, h: number) => Ctx | null; options: Opt[]; default: string; ai: (temper: number) => string }
 const pct = (n: string, x: number) => gdp(n) * x;
 /** The books a nation is judged on: the player's own ledger (what the Nation drawer shows), the modelled one for everyone else. */
@@ -260,7 +261,7 @@ interface Asker { options: (tpl: string) => Opt[] | null; answered: (d: Dilemma,
 /** Others that ask by a name of their own (store/nuclearLetters). */
 const askers: Asker[] = [];
 export const addAsker = (a: Asker): void => { askers.push(a); };
-let stories: { options: (tpl: string) => Opt[] | null; answered: (d: Dilemma, option: string, h: number) => void } = { options: () => null, answered: () => {} };
+let stories: { options: (tpl: string) => Opt[] | null; answered: (d: Dilemma, option: string, h: number) => void; /** One runs already: the ministers keep their small questions. */ running: () => boolean } = { options: () => null, answered: () => {}, running: () => false };
 export const setStories = (s: typeof stories): void => { stories = s; };
 /** The answers to a question, whoever asks it. */
 export const optionsOf = (tpl: string): readonly Opt[] => stories.options(tpl) ?? askers.reduce<Opt[] | null>((o, a) => o ?? a.options(tpl), null) ?? TEMPLATES.find((t) => t.id === tpl)?.options ?? [];
@@ -287,6 +288,7 @@ export function applyFx(n: string, fx: Fx, h: number, title = '', label = title)
   if (fx.unrest) { pushUnrest(n, fx.unrest); parts.push(fx.unrest > 0 ? 'Unrest rose' : 'Unrest fell'); }
   if (fx.support && n === me) { deed(fx.support, title || label); parts.push(`Support ${fx.support > 0 ? '+' : '−'}${Math.abs(fx.support)}`); }
   if (fx.fame && n === me) { if (fx.fame > 0) gainPrestige(fx.fame, title || label); else losePrestige(-fx.fame, title || label); parts.push(`Standing ${fx.fame > 0 ? '+' : '−'}${Math.abs(fx.fame)}`); }
+  if (fx.mood) { usePoliticsStore.getState().addResentment(...fx.mood); parts.push(`${useWorldStore.getState().provinces.get(fx.mood[0])?.name ?? 'The place'} ${fx.mood[1] < 0 ? 'thinks better of us' : 'will remember it'}`); }
   if (fx.stock) { spendBag(n, { [fx.stock[0]]: -fx.stock[1] }, 'A decision at home'); parts.push(`${fx.stock[1] > 0 ? 'More' : 'Less'} ${STOCKS[fx.stock[0]].label.toLowerCase()} in store`); }
   if (fx.rep) { adjust(n, null, fx.rep, title ? `${title.replace(/[.?!]+$/, '')}: chose to ${label.charAt(0).toLowerCase()}${label.slice(1)}` : label, h); parts.push(`Reputation ${fx.rep > 0 ? '+' : ''}${fx.rep}`); }
   // (a quarrel inside a war or a peace table is the war's business, not a minister's decision)
@@ -319,6 +321,7 @@ export const useDilemmas = create<State>()(
         });
         if (now > get().lastMonth) {
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
+            if (n === me && stories.running()) continue;
             if (n === me && list.filter((d) => d.state === 'open' && d.nation === me).length >= Math.min(D.maxOpen, deskRoom() - homePolitics().asking())) continue;
             if (unit(n, now, 'dilemma') > D.monthlyChance * (n === me ? (earlyDays() ? SAFE_START.questions : 1) : 0.15)) continue;
             // The player is offered the first template, from a hashed starting point, whose conditions hold: a fortnight with a chance of a decision always has one.

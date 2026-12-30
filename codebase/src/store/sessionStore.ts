@@ -26,6 +26,8 @@ export type Screen = 'menu' | 'setup' | 'playing';
  *  options are flavour toggles, not micromanagement tiers. */
 export interface GameOptions {
   ironman: boolean;
+  /** How hard the other countries play (store/hardness). */
+  hardness?: 'easy' | 'normal' | 'hard';
 }
 
 export const DEFAULT_OPTIONS: GameOptions = {

@@ -1,5 +1,5 @@
 /** How a country's government is minded (S11, spec 22.10): its leader first, its kind of government second. Bounded, and derived: nothing is saved. */
-import { AI_STATE, TEMPER } from '@/config/aiDictionary';
+import { TEMPER } from '@/config/aiDictionary';
 import { styleOf } from '@/config/doctrine';
 import { YEAR_HOURS } from '@/config/economy';
 import { GROUNDS } from '@/config/diplomacyDictionary';
@@ -10,6 +10,7 @@ import { powerRanking } from '@/sim/military';
 import { holderOf } from '@/store/peopleStore';
 import { groundOf, playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
+import { hard } from '@/store/hardness';
 
 const TURN_H = 168;
 export interface Temper { bold: number; warm: number; false: number }
@@ -52,4 +53,4 @@ export function warMood(n: string, them: string): number {
 export const greatRestraint = (a: string, b: string): boolean =>
   rankOf(a) <= TEMPER.great.rank && rankOf(b) <= TEMPER.great.rank && GROUNDS[groundOf(a, b).id].good < TEMPER.great.provoked;
 /** Whose day it is to speak: every country once a round, on any day but the first of a turn, which already carries the market, the deals and the stocks. */
-export const speaksNow = (i: number, day: number): boolean => day % 7 !== 0 && i % (AI_STATE.round * 6) === (Math.floor(day / 7) % AI_STATE.round) * 6 + (day % 7) - 1;
+export const speaksNow = (i: number, day: number): boolean => day % 7 !== 0 && i % (hard().round * 6) === (Math.floor(day / 7) % hard().round) * 6 + (day % 7) - 1;

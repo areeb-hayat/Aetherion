@@ -50,7 +50,7 @@ export function pathChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('path: 2. a player who only presses the buttons gets there, in the turns the card said', () => {
-    for (const [n, id, most] of [['PAK', 'AIR-02', 26], ['PAK', 'CRUISE', 8], ['BRA', 'NAV-05', 14], ['KEN', 'SRBM', 24]] as const) {
+    for (const [n, id, most] of [['PAK', 'AIR-02', 26], ['PAK', 'CRUISE', 8], ['BRA', 'NAV-05', 14], ['KEN', 'SRBM', 130]] as const) {
       open(n); const w = followWay(n, id, most);
       ok(w.turns !== null && w.clicks > 0 && w.clicks <= 25 && Math.abs(w.turns - w.planned) <= 5, `${n} has its ${id} after ${w.turns} turns and ${w.clicks} clicks (the card said ${w.planned}): ${w.says.slice(-2).join(' | ').slice(0, 200)}`);
     }

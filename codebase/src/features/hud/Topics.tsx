@@ -51,6 +51,8 @@ import { StrikeReports } from '@/features/war/StrikeReports';
 import { DomesticSection } from '@/features/domestic/DomesticSection';
 import { wishViews } from '@/store/home';
 import { HomeFront, Wishes } from '@/features/home/HomeFront';
+import { Pleas } from '@/features/home/Pleas';
+import { usePleas } from '@/store/pleaState';
 import { DecisionsTab, Questions } from '@/features/state/DecisionsTab';
 import { ResearchPage } from '@/features/pages/ResearchPage';
 import { SecurityTab } from '@/features/state/SecurityTab';
@@ -70,7 +72,8 @@ import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSe
 import { Weapons } from '@/features/drawers/Weapons';
 import { DoctrinePicker } from '@/features/units/Training';
 import { NuclearPage } from '@/features/pages/NuclearPage';
-import { ActiveWars, ForceBar, OtherWars, OrderOfBattle } from '@/features/drawers/army';
+import { ForceBar, OrderOfBattle } from '@/features/drawers/army';
+import { ActiveWars, OtherWars } from '@/features/war/WarCards';
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
 import { OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
@@ -160,16 +163,17 @@ function MostNeeded({ me }: { me: string }) {
 
 function Waiting({ me }: { me: string }) {
   useDilemmas((s) => s.list); useSimStore((s) => Math.floor(s.gameHours / 24));
-  const post = useDialogueStore((s) => s.pending.length), trade = tradeOffers().length;
+  const post = useDialogueStore((s) => s.pending.length), trade = tradeOffers().length, pleas = usePleas((s) => s.list.length);
   return (
     <>
       <StoryRuns />
       <Questions nation={me} />
+      <Pleas />
       <Wishes me={me} />
       {post > 0 && <div className="mb-2"><DiplomaticPost /></div>}
       {trade > 0 && <div className="mb-2"><b className="text-th-row">Trade offers</b><Offers /></div>}
       {(dilemmas().length > 0 || post + trade > 0) && <DecisionsTab nation={me} />}
-      {dilemmas().length + post + trade + wishViews(me).length === 0 && <Quiet>Nobody waits for an answer. Offers and decisions come here.</Quiet>}
+      {dilemmas().length + post + trade + wishViews(me).length + pleas === 0 && <Quiet>Nobody waits for an answer. Offers and decisions come here.</Quiet>}
     </>
   );
 }
@@ -232,7 +236,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'nation.goal': return <><p className="text-th-row font-semibold">What we set out to do</p><OurAims /><Winning /><Section id="goal.glory" title="Our glory" summary={`${gloryOf(me).total} of 100`}><OurGlory /></Section></>;
     case 'nation.government': return <><Ministers me={me} /><div className="panel-cols"><Big icon="envoy" onClick={() => useScreenStore.getState().show('people')}>Meet the ministers</Big><RegimeSection playerNation={me} /><Section id="gov.flag" title="Our flag" picture="prestige"><OurFlag key={me} target={me} /></Section><HomeFront me={me} /></div></>;
     case 'nation.policy': return <><Laws me={me} /><div className="page-more panel-cols"><DomesticSection playerNation={me} /><AutonomySection playerNation={me} /></div></>;
-    case 'nation.living': return <><Wishes me={me} always /><PeopleSection playerNation={me} /></>;
+    case 'nation.living': return <><Pleas always /><Wishes me={me} /><PeopleSection playerNation={me} /></>;
     case 'nation.peoples': return <Peoples me={me} />;
     case 'people.security': return <SecurityTab nation={me} />;
     case 'people.standing': return <StandingTab nation={me} />;
@@ -247,7 +251,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'nation.makers': return <Producers />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <><GetMoney /><SovereignFinance ledger={ledger} playerNation={me} /></>;
-    case 'army.war': return <>{atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>}<OtherWars us={me} /></>;
+    case 'army.war': return <>{!atWar && <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>}<ActiveWars playerNation={me} /><OtherWars us={me} /></>;
     case 'army.fronts': return <ArmyGroups me={me} />;
     case 'army.battles': return <Battles me={me} />;
     case 'army.strikes': return <StrikeReports />;

@@ -21,12 +21,15 @@ import { useOverseasStore } from '@/store/overseas';
 import { money } from '@/lib/format';
 import { locate } from '@/store/nav';
 import { choose, dilemmas } from '@/store/dilemmas';
+import { PLEA_NOTICE, pleaViews, promisePlea } from '@/store/placeNeeds';
+import { turnsText } from '@/lib/turnText';
 import { optionChips, type Chip } from '@/store/dilemmaChips';
 import { heldOf, MADE_NOTICE } from '@/store/plants';
 import { loadOf, unitOf } from '@/config/armsDictionary';
 import { openMarket, sellThis } from '@/store/marketOpen';
 import { acceptOffer } from '@/store/acceptOffer';
 import { ORDER_NOTICE } from '@/store/armsOrders';
+import { keepSecret, NEW_NOTICE } from '@/store/armsWishes';
 import { madeButton } from '@/store/placing';
 import { CAMP_NOTICE } from '@/store/camps';
 import { useCamps } from '@/store/campState';
@@ -77,6 +80,12 @@ function answersTo(e: GameEvent): Choice[] {
     return out;
   }
 
+  // a place asks for something it lacks: our word, or the whole matter
+  if (e.id.startsWith(PLEA_NOTICE)) {
+    const id = e.id.slice(PLEA_NOTICE.length), p = pleaViews().find((x) => x.id === id && !x.promised); if (!p) return [];
+    return [{ id: 'promise', label: 'Promise it', hint: `It must stand within ${turnsText(p.term)}`, run: () => { const r = promisePlea(id); return r.ok ? `${p.place} has our word.` : r.reason; } }, { id: 'more', label: 'Other answers', kind: 'secondary', run: () => { openTopic('waiting'); return undefined; } }];
+  }
+
   // Power runs short: who goes without, or more of it (store/grid)
   if (/^(Next turn we|We) need .* GW and make/.test(e.headline)) {
     const now = useGrid.getState().cut; for (const [id, label] of [['civil', 'Works go without'], ['towns', 'Towns go without'], ['arms', 'Arms works go without']] as const) out.push({ id, label: id === now ? `${label} (as now)` : label, kind: 'secondary', run: () => { setCut(id); return `${label} first`; } });
@@ -111,6 +120,7 @@ function answersTo(e: GameEvent): Choice[] {
   // people without a home: find them a place (store/camps)
   if (e.id.startsWith(CAMP_NOTICE)) { const about = e.id.slice(CAMP_NOTICE.length).split(':').slice(0, -1).join(':'), s = useCamps.getState(), g = s.groups[about]; if (g || s.camps[about]) out.push({ id: 'camp', label: g?.border ? 'Decide' : g ? 'Find them a place' : 'See how it is run', run: () => openPage({ kind: 'camps', at: about }) }); }
   // an order of ours that no factory builds any more
+  if (e.id.startsWith(NEW_NOTICE)) { const [design, by] = e.id.slice(NEW_NOTICE.length).split(':'), ours = by === playerActor(); return [{ id: 'market', label: ours ? 'Who wants it' : 'Buy it', run: () => openMarket(ours ? 'wants' : 'new', ours ? null : design) }, ...(ours ? [{ id: 'secret', label: 'Keep it secret', run: () => keepSecret(design, true) }] : [])]; }
   if (e.id.startsWith(ORDER_NOTICE)) return [{ id: 'orders', label: 'See the order', run: () => openMarket('orders') }];
 
   // buyers for what we put up: the best of them here, all of them in the market
@@ -121,7 +131,7 @@ function answersTo(e: GameEvent): Choice[] {
 
   // a deal about to end: run it on
   const ending = e.id.startsWith('deal-end:') ? deals().find((d) => d.id === e.id.slice(9)) : undefined;
-  if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, same terms', run: () => { const r = renewStanding(ending.id); return r.ok ? `Renewed for ${r.turns} turns` : r.reason ?? 'They will not renew'; } });
+  if (ending) out.push({ id: 'renew', label: 'Renew', hint: 'Run on for another term, at the price it has then', run: () => { const r = renewStanding(ending.id); return r.ok ? `Renewed for ${r.turns} turns` : r.reason ?? 'They will not renew'; } });
 
   if (ending) { const res = STOCK_IDS.find((id) => ending.get.bag?.[id]); if (res) out.push({ id: 'sellers', label: 'Find sellers', kind: 'secondary', run: () => openGood(res, 'buy') }); }
   // a deal that is over: what it brought must come from somewhere else

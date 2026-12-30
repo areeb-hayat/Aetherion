@@ -4,6 +4,8 @@
  * always weighed against the whole country, so the provinces add up to exactly what the country makes.
  */
 import { whole, type Bits } from '@/sim/bits';
+import { pledges } from '@/sim/pledges';
+import { PLEA } from '@/config/placeNeeds';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -82,7 +84,7 @@ interface Whole { people: number; /** People weighed by how they earn. */ earn: 
 const alive = (pid: number): number => { const n = census.lostIn(pid); if (!n) return 1; const g = grossOf(pid); return g > 0 ? Math.max(0.0001, 1 - n / g) : 1; };
 let wholes: { rev: number; lost: number; owners: number; world: unknown; by: Map<string, Whole> } | null = null;
 /** Each country's sums, over the provinces it owns: what every share is weighed against. */
-function wholeOf(nation: string): Whole | undefined {
+function wholeOf(nation: string, /** What is made today is asked too: that counts those who are gone from every place, again after each move. */ earns = false): Whole | undefined {
   kept(); const w = useWorldStore.getState();
   if (!wholes || wholes.rev !== rev || wholes.owners !== w.sovereigntyRev || wholes.world !== w.provinces) {
     const by = new Map<string, Whole>();
@@ -90,7 +92,7 @@ function wholeOf(nation: string): Whole | undefined {
     wholes = { rev, lost: NaN, owners: w.sovereigntyRev, world: w.provinces, by };
   }
   // (how many are left of a place is asked of the sums above, so this comes after them)
-  if (wholes.lost !== census.rev()) {
+  if (earns && wholes.lost !== census.rev()) {
     wholes.lost = census.rev(); const by = wholes.by; for (const s of by.values()) s.earnNow = s.earnAll;
     for (const pid of census.places()) { const p = w.provinces.get(pid), s = p?.nationId ? by.get(p.nationId) : undefined; if (p && s && p.data.population > 0) s.earnNow -= p.data.population * townPull(p) * Math.exp(out[pid] + born[pid]) * (1 - alive(pid)); }
   }
@@ -100,13 +102,13 @@ function wholeOf(nation: string): Whole | undefined {
 census.bornOf = (nation) => { const s = wholeOf(nation); return s && s.people > 0 ? s.bornNow / s.people : 1; };
 /** The share of its country's output a province makes today, and of its people that live there. The shares of a country's provinces add up to one. */
 export function shareOf(pid: number): { output: number; people: number } {
-  const p = provinces().get(pid), n = p?.data.population ?? 0, s = p?.nationId ? wholeOf(p.nationId) : undefined;
+  const p = provinces().get(pid), n = p?.data.population ?? 0, s = p?.nationId ? wholeOf(p.nationId, true) : undefined;
   if (!p || p.isSea || !s || !(n > 0)) return { output: 0, people: 0 };
   return { output: (n * townPull(p) * Math.exp(out[pid] + born[pid]) * alive(pid)) / s.earnNow, people: (n * Math.exp(people[pid] + born[pid])) / s.peopleNow };
 }
 /** How many times its share on the first day a province's output is, and its people. */
 export function aheadOf(pid: number): { output: number; people: number } {
-  const p = provinces().get(pid), s = p?.nationId ? wholeOf(p.nationId) : undefined;
+  const p = provinces().get(pid), s = p?.nationId ? wholeOf(p.nationId, true) : undefined;
   return s ? { output: (Math.exp(out[pid] + born[pid]) * alive(pid) * s.earn) / s.earnNow, people: (Math.exp(people[pid] + born[pid]) * s.people) / s.peopleNow } : { output: 1, people: 1 };
 }
 
@@ -213,6 +215,7 @@ export function enginesOf(pid: number): Push[] {
   const hunger = unmetOf(n, 'FOOD'); if (hunger > 0.02) say('people', 'Too little food', E.people.hunger * hunger);
   // calm
   const holder = controllerOf(pid), unrest = usePoliticsStore.getState().unrestOf(p);
+  const word = pledges.at(pid); if (word) say('people', word > 0 ? 'We kept our word here' : 'We let them down', PLEA.grows * word);
   if (holder !== n) say('calm', 'A foreign army holds it', E.calm.occupied);
   if (fighting(pid)) say('calm', 'There is fighting here', E.calm.fighting);
   if (falloutUnrestAt(pid, useSimStore.getState().gameHours) > 0) say('calm', 'Nuclear ash', E.calm.ash);

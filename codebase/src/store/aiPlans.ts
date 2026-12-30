@@ -32,6 +32,7 @@ import { useUnitStore } from '@/store/unitStore';
 import { useTimeline } from '@/store/timeline';
 import { scoreOf, useWarLedger } from '@/store/warLedger';
 import { useWorldStore } from '@/store/worldStore';
+import { hard } from '@/store/hardness';
 
 const TURN_H = 168;
 /** What this file asks of others that ask things of it: told by them (sim/aiForeignPolicy, store/nuclearStore). */
@@ -143,8 +144,8 @@ export function judges(n: string, them: string): { by: number; why: 'pride' | 'b
   const turn = Math.floor(now() / TURN_H); if (!judged || judged.turn !== turn) judged = { turn, at: new Map() };
   const key = `${n}>${them}`, had = judged.at.get(key); if (had) return had;
   const t = temperOf(n), sense = 1.25 - 0.5 * holderOf(n, 'defence').stats.competence, lean = (t.bold - 0.5) * 2;
-  const pride = (lean > 0 ? MISTAKE.pride * lean * prone(n, 'pride') : MISTAKE.fright * lean) * sense;
-  const blur = MISTAKE.blur * (1 - Math.min(1, overallCoverage(n, them, Math.floor(now() / YEAR_HOURS), liveTies()))) * (2 * luck(n, them, 'blur', Math.floor(turn / 26)) - 1) * prone(n, 'blind') * sense;
+  const pride = (lean > 0 ? MISTAKE.pride * lean * prone(n, 'pride') : MISTAKE.fright * lean) * sense * hard().errs;
+  const blur = MISTAKE.blur * (1 - Math.min(1, overallCoverage(n, them, Math.floor(now() / YEAR_HOURS), liveTies()))) * (2 * luck(n, them, 'blur', Math.floor(turn / 26)) - 1) * prone(n, 'blind') * sense * hard().errs;
   const shown = paraded(them) ? 1 / MISTAKE.parade.by : 1, out = { by: Math.max(0.4, (1 + pride) * (1 + blur) * shown), why: blur > pride ? 'blind' as const : 'pride' as const };
   judged.at.set(key, out); return out;
 }

@@ -5,6 +5,8 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useTimeline, type TimelineEntry } from '@/store/timeline';
 import { warnings } from '@/store/warnings';
 import { dilemmaNotice, dilemmas, useDilemmas } from '@/store/dilemmas';
+import { PLEA_NOTICE } from '@/store/placeNeeds';
+import { usePleas } from '@/store/pleaState';
 import { offers, tellOffer } from '@/store/dealDesk';
 import { useDeals } from '@/store/dealState';
 import { MADE_NOTICE, readyMade, tellMade, usePlants } from '@/store/plants';
@@ -30,6 +32,7 @@ export function namedEntry(e: GameEvent): TimelineEntry | undefined {
 
 export function actionFor(e: GameEvent): { label: string; run: () => void } | null {
   if (e.id.startsWith('warn:')) return { label: 'Open our country', run: () => openTopic('nation.summary') };
+  if (e.id.startsWith(PLEA_NOTICE)) return { label: 'Answer', run: () => openTopic('waiting') };
   if (e.id.startsWith('decide:')) return { label: 'Decide', run: () => openTopic('waiting') };
   if (e.category === 'DIPLOMATIC' && useDialogueStore.getState().pending.length) return { label: 'Answer', run: () => openTopic('waiting') };
   const me = playerActor();
@@ -47,7 +50,7 @@ const AGAIN = 12;
 
 const offerNotice = (p: Proposal) => useNotificationStore.getState().push({ id: `offer:${p.id}`, gameDate: gameDate(p.at), category: 'DIPLOMATIC', severity: p.kind === 'ULTIMATUM' ? 'HIGH' : 'MEDIUM', headline: p.headline, detail: `${p.detail} ${p.consequence}` });
 /** Every question still open, by the id of its notice. */
-const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`), ...readyMade(playerActor() ?? '').map((d) => `${MADE_NOTICE}${d}`), ...[...wornOut(playerActor()).keys()].map((t) => `${WORN_NOTICE}${t}`)]);
+const waiting = () => new Set([...useDialogueStore.getState().pending.map((p) => `offer:${p.id}`), ...dilemmas().map((d) => `decide:${d.id}`), ...offers().map((o) => `trade:${o.id}`), ...usePleas.getState().list.filter((p) => !p.promised).map((p) => `${PLEA_NOTICE}${p.id}`), ...readyMade(playerActor() ?? '').map((d) => `${MADE_NOTICE}${d}`), ...[...wornOut(playerActor()).keys()].map((t) => `${WORN_NOTICE}${t}`)]);
 const settle = () => useNotificationStore.getState().settle(waiting());
 
 function putBack(): void {

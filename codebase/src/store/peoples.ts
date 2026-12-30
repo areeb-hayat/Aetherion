@@ -69,7 +69,10 @@ function put(pid: number, w: Map<number, number>): void {
   let l = [...w].filter(([, n]) => n / all >= P.least / 1000 / 2).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, P.most); const sum = l.reduce((t, [, n]) => t + n, 0); l = l.map(([g, n]) => [g, Math.round((WHOLE * n) / sum)]); l[0][1] += WHOLE - l.reduce((t, [, n]) => t + n, 0);
   const o = pid * KEEP * 2; mix.fill(0, o, o + 2 * KEEP); l.forEach(([g, n], k) => { mix[o + 2 * k] = g; mix[o + 2 * k + 1] = n; }); other[pid] = 1;
 }
-const save = (more: Partial<State> = {}): void => { const data = pack(); seen = data; turns++; usePeoples.setState((s) => ({ ...more, data, groups: newGroups(), rev: s.rev + 1 })); };
+let held = 0, dirty = false;
+/** Many moves at once: the mixes are packed for the save once, at the end. */
+export function together(f: () => void): void { held++; try { f(); } finally { held--; if (!held && dirty) save(); } }
+const save = (more: Partial<State> = {}): void => { if (held) { dirty = true; turns++; return; } dirty = false; const data = pack(); seen = data; turns++; usePeoples.setState((s) => ({ ...more, data, groups: newGroups(), rev: s.rev + 1 })); };
 export interface Part { c: string; f: string; share: number }
 export const mixOf = (pid: number): Part[] => sharesAt(pid).map(([g, share]) => ({ ...groupOf(g), share }));
 export interface Top { c: string; f: string; /** Their shares. */ cs: number; fs: number }
@@ -83,9 +86,11 @@ export function topOf(pid: number): Top | null {
 /* ---- a country ------------------------------------------------------------------------------------------------------------------------------------------- */
 
 export interface Folk { c: string; f: string; people: number; /** Shares, the greatest first. */ cultures: [string, number][]; faiths: [string, number][] }
-let folk: { key: string; by: Map<string, Folk | null> } = { key: '', by: new Map() }, home: Map<string, { c: string; f: string }> | null = null, wishes = { key: '', at: new Float32Array(0) };
-function forget(): void { folk = { key: '', by: new Map() }; wishes = { key: '', at: new Float32Array(0) }; home = null; for (const m of [memoLike, memoRegard]) m.clear(); }
-const stamp = (): string => { kept(); return `${turns}|${Math.floor(now() / TURN + 1e-6)}|${W().sovereigntyRev}|${S().rev}`; };
+let folk: { key: number; by: Map<string, Folk | null> } = { key: -1, by: new Map() }, home: Map<string, { c: string; f: string }> | null = null, wishes: { key: number; at: Float32Array } = { key: -1, at: new Float32Array(0) };
+function forget(): void { folk = { key: -1, by: new Map() }; wishes = { key: -1, at: new Float32Array(0) }; home = null; for (const m of [memoLike, memoRegard]) m.clear(); }
+/** Changes whenever who lives where, or what is done to them, may have changed. (Asked very often: numbers, not a text.) */
+let mark = 0, m0 = -1, m1 = -1, m2 = -1, m3 = -1;
+const stamp = (): number => { kept(); const a = Math.floor(now() / TURN + 1e-6), b = W().sovereigntyRev, c = S().rev; if (m0 !== turns || m1 !== a || m2 !== b || m3 !== c) { m0 = turns; m1 = a; m2 = b; m3 = c; mark++; } return mark; };
 /** Who lives in a country today. Its own people and its own faith are the greatest. */
 export function folkOf(nation: string): Folk | null {
   const key = stamp(); if (folk.key !== key) { folk = { key, by: new Map() }; memoLike.clear(); memoRegard.clear(); }
@@ -109,7 +114,10 @@ function homeFolk(nation: string): { c: string; f: string } | null {
 
 export const faithLaw = (nation: string): FaithLaw => S().laws[nation] ?? LAW_AT_START[nation] ?? 2;
 export const isHarsh = (nation: string): boolean => HARSH.has(governmentFor(nation)) || faithLaw(nation) === 4;
-const startActs = (nation: string, t: Target): Acts => { const a = ACTS_AT_START[nation], l = a?.[t] ?? (t.startsWith('f:') ? a?.['f:*'] : a?.['*']); return l ? Object.fromEntries(l.map((x) => [x, -1])) : {}; };
+/** (Never written into: whoever changes acts makes a copy.) */
+const startMemo = new Map<string, Acts>();
+const startActs = (nation: string, t: Target): Acts => { const key = `${nation}|${t}`, had = startMemo.get(key); if (had) return had; const v = startOf(nation, t); startMemo.set(key, v); return v; };
+const startOf = (nation: string, t: Target): Acts => { const a = ACTS_AT_START[nation], l = a?.[t] ?? (t.startsWith('f:') ? a?.['f:*'] : a?.['*']); return l ? Object.fromEntries(l.map((x) => [x, -1])) : {}; };
 /** What a country does with a people or a faith. */
 export const actsOn = (nation: string, t: Target): Acts => S().acts[`${nation}|${t}`] ?? startActs(nation, t);
 /** The same in one province, where it may be another. */
@@ -245,7 +253,7 @@ peoples.kin = (a, b) => (peoplesFile.on ? kinship(a, b) : 0);
 peoples.like = (pid, nation) => { const y = folkOf(nation); if (!y) return 0.5; let v = 0; for (const [i, s] of sharesAt(pid)) { const g = groupOf(i); v += s * (0.6 * likeCulture(g.c, y.c) + 0.4 * likeFaith(g.f, y.f)); } return v; };
 peoples.home = homeSupport;
 peoples.research = (n) => FAITH_LAWS[faithLaw(n)].research;
-let bills = { key: '', by: new Map<string, number>() };
+let bills = { key: -1, by: new Map<string, number>() };
 /** What its acts cost a country in a year, for each people by what they make: against those of the first day, which its budget holds already. */
 peoples.bill = (nation) => {
   const key = stamp(); if (bills.key !== key) bills = { key, by: new Map() }; let v = bills.by.get(nation); if (v !== undefined) return v; v = 0;

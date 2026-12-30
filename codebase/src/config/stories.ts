@@ -6,8 +6,13 @@
 import type { SlotId } from '@/config/people';
 import type { StockId } from '@/config/stockpiles';
 import type { PaintedName } from '@/ui/icons/Painted';
+import { HOME_STORIES } from '@/config/storiesHome';
+import { WAR_STORIES } from '@/config/storiesWar';
 
-export type StoryId = 'drought' | 'flood' | 'strike' | 'sickness' | 'refugees' | 'scandal' | 'plot' | 'hunger' | 'blackout' | 'hacking' | 'bank' | 'leak';
+export type LongId = 'drought' | 'flood' | 'strike' | 'sickness' | 'refugees' | 'scandal' | 'plot' | 'hunger' | 'blackout' | 'hacking' | 'bank' | 'leak';
+/** The short ones (docs/SPEC_DOMINATION.md 14): two to four questions, each out of something that has really happened. */
+export type ShortId = keyof typeof WAR_STORIES | keyof typeof HOME_STORIES;
+export type StoryId = LongId | ShortId;
 /** What an answer does at once. */
 export interface StoryFx {
   /** Share of a year's output paid (below 0: received). */ pay?: number;
@@ -15,6 +20,10 @@ export interface StoryFx {
   /** Growth a year, and for how many years. */ growth?: [number, number];
   /** Turns of use added to a stock (below 0: taken). */ stock?: [StockId, number];
   /** What the other country of the story thinks of us. */ other?: number;
+  /** The third country of the story. */ third?: number;
+  /** What {place} thinks of us, from -1 (they will not forget it) to 1. */ here?: number;
+  /** The two others step back from their war. */ cool?: true;
+  /** Not forgotten: it may come back years later (store/storyCauses). */ mark?: string;
   /** An official goes. */ sack?: SlotId;
 }
 /** The next question, or an end; or a chance: [the good way, how likely, the other way]. */
@@ -26,8 +35,8 @@ export interface StoryEnd { tone: Tone; title: string; says: string; fx: StoryFx
 export interface Story { label: string; icon: PaintedName; first: string; steps: Record<string, StoryStep>; ends: Record<Tone, StoryEnd> }
 
 const o = (id: string, label: string, says: string, to: Next, fx?: StoryFx): StoryOption => ({ id, label, says, to, fx });
-/** {place} a province of ours, {capital}, {other} another country, {us} our country. */
-export const STORIES: Record<StoryId, Story> = {
+/** {place} a province of ours, {capital}, {other} another country, {us} our country; {third}, {people} and {lost} in some of the short ones. */
+const LONG: Record<LongId, Story> = {
   drought: {
     label: 'The drought', icon: 'drought', first: 'dry',
     steps: {
@@ -424,11 +433,13 @@ export const STORIES: Record<StoryId, Story> = {
     },
   },
 };
+export const STORIES: Record<StoryId, Story> = { ...LONG, ...WAR_STORIES, ...HOME_STORIES };
 export const STORY_IDS = Object.keys(STORIES) as StoryId[];
+export const LONG_IDS = Object.keys(LONG) as LongId[];
 
 export const STORY = {
-  /** The first story comes this many turns after the first week, so by turn 5; after an end, this many turns of peace; the same story not again for this long. At the normal pace. */
-  first: 3, rest: [5, 9], again: 120,
+  /** The first story comes this many turns after the first week, so by turn 5; after a beginning, this many turns until the next one; the same story not again for this long. At the normal pace. */
+  first: 3, rest: [4, 7], again: 156, /** Stories that run side by side. */ live: 2, /** Points of anger in a place for a whole `here`. */ here: 14,
   /** Turns between an answer and the next question. */
   gap: [2, 5],
   /** Points of support for how it ended last time are remembered in the words of the next one. */

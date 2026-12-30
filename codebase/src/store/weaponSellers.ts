@@ -1,7 +1,7 @@
 /** Who would sell us a weapon, teach us how it is made, or let us build it (docs/SPEC_WORKFLOWS.md 2): the price each would sign at today, or why not and how near they are to a yes.
  *  Every answer is the deal desk's own (store/dealDesk): nothing is promised here that it would not sign. */
 import { DESIGNS } from '@/config/armsDictionary';
-import { TIER, type Tier } from '@/config/dealsDictionary';
+import { ITEM_TIER, TECH, TIER, type Tier } from '@/config/dealsDictionary';
 import { modelByCode } from '@/config/models';
 import { TECHS } from '@/config/research';
 import { isSovereign } from '@/sim/sovereignty';
@@ -68,6 +68,18 @@ export function teachersOf(tech: string): Seller[] {
   const t = TECHS.find((x) => x.id === tech);
   if (!t) return [];
   return order(free().filter((n) => knows(n, tech)).map((id) => row(id, { kind: 'tech', tech }, techTier(t), false, 0, 0, null)));
+}
+/** Who would give us the right to build a design of theirs in our own factory: whoever will first, then the nearest to a yes. Only those who make it and like us somewhat are asked. */
+export function licencesFor(design: string): Seller[] {
+  const x = modelByCode.get(design); if (!x) return [];
+  const makers = armsSellers(design).map((s) => s.seller).sort((a, b) => D().opinionOf(b, me()) - D().opinionOf(a, me()) || (a < b ? -1 : 1)).slice(0, 10);
+  return order(makers.map((id) => row(id, { kind: 'design', code: design }, Math.max(ITEM_TIER.design, designTier(design)) as Tier, true, TECH.designTurns, 0, null)));
+}
+/** Who would pay us to teach them something we know, the best price first. */
+export function pupilsOf(tech: string): { id: string; deal: Deal; price: number }[] {
+  const out: { id: string; deal: Deal; price: number }[] = [];
+  for (const id of free()) { if (knows(id, tech)) continue; const deal = namePrice({ partner: id, turns: 1, give: [{ kind: 'tech', tech }], get: [] }), paid = deal?.get.find((g) => g.kind === 'money'); if (deal && paid?.kind === 'money') out.push({ id, deal, price: paid.amount }); }
+  return out.sort((a, b) => b.price - a.price || (a.id < b.id ? -1 : 1));
 }
 /** What a country of ours is short of here, as the player reads it: "They like us 22 of the 50 it takes". */
 export const shortWords = (s: Seller): string | null => (s.short ? (s.short.of === 'regard' ? `They like us ${s.short.have} of the ${s.short.need} it takes` : `They trust us ${s.short.have} of the ${s.short.need} it takes`) : null);

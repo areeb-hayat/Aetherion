@@ -30,6 +30,8 @@
  *  micromanagement: a few provinces simmer, the player has a few real levers.
  */
 import { peoples } from '@/sim/peoples';
+import { pledges } from '@/sim/pledges';
+import { PLEA } from '@/config/placeNeeds';
 import type { Province, InfraLevels } from '@/types';
 import { POLITICS, AUTONOMY } from '@/config/autonomy';
 import { autonomyTier } from '@/sim/sovereignty';
@@ -169,6 +171,8 @@ export function provinceUnrest(p: Province, ctx: UnrestContext, parts?: UnrestPa
   // Peoples who want out, and what is done to them (store/peoples), and slow seasonal breathing.
   u += peoples.unrest(p.id);
   note('Peoples who are not content');
+  const word = pledges.at(p.id); u -= PLEA.calm * word;
+  note(word > 0 ? 'We kept our word here' : 'We let them down');
   u += seasonalDrift(p.id, ctx.gameHours);
   note('The season');
 

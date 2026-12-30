@@ -294,7 +294,7 @@ export function diplomacyChecks({ run, ok, freshCampaign, play }: Kit) {
     hold(land.slice(0, 2), 'IND');
     ok(X.warScore(pk, 'attacker') - half > SCORE.aims * 0.2 && X.aimsHeld(pk, 'attacker') === 1, 'holding what the war was for counts extra in the score');
     pass(TABLE.firstTurns + 1);
-    ok(!!D().wars[pk] && said(/hold everything we demanded/) && T.canSettle(pk), 'holding it all does not end the war: we are told, and may offer to stop');
+    ok(!!D().wars[pk] && said(/have what we went to war for/) && T.canSettle(pk), 'holding it all does not end the war: we are told, and may offer to stop');
     useDialogueStore.setState({ pending: [] }); wear(pk, 0.02, 0.5);
     const s = T.settle(pk);
     ok(s.ok && D().peace[pk]?.agreed?.binding === false, `they agree to stop there (${s.reason ?? 'agreed'})`);

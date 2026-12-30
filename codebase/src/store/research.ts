@@ -22,6 +22,7 @@ import { effectsOf } from '@/sim/buildingChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { forcesOf } from '@/sim/military';
 import { isSovereign } from '@/sim/sovereignty';
+import { leansTo } from '@/sim/aiLeans';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { gainPrestige, prestigeOf, spendPrestige } from '@/store/prestige';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -262,7 +263,7 @@ export function takeApart(nation: string, code: string | undefined): string | nu
 export const seeksBomb = (n: string): boolean => NUCLEAR_TECHS.some((id) => !!goingOn(n, id) || (id === 'enrichment' && knows(n, id)));
 /** The dearest technology `from` knows that `to` does not and could start on today: what a spy would copy. */
 export function worthStealing(to: string, from: string): Tech | null {
-  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !needsFirst(to, x) && (!isNuclearTech(x.id) || seeksBomb(to)) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
+  const can = TECHS.filter((x) => knows(from, x.id) && !madeKnown.hidden(from, x.id) && !knows(to, x.id) && !needsFirst(to, x) && (!isNuclearTech(x.id) || seeksBomb(to)) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
   return can.sort((a, b) => Number(isNuclearTech(b.id)) - Number(isNuclearTech(a.id)) || b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
@@ -272,7 +273,7 @@ export function usefulness(n: string): (x: Tech) => number {
   const war = Object.values(d.wars).some((w) => w.attacker === n || w.defender === n), arms = war ? A.war : rivalsOf(n).length ? A.rival : 1;
   const fits = (code: string) => { const m = modelByCode.get(code); return !m || (UNIT_TYPES[m.type].domain === 'naval' ? (m.type === 'SUBMARINE' ? c.subs : m.type === 'CARRIER' ? c.carriers : c.surface) > 0 : UNIT_TYPES[m.type].domain === 'air' ? c.aircraft > 0 : UNIT_TYPES[m.type].domain !== 'missile' || rockets); };
   const missiles = new Set(Object.values(MISSILES).map((m) => m.tech));
-  return (x) => (x.branch === 'Basics' ? arms * A.base : !ARMS_BRANCH.has(x.branch) && !FOR_WAR.has(x.id) ? (war ? A.civilWar : A.civilPeace) : arms * (ARMS_BRANCH.has(x.branch) && ((x.unlocks.length > 0 && !x.unlocks.some(fits)) || (missiles.has(x.id) && !rockets) || (x.id === 'navalReactors' && !c.subs)) ? A.useless : 1));
+  return (x) => leansTo.of(n, x) * (x.branch === 'Basics' ? arms * A.base : !ARMS_BRANCH.has(x.branch) && !FOR_WAR.has(x.id) ? (war ? A.civilWar : A.civilPeace) : arms * (ARMS_BRANCH.has(x.branch) && ((x.unlocks.length > 0 && !x.unlocks.some(fits)) || (missiles.has(x.id) && !rockets) || (x.id === 'navalReactors' && !c.subs)) ? A.useless : 1));
 }
 
 /** Every week each sovereign nation adds a week of research; a finished tech opens its buildings and units. Ours on the day the turn ends, the others' in the middle of
@@ -302,10 +303,12 @@ export function tickResearch(t: number): void {
   }
   useResearchStore.setState((st) => ({ current: { ...st.current, ...current }, counted: [week, half] }));
   for (const [n, x] of found) {
-    const fame = foundOut(n, x.id); learn(n, x.id);
+    const fame = foundOut(n, x.id); learn(n, x.id); madeKnown.tell(n, x);
     if (n === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(t), category: 'ECONOMIC', kind: 'works', severity: 'INFO', topic: 'build.research', headline: `Research complete: ${x.name}`, detail: `${x.says}${opened(x) ? ` It opens: ${opened(x)}.` : ''}${fame}` });
   }
 }
+/** Told of whatever a country finds out by its own work (store/armsWishes: whoever could use it comes to ask). */
+export const madeKnown: { tell: (n: string, x: Tech) => void; /** What a country keeps to itself is not stolen so easily. */ hidden: (n: string, id: string) => boolean } = { tell: () => {}, hidden: () => false };
 /** An AI country fills its places with what is of most use to it for its size and can begin. */
 function choose(n: string, week: number): void {
   let room = placesOf(n); if (room.used >= room.all) return;

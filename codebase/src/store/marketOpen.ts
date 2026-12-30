@@ -1,7 +1,7 @@
 /** What of the arms market is open, and the order that waits for a factory (docs/SPEC_CLEAR_PLAY.md 8b). A leaf: nothing is imported here but the store library. */
 import { create } from 'zustand';
 
-export type MarketTab = 'sale' | 'ours' | 'new' | 'orders';
+export type MarketTab = 'sale' | 'ours' | 'new' | 'wants' | 'tech' | 'orders';
 /** Something of ours about to be put up: a unit on the map, or finished pieces out of a store. */
 export type Draft = { unit: string } | { design: string; count: number };
 export const useMarket = create<{ up: boolean; tab: MarketTab; kind: 'all' | 'land' | 'air' | 'sea' | 'missiles'; pick: string | null; draft: Draft | null }>(() => ({ up: false, tab: 'sale', kind: 'all', pick: null, draft: null }));

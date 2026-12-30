@@ -28,7 +28,7 @@ import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, 
 import { poolShort } from '@/store/manpower';
 import { baseFor, batteryBill, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
 import { askPlace, madeButton, noPlace } from '@/store/placing';
-import { goingOn, knows, labTurns, startResearch, studyTurns } from '@/store/research';
+import { askedOf, usesOf, mayRaise, goingOn, knows, labMoney, labTurns, placesOf, startResearch, studyTurns } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { stockOf } from '@/store/stockpiles';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
@@ -96,6 +96,8 @@ export function buildStep(id: string, code: string, title: string, stands: Site 
   if (stands) return { id, title, state: 'done', says, turns: 0, cost: 0 };
   const name = BUILDING_BY_CODE.get(code)!.name.toLowerCase(), rising = sitesCoded(code).filter((s) => s.nation === me() && s.doneAt > now()).sort((a, b) => a.doneAt - b.doneAt)[0];
   if (rising) return { id, title, state: 'going', says: `One goes up in ${nameOf(rising.pid)}.`, turns: turnsTo(rising.doneAt), cost: 0 };
+  const need = BUILDING_BY_CODE.get(code)!.tech, know = need && !mayRaise(me(), code, need) ? knowStep(need, false) : null;
+  if (know && know.state !== 'done') return { ...know, id, title, turns: know.turns + Math.ceil((BUILDING_BY_CODE.get(code)!.days * 0.4) / 7), says: `Before we can build ${an(name)} we have to know how. ${know.says}` };
   const at = spotFor(code);
   const bag = Object.entries(stockToBuild(code)) as [StockId, number][], short = at ? [] : bag.filter(([r, v]) => stockOf(me(), r) < v).map(([r]) => r);
   // no ground of ours will ever do: it has to be bought (a shipyard asks for a second base first, see factoryStep)
@@ -115,27 +117,43 @@ export function chainOf(tech: string, nation = me(), seen = new Set<string>()): 
   return [...t.needs.flatMap((n) => chainOf(n, nation, seen)), t];
 }
 const labLeft = (t: Tech): number => Math.max(1, Math.ceil(labTurns(me(), t) * (1 - (goingOn(me(), t.id)?.points ?? 0) / t.cost)));
-/** Turns and money one of them still takes: in one factory, or in the laboratories (which cost nothing more). */
+/** Turns and money one of them still takes: in one factory, or in the laboratories. */
 const effort = (t: Tech): { turns: number; cost: number } => {
-  if (!STUDIED_AT[t.id]) return { turns: labLeft(t), cost: 0 };
+  if (!STUDIED_AT[t.id]) return { turns: labLeft(t), cost: labLeft(t) * labMoney(me(), t) };
   const left = Math.max(1, Math.ceil(studyTurns(t) - workedOn(me(), t.id) - 1e-6));
   return { turns: left, cost: left * studyBill(t.id).money };
 };
+/** Turns until all of a chain is known: what does not wait for something else goes on side by side, as far as our laboratories reach; a factory works out one thing at a time. */
+function turnsOf(chain: Tech[]): number {
+  const end = new Map<string, number>(), busy: Record<string, number> = {}; let work = 0;
+  for (const t of chain) { const kind = STUDIED_AT[t.id], e = effort(t).turns, from = Math.max(0, ...t.needs.map((n) => end.get(n) ?? 0), kind ? busy[kind] ?? 0 : 0); end.set(t.id, from + e); if (kind) busy[kind] = from + e; else work += e; }
+  return Math.max(Math.ceil(work / placesOf(me()).all), ...end.values());
+}
+/** Everything of a chain the laboratories could begin today, but for what it asks us to have. */
+const nextOf = (chain: Tech[]): Tech[] => chain.filter((t) => !STUDIED_AT[t.id] && !goingOn(me(), t.id) && t.needs.every((n) => knows(me(), n)));
+/** What one of them still asks for: a university, students. */
+const missingFor = (t: Tech) => askedOf(me(), t.id).find((q) => !q.ok);
 export function knowStep(tech: string | undefined, right: boolean): PathStep {
   const id = 'know', title = 'Know how to make it';
   if (!tech) return { id, title, state: 'done', says: 'Every factory of the kind can make it.', turns: 0, cost: 0 };
   if (right) return { id, title, state: 'done', says: 'We hold the right to build it.', turns: 0, cost: 0 };
   const chain = chainOf(tech);
   if (!chain.length) return { id, title, state: 'done', says: `We know it: ${techBy.get(tech)?.name.toLowerCase() ?? ''}.`, turns: 0, cost: 0 };
-  const first = chain[0], rest = chain.length - 1, sum = chain.map(effort).reduce((a, b) => ({ turns: a.turns + b.turns, cost: a.cost + b.cost }));
+  const first = chain[0], rest = chain.length - 1, sum = { turns: turnsOf(chain), cost: chain.reduce((n, t) => n + effort(t).cost, 0) };
   const then = rest ? ` ${rest === 1 ? 'One more thing' : `${rest} more things`} to find out after it: ${chain.slice(1).map((t) => t.name.toLowerCase()).join(', ')}.` : '';
   const base = { id, title, ...sum, tech: first.id }, lesson = dealsNow().learning.find((l) => l.nation === me() && chain.some((t) => t.id === l.what));
   if (lesson) { const t = turnsTo(lesson.ready); return { ...base, tech: undefined, state: 'going', says: `We are being taught: ${techBy.get(lesson.what)!.name.toLowerCase()}, ${turnsText(t)} more.${then}`, turns: Math.max(t, sum.turns - effort(techBy.get(lesson.what)!).turns + t) }; }
   const kind = STUDIED_AT[first.id];
   if (!kind) {
-    const on = goingOn(me(), first.id), e = effort(first).turns;
-    if (on) return { ...base, state: 'going', says: `Our laboratories work on ${first.name.toLowerCase()}, ${turnsText(e)} more.${then}`, bar: on.points / first.cost };
-    return { ...base, state: 'now', says: `Our laboratories can find it out: ${first.name.toLowerCase()}, ${turnsText(e)}.${then}`, act: { label: 'Set our laboratories to it', run: () => { const r = startResearch(first.id); return r.ok ? 'Our laboratories are on it.' : r.reason ?? 'Not possible'; } } };
+    const on = goingOn(me(), first.id), e = effort(first).turns, p = placesOf(me()), room = Math.max(on ? 0 : 1, p.all - p.used), all = nextOf(chain), can = all.filter((t) => !missingFor(t)).slice(0, room), stuck = can.length ? undefined : all.find((t) => missingFor(t)), wants = stuck && missingFor(stuck);
+    if (stuck && wants) {
+      const b = wants.code ? buildStep(id, wants.code, title, undefined, '') : null, short = `${cap(stuck.name.toLowerCase())} asks for ${wants.says.charAt(0).toLowerCase()}${wants.says.slice(1)}${wants.have > 0 ? `, and we have ${Math.floor(wants.have)}` : ''}.`;
+      if (!on || b?.act) return { ...base, state: b ? b.state : 'now', lacks: b?.lacks, act: b?.act, says: `${short} ${b?.says ?? 'Schools and universities bring them.'}`, turns: sum.turns + (b?.turns ?? 0), cost: sum.cost + (b?.cost ?? 0) };
+    }
+    const dry = on?.waits ? (Object.entries(usesOf(first.id)) as [StockId, number][]).filter(([r, v]) => stockOf(me(), r) < v).map(([r]) => r) : [];
+    if (on?.waits && !can.length) return { ...base, state: 'now', lacks: dry.length ? dry : undefined, says: `Our work on ${first.name.toLowerCase()} stands still: it waits for ${on.waits}. ${dry.length ? 'Buy some, or make it.' : ''}`.trim(), bar: on.points / first.cost };
+    if (on && !can.length) return { ...base, state: 'going', says: `Our laboratories work on ${first.name.toLowerCase()}, ${turnsText(e)} more.${then}`, bar: on.points / first.cost };
+    return { ...base, state: 'now', says: `Our laboratories can ${on ? 'take on more at once' : 'find it out'}: ${can.map((t) => t.name.toLowerCase()).join(', ') || first.name.toLowerCase()}, ${turnsText(effort(can[0] ?? first).turns)}.${on ? '' : then}`, act: { label: 'Set our laboratories to it', hint: `${money(can.reduce((n, t) => n + labMoney(me(), t), 0))} a turn, and prestige`, run: () => { const all = (can.length ? can : [first]).map((t) => startResearch(t.id)), good = all.filter((r) => r.ok).length; return good ? `Our laboratories are on ${good === 1 ? 'it' : `${good} of them`}.` : all[0].reason ?? 'Not possible'; } } };
   }
   const at = plantsOf(me()).find((s) => lineOf(s.id).study === first.id), e = effort(first);
   if (at) return { ...base, state: 'going', says: `The factory in ${nameOf(at.pid)} works on ${first.name.toLowerCase()}, ${turnsText(e.turns)} more.${then}`, bar: workedOn(me(), first.id) / studyTurns(first) };
@@ -307,7 +325,7 @@ export function pathOf(id: string): WeaponPath {
   if (id !== 'NUKE' && steps.some((s) => s.state === 'never')) steps = steps.some((s) => s.id === 'base' && s.state === 'never') ? steps.filter((s) => s.id === 'base') : steps.filter((s) => s.state === 'never' || (['base', 'recruit', 'launcher'].includes(s.id)));
   const { have, coming } = id === 'NUKE' ? { have: nuclear.have(), coming: 0 } : has(id), open = steps.filter((s) => s.state !== 'done' && !s.free), never = [...steps].reverse().find((s) => s.state === 'never');
   // goods and a base can be had while the factory works: the longest of the side ways counts, the rest follow one another
-  const side = (s: PathStep) => s.id === 'base' || s.id === 'goods' || (id === 'NUKE' && s.id === 'factory'), turns = Math.max(steps.filter((s) => !side(s) && s.id !== 'recruit').reduce((n, s) => n + s.turns, 0), ...steps.filter(side).map((s) => s.turns), 0) + (steps.find((s) => s.id === 'recruit')?.turns ?? 0), cost = steps.reduce((n, s) => n + s.cost, 0);
+  const side = (s: PathStep) => s.id === 'base' || s.id === 'goods' || (id === 'NUKE' && s.id === 'factory'), turns = Math.max(steps.filter((s) => !side(s) && s.id !== 'recruit').reduce((n, s) => n + s.turns, 0) - (steps.find((s) => s.id === 'factory')?.tech ? Math.min(steps.find((s) => s.id === 'factory')!.turns, steps.find((s) => s.id === 'know')?.turns ?? 0) : 0), ...steps.filter(side).map((s) => s.turns), 0) + (steps.find((s) => s.id === 'recruit')?.turns ?? 0), cost = steps.reduce((n, s) => n + s.cost, 0);
   const next = open.find((s) => s.state === 'now' && (s.act || s.id === 'uranium') && s.id !== 'goods') ?? open.find((s) => s.state === 'now'), last = steps[steps.length - 1], going = open.find((s) => s.state === 'going');
   const recruit = last?.id === 'recruit' && last.state === 'now' && !!last.act;
   const stands: WeaponPath['stands'] = never ? 'buy' : recruit || (count && open.length <= 1 && open[0]?.id === 'make' && open[0].state === 'now') ? 'ready' : !next && going ? 'going' : going && next?.id === 'goods' ? 'going' : 'steps';

@@ -3,6 +3,8 @@
 import { openPage } from '@/store/pages';
 import { PeoplesHere } from '@/features/pages/PeoplesPage';
 import { contentOf, supportOf, type Cause } from '@/store/peoples';
+import { LACKS } from '@/config/placeNeeds';
+import { lacksAt, mindOf, mindSays } from '@/store/placeNeeds';
 import type { ReactNode } from 'react';
 import { showPlace } from '@/store/askOrder';
 import { deadIn } from '@/store/census';
@@ -71,6 +73,7 @@ function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
         <Line says="Mood" value={{ calm: 'Calm', uneasy: 'Uneasy', volatile: 'Close to trouble', critical: 'About to revolt' }[unrestBand(unrest)]} tone={unrest >= 50 ? 'war' : undefined} go={() => openPlace('people')} />
       </Block>}
       {part === 'people' && controllerOf(pid) === playerActor() && <div className="deed-here" data-testid="place-deeds">{ours && <button data-plain data-noorder type="button" className="page-two" onClick={() => openPage({ kind: 'found', pid })}>Found a new town…</button>}<button data-plain data-noorder type="button" className="page-two" onClick={() => openPage({ kind: 'raze', pid })}>Raze the town…</button></div>}
+      {part === 'people' && ours && <Lacking pid={pid} />}
       {part === 'people' && <Block icon="faith" title="Peoples and faiths"><PeoplesHere pid={pid} ours={ours} /><Line says="How content they are" value={`${Math.round(contentOf(pid))} of 100`} tone={contentOf(pid) < 40 ? 'war' : undefined} /><Line says={ours ? 'Behind our government' : 'Behind their government'} value={`${Math.round(supportOf(pid))} of 100`} tone={supportOf(pid) < 35 ? 'war' : undefined} />{ours && supportParts(pid).slice(0, 4).map((x) => <Line key={x.label} says={<span className="pl-4">{x.label}</span>} value={pts(x.points, 0)} tone={x.points < 0 ? 'war' : 'good'} />)}</Block>}
       {part === 'economy' && <Block icon="growth" title="Economy" value={<b className="tabular-nums">{money(made)} a year</b>}>
         <Line says="Made for each person" value={`$${Math.round(ours && people > 0 ? made / people : incomeOf(pid)).toLocaleString('en-US')}`} />
@@ -83,6 +86,16 @@ function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
   );
 }
 
+/** What it misses, the worst first; a tap opens the building that ends it. */
+function Lacking({ pid }: { pid: number }) {
+  const l = lacksAt(pid).filter((x) => x.size >= 0.25).slice(0, 5), says = mindSays(pid), mind = mindOf(pid); if (!l.length && !says) return null;
+  return (
+    <Block icon="build" title="What it lacks">
+      {says && <Line says={says} value={mind > 0 ? 'They stand by us' : 'They hold it against us'} tone={mind > 0 ? 'good' : 'war'} />}
+      {l.map((x) => <Line key={x.id} says={<><b>{LACKS[x.id].short}</b><span className="block text-th-label text-th-muted">{x.says}</span></>} value={x.size >= 0.75 ? 'Badly' : x.size >= 0.5 ? 'Much' : 'Some'} tone={x.size >= 0.75 ? 'war' : undefined} go={LACKS[x.id].codes.length ? () => openPage({ kind: 'build', pid, code: x.code }) : undefined} />)}
+    </Block>
+  );
+}
 export type Part = 'people' | 'economy';
 export function ProvincePaper({ pid, part }: { pid: number; part: Part }) {
   useNow();

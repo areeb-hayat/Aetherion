@@ -5,6 +5,7 @@ import type { TopicId } from '@/config/hud';
 import { legitimacyOf } from '@/sim/regime';
 import { turnsText } from '@/lib/turnText';
 import { wishViews } from '@/store/home';
+import { pleaViews } from '@/store/placeNeeds';
 import { aimsNow } from '@/store/aims';
 import { PROJECTS } from '@/config/projects';
 import { offered, runsOf, stageOf } from '@/store/projects';
@@ -72,6 +73,8 @@ export function advice(): Advice[] {
   if (short) say('stock', `Find more ${STOCKS[short.id].label.toLowerCase()}`, short.short ? `Only ${Math.round(short.fill * 100)}% of what we need is there.` : `It runs out in ${turnsText(short.turnsLeft!)}.`, { stock: short.id });
   const lost = Object.keys(usePoliticsStore.getState().breakaways).map(Number).filter((p) => w.get(p)?.nationId === us);
   if (lost.length) say('revolt', `Win back ${w.get(lost[0])?.name ?? 'a province'}`, `${lost.length === 1 ? 'It has' : `${lost.length} provinces have`} broken away: talk, home rule or force.`, { pid: lost[0] });
+  const given = pleaViews(h).filter((p) => p.promised && !p.started).sort((a, b) => a.turnsLeft - b.turnsLeft)[0];
+  if (given) say('plea', `Begin what we promised ${given.place}`, `${given.short} is due in ${turnsText(given.turnsLeft)}, and nothing has been begun.`, { pid: given.pid });
   const word = wishViews(us, h).filter((x) => x.promised && x.turnsLeft <= ADVISOR.word).sort((a, b) => a.turnsLeft - b.turnsLeft)[0];
   if (word) say('word', `Keep our word: ${word.short.toLowerCase()}`, `We promised it. It falls due in ${turnsText(word.turnsLeft)}, and breaking it costs dear.`, { go: word.open });
   const legit = legitimacyOf(useRegimeStore.getState().factsFor(us, h));

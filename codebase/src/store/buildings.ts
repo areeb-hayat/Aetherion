@@ -65,7 +65,7 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { siegeEffects, stoppedBySiege } from '@/sim/siegeChannel';
 import { leasedZones } from '@/sim/leaseChannel';
 import { gameDate, money } from '@/lib/format';
-import { playerActor } from '@/store/diplomacyStore';
+import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { jobKinds } from '@/sim/worksChannel';
 import { WORKS_RULES } from '@/config/works';
 import { controllerOf, engineersAt } from '@/store/unitStore';
@@ -87,6 +87,8 @@ import { provinceZoneBlock } from '@/sim/zoneRules';
 import { useUnitStore } from '@/store/unitStore';
 import { useRiverPorts } from '@/store/riverPorts';
 import { addBoost, boostsOf } from '@/store/boosts';
+import { hard } from '@/store/hardness';
+import { needsOf } from '@/sim/aiLeans';
 
 export type SiteState = 'building' | 'intact' | 'pillaged' | 'repairing';
 
@@ -1160,11 +1162,11 @@ function aiDam(n: string): boolean {
 }
 function* aiBuild(month: number): Bits {
   const player = playerActor();
-  const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n));
+  const nations = [...useWorldStore.getState().nations.keys()].filter((n) => n !== player && isSovereign(n)), atWarNow = new Set(Object.values(useDiplomacyStore.getState().wars).flatMap((w) => [w.attacker, w.defender]));
   for (const n of nations) {
     // whoever runs short of Power builds a station now, not when its turn comes
     const grid = gridOf(n), spare = grid.asked > 0 ? grid.can / grid.asked - 1 : 1, needy = spare < GRID.aiSlack && grid.asked >= 1 && !stationComing(n);
-    if (!needy && hash(`${n}:build:${month}`) * PLAN.buildEvery >= 1) continue;
+    if (!needy && hash(`${n}:build:${month}`) * PLAN.buildEvery >= hard().builds) continue;
     if ((nationLedger(n)?.gdp ?? 0) < PLAN.leastGdp) continue;
     yield;
     const plan = plans(n), purse = purseOf(n), have = aiMoney(n);
@@ -1177,7 +1179,10 @@ function* aiBuild(month: number): Bits {
     const has = (pid: number, code: string) => (st().sites[pid] ?? []).some((s) => s.code === code);
     if (needy && stationsFor(n, month).some((code) => code === DAM.code ? aiDam(n) : own.slice(0, 40).some((pid) => build(code, pid, n).ok))) { if (purse < PLAN.purse) spentAll(n); continue; }
     if (needy && grid.asked >= 3) continue; // it saves for one, and builds nothing that would need more
-    const wants = planBuilds(n, AI_WANTS).filter((c) => priceHere(c, big[0]) * purse <= have).map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(spare >= GRID.aiSlack && makesGw(w.code) > 0)).sort((a, b) => a.have - b.have || a.i - b.i).slice(0, 8);
+    // what it lacks comes before what its plan would like, unless it is in danger
+    const danger = atWarNow.has(n) || plan?.id === 'arm' || plan?.id === 'regain';
+    if (!danger || hash(`${n}:lack:${month}`) < 0.5) { const x = needsOf.cures(n).find((c) => priceHere(c.code, c.pid) * purse <= have && build(c.code, c.pid, n).ok); if (x) { if (purse < PLAN.purse) spentAll(n); if (have < PLAN.flush * priceHere(x.code, x.pid)) continue; } }
+    const wants = planBuilds(n, AI_WANTS).filter((c) => priceHere(c, big[0]) * purse <= have).map((code, i) => ({ code, i, have: big.filter((pid) => has(pid, code)).length })).filter((w) => w.have < big.length && !(spare >= GRID.aiSlack && makesGw(w.code) > 0)).sort((a, b) => a.have - b.have || a.i - b.i).slice(0, hard().choices);
     build: for (const w of wants) for (const pid of big) if (!has(pid, w.code) && build(w.code, pid, n).ok) { if (purse < PLAN.purse) spentAll(n); break build; }
   }
 }

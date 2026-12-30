@@ -257,6 +257,12 @@ export const ARMS_TRADE = {
   word: { regard: 2, trust: 3 },
   /** Used units: a year of service, and each generation behind the buyer's own army, take this much off; never below `least`. A unit on our list meets a buyer once in so many turns, on average. */
   used: { year: 0.03, gap: 0.12, least: 0.35, every: 3 },
+  /** Prices follow the queue: each order in the world that waits for a maker of its kind, past one, adds this share; an empty order book takes some off. */
+  need: { each: 0.05, least: -0.08, most: 0.3 },
+  /** A new design: for so many turns countries come to ask for it, this many in all; and an army wants a new design once it is this much stronger than its best of the kind. */
+  fresh: { turns: 8, most: 4, better: 1.2 },
+  /** No country spends more than this share of a year's economy on one order it looks for. */
+  share: 0.005,
 } as const;
 
 /** One province on the map, centre to centre, in the km the map is measured in. */

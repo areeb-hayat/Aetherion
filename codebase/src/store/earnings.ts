@@ -70,7 +70,7 @@ export function earningsOf(code: string, pid: number, zone?: number, nation = pl
   if (makes) stock.push({ id: makes, label: STOCKS[makes].label, perTurn: worksMakes(makes, nation) * worksShare(makes, nation), from: 'factory' });
   const saves = savesOf(code).map((s) => ({ id: STOCK_IDS[s.k], label: STOCKS[STOCK_IDS[s.k]].label, perTurn: s.amount, from: 'saved' }));
   stock.push(...saves);
-  for (const s of stock) lines.push({ label: s.from === 'saved' ? `${s.label} saved` : s.from === 'factory' ? `${s.label} made` : `${s.label} from the ${s.from.toLowerCase()}`, value: s.perTurn, kind: 'stock', unit: s.label.toLowerCase(), res: s.id });
+  for (const s of stock) lines.push({ label: s.from === 'saved' ? `${s.label} saved` : s.from === 'factory' ? `${s.label} made` : `${s.label} from the ${s.from.toLowerCase()}${s.id === 'FOOD' ? ', over the year' : ''}`, value: s.perTurn, kind: 'stock', unit: s.label.toLowerCase(), res: s.id });
   if (makes) for (const id of Object.keys(WORKS[makes].burns) as StockId[]) lines.push({ label: `Uses ${STOCKS[id].label.toLowerCase()}`, value: -worksBurns(makes, id, nation), kind: 'stock', unit: STOCKS[id].label.toLowerCase(), res: id });
   const burns = DEV_BY_CODE.get(code)?.run; // a power station or a works burns something to give that
   if (!makes && burns) for (const [id, n] of Object.entries(burns) as [StockId, number][]) lines.push({ label: `Uses ${STOCKS[id].label.toLowerCase()}`, value: -n, kind: 'stock', unit: STOCKS[id].label.toLowerCase(), res: id });

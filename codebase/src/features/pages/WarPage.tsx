@@ -9,12 +9,14 @@ import { LineChart } from '@/features/stats/charts';
 import { colorsOf } from '@/features/hud/sides';
 import { openPlace } from '@/store/desk';
 import { closePage } from '@/store/pages';
+import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { useTimeline } from '@/store/timeline';
 import { costOf, GEAR_KINDS, guessed, knownSide, useWarLosses, warLoss, worstBattles, type Tally } from '@/store/warLosses';
 import { useWorldStore } from '@/store/worldStore';
 import { useUIStore } from '@/store/uiStore';
 import { Flag } from '@/ui/Flag';
+import { HelpSide } from '@/features/war/HelpSide';
 import { Sheet } from './PageHost';
 
 const nation = (n: string) => useWorldStore.getState().nations.get(n), place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
@@ -34,7 +36,7 @@ function Row({ label, art, left, right, colors, say = compact }: { label: string
 
 export function WarPage({ pk }: { pk: string }) {
   useWarLosses((s) => s.rev); useSimStore((s) => s.gameHours); useTimeline((s) => s.entries);
-  const w = warLoss(pk); if (!w) return <Sheet title="The war is over"><p>Nothing was written down of it.</p></Sheet>;
+  const w = warLoss(pk); if (!w) { const live = useDiplomacyStore.getState().wars[pk]; return live ? <Sheet title={`${nation(live.attacker)?.name} against ${nation(live.defender)?.name}`} sub="Began this turn"><p>No news from the front yet.</p><HelpSide attacker={live.attacker} defender={live.defender} /></Sheet> : <Sheet title="The war is over"><p>Nothing was written down of it.</p></Sheet>; }
   // we stand on the left, whoever began it
   const flip = !knownSide(w, 'a') && knownSide(w, 'd'), L = flip ? 'd' : 'a', R = flip ? 'a' : 'd', names = { a: w.attacker, d: w.defender }, l = w[L], r = w[R], colors = colorsOf(names[L], names[R]).map((c) => `color-mix(in oklab, ${c} 76%, #231d18)`), sure = [knownSide(w, L), knownSide(w, R)];
   const now = useSimStore.getState().gameHours, turns = Math.max(0, ((w.end ?? now) - w.since) / 24), num = (k: string, f: (t: Tally) => number): { left: number; right: number } => ({ left: guessed(w, L, k, f(l)), right: guessed(w, R, k, f(r)) });
@@ -62,6 +64,7 @@ export function WarPage({ pk }: { pk: string }) {
           </ul>
         </div>
         <aside>
+          {w.end === undefined && <HelpSide attacker={w.attacker} defender={w.defender} />}
           <section><h2>Killed, turn by turn</h2><LineChart xs={w.line.map((p) => p[0])} fmt={compact} xfmt={(v) => `Turn ${Math.round(v) + 1}`} series={[{ label: nation(names[L])?.name ?? '', color: colors[0], values: line(L) }, { label: nation(names[R])?.name ?? '', color: colors[1], values: line(R) }]} />
             <p className="loss-key"><i style={{ background: colors[0] }} />{nation(names[L])?.name}<i style={{ background: colors[1] }} />{nation(names[R])?.name}</p></section>
           <section><h2>Towns lost</h2><div className="loss-towns"><Towns t={l} /><Towns t={r} right /></div></section>

@@ -7,6 +7,7 @@ import { governmentFor } from '@/sim/economy';
 import { popsFor } from '@/sim/popsView';
 import { familyOf } from '@/sim/regime';
 import { openTopic } from '@/store/askOrder';
+import { usePleas } from '@/store/pleaState';
 import { poll, promiseBlocked, promisesAllowed, promiseWish, useHome, wishViews, type WishView } from '@/store/home';
 import { holderOf } from '@/store/peopleStore';
 import { useSimStore } from '@/store/simStore';
@@ -45,7 +46,7 @@ function WishCard({ w, me }: { w: WishView; me: string }) {
     <div data-testid="wish" className={`flex gap-3 p-3 ${w.promised ? 'border border-th-action' : 'bg-th-header'}`}>
       <Face mood={moodOf(anger(me, w.group)) ?? 'calm'} size={36} />
       <div className="min-w-0 flex-1">
-        <p className="text-th-row leading-tight">{w.says}.</p>
+        <p className="text-th-row leading-tight">{w.says}.</p>{w.why && !w.promised && <p className="mt-1 text-th-label">{w.why}</p>}
         {w.need > 1 && <div className="mt-2 flex items-center gap-2" role="img" aria-label={`${w.done} of ${w.need}`}><span className="flex flex-1 gap-1">{Array.from({ length: Math.min(8, w.need) }, (_, i) => <span key={i} className={`h-2 flex-1 ${i < Math.round(w.share * Math.min(8, w.need)) ? 'bg-th-good' : 'bg-th-hair'}`} />)}</span><span className="text-th-label">{w.done} of {w.need}</span></div>}
         <p className="mt-1 text-th-label text-th-muted">{w.promised ? <b className={w.turnsLeft <= 6 ? 'text-th-war' : 'text-th-ink'}>Promised, due in {turnsText(w.turnsLeft)}</b> : `They wait ${turnsText(w.turnsLeft)}`}{` · worth ${w.points} of support`}</p>
         <div className="mt-2 flex gap-2">
@@ -61,11 +62,11 @@ function WishCard({ w, me }: { w: WishView; me: string }) {
 /** What the groups ask of us, each with its answers. Nothing when nobody asks, unless `always`. */
 export function Wishes({ me, always }: { me: string; always?: boolean }) {
   useSimStore((s) => Math.floor(s.gameHours / 24)); useHome();
-  const list = wishViews(me), kept = list.filter((w) => w.promised).length;
+  const list = wishViews(me), kept = list.filter((w) => w.promised).length + usePleas.getState().list.filter((p) => p.promised).length;
   if (!list.length && !always) return null;
   return (
     <div className="mb-4">
-      <p className="mb-2 flex items-baseline justify-between text-th-row font-semibold"><span>What our people want</span><span className="text-th-label text-th-muted">{kept} of {promisesAllowed()} promises given</span></p>
+      <p className="mb-2 flex items-baseline justify-between text-th-row font-semibold"><span>What the whole country asks for</span><span className="text-th-label text-th-muted">{kept} of {promisesAllowed()} promises given</span></p>
       <div className="space-y-2">{list.map((w) => <WishCard key={w.id} w={w} me={me} />)}</div>
       {!list.length && <p className="text-th-row text-th-muted">Nobody asks for anything now.</p>}
     </div>

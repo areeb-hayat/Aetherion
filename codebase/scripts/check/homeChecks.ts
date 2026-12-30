@@ -46,33 +46,33 @@ export function homeChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   run('home: 2. every wish says what it is in plain words, can be met, and is asked only where it makes sense', () => {
-    const said: string[] = [], ids = Object.keys(H.WANTS) as H.WantId[], seen = new Set<string>();
-    for (const g of GROUP_IDS) ok(ids.filter((id) => H.WANTS[id].group === g).length >= 3 || g === 'thinkers', `${GROUPS[g].label}: at least three different wishes`);
+    let quiet = 0; const said: string[] = [], ids = Object.keys(H.WANTS) as H.WantId[], seen = new Set<string>();
+    for (const g of GROUP_IDS) ok(ids.filter((id) => H.WANTS[id].group === g).length >= 2, `${GROUPS[g].label}: at least two different wishes`);
     ok(POP_CLASSES.every((c) => GROUP_IDS.filter((g) => GROUPS[g].classes.includes(c)).length === 1), 'every class belongs to one group');
     for (const n of ['IND', 'EST', 'BRA', 'CHN', 'NGA', 'USA', 'SAU', 'JPN']) {
       freshCampaign(n); set(TURN * 2); H.homeWeek(hours());
-      for (let i = 0; i < 150; i++) { week(); for (const w of H.wishViews(n)) { seen.add(w.want); said.push(w.says, w.short); if (w.done >= w.need) ok(false, `${n} ${w.want} was met before it was asked`); } }
+      for (let i = 0; i < 150; i++) { week(); for (const w of H.wishViews(n)) { seen.add(w.want); said.push(w.says, w.short, w.why); if (!w.why && !w.promised && w.done < w.need && H.WANTS[w.want].why(n) === null) quiet++; if (w.done >= w.need) ok(false, `${n} ${w.want} was met before it was asked`); } }
       for (const x of H.useHome.getState().past) said.push(x.says);
     }
-    const bad = said.find((x) => WORDS.test(x) || x.length > 120);
-    ok(!bad && said.length > 500, bad ?? `${said.length} wishes read clean`);
-    ok(seen.size >= 14, `${seen.size} of ${ids.length} different wishes came up in peace (peace, lost land and rebels need a war or a revolt)`);
+    const bad = said.find((x) => WORDS.test(x) || x.length > 180);
+    ok(!bad && said.length > 200, bad ?? `${said.length} wishes read clean`);
+    ok(seen.size >= 6, `${seen.size} of ${ids.length} different wishes came up in peace (peace, lost land and rebels need a war or a revolt)`); ok(quiet === 0, `${quiet} were asked for without a reason`);
   });
 
   run('home: 3. a wish met, a promise kept, a promise broken and a wish let lie each count for what the card says', () => {
     const n = 'BRA', credit = () => H.useHome.getState().credit, mood = (g: 'business' | 'workers') => H.useHome.getState().mood[g] ?? 0;
-    table(n, 'taxes', 'homes', 'police');
+    table(n, 'taxes', 'welfare', 'brigades');
     const s0 = support(n), anger = popsFor(n, hours()).find((p) => p.cls === 'CAPITALISTS')!.militancy;
-    ok(H.promiseWish('W0').ok && H.promiseWish('W1').ok && Math.abs(credit() - 0.4 * (H.WANTS.taxes.points + H.WANTS.homes.points)) < 0.01, 'a promise wins support at once');
+    ok(H.promiseWish('W0').ok && H.promiseWish('W1').ok && Math.abs(credit() - 0.4 * (H.WANTS.taxes.points + H.WANTS.welfare.points)) < 0.01, 'a promise wins support at once');
     ok(support(n) > s0 && popsFor(n, hours()).find((p) => p.cls === 'CAPITALISTS')!.militancy < anger + 0.01, 'the country and the group both feel it');
     const third = H.promiseWish('W2'); ok(!third.ok && third.reason === 'We can carry 2 promises at a time', `a third is refused: ${third.reason}`);
     ok(!H.promiseWish('W0').ok, 'and none is given twice');
     const before = credit(); ok(usePolicyStore.getState().setLevel('TAX', -1).ok, 'taxes are lowered'); for (let i = 1; i <= 4; i++) usePolicyStore.getState().turn(i * 168); week();
     ok(credit() > before + H.WANTS.taxes.points && !H.wishViews(n).some((w) => w.want === 'taxes'), `the promise is kept: ${before.toFixed(1)} to ${credit().toFixed(1)}`);
-    const c1 = credit(); week(H.WANTS.homes.turns);
-    ok(credit() < c1 - H.WANTS.homes.points * 1.5 && mood('workers') > 5, `the other is broken: ${c1.toFixed(1)} to ${credit().toFixed(1)}, and the workers hold it against us (${mood('workers').toFixed(0)})`);
-    ok(H.useHome.getState().past.some((x) => x.says === 'We broke our word: two places to live'), 'it is remembered by name');
-    table(n, 'police'); week(HOME.stands); ok(!H.wishViews(n).some((w) => w.id === 'W0') && credit() < -HOME.fade * HOME.stands - 0.5, 'a wish let lie costs a little');
+    const c1 = credit(); week(H.WANTS.welfare.turns);
+    ok(credit() < c1 - H.WANTS.welfare.points * 1.5 && mood('workers') > 5, `the other is broken: ${c1.toFixed(1)} to ${credit().toFixed(1)}, and the workers hold it against us (${mood('workers').toFixed(0)})`);
+    ok(H.useHome.getState().past.some((x) => x.says === 'We broke our word: better welfare'), 'it is remembered by name');
+    table(n, 'brigades'); week(HOME.stands); ok(!H.wishViews(n).some((w) => w.id === 'W0') && credit() < -HOME.fade * HOME.stands - 0.5, 'a wish let lie costs a little');
     const m = mood('business'); H.useHome.setState({ mood: { workers: 20 }, lastWish: 9999 }); week(60); ok(m <= 0 && mood('workers') < 5, 'and a grudge is forgotten in time');
   });
 

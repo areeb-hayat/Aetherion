@@ -4,9 +4,16 @@
  */
 import { TABLE } from '@/config/diplomacyDictionary';
 
-export type TermKind = 'province' | 'reparations' | 'demilitarise' | 'arms' | 'vassal' | 'regime' | 'prisoners' | 'recognise';
+export type TermKind = 'province' | 'reparations' | 'demilitarise' | 'arms' | 'vassal' | 'regime' | 'prisoners' | 'recognise' | 'bases' | 'truce' | 'rights';
 /** One promise in a settlement. `from` gives it; the other principal receives it. */
-export interface TermItem { kind: TermKind; from: string; pid?: number; /** Reparations: share of the full rate, 0 to 1. */ share?: number }
+export interface TermItem { kind: TermKind; from: string; pid?: number; /** Reparations: share of the full rate; a time without war: share of the longest. 0 to 1. */ share?: number; /** A province: who gets it when that is not the other principal: a friend in the war, or `FREE`, a country of its own. */ to?: string; /** Rights: for which people. */ c?: string }
+/** How a war stands for one side, -100 to 100 (store/peaceTable): a country that is being beaten votes for a harder peace. A leaf's hook. */
+export const warTide: { of: (pk: string, n: string) => number } = { of: () => 0 };
+/** How much of a treaty's shame a parliament still minds: less the worse the war goes, and less each time it has been voted down. */
+export const minds = (tide: number, rejections: number): number => Math.max(0.2, 1 - 0.65 * Math.max(0, Math.min(1, -tide / 60)) - 0.15 * rejections);
+/** What two countries without a player would write into their treaty (store/peaceTable). A leaf's hook. */
+export const amongThem: { terms: (pk: string, h: number) => Agreed | null } = { terms: () => null };
+export const FREE = 'FREE';
 /** Terms both sides have agreed, waiting to be ratified. */
 export interface Agreed { items: TermItem[]; /** A settlement of limited aims binds nobody to peace. */ binding: boolean; by: string }
 
@@ -17,12 +24,15 @@ export interface TermFacts {
   weight: (pid: number) => number;
   /** The same for everything a country owns. */
   total: (nation: string) => number;
+  /** What the war was declared for costs less than anything else: a factor on the price. */
+  goal?: (t: TermItem) => number;
 }
-export function priceOf(t: TermItem, f: TermFacts): number {
+export const priceOf = (t: TermItem, f: TermFacts): number => plainPrice(t, f) * (f.goal?.(t) ?? 1);
+function plainPrice(t: TermItem, f: TermFacts): number {
   switch (t.kind) {
     case 'province': {
       const w = f.weight(t.pid!), share = w / Math.max(1e-6, f.total(t.from));
-      return (f.held(t.pid!) ? TABLE.held : TABLE.unheld) * w * (1 + TABLE.shareOfCountry * Math.min(1, share * 10));
+      return (f.held(t.pid!) ? TABLE.held : TABLE.unheld) * w * (1 + TABLE.shareOfCountry * Math.min(1, share * 10)) * (t.to === FREE ? TABLE.freed : 1);
     }
     case 'reparations': return TABLE.reparations * (t.share ?? 1);
     case 'demilitarise': return TABLE.demilitarise * Math.min(1, f.weight(t.pid!));
@@ -31,11 +41,14 @@ export function priceOf(t: TermItem, f: TermFacts): number {
     case 'regime': return TABLE.regime;
     case 'prisoners': return TABLE.prisoners;
     case 'recognise': return TABLE.recognise;
+    case 'bases': return TABLE.bases;
+    case 'truce': return TABLE.truce * (t.share ?? 1);
+    case 'rights': return TABLE.rights;
   }
 }
 /** What `nation` gives, less what it is worth to it to receive the rest. */
 export const netLoss = (nation: string, items: readonly TermItem[], f: TermFacts): number =>
-  items.reduce((n, t) => n + (t.from === nation ? 1 : -TABLE.received) * priceOf(t, f), 0);
+  items.reduce((n, t) => n + (t.from === nation ? priceOf(t, f) : -TABLE.received * plainPrice(t, f)), 0);
 
 /** One side's standing at the table. */
 export interface Standing { score: number; exhaustion: number }

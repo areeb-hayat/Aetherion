@@ -45,7 +45,7 @@ import { useCovertStore } from '@/store/covertStore';
 import { useSimStore } from '@/store/simStore';
 import { news, onStatecraftTurn, resting, setRest } from '@/store/statecraft';
 import { bagShort, spendBag, touchStockpiles, type Offer, type Result } from '@/store/stockpiles';
-import { deals, goodsIdeas, renewDeal, shipNow, signContract } from '@/store/stockTrade';
+import { askToday, deals, goodsIdeas, keepDeal, keptDeals, renewDeal, shipNow, signContract } from '@/store/stockTrade';
 import { useUnitStore } from '@/store/unitStore';
 import { turnsText } from '@/lib/turnText';
 import { useWorldStore } from '@/store/worldStore';
@@ -59,6 +59,7 @@ import { BASES } from '@/config/overseas';
 import { ARMS_TRADE, DESIGNS, unitOf } from '@/config/armsDictionary';
 import { aiMarket, armsTurn, designTier, lotOf, orderSites, withFactory, type ArmsAsk } from '@/store/armsOrders';
 import { orderFacts } from '@/store/orderLetter';
+import { askForNew, inAHurry } from '@/store/armsWishes';
 import { lotDesk } from '@/store/lotDesk';
 import { useNotificationStore } from '@/store/notificationStore';
 import { gameDate, money } from '@/lib/format';
@@ -350,6 +351,9 @@ export function renewStanding(id: string): Result & { turns?: number } {
   if (c.hostile || c.close.tier === 0) return { ok: false, reason: c.hostile ?? `${nm(x.partner)} will not deal with us any more` };
   const gate = d.get.map((i) => tierGap(handlerOf(i).tier(i, c), closeFor(i, c))).find(Boolean);
   if (gate) return { ok: false, reason: `${nm(x.partner)} ${gate}` };
+  // goods for money, bought as on the market: it goes on at the price it has then
+  const g = d.get[0], m = d.give[0];
+  if (d.get.length === 1 && d.give.length === 1 && g.kind === 'goods' && m.kind === 'money') { const each = askToday(g.res, x.partner); if (each !== null) return { ok: true, turns: renewDeal(id, Math.min(m.amount * 1.5, g.units * each)) }; }
   if (d.give.length && d.get.length && !judge(d, c).w.ok) return { ok: false, reason: `${nm(x.partner)} wants a better price now: ask for a new deal` };
   return { ok: true, turns: renewDeal(id) };
 }
@@ -664,7 +668,9 @@ export function* dealsSteps(h: number): Bits {
   yield;
   armsTurn(h);
   yield;
-  if (Math.floor(h / TURN_H) % ARMS_TRADE.every === 1) for (const a of aiMarket(dealsNow().offers.length >= OFFER.atMost ? new Set(useWorldStore.getState().nations.keys()) : new Set([...useWorldStore.getState().nations.keys()].filter((n) => resting(`offer:${n}`))))) askArms(a);
+  { const round = Math.floor(h / TURN_H) % ARMS_TRADE.every === 1, hurry = round ? undefined : inAHurry(); if (round || hurry!.size) for (const a of aiMarket(dealsNow().offers.length >= OFFER.atMost ? new Set(useWorldStore.getState().nations.keys()) : new Set([...useWorldStore.getState().nations.keys()].filter((n) => resting(`offer:${n}`))), hurry)) askArms(a); }
+  for (const a of askForNew(h)) askArms(a);
+  for (const id of keptDeals()) { const partner = deals().find((x) => x.id === id)?.partner, r = renewStanding(id); if (!r.ok && partner) { keepDeal(id, false); news('MEDIUM', `${nm(partner)} will not go on with our deal`, `${r.reason}. It ends with this turn.`); } }
   yield;
   const live = dealsNow().offers.map((o) => ({ ...o, expiresIn: o.expiresIn - 1 })).filter((o) => o.expiresIn > 0 && !closeTo(o.partner).hostile);
   if (live.length || dealsNow().offers.length) setDeals({ offers: live });

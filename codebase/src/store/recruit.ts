@@ -51,6 +51,7 @@ import { landZones } from '@/sim/zones';
 import { controllerOf, defenceRate, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
+import { hard } from '@/store/hardness';
 import { recruitRefusal } from '@/sim/stockChannel';
 import { leaseBill } from '@/sim/leaseChannel';
 import { BASE_CODE } from '@/config/developments';
@@ -260,7 +261,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     if (nation === me || !isSovereign(nation) || mine.filter((u) => !isActive(u)).length >= AI_SLIPS || recruitRefusal(nation)) continue;
     const atWar = Object.values(useDiplomacyStore.getState().wars).some((w) => w.attacker === nation || w.defender === nation);
     let orders = atWar ? 2 : 1;
-    const plan = plans(nation)?.id; if (!atWar && (plan === 'arm' || plan === 'regain')) orders = 2;
+    const plan = plans(nation)?.id; if (!atWar && (plan === 'arm' || plan === 'regain')) orders = 2; orders += hard().raises;
     if (!atWar) { const u = spare(nation, mine); if (u) { gone.add(u.id); if (u.upkeep === undefined) shrank(nation, 1 / mine.length); continue; } }
     for (const d of readyMade(nation)) if (isKit(d)) giveKit(d, undefined, nation); // new weapons go to the infantry as they come (A5)
     const list = wanted(nation, mine);
