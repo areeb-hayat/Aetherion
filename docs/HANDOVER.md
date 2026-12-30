@@ -1,12 +1,12 @@
 # Daisy Doctrine: handover (start here)
 
-Any Claude can take over from this file. Last updated 2026-12-30.
+Any Claude can take over from this file. Last updated 2026-12-31.
 
 **The name is Daisy Doctrine** (owner, 2026-12-24, "for now"). It was called Aetherion. The old name lives on only where a change would cost players their saves (`com.aetherion.game`, the save folder, the storage keys) and in the repository's name. One place holds the shown name: `config/meta.ts`.
 
-## Domination: where it stands (2026-12-30)
+## Domination: where it stands (2026-12-31, version 0.13.0)
 
-`docs/SPEC_DOMINATION.md` is built, slices 0 to 19, each with its checks (`docs/trace/ALL.md`, last tables). Choices I made without the owner: section 19 there. It wins over every older paper where they differ. New campaigns only.
+`docs/SPEC_DOMINATION.md` is built, slices 0 to 20, each with its checks (`docs/trace/ALL.md`, last tables). Choices I made without the owner: section 19 there. It wins over every older paper where they differ. New campaigns only.
 
 Where things live:
 - **Land:** provinces shaped by rivers and heights, zones of even size (`sim/zones.ts`). A province is taken with its town; health of everything built `config/health.ts`, `hitBuilding` in `store/buildings.ts`.
