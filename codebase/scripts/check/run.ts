@@ -8414,10 +8414,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const made = spSum(f, (x) => x.made), base = spSum(f, (x) => x.base);
     const world = Array.from(worldMakingSP());
     // the real world's making a turn, in the units of config/realGoods: 98 million barrels of oil a day, 11.5 billion tonnes of gas and coal a year
+    // (over a whole year: it opens in winter, with little in the fields and every stove lit)
+    const year = [0, 1, 2, 3, 4].map(() => [0, 0]);
+    for (let w = 0; w < 52; w++) { useSimStore.setState({ gameHours: w * 168 }); const g = spFlows(), m = spSum(g, (x) => x.made), b = spSum(g, (x) => x.base); year.forEach((y, k) => { y[0] += m[k]; y[1] += b[k]; }); }
+    useSimStore.setState({ gameHours: 0 }); spFlows();
     const written = [683776, 220432, 68083, 70530, 25306, 1048];
     written.forEach((w, k) => ok(Math.abs(world[k] / w - 1) < 0.01, `the world makes ${Math.round(world[k])} ${STOCK_IDS_SP[k]} a turn, as config/realGoods adds up to (${w})`));
     for (let k = 0; k < 5; k++) {
-      ok(Math.abs(made[k] / base[k] - 1) < 1e-3, `world making equals world use at year zero for ${STOCK_IDS_SP[k]} (${Math.round(made[k])} against ${Math.round(base[k])})`);
+      ok(Math.abs(year[k][0] / year[k][1] - 1) < 0.015, `world making equals world use over the first year for ${STOCK_IDS_SP[k]} (${Math.round(year[k][0])} against ${Math.round(year[k][1])})`);
     }
     ok(base[5] === 0 && made[5] > 0, 'uranium is made and not burnt: it is kept for carriers and warheads');
     const rows = stockViewSP('JPN');

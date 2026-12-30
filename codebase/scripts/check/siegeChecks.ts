@@ -311,7 +311,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     const land = [...neighbours(pid)].filter((q) => !useWorldStore.getState().provinces.get(q)?.isSea);
     useUnitStore.setState((s) => ({ control: { ...s.control, ...Object.fromEntries(land.map((q) => [q, d])) }, units: s.units.map((u) => (foot.includes(u.id) ? { ...u, posture: 'WITHDRAW' as const } : u)), rev: s.rev + 1 }));
     day(3);
-    ok(foot.every((id) => get(id)!.supply === 0 && get(id)!.cutDays! > 0), 'with no friendly ground on any side they are encircled and get nothing');
+    ok(foot.every((id) => get(id)!.supply === 0 && get(id)!.food! > 0 && get(id)!.food! < 7), `with no friendly ground on any side they are encircled, get nothing, and eat what they carry (food for ${get(foot[0])!.food!.toFixed(1)} days left)`);
     ok(foot.every((id) => get(id)?.location === pid && get(id)!.strength > 0.5), 'healthy brigades told to fall back with nowhere to go stand where they are');
     let out = 0, gone = 0, stay = 0;
     const guard = { ...U().units.find((u) => u.nation === d && u.type === 'INFANTRY')!, id: 'guard' };

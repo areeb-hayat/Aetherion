@@ -1,4 +1,6 @@
 /** Money and goods, turn by turn (docs/SPEC_CLEAR_PLAY.md 5b): the shares add up to the price, what cannot be paid stands still and loses nothing, nothing goes on or is borrowed unless we say so. */
+import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
+import { useSessionStore } from '@/store/sessionStore';
 import { BOND, UNPAID } from '@/config/finance';
 import { STOCK_IDS, type StockId } from '@/config/stockpiles';
 import { WORKS_RULES } from '@/config/works';
@@ -111,8 +113,9 @@ export function worksChecks({ run, ok, freshCampaign, play }: Kit) {
   });
 
   run('works: 9. every country of the world opens on its feet: no hole in the first year of its books', () => {
-    const bad: string[] = [], all = [...useWorldStore.getState().nations.keys()].filter((n) => provincesOf(n).length); let bonds = 0;
+    const bad: string[] = [], all = [...useWorldStore.getState().nations.keys()].filter((n) => provincesOf(n).length && effectiveForeignPolicyNation(n) === n); let bonds = 0; // those that can be chosen
     for (const n of all) { useEconomyStore.getState().reset(); freshCampaign(n); const f = eco().financing; if (!f) continue; const year = nextTurnMoney().total * 52; if (f.bondIssuancePerYear > 0) bonds++; if (cash() + year < 0) bad.push(`${n} ${Math.round(cash() / 1e6)}M ${Math.round(year / 1e6)}M`); }
+    useSessionStore.getState().setSetupNation('ASM'); ok(useSessionStore.getState().setupNationId === 'USA', 'a land governed from elsewhere is not led by itself: a click on it picks the country that speaks for it'); useSessionStore.getState().setSetupNation(null);
     ok(bad.length === 0, `${all.length} countries, ${bonds} of them with bonds signed; short: ${bad.slice(0, 12).join(', ') || 'none'}`);
   });
 }

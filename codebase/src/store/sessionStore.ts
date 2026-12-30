@@ -18,6 +18,10 @@ import type { SimSpeed } from '@/types';
 import { vault } from '@/lib/vault';
 import { SIM } from '@/config/gameConfig';
 import { startingTreasuryFor } from '@/sim/nationLedger';
+import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
+
+/** A land governed from elsewhere cannot be led by itself: the country that speaks for it is chosen (it would pay that country's bills out of its own small purse). */
+const led = (id: string | null) => (id ? effectiveForeignPolicyNation(id) : id);
 
 export type Screen = 'menu' | 'setup' | 'playing';
 
@@ -97,8 +101,8 @@ export const useSessionStore = create<SessionState>()(
         }),
       quitToMenu: () => set({ screen: 'menu' }),
 
-      setSetupNation: (id) => set({ setupNationId: id }),
-      setSetupHover: (id) => set((s) => (s.setupHoverNationId === id ? s : { setupHoverNationId: id })),
+      setSetupNation: (id) => set({ setupNationId: led(id) }),
+      setSetupHover: (at) => set((s) => { const id = led(at); return s.setupHoverNationId === id ? s : { setupHoverNationId: id }; }),
       setOptions: (patch) => set((s) => ({ options: { ...s.options, ...patch } })),
 
       beginCampaign: (nationId, options) => {
