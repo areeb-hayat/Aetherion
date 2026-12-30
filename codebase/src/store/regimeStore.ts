@@ -634,17 +634,27 @@ export const useRegimeStore = create<RegimeState>()(
           rev: st.rev + changes.length + 1,
         }));
         for (const id of bought) coupHook.done(id);
-        yield;
+        yield; // each of these is a piece of its own: together they held the picture for a fifth of a second
         get().syncOverrides();
+        yield;
         get().publishLegitimacy(gameHours, known);
+        yield;
         useEmblemStore.getState().tick(gameHours);
+        yield;
         usePeopleStore.getState().tick(gameHours);
+        yield;
         useOverseasStore.getState().tick(gameHours);
-        useRefugeeStore.getState().tick(gameHours);
+        yield;
+        yield* useRefugeeStore.getState().month(gameHours);
+        yield;
         useTransition.getState().tick(gameHours);
+        yield;
         useSecurity.getState().tick(gameHours);
+        yield;
         useObjectives.getState().tick(gameHours);
+        yield;
         useDilemmas.getState().tick(gameHours);
+        yield;
         expireShadow(gameHours);
         aiShadowMonth(gameHours);
 

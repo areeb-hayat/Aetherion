@@ -37,8 +37,8 @@ export function makeWeek(host: WeekHost, to: number, startedAt: number): Week {
         if (left > 0) { left = pumpAi(room); continue; }
         const h = host.hour();
         if (h >= to) { if (!fast && now - start < SIM.weekMs) return false; host.done(); return true; }
-        // the first day starts at once; the others at even steps through the week
-        if (!fast && now - start < ((h - from) / Math.max(1, to - from)) * SIM.weekMs) return false;
+        // the first day starts at once; the others at even steps, early enough that the last one, which has the week's reckoning, is done in time
+        if (!fast && now - start < ((h - from) / Math.max(1, to - from)) * SIM.weekMs * SIM.daysShare) return false;
         const next = Math.min(to, nextDay(h));
         host.advance(next);
         left = aiTick(next, Math.max(0.1, budget - (clock() - t0)));

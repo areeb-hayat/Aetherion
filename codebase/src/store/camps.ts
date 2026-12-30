@@ -219,6 +219,7 @@ function roofGone(c: Camp): void { dropCamp(c.id); const n = c.who.reduce((t, g)
 
 homeless.lost = lost;
 homeless.come = come;
+homeless.together = together;
 homeless.kept = (home, host) => Object.values(S().camps).reduce((t, c) => (c.nation === host ? t + c.who.reduce((a, g) => a + (g.home === home ? g.n : 0), 0) : t), 0) + Object.values(S().groups).reduce((t, g) => (g.nation === host && g.home === home && !g.border ? t + g.n : t), 0);
 homeless.livesIn = (site) => { const c = S().camps[site]; return c ? livesIn(c) : 0; };
 homeless.bill = nextCamps;

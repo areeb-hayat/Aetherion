@@ -115,8 +115,8 @@ function homeFolk(nation: string): { c: string; f: string } | null {
 export const faithLaw = (nation: string): FaithLaw => S().laws[nation] ?? LAW_AT_START[nation] ?? 2;
 export const isHarsh = (nation: string): boolean => HARSH.has(governmentFor(nation)) || faithLaw(nation) === 4;
 /** (Never written into: whoever changes acts makes a copy.) */
-const startMemo = new Map<string, Acts>();
-const startActs = (nation: string, t: Target): Acts => { const key = `${nation}|${t}`, had = startMemo.get(key); if (had) return had; const v = startOf(nation, t); startMemo.set(key, v); return v; };
+const startMemo = new Map<string, Map<Target, Acts>>();
+const startActs = (nation: string, t: Target): Acts => { let m = startMemo.get(nation); if (!m) startMemo.set(nation, (m = new Map())); let v = m.get(t); if (!v) m.set(t, (v = startOf(nation, t))); return v; };
 const startOf = (nation: string, t: Target): Acts => { const a = ACTS_AT_START[nation], l = a?.[t] ?? (t.startsWith('f:') ? a?.['f:*'] : a?.['*']); return l ? Object.fromEntries(l.map((x) => [x, -1])) : {}; };
 /** What a country does with a people or a faith. */
 let onAll: { of: unknown; by: Map<string, Map<Target, Acts>> } = { of: null, by: new Map() }, setHere: { of: unknown; pids: Set<number> } = { of: null, pids: new Set() };
@@ -210,6 +210,11 @@ export function wishOf(pid: number): number {
   if (!(pid < size)) return 0; if (wishes.at[pid] >= 0) return wishes.at[pid]; wishes.at[pid] = 0; // (its own unrest asks for it)
   const n = W().provinces.get(pid)?.nationId ?? '', own = n ? folkOf(n) : null; let v = 0, foreign = 0; if (own) for (const [i, s] of sharesAt(pid)) { const g = groupOf(i); if (g.c === own.c && g.f === own.f) continue; const k = g.c === own.c ? 0.5 : 1; foreign += s * k; v += s * k * groupWish(pid, g, s); }
   return (wishes.at[pid] = foreign > 0.02 ? (v / foreign) * clamp(foreign / P.full, 0, 1) : 0);
+}
+/** Does it want a country of its own? Most have too few strangers to come so far, and are not asked further. */
+export function wantsOut(pid: number): boolean {
+  const own = folkOf(W().provinces.get(pid)?.nationId ?? ''); if (!own) return false; let foreign = 0; for (const [i, s] of sharesAt(pid)) { const g = groupOf(i); if (g.c !== own.c) foreign += s; else if (g.f !== own.f) foreign += s * 0.5; }
+  return (foreign / P.full) * 100 >= P.leave.from && wishOf(pid) >= P.leave.from;
 }
 /** The peoples of a province, each with what it wants. */
 export const wantsOf = (pid: number): (Part & { wish: number; own: boolean; causes: Cause[] })[] => { const own = folkOf(W().provinces.get(pid)?.nationId ?? ''); return mixOf(pid).map((x) => { const causes: Cause[] = [], wish = groupWish(pid, x, x.share, causes); return { ...x, wish, own: !!own && isOwn(x, own), causes }; }); };
@@ -328,7 +333,8 @@ export function* peoplesSteps(h: number): Bits {
   yield;
   if (changed) save({ week: wk }); else usePeoples.setState({ week: wk });
 }
-function lawsTurn(h: number): void {
+/** (Asked every day: a law comes into force in the turn it was promised for.) */
+export function lawsTurn(h: number): void {
   for (const [n, x] of Object.entries(S().lawTo)) {
     if (h < x.at) continue; const at = faithLaw(n), to = (at + Math.sign(x.to - at)) as FaithLaw; usePeoples.setState((s) => { const lawTo = { ...s.lawTo }; if (to === x.to) delete lawTo[n]; else lawTo[n] = { to: x.to, at: h + P.lawTurns * TURN }; return { laws: { ...s.laws, [n]: to }, lawTo, rev: s.rev + 1 }; });
     if (to > at) win(n, FAITH_LAWS[to].support / 2); if (n === me()) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'DOMESTIC', severity: 'MEDIUM', headline: `The law on religion: ${FAITH_LAWS[to].label.toLowerCase()}`, detail: FAITH_LAWS[to].says }); else if (to === 4 || to === 0) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'DIPLOMATIC', severity: 'LOW', headline: `${nm(n)}: ${FAITH_LAWS[to].label.toLowerCase()}`, detail: FAITH_LAWS[to].says });

@@ -30,6 +30,7 @@ import { linkBlock, useRoadStore } from '@/store/roadStore';
 import { useSimStore } from '@/store/simStore';
 import { groundFor } from '@/store/sources';
 import { controllerOf } from '@/store/unitStore';
+import { whole, type Bits } from '@/sim/bits';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import type { Severity } from '@/types';
 
@@ -98,9 +99,13 @@ const grounds = (n: string): Map<number, string> => { const at = Math.floor(now(
 const voice = (l: Lack): number => l.size * LACKS[l.id].weight * Math.sqrt(peopleOf(l.pid));
 let all: { key: string; list: Lack[] } = { key: '', list: [] };
 /** Everything that is missing in the country, the loudest first. Kept for the turn, and until something is built. */
-export function lacksOfCountry(n = me()): Lack[] {
+export const lacksOfCountry = (n = me()): Lack[] => whole(lacksSteps(n));
+/** ...asked for a few provinces at a time: a big country has hundreds. */
+function* lacksSteps(n: string): Bits<Lack[]> {
   const key = `${n}|${Math.floor(now() / WEEK)}|${W().sovereigntyRev}|${Object.values(useBuildingStore.getState().sites).reduce((t, l) => t + (l[0]?.nation === n ? l.length : 0), 0)}`;
-  if (all.key !== key) all = { key, list: provincesOf(n).flatMap((p) => lacksAt(p, n)).sort((a, b) => voice(b) - voice(a) || a.pid - b.pid) }; return all.list;
+  if (all.key === key) return all.list;
+  const list: Lack[] = []; let i = 0; for (const p of provincesOf(n)) { if (++i % 8 === 0) yield; list.push(...lacksAt(p, n)); }
+  all = { key, list: list.sort((a, b) => voice(b) - voice(a) || a.pid - b.pid) }; return list;
 }
 
 let worst: { of: unknown; by: Map<number, Lack> } = { of: null, by: new Map() };
@@ -161,7 +166,8 @@ export function refusePlea(id: string, why: NoId): { ok: boolean; reason?: strin
 }
 
 /** Once a turn: what was kept, what fell due, and who asks next. */
-export function pleasWeek(h: number): void {
+export const pleasWeek = (h: number): void => whole(pleasSteps(h));
+export function* pleasSteps(h: number): Bits {
   const n = me(), wk = Math.floor(h / WEEK + 1e-6), s = S(); if (!n || s.week >= wk) return; usePleas.setState({ week: wk });
   for (const p of S().list) {
     const L = LACKS[p.lack], name = placeName(p.pid), thing = (p.less ? L.instead?.label ?? L.short : L.short).toLowerCase(), k = p.less ? PLEA.instead : 1;
@@ -176,7 +182,7 @@ export function pleasWeek(h: number): void {
   }
   const left = S(); if (left.last < 0) { usePleas.setState({ last: wk + PLEA.first - PLEA.every }); return; }
   if (left.list.length >= PLEA.open || wk - left.last < PLEA.every) return;
-  const busy = new Set(left.list.map((p) => p.pid)), next = lacksOfCountry(n).filter((l) => l.size >= PLEA.from && !busy.has(l.pid) && wk - (left.asked[heard({ pid: l.pid, lack: l.id })] ?? -999) >= PLEA.again).slice(0, 5);
+  const busy = new Set(left.list.map((p) => p.pid)), next = (yield* lacksSteps(n)).filter((l) => l.size >= PLEA.from && !busy.has(l.pid) && wk - (left.asked[heard({ pid: l.pid, lack: l.id })] ?? -999) >= PLEA.again).slice(0, 5);
   // the loudest most often, but not the same wish three times running
   const recent = left.list.map((p) => p.lack), pool = next.filter((l) => !recent.includes(l.id)), l = (pool.length ? pool : next)[Math.floor(unit(n, wk, 'plea') ** 2 * (pool.length || next.length))]; if (!l) return;
   const p: Plea = { id: `P${left.seq + 1}`, pid: l.pid, lack: l.id, code: l.code, ...(l.to !== undefined ? { to: l.to } : {}), at: h, until: h + PLEA.stands * WEEK };

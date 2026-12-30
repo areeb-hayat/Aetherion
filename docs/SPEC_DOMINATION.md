@@ -1001,6 +1001,7 @@ From the third message, also mine:
 - Other countries send wells and a clinic to a camp once sickness rises there (the harsh do not), and sickness gets out of one camp in a country at most every twenty turns. Before this some sixty epidemics ran in the world at once; now about seven.
 - The same news from several countries is one line in the report after a turn.
 - - A land governed from elsewhere (American Samoa, Greenland) is not led by itself: a click on it at the start picks the country that governs it. It would have paid that country's bills out of its own small purse.
+- - Help for one side of a war, and friends turning cold to the other, were reckoned every day instead of every turn: seven times too dear and too fast. Put right on 2026-12-31.
 
 ---
 

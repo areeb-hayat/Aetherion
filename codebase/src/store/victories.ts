@@ -9,6 +9,7 @@ import { GAME, VICTORY, fameStep } from '@/config/victories';
 import { bindsToFight } from '@/config/diplomacy';
 import { gameDate } from '@/lib/format';
 import { getNationStat } from '@/features/menu/nationStats';
+import { whole, type Bits } from '@/sim/bits';
 import { inDefencePact, isRival, pairKey } from '@/sim/diplomacy';
 import { nationLedger } from '@/sim/nationLedger';
 import { distanceKm } from '@/sim/movement';
@@ -17,8 +18,7 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { sovereigns } from '@/store/orgStore';
-import { PEOPLES } from '@/config/peoples';
-import { wishOf } from '@/store/peoples';
+import { wantsOut } from '@/store/peoples';
 import { peopleOf } from '@/store/provinceLife';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { prestigeOf } from '@/store/prestige';
@@ -79,16 +79,19 @@ export function pickRivals(us: string, many: number): string[] {
 
 /** Each country's part of the world's land and people as they are today. A vassal's ground is its lord's; ground somebody else stands on counts half for each; a province that wants a country of its own
  *  counts half for its owner; what has broken away counts for nobody. */
-export function holdings(): Map<string, { land: number; people: number }> {
+export const holdings = (): Held => whole(holdingsSteps());
+type Held = Map<string, { land: number; people: number }>;
+function* holdingsSteps(): Bits<Held> {
   const broken = usePoliticsStore.getState().breakaways, control = useUnitStore.getState().control, out = new Map<string, { land: number; people: number }>(), lords = new Map<string, string>();
   const top = (n: string) => { let l = lords.get(n); if (l === undefined) lords.set(n, (l = lordOf(n) ?? n)); return l; };
   const give = (n: string, a: number, p: number) => { const l = top(n), e = out.get(l); if (e) { e.land += a; e.people += p; } else out.set(l, { land: a, people: p }); };
-  let land = 0, people = 0;
+  let land = 0, people = 0, i = 0;
   for (const p of useWorldStore.getState().provinces.values()) {
+    if (++i % 600 === 0) yield;
     if (p.isSea || !p.nationId || !(p.data.population > 0)) continue;
     const a = p.data.area ?? 0, k = peopleOf(p.id), by = control[p.id]; land += a; people += k;
     if (broken[p.id]) continue;
-    if (by && by !== p.nationId) { give(by, a * GAME.occupied, k * GAME.occupied); give(p.nationId, a * (1 - GAME.occupied), k * (1 - GAME.occupied)); } else { const part = wishOf(p.id) >= PEOPLES.leave.from ? GAME.unhappy : 1; give(p.nationId, a * part, k * part); }
+    if (by && by !== p.nationId) { give(by, a * GAME.occupied, k * GAME.occupied); give(p.nationId, a * (1 - GAME.occupied), k * (1 - GAME.occupied)); } else { const part = wantsOut(p.id) ? GAME.unhappy : 1; give(p.nationId, a * part, k * part); }
   }
   for (const e of out.values()) { e.land /= land || 1; e.people /= people || 1; }
   return out;
@@ -123,12 +126,13 @@ function warn(us: string, h: number, first: boolean): void {
 }
 
 /** Once a turn: count, keep the story, and see whether somebody has won. */
-export function victoriesWeek(h: number): void {
+export const victoriesWeek = (h: number): void => whole(victoriesSteps(h));
+export function* victoriesSteps(h: number): Bits {
   const week = Math.floor(h / WEEK), us = playerActor(), s0 = S();
   if (!us || s0.week === week || gdpOf(us) <= 0) return;
   const first = !s0.start;
   if (first) useVictories.setState({ rivals: pickRivals(us, GAME.rivals), then: owners() });
-  const held = holdings(), who = field(us, held), F = VICTORY.fame, fame = { ...S().fame }, got = takeFame(), began = new Set(Object.values(D().wars).map((w) => w.attacker)), facts: Record<string, Facts> = {};
+  const held = yield* holdingsSteps(), who = field(us, held), F = VICTORY.fame, fame = { ...S().fame }, got = takeFame(), began = new Set(Object.values(D().wars).map((w) => w.attacker)), facts: Record<string, Facts> = {};
   for (const n of who) {
     if (n !== us) {
       const was = fame[n] ?? openingFame(n), month = fameStep(was, F.month) + (began.has(n) ? F.atWar : 0) + F.infamy * infamyOf(n) - Math.max(0, was - F.fadeFrom) * F.fade;

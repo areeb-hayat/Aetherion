@@ -28,6 +28,9 @@ import { prestigeOf } from '@/store/prestige';
 import { useSessionStore } from '@/store/sessionStore';
 import { useSimStore } from '@/store/simStore';
 import { stockOf } from '@/store/stockpiles';
+import { aiTick, initAiScheduler } from '@/sim/aiScheduler';
+import { useWarFriends } from '@/store/warCold';
+import { COLD } from '@/sim/coldChannel';
 import { useUnitStore } from '@/store/unitStore';
 import { useWarLedger } from '@/store/warLedger';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
@@ -79,6 +82,12 @@ export function rivalChecks({ run, ok, freshCampaign }: Kit): void {
     freshCampaign('CHE'); useSimStore.setState({ gameHours: 169 }); const pk = war('IND', 'PAK'); useDiplomacyStore.setState((s) => ({ wars: { ...s.wars, [pk]: { ...s.wars[pk], since: -2000 } } }));
     const m = new Map<string, number>(); let seen = 0; for (let i = 1; i <= 60; i++) { week(i); proxyWeek(i * 168 + 1); for (const h of useProxy.getState().list) m.set(`${h.by}>${h.to}`, Math.max(m.get(`${h.by}>${h.to}`) ?? 0, h.turns)); seen = Math.max(seen, useProxy.getState().list.length); }
     ok(m.size > 0, `${m.size} countries took a side: ${[...m].slice(0, 5).map(([k, t]) => `${k} ${t}`).join(', ')}`); ok([...m.keys()].every((k) => { const [by, to] = k.split('>'); return D().opinionOf(by, to) > D().opinionOf(by, to === 'IND' ? 'PAK' : 'IND'); }), 'each the side it likes');
+  });
+
+  run('proxy: 4. what is done once a turn is done once a turn: help for a war, and friends turning cold', () => {
+    freshCampaign('IND'); const tick = (h: number) => { useSimStore.setState({ gameHours: h }); aiTick(h); }; useSimStore.setState({ gameHours: 168, treasury: 9e11 }); initAiScheduler(168); const pk = war('EGY', 'SDN'); startHelp(pk, 'SDN', 'money'); const c = helpCost('IND', 'SDN', 'money').money;
+    for (let d = 1; d <= 14; d++) tick(168 + d * 24); const h = useProxy.getState().list.find((x) => x.by === 'IND'), cold = Object.values(useWarFriends.getState().cold);
+    ok(h?.turns === 2 && h.spent < c * 2.5, `two turns: sent ${h?.turns} times, for ${((h?.spent ?? 0) / 1e6).toFixed(0)} million (${(c / 1e6).toFixed(0)} a turn)`); ok(cold.length > 0 && Math.max(...cold) <= COLD.grow * 2 + 0.002, `${cold.length} friends cool by ${COLD.grow} a turn at most (${Math.max(0, ...cold)} after two)`);
   });
 
   run('others: 1. a war of two others ends on what it was about: land, a vassal, a trade or nothing at all, and some treaties bind nobody', () => {

@@ -5,6 +5,8 @@ export const homeless = {
   lost: (_x: Lost): void => {},
   /** `n` people of a country want into another. False: so few that nobody asks. */
   come: (_home: string, _host: string, _n: number, _src: number): boolean => false,
+  /** Several arrivals written down at once. */
+  together: (f: () => void): void => f(),
   /** Those of a country in another's camps who are followed one by one. */
   kept: (_home: string, _host: string): number => 0,
   /** People who live in this building because they have no home. */

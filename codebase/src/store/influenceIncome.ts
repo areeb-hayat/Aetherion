@@ -74,7 +74,6 @@ export function influenceIncome(n: string): number {
 export const influenceNext = (n: string): number => Math.min(INFLUENCE.most - influenceOf(n), influenceIncome(n));
 
 /** A new turn has begun since they last came in. */
-export const influenceDue = (h: number): boolean => useInfluence.getState().turn !== Math.floor(h / TURN_H);
 /** Once a turn: everybody's points come in. */
 export function* influenceSteps(h: number): Bits {
   const turn = Math.floor(h / TURN_H), was = useInfluence.getState();

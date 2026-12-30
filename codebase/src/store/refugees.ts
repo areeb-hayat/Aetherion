@@ -17,6 +17,7 @@ import { borderNations } from '@/store/borders';
 import { borderClosed } from '@/store/tradeState';
 import { occupiedBy } from '@/sim/controlChannel';
 import { homeless } from '@/sim/homeless';
+import { whole, type Bits } from '@/sim/bits';
 import { neighbours } from '@/sim/graph';
 import { knockedOutNow } from '@/sim/damageChannel';
 import { gameDate } from '@/lib/format';
@@ -32,6 +33,7 @@ interface State {
   /** "host>home": the host has offered asylum to those who flee home. */
   shelter: Record<string, true>;
   tick: (gameHours: number) => void;
+  /** The same in bites. */ month: (gameHours: number) => Bits;
   /** People who leave a besieged city by a corridor: displaced inside their own country. */
   flee: (nation: string, people: number) => void;
   reset: () => void;
@@ -45,7 +47,8 @@ export const useRefugeeStore = create<State>()(
       camps: {}, lastMonth: 0, shelter: {},
       reset: () => set({ camps: {}, lastMonth: 0, shelter: {} }),
       flee: (nation, people) => set((s) => ({ camps: { ...s.camps, [`${nation}>${nation}`]: (s.camps[`${nation}>${nation}`] ?? 0) + people } })),
-      tick: (gameHours) => {
+      tick: (gameHours) => whole(get().month(gameHours)),
+      month: function* (gameHours) {
         const now = Math.floor(gameHours / MONTH_H);
         if (now <= get().lastMonth) return;
         set({ lastMonth: now });
@@ -96,7 +99,12 @@ export const useRefugeeStore = create<State>()(
           if (strain >= 1) pushUnrest(nation, strain / 12);
         }
         set({ camps });
-        for (const [home, host, n, near] of coming) if (!homeless.come(home, host, n, near)) set((s) => ({ camps: { ...s.camps, [`${home}>${host}`]: (s.camps[`${home}>${host}`] ?? 0) + n } }));
+        // (a few at a time, their peoples written down together: in a world war dozens of groups come at once)
+        for (let i = 0; i < coming.length; i += 4) {
+          yield;
+          homeless.together(() => { for (const [home, host, n, near] of coming.slice(i, i + 4)) if (!homeless.come(home, host, n, near)) set((s) => ({ camps: { ...s.camps, [`${home}>${host}`]: (s.camps[`${home}>${host}`] ?? 0) + n } })); });
+        }
+        yield;
         for (const [src, to, n] of staying) homeless.lost({ pid: to, n, cause: 'war', from: src, walk: src !== to });
         const big = Object.entries(camps).filter(([k, n]) => { const [f, t] = k.split('>'); return f !== t && n > 500_000; }).sort((a, b) => b[1] - a[1])[0];
         if (big && get().lastMonth % 3 === 0) { const [f, t] = big[0].split('>'); useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'GLOBAL', severity: 'MEDIUM', headline: `${Math.round(big[1] / 1000)}k refugees from ${nm(f)} shelter in ${nm(t)}`, detail: 'The camps strain the host and ease only when the war ends.' }); }

@@ -39,7 +39,7 @@ import { unpaidWeek } from '@/store/unpaid';
 import { homeWeek } from '@/store/home';
 import { projectsWeek } from '@/store/projects';
 import { producersWeek } from '@/store/producers';
-import { victoriesWeek } from '@/store/victories';
+import { victoriesSteps } from '@/store/victories';
 import { filmWeek } from '@/store/film';
 import { storiesWeek } from '@/store/stories';
 import '@/store/nuclearLetters';
@@ -62,7 +62,7 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { groundOf, useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWarLedger } from '@/store/warLedger';
 import { tickPrestige } from '@/store/prestige';
-import { influenceDue, influenceSteps } from '@/store/influenceIncome';
+import { influenceSteps } from '@/store/influenceIncome';
 import { courtingSteps } from '@/store/courting';
 import { pressOn, warOpen } from '@/store/quarrel';
 import { useSimStore } from '@/store/simStore';
@@ -105,12 +105,12 @@ import { peoplesPolitics } from '@/store/peoplesTurn';
 import { scorchWeek } from '@/store/aiNeeds';
 import { proxyWeek } from '@/store/proxy';
 import { seatsDay } from '@/store/seats';
-import { pleasWeek } from '@/store/placeNeeds';
+import { pleasSteps } from '@/store/placeNeeds';
 import { outrageTurn } from '@/store/outrage';
 import { disastersWeek } from '@/store/disasters';
 import { razeTurn } from '@/store/raze';
 import { campsTurn } from '@/store/camps';
-import { peoplesSteps } from '@/store/peoples';
+import { lawsTurn, peoplesSteps } from '@/store/peoples';
 import { provincesSteps } from '@/store/provinceLife';
 import { shieldsDay } from '@/store/shields';
 import { bites, running, type Bits } from '@/sim/bits';
@@ -445,19 +445,26 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
     push(() => seatsDay(gameHours)); // a fallen capital: the government moves (store/seats)
     push(() => { occupationSync(useUnitStore.getState().control); if (occupationWeek(gameHours, pillageBest)) resistanceWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); lossesDay(gameHours); });
-    push(() => { usePolicyStore.getState().turn(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); pleasWeek(gameHours); unpaidWeek(gameHours); warFriendsWeek(); proxyWeek(gameHours); });
-    if (influenceDue(gameHours)) { push(bites(() => influenceSteps(gameHours))); push(bites(courtingSteps)); } // what everybody's voice in the world brings in (store/influenceIncome)
+    for (const job of [() => usePolicyStore.getState().turn(gameHours), () => standingWeek(gameHours), () => goalsDay(gameHours), () => homeWeek(gameHours), () => unpaidWeek(gameHours)]) push(() => { job(); });
+    push(bites(() => pleasSteps(gameHours))); // what a place asks us for (store/placeNeeds)
+    // these two keep no count of their own: once a turn, or help is paid for and friends turn cold seven times over
+    push(onWeekDay(dayNow, dayBefore, 0, () => proxyWeek(gameHours)));
+    push(onWeekDay(dayNow, dayBefore, 5, () => warFriendsWeek()));
+    // what everybody's voice in the world brings in, and whom they court with it (store/influenceIncome): on the first day, for the last one has the week's reckoning
+    push(onWeekDay(dayNow, dayBefore, 1, bites(() => influenceSteps(gameHours))));
+    push(onWeekDay(dayNow, dayBefore, 1, bites(courtingSteps)));
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)
     push(() => { greatMovesDay(gameHours); frontPageWeek(gameHours); happeningsWeek(gameHours); });
     push(onWeekDay(dayNow, dayBefore, 3, bites(() => alliesSteps(gameHours))));
     push(() => aimsWeek(gameHours)); // what this start set out to do (store/aims)
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
-    push(bites(() => peoplesSteps(gameHours))); // who lives where (store/peoples)
+    push(() => lawsTurn(gameHours));
+    push(onWeekDay(dayNow, dayBefore, 2, bites(() => peoplesSteps(gameHours)))); // who lives where (store/peoples)
     push(onWeekDay(dayNow, dayBefore, 4, () => scorchWeek(Math.floor(gameHours / 168)))); // what a country leaves the enemy (store/aiNeeds)
     push(bites(() => peoplesPolitics(gameHours))); // who asks to leave, and what governments do (store/peoplesTurn)
-    push(() => { razeTurn(gameHours); outrageTurn(gameHours); disastersWeek(gameHours); campsTurn(gameHours); }); // towns razed and founded, and what the world does about it (store/raze, store/outrage)
+    for (const job of [() => razeTurn(gameHours), () => outrageTurn(gameHours), () => disastersWeek(gameHours), () => campsTurn(gameHours)]) push(() => { job(); }); // towns razed and founded, and what the world does about it (store/raze, store/outrage)
     push(bites(() => provincesSteps(gameHours))); // where each country grows (store/provinceLife)
-    push(() => { projectsWeek(gameHours); producersWeek(gameHours); victoriesWeek(gameHours); filmWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
+    for (const job of [() => projectsWeek(gameHours), onWeekDay(dayNow, dayBefore, 0, () => producersWeek(gameHours)), bites(() => victoriesSteps(gameHours)), () => filmWeek(gameHours), () => storiesWeek(gameHours), () => worldEventsWeek(gameHours)]) push(job);
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.
     push(() => { const me = playerActor(); chartCoasts(me && !ACTING_POWERS.includes(me) ? [me, ...ACTING_POWERS] : ACTING_POWERS, 2); });
     push(() => tradeDay(gameHours));

@@ -699,8 +699,8 @@ function skyDay(units: readonly Unit[], gameHours: number, on: { combine: (id: s
   const byId = new Map(flying.map((u) => [u.id, u]));
   const worth = worthOf(units);
   const shares = new Map(flying.map((u) => [u.id, sortieShare(u, stationOf(u), gameHours)]));
-  const hostile = new Map<string, boolean>();
-  const foes = (a: string, b: string) => { const k = a < b ? `${a}|${b}` : `${b}|${a}`; let x = hostile.get(k); if (x === undefined) hostile.set(k, x = a !== b && mapEnemies(a, b) && !gunsQuiet(a, b)); return x; };
+  const hostile = new Map<string, Map<string, boolean>>(); // (asked for every pair of squadrons: no key is put together for it)
+  const foes = (a: string, b: string) => { if (a === b) return false; let of = hostile.get(a); if (!of) hostile.set(a, (of = new Map())); let x = of.get(b); if (x === undefined) of.set(b, (x = mapEnemies(a, b) && !gunsQuiet(a, b))); return x; };
   const patrols: Patrol[] = flying.map((u) => {
     const at = stationOf(u), bad = badWeather(at, gameHours);
     return {

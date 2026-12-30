@@ -49,10 +49,12 @@ export const SIM = {
   epoch: { year: 2026, month: 1, day: 1 },
   /** How long a week takes to watch (ms), as long as the world's own work fits in it. */
   weekMs: 900,
+  /** The days begin within this part of it: the rest is for the last day, which has most of the work. */
+  daysShare: 0.6,
   /** The world's work is cut into pieces of this length (ms), one a frame, so the map goes on moving; and the longer pieces once the player has asked to skip. */
   sliceMs: 8.5,
   /** ...and how long a piece may grow in a week that is late, while the pictures still come on time (a picture lasts 16.7 ms). */
-  lateSliceMs: 10,
+  lateSliceMs: 11,
   skipSliceMs: 24,
   /** Behind another window Windows hands out about one frame a second: then nobody is looking, and the pieces are this long, or the week would crawl. */
   unseenSliceMs: 250,

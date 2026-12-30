@@ -18,7 +18,7 @@ addOpinionTerm((a, b) => -COLD.regard * coldOf(a, b), 'They are at war with a fr
 
 const D = () => useDiplomacyStore.getState(), nm = (id: string) => useWorldStore.getState().nations.get(id)?.name ?? id;
 /** How close a friend it is: its regard without what this war already did to it. */
-const close = (a: string, x: string, sworn: ReadonlySet<string>): number => Math.max(0, Math.min(1, (D().opinionOf(a, x) + COLD.regard * coldOf(a, x) - COLD.from) / (COLD.full - COLD.from))) * (sworn.has(a) ? 1.3 : 1);
+const close = (a: string, x: string, sworn: ReadonlySet<string>): number => !D().opinionAbove(a, x, COLD.from - COLD.regard * coldOf(a, x)) ? 0 : Math.max(0, Math.min(1, (D().opinionOf(a, x) + COLD.regard * coldOf(a, x) - COLD.from) / (COLD.full - COLD.from))) * (sworn.has(a) ? 1.3 : 1);
 /** How far `a`, a friend of `x`, would go against `y`. `blame`: how much of it is y's doing. */
 function goal(a: string, x: string, y: string, blame: number, sworn: ReadonlySet<string>): number {
   const c = close(a, x, sworn); if (c <= 0) return 0;

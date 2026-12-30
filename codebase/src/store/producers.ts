@@ -23,11 +23,19 @@ import { useWorldStore } from '@/store/worldStore';
 
 export interface Maker { nation: string; /** What it gets, in points of ground. */ amount: number; share: number }
 let kept: { key: string; control: unknown; sites: unknown; ores: unknown; of: Map<string, Maker[]> } | null = null;
+/** Every province with something in the ground, and what: gone through again only when the ground or an owner changes. */
+let rich: { w: unknown; rev: number; ores: unknown; of: [number, string | null, [string, number][]][] } | null = null;
+function richLand(): [number, string | null, [string, number][]][] {
+  const { provinces: w, sovereigntyRev: rev } = useWorldStore.getState(), ores = oresNow(); if (rich?.w === w && rich.rev === rev && rich.ores === ores) return rich.of;
+  const of: [number, string | null, [string, number][]][] = [];
+  for (const p of w.values()) { const l = Object.entries((p.data.resources ?? {}) as Record<string, number>).filter(([r, n]) => n > 0 && ORES[r]); if (l.length) of.push([p.id, p.nationId || null, l]); }
+  rich = { w, rev, ores, of }; return of;
+}
 export function ranking(): ReadonlyMap<string, Maker[]> {
   const w = useWorldStore.getState().provinces, control = useUnitStore.getState().control, sites = useBuildingStore.getState().sites, key = `${w.size}:${Math.floor(useSimStore.getState().gameHours / 168)}`;
   if (kept?.key === key && kept.control === control && kept.sites === sites && kept.ores === oresNow()) return kept.of;
   const by = new Map<string, Map<string, number>>(Object.keys(ORES).map((r) => [r, new Map()]));
-  for (const p of w.values()) { const who = control[p.id] ?? p.nationId; if (!who || !p.data.resources) continue; for (const [r, n] of Object.entries(p.data.resources as Record<string, number>)) { const m = n > 0 ? by.get(r) : undefined; if (m) m.set(who, (m.get(who) ?? 0) + n); } }
+  for (const [pid, owner, l] of richLand()) { const who = control[pid] ?? owner; if (who) for (const [r, n] of l) { const m = by.get(r)!; m.set(who, (m.get(who) ?? 0) + n); } }
   const of = new Map<string, Maker[]>();
   for (const [r, m] of by) {
     // works dig out more than the ground gives by itself: each counts as so many plain points more

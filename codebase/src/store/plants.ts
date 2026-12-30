@@ -31,7 +31,7 @@ import { gameDate, money } from '@/lib/format';
 import { forget, forgetWait, pausedSays, startWork, waitsOn, worksTurn } from '@/store/works';
 import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
-import { earnerOf, takenShare } from '@/store/zoneHold';
+import { earnerOf, holdKey, takenShare } from '@/store/zoneHold';
 import { cannotStudy, computingOf, inFactory, foundOut, knows, learn, placesOf, putName, studyPace, studyTurns, usefulness } from '@/store/research';
 import { PROJECTS as DEMANDS } from '@/config/research';
 import { mayBuild, owedBy, partnersOn } from '@/store/dealState';
@@ -130,9 +130,18 @@ export function lineOf(id: string): Line {
 }
 
 /** The finished plants of one nation, or all. An ammunition factory counts once it has begun to grow into a weapons factory. */
+let laid: { sites: unknown; lines: unknown; t: number; held: string; rev: number; control: unknown; all: Site[]; by: Map<string, Site[]> } | null = null;
+/** (asked for every country many times a turn: laid out by country until something is built, lost or taken) */
 export function plantsOf(nation?: string): Site[] {
-  const t = now(), out: Site[] = [], { lines } = usePlants.getState();
-  for (const kind of Object.values(PLANTS)) for (const raw of sitesCoded(kind.code)) { const s = asRun(raw); if (t >= s.doneAt && (nation === undefined || s.nation === nation) && (s.code !== PLANTS.ARMS.code || lines[s.id])) out.push(s); }
+  const t = now(), { lines } = usePlants.getState(), { sites } = useBuildingStore.getState(), held = holdKey(), rev = useWorldStore.getState().sovereigntyRev, { control } = useUnitStore.getState();
+  if (laid?.sites !== sites || laid.lines !== lines || laid.t !== t || laid.held !== held || laid.rev !== rev || laid.control !== control) {
+    const all = plantsLaid(t, lines), by = new Map<string, Site[]>(); for (const s of all) (by.get(s.nation) ?? by.set(s.nation, []).get(s.nation)!).push(s); laid = { sites, lines, t, held, rev, control, all, by };
+  }
+  return [...(nation === undefined ? laid.all : laid.by.get(nation) ?? [])];
+}
+function plantsLaid(t: number, lines: Readonly<Record<string, Line>>): Site[] {
+  const out: Site[] = [];
+  for (const kind of Object.values(PLANTS)) for (const raw of sitesCoded(kind.code)) { const s = asRun(raw); if (t >= s.doneAt && (s.code !== PLANTS.ARMS.code || lines[s.id])) out.push(s); }
   return out.sort((a, b) => (a.id < b.id ? -1 : 1));
 }
 
