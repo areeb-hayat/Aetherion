@@ -5,7 +5,7 @@ import { ENRICH, START_CARRIERS, WARHEAD_PLANT } from '@/config/nuclear';
 import { poweredShare } from '@/sim/powerChannel';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
-import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, START_SCIENCE, MISSILES, PLANTS, SILO, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
+import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, START_SCIENCE, DESIGNS, MISSILES, PLANTS, SILO, PLANT_BY_CODE, type MadeStock, type PlantKind } from '@/config/armsDictionary';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { groundWhyNot } from '@/sim/buildings';
 import { stoppedBySiege } from '@/sim/siegeChannel';
@@ -19,8 +19,9 @@ import { useUnitStore } from '@/store/unitStore';
 import { earnerOf } from '@/store/zoneHold';
 import { useBuildingStore, freeZone, zoneChoices } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
-import { ACADEMY, COMPUTING } from '@/config/research';
-import { knewAtStart } from '@/store/research';
+import { ACADEMY, COMPUTING, START_LICENCES } from '@/config/research';
+import { fieldedAtStart, knewAtStart } from '@/store/research';
+import { dealsNow, setDeals } from '@/store/dealState';
 import { countsOf, type Installation } from '@/sim/orbat';
 
 export const FACTORY = 'MIL-06';
@@ -63,6 +64,9 @@ function startWorks(nation: string): void {
   const colleges = START_SCIENCE.universities.filter((x) => gdp >= x).length, academy = c.brigades >= START_SCIENCE.academy ? 1 : 0, servers = knewAtStart(nation, 'datacentres') ? START_SCIENCE.computing.filter((x) => gdp >= x).length : 0;
   const carry = START_CARRIERS[nation], enrich = carry || nation === 'IRN' ? 1 : 0;
   if (!each && !plants && !stations && !colleges && !academy && !enrich) return;
+  // what its factories were building and it could not have worked out itself, they build under licence
+  const held = (Object.keys(PLANTS) as PlantKind[]).flatMap((k) => (({ MISSILE: plants, AIRCRAFT: jets, SHIP: yards, VEHICLE: vehicles, ARMS: 0 })[k] ? START_LICENCES[k].filter((d) => { const t = DESIGNS[d].tech!; return fieldedAtStart(nation, t) && !knewAtStart(nation, t); }) : []));
+  if (held.length) setDeals({ designs: { ...dealsNow().designs, [nation]: [...new Set([...(dealsNow().designs[nation] ?? []), ...held])] } });
   const ports = new Set(useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD').map((i) => i.province));
   const world = useWorldStore.getState();
   const homes = provincesOf(nation).map((id) => world.provinces.get(id)!).filter((p) => !p.isSea).sort((a, b) => b.data.population - a.data.population || a.id - b.id);

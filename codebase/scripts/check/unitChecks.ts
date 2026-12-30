@@ -1,4 +1,5 @@
 /** Slice 12 (docs/SPEC_DOMINATION.md 7): the new units, and the one job each of them does better than anybody else. Registered from run.ts. */
+import { fieldedAtStart } from '@/store/research';
 import { existsSync } from 'node:fs';
 import { DESIGNS, STUDIED_AT } from '@/config/armsDictionary';
 import { AIR_WAR, SPEED, UNIT_LIFE } from '@/config/combatDictionary';
@@ -80,7 +81,7 @@ export function unitChecks({ run, ok, freshCampaign }: { run: (n: string, f: () 
     freshCampaign('IND'); for (const n of ['USA', 'IND', 'CHE', 'MLI']) U().ensureOrbat(n); const has = (n: string, c: string) => U().units.filter((u) => u.nation === n && u.model === c).length;
     ok(NEW.filter((c) => has('USA', c) > 0).length >= 12, `the United States: ${NEW.filter((c) => has('USA', c) > 0).join(' ')}`); ok(has('IND', 'INF-08') > 0 && has('IND', 'INF-10') > 0, 'India has mountain troops and engineers');
     ok(has('CHE', 'INF-09') === 0, 'Switzerland has no marines'); ok(NEW.every((c) => has('MLI', c) === 0 || knows('MLI', modelByCode.get(c)!.tech!)), 'and nobody has what they could not make');
-    for (const n of ['USA', 'IND']) for (const u of U().units.filter((x) => x.nation === n && x.model && NEW.includes(x.model))) if (!knows(n, modelByCode.get(u.model!)!.tech!)) { ok(false, `${n} fields ${u.model} without knowing it`); break; }
+    for (const n of ['USA', 'IND']) for (const u of U().units.filter((x) => x.nation === n && x.model && NEW.includes(x.model))) if (!fieldedAtStart(n, modelByCode.get(u.model!)!.tech!)) { ok(false, `${n} fields ${u.model}, which nobody would have sold it`); break; }
     const tanks = U().units.filter((u) => u.nation === 'USA'); const got: string[] = []; const mine = [...tanks]; for (let i = 0; i < 12; i++) { const m = pickModel('USA', 'INFANTRY', mine.filter((u) => u.type !== 'INFANTRY' || got.includes(u.id)))!; const id = `n${i}`; got.push(id); mine.push({ ...tanks[0], id, type: 'INFANTRY', model: m.code === PLAIN.INFANTRY ? undefined : m.code }); }
     ok(new Set(mine.filter((u) => got.includes(u.id)).map((u) => u.model)).size >= 3, `twelve brigades from nothing: ${mine.filter((u) => got.includes(u.id)).map((u) => u.model ?? 'rifles').join(' ')}`); ok(Object.values(MIX).every((l) => l!.reduce((n, x) => n + x.share, 0) < 0.75), 'the plain kind stays the most');
   });

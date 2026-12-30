@@ -1,4 +1,5 @@
 /** Factories that work out what they will build, and units that need a home (owner, 2026-12-24; docs/SPEC_LIVING_MAP.md). Registered from run.ts. */
+import { learnWay } from './researchChecks';
 import { ARMS_BRANCH, PROJECTS } from '@/config/research';
 import { isNuclearTech } from '@/config/nuclear';
 import { useFactory } from '@/store/factoryOpen';
@@ -26,7 +27,7 @@ const WORDS = /[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[o
 export function studyChecks({ run, ok, freshCampaign }: Tools) {
   const T = TURN_DAYS * 24, hours = () => useSimStore.getState().gameHours, cash = () => useSimStore.getState().treasury, U = () => useUnitStore.getState();
   const fill = (n: string) => useStockpiles.setState((s) => ({ stock: { ...s.stock, [n]: Object.fromEntries(STOCK_IDS.map((id) => [id, 5000])) }, rev: s.rev + 1 }));
-  const start = (n = 'IND') => { freshCampaign(n); useSimStore.setState({ gameHours: T + 1, treasury: 2e12 }); tickStockpiles(T + 1); U().ensureOrbat(n); fill(n); };
+  const start = (n = 'IND') => { freshCampaign(n); learnWay(n, 'stealthFighter'); useSimStore.setState({ gameHours: T + 1, treasury: 2e12 }); tickStockpiles(T + 1); U().ensureOrbat(n); fill(n); };
   const work = (turns: number, n = 'IND') => { for (let i = 0; i < turns; i++) { useSimStore.setState({ gameHours: hours() + T }); fill(n); tickPlants(); } };
   const jets = () => plantsOf('IND').filter((s) => s.code === PLANTS.AIRCRAFT.code);
 

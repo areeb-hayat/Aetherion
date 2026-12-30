@@ -153,3 +153,5 @@
 
 /* a place, wherever it is named: a click shows it on the map */
 .place-link { display: inline; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; } .place-link:hover { text-decoration-style: solid; }
+
+.research-leads { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 14px; } .research-leads button { text-decoration: underline; text-underline-offset: 3px; }

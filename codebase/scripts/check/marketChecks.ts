@@ -1,4 +1,6 @@
 /** Slice 11 of docs/SPEC_CLEAR_PLAY.md (8b): orders from abroad in a factory of ours, the arms market both ways, and names. Registered from run.ts. */
+import { learn } from '@/store/research';
+import { learnWay } from './researchChecks';
 import { ARMS_TRADE, DESIGNS, loadOf, unitOf } from '@/config/armsDictionary';
 import { STOCK_IDS, TURN_DAYS } from '@/config/stockpiles';
 import { freeTitle, fullName, listFor, OWN_LISTS, titlesIn } from '@/config/unitNames';
@@ -41,7 +43,7 @@ export function marketChecks({ run, ok, freshCampaign }: Kit) {
   const fill = (n: string) => useStockpiles.setState((s) => ({ stock: { ...s.stock, [n]: Object.fromEntries(STOCK_IDS.map((id) => [id, 9e5])) }, rev: s.rev + 1 }));
   const rich = (n: string, m: number) => useAiTreasury.setState((s) => ({ money: { ...s.money, [n]: { ...s.money[n], m, at: hours() } as never } }));
   const near = (them: string, regard = 70, trust = 85) => { useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, [dirKey(them, 'IND')]: (s.deltas[dirKey(them, 'IND')] ?? 0) + regard - s.opinionOf(them, 'IND') }, rev: s.rev + 1 })); for (let i = 0; i < 6; i++) moveTrust(them, 'IND', trust - trustOf(them, 'IND')); };
-  const start = () => { freshCampaign('IND'); useDiplomacyStore.setState({ wars: {} }); useSimStore.setState({ gameHours: T + 1 }); tickStockpiles(T + 1); for (const n of ['IND', 'EGY']) { U().ensureOrbat(n); fill(n); } useSimStore.setState({ treasury: 5e11 }); rich('EGY', 3e11); near('EGY'); useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.nation !== 'EGY' || u.type !== 'FIGHTER'), rev: s.rev + 1 })); };
+  const start = () => { freshCampaign('IND'); learnWay('IND', 'stealthFighter'); learn('IND', 'attackJets'); useDiplomacyStore.setState({ wars: {} }); useSimStore.setState({ gameHours: T + 1 }); tickStockpiles(T + 1); for (const n of ['IND', 'EGY']) { U().ensureOrbat(n); fill(n); } useSimStore.setState({ treasury: 5e11 }); rich('EGY', 3e11); near('EGY'); useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.nation !== 'EGY' || u.type !== 'FIGHTER'), rev: s.rev + 1 })); };
   const pass = (n: number, each?: () => void) => { for (let i = 0; i < n; i++) { const h = hours() + T; useSimStore.setState({ gameHours: h }); fill('IND'); tickPlants(); K.dealsTurn(h); each?.(); } };
   const jets = () => plantsOf('IND').filter((s) => DESIGNS[lineOf(s.id).design].kind === 'AIRCRAFT');
   const order = (count = 18): Deal => K.namePrice({ partner: 'EGY', turns: 1, give: [{ kind: 'made', design: 'AIR-02', count, price: 9e7 }], get: [] }) ?? { partner: 'EGY', turns: 1, give: [{ kind: 'made', design: 'AIR-02', count, price: 9e7 }], get: [] };

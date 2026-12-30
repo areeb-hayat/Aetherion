@@ -31,7 +31,8 @@ export const signOfProject = (id: ProjectId): PaintedName => PROJECTS[id].icon;
 /** What a factory makes: a kit or a missile has its own, everything else that of the unit it is for. */
 export const signOfDesign = (id: string): PaintedName | undefined => has(`k_${id.replace('-', '')}`) ?? has(`d_${id}`) ?? signOfUnit(modelByCode.get(id)?.type ?? '');
 /** Studies that open no building and no unit of their own, by what they are about. */
-const STUDY: Readonly<Record<string, string>> = { enrichment: 'MIL-18', tacticalBomb: 'MIL-19', atomicBomb: 'MIL-19', hydrogenBomb: 'MIL-19',
+const STUDY: Readonly<Record<string, string>> = { metallurgy: 'STEEL', engines: 'machines', jetEngines: 'jet', turbofans: 'jet', guidance: 'missile', newRadar: 'MIL-05', fireControl: 'ARMOURED', composites: 'ARMOURED', stealthShaping: 'FIGHTER', turbines: 'FRIGATE', sonar: 'SUBMARINE', shortMissiles: 'SRBM', cruiseMissiles: 'CRUISE',
+  enrichment: 'MIL-18', tacticalBomb: 'MIL-19', atomicBomb: 'MIL-19', hydrogenBomb: 'MIL-19',
   procurement: 'pay', prefab: 'build', framework: 'council', modular: 'SOC-04', reserves: 'recruit', massProduction: 'machines', warEconomy: 'war', drones: 'DRONE_STRIKE', directedEnergy: 'FUT-04',
   antiShip: 'ANTI_SHIP', mediumMissiles: 'MRBM', fastCruise: 'FAST_CRUISE', longMissiles: 'IRBM', gliders: 'GLIDER', navalReactors: 'uranium', launchers: 'BALLISTIC',
   modernRifles: 'RIFLES', bodyArmour: 'BODY_ARMOUR', squadDrones: 'SQUAD_DRONES', smartRifles: 'SMART_RIFLES',

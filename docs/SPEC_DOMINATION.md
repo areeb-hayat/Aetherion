@@ -959,6 +959,11 @@ From the third message, also mine:
 - War refugees leave the province that suffers most; their number a month is as it was before.
 - A sign of something that happened stands on its place for six turns at most, or until the province is picked or the map has been close to it for a moment. Minor news raises no sign.
 - A report that names a country and no place leads to its capital.
+- Twenty base technologies stand before the designs. Who knows them at the start is a list by name for the hard ones (jet engines: eight countries; stealth materials: three) and goes by the size of the economy for the plain ones.
+- A country whose forces are modern and which cannot make them builds one plain kind of each under licence, if it had the factory. A licence also lets it put up that kind of factory; what is built under licence may not be sold on.
+- Universities ask at most 1.5% of what a country takes in for one project, so that a poor country pays less and takes longer. To begin takes 1 to 6 prestige by size; among the first five in the world with something great (size 1,500 or more) twice that comes back.
+- Germany, Sweden, South Korea, Japan, Italy, Spain and the Netherlands know how to build submarines without naval reactors of their own, though the table says a submarine needs them: they do so in life.
+- Vaccines, metros, stock exchanges, desalination, satellites, cyber warfare, factory robots and great batteries are known at the start where they are in life.
 
 ---
 

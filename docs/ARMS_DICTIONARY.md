@@ -49,43 +49,43 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 
 | Design | Money each | Goods each | Made a turn, one line | To a unit | Research, first year | Forces that start with it |
 |---|---|---|---|---|---|---|
-| Short-range ballistic missile | $3M | 0.4 steel, 0.3 aluminium, 0.15 electronics, 0.5 explosives | 6 | any | open to all | all |
-| Cruise missile | $2M | 0.2 steel, 0.4 aluminium, 0.2 electronics, 0.3 explosives | 6 | any | open to all | all |
+| Short-range ballistic missile | $3M | 0.4 steel, 0.3 aluminium, 0.15 electronics, 0.5 explosives | 6 | any | Short-range ballistic missiles, 2026 | generation 2 and newer |
+| Cruise missile | $2M | 0.2 steel, 0.4 aluminium, 0.2 electronics, 0.3 explosives | 6 | any | Cruise missiles, 2026 | generation 2 and newer |
 | Anti-ship missile | $2M | 0.2 steel, 0.4 aluminium, 0.3 electronics, 0.3 explosives | 6 | any | Anti-ship missiles, 2026 | generation 3.5 and newer |
-| Medium-range ballistic missile | $8M | 0.6 steel, 0.6 aluminium, 0.3 electronics, 1 explosives | 4 | any | Medium-range ballistic missiles, 2028 | generation 4.3 and newer |
-| Supersonic cruise missile | $5M | 0.3 steel, 0.7 aluminium, 0.5 electronics, 0.5 explosives | 4 | any | Supersonic cruise missiles, 2029 | generation 4.5 and newer |
-| Intermediate-range ballistic missile | $20M | 1 steel, 1.2 aluminium, 0.6 electronics, 2 explosives | 2 | any | Intermediate-range ballistic missiles, 2032 | generation 4.8 and newer |
+| Medium-range ballistic missile | $8M | 0.6 steel, 0.6 aluminium, 0.3 electronics, 1 explosives | 4 | any | Medium-range ballistic missiles, 2028 | none |
+| Supersonic cruise missile | $5M | 0.3 steel, 0.7 aluminium, 0.5 electronics, 0.5 explosives | 4 | any | Supersonic cruise missiles, 2029 | none |
+| Intermediate-range ballistic missile | $20M | 1 steel, 1.2 aluminium, 0.6 electronics, 2 explosives | 2 | any | Intermediate-range ballistic missiles, 2032 | none |
 | Hypersonic glider | $15M | 0.5 steel, 1.5 aluminium, 1 electronics, 1 explosives, 0.5 rare materials | 2 | any | Hypersonic gliders, 2034 | none |
-| Interceptor missile | $1.5M | 0.1 steel, 0.2 aluminium, 0.25 electronics, 0.1 explosives | 12 | any | open to all | all |
+| Interceptor missile | $1.5M | 0.1 steel, 0.2 aluminium, 0.25 electronics, 0.1 explosives | 12 | any | Air defence missiles, 2026 | generation 2 and newer |
 | Multirole fighter | $80M | 0.5 steel, 2 aluminium, 1 electronics, 0.2 explosives, 0.3 rare materials | 1 | 18 | Multirole fighters, 2026 | generation 3 and newer |
 | Stealth fighter | $110M | 0.5 steel, 2.5 aluminium, 1.6 electronics, 0.2 explosives, 0.6 rare materials | 1 | 18 | Stealth fighters, 2026 | generation 4 and newer |
-| Ground attack jet | $45M | 1 steel, 1.5 aluminium, 0.5 electronics, 0.3 explosives, 0.1 rare materials | 1 | 18 | open to all | all |
+| Ground attack jet | $45M | 1 steel, 1.5 aluminium, 0.5 electronics, 0.3 explosives, 0.1 rare materials | 1 | 18 | Ground attack jets, 2026 | generation 2 and newer |
 | Interceptor | $60M | 0.6 steel, 1.8 aluminium, 0.8 electronics, 0.2 explosives, 0.2 rare materials | 1.2 | 18 | Interceptors, 2026 | generation 3 and newer |
 | Stealth strike jet | $130M | 0.6 steel, 2.6 aluminium, 1.5 electronics, 0.3 explosives, 0.6 rare materials | 0.9 | 18 | Stealth strike jets, 2026 | generation 4.6 and newer |
 | Gunship | $90M | 2 steel, 3 aluminium, 0.8 electronics, 0.8 explosives, 0.1 rare materials | 0.6 | 9 | Gunships, 2026 | generation 4 and newer |
 | Attack drone | $12M | 0.1 steel, 0.5 aluminium, 0.5 electronics, 0.1 explosives, 0.1 rare materials | 3 | 18 | Attack drones, 2026 | generation 3 and newer |
 | Drone swarm | $6M | 0.2 steel, 0.3 aluminium, 0.6 electronics, 0.4 explosives, 0.05 rare materials | 4 | 18 | Drone swarms, 2027 | none |
-| Attack helicopter | $35M | 0.5 steel, 0.8 aluminium, 0.5 electronics, 0.2 explosives, 0.1 rare materials | 1.5 | 18 | open to all | all |
+| Attack helicopter | $35M | 0.5 steel, 0.8 aluminium, 0.5 electronics, 0.2 explosives, 0.1 rare materials | 1.5 | 18 | Attack helicopters, 2026 | generation 3 and newer |
 | Jet strategic bomber | $350M | 3 steel, 7 aluminium, 2.5 electronics, 1 explosives, 0.5 rare materials | 0.4 | 18 | Strategic bombers, 2026 | generation 4 and newer |
 | Loyal wingman | $25M | 0.2 steel, 0.9 aluminium, 0.9 electronics, 0.1 explosives, 0.2 rare materials | 2 | 18 | Loyal wingmen, 2029 | none |
 | Stealth flying wing | $700M | 2 steel, 8 aluminium, 5 electronics, 1 explosives, 1.5 rare materials | 0.4 | 18 | Stealth bombers, 2028 | generation 4.8 and newer |
 | Sixth-generation fighter | $250M | 0.5 steel, 3 aluminium, 3 electronics, 0.2 explosives, 1 rare materials | 0.6 | 18 | Sixth-generation fighters, 2032 | none |
-| Corvette | $350M | 12 steel, 2 aluminium, 2 electronics, 1 explosives | one in 4 turns | 1 | open to all | all |
+| Corvette | $350M | 12 steel, 2 aluminium, 2 electronics, 1 explosives | one in 4 turns | 1 | Corvettes, 2026 | generation 2 and newer |
 | Frigate | $800M | 30 steel, 4 aluminium, 5 electronics, 2 explosives, 1 rare materials | one in 6 turns | 1 | Frigates, 2026 | generation 2.5 and newer |
 | Missile boat | $120M | 4 steel, 2 aluminium, 2 electronics, 1 explosives | 0.5 | 1 | Missile boats, 2026 | generation 2.5 and newer |
-| Cruiser | $3B | 90 steel, 12 aluminium, 18 electronics, 8 explosives, 5 rare materials | one in 14 turns | 1 | Cruisers, 2026 | generation 4.3 and newer |
+| Cruiser | $3B | 90 steel, 12 aluminium, 18 electronics, 8 explosives, 5 rare materials | one in 14 turns | 1 | Cruisers, 2026 | none |
 | Landing ship | $400M | 30 steel, 2 aluminium, 1 electronics, 0.5 explosives | one in 5 turns | 1 | Landing ships, 2026 | generation 2.5 and newer |
 | Missile destroyer | $1.8B | 60 steel, 8 aluminium, 12 electronics, 5 explosives, 3 rare materials | one in 10 turns | 1 | Missile destroyers, 2026 | generation 3 and newer |
 | Amphibious assault ship | $1.5B | 90 steel, 6 aluminium, 5 electronics, 1 explosives | one in 14 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
 | Helicopter carrier | $3B | 150 steel, 10 aluminium, 12 electronics, 2 explosives, 2 rare materials | one in 22 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
-| Light carrier | $5B | 220 steel, 18 aluminium, 24 electronics, 5 explosives, 5 rare materials | one in 30 turns | 1 | Aircraft carriers, 2026 | generation 3 and newer |
-| Fleet carrier | $9B | 350 steel, 30 aluminium, 40 electronics, 10 explosives, 8 rare materials, 40 uranium | one in 40 turns | 1 | Aircraft carriers, 2026 | generation 3 and newer |
-| Supercarrier | $13B | 480 steel, 45 aluminium, 60 electronics, 14 explosives, 12 rare materials, 60 uranium | one in 52 turns | 1 | Supercarriers, 2026 | generation 4.6 and newer |
+| Light carrier | $5B | 220 steel, 18 aluminium, 24 electronics, 5 explosives, 5 rare materials | one in 30 turns | 1 | Aircraft carriers, 2026 | none |
+| Fleet carrier | $9B | 350 steel, 30 aluminium, 40 electronics, 10 explosives, 8 rare materials, 40 uranium | one in 40 turns | 1 | Aircraft carriers, 2026 | none |
+| Supercarrier | $13B | 480 steel, 45 aluminium, 60 electronics, 14 explosives, 12 rare materials, 60 uranium | one in 52 turns | 1 | Supercarriers, 2026 | none |
 | Attack submarine | $2B | 50 steel, 4 aluminium, 10 electronics, 3 explosives, 4 rare materials | one in 12 turns | 1 | Attack submarines, 2026 | generation 2.5 and newer |
-| Ballistic missile submarine | $5B | 110 steel, 8 aluminium, 16 electronics, 8 explosives, 6 rare materials, 15 uranium | one in 20 turns | 1 | Ballistic missile submarines, 2026 | generation 3.5 and newer |
+| Ballistic missile submarine | $5B | 110 steel, 8 aluminium, 16 electronics, 8 explosives, 6 rare materials, 15 uranium | one in 20 turns | 1 | Ballistic missile submarines, 2026 | none |
 | Drone ship | $400M | 18 steel, 4 aluminium, 9 electronics, 1 explosives, 2 rare materials | one in 5 turns | 1 | Autonomous drones, 2026 | none |
 | Unmanned submarine | $250M | 14 steel, 2 aluminium, 9 electronics, 1 explosives, 2 rare materials | one in 6 turns | 1 | Autonomous drones, 2026 | none |
-| Cast-turret tank | $3M | 0.8 steel, 0.02 electronics, 0.05 explosives | 6 | 90 | open to all | all |
+| Cast-turret tank | $3M | 0.8 steel, 0.02 electronics, 0.05 explosives | 6 | 90 | Tanks, 2026 | generation 2 and newer |
 | Main battle tank | $8M | 1.2 steel, 0.1 aluminium, 0.15 electronics, 0.1 explosives, 0.02 rare materials | 4 | 90 | Main battle tanks, 2026 | generation 2.5 and newer |
 | Unmanned-turret tank | $14M | 1.2 steel, 0.2 aluminium, 0.35 electronics, 0.1 explosives, 0.05 rare materials | 4 | 90 | Unmanned-turret tanks, 2028 | none |
 | Light tank | $4.5M | 0.6 steel, 0.2 aluminium, 0.1 electronics, 0.05 explosives, 0.01 rare materials | 6 | 90 | Light tanks, 2026 | generation 2.5 and newer |
@@ -100,11 +100,11 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Towed howitzer | $2.5M | 0.4 steel, 0.01 electronics, 0.1 explosives | 8 | 54 | open to all | all |
 | Self-propelled gun | $8M | 0.8 steel, 0.1 aluminium, 0.1 electronics, 0.2 explosives | 5 | 54 | Self-propelled guns, 2026 | generation 2.5 and newer |
 | Rocket artillery | $9M | 0.5 steel, 0.2 aluminium, 0.2 electronics, 0.4 explosives | 5 | 54 | Rocket artillery, 2026 | generation 2.5 and newer |
-| Missile launcher | $6M | 0.4 steel, 0.2 aluminium, 0.4 electronics | 3 | 18 | open to all | all |
+| Missile launcher | $6M | 0.4 steel, 0.2 aluminium, 0.4 electronics | 3 | 18 | Cruise missiles, 2026 | generation 2 and newer |
 | Ballistic missile launcher | $8M | 0.6 steel, 0.2 aluminium, 0.3 electronics | 3 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
 | Coastal anti-ship battery | $6M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
-| Medium-range air defence | $7M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | open to all | all |
-| Long-range air defence | $20M | 0.6 steel, 0.3 aluminium, 1 electronics | 2 | 18 | Heavy missile launchers, 2026 | generation 2.5 and newer |
+| Medium-range air defence | $7M | 0.4 steel, 0.2 aluminium, 0.5 electronics | 3 | 18 | Air defence missiles, 2026 | generation 2 and newer |
+| Long-range air defence | $20M | 0.6 steel, 0.3 aluminium, 1 electronics | 2 | 18 | Long-range air defence, 2026 | generation 3.5 and newer |
 | Modern rifles | $0.4M | 0.1 steel, 0.05 aluminium | 10 | 40 | Modern rifles, 2026 | generation 3 and newer |
 | Smart-sight rifles | $1.5M | 0.1 steel, 0.05 aluminium, 0.2 electronics | 8 | 40 | Smart-sight rifles, 2030 | none |
 | Anti-tank weapons | $3M | 0.05 steel, 0.1 aluminium, 0.15 electronics, 0.3 explosives | 8 | 40 | open to all | all |
@@ -144,12 +144,12 @@ Made by the company set. 40 sets go to one infantry, airborne or special forces 
 
 | Type | Reach, provinces | Meets the defences as | Against land | Against ships | Chance to be stopped, less by | Forces that start with it |
 |---|---|---|---|---|---|---|
-| Short-range ballistic missile | 2 | ballistic | 1 | cannot | 0% | all |
-| Cruise missile | 5 | cruise | 1 | 1 | 0% | all |
+| Short-range ballistic missile | 2 | ballistic | 1 | cannot | 0% | generation 2 and newer |
+| Cruise missile | 5 | cruise | 1 | 1 | 0% | generation 2 and newer |
 | Anti-ship missile | 2 | cruise | cannot | 1.6 | 10% | generation 3.5 and newer |
-| Medium-range ballistic missile | 7 | ballistic | 1.2 | cannot | 10% | generation 4.3 and newer |
-| Supersonic cruise missile | 4 | cruise | 1.1 | 1.3 | 45% | generation 4.5 and newer |
-| Intermediate-range ballistic missile | 15 | ballistic | 1.4 | cannot | 20% | generation 4.8 and newer |
+| Medium-range ballistic missile | 7 | ballistic | 1.2 | cannot | 10% | none |
+| Supersonic cruise missile | 4 | cruise | 1.1 | 1.3 | 45% | none |
+| Intermediate-range ballistic missile | 15 | ballistic | 1.4 | cannot | 20% | none |
 | Hypersonic glider | 10 | ballistic | 1.4 | 1.3 | 60% | none |
 
 A launcher fires 12 at a time. A silo takes every type, fires one salvo when aimed, and then reloads for 1 turn. A country opens with at most 3 missile plants. A plant rests at the opening stock, or at 60 if that was smaller, unless told otherwise.

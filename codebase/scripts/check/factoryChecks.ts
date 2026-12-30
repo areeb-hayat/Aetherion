@@ -1,4 +1,5 @@
 /** The factory's board, whole units, and placing them (docs/SPEC_CLEAR_PLAY.md 8). Registered from run.ts. */
+import { learnWay } from './researchChecks';
 import { batchOf, BOARD, DESIGNS, isKit, loadOf, PLANTS, SALVO, STUDIED_AT, type PlantKind } from '@/config/armsDictionary';
 import { ZONE_CAP } from '@/config/combatDictionary';
 import { MODELS } from '@/config/models';
@@ -32,7 +33,7 @@ const WORDS = /[A-Z]{2,}_[A-Z]+|\b[a-z]+[A-Z][a-z]+\b|undefined|NaN|Infinity|\[o
 export function factoryChecks({ run, ok, freshCampaign }: Tools) {
   const T = TURN_DAYS * 24, hours = () => useSimStore.getState().gameHours, U = () => useUnitStore.getState(), cash = () => useSimStore.getState().treasury;
   const fill = (n: string) => useStockpiles.setState((s) => ({ stock: { ...s.stock, [n]: Object.fromEntries(STOCK_IDS.map((id) => [id, 5000])) }, rev: s.rev + 1 }));
-  const start = (n = 'IND') => { freshCampaign(n); useSimStore.setState({ gameHours: T + 1, treasury: 2e12 }); tickStockpiles(T + 1); for (const x of ['IND', 'PAK', n]) U().ensureOrbat(x); fill(n); };
+  const start = (n = 'IND') => { freshCampaign(n); learnWay(n, 'stealthFighter'); useSimStore.setState({ gameHours: T + 1, treasury: 2e12 }); tickStockpiles(T + 1); for (const x of ['IND', 'PAK', n]) U().ensureOrbat(x); fill(n); };
   const work = (turns: number, n = 'IND') => { for (let i = 0; i < turns; i++) { useSimStore.setState({ gameHours: hours() + T }); fill(n); tickPlants(); } };
   const plant = (kind: PlantKind, n = 'IND') => plantsOf(n).find((s) => s.code === PLANTS[kind].code)!;
 

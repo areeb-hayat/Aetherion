@@ -73,7 +73,7 @@ import { useSimStore } from '@/store/simStore';
 import { provincesOf, useWorldStore, getProvince } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
-import { knows } from '@/store/research';
+import { mayRaise } from '@/store/research';
 import { isSovereign } from '@/sim/sovereignty';
 import { isTown, hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone } from '@/sim/zones';
 import { LINES, WHOLE_ZONE, levelOf, lineOf, lineOfKind, nextOf } from '@/config/levels';
@@ -457,7 +457,7 @@ function whyNot(def: BuildingDef, pid: number, nation: string): string | null {
   if (def.code === PLANTS.SHIP.code && !useUnitStore.getState().installations.some((i) => i.nation === nation && i.kind === 'NAVAL_YARD' && i.province === pid && !i.lease)) return 'Needs a naval base of ours here first';
   if (def.one) for (const l of Object.values(st().sites)) { const o = l.find((s) => s.code === def.code && s.nation === nation); if (o) return `One is enough for a country: ours is in ${getProvince(o.pid)?.name}`; }
   if (def.beside && !(st().sites[pid] ?? []).some((s) => s.code === def.beside && s.doneAt <= now())) return `Needs a ${BUILDING_BY_CODE.get(def.beside)!.name.toLowerCase()} in the province first`;
-  if (def.tech && !knows(nation, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
+  if (!mayRaise(nation, def.code, def.tech)) return `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`;
   // resource works are limited by their deposits (one to a deposit zone), the rest by the table
   if (line && (st().sites[pid] ?? []).filter((s) => lineOf(s.code) === line).length >= line.most) return `At most ${line.most} here`;
   if (def.group !== 'Resources' && (st().sites[pid] ?? []).filter((s) => s.code === def.code).length >= def.max) return `At most ${def.max} here`;
@@ -566,7 +566,7 @@ export function raiseOf(id: string, nation?: string): Raise | null {
   if (!site || !def || !p) return null;
   const who = nation ?? playerActor() ?? '', cost = buildingCost(def, p), days = buildingDays(def, p);
   const reason = site.up ? 'Already being raised' : now() < site.doneAt ? 'Finish it first' : controllerOf(site.pid) !== who ? 'We do not hold it' : st().hurt[id] ? 'Repair it first'
-    : def.tech && !knows(who, def.tech) ? `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`
+    : !mayRaise(who, def.code, def.tech) ? `Needs research: ${TECHS.find((x) => x.id === def.tech)?.name ?? def.tech}`
     : cannotStart(who, cost, stockToBuild(def.code), days);
   return { code: def.code, name: def.name, level: levelOf(def.code), cost, days, reason, says: def.says };
 }

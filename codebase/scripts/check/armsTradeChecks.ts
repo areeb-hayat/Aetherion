@@ -1,4 +1,5 @@
 /** A4 (docs/SPEC_ARMS.md 6): the arms market. Orders both ways, late and called off, the other countries among themselves, used units. Registered from run.ts. */
+import { learnWay } from './researchChecks';
 import * as M from '@/store/usedMarket';
 import { useUsed } from '@/store/usedState';
 import { AIRCRAFT, ARMS_TRADE, DESIGNS, MISSILE_IDS, pieces, PLANTS, UNIT_OF, type MissileId } from '@/config/armsDictionary';
@@ -45,7 +46,7 @@ export function armsTradeChecks({ run, ok, freshCampaign }: Kit) {
     for (let i = 0; i < 6 && Math.abs(trustOf(them, us) - trust) > 1; i++) moveTrust(them, us, trust - trustOf(them, us));
   };
   const hangar = (n: string) => plantsOf(n).find((s) => s.code === PLANTS.AIRCRAFT.code)!;
-  const start = () => { freshCampaign('IND'); useSimStore.setState({ gameHours: T + 1 }); tickStockpiles(T + 1); for (const n of ['IND', 'FRA', 'EGY', 'USA']) { useUnitStore.getState().ensureOrbat(n); fill(n); } rich('IND', 2e12); rich('FRA', 1e12); rich('EGY', 2e11); };
+  const start = () => { freshCampaign('IND'); learnWay('IND', 'bombers'); useSimStore.setState({ gameHours: T + 1 }); tickStockpiles(T + 1); for (const n of ['IND', 'FRA', 'EGY', 'USA']) { useUnitStore.getState().ensureOrbat(n); fill(n); } rich('IND', 2e12); rich('FRA', 1e12); rich('EGY', 2e11); };
   /** One turn of the plants and the desk alone, with the depots kept full. */
   const pass = (turns: number, each?: (t: number) => void) => { for (let i = 0; i < turns; i++) { const h = hours() + T; useSimStore.setState({ gameHours: h }); tickPlants(); K.dealsTurn(h); each?.(i + 1); } };
   const lose = (n: string, type: string, k: number) => { const gone = new Set(useUnitStore.getState().units.filter((u) => u.nation === n && u.type === type).slice(0, k).map((u) => u.id)); useUnitStore.setState((s) => ({ units: s.units.filter((u) => !gone.has(u.id)), rev: s.rev + 1 })); };

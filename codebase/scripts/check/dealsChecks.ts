@@ -273,7 +273,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     freshCampaign('IND'); rich(2e12);
     const them = powers()[0], other = powers()[1];
     near(them, 'IND', 75, 90); near(other, 'IND', 75, 90);
-    const t = TECHS.find((x) => !x.needs.length && x.year <= 2026)!;
+    const t = TECHS.find((x) => !x.needs.length && !knows('IND', x.id) && x.year <= 2026)!;
     useResearchStore.setState((s) => ({ done: { ...s.done, [them]: [t.id], IND: [], [other]: [] } }));
     const d = K.namePrice(deal(them, [], [{ kind: 'tech', tech: t.id }]))!, paid = (d.give.find((i) => i.kind === 'money') as { amount: number }).amount;
     ok(paid < t.cost * TECH.point && paid > t.cost * TECH.point * C.techLeast, `${t.name} costs ${(paid / 1e9).toFixed(2)}B: less than finding it out (${((t.cost * TECH.point) / 1e9).toFixed(1)}B), not a gift`);
@@ -290,7 +290,7 @@ export function dealsChecks({ run, ok, freshCampaign, play }: Kit) {
     ok(!!lic, `a licence to be had: ${lic ? modelByCode.get(lic.code)!.name : 'none'}`);
     if (lic) { const m = modelByCode.get(lic.code)!; ok(!!modelWhyNot('IND', m), 'we cannot build it'); const l = K.sendDeal(K.namePrice(deal(lic.n, [], [{ kind: 'design', code: lic.code }]))!); pass(TECH.designTurns + 1); ok(!modelWhyNot('IND', m), `and ${TECH.designTurns} turns later we can (${modelWhyNot('IND', m) ?? 'yes'})`); }
     // joint work
-    const j = TECHS.find((x) => x.id !== t.id && x.needs.every((n) => knows('IND', n) && knows(them, n)) && x.year <= 2026 && !knows(them, x.id))!;
+    const j = TECHS.find((x) => x.id !== t.id && !knows('IND', x.id) && x.needs.every((n) => knows('IND', n) && knows(them, n)) && x.year <= 2026 && !knows(them, x.id))!;
     const jd = K.quoteDeal(deal(them, [], [{ kind: 'joint', tech: j.id }])), go = jd.ok ? deal(them, [], [{ kind: 'joint', tech: j.id }]) : jd.counters[0]?.deal;
     ok(!!go && K.sendDeal(go).ok && !!goingOn('IND', j.id) && !!goingOn(them, j.id), `both work on ${j.name.toLowerCase()}`);
     pass(6);

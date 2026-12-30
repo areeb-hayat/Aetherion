@@ -1,4 +1,5 @@
 /** A5 (docs/SPEC_ARMS.md 3, 4, 9.5): ships, tanks and guns, and what the infantry carries, out of plants. Registered from run.ts. */
+import { mayBuild } from '@/store/dealState';
 import { ENRICH, WARHEAD_PLANT } from '@/config/nuclear';
 import { enrichers, setResting } from '@/store/warheads';
 import { ARMS_BRANCH } from '@/config/research';
@@ -55,8 +56,8 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     for (const t of TECHS.filter((x) => ARMS_BRANCH.has(x.branch))) ok(!WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120, `${t.name}: ${t.says}`);
     start();
     const old = [...useWorldStore.getState().nations.keys()].sort().find((n) => !knows(n, 'destroyers'))!;
-    ok(mayMake('IND', 'NAV-03') && mayMake('IND', 'SUB-02') && mayMake('IND', 'ARM-02') && !mayMake('IND', 'ARM-03') && !!old && !mayMake(old, 'NAV-02') && mayMake(old, 'ARM-01') && mayMake(old, 'NAV-04'), `who starts with what follows the generation of its forces; the plain ones are open to all (not ${useWorldStore.getState().nations.get(old)?.name})`);
-    ok(MODELS.filter((m) => !isRetired(m.code) && m.tech && (SHIPS[m.code] || VEHICLES[m.code])).every((m) => (modelWhyNot('NGA', m) === null) === (knows('NGA', m.tech!) && m.year <= 2026)), 'and nothing but the research decides it');
+    ok(mayMake('IND', 'NAV-03') && mayMake('IND', 'SUB-02') && mayMake('IND', 'ARM-02') && !mayMake('IND', 'ARM-03') && !!old && !mayMake(old, 'NAV-02') && !mayMake(old, 'ARM-01') && mayMake(old, 'VEH-02'), `who starts with what follows what it knows; lorries and carriers are open to all (not ${useWorldStore.getState().nations.get(old)?.name})`);
+    ok(MODELS.filter((m) => !isRetired(m.code) && m.tech && (SHIPS[m.code] || VEHICLES[m.code])).every((m) => (modelWhyNot('NGA', m) === null) === (knows('NGA', m.tech!) || mayBuild('NGA', m.code))), 'and nothing but the research or a licence decides it');
   });
 
   run('arms: 26. a naval shipyard grows out of a naval base and builds a hull over many turns', () => {

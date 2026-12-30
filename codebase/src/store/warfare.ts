@@ -34,7 +34,7 @@ import { useWorldStore, provincesOf } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { pushUnrest } from '@/store/emblemStore';
-import { computingOf, knows, knewAtStart } from '@/store/research';
+import { computingOf, fieldedAtStart, knows } from '@/store/research';
 import { COMPUTING } from '@/config/research';
 import { MISSILES, MISSILE_IDS, START_MISSILES, type MissileId } from '@/config/armsDictionary';
 import { isSea } from '@/sim/naval';
@@ -97,7 +97,7 @@ export function openingRounds(nation: string): Rounds {
   const out = { ...NO_ROUNDS, CRUISE: Math.round(bn * STOCKS.cruisePerBn), SRBM: Math.round(bn * STOCKS.ballisticPerBn), interceptor: Math.round(bn * STOCKS.interceptorPerBn) };
   const all = { cruise: out.CRUISE, ballistic: out.SRBM };
   for (const [id, share] of Object.entries(START_MISSILES.split) as [MissileId, number][]) {
-    if (!knewAtStart(nation, MISSILES[id].tech!)) continue;
+    if (!fieldedAtStart(nation, MISSILES[id].tech!)) continue;
     const n = Math.round(all[classOf(id)] * share);
     out[id] = n; out[classOf(id) === 'cruise' ? 'CRUISE' : 'SRBM'] -= n;
   }

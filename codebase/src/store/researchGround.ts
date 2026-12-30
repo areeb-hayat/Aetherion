@@ -5,7 +5,13 @@ import { domainOfType } from '@/sim/units';
 import { workingAt } from '@/store/buildingWork';
 import { addStudy, kindOfPlant, lineOf, plantsOf } from '@/store/plants';
 import { doneBy } from '@/store/projects';
-import { ground, makesComputing } from '@/store/research';
+import { spendTreasury } from '@/engine/engineSingleton';
+import { nationLedger } from '@/sim/nationLedger';
+import { labBills } from '@/sim/worksChannel';
+import { aiPay } from '@/store/aiTreasury';
+import { playerActor } from '@/store/diplomacyStore';
+import { ground, labBill, makesComputing } from '@/store/research';
+import { useSimStore } from '@/store/simStore';
 import { spendBag, stockOf } from '@/store/stockpiles';
 import { useUnitStore } from '@/store/unitStore';
 import type { StockId } from '@/config/stockpiles';
@@ -30,5 +36,8 @@ ground.factories = (n) => [...new Set(plantsOf(n).flatMap((s) => lineOf(s.id).st
 ground.short = (n, bag) => (Object.entries(bag) as [StockId, number][]).find(([id, v]) => stockOf(n, id) < v)?.[0] ?? null;
 ground.take = (n, bag) => { if (Object.keys(bag).length) spendBag(n, bag, 'Research'); };
 ground.add = addStudy;
+ground.income = (n) => (nationLedger(n)?.revenue.total ?? 0) / 52;
+ground.pay = (n, money) => { if (n !== playerActor()) return aiPay(n, money); if (useSimStore.getState().treasury < money) return false; spendTreasury(money, 'study'); return true; };
+labBills.next = labBill;
 /** A base on the Moon counts and reckons for the whole country. */
 makesComputing.of = (n) => (doneBy(n).space !== undefined ? COMPUTING.moon : 0);

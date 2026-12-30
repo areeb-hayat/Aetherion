@@ -14,7 +14,7 @@ import { bagGoods } from '@/lib/amount';
 import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import type { Bits } from '@/sim/bits';
-import { isAtom, atomBill, factoryBills, jobKinds, nextTurnHas, officesSlow, type Due } from '@/sim/worksChannel';
+import { isAtom, atomBill, factoryBills, jobKinds, labBills, nextTurnHas, officesSlow, type Due } from '@/sim/worksChannel';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
 import { playerActor } from '@/store/diplomacyStore';
@@ -280,7 +280,8 @@ export function nextBills(): { asked: number; money: Partial<Record<MoneyCause, 
   const dues = duesNext(me), have = nextTurnHas.goods(me), { go, stop } = settle(dues, nextTurnHas.money(), (id) => have[id] ?? 0);
   const cash: Partial<Record<MoneyCause, number>> = {}, bag: Bag = {};
   for (const d of go) { cash[d.cause] = (cash[d.cause] ?? 0) + d.money; addTo(bag, d.bag); }
-  return { asked: dues.reduce((n, d) => n + d.money, 0), money: cash, bag, stops: stop.length };
+  const labs = labBills.next(me); if (labs > 0) cash.study = labs;
+  return { asked: dues.reduce((n, d) => n + d.money, 0) + labs, money: cash, bag, stops: stop.length };
 }
 const nothing = () => {};
 function duesNext(nation: string): Due[] {

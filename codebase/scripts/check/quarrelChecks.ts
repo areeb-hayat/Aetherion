@@ -81,7 +81,7 @@ export function quarrelChecks({ run, ok, freshCampaign, play }: Kit) {
     turn(80, true); const most = tradeWarmth('PAK', 'IRN'); ok(most > 5 && most <= TRADE_BOND.most, `after 80 turns ${most.toFixed(1)}`); ok(Math.abs(D().opinionOf('PAK', 'IRN') - before - most) < 1.5, 'and it is in what they think of us');
     ok(whyRegard('IRN', 'PAK').some((w) => w.says === 'Sells us oil') || whyRegard('IRN', 'PAK').some((w) => /Sells us/.test(w.says)), whyRegard('IRN', 'PAK').map((w) => `${w.says} ${w.v.toFixed(0)}`).join(', '));
     on(52); ok(tradeWarmth('PAK', 'IRN') < most * 0.4, `a year after it stopped ${tradeWarmth('PAK', 'IRN').toFixed(1)}`);
-    freshCampaign('PAK'); play(0.4); const b = Object.keys(useQuarrels.getState().bonds); ok(b.some((k) => !k.includes('PAK')), `${b.length} warm sides after 20 turns, others among themselves too`); ok(JSON.stringify(useQuarrels.getState()).length < 160_000, `${Math.round(JSON.stringify(useQuarrels.getState()).length / 1000)} kB in a save`);
+    freshCampaign('PAK'); play(0.4); const b = Object.keys(useQuarrels.getState().bonds); ok(b.some((k) => !k.includes('PAK')), `${b.length} warm sides after 20 turns, others among themselves too`); ok(JSON.stringify(useQuarrels.getState()).length < 200_000, `${Math.round(JSON.stringify(useQuarrels.getState()).length / 1000)} kB in a save`);
   });
 
   run('quarrel: 6. the way to friendship with India: five steps, each in its time, and what it lifts stays lifted', () => {

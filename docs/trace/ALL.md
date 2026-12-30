@@ -375,3 +375,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | A report finds its place by the province, town or unit it names | `alerts: 1.` |
 | The place carries a sign until it is seen; one kind in one region is one sign | `alerts: 2.` |
 | Every alert with a place has a button that goes there; open matters stand on the map | `alerts: 3.` |
+| Technology first, then the design, then the factory, then the unit; who knows what is as in the world | `chain: 1.` |
+| About a hundred turns to a jet fighter of our own; it costs prestige, money and goods | `chain: 2.` |
+| Among the first with something great brings prestige back; the way there can be begun in one go | `chain: 3.` |
+| Any number of projects at once; beyond what the universities carry all go slower | `projects: any number at once` |

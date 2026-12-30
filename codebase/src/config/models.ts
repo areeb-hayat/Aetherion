@@ -52,7 +52,7 @@ const bomb = { munition: 'MUN-01' }, cm = { munition: 'MUN-02' }, bm = { munitio
 
 export const MODELS: ModelDef[] = [
   // armour
-  m('ARM-01', 'Cast-turret tank', 'ARMOURED', 2026, 2, 0.6, 0.8, 60, 2),
+  m('ARM-01', 'Cast-turret tank', 'ARMOURED', 2026, 2, 0.6, 0.8, 60, 2, { tech: 'castTanks' }),
   m('ARM-02', 'Main battle tank', 'ARMOURED', 2026, 3, 1, 1, 70, 3, { tech: 'battleTanks' }),
   m('ARM-03', 'Unmanned-turret tank', 'ARMOURED', 2028, 4.5, 1.3, 1.3, 75, 4, { tech: 'newTanks' }),
   m('ARM-04', 'Light tank', 'ARMOURED', 2026, 2.5, 0.6, 0.7, 90, 2, { tech: 'lightTanks' }),
@@ -64,7 +64,7 @@ export const MODELS: ModelDef[] = [
   m('ATK-04', 'Gunship', 'STRIKE', 2026, 4, 0.8, 1, 480, 700, { tech: 'gunships' }),
   m('AIR-02', 'Multirole fighter', 'FIGHTER', 2026, 3.5, 1, 1, 2100, 800, { tech: 'multirole', ...bomb }),
   m('AIR-03', 'Stealth fighter', 'FIGHTER', 2026, 4.5, 1.5, 1.4, 1900, 1100, { tech: 'stealthFighter', ...bomb }),
-  m('ATK-01', 'Ground attack jet', 'STRIKE', 2026, 3, 0.8, 0.8, 800, 500, bomb),
+  m('ATK-01', 'Ground attack jet', 'STRIKE', 2026, 3, 0.8, 0.8, 800, 500, { tech: 'attackJets', ...bomb }),
   m('ATK-02', 'Sixth-generation fighter', 'FIGHTER', 2032, 4.8, 2, 1.8, 2400, 1500, { tech: 'sixthGen', ...cm }),
   // bombers
   m('BMB-02', 'Jet strategic bomber', 'BOMBER', 2026, 3, 1, 1, 900, 3000, { tech: 'bombers', ...cm }),
@@ -74,17 +74,17 @@ export const MODELS: ModelDef[] = [
   m('DRN-03', 'Drone swarm', 'DRONE_STRIKE', 2027, 3.5, 0.8, 0.6, 200, 600, { tech: 'swarms' }),
   m('DRN-02', 'Loyal wingman', 'FIGHTER', 2029, 4.5, 0.6, 0.7, 1000, 900, { tech: 'wingmen', ...cm }),
   // helicopters
-  m('HEL-01', 'Attack helicopter', 'HELICOPTER', 2026, 3, 1, 1, 280, 250, cm),
+  m('HEL-01', 'Attack helicopter', 'HELICOPTER', 2026, 3, 1, 1, 280, 250, { tech: 'helicopters', ...cm }),
   // vehicles
   m('VEH-01', 'Infantry fighting vehicle', 'MECHANISED', 2026, 3, 1.15, 1.1, 90, 3, { tech: 'fightingVehicles' }),
   m('VEH-02', 'Wheeled carrier', 'MECHANISED', 2026, 3, 0.85, 0.85, 110, 2),
   // fires and air defence
   m('FIR-01', 'Towed howitzer', 'ARTILLERY', 2026, 2, 0.6, 0.6, 70, 40),
   m('FIR-02', 'Self-propelled gun', 'ARTILLERY', 2026, 3, 1, 1, 80, 60, { tech: 'mobileGuns' }),
-  m('FIR-03', 'Missile launcher', 'CRUISE', 2026, 3.5, 1, 1, 70, 1000, { ...cm }),
+  m('FIR-03', 'Missile launcher', 'CRUISE', 2026, 3.5, 1, 1, 70, 1000, { tech: 'cruiseMissiles', ...cm }),
   m('ADA-01', 'Rocket artillery', 'ARTILLERY', 2026, 3, 1.2, 1.2, 80, 90, { tech: 'rocketGuns' }),
-  m('ADA-02', 'Medium-range air defence', 'SAM_MEDIUM', 2026, 3, 1, 1, 70, 70, sam),
-  m('ADA-03', 'Long-range air defence', 'SAM_LONG', 2026, 3.5, 1, 1, 60, 150, { tech: 'launchers', ...sam }),
+  m('ADA-02', 'Medium-range air defence', 'SAM_MEDIUM', 2026, 3, 1, 1, 70, 70, { tech: 'airDefence', ...sam }),
+  m('ADA-03', 'Long-range air defence', 'SAM_LONG', 2026, 3.5, 1, 1, 60, 150, { tech: 'longAirDefence', ...sam }),
   m('ADA-04', 'Ballistic missile launcher', 'BALLISTIC', 2026, 3, 1, 1, 60, 400, { tech: 'launchers', ...bm }),
   m('ADA-05', 'Coastal anti-ship battery', 'COASTAL', 2026, 3, 1, 1, 60, 300, { tech: 'launchers', ...cm }),
   // infantry
@@ -106,7 +106,7 @@ export const MODELS: ModelDef[] = [
   m('NAV-10', 'Light carrier', 'CARRIER', 2026, 3, 0.65, 0.855, 28, 700, { tech: 'carriers', ...bomb }),
   m('NAV-03', 'Fleet carrier', 'CARRIER', 2026, 3.5, 1, 1, 30, 700, { tech: 'carriers', ...bomb }),
   m('NAV-11', 'Supercarrier', 'CARRIER', 2026, 4.3, 1.35, 1.07, 30, 700, { tech: 'superCarriers', ...bomb }),
-  m('NAV-04', 'Corvette', 'FRIGATE', 2026, 2.5, 0.5, 0.45, 27, 4000, cm),
+  m('NAV-04', 'Corvette', 'FRIGATE', 2026, 2.5, 0.5, 0.45, 27, 4000, { tech: 'corvettes', ...cm }),
   m('NAV-05', 'Frigate', 'FRIGATE', 2026, 3, 1, 1, 28, 7000, { tech: 'frigates', ...cm }),
   m('NAV-06', 'Amphibious assault ship', 'AMPHIBIOUS', 2026, 3.5, 1, 1, 22, 9000, { tech: 'amphibious' }),
   m('SUB-01', 'Attack submarine', 'SUBMARINE', 2026, 3, 1, 1, 25, 10000, { tech: 'submarines', ...torp }),

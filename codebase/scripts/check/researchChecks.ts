@@ -9,12 +9,25 @@ import { dutyOf } from '@/store/buildingWork';
 import { formingUnit, modelWhyNot } from '@/store/recruit';
 import { modelByCode } from '@/config/models';
 import { CLOCK, experienceOf } from '@/sim/units';
-import { advance, askedOf, baseTurns, computingOf, goingOn, knows, labTurns, noPlace, placesOf, startResearch, stopResearch, takeApart, techTree, tickResearch, useResearchStore } from '@/store/research';
+import { advance, askedOf, baseTurns, computingOf, goingOn, knows, labTurns, fameFor, foundOut, knewAtStart, labBill, nameFor, placesOf, wayTo, startResearch, stopResearch, takeApart, techTree, tickResearch, useResearchStore } from '@/store/research';
 import { useSimStore } from '@/store/simStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { useUnitStore } from '@/store/unitStore';
 import { provincesOf } from '@/store/worldStore';
-import { workedOn } from '@/store/plants';
+import { mayMake, workedOn } from '@/store/plants';
+import { MODELS } from '@/config/models';
+import { isRetired } from '@/config/unitSpecs';
+import { gainPrestige, losePrestige, prestigeOf } from '@/store/prestige';
+import { nextBills } from '@/store/works';
+import { useWorldStore } from '@/store/worldStore';
+import { ResearchPage } from '@/features/pages/ResearchPage';
+import { renderToString } from 'react-dom/server';
+import { createElement } from 'react';
+
+/** It has all that goes before these, as if it had found it out. */
+export const learnWay = (n: string, ...ids: string[]): void => { const all = new Set(ids.flatMap((id) => [...deep(id)].filter((x) => x !== id))); useResearchStore.setState((s) => ({ done: { ...s.done, [n]: [...new Set([...(s.done[n] ?? []), ...all])] } })); };
+const deep = (id: string, out = new Set<string>()): Set<string> => { if (!out.has(id)) { out.add(id); for (const n of TECHS.find((x) => x.id === id)!.needs) deep(n, out); } return out; };
+const buildable = (n: string, code: string): boolean => { const t = BUILDING_BY_CODE.get(code)!.tech; return !t || knows(n, t); };
 
 type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: string) => void; freshCampaign: (n: string) => void };
 
@@ -29,7 +42,7 @@ export function researchChecks({ run, ok, freshCampaign }: Tools) {
   const start = (n = 'IND') => { freshCampaign(n); useUnitStore.getState().ensureOrbat(n); useSimStore.setState({ gameHours: W, treasury: 2e12 }); addStock(n); };
   const turn = (k = 1, fill: string | null = 'IND') => { for (let i = 0; i < k; i++) { useSimStore.setState({ gameHours: hours() + W }); if (fill) addStock(fill); tickResearch(hours()); } };
 
-  run('projects: nine branches, ten to forty turns, and each one opens something or helps', () => {
+  run('projects: the base technologies and nine branches, ten to forty turns, and each one opens something or helps', () => {
     ok(BRANCHES.every((b) => TECHS.some((t) => t.branch === b)), `${TECHS.length} projects in ${BRANCHES.length} branches`);
     ok(TECHS.every((t) => baseTurns(t) >= PACE.turns[0] && baseTurns(t) <= PACE.turns[1]), 'none is quicker than ten turns or slower than forty in a middling country');
     const idle = TECHS.filter((t) => !isNuclearTech(t.id) && !t.unlocks.length && !t.perk && !TECHS.some((x) => x.needs.includes(t.id)) && !Object.values(DESIGNS).some((d) => d.tech === t.id));
@@ -40,15 +53,35 @@ export function researchChecks({ run, ok, freshCampaign }: Tools) {
     ok(askedOf('IND', 'stealthFighter').length === 3, askedOf('IND', 'stealthFighter').map((a) => `${a.says} ${a.have}/${a.need}`).join(', '));
   });
 
-  run('projects: two places, a third and a fourth with universities; laid aside, nothing is lost', () => {
-    start(); clear('IND', 'CIV-02'); ok(placesOf('IND').all === PLACES.least, 'two without a university');
-    put('IND', 'CIV-02', 3); ok(placesOf('IND').all === 3, 'three with three'); put('IND', 'CIV-02', 3); ok(placesOf('IND').all === 4, 'four with six');
-    const free = techTree('IND').filter((x) => x.state === 'available' && !x.at).slice(0, 5); for (const x of free.slice(0, 4)) ok(startResearch(x.id, 'IND').ok, `starts on ${x.name}`);
-    const r = startResearch(free[4].id, 'IND'); ok(!r.ok && /already/.test(r.reason ?? '') && noPlace('IND') === r.reason, r.reason ?? '');
-    turn(3); const x = free[0], had = goingOn('IND', x.id)!.points; ok(had > 0, 'three turns of work');
-    ok(stopResearch(x.id, 'IND').ok && !goingOn('IND', x.id) && startResearch(free[4].id, 'IND').ok, 'one is laid aside for another');
-    stopResearch(free[4].id, 'IND'); startResearch(x.id, 'IND'); ok(goingOn('IND', x.id)!.points === had, 'taken up again it goes on where it was');
-    turn(labTurns('IND', TECHS.find((q) => q.id === x.id)!)); ok(knows('IND', x.id) && !goingOn('IND', x.id), `${x.name} is known and its place is free`);
+  run('projects: any number at once; beyond what the universities carry all of them go slower; laid aside, nothing is lost', () => {
+    start(); clear('IND', 'CIV-02'); ok(placesOf('IND').all === PLACES.least, 'two at full speed without a university'); put('IND', 'CIV-02', 4); ok(placesOf('IND').all === PLACES.least + 2, 'four with four');
+    const free = techTree('IND').filter((x) => x.state === 'available' && !x.at).slice(0, 8); ok(free.length === 8, free.map((x) => x.name).join(', ')); const x = free[0]; ok(startResearch(x.id, 'IND').ok, x.name); turn(1); const alone = goingOn('IND', x.id)!.points;
+    for (const y of free.slice(1)) ok(startResearch(y.id, 'IND').ok, `and ${y.name}`); ok(placesOf('IND').pace === 0.5, 'eight go at half speed'); turn(1); ok(Math.abs(goingOn('IND', x.id)!.points - alone * 1.5) < 0.1, `and do half the work: ${alone}, then ${goingOn('IND', x.id)!.points} ${goingOn('IND', x.id)!.waits ?? ''}`); const had = goingOn('IND', x.id)!.points;
+    ok(stopResearch(x.id, 'IND').ok && !goingOn('IND', x.id), 'one is laid aside'); const name = prestigeOf(); ok(startResearch(x.id, 'IND').ok && goingOn('IND', x.id)!.points === had && prestigeOf() === name, 'taken up again it goes on where it was, and asks for no name twice');
+    for (const y of free.slice(1)) stopResearch(y.id, 'IND'); turn(labTurns('IND', TECHS.find((q) => q.id === x.id)!)); ok(knows('IND', x.id) && !goingOn('IND', x.id), `${x.name} is known`);
+  });
+
+  run('chain: 1. a technology first, then the design, then the factory, then the unit; who knows what is as in the world', () => {
+    freshCampaign('IND'); const k = (n: string, ...t: string[]) => t.every((x) => knewAtStart(n, x)), no = (n: string, ...t: string[]) => t.every((x) => !knewAtStart(n, x));
+    ok(k('USA', 'jetEngines', 'turbofans', 'stealthFighter', 'superCarriers') && k('CHN', 'stealthFighter') && k('FRA', 'multirole', 'turbofans') && no('FRA', 'stealthFighter') && k('SWE', 'multirole', 'submarines') && no('SWE', 'jetEngines'), 'the great makers');
+    ok(k('IND', 'engines', 'airframes', 'rocketry', 'radar', 'datacentres', 'cruiseMissiles', 'destroyers') && no('IND', 'jetEngines', 'multirole', 'newRadar', 'stealthShaping'), 'India'); ok(no('KEN', 'electronics', 'engines', 'airframes', 'castTanks', 'airDefence') && no('SAU', 'multirole', 'jetEngines', 'battleTanks'), 'Kenya and Saudi Arabia');
+    const lands = [...useWorldStore.getState().nations.keys()], base = TECHS.filter((x) => x.branch === 'Basics'), bad = base.flatMap((x) => lands.filter((n) => knewAtStart(n, x.id) && !x.needs.every((q) => knewAtStart(n, q))).map((n) => `${n} ${x.id}`)); ok(!bad.length, `${base.length} base technologies; whoever knows one knows what it stands on ${bad.slice(0, 5)}`);
+    const units = MODELS.filter((m) => !isRetired(m.code) && !['INF-01', 'INF-05', 'INF-04', 'FIR-01', 'VEH-02'].includes(m.code)); ok(units.every((m) => m.tech && deep(m.tech).size > (STUDIED_AT[m.tech] ? 1 : 0)), `${units.length} units have a design and what goes into it; ${units.filter((m) => !m.tech || (STUDIED_AT[m.tech] && deep(m.tech).size < 2)).map((m) => m.name)}`);
+    ok(mayMake('IND', 'AIR-02') && !knows('IND', 'multirole') && mayMake('SAU', 'AIR-02') && !mayMake('SAU', 'AIR-03'), 'who has the arms and not the knowledge builds one kind under licence'); ok(!mayMake('KEN', 'ARM-01') && !buildable('KEN', 'IND-06') && buildable('KEN', 'CIV-02') && buildable('KEN', 'PWR-01'), 'Kenya can build a university and a coal power station, not an aircraft factory');
+  });
+
+  run('chain: 2. from nothing to a jet fighter of our own takes a middling country about a hundred turns; it costs a name, money and goods', () => {
+    const ways = ['EGY', 'MEX', 'IDN', 'BRA'].map((n) => { freshCampaign(n); put(n, 'CIV-02', 3); const w = wayTo(new Map(techTree(n).map((x) => [x.id, x])), 'multirole'); return { n, w }; }); ok(ways.some((x) => x.w.turns >= 70 && x.w.turns <= 120) && ways.every((x) => x.w.turns >= 35 && x.w.turns <= 130), ways.map((x) => `${x.n} ${x.w.steps.length} steps, ${x.w.turns} turns`).join('; ') + ', then the factory and its first eighteen');
+    start(); put('IND', 'CIV-02', 6); const jet = TECHS.find((x) => x.id === 'jetEngines')!, name = prestigeOf(), cash = useSimStore.getState().treasury; ok(startResearch('jetEngines', 'IND').ok, 'jet engines'); ok(Math.abs(name - prestigeOf() - nameFor(jet)) < 1e-6 && nameFor(jet) >= 3, `${nameFor(jet)} prestige`);
+    const steel = useStockpiles.getState().stock.IND!.STEEL!, ask = labBill('IND'); ok(ask > 1e6 && nextBills().money.study === ask, `${(ask / 1e6).toFixed(0)}M a turn, and the coming turn says so`); turn(1, null); ok(steel - useStockpiles.getState().stock.IND!.STEEL! > 20 && Math.abs(cash - useSimStore.getState().treasury - ask) < ask * 0.01, `money and steel are taken: ${cash - useSimStore.getState().treasury} of ${ask}, steel ${steel - useStockpiles.getState().stock.IND!.STEEL!}`);
+    useSimStore.setState({ treasury: 0 }); const p = goingOn('IND', 'jetEngines')!.points; turn(1); ok(goingOn('IND', 'jetEngines')!.points === p && goingOn('IND', 'jetEngines')!.waits === 'money', 'without money it waits'); useSimStore.setState({ treasury: 1e12 });
+    const poor = prestigeOf(); losePrestige(poor, 'test'); const r = startResearch('turbofans', 'IND'); ok(!r.ok, r.reason ?? ''); const q = startResearch('newRadar', 'IND'); ok(!q.ok && /prestige/.test(q.reason ?? ''), q.reason ?? ''); gainPrestige(poor, 'test');
+  });
+
+  run('chain: 3. among the first with something great brings more prestige than it took; the way there can be begun in one go', () => {
+    start(); const x = TECHS.find((t) => t.id === 'stealthShaping')!; ok(fameFor('IND', x) === 2 * nameFor(x), `stealth materials: ${nameFor(x)} to begin, ${fameFor('IND', x)} back`); ok(fameFor('IND', TECHS.find((t) => t.id === 'jetEngines')!) === 0, 'jet engines: too many know them'); const had = prestigeOf(); foundOut('IND', x.id); ok(prestigeOf() > had, 'it is spoken of');
+    const w = wayTo(new Map(techTree('IND').map((t) => [t.id, t])), 'stealthFighter'); ok(w.steps.includes('jetEngines') && w.steps.indexOf('jetEngines') < w.steps.indexOf('turbofans') && w.steps.includes('multirole') && !w.steps.includes('stealthFighter') && w.turns > 80, `the way to a stealth fighter: ${w.steps.join(', ')}, ${w.turns} turns`);
+    const html = renderToString(createElement(ResearchPage, { me: 'IND' })); ok(/data-branch="Basics"/.test(html) && /at full speed/.test(html), 'and the page shows it');
   });
 
   run('projects: goods are taken every turn, and without them the work waits', () => {

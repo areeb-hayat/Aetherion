@@ -190,7 +190,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   run('arms: 8. seven types of missile, each with its own reach, research and price', () => {
     ok(MISSILE_IDS.map((id) => MISSILES[id].reach).join() === [2, 5, 2, 7, 4, 15, 10].join(), 'reaches of 2, 5, 2, 7, 4, 15 and 10 provinces');
     const year = (id: MissileId) => TECHS.find((t) => t.id === MISSILES[id].tech)?.year, needs = (id: MissileId) => TECHS.find((t) => t.id === MISSILES[id].tech)?.needs.join();
-    ok(!MISSILES.SRBM.tech && !MISSILES.CRUISE.tech && year('ANTI_SHIP') === 2026 && year('MRBM') === 2028 && year('FAST_CRUISE') === 2029 && year('IRBM') === 2032 && year('GLIDER') === 2034, 'two are open to all, the rest open in 2026, 2028, 2029, 2032 and 2034');
+    ok(year('SRBM') === 2026 && year('CRUISE') === 2026 && year('ANTI_SHIP') === 2026 && year('MRBM') === 2028 && year('FAST_CRUISE') === 2029 && year('IRBM') === 2032 && year('GLIDER') === 2034, 'the first three open at once, the rest in 2028, 2029, 2032 and 2034');
     ok(needs('IRBM') === 'mediumMissiles' && needs('GLIDER') === 'mediumMissiles,fastCruise', 'the long one needs the medium one; the glider needs that and the fast cruise missile');
     for (const id of MISSILE_IDS) { const m = MISSILES[id]; ok(m.cost > 0 && m.perTurn > 0 && Object.keys(m.needs).filter((k) => MADE.includes(k as never)).length === 4 && !WORDS.test(m.name + ' ' + m.short), `${m.name}: ${m.cost / 1e6} million, ${m.perTurn} a turn on a line`); }
     ok(TECHS.filter((t) => ARMS_BRANCH.has(t.branch)).every((t) => !WORDS.test(`${t.name} ${t.says}`) && t.says.length <= 120), 'the research says what it gives in plain words');
@@ -199,14 +199,14 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
 
   run('arms: 9. a country starts with what its forces imply, and learns the rest', () => {
     start('IND');
-    ok(knows('USA', 'longMissiles') && !knows('USA', 'gliders') && !knows('IND', 'mediumMissiles') && knows('IND', 'antiShip') && !knows('NGA', 'antiShip'), 'the United States opens with the long missiles and nobody with gliders; India with the anti-ship missile, Nigeria without');
+    ok(knows('USA', 'longMissiles') && !knows('USA', 'gliders') && knows('IND', 'mediumMissiles') && !knows('EGY', 'mediumMissiles') && knows('IND', 'antiShip') && !knows('NGA', 'antiShip'), 'the United States opens with the long missiles and nobody with gliders; India with the anti-ship missile, Nigeria without');
     const before = ['USA', 'CHN', 'IND', 'PAK'].map((n) => roundsByClass(n));
     ok(before.every((s, i) => { const bn = openingRounds(['USA', 'CHN', 'IND', 'PAK'][i]); return s.cruise === bn.CRUISE + bn.ANTI_SHIP + bn.FAST_CRUISE && s.ballistic > 0; }), 'the stock by class is the sum of its types');
-    ok(openingRounds('USA').IRBM > 0 && openingRounds('IND').MRBM === 0 && openingRounds('IND').ANTI_SHIP > 0, 'and only of types it knows');
-    ok(techTree('IND').find((t) => t.id === 'mediumMissiles')!.state !== 'known' && techTree('USA').find((t) => t.id === 'mediumMissiles')!.state === 'known', 'the research screen says the same');
-    ok(!mayMake('IND', 'MRBM') && mayMake('IND', 'CRUISE'), 'India cannot make a medium-range missile yet');
-    useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['mediumMissiles'] } }));
-    ok(mayMake('IND', 'MRBM'), 'with the research it can');
+    ok(openingRounds('USA').IRBM > 0 && openingRounds('IND').MRBM > 0 && openingRounds('IND').GLIDER === 0 && openingRounds('IND').ANTI_SHIP > 0, 'and only of types it knows');
+    ok(techTree('IND').find((t) => t.id === 'gliders')!.state !== 'known' && techTree('USA').find((t) => t.id === 'mediumMissiles')!.state === 'known', 'the research screen says the same');
+    ok(!mayMake('IND', 'GLIDER') && mayMake('IND', 'CRUISE'), 'India cannot make a glider yet');
+    useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['gliders'] } }));
+    ok(mayMake('IND', 'GLIDER'), 'with the research it can');
     const owners = new Set(plantsOf().filter((s) => s.code === PLANTS.MISSILE.code).map((s) => s.nation));
     ok(['USA', 'CHN', 'RUS', 'IND', 'PAK', 'IRN', 'PRK', 'ISR', 'KOR'].every((n) => owners.has(n)) && !owners.has('CHE') && plantsOf('USA').filter((s) => s.code === PLANTS.MISSILE.code).length === PLANTS.MISSILE.most, `${owners.size} countries open with a missile factory`);
     ok(plantsOf().every((s) => s.seed), 'and they are part of what those countries already had');
@@ -238,7 +238,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   run('arms: 11. another design takes turns and money; so does another line; a plant makes only missiles', () => {
     start('IND'); rich('IND'); noJets('IND'); rounds('IND', {});
     const s = plant('IND'), t = PLANTS.MISSILE;
-    ok(!setDesign(s.id, 'MRBM').ok && /research/i.test(setDesign(s.id, 'MRBM').reason!) && !setDesign(s.id, 'TANK').ok, `refused: ${setDesign(s.id, 'MRBM').reason}`);
+    ok(!setDesign(s.id, 'GLIDER').ok && /research/i.test(setDesign(s.id, 'GLIDER').reason!) && !setDesign(s.id, 'TANK').ok, `refused: ${setDesign(s.id, 'GLIDER').reason}`);
     const m0 = useSimStore.getState().treasury;
     ok(setDesign(s.id, 'SRBM').ok && Math.abs(m0 - useSimStore.getState().treasury - t.tool.cost / t.tool.turns) < 1, 'turned over to the short ballistic missile, the first turn of it paid'); const go = (n: number) => { for (let i = 0; i < n; i++) { useSimStore.setState((x) => ({ gameHours: x.gameHours + 168 })); tickPlants(); } }, had = () => roundsOf('IND').SRBM + lineOf(s.id).part; let last = 0; orderMade(s.id, null);
     tickPlants();
@@ -311,7 +311,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     flushDeferred();
     const kept = localStorage.getItem('aetherion-plants')!, war1 = localStorage.getItem('aetherion-warfare')!;
     ok(kept.includes('part') && war1.includes('silos') && JSON.stringify(captureCampaign(localStorage)).includes('aetherion-plants'), 'the lines, the types and the silos are in the save');
-    ok(plantsOf().filter((s) => s.code === PLANTS.MISSILE.code).every((s) => lineOf(s.id).level <= PLANTS.MISSILE.most && roundsOf(s.nation)[lineOf(s.id).design as MissileId] < SALVO + Math.max(keepOf(s.nation, lineOf(s.id)), openingRounds(s.nation)[lineOf(s.id).design as MissileId])), 'and no plant runs past what it was told to keep');
+    ok(plantsOf().filter((s) => s.code === PLANTS.MISSILE.code).every((s) => lineOf(s.id).level <= PLANTS.MISSILE.most && roundsOf(s.nation)[lineOf(s.id).design as MissileId] < SALVO * plantsOf(s.nation).filter((x) => x.code === s.code).length + Math.max(keepOf(s.nation, lineOf(s.id)), openingRounds(s.nation)[lineOf(s.id).design as MissileId])), 'and no plant runs past what it was told to keep');
     void usePlants;
   });
 
@@ -328,7 +328,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     ok(AIRCRAFT['AIR-02'].perTurn === 1 && AIRCRAFT['BMB-02'].perTurn === 0.4 && UNIT_OF.AIRCRAFT.size === 18, 'a line makes a fighter a turn, two bombers in five; eighteen make a squadron');
     for (const t of TECHS.filter((x) => x.unlocks.some((u) => AIRCRAFT[u]))) ok(ARMS_BRANCH.has(t.branch) && t.unlocks.every((u) => AIRCRAFT[u].tech === t.id && MODELS.find((m) => m.code === u)!.year <= Math.max(t.year, 2026)) && !WORDS.test(`${t.name} ${t.says}`), `${t.name}: ${t.says}`);
     start('IND');
-    ok(knows('IND', 'multirole') && !knows('IND', 'stealthFighter') && knows('USA', 'stealthFighter') && knows('CHN', 'stealthFighter') && !knows('NGA', 'multirole') && !knows('USA', 'sixthGen'), 'who starts with what follows the generation of its forces');
+    ok(!knows('IND', 'multirole') && mayMake('IND', 'AIR-02') && knows('FRA', 'multirole') && !knows('IND', 'stealthFighter') && knows('USA', 'stealthFighter') && knows('CHN', 'stealthFighter') && !knows('NGA', 'multirole') && !knows('USA', 'sixthGen'), 'who starts with what follows what it knows');
     const x = MODELS.find((m) => m.code === 'AIR-03')!;
     ok(/research/i.test(modelWhyNot('IND', x) ?? ''), `India: ${modelWhyNot('IND', x)}`);
     useResearchStore.setState((s) => ({ done: { ...s.done, IND: ['stealthFighter'] } }));

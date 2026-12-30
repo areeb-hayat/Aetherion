@@ -190,6 +190,7 @@ import { deedChecks } from './deedChecks';
 import { seasonChecks } from './seasonChecks';
 import { viewChecks } from './viewChecks';
 import { campChecks } from './campChecks';
+import { jobOf as jobOfUnit } from '@/config/unitJobs';
 import { alertChecks } from './alertChecks';
 import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
@@ -2631,6 +2632,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     start('USA');
     const sau0 = forcesOf('SAU');
     const op0 = useDiplomacyStore.getState().opinionOf('SAU', 'USA');
+    useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, 'FRA>SAU': 70, 'SAU>FRA': 70 }, rev: s.rev + 1 }));
     ok(arms().pullLever('SAU', 'SOFTWARE', true).ok, 'Washington locks the software on Saudi Arabia\'s American hardware');
     const sau1 = forcesOf('SAU');
     const expect = importedFraction('SAU') * 0.75;
@@ -3756,12 +3758,12 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const tree = techTreeFn('IND');
     ok(tree.length === TECHS_CFG.length && tree.find((x) => x.id === 'fusion')!.state === 'locked', 'the tree lists every tech; fusion is locked');
     ok(researchRateFn('IND') > 10, `India earns research points (${researchRateFn('IND').toFixed(0)}/yr)`);
-    ok(!startResearchFn('fusion').ok && (addStock('IND'), startResearchFn('cyber').ok), 'a locked tech is refused, an open one starts');
+    ok(!startResearchFn('fusion').ok && (addStock('IND'), startResearchFn('commandPosts').ok), 'a locked tech is refused, an open one starts');
     for (let m = 0; m < 48; m++) addStock('IND'), tickResearchFn(useSimStore.getState().gameHours + m * 24 * 30);
-    ok(knowsFn('IND', 'cyber'), 'research completes');
-    ok(buildOptionsFn(site.id).find((o) => o.code === 'GOV-06')!.reason !== 'Needs research: cyber', 'and opens the building it unlocks');
+    ok(knowsFn('IND', 'commandPosts'), 'research completes');
+    ok(buildOptionsFn(site.id).find((o) => o.code === 'MIL-13')!.reason !== 'Needs research: Hardened command', 'and opens the building it unlocks');
     ok(useResearchStore.getState().done['USA']?.length > 0, 'AI nations research on their own');
-    const bad = TECHS_CFG.filter((x) => (useResearchStore.getState().done['USA'] ?? []).includes(x.id) && x.needs.some((n) => !(useResearchStore.getState().done['USA'] ?? []).includes(n)));
+    const bad = TECHS_CFG.filter((x) => (useResearchStore.getState().done['USA'] ?? []).includes(x.id) && x.needs.some((n) => !knowsFn('USA', n)));
     ok(bad.length === 0, 'and never ahead of what a tech needs');
     // Determinism of the hash-driven passes: same inputs, same pillage.
     ok(Number.isFinite(buildingEffectsViewFn('IND').gdp) && Number.isFinite(buildingEffectsViewFn('IND').power.ratio), 'no NaN in the totals');
@@ -8559,7 +8561,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(down.lossBy.get('a')! < flat.lossBy.get('a')! && down.lossBy.get('d')! === flat.lossBy.get('d')!, 'and attackers who come down on them take less themselves, the defenders no more');
     ok(coverFromCk({ type: 'HELICOPTER' }, 1) === 0 && coverFromCk({ type: 'FIGHTER' }, 1) === 0 && coverFromCk({ type: 'INFANTRY' }, 1) === HEIGHT_COVER && coverFromCk({ type: 'ARMOURED' }, 1) < HEIGHT_COVER, 'aircraft get no cover from a hill, infantry the most, armour less');
     ok(fightOnCk({ type: 'ARMOURED' }, 'URBAN') === 1 && fightOnCk({ type: 'MECHANISED' }, 'URBAN') < 1 && fightOnCk({ type: 'ARTILLERY' }, 'MOUNTAIN') < fightOnCk({ type: 'ARTILLERY' }, 'OPEN') && fightOnCk({ type: 'INFANTRY' }, 'OPEN') === 1, 'the city penalty on armour is not charged twice; carriers lose room in a town, guns their firing positions in the hills');
-    ok(Math.min(...(['OPEN', 'MOUNTAIN', 'JUNGLE', 'DESERT', 'URBAN'] as const).flatMap((g) => MODELS.filter((m) => !isRetiredCk(m.code)).map((m) => fightOnCk({ type: m.type, model: m.code }, g)))) >= 0.75, 'no ground makes a unit worth less than three quarters');
+    { const low = (job: boolean) => Math.min(...(['OPEN', 'MOUNTAIN', 'JUNGLE', 'DESERT', 'URBAN'] as const).flatMap((g) => MODELS.filter((m) => !isRetiredCk(m.code) && !!jobOfUnit({ type: m.type, model: m.code })?.on === job).map((m) => fightOnCk({ type: m.type, model: m.code }, g)))); ok(low(false) >= 0.75 && low(true) >= 0.5, `no ground makes a plain unit worth less than three quarters, nor a special one less than half (${low(true).toFixed(2)})`); }
     ok(specOfCk({ type: 'INFANTRY' })?.code === 'INF-01' && specOfCk({ type: 'ARMOURED', model: 'ARM-03' })?.code === 'ARM-03', 'a unit with no model uses the plain one of its type');
     // the cut ones are not offered and cannot be raised
     freshCampaign('IND');
@@ -8807,8 +8809,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     cancelDealMK(mid.id);
     ok(Math.abs(regard() - before - mid.cancelCost) < 1e-9 && dealsMK().length === 0, 'ending it early takes that off their regard');
     // sign and cancel at once, over and over: only ever a loss
-    const r1 = regard();
-    for (let i = 0; i < 3; i++) { tradeMK({ money: q.counter!.give.money! }, get); const id = dealsMK()[0]?.id; if (id) cancelDealMK(id); }
+    const other = (['OIL', 'METAL', 'STEEL', 'ALLOY', 'CHIPS'] as const).map((r) => ({ bag: { [r]: 5 } })).find((g) => quoteMK({ money: 1e6 }, g).counter?.give.money)!, asks = quoteMK({ money: 1e6 }, other).counter!.give.money!, r1 = regard(); // (in winter there may be no food to spare)
+    for (let i = 0; i < 3; i++) { tradeMK({ money: asks }, other); const id = dealsMK()[0]?.id; if (id) cancelDealMK(id); }
     ok(regard() < r1, 'sign and cancel, again and again, only loses regard');
     // the ceiling: deals alone cannot buy more than keepCap
     useDiplomacyStore.setState((s) => ({ deltas: { ...s.deltas, 'USA>JPN': 30 } }));

@@ -51,6 +51,7 @@ export const PLANTS: Record<PlantKind, { code: string; tool: { turns: number; co
 };
 /** What a factory works out for itself (docs/SPEC_LIVING_MAP.md, owner 2026-12-24): every arms technology, and the kind of factory that finds it out. The rest is the country's own research (config/research). */
 export const STUDIED_AT: Readonly<Record<string, PlantKind>> = {
+  shortMissiles: 'MISSILE', cruiseMissiles: 'MISSILE', airDefence: 'MISSILE', longAirDefence: 'MISSILE', attackJets: 'AIRCRAFT', helicopters: 'AIRCRAFT', castTanks: 'VEHICLE', corvettes: 'SHIP',
   antiShip: 'MISSILE', mediumMissiles: 'MISSILE', fastCruise: 'MISSILE', longMissiles: 'MISSILE', gliders: 'MISSILE',
   multirole: 'AIRCRAFT', bombers: 'AIRCRAFT', stealthFighter: 'AIRCRAFT', stealthBomber: 'AIRCRAFT', wingmen: 'AIRCRAFT', sixthGen: 'AIRCRAFT', interceptors: 'AIRCRAFT', stealthStrike: 'AIRCRAFT', gunships: 'AIRCRAFT', attackDrones: 'AIRCRAFT', swarms: 'AIRCRAFT',
   frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', superCarriers: 'SHIP', missileSubs: 'SHIP', missileBoats: 'SHIP', cruisers: 'SHIP', landingShips: 'SHIP',
@@ -75,8 +76,8 @@ export type MissileId = 'SRBM' | 'CRUISE' | 'ANTI_SHIP' | 'MRBM' | 'FAST_CRUISE'
 export interface Missile extends Design { short: string; reach: number; as: 'BALLISTIC' | 'CRUISE'; land: number; ships: number; dodge: number }
 const M = (m: Omit<Missile, 'kind'>): Missile => ({ ...m, kind: 'MISSILE' });
 export const MISSILES: Record<MissileId, Missile> = {
-  SRBM:        M({ name: 'Short-range ballistic missile',        short: 'Short ballistic',        reach: 2,  as: 'BALLISTIC', land: 1,   ships: 0,   dodge: 0,    cost: 3e6,  needs: { STEEL: 0.4, ALLOY: 0.3, CHIPS: 0.15, BLAST: 0.5 }, perTurn: 6 }),
-  CRUISE:      M({ name: 'Cruise missile',                       short: 'Cruise',                 reach: 5,  as: 'CRUISE',    land: 1,   ships: 1,   dodge: 0,    cost: 2e6,  needs: { STEEL: 0.2, ALLOY: 0.4, CHIPS: 0.2, BLAST: 0.3 }, perTurn: 6 }),
+  SRBM:        M({ name: 'Short-range ballistic missile',        short: 'Short ballistic',        reach: 2,  as: 'BALLISTIC', land: 1,   ships: 0,   dodge: 0, tech: 'shortMissiles',    cost: 3e6,  needs: { STEEL: 0.4, ALLOY: 0.3, CHIPS: 0.15, BLAST: 0.5 }, perTurn: 6 }),
+  CRUISE:      M({ name: 'Cruise missile',                       short: 'Cruise',                 reach: 5,  as: 'CRUISE',    land: 1,   ships: 1,   dodge: 0, tech: 'cruiseMissiles',    cost: 2e6,  needs: { STEEL: 0.2, ALLOY: 0.4, CHIPS: 0.2, BLAST: 0.3 }, perTurn: 6 }),
   ANTI_SHIP:   M({ name: 'Anti-ship missile',                    short: 'Anti-ship',              reach: 2,  as: 'CRUISE',    land: 0,   ships: 1.6, dodge: 0.1,  tech: 'antiShip',       cost: 2e6,  needs: { STEEL: 0.2, ALLOY: 0.4, CHIPS: 0.3, BLAST: 0.3 }, perTurn: 6 }),
   MRBM:        M({ name: 'Medium-range ballistic missile',       short: 'Medium ballistic',       reach: 7,  as: 'BALLISTIC', land: 1.2, ships: 0,   dodge: 0.1,  tech: 'mediumMissiles', cost: 8e6,  needs: { STEEL: 0.6, ALLOY: 0.6, CHIPS: 0.3, BLAST: 1 }, perTurn: 4 }),
   FAST_CRUISE: M({ name: 'Supersonic cruise missile',            short: 'Supersonic cruise',      reach: 4,  as: 'CRUISE',    land: 1.1, ships: 1.3, dodge: 0.45, tech: 'fastCruise',     cost: 5e6,  needs: { STEEL: 0.3, ALLOY: 0.7, CHIPS: 0.5, BLAST: 0.5 }, perTurn: 4 }),
@@ -85,7 +86,7 @@ export const MISSILES: Record<MissileId, Missile> = {
 };
 /** What stops them: made in the same factories, kept with the missiles (store/warfare), spent by every air defence that shoots. */
 export const INTERCEPTOR = 'INTERCEPTOR';
-const INTERCEPT: Design = { name: 'Interceptor missile', kind: 'MISSILE', cost: 1.5e6, needs: { STEEL: 0.1, ALLOY: 0.2, CHIPS: 0.25, BLAST: 0.1 }, perTurn: 12 };
+const INTERCEPT: Design = { name: 'Interceptor missile', kind: 'MISSILE', tech: 'airDefence', cost: 1.5e6, needs: { STEEL: 0.1, ALLOY: 0.2, CHIPS: 0.25, BLAST: 0.1 }, perTurn: 12 };
 export const MISSILE_IDS = Object.keys(MISSILES) as MissileId[];
 export const isMissileId = (id: string): id is MissileId => id in MISSILES;
 
@@ -97,13 +98,13 @@ const A = (name: string, cost: number, perTurn: number, needs: Bag, tech?: strin
 export const AIRCRAFT: Readonly<Record<string, Design>> = {
   'AIR-02': A('Multirole fighter',        80e6,  1,   { STEEL: 0.5, ALLOY: 2,   CHIPS: 1,   BLAST: 0.2, RARE: 0.3 }, 'multirole'),
   'AIR-03': A('Stealth fighter',          110e6, 1,   { STEEL: 0.5, ALLOY: 2.5, CHIPS: 1.6, BLAST: 0.2, RARE: 0.6 }, 'stealthFighter'),
-  'ATK-01': A('Ground attack jet',        45e6,  1,   { STEEL: 1,   ALLOY: 1.5, CHIPS: 0.5, BLAST: 0.3, RARE: 0.1 }),
+  'ATK-01': A('Ground attack jet',        45e6,  1,   { STEEL: 1,   ALLOY: 1.5, CHIPS: 0.5, BLAST: 0.3, RARE: 0.1 }, 'attackJets'),
   'AIR-04': A('Interceptor',              60e6,  1.2, { STEEL: 0.6, ALLOY: 1.8, CHIPS: 0.8, BLAST: 0.2, RARE: 0.2 }, 'interceptors'),
   'ATK-03': A('Stealth strike jet',       130e6, 0.9, { STEEL: 0.6, ALLOY: 2.6, CHIPS: 1.5, BLAST: 0.3, RARE: 0.6 }, 'stealthStrike'),
   'ATK-04': { ...A('Gunship',             90e6,  0.6, { STEEL: 2,   ALLOY: 3,   CHIPS: 0.8, BLAST: 0.8, RARE: 0.1 }, 'gunships'), size: 9 },
   'DRN-01': A('Attack drone',             12e6,  3,   { STEEL: 0.1, ALLOY: 0.5, CHIPS: 0.5, BLAST: 0.1, RARE: 0.1 }, 'attackDrones'),
   'DRN-03': { ...A('Drone swarm',         6e6,   4,   { STEEL: 0.2, ALLOY: 0.3, CHIPS: 0.6, BLAST: 0.4, RARE: 0.05 }, 'swarms'), size: 18 },
-  'HEL-01': A('Attack helicopter',        35e6,  1.5, { STEEL: 0.5, ALLOY: 0.8, CHIPS: 0.5, BLAST: 0.2, RARE: 0.1 }),
+  'HEL-01': A('Attack helicopter',        35e6,  1.5, { STEEL: 0.5, ALLOY: 0.8, CHIPS: 0.5, BLAST: 0.2, RARE: 0.1 }, 'helicopters'),
   'BMB-02': A('Jet strategic bomber',     350e6, 0.4, { STEEL: 3,   ALLOY: 7,   CHIPS: 2.5, BLAST: 1,   RARE: 0.5 }, 'bombers'),
   'DRN-02': A('Loyal wingman',            25e6,  2,   { STEEL: 0.2, ALLOY: 0.9, CHIPS: 0.9, BLAST: 0.1, RARE: 0.2 }, 'wingmen'),
   'BMB-04': A('Stealth flying wing',      700e6, 0.4, { STEEL: 2,   ALLOY: 8,   CHIPS: 5,   BLAST: 1,   RARE: 1.5 }, 'stealthBomber'),
@@ -114,7 +115,7 @@ export const AIRCRAFT: Readonly<Record<string, Design>> = {
 /** One hull is one unit. A turn: SPEC_ARMS 4 (a frigate every 6 turns, a destroyer every 10, a carrier every 40, a submarine every 12); the rest follow from their size. Money: what one costs new in life, rounded. */
 const N = (name: string, cost: number, turns: number, needs: Bag, tech?: string): Design => ({ name, kind: 'SHIP', tech, cost, needs, perTurn: 1 / turns });
 export const SHIPS: Readonly<Record<string, Design>> = {
-  'NAV-04': N('Corvette',                    0.35e9, 4,  { STEEL: 12,  ALLOY: 2,  CHIPS: 2,  BLAST: 1 }),
+  'NAV-04': N('Corvette',                    0.35e9, 4,  { STEEL: 12,  ALLOY: 2,  CHIPS: 2,  BLAST: 1 }, 'corvettes'),
   'NAV-05': N('Frigate',                     0.8e9,  6,  { STEEL: 30,  ALLOY: 4,  CHIPS: 5,  BLAST: 2,  RARE: 1 }, 'frigates'),
   'NAV-12': N('Missile boat',                0.12e9, 2,  { STEEL: 4,   ALLOY: 2,  CHIPS: 2,  BLAST: 1 }, 'missileBoats'),
   'NAV-13': N('Cruiser',                     3e9,    14, { STEEL: 90,  ALLOY: 12, CHIPS: 18, BLAST: 8,  RARE: 5 }, 'cruisers'),
@@ -133,7 +134,7 @@ export const SHIPS: Readonly<Record<string, Design>> = {
 /** Ninety of a kind to a brigade; guns and rocket launchers fifty-four. A turn: SPEC_ARMS 4 (tanks 4, guns 5). */
 const V = (name: string, cost: number, perTurn: number, needs: Bag, tech?: string, size?: number): Design => ({ name, kind: 'VEHICLE', tech, cost, needs, perTurn, size });
 export const VEHICLES: Readonly<Record<string, Design>> = {
-  'ARM-01': V('Cast-turret tank',     3e6,   6, { STEEL: 0.8, CHIPS: 0.02, BLAST: 0.05 }),
+  'ARM-01': V('Cast-turret tank',     3e6,   6, { STEEL: 0.8, CHIPS: 0.02, BLAST: 0.05 }, 'castTanks'),
   'ARM-02': V('Main battle tank',     8e6,   4, { STEEL: 1.2, ALLOY: 0.1, CHIPS: 0.15, BLAST: 0.1, RARE: 0.02 }, 'battleTanks'),
   'ARM-03': V('Unmanned-turret tank', 14e6,  4, { STEEL: 1.2, ALLOY: 0.2, CHIPS: 0.35, BLAST: 0.1, RARE: 0.05 }, 'newTanks'),
   'ARM-04': V('Light tank',           4.5e6, 6, { STEEL: 0.6, ALLOY: 0.2, CHIPS: 0.1, BLAST: 0.05, RARE: 0.01 }, 'lightTanks'),
@@ -152,11 +153,11 @@ export const VEHICLES: Readonly<Record<string, Design>> = {
 /** The launchers of a missile battery, made where their missiles are made. The first needs nothing found out. */
 const L = (name: string, cost: number, perTurn: number, needs: Bag, tech?: string): Design => ({ name, kind: 'MISSILE', tech, cost, needs, perTurn, size: 18 });
 export const LAUNCHERS: Readonly<Record<string, Design>> = {
-  'FIR-03': L('Missile launcher',           6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.4 }),
+  'FIR-03': L('Missile launcher',           6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.4 }, 'cruiseMissiles'),
   'ADA-04': L('Ballistic missile launcher', 8e6,  3, { STEEL: 0.6, ALLOY: 0.2, CHIPS: 0.3 }, 'launchers'),
   'ADA-05': L('Coastal anti-ship battery',  6e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }, 'launchers'),
-  'ADA-02': L('Medium-range air defence',   7e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }),
-  'ADA-03': L('Long-range air defence',     20e6, 2, { STEEL: 0.6, ALLOY: 0.3, CHIPS: 1 }, 'launchers'),
+  'ADA-02': L('Medium-range air defence',   7e6,  3, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.5 }, 'airDefence'),
+  'ADA-03': L('Long-range air defence',     20e6, 2, { STEEL: 0.6, ALLOY: 0.3, CHIPS: 1 }, 'longAirDefence'),
 };
 /** What the infantry carries, made by the company's worth (a hundred soldiers): forty give a brigade its new weapons. In a battle on land `fire` adds to all a brigade does, `armour` to what it does to tanks, `guard` comes
  *  off what it loses. `over`: it takes the place of an older one. Our picks. */
