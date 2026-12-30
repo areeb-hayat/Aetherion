@@ -119,9 +119,17 @@ const startMemo = new Map<string, Acts>();
 const startActs = (nation: string, t: Target): Acts => { const key = `${nation}|${t}`, had = startMemo.get(key); if (had) return had; const v = startOf(nation, t); startMemo.set(key, v); return v; };
 const startOf = (nation: string, t: Target): Acts => { const a = ACTS_AT_START[nation], l = a?.[t] ?? (t.startsWith('f:') ? a?.['f:*'] : a?.['*']); return l ? Object.fromEntries(l.map((x) => [x, -1])) : {}; };
 /** What a country does with a people or a faith. */
-export const actsOn = (nation: string, t: Target): Acts => S().acts[`${nation}|${t}`] ?? startActs(nation, t);
+let onAll: { of: unknown; by: Map<string, Map<Target, Acts>> } = { of: null, by: new Map() }, setHere: { of: unknown; pids: Set<number> } = { of: null, pids: new Set() };
+export function actsOn(nation: string, t: Target): Acts {
+  // (asked for every group of every province: kept by country and people until an act changes)
+  const acts = S().acts; if (onAll.of !== acts) onAll = { of: acts, by: new Map() }; let m = onAll.by.get(nation); if (!m) onAll.by.set(nation, (m = new Map()));
+  let v = m.get(t); if (!v) m.set(t, (v = acts[`${nation}|${t}`] ?? startActs(nation, t))); return v;
+}
 /** The same in one province, where it may be another. */
-export const actsAt = (pid: number, nation: string, t: Target): Acts => S().place[`${pid}|${t}`] ?? actsOn(nation, t);
+export function actsAt(pid: number, nation: string, t: Target): Acts {
+  const place = S().place; if (setHere.of !== place) setHere = { of: place, pids: new Set(Object.keys(place).map((k) => parseInt(k, 10))) };
+  return (setHere.pids.has(pid) ? place[`${pid}|${t}`] : undefined) ?? actsOn(nation, t);
+}
 const felt = (since: number, h: number): number => (since < 0 ? 1 : clamp((h - since) / (P.felt * TURN), 0, 1));
 /** Self-rule is for places where they are the greater part. */
 const holds = (id: ActId, share: number): boolean => id !== 'selfrule' || share >= 0.4;
