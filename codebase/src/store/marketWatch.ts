@@ -245,12 +245,13 @@ function industryDay(shock: Shock): void {
   }
   const me0 = useSessionStore.getState().playerNation;
   const autarkic = new Set<string>(me0 && useEconomyStore.getState().autarky ? [me0] : []);
-  const key = `${[...autarkic].join('+')}|${treatiesVer}|${idle.join(',')}|${[...blockaded].sort().join(',')}|${[...embargoedBy].sort().map(([n, l]) => `${n}<${l.join('+')}`).join(',')}|${[...shock.lost].join(',')}|${[...shock.nationLost].join(',')}`;
+  const fav = favouredBy(); // (enemies are not served: a war that begins or ends moves the queue too)
+  const key = `${[...autarkic].join('+')}|${treatiesVer}|${favour?.sig}|${idle.join(',')}|${[...blockaded].sort().join(',')}|${[...embargoedBy].sort().map(([n, l]) => `${n}<${l.join('+')}`).join(',')}|${[...shock.lost].join(',')}|${[...shock.nationLost].join(',')}`;
   if (key === industryKey) return;
   industryKey = key;
 
   const was = industryNow();
-  const inputs = { shock, idle, blockaded, embargoedBy, favouredBy: favouredBy(), autarkic };
+  const inputs = { shock, idle, blockaded, embargoedBy, favouredBy: fav, autarkic };
   let now = computeIndustry(inputs);
   // AI autarky (GDD 14.2): a state the AI runs closes its economy exactly
   // when its factories would lose more open than closed — a choice, not a

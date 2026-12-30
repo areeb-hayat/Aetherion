@@ -87,7 +87,7 @@ export function meetingChecks({ run, ok, freshCampaign }: Kit) {
 
   run('meeting: 10. nothing is done to a country outside the meeting', () => {
     const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(`${dir}/${d.name}`) : /\.tsx?$/.test(d.name) ? [`${dir}/${d.name}`] : [])), bad: string[] = [];
-    for (const f of walk('src/features')) { if (f.includes('/meeting/')) continue; const s = readFileSync(f, 'utf8'); for (const m of s.matchAll(/getState\(\)\.act\(|sendUltimatum\(|privateDemand\(|giveGift\(|breakPact\(|giveNotice\(|startPretext\(|mediateWar\(|releasePrisoners\(|demandHalt\(/g)) bad.push(`${f.replace('src/features/', '')}: ${m[0]}`); }
+    for (const f of walk('src/features')) { if (f.includes('/meeting/') || f.endsWith('/SanctionsPage.tsx')) continue; /* (that page lifts what the meeting began) */ const s = readFileSync(f, 'utf8'); for (const m of s.matchAll(/getState\(\)\.act\(|sendUltimatum\(|privateDemand\(|giveGift\(|breakPact\(|giveNotice\(|startPretext\(|mediateWar\(|releasePrisoners\(|demandHalt\(/g)) bad.push(`${f.replace('src/features/', '')}: ${m[0]}`); }
     ok(!bad.length, `${bad.length} left outside ${bad.join('; ')}`);
     const drawer = readFileSync('src/features/diplomacy/DiplomacyCard.tsx', 'utf8'); ok(drawer.includes('openMeeting(') && (drawer.match(/<Button/g) ?? []).length === 1, 'the drawer has one button: Interact');
   });

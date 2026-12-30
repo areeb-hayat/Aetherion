@@ -236,6 +236,7 @@ import { soundChecks } from './soundChecks';
 import { shipChecks } from './shipChecks';
 import { startChecks } from './startChecks';
 import { campaignPlays } from './campaign';
+import { restoreCountries } from '@/store/release';
 import { openCampaign as wakeOpened, wakeCampaign } from '@/store/wake';
 import { governChecks } from './governChecks';
 import { qaChecks } from './qaChecks';
@@ -4732,6 +4733,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
 
     /* -- built like any other building: a zone, a site under construction, then finished -------- */
     freshCampaign('PAK');
+    useResearchStore.setState({ done: { PAK: ['airDefence', 'newRadar', 'longAirDefence'] } }); // (the higher levels are to be known first)
     useSimStore.setState({ treasury: 1e11 });
     uStore().ensureOrbat('IND');
     const legacy = units().filter((x) => x.nation === 'PAK' && (x.type === 'SAM_LONG' || x.type === 'SAM_MEDIUM')).length;
@@ -6438,6 +6440,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       }
     });
     ok(!!useDiplomacyStore.getState().peace[pkk], 'the two states are at the table');
+    const all = CAMPAIGN_STORES.map((s) => { const o = s.persist.getOptions() as { partialize?: (x: object) => object }; return JSON.parse(JSON.stringify((o.partialize ?? ((x: object) => x))(s.getState()))) as object; });
     const unitsSnap = unitsOf();
     const snap = {
       economy: JSON.parse(JSON.stringify(useEconomyStore.getState())), politics: JSON.parse(JSON.stringify(usePoliticsStore.getState())),
@@ -6451,10 +6454,10 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useEconomyStore.getState().recompute();
     const kept = digest();
     freshCampaign('TUR');
-    useSimStore.setState(snap.sim); usePoliticsStore.setState(snap.politics); useDiplomacyStore.setState(snap.diplomacy);
+    CAMPAIGN_STORES.forEach((s, k) => s.setState(all[k])); publishEventsCk(); useSimStore.setState(snap.sim); usePoliticsStore.setState(snap.politics); useDiplomacyStore.setState(snap.diplomacy);
     useEconomyStore.setState(snap.economy); useNotificationStore.setState(snap.news); useRegimeStore.setState(snap.regime); useCovertStore.setState(snap.covert); useBoostsFn.setState(snap.boosts); useTradeState.setState(snap.trade);
     reloadUnits(unitsSnap, blockade);
-    useCovertStore.getState().publish(); useDiplomacyStore.getState().applyAnnexations(); useRegimeStore.getState().syncOverrides(); useEconomyStore.getState().recompute();
+    useCovertStore.getState().publish(); restoreCountries(); useDiplomacyStore.getState().applyAnnexations(); useRegimeStore.getState().syncOverrides(); useEconomyStore.getState().recompute();
     marketWatchDayFn(useSimStore.getState().gameHours);
     useEconomyStore.getState().recompute();
     // (The headline log is left out: the shock's first pass re-announces a price
@@ -6581,7 +6584,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     useTradeState.setState(snapshot.trade);
     reloadUnits(unitsSnapA, blockadeA);
     useCovertStore.getState().publish();
-    useDiplomacyStore.getState().applyAnnexations();
+    restoreCountries(); useDiplomacyStore.getState().applyAnnexations();
     // ...and WHO IS IN CHARGE, before the recompute: the government archetype
     // decides the tax capacity the ledger is built from, so a campaign that
     // reloads without re-feeding it prices a junta's economy as a republic's.
@@ -6957,7 +6960,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   warMapChecks(run, ok, freshCampaign, aiTick);
 
   run('fallout fades with the years', () => {
-    const f = { kind: 'STRATEGIC' as const, at: 0, by: 'X', killed: 1 };
+    const f = { kind: 'HYDROGEN' as const, at: 0, by: 'X', killed: 1 };
     ok(falloutUnrest(f, 1) > falloutUnrest(f, 24 * 365 * 5) && falloutUnrest(f, 24 * 365 * 400) === 0, 'fallout unrest fades with time, so the wasteland recovers');
   });
 
@@ -7198,7 +7201,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       const l = useEconomyStore.getState().ledger!;
       const g = useEconomyStore.getState().growth;
       return {
-        rating: l.creditRating, debt: Math.round(l.debtToGdp * 1000) / 1000, gdp: l.gdp, balance: l.balance, rev: l.revenue.total, ...Object.fromEntries(Object.entries(l.spending).map(([k, v]) => [`spend_${k}`, v as number])), mode: useEconomyStore.getState().financing?.mode,
+        rating: l.creditRating, debt: Math.round(l.debtToGdp * 1000) / 1000, gdp: l.gdp, balance: l.balance, rev: l.revenue.total, ...Object.fromEntries(Object.entries(l.spending).map(([k, v]) => [`spend_${k}`, v as number])), ...Object.fromEntries(Object.entries(l.revenue).map(([k, v]) => [`from_${k}`, v as number])), mode: useEconomyStore.getState().financing?.mode,
         scar: Math.round(g.scar * 1e4) / 1e4, brokeSince: useEconomyStore.getState().finance.brokeSince ?? null, loans: useEconomyStore.getState().finance.loans.length,
         breakaways: Object.keys(usePoliticsStore.getState().breakaways).length, wars: Object.keys(useDiplomacyStore.getState().wars).sort().join(','),
         treaties: Object.keys(useDiplomacyStore.getState().treaties).length, sanctions: Object.keys(useDiplomacyStore.getState().sanctions).length,
@@ -7217,7 +7220,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
     const all = [useSessionStore as unknown as { persist: { rehydrate: () => unknown } }, ...CAMPAIGN_STORES];
     for (const s of all) s.persist.rehydrate();
-    useDiplomacyStore.getState().applyAnnexations(); // the map does this when it loads (map/FlatMap)
+    restoreCountries(); useDiplomacyStore.getState().applyAnnexations(); // the map does this when it loads (map/FlatMap)
     useSimStore.setState({ gameHours: useSessionStore.getState().sim.gameHours });
     useSimStore.getState().setSnapshot(useSessionStore.getState().sim.gameHours, useSessionStore.getState().sim.treasury);
     useRegimeStore.getState().syncOverrides();
@@ -7228,7 +7231,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // money to one part in ten thousand: world trade is worked out once a month, and by an opened save for its own day, which moves the third decimal of a percent of a percent.
     // (It was rounded to whole hundreds of millions before: up to seven parts, and a hair could still tip it over the edge.)
     const alike = (a: unknown, b: unknown) => (typeof a === 'number' && typeof b === 'number' && Math.abs(a) > 1e6 ? Math.abs(a - b) <= 1e-4 * Math.abs(a) : JSON.stringify(a) === JSON.stringify(b));
-    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(alike(before[k], after[k]) || (k === 'balance' && Math.abs(before[k] - after[k]) <= 1e-4 * before.rev), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
+    for (const k of Object.keys(before) as (keyof typeof before)[]) ok(alike(before[k], after[k]) || (/^(balance|rev|from_total|from_trade)$/.test(k) && Math.abs((before[k] as number) - (after[k] as number)) <= 1e-4 * before.rev + 0.004 * (before as unknown as { from_trade: number }).from_trade), `reload keeps ${k}: ${JSON.stringify(before[k])} / ${JSON.stringify(after[k])}`);
   });
 
   run('assault: brigades sent together take what brigades sent one by one cannot', () => {

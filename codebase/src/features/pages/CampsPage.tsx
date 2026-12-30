@@ -39,7 +39,7 @@ export function CampsPage({ at, said: first }: { at?: string; said?: string }) {
           {need.map((x) => { const n = left(x.due, h); return <button key={x.id} data-plain data-noorder type="button" role="radio" aria-checked={x.id === id} className="deed-fate" onClick={() => { setPicked(x.id); setSaid(''); }}><Painted name={x.border ? 'borderShut' : 'refugees'} size={32} /><span><b>{compact(x.n)} {x.border ? 'at the border' : `in ${place(x.pid)}`}</b><small className={n <= 1 && !coming(x.id) ? 'text-th-war' : ''}>{coming(x.id) ? 'A camp is being built' : n > 0 ? `${turnsText(n)} left` : 'The time is up: they are dying'}</small></span></button>; })}
           {have.length > 0 && <h2 className={need.length ? 'mt-4' : ''}>Our camps and settlements</h2>}
           {have.map((x) => <button key={x.id} data-plain data-noorder type="button" role="radio" aria-checked={x.id === id} className="deed-fate" onClick={() => { setPicked(x.id); setSaid(''); }}><Shot src={shotOfBuilding(x.code)} className="h-12 w-16 shrink-0" /><span><b>{titleOf(x)}</b><small>{isOpen(x) ? `${compact(heads(x))} people, ${RUNS[x.run].label.toLowerCase()}` : 'Being built'}</small></span></button>)}
-          {!need.length && !have.length && <p className="raise-says">Nobody of ours sleeps outside, and we run no camp. When a flood, a quake, a war or a border brings people without a roof, they are listed here.</p>}
+          {!need.length && !have.length && <p className="raise-says">Nobody of ours sleeps outside. Whoever loses a home to a flood, a quake or a war is listed here.</p>}
         </div>
         {g && (g.border ? <Border key={g.id} g={g} onSay={setSaid} /> : <Need key={g.id} g={g} h={h} onSay={setSaid} />)}{c && <Running key={c.id} c={c} onSay={setSaid} />}
       </div>

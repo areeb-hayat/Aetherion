@@ -51,7 +51,7 @@ export function ArmyGroups({ me }: { me: string }) {
   const nm = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n, foes = foesWeFace(me).filter((f) => frontierWith(me, f.foe).length);
   return (
     <div className="space-y-3" data-testid="army-groups">
-      {!groups.length && <p className="text-th-row text-th-muted">No army group yet. Draw a box round brigades on the map with the right mouse button and make them a group: it gets a front and one order, and does the rest every turn.</p>}
+      {!groups.length && <p className="text-th-row text-th-muted">No army group yet. Draw a box round brigades with the right mouse button, then give them a front.</p>}
       {groups.map((g) => { const out = outOf(g), mark = g.mark ?? STANDING.mark; return (
         <div key={g.name} className="space-y-2 border-b border-th-hair pb-3 last:border-b-0">
           <button data-noorder data-plain className="flex w-full items-baseline justify-between gap-2 text-left" onClick={() => { useUIStore.setState({ topic: null, thing: null, selectedProvinceId: null }); useUnitMarkerStore.getState().setGroup(g.ids); }}><b className="text-th-row">{g.name}</b><span className="text-th-label text-th-muted">{g.ids.length} {g.ids.length === 1 ? 'unit' : 'units'}</span></button>
