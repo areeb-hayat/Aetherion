@@ -72,7 +72,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     const inside = brig(d).filter((u) => u.type === 'INFANTRY').slice(0, o.hold ?? 2).map((u) => u.id);
     const spare = brig(d).filter((u) => !inside.includes(u.id));
     const far = provincesOf(d).reduce((m, p) => { const c = world.get(p)!.centroid, t = world.get(pid)!.centroid, b = world.get(m)!.centroid; return Math.hypot(c[0] - t[0], c[1] - t[1]) > Math.hypot(b[0] - t[0], b[1] - t[1]) ? p : m; }, pid);
-    const clean = { strength: 1, order: undefined, posture: undefined, shaken: undefined, morale: undefined, moraleAt: undefined, supply: 1, cutDays: 0, outSince: undefined };
+    const clean = { strength: 1, order: undefined, posture: undefined, shaken: undefined, morale: undefined, moraleAt: undefined, supply: 1, cutDays: 0, food: undefined, fuel: undefined };
     useUnitStore.setState((s) => ({
       rev: s.rev + 1,
       units: s.units.filter((u) => domainOfType(u.type) === 'land' ? true : u.nation !== d && u.nation !== a).map((u) => {

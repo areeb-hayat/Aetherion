@@ -16,7 +16,7 @@ import { aiTick } from '@/sim/aiScheduler';
 import { neighbours } from '@/sim/graph';
 import { legHours, seasonLeg, latitudeOf } from '@/sim/movement';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
-import { useUnitStore, stackFull } from '@/store/unitStore';
+import { abroadDue, useUnitStore, stackFull } from '@/store/unitStore';
 import { ZONE_CAP } from '@/config/combatDictionary';
 import { capOn } from '@/store/baseRoom';
 import { takesGround, type Unit } from '@/sim/units';
@@ -157,8 +157,9 @@ export function battleChecks({ run, ok, freshCampaign }: { run: (n: string, f: (
     useUnitStore.setState((st) => ({ units: st.units.filter((u) => u.nation !== 'PAK' || domainOfType(u.type) !== 'land').map((u) => (u.id === bde.id ? { ...u, location: deep.id, zone: undefined, order: undefined } : u)) }));
     for (let day = 1; day <= 10; day++) { const h = useSimStore.getState().gameHours + 24; useSimStore.setState({ gameHours: h }); aiTick(h); }
     const after = useUnitStore.getState().units.find((u) => u.id === bde.id);
-    ok(!!after && after.outSince !== undefined, 'a brigade past its supply is marked out of supply');
-    ok(!!after && after.strength < 1 && (after.morale ?? 100) < 100, 'and it bleeds strength and loses morale');
+    ok(!!after && (after.supply ?? 1) > 0 && after.food === undefined && (after.away ?? 0) > 0, `a brigade ${after?.away} stages along a line that holds is fed`);
+    const near = { ...after!, away: 0 }, due = (u: Unit) => { useUnitStore.setState((st) => ({ units: st.units.map((x) => (x.id === u.id ? u : x)) })); return abroadDue('IND'); }, a = due(near), b = due(after!);
+    ok(a.FOOD > 0 && a.OIL > 0 && b.FOOD > a.FOOD && b.OIL > a.OIL, `it takes food and oil from home every turn, and more so far out (${b.OIL.toFixed(1)} against ${a.OIL.toFixed(1)})`);
   });
 
   run('ground battles: a unit ordered to fall back leaves the fight and does not fire (S3 engine)', () => {

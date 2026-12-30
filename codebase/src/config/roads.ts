@@ -34,6 +34,8 @@ export interface LinkDef {
   upkeep: number;
 }
 
+/** Rivers with no bridge: who crosses without losing a turn, and from which step of country roads (both banks) the small bridges carry an army. */
+export const FORD: { quick: readonly string[]; bridgedAt: number } = { quick: ['SPECIAL_FORCES'], bridgedAt: 2 };
 export const LINKS: Record<LinkTier, LinkDef> = {
   1: { label: 'Road', speed: 0.35, supply: 0.25, gdp: 0.012, trade: 0.02, costPerKm: 1.0e6, kmPerDay: 2.5, upkeep: 0.03 },
   2: { label: 'Highway', speed: 0.9, supply: 0.45, gdp: 0.03, trade: 0.05, costPerKm: 8.0e6, kmPerDay: 1.0, upkeep: 0.04 },

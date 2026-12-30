@@ -86,10 +86,12 @@ export interface Unit {
   raised?: number;
   /** Supply where it stands, 0..1 (slice 4); 0 = cut off. Absent = full. */
   supply?: number;
-  /** Consecutive days without supply. */
+  /** Days in a row with nothing to eat: its line is cut, or the granaries at home are empty, and what it carried is gone. */
   cutDays?: number;
-  /** Game hour it first went past the reach of its supply (set while out of full supply, cleared on return): the turns out decide bleed, morale, ammunition and the turn back. */
-  outSince?: number;
+  /** Turns of food and of oil it still carries; absent = full (config/combatDictionary SUPPLY.carries). */
+  food?: number; fuel?: number;
+  /** How many stages of road lie between it and home, for a brigade in enemy land. */
+  away?: number;
   /** Routed in a battle: fights at a fraction of its strength until this game hour. */
   shaken?: number;
   /** A missile battery's salvos in hand (slice 7a); absent = a full stock. */

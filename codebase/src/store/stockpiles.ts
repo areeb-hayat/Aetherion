@@ -44,7 +44,8 @@ import { downNow, groundHurt, savedNow } from '@/store/groundHurt';
 import { zoneProvince } from '@/config/zones';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { useWorldStore } from '@/store/worldStore';
-import { useUnitStore, mapSides, mapEnemies, controllerOf, marchFuel, marchOilDue } from '@/store/unitStore';
+import { useUnitStore, mapSides, mapEnemies, controllerOf, abroadDue, marchFuel, marchOilDue } from '@/store/unitStore';
+import { onShells } from '@/store/shellsHook';
 import { needsFuel, type Way } from '@/sim/marchFuel';
 import { blockadeShareOf } from '@/store/marketWatch';
 import { marketSteps, resetMarket, useMarket, listedNow, lastTrade, dealFlows } from '@/store/stockTrade';
@@ -407,10 +408,11 @@ export function stockView(nation: string): StockRow[] {
   const unmet = useStockpiles.getState().unmet[nation];
   // ours looks ahead: the orders and deals as they stand now, so a change shows at once. Of the others we know what the last turn brought.
   const ours = nation === playerActor(), d = ours ? dealFlows() : null, paid = nation === playerActor() ? nextBills().bag : null; // (of what is built and made, only what can be paid whole is drawn)
+  const due = ours ? abroadDue(nation) : { OIL: 0, FOOD: 0 };
   return STOCK_IDS.map((id, k) => {
     const stock = stockOf(nation, id);
     const mined = f?.made[k] ?? 0;
-    const used = (f ? f.base[k] + f.extra[k] - (paid ? f.make[k] - (paid[id] ?? 0) : 0) : 0) + (ours && useMarket.getState().turn > 0 && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0); // and the columns on the road
+    const used = (f ? f.base[k] + f.extra[k] - (paid ? f.make[k] - (paid[id] ?? 0) : 0) : 0) + (ours && useMarket.getState().turn > 0 && id === 'OIL' ? marchOilDue(nation, (turnOf(useSimStore.getState().gameHours) + 1) * TURN_HOURS) : 0) + (id === 'OIL' ? due.OIL : id === 'FOOD' ? due.FOOD : 0); // the columns on the road, and our troops in enemy land
     // by trade: what the last turn's market and contracts brought, and took
     // before the first market turn: what it expects to buy is the peacetime gap (war's extra burn comes out of the depot)
     const moved = lastTrade(nation, id, f ? f.base[k] - f.home[k] : 0);
@@ -441,7 +443,7 @@ export function whoUses(nation: string, id: StockId): UseLine[] {
     { id: 'people', label: id === 'FOOD' ? 'Our people eat' : 'Our people, at home and on the road', amount: f.who.people[k] },
     { id: 'old', label: 'Works that always stood', amount: f.who.old[k] }, { id: 'fires', label: 'Power stations', amount: f.who.fires[k] },
     { id: 'built', label: 'What we built', amount: f.who.built[k], of: of.filter((x) => x.amount > 1e-9).sort((a, b) => b.amount - a.amount) },
-    { id: 'make', label: 'Building sites and factories', amount: make }, { id: 'forces', label: 'The forces', amount: f.who.forces[k] }, { id: 'march', label: 'Columns on the march', amount: used - sum },
+    { id: 'make', label: 'Building sites and factories', amount: make }, { id: 'forces', label: 'The forces', amount: f.who.forces[k] }, { id: 'march', label: 'Columns on the march and troops in enemy land', amount: used - sum },
   ];
   return lines.filter((l) => l.amount > 1e-6).sort((a, b) => b.amount - a.amount);
 }
@@ -460,12 +462,19 @@ const tenth = (v: number) => Math.ceil(v * 10 - 1e-9) / 10;
 function orderBag(u: Unit, turns: number, munitions: boolean, volleys = 0): Bag {
   const bag: Bag = {};
   if (volleys > 0) bag.AMMO = Math.max(1, Math.round(UNIT_TYPES[u.type].weight * u.strength * AMMO_RULES.perWeight)) * volleys;
+  // aircraft burn oil for every flight, and a battery's lorries and pumps for every salvo: without it nothing flies and nothing is launched
+  const flight = domainOfType(u.type) === 'air' ? AMMO_RULES.flightOil * UNIT_TYPES[u.type].weight * u.strength : munitions && MISSILE_RANGE_KM[u.type] !== undefined ? AMMO_RULES.launchOil * u.strength : 0;
+  if (flight > 0) bag.OIL = tenth(flight);
   // a missile's one price is what it cost to make (config/armsDictionary)
-  if (munitions && MISSILE_RANGE_KM[u.type] !== undefined) return {};
+  if (munitions && MISSILE_RANGE_KM[u.type] !== undefined) return { OIL: bag.OIL };
   const rare = munitions ? BURN_PER_WEIGHT.RARE * UNIT_TYPES[u.type].weight * (UNIT_INTENSITY[u.type]?.RARE ?? 0) * u.strength * ORDER_MULT * turns : 0;
   if (rare > 0) bag.RARE = tenth(rare);
   return bag;
 }
+
+/** The ammunition a brigade fires in a turn of battle. */
+export const shellsBag = (u: Unit): Bag => ({ AMMO: Math.max(1, Math.round(UNIT_TYPES[u.type].weight * u.strength * AMMO_RULES.perWeight)) });
+onShells((n) => stockOf(n, 'AMMO') > 0);
 
 /** The turns an order from where `u` stands to `target` takes (the straight line over its own speed), or 1 for a standing order. */
 function orderTurns(u: Unit, target: number): { turns: number; standing: boolean } {

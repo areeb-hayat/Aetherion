@@ -757,6 +757,9 @@ From the third message, also mine:
 - Ground a lake has left is mud for two years: no building, no farming, slow marching.
 - Other countries look to their rivers when they run short of Power: always if they lack fuel, else about one time in three, and only for 0.5 GW or more.
 - A desalination plant (CIV-09) waters one free desert or steppe zone beside it, and wheat can be grown there.
+- (Slice 9) A river costs the whole turn unless a road is laid over it. On our own ground good country roads have their bridges; before the enemy every small bridge is blown. Special forces cross without waiting; marines and light tanks join them in slice 12.
+- (Slice 9) Cut off, a brigade carries food and oil for 4 turns and ammunition for 2. Soldiers on foot need no oil to march. Food and oil in enemy land grow with each stage from home, up to three times.
+- (Slice 9) An army group replaces the general who ran a whole front: it keeps the general as its leader. A line drawn on our ground is held or pushed forward from; a line drawn on enemy ground is where the group goes, and it holds it once it is ours. Falling back goes one province back and holds there. The order is carried out the moment it is given and again at the start of every turn. Its odds mark is 6 in 10 until the player sets another.
 
 ---
 

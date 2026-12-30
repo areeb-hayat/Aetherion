@@ -23,7 +23,7 @@ import { legHours } from '@/sim/movement';
 import { dayOfBattle, type Fighter } from '@/sim/combat';
 import { type UnitType } from '@/config/units';
 import { neighbours } from '@/sim/graph';
-import { hopCost, stackSpeed, effectiveSpeed, turnsFor, advance, supplyState, collapseTurns, catchChance, caught, arrivesIn, refusal, seasonOf, type Hop } from '@/sim/zoneMove';
+import { hopCost, stackSpeed, effectiveSpeed, turnsFor, advance, hunger, carriedAfter, abroadBag, collapseTurns, catchChance, caught, arrivesIn, refusal, seasonOf, type Hop } from '@/sim/zoneMove';
 
 interface Harness {
   run: (name: string, fn: () => void) => void;
@@ -62,8 +62,8 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     ok(COMBAT.dailyLoss >= LETHALITY.fairPerDay[0] && COMBAT.dailyLoss <= LETHALITY.fairPerDay[1], `an even fight costs each side ${COMBAT.dailyLoss * 100}% a day, inside ${LETHALITY.fairPerDay[0] * 100}% to ${LETHALITY.fairPerDay[1] * 100}%`);
     ok(LETHALITY.breakthrough >= 0.1 && LETHALITY.breakthrough > LETHALITY.fairPerDay[1] && LETHALITY.surviveShare >= 0.8, 'a breakthrough costs 10% or more a day, and most units survive a battle');
     // supply: ammunition first, mechanised faster than foot, collapse in a few turns
-    ok(SUPPLY.ammoTurns < Math.min(...Object.values(SUPPLY.carryTurns)), 'ammunition runs out before fuel, food or anything else carried');
-    ok(SUPPLY.bleedPerTurn.tracked > SUPPLY.bleedPerTurn.foot && SUPPLY.bleedPerTurn.wheeled > SUPPLY.bleedPerTurn.foot && SUPPLY.carryTurns.foot > SUPPLY.carryTurns.tracked && SUPPLY.carryTurns.ship > SUPPLY.carryTurns.foot, 'mechanised bleeds faster and carries less than foot; ships carry longest');
+    ok(SUPPLY.ammoTurns < SUPPLY.carries, 'ammunition runs out before fuel, food or anything else carried');
+    ok(SUPPLY.bleedPerTurn.tracked > SUPPLY.bleedPerTurn.foot && SUPPLY.bleedPerTurn.wheeled > SUPPLY.bleedPerTurn.foot, 'mechanised bleeds faster than foot');
     const collapse = Math.ceil((MORALE.full - MORALE.rout) / SUPPLY.moraleLossPerTurn);
     ok(collapse >= SUPPLY.collapseTurns[0] && collapse <= SUPPLY.collapseTurns[1], `a push out of supply routs in ${collapse} turns: a few, never one`);
     ok(SUPPLY.reach.base >= SUPPLY.reach.depot && SUPPLY.reach.port >= SUPPLY.reach.base && SUPPLY.reach.airhead <= SUPPLY.reach.depot, 'reach in zones: a port farthest, an airhead least');
@@ -199,11 +199,10 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     const a1 = advance(hills, 4, 0), a2 = advance(hills.slice(a1.hops), 4, a1.carry);
     ok(a1.hops === 2 && Math.abs(a1.carry - 1) < 1e-9 && a2.hops === 1, 'leftover movement carries over to the next turn');
     // supply
-    ok(supplyState(3, 5, 'tracked', 0).inReach && supplyState(3, 5, 'tracked', 0).bleed === 0, 'inside reach there is no penalty');
-    const t1 = supplyState(9, 5, 'tracked', 1), t3 = supplyState(9, 5, 'tracked', 3), f1 = supplyState(9, 5, 'foot', 1);
-    ok(!t1.inReach && t1.bleed > f1.bleed && t1.moraleLoss > 0 && !t1.mustTurnBack, 'past reach a tank column bleeds faster than foot');
-    ok(supplyState(9, 5, 'tracked', 2).noAmmo && !supplyState(9, 5, 'tracked', 1).noAmmo && supplyState(9, 5, 'tracked', 2).fire < 1, 'ammunition runs out first and fire falls');
-    ok(t3.mustTurnBack && !supplyState(9, 5, 'foot', 3).mustTurnBack && supplyState(9, 5, 'foot', 6).mustTurnBack, 'what it carries runs out: a tank column in three turns, foot in six; then it can only turn back');
+    let food: number | undefined; for (let d = 0; d < 27; d++) food = carriedAfter(food, 1, false);
+    ok(food! > 0 && carriedAfter(food, 1, false) === 0 && carriedAfter(food, 1, true) === undefined, 'cut off, a brigade lives four turns on what it carries, to the day; fed again it is full');
+    ok(hunger('foot', 0).morale === 0 && hunger('foot', 1).morale > 0 && hunger('foot', 1).bleed === 0 && hunger('foot', 2).bleed === 0 && hunger('foot', 3).bleed > 0 && hunger('tracked', 3).bleed > hunger('foot', 3).bleed, 'hungry it loses morale from the first turn and strength from the third, tanks faster than foot');
+    ok(abroadBag('tracked', 1, 0).OIL > 5 * abroadBag('foot', 1, 0).OIL && abroadBag('foot', 1, 6).FOOD > abroadBag('foot', 1, 0).FOOD && abroadBag('foot', 1, 999).FOOD <= 3 * abroadBag('foot', 1, 0).FOOD + 1e-9 && abroadBag('foot', 0.5, 0).FOOD === abroadBag('foot', 1, 0).FOOD / 2, 'in enemy land it takes food and oil by its size, more the farther it is from home, up to three times');
     ok(collapseTurns() >= 3 && collapseTurns() <= 8, `a deep push collapses in ${collapseTurns()} turns`);
     // contact
     const base = { strength: 2, recon: 0.3, air: 0.2, speed: 4, stealth: 0.2, cover: 0.5, fog: 0.5 };
@@ -214,7 +213,7 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     ok(Math.abs(hit - catchChance(base)) < 0.03 && caught('r|7', base) === caught('r|7', base), `the seeded draw follows the chance (${(hit * 100).toFixed(0)}% against ${(catchChance(base) * 100).toFixed(0)}%) and repeats`);
     // words
     const words = [arrivesIn(1), arrivesIn(3), arrivesIn(Infinity), refusal('noRoute', 'Karachi'), refusal('outOfSupply'), refusal('noBerth', 'Mumbai'), refusal('outOfRange'), refusal('atWar', 'Brazil'), refusal('beyondZone', '3')].join(' ');
-    ok(arrivesIn(1) === 'arrives next turn' && arrivesIn(3) === 'arrives in 3 turns' && !WORDS.test(words) && !/ km|\bdays?\b/.test(words) && /Pick|turn back|Wait/.test(words), 'refusals and arrival times are plain words: turns and places, never kilometres or days, each with what to do instead');
+    ok(arrivesIn(1) === 'arrives next turn' && arrivesIn(3) === 'arrives in 3 turns' && !WORDS.test(words) && !/ km|\bdays?\b/.test(words) && /Pick|filled up|Wait/.test(words), 'refusals and arrival times are plain words: turns and places, never kilometres or days, each with what to do instead');
   });
 
   run('difficulty: one set of rules for every country: an AI nation pays, fights and fears as we do, and luck keeps its bound', () => {

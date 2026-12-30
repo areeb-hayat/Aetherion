@@ -8,6 +8,9 @@ import { captureCampaign } from '@/lib/saveSlots';
 import { ACTING_POWERS, wouldFight } from '@/sim/aiForeignPolicy';
 import { dirKey, pairKey } from '@/sim/diplomacy';
 import { neighbours } from '@/sim/graph';
+import { zoneById, zoneProvince } from '@/sim/zones';
+import { order } from '@/store/undo';
+import { mainZone } from '@/store/zonePlace';
 import { atHome, angryYield, settleShare } from '@/sim/homeChannel';
 import { nationLedger } from '@/sim/nationLedger';
 import { buildOrbat, seedInstallations } from '@/sim/orbat';
@@ -163,19 +166,27 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     later(52 * AFTER_WAR.years + 1); ok(M.afterWarPerYear('IND') === 0, 'and it ends');
   });
 
-  run('govern: 13. a general runs a front to our aim: hold, push or take; never the units we keep, and handed back when the war is over', () => {
-    freshCampaign('IND'); const pk = war('IND', 'PAK'); ok(!SO.giveFront('CHN', 'general1', 'hold').ok && !SO.giveFront('PAK', 'finance' as never, 'hold').ok, 'only a war, only a general');
-    ok(SO.giveFront('PAK', 'general1', 'push').ok, 'given');
-    const mine = U().units.filter((u) => u.nation === 'IND' && domainOfType(u.type) === 'land' && isActive(u)), kept = mine.filter((_, i) => i % 3 === 0); for (const u of kept) SO.keepApart(u.id, true);
-    const at = new Map(kept.map((u) => [u.id, `${u.location}|${u.order?.kind ?? ''}`]));
-    later(1); SO.standingWeek(hours());
-    const moved = U().units.filter((u) => u.nation === 'IND' && u.order && mine.some((m) => m.id === u.id));
-    ok(moved.length > 0, `${moved.length} units have orders`); ok(U().units.filter((u) => at.has(u.id)).every((u) => `${u.location}|${u.order?.kind ?? ''}` === at.get(u.id)), 'none of ours');
-    ok(SO.useStanding.getState().done.some((d) => /against Pakistan/.test(d)), SO.useStanding.getState().done[0] ?? 'nothing told'); plain(SO.useStanding.getState().done, 'what is told');
-    const goal = frontierWith('PAK', 'IND').filter((p) => controllerOf(p) === 'PAK')[0], home = land('IND').find((p) => controllerOf(p) === 'IND')!, g1 = SO.giveFront('PAK', 'general2', 'take', goal), g2 = SO.giveFront('PAK', 'general2', 'take', home); ok(g1.ok && !g2.ok, `a place of theirs can be named, ours cannot (${goal} ${g1.reason ?? 'yes'}, ${g2.reason ?? 'yes'})`);
-    const weak = U().units.find((u) => u.nation === 'IND' && !SO.useStanding.getState().apart[u.id] && !u.order && domainOfType(u.type) === 'land' && isActive(u))!; useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === weak.id ? { ...u, strength: 0.3 } : u)) }));
-    SO.giveFront('PAK', 'general2', 'hold'); later(1); SO.standingWeek(hours()); const after = U().units.find((u) => u.id === weak.id)!; ok(!!after.order || U().installations.some((i) => i.nation === 'IND' && i.province === after.location) || SO.useStanding.getState().done.some((d) => /heal/.test(d)), 'a tired unit is sent back');
-    useDiplomacyStore.setState((s) => { const wars = { ...s.wars }; delete wars[pk]; return { wars }; }); later(1); SO.standingWeek(hours()); ok(!SO.useStanding.getState().fronts.length && SO.useStanding.getState().done.some((d) => /hands the front back/.test(d)), 'the war over, it is ours again');
+  run('govern: 13. an army group: a front and one order; it spreads along its line, attacks only above the odds we set, falls back a province, and leaves alone what we took by hand', () => {
+    freshCampaign('IND'); const G = () => SO.useStanding.getState().groups[0], units = (ids: readonly string[]) => U().units.filter((u) => ids.includes(u.id)), goes = (u: Unit) => (u.order?.kind === 'MOVE' ? u.order.path[u.order.path.length - 1] : u.location);
+    ok(!SO.groupOnFront('CHN').ok || G().aim === 'hold', 'on a quiet border it holds'); SO.useStanding.setState({ groups: [], apart: {} }); const pk = war('IND', 'PAK');
+    const made = order('A group', () => SO.groupOnFront('PAK')); ok(made.ok && G().aim === 'hold' && G().ids.length > 4 && !!G().slot, made.reason ?? `${G().ids.length} brigades hold ${G().line!.length} zones, led by a general`);
+    ok(G().line!.every((z) => !!zoneById(z) && controllerOf(zoneProvince(z)) === 'IND') && new Set(G().line).size === G().line!.length, 'its line lies on our ground, each zone once');
+    const on = new Set(G().line!.map(zoneProvince)), there = units(G().ids).filter((u) => on.has(goes(u))), at = new Set(there.map(goes)); ok(there.length >= G().ids.length * 0.6 && at.size >= Math.min(on.size, G().ids.length) * 0.4, `${there.length} of ${G().ids.length} are on it or on the way, over ${at.size} of its ${on.size} provinces`);
+    // by hand
+    const u0 = units(G().ids).find((u) => u.order?.kind === 'MOVE')!; order('Halt', () => U().halt(u0.id)); ok(!!SO.useStanding.getState().apart[u0.id] && Object.keys(SO.useStanding.getState().apart).length === 1, 'a unit we stopped ourselves has left its order, and only that one');
+    later(1); SO.standingWeek(hours()); ok(!units([u0.id])[0].order, 'the group leaves it where it stands'); SO.giveBack([u0.id]); ok(!SO.useStanding.getState().apart[u0.id], 'until it is given back');
+    // the odds
+    const tryAt = (mark: number) => { SO.setMark(G().name, mark); SO.useStanding.setState((s) => ({ groups: s.groups.map((g) => ({ ...g, tried: {} })) })); const r = SO.orderGroup(G().name, 'push'); ok(r.ok, r.reason ?? 'it advances'); return units(G().ids).filter((u) => controllerOf(goes(u)) === 'PAK').length; };
+    const back = () => U().units.map((u) => ({ ...u })), was = back(), bold = tryAt(0.4); useUnitStore.setState((s) => ({ units: was, rev: s.rev + 1 })); const shy = tryAt(1.01); ok(bold > 0 && shy === 0, `with 4 in 10 asked, ${bold} attack; with the impossible asked, ${shy}`);
+    ok(SO.useStanding.getState().done.some((d) => /army: .*no attack: nowhere better/.test(d)), SO.useStanding.getState().done.slice(-1)[0] ?? 'nothing told'); plain(SO.useStanding.getState().done, 'what is told');
+    // back a province
+    const line = G().line!, near = (l: readonly number[]) => l.map(zoneProvince).filter((p) => [...neighbours(p)].some((q) => controllerOf(q) === 'PAK')).length / l.length, fell = SO.orderGroup(G().name, 'back'); ok(fell.ok && G().aim === 'hold' && near(G().line!) < near(line), fell.reason ?? `it stands farther back: ${Math.round(near(G().line!) * 100)}% of its line at the border, ${Math.round(near(line) * 100)}% before`);
+    // a goal on their ground
+    const goal = frontierWith('PAK', 'IND').filter((p) => controllerOf(p) === 'PAK')[0]; ok(SO.setFront(G().name, [mainZone(goal)]).ok && G().aim === 'push' && !!G().goal, 'a line on their ground is where it goes');
+    useUnitStore.setState((s) => ({ control: { ...s.control, [goal]: 'IND' }, rev: s.rev + 1 })); later(1); SO.standingWeek(hours()); ok(G().aim === 'hold' && !G().goal, 'and once it is ours, it holds it');
+    const weak = units(G().ids).find((u) => !SO.useStanding.getState().apart[u.id])!; useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === weak.id ? { ...u, strength: 0.3, order: undefined } : u)) })); later(1); SO.standingWeek(hours());
+    const after = units([weak.id])[0]; ok(!!after.order || U().installations.some((b) => b.nation === 'IND' && b.province === after.location) || SO.useStanding.getState().done.some((d) => /heal/.test(d)), 'a tired unit is sent back');
+    useDiplomacyStore.setState((s) => { const wars = { ...s.wars }; delete wars[pk]; return { wars }; }); ok(!SO.orderGroup(G().name, 'push').ok, 'in peace it does not advance'); SO.dropGroup(G().name); ok(!SO.useStanding.getState().groups.length, 'and it can be let go');
   });
 
   run('govern: 14. standing orders: keep so many units, keep a stock above a line, with the same prices, and ask when stuck', () => {
@@ -243,7 +254,7 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
   });
 
   run('govern: 19. it all comes back from a save, and a year with it plays the same twice', () => {
-    const go = () => { freshCampaign('IND'); useSimStore.setState({ treasury: 3e11 }); M.mobilise(1); war('IND', 'PAK'); SO.giveFront('PAK', 'general1', 'push'); SO.addUnitRule('INFANTRY', SO.haveOf('INFANTRY') + 2); O.setStandingGuard(2); play(0.5); return JSON.stringify([M.useManpower.getState(), O.useOccupation.getState(), SO.useStanding.getState(), GL.useGoals.getState(), Math.round(cash())]); };
+    const go = () => { freshCampaign('IND'); useSimStore.setState({ treasury: 3e11 }); M.mobilise(1); war('IND', 'PAK'); SO.groupOnFront('PAK'); SO.orderGroup('First army', 'push'); SO.addUnitRule('INFANTRY', SO.haveOf('INFANTRY') + 2); O.setStandingGuard(2); play(0.5); return JSON.stringify([M.useManpower.getState(), O.useOccupation.getState(), SO.useStanding.getState(), GL.useGoals.getState(), Math.round(cash())]); };
     const one = go(), two = go(); ok(one === two, 'the same twice');
     flushDeferred(); const keys = Object.keys(captureCampaign(localStorage as never)); ok(['aetherion-manpower', 'aetherion-occupation', 'aetherion-standing', 'aetherion-goals'].every((k) => keys.includes(k)), 'all of it is in the save'); void controlState;
   });

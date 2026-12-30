@@ -16,7 +16,7 @@ import { zonesOf } from '@/sim/zones';
 import { flushDeferred } from '@/lib/deferredStorage';
 import { armySize } from '@/sim/unitChannel';
 import { errs, hurts, judges, paradeOf, planSeen, plans, prone, useAiPlans } from '@/store/aiPlans';
-import { foesWeFace, giveFront } from '@/store/standing';
+import { foesWeFace, groupOnFront, useStanding } from '@/store/standing';
 import { lives } from '@/store/timeline';
 import { advice } from '@/store/advisor';
 import { alliesIn, alliesWeek, askAlly, askLeave, endLeave, leaveOdds, priceOf, wishOdds } from '@/store/allies';
@@ -135,10 +135,10 @@ export function alliesChecks({ run, ok, freshCampaign, play }: Tools) {
     useUnitStore.setState((s) => ({ control: { ...s.control, [at]: 'POL' }, rev: s.rev + 1 })); days(1); ok(controllerOf(at) === 'POL', 'Poland holds it in a war of its own'); useDiplomacyStore.setState({ wars: both }); days(1); ok(controllerOf(at) === 'UKR', `when that war is over it is Ukraine's, whose war goes on (${controllerOf(at)})`);
   });
 
-  run('real: allies 9. who helps in a war is not told he is at peace: a general can take the front where our land meets the enemy\'s', () => {
-    freshCampaign('POL'); D().aiAct('RUS', 'UKR', 'declare_war', 'testing'); ok(!foesWeFace('POL').length && !giveFront('RUS', 'general1', 'hold').ok, 'before we join there is no front of ours');
+  run('real: allies 9. who helps in a war is not told he is at peace: a group can hold the front where our land meets the enemy\'s', () => {
+    freshCampaign('POL'); D().aiAct('RUS', 'UKR', 'declare_war', 'testing'); ok(!foesWeFace('POL').length, 'before we join there is no front of ours');
     D().joinWar(pairKey('RUS', 'UKR'), 'defender', 'POL', true, 'testing', hours()); const f = foesWeFace('POL'); ok(f.length === 1 && f[0].foe === 'RUS' && f[0].beside === 'UKR', JSON.stringify(f));
-    const g = giveFront('RUS', 'general1', 'hold'); ok(g.ok && frontierWith('POL', 'RUS').length > 0, g.reason ?? 'the front with Kaliningrad has its general'); ok(lives(0) === 'no' && lives(353) === 'about 400' && lives(3632) === 'about 3,600' && lives(1_234_567) === 'about 1,235,000', 'the dead are counted in words, never "0k"');
+    const g = groupOnFront('RUS'); ok(g.ok && frontierWith('POL', 'RUS').length > 0 && useStanding.getState().groups[0]?.aim === 'hold', g.reason ?? 'a group stands on the front with Kaliningrad'); ok(lives(0) === 'no' && lives(353) === 'about 400' && lives(3632) === 'about 3,600' && lives(1_234_567) === 'about 1,235,000', 'the dead are counted in words, never "0k"');
   });
 
   run('real: allies 6. helpers get thanks, and their part of the war money', () => {

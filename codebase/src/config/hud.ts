@@ -37,7 +37,7 @@ export const TOPICS = {
   'nation.debt': { lens: 'economy', title: 'Get money', says: 'Bonds, loans, cuts, and what we owe', icon: 'money', find: 'borrow loan bond credit debt lending stop paying rating' },
 
   'army.war': { lens: 'military', title: 'Wars', says: 'Score, tiredness, peace terms', icon: 'war', find: 'peace ceasefire talks mediate' },
-  'army.fronts': { lens: 'military', title: 'Who runs the fronts', tab: 'Fronts', says: 'Give a front to a general', icon: 'army', find: 'general front command' },
+  'army.fronts': { lens: 'military', title: 'Army groups and their fronts', tab: 'Groups', says: 'One front and one order for many brigades', icon: 'army', find: 'general front command army group hold advance' },
   'army.battles': { lens: 'military', title: 'Battles and sieges', tab: 'Battles', says: 'Every fight we are in', icon: 'war', find: 'battle siege city assault starve' },
   'army.strikes': { lens: 'military', title: 'Strike reports', tab: 'Strikes', says: 'What we hit, and what hit us', icon: 'war', find: 'air strike missile bomb report raid' },
   'army.sea': { lens: 'military', title: 'Blockades', says: 'Shut ports and straits', icon: 'anchor', find: 'blockade strait port navy fleet sea' },

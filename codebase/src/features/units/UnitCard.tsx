@@ -3,8 +3,8 @@
 import { freeTitle, listFor, titlesIn } from '@/config/unitNames';
 import { NameField } from './NameField';
 import { seen, useHurt } from '@/store/hurt';
-import { KeepApart } from '@/features/drawers/govern';
-import { turnWord } from '@/lib/turnText';
+import { InGroup } from './ArmyGroup';
+import { fedWords } from '@/store/supplyLines';
 import { useState } from 'react';
 import { Button, Meter, Section } from '@/ui/kit';
 import { CardFrame } from '@/features/hud/CardFrame';
@@ -123,7 +123,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {ours && <StrikeLine u={u} />}
         {ours && <UnitVerbs unit={u} />}
         {ours && shotsOf(u.type) > 0 && <p className="text-th-label" data-testid="unit-shots">Shots at missiles left this turn: <b>{Math.max(0, shotsOf(u.type) - shotsUsed(u.id, Math.floor(gameHours / (TURN_DAYS * 24))))}</b> of {shotsOf(u.type)}</p>}
-        {u.supply !== undefined && u.supply < 1 && <Meter label={u.supply <= 0 ? `Cut off ${turnWord(u.cutDays ?? 0)}` : 'Supply'} value={u.supply} tone={u.supply > 0.8 ? 'good' : u.supply > 0.5 ? 'info' : 'war'} />}
+        {fedWords(u) && <p className={`text-th-label ${fedWords(u)!.bad ? 'font-semibold text-th-war' : 'text-th-muted'}`}>{fedWords(u)!.text}</p>}
         {domain === 'naval' && ours && <AtSea u={u} />}
         {msg && <p role="alert" className="text-th-label text-th-war">{msg}</p>}
         {ours && <MissilePicker u={u} />}
@@ -150,7 +150,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         )}
         {u.once && <p className="text-th-label" data-testid="unit-once">{u.once.nation === playerActor() && !ours ? 'Once ours' : `Once of ${useWorldStore.getState().nations.get(u.once.nation)?.name}`}: {u.once.name}, sold in {gameYear(u.once.at)}.</p>}
         {ours && isActive(u) && <Button className="w-full" onClick={() => openPage({ kind: 'letgo', ids: [u.id] })}>Sell, scrap or keep in reserve</Button>}
-        {ours && <KeepApart id={u.id} />}
+        {ours && <InGroup id={u.id} />}
         {ours && <DeployTo key={`${u.id}${u.location}`} id={u.id} />}
         </div></Section>}
         {ours && domain === 'land' && (

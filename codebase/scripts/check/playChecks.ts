@@ -198,13 +198,14 @@ export function playChecks({ run, ok, freshCampaign }: Kit) {
     ok(day > 0 && !!told(), `they are gone on day ${day}, and the news of the same day says: ${told()?.headline ?? 'nothing'}`);
   });
 
-  run('play: 13. a brigade that has used up its supplies is told so at once when it is sent further, and is let home', () => {
+  run('play: 13. tanks with no oil left stay where they are and say why; soldiers on foot can still walk', () => {
     war('PAK', 'IND'); const home = capitalProvinceOf('PAK')!, km = (p: number) => distanceKm(p, home), line = provincesOf('IND').filter((p) => [...neighbours(p)].some((x) => controllerOf(x) === 'PAK') && [...neighbours(p)].some((x) => controllerOf(x) === 'IND' && km(x) > km(p)))[0];
-    const back = [...neighbours(line)].find((x) => controllerOf(x) === 'PAK')!, on = [...neighbours(line)].find((x) => controllerOf(x) === 'IND' && km(x) > km(line))!, id = make('PAK', 'INFANTRY', line);
-    useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.id === id || (u.location !== on && u.location !== line)).map((u) => (u.id === id ? { ...u, outSince: hours() - 60 * 24, supply: 0, order: undefined, posture: undefined } : u)), control: { ...s.control, [line]: 'PAK' }, rev: s.rev + 1 }));
+    const back = [...neighbours(line)].find((x) => controllerOf(x) === 'PAK')!, on = [...neighbours(line)].find((x) => controllerOf(x) === 'IND' && km(x) > km(line))!, id = make('PAK', 'ARMOURED', line), foot = make('PAK', 'INFANTRY', line);
+    useUnitStore.setState((s) => ({ units: s.units.filter((u) => u.id === id || u.id === foot || (u.location !== on && u.location !== line)).map((u) => (u.id === id ? { ...u, food: 1, fuel: 0, supply: 0, order: undefined, posture: undefined } : u)), control: { ...s.control, [line]: 'PAK' }, rev: s.rev + 1 }));
     const U = () => useUnitStore.getState(), no = U().move(id, on);
-    ok(!no.ok && /Out of supply/.test(no.reason ?? '') && goWhyNot(id, on) === no.reason && !U().order(id, on) && !unit(id)?.order, `on to ${name(on)}: "${no.reason}"`);
-    ok(goWhyNot(id, back) === null && U().move(id, back).ok, `back to ${name(back)}: it goes`);
+    ok(!no.ok && /no oil left/.test(no.reason ?? '') && goWhyNot(id, on) === no.reason && !U().order(id, on) && !unit(id)?.order, `on to ${name(on)}: "${no.reason}"`);
+    ok(goWhyNot(id, back) === no.reason && goWhyNot(foot, back) === null, `not even back to ${name(back)}; the infantry beside it walks`);
+    useUnitStore.setState((s) => ({ units: s.units.map((u) => (u.id === id ? { ...u, supply: 1, fuel: undefined, food: undefined } : u)), rev: s.rev + 1 })); ok(goWhyNot(id, back) === null, 'with a line home again it goes');
   });
 
   run('play: 11. a ring round the capital does not starve the army of the whole country; a small pocket still starves', () => {

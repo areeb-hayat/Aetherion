@@ -81,7 +81,7 @@ export function advice(): Advice[] {
     const foe = wars[0].attacker === us ? wars[0].defender : wars[0].attacker, name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
     const tired = Math.max(...wars.map((x) => (x.attacker === us ? x.attackerExhaustion : x.defenderExhaustion)));
     if (tired > 0.6) say('peace', `Talk peace with ${name}`, 'We are nearly spent; the terms get worse from here.', { go: 'army.war' });
-    else if (!useStanding.getState().fronts.length && frontierWith(us, foe).length) say('front', `Give a general the front against ${name}`, 'They fill gaps, rest tired units and attack if you say so.', { go: 'army.fronts' });
+    else if (!useStanding.getState().groups.some((g) => g.aim) && frontierWith(us, foe).length) say('front', `Make an army group against ${name}`, 'It stands along the front by itself, rests tired units and attacks if you say so.', { go: 'army.fronts' });
   }
   const p = poolOf(us);
   if (p.serving + p.lost > 0 && p.left < ADVISOR.pool * p.cap) say('pool', 'Find more soldiers', 'Few people of service age are left. Call more up, or draft.', { go: 'army.people' });

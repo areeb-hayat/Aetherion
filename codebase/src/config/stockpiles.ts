@@ -147,6 +147,8 @@ export const AMMO_RULES = {
   startFactories: 3,
   /** An attack costs the unit's weight x strength x this; a standing strike or bombardment pays it every turn. */
   perWeight: 64,
+  /** Thousand barrels one flight of a full squadron burns (24 aircraft), and one salvo of a battery. */
+  flightOil: 2.5, launchOil: 0.1,
 };
 
 /* ============================================================================

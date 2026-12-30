@@ -29,6 +29,9 @@ import { growthOfProvince, peopleOf } from '@/store/provinceLife';
 import { outputOfProvince } from '@/store/townLife';
 import { domainOfType, drives, unitName, type Unit } from '@/sim/units';
 import { waterZone } from '@/sim/waterZones';
+import { GroupOrders, groupSays, InGroup } from '@/features/units/ArmyGroup';
+import { useStanding } from '@/store/standing';
+import { fedWords } from '@/store/supplyLines';
 import { isLake, zonesOf, type Zone } from '@/sim/zones';
 import { mainZone } from '@/store/zonePlace';
 import { besiegedZones, zoneHealth } from '@/store/zoneSiege';
@@ -140,7 +143,7 @@ export function UnitRow({ u }: { u: Unit }) {
     <>
       <Dealt><Head wide title={unitName(u)} flag={nation?.flag ?? null} src={shotOfUnit(u)} close={() => useUnitMarkerStore.getState().selectUnit(null)}>
         <p className="font-semibold">{unitDoing(u)}</p><Meter label="Strength" value={seen(u)} tone={seen(u) > 0.5 ? 'good' : 'war'} />
-        <p className="dim">{(purposeOf(specOf(u)?.code ?? '') || UNIT_TYPES[u.type].label).replace(/\.?$/, '.')}{k && ours ? ` ${reach(u)}.` : ''}</p>{ours && u.type === 'FIGHTER' && <p className="dim" data-testid="fighter-radar">{risesSays(u)}</p>}
+        {!(ours && fedWords(u)) && <p className="dim">{(purposeOf(specOf(u)?.code ?? '') || UNIT_TYPES[u.type].label).replace(/\.?$/, '.')}{k && ours ? ` ${reach(u)}.` : ''}</p>}{ours && fedWords(u) && <p className={fedWords(u)!.bad ? 'font-semibold text-th-war' : 'dim'} data-testid="unit-fed">{fedWords(u)!.text}</p>}{ours && <InGroup id={u.id} />}{ours && u.type === 'FIGHTER' && <p className="dim" data-testid="fighter-radar">{risesSays(u)}</p>}
       </Head></Dealt>
       {ours && <div className="lay-col lay-orders">
         <div className="felt-line" data-testid="order-guide"><b>{k && !strikerWhyNot(u) ? 'Ready to strike' : 'Orders'}</b><span>{k && strikerWhyNot(u) ? strikerWhyNot(u) : guide([u.id])}</span>
@@ -170,11 +173,12 @@ export function SiloRow({ id }: { id: string }) {
 export function GroupRow({ ids }: { ids: string[] }) {
   useHurt((s) => s.n);
   useUnitStore((s) => s.rev);
-  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), strength = units.reduce((s, u) => s + seen(u), 0) / Math.max(1, units.length);
+  const units = useUnitStore.getState().units.filter((u) => ids.includes(u.id)), strength = units.reduce((s, u) => s + seen(u), 0) / Math.max(1, units.length), kept = useStanding((s) => s.groups.find((g) => g.ids.length === ids.length && g.ids.every((id) => ids.includes(id))));
   return (
     <>
-      <Dealt><Head title={`${units.length} units together`} close={() => useUnitMarkerStore.getState().setGroup([])}><Meter label="Strength" value={strength} tone={strength > 0.5 ? 'good' : 'war'} /><p data-testid="order-guide">{guide(ids)}</p></Head></Dealt>
-      <div className="felt-run hud-run felt-tall">{units.map((u, i) => <Dealt key={u.id} i={i + 1}><UnitSheet u={u} onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)} /></Dealt>)}</div>
+      <Dealt><Head title={kept?.name ?? `${units.length} units together`} close={() => useUnitMarkerStore.getState().setGroup([])}><Meter label="Strength" value={strength} tone={strength > 0.5 ? 'good' : 'war'} /><p data-testid="order-guide">{kept ? groupSays(kept) : guide(ids)}</p></Head></Dealt>
+      {units.some((u) => domainOfType(u.type) === 'land') && <div className="lay-col lay-orders"><div className="felt-line"><b>{kept ? 'Its order' : 'Orders'}</b><span>{kept ? guide(ids) : 'A group keeps to its front by itself, turn after turn'}</span></div><GroupOrders ids={ids} /></div>}
+      {!kept && <div className="felt-run hud-run felt-tall">{units.map((u, i) => <Dealt key={u.id} i={i + 1}><UnitSheet u={u} onClick={() => useUnitMarkerStore.getState().selectUnit(u.id)} /></Dealt>)}</div>}
     </>
   );
 }

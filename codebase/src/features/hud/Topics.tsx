@@ -71,7 +71,8 @@ import { PathSteps, WorldKnows } from './PathCard';
 import { ActiveWars, ForceBar, NuclearRelease, OrderOfBattle } from '@/features/drawers/army';
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
-import { Fronts, OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
+import { OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
+import { ArmyGroups } from '@/features/units/ArmyGroup';
 import { Winning } from '@/features/winning/Winning';
 import { GetMoney, WaitingWorks } from '@/features/money/Money';
 import { Projects } from '@/features/winning/Projects';
@@ -242,7 +243,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <><GetMoney /><SovereignFinance ledger={ledger} playerNation={me} /></>;
     case 'army.war': return atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>;
-    case 'army.fronts': return <Fronts me={me} />;
+    case 'army.fronts': return <ArmyGroups me={me} />;
     case 'army.battles': return <Battles me={me} />;
     case 'army.strikes': return <StrikeReports />;
     case 'army.sea': return <Blockades me={me} />;

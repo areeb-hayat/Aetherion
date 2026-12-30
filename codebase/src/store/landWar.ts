@@ -28,9 +28,10 @@ import { givesPassage, type TreatyType } from '@/config/diplomacy';
 import { PRESTIGE, gainPrestige, losePrestige } from '@/store/prestige';
 import { turnWord } from '@/lib/turnText';
 import { phaseOf, pursuitLoss, retreatMorale, formClusters, clusterCap, stalemate, type Phase } from '@/sim/battle';
-import { seasonOf, supplyState, refusal, type SupplyMob } from '@/sim/zoneMove';
+import { abroadBag, carriedAfter, hunger, seasonOf, type SupplyMob } from '@/sim/zoneMove';
 import { specOf } from '@/config/unitSpecs';
-import { SEASON_MOVE, WEATHER, SUPPLY as OUT, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
+import { shellsBag, spendBags, stockOf } from '@/store/stockpiles';
+import { SEASON_MOVE, WEATHER, SUPPLY as CARRIED, WAR_SCORE, SEA_WAR } from '@/config/combatDictionary';
 import { BATTLE, MORALE, COMPETENCE, UNIT_STATE } from '@/config/combatDictionary';
 import { SCORE } from '@/config/diplomacyDictionary';
 import { engagementSeed } from '@/sim/luck';
@@ -108,7 +109,7 @@ import { perCapitaFor } from '@/sim/economy';
 import { ALLIES } from '@/config/allies';
 import { wishOf } from '@/store/allyState';
 import { capOn } from '@/store/baseRoom';
-import { warOwnerOf, resetRouteMemo, tooFarOut, unitsOf, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
+import { warOwnerOf, resetRouteMemo, dryTanks, unitsOf, useUnitStore, recoveryPerDay, mapEnemies, gunsQuiet, talksHold, controllerOf, coBelligerents, mapSides, landBorder, seaOpen, stackFull, routeImpossible } from '@/store/unitStore';
 import { pairKey } from '@/sim/diplomacy';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -406,7 +407,7 @@ export function supplyReach(n: string): (pid: number) => boolean {
   return (pid) => supplyLevel(f.get(pid)) > 0;
 }
 /** A garrison and logistics hub feeds further than an ordinary depot. */
-const hubHead = (n: string) => (pid: number): number => (leaseAt(pid, n, 'ACADEMY') ? OUT.reach.leased - OUT.reach.depot : 0);
+const hubHead = (n: string) => (pid: number): number => (leaseAt(pid, n, 'ACADEMY') ? CARRIED.reach.leased - CARRIED.reach.depot : 0);
 
 /** What the ground has been made into, in fort levels: the forts, the field works, and the bunkers (store/bunkers). Battles, sieges and raids read it. */
 function fortTier(pid: number): number {
@@ -736,7 +737,7 @@ export function* landWarSteps(gameHours: number): Bits {
     if (list) list.push(u);
     else landBy.set(u.nation, [u]);
   }
-  const supplyOf = new Map<string, { level: number; cutDays: number; fed?: boolean }>();
+  const supplyOf = new Map<string, { level: number; /** Shut in a town: the town's own stores feed it, and it carries nothing beside them. */ town?: true; away?: number }>();
   // Who has surface warships on station where, for supply over the beach.
   const fleets = new Map<number, Set<string>>();
   for (const u of units0) {
@@ -761,10 +762,10 @@ export function* landWarSteps(gameHours: number): Bits {
     const { field, clear, lineTo } = lines.get(n)!;
     for (const u of landBy.get(n) ?? []) {
       // the town of its province has fallen: nothing reaches it any more
-      if (u.lost === u.location && mapEnemies(controllerOf(u.location), n)) { supplyOf.set(u.id, { level: 0, cutDays: Math.max(0, u.cutDays ?? 0) + 1 }); if (!(u.cutDays ?? 0)) newlyCut.push(u); continue; }
+      if (u.lost === u.location && mapEnemies(controllerOf(u.location), n)) { supplyOf.set(u.id, { level: 0 }); if ((u.supply ?? 1) > 0) newlyCut.push(u); continue; }
       // shut in a surrounded city it lives on the city's stores, and on nothing once they are gone (S4)
       const ration = rationOf(u.id);
-      if (ration !== undefined) { supplyOf.set(u.id, { level: ration, cutDays: ration > 0 ? 0 : (u.cutDays ?? 0) + 1, fed: true }); continue; }
+      if (ration !== undefined) { supplyOf.set(u.id, { level: ration, town: true }); continue; }
       const km = lineTo(field, u.location);
       let level = supplyLevel(km && Math.max(0, km - work.closer(n, u.location)));
       // A logistician's lines hold a thinner line up (store/command).
@@ -772,14 +773,12 @@ export function* landWarSteps(gameHours: number): Bits {
       // A beachhead is supplied over the beach while our side's warships
       // hold the sea off it and the enemy's do not (slice 8d) — as thin as
       // the thinnest land line, the bottom of GDD 18.2's partial band.
-      // fed over a beach or by trucks and air bridges: that is a served line (a port or airhead reach), not a push past supply
-      let fed = false;
-      if (level === 0 && seaHeld(u.location, n)) { level = SUPPLY.partialFloor; fed = true; }
+      if (level === 0 && seaHeld(u.location, n)) level = SUPPLY.partialFloor;
       if (clear && level > 0 && lineTo(clear, u.location) === undefined) level *= RAIL_SEVERED_SUPPLY;
       // A raid on the depots in or beside it has cut what reaches it (slice 12c).
       if (level > 0 && anyDisrupted && disruptedNear(u.location)) level *= RAID.supplyHit;
       if (level === 0) stranded.push(u);
-      else supplyOf.set(u.id, { level, cutDays: 0, fed });
+      else supplyOf.set(u.id, { level, away: Math.round(km ?? 0) });
     }
   }
   // No line home: a force shipped in to a partner (sealift) draws on its
@@ -787,34 +786,38 @@ export function* landWarSteps(gameHours: number): Bits {
   for (const u of stranded) {
     let level = 0;
     for (const c of hostsFirst(u.nation, u.location)) { level = Math.max(level, supplyLevel(theirLine(c, u.location))); if (level >= 1) break; }
-    const cutDays = level > 0 ? 0 : (u.cutDays ?? 0) + 1;
-    // a brigade that jumped lives on what it carried for a while
-    if (cutDays <= 0 && level === 0) level = SUPPLY.partialFloor;
-    supplyOf.set(u.id, { level, cutDays });
-    if (cutDays === 1) newlyCut.push(u);
+    supplyOf.set(u.id, { level });
+    if (level === 0 && (u.supply ?? 1) > 0) newlyCut.push(u);
   }
   // Copied only where the line changed: most days, for most brigades, it has not.
-  const turnedBack: Unit[] = [];
+  // What a brigade needs in enemy land leaves the stores at home every day the line holds; with the line cut, or the stores empty, it lives on what it carries (docs/SPEC_DOMINATION.md 5.1).
+  const dried: Unit[] = [], hungryNow: Unit[] = [], bills = new Map<string, { OIL: number; FOOD: number }>(), stores = new Map<string, { OIL: number; FOOD: number }>(), provs = useWorldStore.getState().provinces;
   const units = units0.map((u) => {
-    const sp = supplyOf.get(u.id);
-    let v = sp && (sp.level !== u.supply || sp.cutDays !== (u.cutDays ?? 0)) ? { ...u, supply: sp.level, cutDays: sp.cutDays } : u;
-    if (!sp || domainOfType(u.type) !== 'land') return v;
-    // past the reach of its supply (S2, spec 16.2): it bleeds, loses heart, runs out of ammunition first, and when what it carries is gone it can only turn back
-    // only on ground that is not its own nation's: a brigade in a far corner of home is thinly fed, not pushed past its supply
-    if (sp.level >= 1 || sp.fed || useWorldStore.getState().provinces.get(u.location)?.nationId === u.nation) return v.outSince === undefined ? v : { ...v, outSince: undefined };
-    const since = v.outSince ?? gameHours;
-    const mob = specOf(u)?.mob ?? 'foot';
-    const st = supplyState(1, 0, mob as SupplyMob, (gameHours - since) / 168);
-    const cold = seasonOf(latitudeOf(u.location), gameHours) === 'winter' ? WEATHER.coldBleedPerTurn : 0;
-    v = { ...v, outSince: since, strength: Math.max(0.01, v.strength * (1 - (st.bleed + cold) / 7)), morale: Math.max(0, moraleOf(v, gameHours, 0) - st.moraleLoss / 7), moraleAt: gameHours };
-    if (v.order?.kind === 'MOVE' && tooFarOut(v, v.order.path[v.order.path.length - 1], gameHours)) { turnedBack.push(v); v = { ...v, order: undefined }; }
-    return v;
+    const sp = supplyOf.get(u.id); if (!sp || domainOfType(u.type) !== 'land') return u;
+    const mob = specOf(u)?.mob ?? 'foot', foreign = mapEnemies(provs.get(u.location)?.nationId ?? '', u.nation), line = sp.level > 0;
+    let food = line, oil = line;
+    if (line && foreign && !sp.town) {
+      const need = abroadBag(mob, u.strength, sp.away ?? 0), bill = bills.get(u.nation) ?? { OIL: 0, FOOD: 0 }; let had = stores.get(u.nation); if (!had) stores.set(u.nation, (had = { OIL: stockOf(u.nation, 'OIL'), FOOD: stockOf(u.nation, 'FOOD') }));
+      oil = bill.OIL + need.OIL / 7 <= had.OIL; food = bill.FOOD + need.FOOD / 7 <= had.FOOD;
+      bills.set(u.nation, { OIL: bill.OIL + (oil ? need.OIL / 7 : 0), FOOD: bill.FOOD + (food ? need.FOOD / 7 : 0) });
+    }
+    const left = { food: sp.town ? (line ? undefined : 0) : carriedAfter(u.food, 1, food), fuel: carriedAfter(u.fuel, 1, oil) }, cutDays = left.food === 0 ? (u.cutDays ?? 0) + 1 : 0, away = foreign ? sp.away : undefined;
+    let v = u.supply === sp.level && u.food === left.food && u.fuel === left.fuel && (u.cutDays ?? 0) === cutDays && u.away === away ? u : { ...u, supply: sp.level, cutDays, away, ...left };
+    if (dryTanks(v)) { if (!dryTanks(u)) dried.push(v); if (v.order?.kind === 'MOVE') v = { ...v, order: undefined }; }
+    if (!cutDays || sp.town) return v; // (a garrison's hunger is its siege's: sim/siege)
+    if (cutDays === 1) hungryNow.push(v);
+    const st = hunger(mob as SupplyMob, cutDays / 7), cold = st.bleed && seasonOf(latitudeOf(u.location), gameHours) === 'winter' ? WEATHER.coldBleedPerTurn : 0;
+    return { ...v, strength: Math.max(0.01, v.strength * (1 - (st.bleed + cold) / 7)), morale: Math.max(0, moraleOf(v, gameHours, 0) - st.morale / 7), moraleAt: gameHours };
   });
-  for (const u of turnedBack) if (u.nation === me) notify('HIGH', `${unitName(u)} cannot go further`, refusal('outOfSupply'));
+  if (bills.size) spendBags([...bills], 'Supplies for our troops in enemy land');
+  const many = (l: readonly Unit[], one: string, more: string) => (l.length === 1 ? `${unitName(l[0])} ${one}` : `${l.length} of our brigades ${more}`);
+  const driedMine = dried.filter((u) => u.nation === me), hungryMine = hungryNow.filter((u) => u.nation === me);
+  if (driedMine.length) notify('HIGH', many(driedMine, 'has no oil left', 'have no oil left'), 'They hold their ground but cannot move until a supply line reaches them.');
+  if (hungryMine.length) notify('CRITICAL', many(hungryMine, 'has nothing left to eat', 'have nothing left to eat'), `They lose heart at once and men from the third turn. In ${turnWord(SUPPLY.surrenderDays)} they surrender.`);
   const cutMine = newlyCut.filter((u) => u.nation === me);
-  if (cutMine.length) notify('CRITICAL', `${cutMine.length === 1 ? unitName(cutMine[0]) + ' is' : `${cutMine.length} of our brigades are`} cut off`, `No line home through ground we hold. They lose about a third of their fighting strength each turn, and surrender in ${turnWord(SUPPLY.surrenderDays)} unless the line is reopened.`);
+  if (cutMine.length) notify('CRITICAL', `${cutMine.length === 1 ? unitName(cutMine[0]) + ' is' : `${cutMine.length} of our brigades are`} cut off`, `No line home through ground we hold. They carry food and oil for ${CARRIED.carries} turns. After that they starve, and surrender ${turnWord(SUPPLY.surrenderDays)} later unless the line is open again.`);
   const cutTheirs = newlyCut.filter((u) => !!me && mapEnemies(u.nation, me));
-  if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They surrender in ${turnWord(SUPPLY.surrenderDays)} unless they break out.`);
+  if (cutTheirs.length) notify('HIGH', `We have cut off ${cutTheirs.length} enemy brigade${cutTheirs.length === 1 ? '' : 's'}`, `They carry food and oil for ${CARRIED.carries} turns. Hold the ring and they starve.`);
 
   /* -- landings (slice 7d) ------------------------------------------------------------- */
   // A brigade at sea comes ashore when it is due — if our warships still hold
@@ -851,7 +854,7 @@ export function* landWarSteps(gameHours: number): Bits {
         const u = units[i];
         if (!outcome.has(u.id)) continue;
         const to = outcome.get(u.id);
-        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, ...(leaseAt(to!, u.nation, 'ACADEMY') ? { zone: leaseAt(to!, u.nation, 'ACADEMY')?.zone, aim: undefined } : arrive(units, u, to!, undefined, capOn)), ...(dropped.has(u.id) ? { cutDays: -7 * SEA_WAR.drop.carries } : {}) };
+        units[i] = to === null ? { ...u, order: undefined } : { ...u, location: to!, order: undefined, ...(leaseAt(to!, u.nation, 'ACADEMY') ? { zone: leaseAt(to!, u.nation, 'ACADEMY')?.zone, aim: undefined } : arrive(units, u, to!, undefined, capOn)), ...(dropped.has(u.id) ? { supply: 0, food: SEA_WAR.drop.carries, fuel: SEA_WAR.drop.carries } : {}) };
       }
     }
   }
@@ -976,6 +979,13 @@ export function* landWarSteps(gameHours: number): Bits {
       if (holders.length) fights.push({ zone, pid, attackers, holders, city: zone === shut });
     }
   }
+  // Shells are paid for at the start of every turn a battle goes on (the first volley of an attack with its order). With none left there is no attack, and a defender fights much worse.
+  const newTurn = Math.floor(gameHours / 24) % 7 === 0, spentShells = new Map<string, number>(), silent = new Set<string>();
+  const shell = (list: readonly Unit[], must: boolean): boolean => {
+    const by = new Map<string, number>(); for (const u of list) by.set(u.nation, (by.get(u.nation) ?? 0) + (shellsBag(u).AMMO ?? 0));
+    const lacks = [...by].filter(([n, v]) => stockOf(n, 'AMMO') - (spentShells.get(n) ?? 0) < v); if (must && lacks.some(([n]) => n === list[0].nation)) return false;
+    for (const [n, v] of by) spentShells.set(n, Math.min(stockOf(n, 'AMMO'), (spentShells.get(n) ?? 0) + v)); return true;
+  };
   for (const { zone, pid, attackers, holders, city: inCity } of fights.sort((a, b) => a.pid - b.pid || a.zone - b.zone)) {
     const attNation = attackers[0].nation, holder = holders[0].nation;
     // A surrounded city is not fought over every day: the ring does the work unless the besieger storms it (S4).
@@ -984,6 +994,8 @@ export function* landWarSteps(gameHours: number): Bits {
       if (!stormedToday(siegeAt(pid)!, fire(attackers, 'attack'), fire(holders, 'defence'), me, attackers)) { giveWay(zone); continue; }
       stormed.add(pid);
     }
+    if (newTurn && battles.has(zone) && !shell(attackers, true)) { for (const u of attackers) silent.add(u.id); giveWay(zone); if (attNation === me) notify('CRITICAL', `The attack in ${provinceName(pid)} stops`, 'We have no ammunition left for another turn of it.'); continue; }
+    if (newTurn || !battles.has(zone)) shell(holders, false);
     // An ambush: the first day of a battle in ground that hides a force, against defenders the attacker had not seen.
     const fresh = !battles.has(zone), unseen = holders.every((h) => !(sawYesterday.get(attNation)?.has(h.id) ?? false));
     const f = bf.fieldOf(pid, zone, attackers, holders, fortOn(pid, zone), { ambush: fresh && unseen && hides(pid, zone, TERRAIN_EFFECTS.ambushConcealment), landed: fresh ? landedToday : undefined, dropped, city: inCity });
@@ -1061,6 +1073,7 @@ export function* landWarSteps(gameHours: number): Bits {
     day.engagedDefenders.forEach((id) => b.defenders.add(id));
   }
 
+  if (spentShells.size) spendBags([...spentShells].map(([n, v]) => [n, { AMMO: v }] as const), 'Battles');
   // Apply the losses; find who breaks.
   const broken: Unit[] = [];
   let next = units.map((u) => {
@@ -1083,6 +1096,8 @@ export function* landWarSteps(gameHours: number): Bits {
     return v;
   });
 
+  // no shells, no attack: back to where they came from
+  for (const u of next) if (silent.has(u.id) && !broken.some((x) => x.id === u.id)) broken.push(u);
   // a unit ordered to fall back leaves at once where an enemy stands (it did not fight today); it pays the pursuit like any retreat
   for (const u of next) if (u.posture === 'WITHDRAW' && !isShutIn(u.id) && domainOfType(u.type) === 'land' && (at.get(u.location) ?? []).some((v) => mapEnemies(v.nation, u.nation)) && !broken.some((x) => x.id === u.id)) broken.push(u);
   const surrendered = new Set<string>();
@@ -1113,7 +1128,7 @@ export function* landWarSteps(gameHours: number): Bits {
   const starved = next.filter((u) => (u.cutDays ?? 0) >= SUPPLY.surrenderDays && !isShutIn(u.id));
   for (const u of starved) surrendered.add(u.id);
   const starvedMine = starved.filter((u) => u.nation === me);
-  if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${turnWord(SUPPLY.surrenderDays)} without supply.`);
+  if (starvedMine.length) notify('CRITICAL', `${starvedMine.length} cut-off brigade${starvedMine.length === 1 ? '' : 's'} surrender${starvedMine.length === 1 ? 's' : ''}`, `${turnWord(SUPPLY.surrenderDays)} with nothing to eat.`);
   const starvedTheirs = starved.filter((u) => !!me && mapEnemies(u.nation, me));
   if (starvedTheirs.length) notify('HIGH', `${starvedTheirs.length} encircled enemy brigade${starvedTheirs.length === 1 ? '' : 's'} surrender${starvedTheirs.length === 1 ? 's' : ''}`);
   // beaten to nothing: what is left is no brigade, and does not stand on the map as one

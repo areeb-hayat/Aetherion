@@ -77,14 +77,16 @@ export const AFTER_WAR = { years: 3, perLost: 4, rebuild: 0.002, mostYears: 3 } 
 /** What runs by itself until we say stop (18). */
 export const STANDING = {
   rules: 8, /** Orders placed for one rule in a turn. */ orders: 2, /** Most of the treasury one rule may spend in a turn. */ spend: 0.1,
-  /** Front commanders: brigades moved for one front in a turn; a brigade under this strength is sent back to heal. */
-  moves: 6, heal: 0.45, /** How far from the front a brigade may stand and still be his to use, km; the turns he lets a place rest for each attack it has cost him. */ reachKm: 400, again: 3, /** Brigades kept back at a base near the front, ours or leased. */ reserve: 0.2,
+  /** Army groups: a brigade under this strength is sent back to heal. */
+  heal: 0.45, /** How far from a place a brigade may stand and still be sent at it, km; the turns a place is let rest for each attack it has cost. */ reachKm: 400, again: 3,
+  /** The chance to win under which a group does not attack, until the player sets another, and those to choose from. */ mark: 0.6, marks: [0.4, 0.5, 0.6, 0.7, 0.8, 0.9] as readonly number[],
+  /** How many places before the line are weighed in a turn, and with how many brigades each is tried. */ looks: 10, waves: [1, 2, 4, 8] as readonly number[],
 } as const;
-export type FrontAim = 'hold' | 'push' | 'take';
-export const AIMS: Record<FrontAim, { label: string; says: string }> = {
-  hold: { label: 'Hold the line', says: 'Fills gaps, digs in, sends tired units back.' },
-  push: { label: 'Push forward', says: 'Attacks where the odds are good.' },
-  take: { label: 'Take a place', says: 'Drives for one province.' },
+export type GroupAim = 'hold' | 'push' | 'back';
+export const AIMS: Record<GroupAim, { label: string; says: string }> = {
+  hold: { label: 'Hold', says: 'Spreads along the line, digs in, sends tired units back.' },
+  push: { label: 'Advance', says: 'Attacks where the odds are good enough. The line goes with it.' },
+  back: { label: 'Fall back', says: 'One province back, and holds there.' },
 };
 
 /** The first turns (19): nobody attacks us unless we began it, and fewer questions are put to us. */

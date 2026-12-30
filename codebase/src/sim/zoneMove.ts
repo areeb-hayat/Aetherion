@@ -68,33 +68,17 @@ export function advance(path: readonly Hop[], speed: number, carry: number, seas
 /* -- supply ------------------------------------------------------------------------------------------------------------------------------------ */
 
 export type SupplyMob = keyof typeof SUPPLY.bleedPerTurn;
-export interface SupplyState {
-  /** Within reach of a depot, base, port or airhead: no penalty. */
-  inReach: boolean;
-  /** Turns it has been out of reach. */
-  turnsOut: number;
-  /** Strength bled this turn, morale lost this turn, and the multiplier on its fire. */
-  bleed: number;
-  moraleLoss: number;
-  fire: number;
-  /** What it carried is gone: it cannot go further from supply, only turn round. */
-  mustTurnBack: boolean;
-  /** Ammunition is gone before fuel or food. */
-  noAmmo: boolean;
+/** What hunger takes from a brigade in a turn, `hungry` turns after it ate the last it carried: morale from the first turn, strength from the third. */
+export function hunger(mob: SupplyMob, hungry: number): { morale: number; bleed: number } {
+  if (hungry <= 0) return { morale: 0, bleed: 0 };
+  return { morale: SUPPLY.moraleLossPerTurn, bleed: hungry > SUPPLY.starveFrom - 1 ? SUPPLY.bleedPerTurn[mob] ?? 0.05 : 0 };
 }
-
-/** The state of a unit `zonesFromSource` from its nearest source (`reach` zones is the most a source serves), `turnsOut` turns into being past it. */
-export function supplyState(zonesFromSource: number, reach: number, mob: SupplyMob, turnsOut: number): SupplyState {
-  if (zonesFromSource <= reach) return { inReach: true, turnsOut: 0, bleed: 0, moraleLoss: 0, fire: 1, mustTurnBack: false, noAmmo: false };
-  const carry = SUPPLY.carryTurns[mob] ?? 3;
-  return {
-    inReach: false, turnsOut,
-    bleed: SUPPLY.bleedPerTurn[mob] ?? 0.05,
-    moraleLoss: SUPPLY.moraleLossPerTurn,
-    fire: turnsOut >= SUPPLY.ammoTurns ? SUPPLY.fireWhenOut : 1,
-    mustTurnBack: turnsOut >= carry,
-    noAmmo: turnsOut >= SUPPLY.ammoTurns,
-  };
+/** What is left of what a brigade carries after a day: full again where its line holds and the stores at home can pay. */
+export const carriedAfter = (left: number | undefined, days: number, fed: boolean): number | undefined => { if (fed) return undefined; const n = (left ?? SUPPLY.carries) - days / 7; return n < 0.01 ? 0 : n; };
+/** What a brigade in enemy land takes from home in a turn, `stages` along its line. */
+export function abroadBag(mob: string, strength: number, stages: number): { OIL: number; FOOD: number } {
+  const far = Math.min(SUPPLY.abroad.most, 1 + SUPPLY.abroad.perStage * Math.max(0, stages));
+  return { OIL: (SUPPLY.abroad.oil[mob] ?? 0) * strength * far, FOOD: SUPPLY.abroad.food * strength * far };
 }
 
 /** Turns from full morale to a rout out of supply (the push collapses). */
@@ -138,7 +122,7 @@ export function arrivesIn(turns: number): string {
 export function refusal(kind: 'noRoute' | 'outOfSupply' | 'noBerth' | 'outOfRange' | 'atWar' | 'beyondZone', detail = ''): string {
   switch (kind) {
     case 'noRoute': return `There is no way through${detail ? ` to ${detail}` : ''}. Pick a place we can reach.`;
-    case 'outOfSupply': return 'Out of supply: it cannot go further from its supply. It can turn back, or we can open a supply line first.';
+    case 'outOfSupply': return 'It has no oil left and nothing reaches it. Take the ground between it and home, and it is filled up again.';
     case 'noBerth': return `No free berth${detail ? ` at ${detail}` : ''}. Pick a base with room, or build more berths.`;
     case 'outOfRange': return `Out of range${detail ? ` of ${detail}` : ''}. Pick a closer base or base it nearer first.`;
     case 'atWar': return `We are at war with ${detail || 'the host'}: that base cannot be used.`;

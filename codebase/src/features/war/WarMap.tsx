@@ -11,6 +11,9 @@ import { markBoxes, warMap, POST, SIZE, type PostMark, type WorkMark, type Battl
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { useRoadDraw } from '@/store/roadCrew';
 import { useWayAhead } from '@/store/wayAhead';
+import { useFrontDraw } from '@/store/frontDraw';
+import { useStanding as useArmies } from '@/store/standing';
+import { drawFronts, FrontLines, type DrawnFront } from './FrontLines';
 import { Ahead, drawAhead, drawWays, OrderWays, type DrawnAhead, type DrawnWay } from './OrderWays';
 import { drawSpans, Spans, type DrawnSpan } from './Spans';
 import { clickUnit, selectAllOfType } from '@/features/units/orderMove';
@@ -56,7 +59,7 @@ const cssMatrix = (m: string) => m.replace(/matrix\(([^)]*)\)/, (_, a: string) =
 
 export function WarMap({ signs }: { signs: boolean }) {
   const [marks, setMarks] = useState<Mark[]>([]);
-  const [ways, setWays] = useState<{ list: DrawnWay[]; spans: DrawnSpan[]; ahead: DrawnAhead | null; anchors: Anchor[] }>({ list: [], spans: [], ahead: null, anchors: [] });
+  const [ways, setWays] = useState<{ list: DrawnWay[]; spans: DrawnSpan[]; ahead: DrawnAhead | null; fronts: DrawnFront[]; anchors: Anchor[] }>({ list: [], spans: [], ahead: null, fronts: [], anchors: [] });
   const player = useSessionStore((s) => s.playerNation), svg = useRef<SVGSVGElement>(null), pins = useRef<Anchor[]>([]);
   // a campaign saved before units existed raises its order of battle on load
   useEffect(() => { if (player) useUnitStore.getState().ensureOrbat(player); publishFronts(); }, [player]);
@@ -73,14 +76,14 @@ export function WarMap({ signs }: { signs: boolean }) {
       st.setMarkers(got.markers);
       const says = JSON.stringify(list); if (says !== said) { said = says; setMarks(list); }
       // the ways are drawn for this view and slid with the ground till the next
-      const { list: drawn, places: pts } = drawWays(w, h), { list: spans, places: shores } = drawSpans(w, h), { ahead, places: far } = drawAhead();
-      pts.push(...shores, ...far);
-      if (drawn.length || spans.length || ahead) { const v = mapControl.view(); void v; for (const k of useWorldStore.getState().provinces.values()) { if (pts.length > 40) break; if (!k.isSea && mapControl.project(k.centroid[0], k.centroid[1], p) && p.x > 0 && p.x < w && p.y > 0 && p.y < h) pts.push(k.centroid as Place); } }
-      setWays((o) => (drawn.length || spans.length || ahead || o.ahead || o.list.length || o.spans.length ? { list: drawn, spans, ahead, anchors: anchorsOf(pts) } : o));
+      const { list: fronts, places: along } = drawFronts(w, h), { list: drawn, places: pts } = drawWays(w, h), { list: spans, places: shores } = drawSpans(w, h), { ahead, places: far } = drawAhead();
+      pts.push(...shores, ...far, ...along);
+      if (drawn.length || spans.length || ahead || fronts.length) { const v = mapControl.view(); void v; for (const k of useWorldStore.getState().provinces.values()) { if (pts.length > 40) break; if (!k.isSea && mapControl.project(k.centroid[0], k.centroid[1], p) && p.x > 0 && p.x < w && p.y > 0 && p.y < h) pts.push(k.centroid as Place); } }
+      setWays((o) => (drawn.length || spans.length || ahead || fronts.length || o.fronts.length || o.ahead || o.list.length || o.spans.length ? { list: drawn, spans, ahead, fronts, anchors: anchorsOf(pts) } : o));
     };
     const ask = () => { if (later) return; const wait = (useTurns.getState().running ? PASSING : useWalks.getState().going ? WALKING : EVERY) - (performance.now() - last); if (wait <= 0) lay(); else later = window.setTimeout(lay, wait); };
     const slide = () => { if (svg.current && pins.current.length) svg.current.style.transform = cssMatrix(pinned(pins.current)); };
-    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useWayAhead.subscribe(ask), useRoadDraw.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useWorks.subscribe(ask), useZoneOutline.subscribe(ask), usePlants.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
+    const off = [onMapFrame(() => { slide(); ask(); }), useUnitStore.subscribe(ask), useHurt.subscribe(ask), useWayAhead.subscribe(ask), useRoadDraw.subscribe(ask), useFrontDraw.subscribe(ask), useArmies.subscribe(ask), useAssaults.subscribe(ask), useUnitMarkerStore.subscribe((s, o) => { if (s.selectedUnit !== o.selectedUnit || s.group !== o.group) ask(); }), useLayers.subscribe(ask), useProjects.subscribe(ask), useWorks.subscribe(ask), useZoneOutline.subscribe(ask), usePlants.subscribe(ask), useShown.subscribe((s, o) => { if (s.on !== o.on || s.near !== o.near) ask(); }), useWalks.subscribe(ask), useSimStore.subscribe((s, o) => { if (Math.floor(s.gameHours / 24) !== Math.floor(o.gameHours / 24)) ask(); })];
     lay();
     return () => { off.forEach((f) => f()); window.clearTimeout(later); useUnitMarkerStore.getState().setMarkers([]); markBoxes.length = 0; };
   }, [signs]);
@@ -89,6 +92,7 @@ export function WarMap({ signs }: { signs: boolean }) {
     <>
       <svg ref={svg} className="pointer-events-none absolute inset-0 h-full w-full overflow-visible" style={{ zIndex: z.mapTheatres - 1, transformOrigin: '0 0', willChange: 'transform' }} aria-hidden>
         <Spans list={ways.spans} />
+        <FrontLines list={ways.fronts} />
         <OrderWays list={ways.list} />
         {ways.ahead && <Ahead d={ways.ahead} />}
       </svg>

@@ -497,7 +497,7 @@ export class GlobeScene {
 
   private drawing = false;
   private onDown = (e: PointerEvent) => {
-    if (this.mode === 'play' && e.button === 0 && mapDragHook?.down()) { this.drawing = true; this.canvas.setPointerCapture(e.pointerId); return; }
+    if (this.mode === 'play' && e.button === 0 && mapDragHook.down()) { this.drawing = true; this.canvas.setPointerCapture(e.pointerId); return; }
     this.dragging = true;
     this.moved = 0;
     this.last = { x: e.clientX, y: e.clientY };
@@ -538,11 +538,11 @@ export class GlobeScene {
     // play: province hover feeds the HUD tooltip + fill highlight.
     useUIStore.getState().setHovered(id > 0 ? id : null);
     this.hoverId.value = id > 0 ? id : -1;
-    if (this.drawing) mapDragHook?.move();
+    if (this.drawing) mapDragHook.move();
   };
 
   private onUp = (e: PointerEvent) => {
-    if (this.drawing) { this.drawing = false; this.wake(); return mapDragHook?.up(); }
+    if (this.drawing) { this.drawing = false; this.wake(); return mapDragHook.up(); }
     this.dragging = false;
     this.wake();
     if (this.moved >= 6) return; // a drag, not a click

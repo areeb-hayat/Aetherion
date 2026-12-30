@@ -16,7 +16,7 @@ import { create } from 'zustand';
 import { turnWord, whenWord } from '@/lib/turnText';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
-import { useUnitStore, controllerOf, hoursTo, mapEnemies, marchLeft, gunsQuiet, QUIET } from '@/store/unitStore';
+import { fordAhead, useUnitStore, controllerOf, hoursTo, mapEnemies, marchLeft, gunsQuiet, QUIET } from '@/store/unitStore';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -133,6 +133,7 @@ function reasons(b: Battlefield, f: Field, mine: readonly Unit[], theirs: readon
   const dug = mean(theirs, (u) => digIn(stoodDays(u, h), u.posture, 0)); if (dug > 0.12) down.push([1 + dug, 'They have dug in']);
   if (shut) up.push([1.9, 'We surround the town']);
   if (f.ashore < 1) down.push([1 / f.ashore, 'We come ashore under fire']);
+  if (mine.filter((u) => u.location !== f.pid && neighbours(u.location).includes(f.pid) && fordAhead(u, u.location, f.pid)).length * 2 > mine.length) down.push([1.4, 'We cross a river with no bridge']);
   if (r.bad) down.push([1.02, 'Bad weather']);
   void b;
   const top = (l: [number, string][]) => l.sort((x, y) => y[0] - x[0]).slice(0, 3).map((x) => x[1]);

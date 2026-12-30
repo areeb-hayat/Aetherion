@@ -31,6 +31,7 @@ import { gwText } from '@/store/grid';
 import { ourStations } from '@/store/gridWays';
 import { useBuildingStore } from '@/store/buildings';
 import { FORCES, forcePlaces } from '@/store/forceBook';
+import { supplyWays } from '@/store/supplyLines';
 import { FIND_ITEMS, foundPlaces, useFind, type FindItem } from '@/store/mapFind';
 import { Sign } from './FindCard';
 import { useUIStore, type Subject } from '@/store/uiStore';
@@ -39,7 +40,7 @@ import { Icon } from '@/ui/icons';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 
 interface Ring { pid: number; at: readonly number[]; text: string; kind: 'source' | 'chance' | 'place'; chance?: Chance; /** Its own signs, where one place has several things that were looked for. */ signs?: readonly FindItem[]; icon?: PaintedName; says?: string }
-interface Line { from: string; a: readonly number[]; b: readonly number[]; text: string; bad: boolean }
+interface Line { from: string; a: readonly number[]; b: readonly number[]; text: string; bad: boolean; /** A line that runs over the ground, place by place, instead of an arc. */ via?: (readonly number[])[] }
 const RINGS = 40;
 const at = (pid: number | null | undefined) => (pid === null || pid === undefined ? undefined : useWorldStore.getState().provinces.get(pid)?.centroid);
 
@@ -56,7 +57,8 @@ function ringsOf(s: Subject): { rings: Ring[]; lines: Line[] } {
     const by = new Map<number, number>(); for (const x of ourStations(me)) by.set(x.pid, (by.get(x.pid) ?? 0) + x.gw);
     for (const [pid, gw] of by) { const c = at(pid); if (c) rings.push({ pid, at: c, text: `${gwText(gw)} GW`, kind: 'place' }); }
   } else if (s.kind === 'find') {
-    for (const x of foundPlaces().slice(0, 600)) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: x.items.length > 4 ? `+${x.items.length - 4}` : '', kind: 'place', signs: x.items.slice(0, 4).map((i) => FIND_ITEMS.get(i.id)!), says: x.items.map((i) => FIND_ITEMS.get(i.id)!.label.toLowerCase()).join(', ') }); }
+    if (useFind.getState().ticks.includes('supply')) for (const w of supplyWays(me)) lines.push({ from: `s${w.pid}`, a: w.pts[w.pts.length - 1], b: w.pts[0], text: w.says, bad: w.cut, via: w.pts });
+    for (const x of foundPlaces(useFind.getState().ticks.filter((t) => t !== 'supply')).slice(0, 600)) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: x.items.length > 4 ? `+${x.items.length - 4}` : '', kind: 'place', signs: x.items.slice(0, 4).map((i) => FIND_ITEMS.get(i.id)!), says: x.items.map((i) => FIND_ITEMS.get(i.id)!.label.toLowerCase()).join(', ') }); }
   } else {
     const list = placesOf(s.id);
     for (const x of list) { const c = at(x.pid); if (c) rings.push({ pid: x.pid, at: c, text: s.id === 'money' ? money(x.amount) : s.id === 'unrest' || s.id === 'support' ? String(Math.round(x.amount)) : s.id === 'prestige' ? '' : compact(x.amount), kind: 'place' }); }
@@ -94,6 +96,11 @@ function Lines({ lines }: { lines: readonly Line[] }) {
     const draw = () => {
       const p = { x: 0, y: 0 }, q = { x: 0, y: 0 }, out: typeof paths = [];
       for (const l of lines) {
+        if (l.via) {
+          const seen = l.via.flatMap((v) => (mapControl.project(v[0], v[1], p) ? [[p.x, p.y]] : [])), end = seen[seen.length - 1];
+          if (seen.length > 1) out.push({ key: l.from, d: seen.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(''), bad: l.bad, x: end[0], y: end[1] - 30, text: l.text });
+          continue;
+        }
         const a = mapControl.project(l.a[0], l.a[1], p), b = mapControl.project(l.b[0], l.b[1], q); if (!b) continue;
         if (!a) { const d = Math.sign(l.a[0] - l.b[0]) || 1; p.x = q.x + d * window.innerWidth; p.y = q.y - 60; }
         const mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2 - Math.min(160, Math.hypot(p.x - q.x, p.y - q.y) * 0.18);
@@ -108,7 +115,7 @@ function Lines({ lines }: { lines: readonly Line[] }) {
     <svg className="pointer-events-none absolute inset-0 h-full w-full" data-testid="supply-lines">
       {paths.map((p) => <g key={p.key} fill="none"><path d={p.d} stroke="var(--th-panel)" strokeWidth={6} /><path d={p.d} stroke={p.bad ? 'var(--th-war)' : 'var(--th-info)'} strokeWidth={3} strokeDasharray={p.bad ? '6 5' : undefined} /></g>)}
       {paths.map((p) => {
-        const x = Math.max(110, Math.min(window.innerWidth - 110, p.x)), y = Math.max(120, Math.min(window.innerHeight - 40, p.y));
+        if (!p.text) return null; const x = Math.max(110, Math.min(window.innerWidth - 110, p.x)), y = Math.max(120, Math.min(window.innerHeight - 40, p.y));
         if (seen.some(([a, b]) => Math.abs(a - x) < 130 && Math.abs(b - y) < 26)) return null; seen.push([x, y]);
         const w = 16 + p.text.length * 6.6;
         return <g key={`t${p.key}`}><rect x={x - w / 2} y={y - 12} width={w} height={24} fill="var(--th-panel)" stroke="var(--th-ink)" strokeWidth={2} /><text x={x} y={y + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill="var(--th-ink)">{p.text}</text></g>;

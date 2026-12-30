@@ -148,10 +148,9 @@ export function supplyLevel(km: number | undefined): number {
 }
 
 /** What a unit fights at: its supply, or — cut off — what is left after
- *  `cutDays` of the GDD's 5% a day. */
+ *  `cutDays` hungry days at the GDD's 5% a day (what it carries feeds it first). */
 export function supplyFactor(level: number, cutDays: number): number {
-  if (level > 0) return level;
-  return Math.max(0, 1 - SUPPLY.cutDecayPerDay * cutDays);
+  return Math.max(0, (level > 0 ? level : 1) - SUPPLY.cutDecayPerDay * cutDays);
 }
 
 export function supplySelfCheck(): boolean {

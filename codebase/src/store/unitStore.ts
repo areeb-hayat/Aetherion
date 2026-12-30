@@ -122,7 +122,7 @@ import { oreOf, stepGain } from '@/sim/oreChannel';
 import { legFuel, MARCH, needsFuel, pathFuel, type Way } from '@/sim/marchFuel';
 import { jobKinds } from '@/sim/worksChannel';
 import { priceEach, startWork, type Price } from '@/store/works';
-import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder } from '@/store/stockpiles';
+import { resetStockpiles, bagShort, spendBag, touchStockpiles, bagText, payOrder, stockOf } from '@/store/stockpiles';
 import { recipeOf } from '@/sim/stockpiles';
 import { TURN_DAYS } from '@/config/stockpiles';
 import { oilPace, oilRefusal, recruitRefusal } from '@/sim/stockChannel';
@@ -133,10 +133,13 @@ import { publishDamage, isKnockedOut, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
 import { landOnDeck, withWings } from '@/store/carriers';
 import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
-import { PACE, ZONE_CAP } from '@/config/combatDictionary';
+import { PACE, SUPPLY as SUPPLY_OF, ZONE_CAP } from '@/config/combatDictionary';
+import { FORD } from '@/config/roads';
+import { borderOf } from '@/sim/terrain';
+import { reachBetween } from '@/sim/reaches';
 import { pursuitLoss } from '@/sim/battle';
 import { findRoute, legHours, roadTier, seasonLeg, distanceKm, type Route } from '@/sim/movement';
-import { effectiveSpeed, refusal, supplyState, type SupplyMob } from '@/sim/zoneMove';
+import { abroadBag, effectiveSpeed, refusal } from '@/sim/zoneMove';
 import { isShutIn } from '@/sim/siegeChannel';
 import { leaseAt, leaseRev, leasesAt } from '@/sim/leaseChannel';
 import { orgPacts } from '@/sim/orgChannel';
@@ -713,15 +716,25 @@ function marchable(nation: string): (pid: number) => boolean {
 const mayDrive = (u: Unit): ((pid: number) => boolean) => { const may = marchable(u.nation); return domainOfType(u.type) === 'missile' ? (pid) => may(pid) && !mapEnemies(controllerOf(pid), u.nation) : may; };
 const NO_ROOM = `No room: a zone holds ${ZONE_CAP} units, and every zone there is taken`;
 /** A brigade's pace on the march: its model, the fuel there is, and slower below half strength or with no supply (spec 16). */
-export const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0 && u.outSince === undefined) * paceOf(u) * oilPace(u.nation);
+export const marchPace = (u: Unit): number => effectiveSpeed(1, u.strength, (u.cutDays ?? 0) === 0) * paceOf(u) * oilPace(u.nation);
 /* -- our own marches are made on our turn, the moment they are ordered: each unit has a week of marching to spend, and a longer way goes on when the next turn begins -- */
 const WEEK = 168;
 const turnOf = (h: number): number => Math.floor(h / WEEK + 1e-6);
 /** The hours of marching a unit still has in this turn. */
+/** A hair over the turn: whoever comes to a river with a whole turn left is across when the next one begins, never at once. */
+const FORD_HOURS = WEEK + 0.01;
 export const marchLeft = (u: Unit, at = now()): number => (u.moved?.w === turnOf(at) ? u.moved.left : WEEK);
 const ourSide = (nation: string, pid: number): boolean => { const h = controllerOf(pid); return h === nation || coBelligerents(h, nation); };
+/** A river on the way with no bridge over it takes a whole turn to cross (docs/SPEC_DOMINATION.md 3.3). A road laid over it is a bridge; inside our own land the country roads have theirs, but before an enemy's every small bridge is blown. */
+export function fordAhead(u: Unit, a: number, b: number, roads = builtRoads(u.nation)): boolean {
+  if (FORD.quick.includes(u.type) || linkTier(a, b) > 0) return false;
+  const river = borderOf(a, b).river; if (river !== 'river' && river !== 'great' && !reachBetween(a, b)) return false;
+  return !(ourSide(u.nation, a) && ourSide(u.nation, b) && Math.min(roadTier(a, roads), roadTier(b, roads)) >= FORD.bridgedAt);
+}
+/** The hours after which a unit on its way into a province meets the enemy there: at the border, but behind a river only once it is over. */
+const untilMet = (u: Unit, a: number, b: number, leg: number): number => (fordAhead(u, a, b) ? leg : Math.min(leg, CONTACT_HOURS));
 /** The hours one stage takes this unit: its pace, the season, and twice as quick over ground of our own side, where it goes by road and rail. (On the enemy's land no trains run for us: his railway is a highway to us.) */
-export const stageHours = (u: Unit, a: number, b: number, at: number, roads = builtRoads(u.nation)): number => (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, at)) / marchPace(u) / (ourSide(u.nation, a) && ourSide(u.nation, b) ? PACE.home : linkTier(a, b) === 3 ? (1 + LINKS[3].speed) / (1 + LINKS[2].speed) : 1);
+export const stageHours = (u: Unit, a: number, b: number, at: number, roads = builtRoads(u.nation)): number => Math.max(fordAhead(u, a, b, roads) ? FORD_HOURS : 0, (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, at)) / marchPace(u) / (ourSide(u.nation, a) && ourSide(u.nation, b) ? PACE.home : linkTier(a, b) === 3 ? (1 + LINKS[3].speed) / (1 + LINKS[2].speed) : 1));
 /** The hours a whole way takes it: its own pace, the season and the roads. */
 export const marchHours = (u: Unit, path: readonly number[], at = now()): number => { const roads = builtRoads(u.nation); let sum = 0; for (let i = 1; i < path.length; i++) sum += stageHours(u, path[i - 1], path[i], at, roads); return sum; };
 /** How many times the turn is ended before a unit of ours has made a way of so many hours: 0 is at once. */
@@ -731,7 +744,7 @@ export const foesIn = (nation: string, pid: number, zone?: number): boolean => {
 /** The hours before a unit is there or, where the enemy stands, before it is on him: he is met at the border, not in the middle of his land. */
 export function hoursTo(u: Unit, path: readonly number[], at = now()): number {
   const roads = builtRoads(u.nation); let sum = 0;
-  for (let i = 1; i < path.length; i++) { const leg = stageHours(u, path[i - 1], path[i], at, roads); if (foesIn(u.nation, path[i])) return sum + Math.min(leg, CONTACT_HOURS); sum += leg; }
+  for (let i = 1; i < path.length; i++) { const leg = stageHours(u, path[i - 1], path[i], at, roads); if (foesIn(u.nation, path[i])) return sum + untilMet(u, path[i - 1], path[i], leg); sum += leg; }
   return sum;
 }
 /** Told of each march and sailing of ours as it is made, so that the map can show it (store/walks). */
@@ -743,21 +756,22 @@ function setOut(u: Unit, kind: 'MOVE' | 'SAIL', path: number[], first: number, z
   const at = now(), land = kind === 'MOVE', roads = builtRoads(u.nation), leg = (a: number, b: number) => (land ? stageHours(u, a, b, at, roads) : legHoursAtSea(u, a, b, at));
   const whole = (p: readonly number[], r: number) => r + p.slice(2).reduce((t, b, i) => t + leg(p[i + 1], b), 0);
   const order = { kind, path, legEnd: at + first, arrive: at + whole(path, first), ...(zone === undefined ? {} : { zone }) } as Extract<Unit['order'], { kind: 'MOVE' | 'SAIL' }>;
-  let left = marchLeft(u, at), go = path, rest = first, spent = 0, oil = 0, met = false;
+  let left = marchLeft(u, at), go = path, rest = first, spent = 0, oil = 0, met = false, dry = false; const cut = cutOff(u);
   // on the enemy already: it goes on only when the battle is over, but it may always leave the field for ground of ours, and pays for it once shots were fired
   const foe0 = land && foesIn(u.nation, path[0]), back = foe0 && path.length > 1 && ourSide(u.nation, path[1]), held = foesIn(u.nation, path[0]) && !back;
   if (back && left > 1e-6 && at - (u.record.lastCombat ?? -Infinity) <= WEEK) { const loss = pursuitLoss(0.3, roadTier(path[1]) > 0, false, false); u = { ...u, strength: u.strength * (1 - loss), shaken: at + 96 }; }
   while (!held && go.length > 1 && left > 1e-6) {
-    const foe = foesIn(u.nation, go[1], go.length === 2 ? zone : undefined), need = foe && land ? Math.min(rest, Math.max(0, CONTACT_HOURS - (leg(go[0], go[1]) - rest))) : rest;
+    const foe = foesIn(u.nation, go[1], go.length === 2 ? zone : undefined), whole1 = leg(go[0], go[1]), need = foe && land ? Math.min(rest, Math.max(0, untilMet(u, go[0], go[1], whole1) - (whole1 - rest))) : rest;
     if (need > left) { rest -= left; spent += left; left = 0; break; }
-    if (land) oil += legFuel(u.type, u.model, go[0], go[1], roads) * u.strength * tyres(u.nation);
+    if (land) { const burn = legFuel(u.type, u.model, go[0], go[1], roads) * u.strength * tyres(u.nation); if (!canBurn(u, burn, oil)) { dry = true; break; } if (!cut) oil += burn; }
     spent += rest; left = foe ? 0 : left - need; go = go.slice(1); met = foe;
     if (go.length > 1) rest = leg(go[0], go[1]);
     if (foe) break;
   }
   const moved = { w: turnOf(at), left }, there = go.length < 2;
   const post = land && (there || met) ? arrive(useUnitStore.getState().units, u, go[0], there ? zone : undefined, capOn) : { zone: undefined, aim: undefined };
-  const after: Unit = { ...u, ...(land && spent > 0 ? { stoodSince: at } : {}), location: go[0], zone: there ? post.zone : undefined, aim: post.aim, moved, order: there ? undefined : ({ ...order, path: go, legEnd: at + rest, arrive: at + whole(go, rest) } as Unit['order']) };
+  if (dry && go.length > 1) { go = [go[0]]; notify('HIGH', `${unitName(u)} stops in ${useWorldStore.getState().provinces.get(go[0])?.name}`, 'There is no oil for the next stage of its way.'); }
+  const after: Unit = { ...u, ...(land && spent > 0 ? { stoodSince: at } : {}), ...(land && cut && spent > 0 && needsFuel(u.type, u.model) ? { fuel: Math.max(0, (u.fuel ?? SUPPLY_OF.carries) - spent / WEEK) } : {}), location: go[0], zone: there ? post.zone : undefined, aim: post.aim, moved, order: there ? undefined : ({ ...order, path: go, legEnd: at + rest, arrive: at + whole(go, rest) } as Unit['order']) };
   useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === u.id ? after : x)), rev: s.rev + 1 }));
   if (oil > 0) spendBag(u.nation, { OIL: oil }, 'Moving our units');
   if (spent > 0) walked?.(u, order, spent, after);
@@ -769,20 +783,19 @@ const restOf = (u: Unit, path: readonly number[], leg: number): number => ((u.or
 /** Guns that fired this turn are not packed up to march in it (store/zoneStrike). */
 const firedNow = (u: Unit): boolean => u.type === 'ARTILLERY' && u.struckAt !== undefined && Math.floor(u.struckAt / 168) === Math.floor(now() / 168);
 /** What the way costs in oil, as hours, for the choice of a way. */
-const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK; };
+const dearFor = (u: Unit) => { const built = builtRoads(u.nation); return (a: number, b: number): number => legFuel(u.type, u.model, a, b, built) * u.strength * MARCH.hoursPerK + (fordAhead(u, a, b, built) ? WEEK / 2 : 0); };
 /** Good tyres: rubber of our own (config/ores). */
 const tyres = (nation: string): number => Math.max(0.4, 1 - oreOf(nation, 'rubber')) * (1 - stepGain(nation, 'fuel'));
 /** What a march along `path` takes from the depot, paid leg by leg as it is made. */
 export const marchFuel = (u: Unit, path: readonly number[]): { oil: number; way: Way } => { const f = pathFuel(u.type, u.model, path, builtRoads(u.nation)); return { ...f, oil: f.oil * u.strength * tyres(u.nation) }; };
 /** Vehicles do not set out on a way they have no oil for; soldiers on foot always can. */
-const marchLack = (u: Unit, path: readonly number[]): string | null => (needsFuel(u.type, u.model) ? bagShort(u.nation, { OIL: marchFuel(u, path).oil }) : null);
-/** Has this brigade used up what it carried, past the reach of its supply? Then it goes back, not on: to ground of its own country, or nearer to its capital than it stands. */
-export function tooFarOut(u: Unit, dest: number, h = now()): boolean {
-  if (u.outSince === undefined || !supplyState(1, 0, (specOf(u)?.mob ?? 'foot') as SupplyMob, (h - u.outSince) / 168).mustTurnBack) return false;
-  if (useWorldStore.getState().provinces.get(dest)?.nationId === u.nation) return false;
-  const home = capitalProvinceOf(u.nation);
-  return home === null || distanceKm(dest, home) >= distanceKm(u.location, home);
-}
+const marchLack = (u: Unit, path: readonly number[]): string | null => (needsFuel(u.type, u.model) && !cutOff(u) ? bagShort(u.nation, { OIL: marchFuel(u, path.slice(0, 2)).oil }) : null);
+/** Nothing from home reaches it: it lives and drives on what it carries. */
+export const cutOff = (u: Unit): boolean => (u.supply ?? 1) <= 0;
+/** A brigade with vehicles that has burned the last oil it carried stands where it is. */
+export const dryTanks = (u: Unit): boolean => u.fuel === 0 && needsFuel(u.type, u.model);
+/** Can it make the next stage? A brigade with a line home burns what is in the country's store. */
+const canBurn = (u: Unit, oil: number, spent: number): boolean => !needsFuel(u.type, u.model) || (cutOff(u) ? !dryTanks(u) : stockOf(u.nation, 'OIL') - spent >= oil - 1e-9);
 /** Why a march or a sailing would be refused, in words, or null: asked before the word is given. (move and sail refuse for the same reasons.) */
 export function goWhyNot(id: string, dest: number): string | null {
   const st = useUnitStore.getState(), u = st.units.find((x) => x.id === id); if (!u) return 'No such unit';
@@ -790,7 +803,7 @@ export function goWhyNot(id: string, dest: number): string | null {
   if (!drives(u.type)) return null;
   const r = st.routeTo(id, dest); if (!r.route) return r.reason ?? 'No way there by land';
   if (r.route.path.length < 2) return null;
-  if (tooFarOut(u, dest)) return refusal('outOfSupply');
+  if (dryTanks(u)) return refusal('outOfSupply');
   if (firedNow(u)) return 'Its guns fired this turn: they march next turn';
   const lack = marchLack(u, r.route.path); if (lack) return `Not enough oil for the way. ${lack}`;
   const paid = payOrder(u, dest, { ask: true }); return paid.ok ? null : paid.reason ?? 'Cannot supply it';
@@ -815,6 +828,12 @@ export function marchOilDue(nation: string, until: number): number {
     for (let i = 1; i < u.order.path.length && at <= until; i++) { const [a, b, c] = [u.order.path[i - 1], u.order.path[i], u.order.path[i + 1]]; sum += legFuel(u.type, u.model, a, b, roads) * u.strength * tyres(u.nation); if (c !== undefined) at += stageHours(u, b, c, at, roads); }
   }
   return sum;
+}
+/** What our brigades in enemy land take from the stores at home in a turn. */
+export function abroadDue(nation: string): { OIL: number; FOOD: number } {
+  const out = { OIL: 0, FOOD: 0 };
+  for (const u of unitsOf(nation)) { if (u.away === undefined || cutOff(u) || u.strength <= 0) continue; const b = abroadBag(specOf(u)?.mob ?? 'foot', u.strength, u.away); out.OIL += b.OIL; out.FOOD += b.FOOD; }
+  return out;
 }
 /** Units of one country a province has room for: three on each zone of dry land. */
 export const roomIn = (pid: number): number => ZONE_CAP * Math.max(1, landZones(pid).length);
@@ -1056,7 +1075,7 @@ export const useUnitStore = create<UnitState>()(
         const rises = !!u.posture && !POSTURES[u.posture].mobile;
         if (rises && u.nation === playerActor()) return false;
         const from = u.order?.kind === 'MOVE' ? u.order.path[0] : u.location;
-        if (tooFarOut(u, dest)) return false;
+        if (dryTanks(u)) return false;
         // Across water there is no road: refused without a search (8d).
         if (landmass(from) !== landmass(dest)) return false;
         if (routeImpossible(u.nation, from, dest)) return false;
@@ -1277,7 +1296,7 @@ export const useUnitStore = create<UnitState>()(
           set((s) => ({ units: s.units.map((x) => (x.id === id ? { ...x, order: undefined } : x)), rev: s.rev + 1 }));
           return { ok: true, days: 0 };
         }
-        if (tooFarOut(u, dest)) return { ok: false, reason: refusal('outOfSupply') };
+        if (dryTanks(u)) return { ok: false, reason: refusal('outOfSupply') };
         if (firedNow(u)) return { ok: false, reason: 'Its guns fired this turn: they march next turn' };
         const lack = marchLack(u, path);
         if (lack) return { ok: false, reason: `Not enough oil for the way. ${lack}` };
@@ -1604,7 +1623,7 @@ export const useUnitStore = create<UnitState>()(
           const [from, to] = u.order.path, there = held.get(to);
           if (!there || ![...there].some((n) => mapEnemies(n, u.nation))) return false;
           const at = u.order.legEnd - stageHours(u, from, to, gameHours);
-          return gameHours >= at + CONTACT_HOURS;
+          return gameHours >= (fordAhead(u, from, to) ? u.order.legEnd : at + CONTACT_HOURS);
         };
         // ours have made this turn's way already: they go on when the next turn begins
         const dawn = day % 7 === 0, waits = (u: Unit) => !dawn && u.nation === me;
@@ -1625,7 +1644,7 @@ export const useUnitStore = create<UnitState>()(
           const contact = (u: Unit, pid: number) => (standing.get(pid) ?? []).some((n) => mapEnemies(n, u.nation));
           const access = new Map<string, (pid: number) => boolean>();
           const was = new Map(get().units.map((x) => [x.id, x.location]));
-          const burnt = new Map<string, number>(); // oil of the legs made now
+          const burnt = new Map<string, number>(), stalled: Unit[] = []; // oil of the legs made now, and who has none for the next
           set((s) => ({
             units: s.units.map((u) => {
               if (u.order?.kind !== 'MOVE' || waits(u)) return u;
@@ -1646,7 +1665,9 @@ export const useUnitStore = create<UnitState>()(
                   path = [path[0]];
                   break;
                 }
-                burnt.set(u.nation, (burnt.get(u.nation) ?? 0) + legFuel(u.type, u.model, path[0], path[1], roads) * u.strength * tyres(u.nation));
+                const burn = legFuel(u.type, u.model, path[0], path[1], roads) * u.strength * tyres(u.nation);
+                if (!canBurn(u, burn, burnt.get(u.nation) ?? 0)) { path = [path[0]]; stalled.push(u); break; }
+                if (!cutOff(u)) burnt.set(u.nation, (burnt.get(u.nation) ?? 0) + burn);
                 path = path.slice(1);
                 const pid = path[0];
                 if (contact(u, pid)) break;
@@ -1686,8 +1707,9 @@ export const useUnitStore = create<UnitState>()(
               for (const x of now_) if (stopped.has(x.id) && (x.nation === me || mapEnemies(x.nation, me ?? ''))) notify('HIGH', `Columns meet on the road: battle in ${useWorldStore.getState().provinces.get(stopped.get(x.id)!)?.name}`, `${unitName(x)} ran into the enemy on the march.`);
             }
           }
+          for (const u of stalled) if (u.nation === me) notify('HIGH', `${unitName(u)} stops on its way`, 'There is no oil for the next stage. It stays where it is until we have some.');
           for (const u of arrived) {
-            if (u.nation === me) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`, undefined, true);
+            if (u.nation === me && !stalled.some((x) => x.id === u.id)) notify('INFO', `${unitName(u)} arrives in ${useWorldStore.getState().provinces.get(u.location)?.name}`, undefined, true);
           }
         }
 

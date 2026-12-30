@@ -1,4 +1,5 @@
 /** Slice 8 of "Clear play": what a brigade is worth, and battles by zones, whose odds are the battle itself played forward. Registered from run.ts. */
+import { useStockpiles } from '@/store/stockpiles';
 import { raisedAs, useUnitStore, controllerOf } from '@/store/unitStore';
 import { countsOf, rivalsOf } from '@/sim/orbat';
 import { domainOfType, type Unit } from '@/sim/units';
@@ -94,6 +95,8 @@ export function zoneWarChecks({ run, ok, freshCampaign }: Kit) {
   run('zonewar: 4. the odds are the battle: a thousand fought battles against what was promised', () => {
     war();
     const st = U(), order = st.order; useUnitStore.setState({ order: () => false });
+    // a thousand battles are fought out of one store: it is filled up before each of them
+    const full = () => useStockpiles.setState((s) => ({ stock: { ...s.stock, ...Object.fromEntries(['IND', 'PAK'].map((n) => [n, { ...s.stock[n], AMMO: 1e6, OIL: 1e6, FOOD: 1e6 }])) } })); full();
     const fronts = frontierWith('IND', 'PAK').filter((p) => [...neighbours(p)].some((q) => controllerOf(q) === 'PAK')), base = hours();
     const kinds = new Map<string, number>(); for (const p of fronts) { const c = classOfZone(mainZone(p)); if (!kinds.has(c)) kinds.set(c, p); }
     const holds = (n: string) => land(n).filter((u) => ROLES[u.type]?.holds).map((u) => ({ ...u, order: undefined, aim: undefined, posture: undefined, stoodSince: base - 24 * 20 })), A = holds('PAK'), D = holds('IND');
@@ -102,7 +105,7 @@ export function zoneWarChecks({ run, ok, freshCampaign }: Kit) {
     try {
       sets.forEach(([a, d], i) => {
         const pid = places[i % places.length], main = mainZone(pid), from = [...neighbours(pid)].find((q) => controllerOf(q) === 'PAK')!, mine = A.slice(i * 2, i * 2 + a), theirs = D.slice(i * 3, i * 3 + d);
-        const stage = () => { resetSieges(); only([...mine.map((u) => ({ ...u, location: pid, zone: undefined, aim: main })), ...theirs.map((u) => ({ ...u, location: pid, zone: main }))]); };
+        const stage = () => { full(); resetSieges(); only([...mine.map((u) => ({ ...u, location: pid, zone: undefined, aim: main })), ...theirs.map((u) => ({ ...u, location: pid, zone: main }))]); };
         // a day of the war first, so that their supply is what it is there
         useSimStore.setState({ gameHours: base - 24 }); resetSieges(); only([...mine.map((u) => ({ ...u, location: from, zone: undefined })), ...theirs.map((u) => ({ ...u, location: pid, zone: main }))]); day();
         const fed = new Map(U().units.map((u) => [u.id, { ...u, order: undefined, aim: undefined, posture: undefined, strength: 1, stoodSince: base - 480 }])); mine.forEach((u, k) => (mine[k] = fed.get(u.id) ?? u)); theirs.forEach((u, k) => (theirs[k] = fed.get(u.id) ?? u));

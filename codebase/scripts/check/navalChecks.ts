@@ -302,7 +302,7 @@ export function navalChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     ok(r.ok, `a drop on ${nameOf(goal)} is ordered (${r.reason ?? 'accepted'})`);
 
     day(2, true);
-    ok(get(para)?.location === goal && (get(para)!.cutDays ?? 0) <= 0 && (get(para)!.supply ?? 0) > 0, `a day later they are on the ground, with what they carried (${JSON.stringify({ at: get(para)?.location, goal, cut: get(para)?.cutDays, fed: get(para)?.supply, order: get(para)?.order?.kind, s: get(para)?.strength, said: useNotificationStore.getState().log.slice(-3).map((x) => x.headline) })})`);
+    ok(get(para)?.location === goal && (get(para)!.cutDays ?? 0) <= 0 && (get(para)!.food ?? 0) > 0, `a day later they are on the ground, with what they carried (${JSON.stringify({ at: get(para)?.location, goal, cut: get(para)?.cutDays, fed: get(para)?.supply, order: get(para)?.order?.kind, s: get(para)?.strength, said: useNotificationStore.getState().log.slice(-3).map((x) => x.headline) })})`);
     day(9, true);
     ok(!get(para) || get(para)!.location !== goal || (get(para)!.cutDays ?? 0) > 0 || controllerOf(goal) === 'IND', 'and after a turn they are out of supply unless somebody reaches them');
     ok(!news().some((n) => WORDS.test(n.headline) || WORDS.test(n.detail ?? '')), `the news is in plain words${(() => { const x = news().find((n) => WORDS.test(n.headline) || WORDS.test(n.detail ?? '')); return x ? `: "${x.headline}. ${x.detail}"` : ''; })()}`);

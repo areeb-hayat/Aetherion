@@ -217,7 +217,7 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     const units = s.units.filter((u) => !v.standing.has(u.id)), pick = s.side === 'own' && units.some((u) => picked.has(u.id));
     if (!units.length || (!pick && (far || !v.units || v.alt < (v.close ?? DRAWINGS.full)))) continue;
     const sea = !!provinces.get(s.pid)?.isSea, k = pick ? `pick${s.key}` : `${s.side}${s.nation}${sea ? 'sea' : ''}|${Math.floor(s.at[0] / cell)}|${Math.floor(s.at[1] / cell)}`, into = cells.get(k);
-    const power = units.reduce((t, u) => t + seenStrength(u), 0), short = s.side === 'own' && units.some((u) => domainOfType(u.type) === 'land' && (u.supply ?? 1) < 0.66);
+    const power = units.reduce((t, u) => t + seenStrength(u), 0), short = s.side === 'own' && units.some((u) => domainOfType(u.type) === 'land' && ((u.supply ?? 1) <= 0 || u.food !== undefined || u.fuel !== undefined));
     if (into) { if (units.length > into.ids.length) { into.at = s.at; into.pid = s.pid; into.icon = glyph(units); } into.strength += power; into.short ||= short; into.ids.push(...units.map((u) => u.id)); into.label = `${into.ids.length} units`; continue; }
     cells.set(k, { kind: 'units', key: s.moving && s.side === 'own' ? `go${units[0].id}` : k, at: s.at, pid: s.pid, ...size('units'), rank: pick ? 0 : s.side === 'own' ? 5 : 6, side: s.side, nation: s.nation, ids: units.map((u) => u.id), icon: glyph(units), strength: power, short, picked: pick, label: units.length === 1 ? unitName(units[0]) : `${units.length} units` });
   }

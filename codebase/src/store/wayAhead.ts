@@ -8,7 +8,7 @@ import { latitudeOf, seasonLeg } from '@/sim/movement';
 import { seasonOf } from '@/sim/zoneMove';
 import { wayBetween } from '@/sim/marchFuel';
 import { crossingSpeed } from '@/sim/terrain';
-import { controllerOf, hoursTo, mapEnemies, marchHours, marchLeft, stageHours, turnsAway, useUnitStore } from '@/store/unitStore';
+import { controllerOf, hoursTo, mapEnemies, fordAhead, marchHours, marchLeft, stageHours, turnsAway, useUnitStore } from '@/store/unitStore';
 import { oilPace } from '@/sim/stockChannel';
 import { homeZone, zoneRoute } from '@/features/units3d/zoneRoute';
 import { standsAt, wayOf, type Spot } from '@/store/marchWays';
@@ -32,7 +32,8 @@ function spotAt(w: { pts: readonly Spot[]; at: readonly number[] }, h: number): 
 function slowed(u: Unit, path: readonly number[]): string[] {
   const out: string[] = [], legs = path.slice(1).map((b, i) => [path[i], b] as const), at = standsAt(u);
   if (oilPace(u.nation) < 1) out.push('too little oil');
-  if ((u.cutDays ?? 0) > 0 || u.outSince !== undefined) out.push('no supplies');
+  if ((u.cutDays ?? 0) > 0) out.push('it is starving');
+  if (path.slice(1).some((b, i) => fordAhead(u, path[i], b))) out.push('a river with no bridge');
   if (u.strength < 0.5) out.push('it is badly worn');
   if (legs.some(([, b]) => seasonLeg(b, at) > 1.05)) out.push(SEASON_WORD[seasonOf(latitudeOf(u.location), at)]);
   if (legs.some(([a, b]) => crossingSpeed(a, b) < 0.95 && wayBetween(a, b) !== 'rail')) out.push('rivers and passes');

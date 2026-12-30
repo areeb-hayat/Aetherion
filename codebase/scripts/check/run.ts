@@ -436,6 +436,8 @@ import { landChecks } from './landChecks';
 import { carrierChecks } from './carrierChecks';
 import { townWorksChecks } from './townWorksChecks';
 import { damChecks } from './damChecks';
+import { supplyChecks } from './supplyChecks';
+import { UNIT_TYPES as UNIT_TYPES_SP9 } from '@/config/units';
 import { setDamPlaces } from '@/sim/dams';
 import { wayChecks } from './wayChecks';
 import { nameChecks } from './nameChecks';
@@ -4677,12 +4679,14 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const cutAt = corridor[Math.floor(corridor.length / 2)];
     hold([cutAt], null);
     advance(1);
-    ok(u(far.id)!.supply === 0 && u(far.id)!.cutDays === 1, `retake one province behind it and the brigade is cut off (${world.provinces.get(cutAt)?.name})`);
+    ok(u(far.id)!.supply === 0 && !u(far.id)!.cutDays && Math.abs(u(far.id)!.food! - (4 - 1 / 7)) < 1e-6, `retake one province behind it and the brigade is cut off (${world.provinces.get(cutAt)?.name})`);
     ok(useNotificationStore.getState().log.some((n) => /cut off/.test(n.headline)), 'and we are told at once');
     advance(9);
-    ok(u(far.id)?.cutDays === 10, 'ten days on it is still cut off, at half its strength (5% a day)');
-    advance(12);
-    ok(!u(far.id), `by day ${22} it has surrendered`);
+    ok(!u(far.id)!.cutDays && u(far.id)!.food! < 3, `ten days on it lives on what it carries (${u(far.id)!.food!.toFixed(1)} turns left)`);
+    advance(18);
+    ok(u(far.id)?.food === 0 && (u(far.id)!.cutDays ?? 0) >= 1, 'after four turns that is gone, and it starves');
+    advance(22);
+    ok(!u(far.id), 'and three turns later it has surrendered');
     ok(u(near.id) !== undefined && (u(near.id)!.supply ?? 1) > 0, 'the brigade with a line home does not');
 
     /* -- encircle an enemy brigade on its own soil ---------------------------------- */
@@ -4976,7 +4980,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /** The same site at a higher level, without the wait. */
     const lift = (id: string, code: string) => useBuildingStore.setState((s) => ({ sites: Object.fromEntries(Object.entries(s.sites).map(([k, l]) => [k, l.map((x) => (x.id === id ? { ...x, code } : x))])) }));
     // the owner's change of 2026-12-24: one development with three levels, not three developments
-    ok(!!gu && !!sm && !!lg && nextOfCK(gu.code) === sm.code && nextOfCK(sm.code) === lg.code && nextOfCK(lg.code) === undefined && gu.group === 'Military', 'air defence is one development with three levels: guns, a shield site, a large shield site');
+    ok(!!gu && !!sm && !!lg && nextOfCK(gu.code) === sm.code && nextOfCK(sm.code) === lg.code && nextOfCK(lg.code) === 'MIL-16' && nextOfCK('MIL-16') === undefined && gu.group === 'Military', 'air defence is one development with four levels: guns, a shield site, a large shield site, and lasers');
     ok(SHIELD_CHECK.small.km === 30 && SHIELD_CHECK.large.km === 150 && SAM_RANGE_KM_CHECK.SAM_MEDIUM === 30 && SAM_RANGE_KM_CHECK.SAM_LONG === 150, 'their radii are about 30 km and about 150 km, the same as the old batteries reached');
     const spS = RETIRED_SPEC_BY_CODE_CK.get(SHIELD_CHECK.small.spec)!, spL = RETIRED_SPEC_BY_CODE_CK.get(SHIELD_CHECK.large.spec)!;
     ok(Math.abs(sm.upkeep - spS.upkeep.money) < 1e-9 && Math.abs(lg.upkeep - spL.upkeep.money) < 1e-9, `each site pays the money upkeep of its spec row (${(sm.upkeep * 100).toFixed(0)}% and ${(lg.upkeep * 100).toFixed(0)}% of its price a year)`);
@@ -7201,6 +7205,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   carrierChecks({ run, ok, freshCampaign });
   townWorksChecks({ run, ok, freshCampaign });
   damChecks({ run, ok, freshCampaign });
+  supplyChecks({ run, ok, freshCampaign });
   nameChecks({ run, ok, freshCampaign });
   faultChecks({ run, ok, freshCampaign });
   endChecks({ run, ok, freshCampaign });
@@ -9322,7 +9327,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- brief 3, step 5: orders cost stock, not money -------------------------------------------------------------------- */
-  run('stockpiles: a march burns oil by the kilometre, sailings and patrols nothing extra (the unit burns what it burns standing); air strikes still spend, and a missile costs only what it cost to make', () => {
+  run('stockpiles: a march burns oil by the kilometre and a patrol by the flight, a sailing nothing extra (the ship burns what it burns standing); air strikes still spend, and a missile costs only what it cost to make', () => {
     freshCampaign('IND');
     const me = 'IND';
     const U = () => useUnitStore.getState();
@@ -9372,7 +9377,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     ok(fl.ok, 'a patrol is flown: ' + (fl.reason ?? ''));
     ok(Math.abs(stockOfSP(me, 'OIL') - 1e6) < 1e-9, 'it spends nothing at the order...');
     const extra = spFlows().get(me)!.extra[0] - before;
-    ok(Math.abs(extra) < 1e-9, `and burns no more oil a turn than standing does (${extra.toFixed(2)} more)`);
+    ok(Math.abs(extra - 2.5 * UNIT_TYPES_SP9[sq.type].weight * sq.strength) < 0.11, `and burns the oil of its flights every turn (${extra.toFixed(2)} thousand barrels)`);
     U().ground(sq.id);
     ok(Math.abs(spFlows().get(me)!.extra[0] - before) < 1e-9, 'and nothing changes once it is called off');
     // a missile's one price is what it cost to make

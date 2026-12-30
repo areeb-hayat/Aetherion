@@ -92,14 +92,19 @@ export const WEATHER = {
 export const SUPPLY = {
   /** Zones from a depot, base, port or airhead a unit still draws supply. */
   reach: { depot: 4, base: 5, port: 6, airhead: 3, leased: 5 },
-  /** Turns of supply a unit carries, by how it moves: fuel is short, food long, ships longest. */
-  carryTurns: { foot: 6, wheeled: 3, tracked: 3, rotor: 3, air: 3, drone: 4, ship: 12, sub: 14 } as Record<string, number>,
-  /** Past its reach, each turn: strength bled, morale lost, fire and speed multiplier; mechanised bleeds faster than foot; ammunition runs out first. */
+  /** Turns of food and of oil a brigade carries for when nothing reaches it (docs/SPEC_DOMINATION.md 5.1). */
+  carries: 4,
+  /** What a brigade in enemy land takes from the stores at home every turn, on top of what it takes anywhere: thousand barrels by how it moves, thousand tonnes of food; more for each stage of the way it comes, up to `most` times. */
+  abroad: { oil: { foot: 2, wheeled: 6, tracked: 12, rotor: 3, air: 0, drone: 1, ship: 0, sub: 0 } as Record<string, number>, food: 0.2, perStage: 0.15, most: 3 },
+  /** With nothing left to eat, each turn: morale lost from the first, strength from this turn on (mechanised loses it faster than foot). */
+  starveFrom: 3,
   bleedPerTurn: { foot: 0.03, wheeled: 0.06, tracked: 0.07, rotor: 0.05, air: 0.05, drone: 0.04, ship: 0.02, sub: 0.02 } as Record<string, number>,
   /** The partial-supply band runs from the depot reach to this many times it, then stays thin (never gone while a line holds). */
   bandFactor: 2,
   moraleLossPerTurn: 12,
   fireWhenOut: 0.6,
+  /** A country with no ammunition left: its brigades defend at this share of their fire, and nobody attacks. */
+  noShells: 0.45,
   /** Turns of ammunition a unit carries (it runs out before fuel or food). */
   ammoTurns: 2,
   /** A deep push collapses in a few turns, never one and never a dozen: between these many turns out of supply from full strength to half. */

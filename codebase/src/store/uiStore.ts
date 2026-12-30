@@ -68,8 +68,10 @@ export const setMapClickHook = (fn: (pid: number) => boolean) => { mapClickHook 
 
 /** Set by store/roadCrew: a press on the map may begin a way that is dragged, and the map then lies still. */
 interface MapDrag { down: () => boolean; move: () => void; up: () => void }
-export let mapDragHook: MapDrag | null = null;
-export const setMapDragHook = (h: MapDrag) => { mapDragHook = h; };
+const drags: MapDrag[] = []; let held: MapDrag | undefined;
+/** What is drawn on the map with the button held (a road, a front): the first that wants the press has it till it is let go. */
+export const mapDragHook: MapDrag = { down: () => !!(held = drags.find((h) => h.down())), move: () => held?.move(), up: () => held?.up() };
+export const setMapDragHook = (h: MapDrag) => { drags.push(h); };
 
 export const useUIStore = create<UIState>((set, get) => ({
   pick: null,

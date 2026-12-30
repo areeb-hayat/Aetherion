@@ -16,6 +16,8 @@ import { useSimStore } from '@/store/simStore';
 import { holdBonds } from '@/store/bonds';
 import { CAMPAIGN } from '@/store/campaignStores';
 import { touchStockpiles } from '@/store/stockpiles';
+import { takenByHand } from '@/store/standing';
+import type { Unit } from '@/sim/units';
 import { useTurns } from '@/store/turns';
 import { lookAround } from '@/store/works';
 import { useEconomyStore } from '@/store/economyStore';
@@ -72,6 +74,7 @@ export function aboutOf(b: Snap): OrderKind {
 /** Keep what was just done as an order that can be taken back, if it was one. */
 export function noteOrder(label: string, before: Snap): boolean {
   if (useTurns.getState().running || !changedSince(before)) return false;
+  takenByHand((before.states[CAMPAIGN.findIndex((s) => s.persist.getOptions().name === 'aetherion-units')] as { units: Unit[] }).units);
   useOrders.setState((s) => ({ next: s.next + 1, list: [...s.list, { id: s.next, label, about: aboutOf(before), before }].slice(-HUD.undo) }));
   // the figures along the top follow the order at once: the budget and what the stocks will do are reckoned anew
   touchStockpiles();

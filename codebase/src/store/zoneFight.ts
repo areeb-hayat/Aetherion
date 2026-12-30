@@ -21,6 +21,7 @@ import { distanceKm, roadTier } from '@/sim/movement';
 import { assaultFire } from '@/sim/siege';
 import { mixOf } from '@/sim/skirmish';
 import { supplyFactor } from '@/sim/supply';
+import { shellsOf } from '@/store/shellsHook';
 import { attritionOf, effectOfKind, groundOf } from '@/sim/terrain';
 import { capitalProvinceOf } from '@/sim/territory';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
@@ -68,12 +69,13 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
   let barracks: Set<string> | null = null;
   const bases = () => (barracks ??= new Set(useUnitStore.getState().installations.filter((i) => i.kind === 'ACADEMY').map((i) => `${i.nation}:${i.province}`)));
   const heart = (u: Unit, h = gameHours) => moraleOf(u, h, (bases().has(`${u.nation}:${u.location}`) ? MORALE.basePerTurn : MORALE.restPerTurn) + atHome(u.nation).heart);
+  const shells = new Map<string, boolean>(), noShells = (n: string) => { let v = shells.get(n); if (v === undefined) shells.set(n, (v = !shellsOf(n))); return v; };
   /** What it fights at: what it is worth, at the supply it has, worn by fatigue and, if it holds the ground, by how long it has had to dig in. */
   const fighter = (u: Unit, defending = false, h = gameHours): Fighter => {
     const dig = defending ? digIn(stoodDays(u, h), u.posture, groundOf(u.location).scores.building) : 0;
     return {
       id: u.id, type: u.type, model: u.model, kit: u.kit, posture: u.posture,
-      power: landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * (u.outSince !== undefined && h - u.outSince >= OUT.ammoTurns * 168 ? OUT.fireWhenOut : 1) * ((u.shaken ?? 0) > h || heart(u, h) < MORALE.rout ? 0.6 : 1),
+      power: landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * ((u.supply ?? 1) <= 0 && (u.food ?? OUT.carries) <= OUT.carries - OUT.ammoTurns ? OUT.fireWhenOut : 1) * (noShells(u.nation) ? OUT.noShells : 1) * ((u.shaken ?? 0) > h || heart(u, h) < MORALE.rout ? 0.6 : 1),
       edge: tiredness(fatigueNow(u, h)) * fireFactor(competenceOf(u, h)) * (1 + dig),
     };
   };

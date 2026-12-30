@@ -1,7 +1,6 @@
 /** Towns that hold several buildings, defences that share a zone, and their levels (docs/SPEC_LIVING_MAP.md 5). */
 import { turnsFor } from '@/store/works';
 import { BUNKER, LINES, levelOf, lineOf, nextOf } from '@/config/levels';
-import { TOWN } from '@/config/zones';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { SHIELD } from '@/config/air';
 import { NUKE_BLAST } from '@/config/nuclear';
@@ -10,7 +9,7 @@ import { neighbours } from '@/sim/graph';
 import { isLake, zoneById, zonesOf } from '@/sim/zones';
 import { baseZones } from '@/store/baseZones';
 import { aiBunkers, bunkerOn, bunkerTier, shelterOf } from '@/store/bunkers';
-import { build, buildOptions, canTake, developmentsAt, freeZone, pillageAt, publish, raiseOf, tickBuildings, upgrade, useBuildingStore, zoneChoices, type Site } from '@/store/buildings';
+import { build, buildOptions, canTake, developmentsAt, freeZone, pillageAt, placesIn, publish, raiseOf, tickBuildings, upgrade, useBuildingStore, zoneChoices, type Site } from '@/store/buildings';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { fortTierOf } from '@/store/landWar';
 import { applyBlast } from '@/store/nukeBlast';
@@ -59,7 +58,7 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     const town = zonesOf(pid).find((z) => z.g.includes('urban'))!;
     ok(build('MIL-04', pid, 'PAK', town.id).ok, 'guns stand in the town as well');
     let n = 0; for (let i = 0; i < 9; i++) if (build('LIF-01', pid, 'PAK', town.id).ok || build('LIF-02', pid, 'PAK', town.id).ok) n++;
-    ok(n >= 3 && developmentsAt(pid).filter((d) => d.zone === town.id && !d.level).length <= TOWN.room, `a town takes ${n} schools and markets, and then it is full`);
+    ok(n >= 3 && developmentsAt(pid).filter((d) => d.zone === town.id && !d.level).length <= placesIn(town), `a town takes ${n} schools and markets, and then it is full`);
   });
 
   run('levels: raising keeps what stands working, is paid for, and ends at the top', () => {

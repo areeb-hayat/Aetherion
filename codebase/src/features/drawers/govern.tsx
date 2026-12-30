@@ -4,15 +4,14 @@ import { stockView } from '@/store/stockpiles';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
 import { useState } from 'react';
-import { AIMS, MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type FrontAim, type Guard, type Level, type Story } from '@/config/govern';
+import { MOBILISE, OCCUPY, PROPAGANDA, WAR_ECONOMY, type Guard, type Level, type Story } from '@/config/govern';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import type { UnitType } from '@/config/units';
 import { RAISE_TURNS } from '@/config/installations';
-import type { SlotId } from '@/config/people';
 import { Button, Meter} from '@/ui/kit';
 import { compact, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
-import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { playerActor } from '@/store/diplomacyStore';
 import { worldView } from '@/store/goals';
 import { aimsNow, gloryTable, useAims } from '@/store/aims';
 import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, storyOf, storyPerYear, tellPeople, useManpower, warFactories, worksOf } from '@/store/manpower';
@@ -20,9 +19,8 @@ import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, r
 import { setStandingWay, settlingBill, settlingLand, useAssimilation } from '@/store/assimilation';
 import { WAYS } from '@/config/assimilate';
 import { useSimStore } from '@/store/simStore';
-import { addStockRule, addUnitRule, dropRule, foesWeFace, generals, giveFront, haveOf, keepApart, ruleWords, takeBackFront, unitWords, useStanding } from '@/store/standing';
+import { addStockRule, addUnitRule, dropRule, haveOf, ruleWords, unitWords, useStanding } from '@/store/standing';
 import { useUIStore } from '@/store/uiStore';
-import { frontierWith } from '@/store/landWar';
 import { useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { mapControl } from '@/map/mapControl';
@@ -112,46 +110,7 @@ export function OurGlory() {
   );
 }
 
-/* ---- fronts and standing orders ------------------------------------------------------------------------------------------------------------- */
-
-const AIM_ICON: Record<FrontAim, PaintedName> = { hold: 'dig', push: 'move', take: 'goal' };
-function Front({ foe, beside }: { foe: string; beside: string | null }) {
-  const f = useStanding((s) => s.fronts.find((x) => x.foe === foe)), [slot, setSlot] = useState<SlotId>(f?.slot ?? 'general1'), [msg, setMsg] = useState<string | null>(null);
-  const give = (aim: FrontAim, target?: number, who: SlotId = slot) => { const r = giveFront(foe, who, aim, target); setMsg(r.ok ? null : r.reason ?? null); };
-  const pick = () => useUIStore.getState().setPick({ label: 'Which place should they take?', go: (pid) => { useUIStore.getState().setPick(null); give('take', pid); } });
-  useUnitStore((s) => s.control); const none = !frontierWith(playerActor() ?? '', foe).length;
-  if (none) return (
-    <div className="space-y-2 border-b border-th-hair py-2 last:border-b-0" data-testid={`front-${foe}`}>
-      <p className="text-th-row font-semibold"><Country id={foe}>Against {nm(foe)}</Country></p>
-      <Says>{beside ? `Our land does not touch theirs. Troops we send to ${nm(beside)} take their orders on the map.` : 'Our land does not touch theirs. Land brigades from the sea, and a general can run the front.'}</Says>
-      {f && <Button className="w-full" onClick={() => takeBackFront(foe)}>Take command back</Button>}
-    </div>
-  );
-  return (
-    <div className="space-y-2 border-b border-th-hair py-2 last:border-b-0" data-testid={`front-${foe}`}>
-      <p className="text-th-row font-semibold"><Country id={foe}>Against {nm(foe)}</Country></p>
-      <Pick<SlotId> label="Who runs it" value={f?.slot ?? slot} options={generals().map((g) => ({ id: g.slot, label: g.name }))} onPick={(s) => { setSlot(s); if (f) give(f.aim, f.target, s); }} />
-      <div className="flex gap-2">
-        {(Object.keys(AIMS) as FrontAim[]).map((k) => <Button key={k} icon={AIM_ICON[k]} className="flex-1" kind={f?.aim === k ? 'primary' : 'secondary'} title={AIMS[k].says} onClick={() => (k === 'take' ? pick() : give(k))}>{AIMS[k].label}</Button>)}
-      </div>
-      <Says>{f ? `${AIMS[f.aim].says}${f.target !== undefined ? ` The place: ${place(f.target)}.` : ''}` : 'We command it ourselves.'}</Says>
-      {f && <Button className="w-full" onClick={() => takeBackFront(foe)}>Take command back</Button>}
-      {msg && <p role="status" className="text-th-label text-th-war">{msg}.</p>}
-    </div>
-  );
-}
-export function Fronts({ me }: { me: string }) {
-  useDiplomacyStore((s) => s.rev); day();
-  const foes = foesWeFace(me);
-  if (!foes.length) return <Says>At peace. In a war a general can run a front for us: hold it, push, or take one place.</Says>;
-  return <>{foes.map((f) => <Front key={f.foe} foe={f.foe} beside={f.beside} />)}</>;
-}
-/** On a unit's card: keep it under our own hand while a general runs the front. */
-export function KeepApart({ id }: { id: string }) {
-  const on = useStanding((s) => !!s.apart[id]), any = useStanding((s) => s.fronts.length > 0);
-  if (!any && !on) return null;
-  return <Button className="w-full" onClick={() => keepApart(id, !on)} title="No general moves a unit we keep for ourselves">{on ? 'Let the generals have it' : 'Keep it under our own hand'}</Button>;
-}
+/* ---- standing orders ------------------------------------------------------------------------------------------------------------------------ */
 
 /** Four turns of what we use of it: a fair amount to keep. */
 const fourTurns = (id: StockId): number => Math.max(1, Math.round((stockView(playerActor() ?? '').find((r) => r.id === id)?.used ?? 1) * 4));
