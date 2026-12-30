@@ -68,7 +68,7 @@ import { Overview, Budget, SovereignFinance, Industry, CommodityMarket, RegimeSe
 import { Weapons } from '@/features/drawers/Weapons';
 import { DoctrinePicker } from '@/features/units/Training';
 import { NuclearPage } from '@/features/pages/NuclearPage';
-import { ActiveWars, ForceBar, OrderOfBattle } from '@/features/drawers/army';
+import { ActiveWars, ForceBar, OtherWars, OrderOfBattle } from '@/features/drawers/army';
 import { Commanders } from '@/features/drawers/Commanders';
 import { Relations } from '@/features/drawers/world';
 import { OurAims, OurGlory, OccupiedLand, LandToWin, PeopleForWar, StandingOrders } from '@/features/drawers/govern';
@@ -244,7 +244,7 @@ export function TopicBody({ id }: { id: TopicId }) {
     case 'nation.makers': return <Producers />;
     case 'nation.industry': return <><CommodityMarket playerNation={me} /><Industry playerNation={me} /></>;
     case 'nation.debt': return <><GetMoney /><SovereignFinance ledger={ledger} playerNation={me} /></>;
-    case 'army.war': return atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>;
+    case 'army.war': return <>{atWar ? <ActiveWars playerNation={me} /> : <Quiet>We are at peace. To declare war, click the country on the map, then Force, then Declare war.</Quiet>}<OtherWars us={me} /></>;
     case 'army.fronts': return <ArmyGroups me={me} />;
     case 'army.battles': return <Battles me={me} />;
     case 'army.strikes': return <StrikeReports />;

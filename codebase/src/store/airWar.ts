@@ -17,6 +17,7 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { firedAt } from '@/store/warLosses';
 import { airRoleOf, craftIn, seaRoleOf } from '@/config/unitJobs';
 import { wearZones } from '@/store/zoneSiege';
 import { wellAimed } from '@/store/agentState';
@@ -578,7 +579,7 @@ export function* airWarSteps(gameHours: number): Bits {
     const d = defenceOver(units, defender, target, strike, side);
     const power = batteries.reduce((n, b) => n + worthNow(b), 0);
     // each missile is shot at on its own, by the sites with shots left this turn (sim/airFight): past what they can shoot at, the salvo leaks
-    const missiles = fireSalvo(batteries, id as MissileId);
+    const missiles = fireSalvo(batteries, id as MissileId); firedAt(batteries[0].nation, defender, id as MissileId, missiles);
     if (missiles <= 0) continue; // another salvo of the same day fired the last of them
     const full = missiles / (batteries.length * MISSILE.salvo) * (strike === 'SHIPS' ? type.ships : type.land);
     const shooters2 = missileShield(defender, target, d.sams, type, turn, gameHours);

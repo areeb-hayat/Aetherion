@@ -25,6 +25,7 @@ import { losePrestige } from '@/store/prestige';
 import { isSovereign } from '@/sim/sovereignty';
 import { KM_PER_UNIT } from '@/config/units';
 import { MAP } from '@/config/gameConfig';
+import { bumpAnger } from '@/store/occupation';
 import { useUnitStore, mapEnemies, coBelligerents, controllerOf } from '@/store/unitStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -274,7 +275,8 @@ export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: bo
 /** Record the civilians a strike killed, and what the world makes of it. */
 export const harmOf = (pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number => Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * HARM[how] * Math.min(1, targetLoss) * (1 - work.duty(controllerOf(pid), 'dead', pid)));
 export function civilianHarm(by: string, victim: string, pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number {
-  return civiliansKilled(by, victim, harmOf(pid, how, targetLoss));
+  const dead = harmOf(pid, how, targetLoss); if (dead > 0) bumpAnger(pid, by, Math.min(12, 1 + dead / 100));
+  return civiliansKilled(by, victim, dead);
 }
 
 /** `dead` civilians of `victim` laid at `by`'s door (strikes and sieges alike), and the condemnation each round number of them brings. */

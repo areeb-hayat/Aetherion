@@ -115,6 +115,8 @@ export interface Unit {
   lost?: number;
   /** Of ours only: how many hours of marching or sailing it has left in this turn (store/unitStore marchLeft); absent = the whole week. */
   moved?: { w: number; left: number };
+  /** Armed people of an occupied province (store/resistance): they live off their own town, and go home when it is free. */
+  rebel?: true;
   /** Its stance (slice 12a); absent = hold the line. */
   posture?: Posture;
   /** gameHours it last moved or attacked (slice 12a): dig-in grows with the

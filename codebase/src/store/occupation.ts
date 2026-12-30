@@ -7,37 +7,40 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { OCCUPY, type Guard } from '@/config/govern';
 import { cultureOf } from '@/config/people';
-import { TURN_DAYS, type Bag } from '@/config/stockpiles';
+import { TURN_DAYS } from '@/config/stockpiles';
 import { setSettleSource, setYieldSource } from '@/sim/homeChannel';
 import { unit } from '@/sim/people';
 import { legitimacyOf } from '@/sim/regime';
 import { capitalProvinceOf } from '@/sim/territory';
 import { spendTreasury } from '@/engine/engineSingleton';
-import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
+import { aiMoney, aiPay } from '@/store/aiTreasury';
 import { temperOf } from '@/store/aiTemper';
 import { useUnitStore } from '@/store/unitStore';
 import { soldiersAt } from '@/store/soldiersAt';
 import { playerActor } from '@/store/diplomacyStore';
-import { nationalismOf, pushUnrest } from '@/store/emblemStore';
+import { nationalismOf } from '@/store/emblemStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { losePrestige } from '@/store/prestige';
 import { useRegimeStore } from '@/store/regimeStore';
 import { useSimStore } from '@/store/simStore';
 import { addInfamy, transferByTreaty } from '@/store/statecraft';
-import { flowsNow, spendBag, stockOf } from '@/store/stockpiles';
 import { useWorldStore } from '@/store/worldStore';
+import { useBuildingStore } from '@/store/buildings';
+import { unmetOf } from '@/sim/stockChannel';
 import { gameDate, money } from '@/lib/format';
 import { turnWord } from '@/lib/turnText';
 
 const TURN = TURN_DAYS * 24;
-export interface Held { by: string; since: number; anger: number; guard: Guard; /** When it was last stripped. */ seized?: number }
+export interface Held { by: string; since: number; anger: number; guard: Guard; /** Since when it has been quiet. */ quiet?: number }
 interface State {
   land: Record<number, Held>;
   /** Who keeps order in what we take from now on. */
   standing: Guard;
   week: number;
+  /** When each zone was last pillaged (store/pillage). */
+  looted: Record<number, number>;
 }
-const fresh = (): State => ({ land: {}, standing: 1, week: 0 });
+const fresh = (): State => ({ land: {}, standing: 1, week: 0, looted: {} });
 export const useOccupation = create<State>()(persist(fresh, { name: 'aetherion-occupation', version: 1, storage: deferredStorage<State>() }));
 export const resetOccupation = () => useOccupation.setState(fresh(), true);
 
@@ -65,12 +68,21 @@ export function moodOf(pid: number, h: Held | undefined = S().land[pid]): Mood {
     { label: 'We share no ways with them', points: cultureOf(owner) === cultureOf(by) ? 0 : OCCUPY.unlike },
     { label: 'They trusted their own government', points: OCCUPY.loyal * trust },
     { label: `${OCCUPY.guards[guard].label} of ours on the streets`, points: -OCCUPY.guards[guard].calm },
+    { label: 'They go hungry', points: by && unmetOf(by, 'FOOD') > 0.1 ? OCCUPY.hungry : 0 },
+    { label: 'What war broke lies in ruins', points: broken(pid) ? OCCUPY.ruins : 0 },
+    { label: 'It has been quiet for long', points: h?.quiet === undefined ? 0 : -Math.min(OCCUPY.quietMost, (OCCUPY.quietYear * (now() - h.quiet)) / (52 * TURN)) },
     { label: 'Our soldiers stand there', points: -(OCCUPY.troops[Math.min(brigades, OCCUPY.troops.length - 1)]) },
   ].filter((p) => Math.abs(p.points) >= 0.5);
   return { level: Math.max(0, Math.min(100, parts.reduce((n, p) => n + p.points, 0))), parts, troops };
 }
-/** The chance a turn that rebels take it back. */
-export const revoltChance = (anger: number, troops: boolean): number => (troops || anger < OCCUPY.revoltFrom ? 0 : (OCCUPY.revolt * (anger - OCCUPY.revoltFrom)) / (100 - OCCUPY.revoltFrom));
+/** The chance a turn that armed rebels come out, and that something is blown up. */
+export const revoltChance = (anger: number): number => (anger < OCCUPY.revoltFrom ? 0 : OCCUPY.revolt[0] + ((OCCUPY.revolt[1] - OCCUPY.revolt[0]) * (anger - OCCUPY.revoltFrom)) / (100 - OCCUPY.revoltFrom));
+export const sabotageChance = (anger: number): number => (anger < OCCUPY.sabotageFrom ? 0 : (OCCUPY.sabotage * (anger - OCCUPY.sabotageFrom + 10)) / (110 - OCCUPY.sabotageFrom));
+/** Something was done to the people there: it shows at once, and fades towards its level again. */
+export function bumpAnger(pid: number, by: string, points: number): void {
+  const h = S().land[pid]; if (h && h.by === by && points) useOccupation.setState((s) => ({ land: { ...s.land, [pid]: { ...h, anger: Math.max(0, Math.min(100, h.anger + points)), ...(points > 0 ? { quiet: now() } : {}) } } }));
+}
+const broken = (pid: number): boolean => { const { hurt, sites } = useBuildingStore.getState(); return (sites[pid] ?? []).some((x) => hurt[x.id]?.state === 'pillaged'); };
 
 export function setGuard(pid: number, g: Guard): { ok: boolean; reason?: string } {
   const h = S().land[pid];
@@ -82,37 +94,6 @@ export function setGuard(pid: number, g: Guard): { ok: boolean; reason?: string 
 export function setStandingGuard(g: Guard): void {
   const us = me();
   useOccupation.setState((s) => ({ standing: g, land: Object.fromEntries(Object.entries(s.land).map(([k, h]) => [k, h.by === us ? { ...h, guard: g } : h])) }));
-}
-
-/* ---- taking what is there --------------------------------------------------------------------------------------------------------------- */
-
-export interface Haul { ok: boolean; reason?: string; money: number; bag: Bag }
-export function haulOf(pid: number, by = me()): Haul {
-  const h = S().land[pid], out = outputOf(pid) / 52, V = OCCUPY.seize;
-  // what a place has in store: its share of what the country uses of food, oil and metal in a few weeks
-  const owner = W().provinces.get(pid)?.nationId ?? '', f = flowsNow().get(owner), whole = useWorldStore.getState().provinces, bag: Bag = {};
-  if (f) {
-    let all = 0; for (const p of whole.values()) if (p.nationId === owner && !p.isSea) all += p.data.economy.gdp;
-    const share = all > 0 ? outputOf(pid) / all : 0;
-    for (const id of ['FOOD', 'OIL', 'METAL'] as const) { const n = Math.round(Math.min(stockOf(owner, id), stockOf(owner, id) * share * V.weeks * V.stock) * 10) / 10; if (n > 0) bag[id] = n; }
-  }
-  const base = { money: Math.round(out * V.weeks * V.cash), bag };
-  if (!h || h.by !== by) return { ...base, ok: false, reason: 'We do not occupy it' };
-  const wait = h.seized === undefined ? 0 : h.seized + V.restTurns * TURN - now();
-  if (wait > 0) return { ...base, ok: false, reason: `There is nothing left to take for ${turnWord(wait / 24)}` };
-  return { ...base, ok: true };
-}
-export function requisition(pid: number, by = me()!): Haul {
-  const h = haulOf(pid, by), V = OCCUPY.seize;
-  if (!h.ok) return h;
-  const owner = W().provinces.get(pid)!.nationId, minus: Bag = {};
-  for (const [k, v] of Object.entries(h.bag)) minus[k as 'OIL'] = -v!;
-  spendBag(owner, h.bag, 'Taken by an army on our land'); spendBag(by, minus, 'Taken from land we occupy');
-  if (by === me()) spendTreasury(-h.money, 'seized'); else aiReceive(by, h.money);
-  useOccupation.setState((s) => ({ land: { ...s.land, [pid]: { ...s.land[pid], anger: Math.min(100, s.land[pid].anger + V.anger), seized: now() } } }));
-  addInfamy(by, V.infamy); pushUnrest(by, V.unrest);
-  if (owner === me()) news('MEDIUM', `${nm(by)} strips ${place(pid)}`, `Food, fuel and ${money(h.money)} are carried off. Our people there will not forget it.`, pid);
-  return h;
 }
 
 /* ---- making it ours --------------------------------------------------------------------------------------------------------------------- */
@@ -152,18 +133,18 @@ export function occupationSync(control: Readonly<Record<number, string>>): void 
   const s = S(), us = me();
   let land: Record<number, Held> | null = null;
   const put = () => (land ??= { ...s.land });
-  for (const [k, by] of Object.entries(control)) if (s.land[Number(k)]?.by !== by) put()[Number(k)] = { by, since: now(), anger: OCCUPY.base, guard: by === us ? s.standing : 1 };
+  for (const [k, by] of Object.entries(control)) if (s.land[Number(k)]?.by !== by) put()[Number(k)] = { by, since: now(), anger: OCCUPY.base, quiet: now(), guard: by === us ? s.standing : 1 };
   for (const k of Object.keys(s.land)) if (control[Number(k)] === undefined) delete put()[Number(k)];
   if (land) useOccupation.setState({ land });
 }
 
-/** Once a turn: anger moves, order is paid for, rebels rise, and the others decide about what they hold. */
-export function occupationWeek(h: number): void {
+/** Once a turn: anger moves, order is paid for, and the others decide about what they hold. What the angry do is store/resistance. `strip`: how an army short of money helps itself (store/pillage). */
+export function occupationWeek(h: number, strip: (pid: number, by: string) => void = () => {}): boolean {
   const week = Math.floor(h / TURN);
-  if (S().week >= week) return;
+  if (S().week >= week) return false;
   occupationSync(useUnitStore.getState().control);
   useOccupation.setState({ week });
-  const us = me(), land = { ...S().land }, back: number[] = [];
+  const us = me(), land = { ...S().land };
   for (const [k, held] of Object.entries(land).sort((a, b) => Number(a[0]) - Number(b[0]))) {
     const pid = Number(k), mine = held.by === us;
     // the others put militia where police will not do, and nobody where they cannot pay; ours is in the budget
@@ -171,22 +152,15 @@ export function occupationWeek(h: number): void {
     if (!mine) { guard = held.anger > OCCUPY.annex.anger ? 2 : 1; if (!aiPay(held.by, guardCost(pid, guard) / 52)) guard = 0; }
     const mood = moodOf(pid, { ...held, guard }), anger = held.anger + (mood.level - held.anger) * OCCUPY.pace;
     land[pid] = { ...held, guard, anger };
-    if (unit('rebels', pid, week) < revoltChance(anger, mood.troops)) back.push(pid);
   }
-  for (const pid of back) {
-    const { by } = land[pid], owner = W().provinces.get(pid)!.nationId;
-    delete land[pid];
-    if (by === us) news('HIGH', `Rebels take back ${place(pid)}`, 'Nobody of ours stood there, and too little was done to keep order.', pid);
-    else if (owner === us) news('HIGH', `Our people free ${place(pid)}`, `They rose against ${nm(by)} and it is ours again.`, pid);
-  }
-  if (back.length) useUnitStore.setState((s) => { const control = { ...s.control }, contest = { ...s.contest }; for (const p of back) { delete control[p]; delete contest[p]; } return { control, contest, rev: s.rev + 1 }; });
   useOccupation.setState({ land });
   for (const [k, held] of Object.entries(land)) {
     const pid = Number(k);
     if (held.by === us) continue;
     if (annexOffer(pid, held.by).quiet) { annex(pid, held.by); continue; }
     // a hard government short of money helps itself
-    if (temperOf(held.by).bold > 0.6 && aiMoney(held.by) < guardBill(held.by) && unit('strip', pid, week) < 0.1) requisition(pid, held.by);
+    if (temperOf(held.by).bold > 0.6 && aiMoney(held.by) < guardBill(held.by) && unit('strip', pid, week) < 0.1) strip(pid, held.by);
   }
+  return true;
 
 }

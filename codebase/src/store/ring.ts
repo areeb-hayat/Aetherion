@@ -1,5 +1,8 @@
 /** The command ring (SPEC_INTERACTION 3.1): what a picked unit can be told, as at most six icon buttons.
  *  Pure data over the existing orders: nothing here invents a new rule. A button may open a fan of choices (attack targets). */
+import { mainZone } from '@/store/zonePlace';
+import { lootOf } from '@/store/pillage';
+import { openPage } from '@/store/pages';
 import { money } from '@/lib/format';
 import { reach } from '@/store/reach';
 import { coBelligerents, controllerOf, mapEnemies, useUnitStore, usableBases } from '@/store/unitStore';
@@ -73,6 +76,8 @@ export function ringOrders(u: Unit): RingOrder[] {
   // moving and attacking are not buttons: with the unit picked the map lights where it can go or strike, and one click on a lit province is the order
 
   if (domain === 'land') {
+    const on = u.zone ?? mainZone(u.location), loot = !moving && mapEnemies(useWorldStore.getState().provinces.get(u.location)?.nationId ?? '', u.nation) ? lootOf(on, u.nation) : null;
+    if (loot) out.push({ id: 'pillage', label: 'Pillage', icon: 'pillage', enabled: loot.ok, why: loot.reason, run: () => openPage({ kind: 'pillage', zone: on }) });
     out.push({ id: 'fortify', label: 'Posture', icon: 'posture', enabled: !moving, why: moving ? 'On the march' : undefined, fan: () => (['HOLD', 'ELASTIC', 'ENTRENCH'] as const).map((p) => ({ id: p, label: POSTURES[p].label + ((u.posture ?? 'HOLD') === p ? ' (now)' : ''), run: () => { const r = st.setPosture(u.id, p); tell(r.ok ? `${name}: ${POSTURES[p].label}` : (r.reason ?? 'Not possible'), '', r.ok ? 'INFO' : 'HIGH'); } })) });
     if (ROLES[u.type]?.holds) {
       const coast = portCell(u.location) !== null, spots = coast && !u.order ? landingPlaces(u) : null;

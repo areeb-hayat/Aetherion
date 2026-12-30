@@ -20,6 +20,9 @@
  */
 import { manpowerDay } from '@/store/manpower';
 import { occupationSync, occupationWeek } from '@/store/occupation';
+import { pillageBest } from '@/store/pillage';
+import { resistanceWeek } from '@/store/resistance';
+import { lossesDay } from '@/store/warLosses';
 import { assimilationWeek } from '@/store/assimilation';
 import { namesTurn } from '@/store/ownNames';
 import { sweep } from '@/store/release';
@@ -430,7 +433,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(bites(() => navalWarSteps(gameHours)));
     push(bites(() => landWarSteps(gameHours)));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
-    push(() => { occupationSync(useUnitStore.getState().control); occupationWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); });
+    push(() => { occupationSync(useUnitStore.getState().control); if (occupationWeek(gameHours, pillageBest)) resistanceWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); lossesDay(gameHours); });
     push(() => { usePolicyStore.getState().turn(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); unpaidWeek(gameHours); warFriendsWeek(); });
     if (influenceDue(gameHours)) { push(bites(() => influenceSteps(gameHours))); push(bites(courtingSteps)); } // what everybody's voice in the world brings in (store/influenceIncome)
     push(() => plansDay(gameHours, useWorldEvents.getState().luck)); // what each of the others is after (store/aiPlans)

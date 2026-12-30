@@ -1,4 +1,6 @@
 /** Governing (S12): occupied land, the people a war takes, regions and ministers, standing orders, the goal, the safe start, the starting force. Numbered as in docs/trace/S12.md. */
+import { resistanceWeek } from '@/store/resistance';
+import { landWarDay } from '@/store/landWar';
 import { AFTER_WAR, MOBILISE, OCCUPY, SAFE_START, SERVICE, STANDING, START_FORCE, WAR_ECONOMY } from '@/config/govern';
 import { INSTALLATIONS } from '@/config/installations';
 import { STOCKS } from '@/config/stockpiles';
@@ -69,34 +71,23 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(none > police && police > militia, `anger heads for ${none.toFixed(0)} with nobody, ${police.toFixed(0)} with police, ${militia.toFixed(0)} with militia`);
     O.setGuard(pid, 0); const u = U().units.find((x) => x.nation === 'IND' && domainOfType(x.type) === 'land')!;
     useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === u.id ? { ...x, location: pid } : x)) }));
-    ok(O.moodOf(pid).troops && O.moodOf(pid).level < militia + 5 && O.revoltChance(100, true) === 0, 'a unit standing there is worth more than all of it, and nobody rises against it');
+    ok(O.moodOf(pid).troops && O.moodOf(pid).level < militia + 5 && O.revoltChance(69) === 0 && O.revoltChance(100) > O.revoltChance(75), 'a unit standing there is worth more than all of it, and only the very angry rise');
     ok(angryYield(pid) < 1 && Math.abs(angryYield(pid) - (1 - (OCCUPY.yieldLost * h.anger) / 100)) < 1e-9, 'an angry place yields less');
     plain(O.moodOf(pid).parts.map((p) => p.label), 'the reasons');
   });
 
-  run('govern: 2. order costs money each turn, the same for everyone; left alone rebels take the place back', () => {
+  run('govern: 2. order costs money each turn, the same for everyone; left alone armed rebels come out and take the place back', () => {
     freshCampaign('IND'); war('IND', 'PAK');
     const pid = take('PAK', 'IND');
     useEconomyStore.getState().recompute(); O.setGuard(pid, 0); useEconomyStore.getState().recompute();
     const without = useEconomyStore.getState().ledger!.spending.military; O.setGuard(pid, 2); useEconomyStore.getState().recompute(); const withIt = useEconomyStore.getState().ledger!.spending.military;
     ok(Math.abs(withIt - without - O.guardCost(pid, 2)) < 1 + 0.01 * O.guardCost(pid, 2), `militia are in the budget (${Math.round(withIt - without)} a year)`);
     O.setGuard(pid, 0); useUnitStore.setState((s) => ({ units: s.units.filter((x) => x.location !== pid) }));
-    let n = 0; while (controllerOf(pid) === 'IND' && n < 80) { weeks(1); n++; }
-    ok(controllerOf(pid) === 'PAK' && n > 4, `with nobody there it is lost after ${n} turns`);
-    ok(news().some((e) => /Rebels take back/.test(e.headline)), 'and we are told'); plain(news().slice(0, 6).flatMap((e) => [e.headline, e.detail]), 'the news');
+    let n = 0, bands = 0; while (controllerOf(pid) === 'IND' && n < 80) { weeks(1); resistanceWeek(hours()); bands = Math.max(bands, U().units.filter((u) => u.rebel && u.location === pid).length); for (let d = 1; d <= 7; d++) landWarDay(hours() + d * 24); n++; }
+    ok(controllerOf(pid) === 'PAK' && n > 4 && bands > 0, `with nobody there ${bands} bands take it back after ${n} turns`);
+    ok(news().some((e) => /Armed rebels in/.test(e.headline)), 'and we are told'); plain(news().slice(0, 6).flatMap((e) => [e.headline, e.detail]), 'the news');
     const b = take('PAK', 'IND'); O.setGuard(b, 2); weeks(80);
     ok(controllerOf(b) === 'IND' && O.useOccupation.getState().land[b].anger < OCCUPY.revoltFrom, 'militia hold it for a year and a half');
-  });
-
-  run('govern: 3. we may take what is there, at a price in anger, standing and our own streets; not twice in a row', () => {
-    freshCampaign('IND'); war('IND', 'PAK');
-    const pid = take('PAK', 'IND'), haul = O.haulOf(pid), before = cash(), food = stockOf('IND', 'FOOD'), theirs = stockOf('PAK', 'FOOD'), anger = O.useOccupation.getState().land[pid].anger, infamy = useStatecraft.getState().infamy.IND?.v ?? 0;
-    ok(haul.ok && haul.money > 0, `there is ${haul.money} and ${Object.keys(haul.bag).length} goods to take`);
-    const r = O.requisition(pid);
-    ok(r.ok && Math.abs(cash() - before - haul.money) < 1, 'the money comes to us');
-    ok(!haul.bag.FOOD || (stockOf('IND', 'FOOD') > food && stockOf('PAK', 'FOOD') < theirs), 'the food leaves their stores for ours');
-    ok(O.useOccupation.getState().land[pid].anger > anger + 20 && (useStatecraft.getState().infamy.IND?.v ?? 0) > infamy, 'they are angrier and the world thinks less of us');
-    ok(!O.requisition(pid).ok, 'there is nothing left to take next turn'); plain([O.haulOf(pid).reason], 'the refusal');
   });
 
   run('govern: 4. it becomes ours by treaty, by annexing it for a price once calm, or by a quiet year; a capital never', () => {

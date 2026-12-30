@@ -183,6 +183,7 @@ import { armsFleetChecks } from './armsFleetChecks';
 import { zonesOf } from '@/sim/zones';
 import { nuclearChecks } from './nuclearChecks';
 import { unitChecks } from './unitChecks';
+import { lossChecks } from './lossChecks';
 import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
 import { addStock, researchChecks } from './researchChecks';
@@ -8580,6 +8581,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsFleetChecks({ run, ok, freshCampaign });
   nuclearChecks({ run, ok, freshCampaign });
   unitChecks({ run, ok, freshCampaign });
+  lossChecks({ run, ok, freshCampaign });
   studyChecks({ run, ok, freshCampaign });
   researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });

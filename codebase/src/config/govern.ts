@@ -17,18 +17,27 @@ export const OCCUPY = {
   troops: [0, 50, 58, 62],
   /** The share of the way to its level anger moves in a turn. */
   pace: 0.12,
-  /** Rebels take a place back from this much anger on, with nobody of ours standing in it; the chance a turn at 100. */
-  revoltFrom: 65, revolt: 0.3,
+  /** Resistance (docs/SPEC_DOMINATION.md 5.4): from this much on somebody blows something up, with this chance a turn at 100. */
+  sabotageFrom: 40, sabotage: 0.3,
+  /** From this much on armed rebels come out on a zone of the province; the chance a turn at 70 and at 100, their strength then, how many brigades of them a province has at once, and how much of the anger goes out with them. */
+  revoltFrom: 70, revolt: [0.06, 0.35], rebels: { strength: [0.3, 0.6], most: 2, spent: 18 },
+  /** What hunger, ruins and quiet years do to it: people there go hungry; works or the town lie broken; each quiet year takes some off, up to so much. */
+  hungry: 14, ruins: 10, quietYear: 6, quietMost: 24,
   /** What anger takes off what the ground yields us, at 100. */
   yieldLost: 0.6,
-  /** Taking what is there: this share of so many weeks of its output in money, and of its stores of food, oil and metal; the anger, our standing and our own streets pay. */
-  seize: { weeks: 6, cash: 0.2, stock: 0.5, anger: 25, infamy: 1, unrest: 0.3, restTurns: 10 },
   /** Making it ours without a treaty: turns held, the most anger, the price (a share of a year's output there), infamy, prestige. Held quietly for a year it is ours for nothing. */
   annex: { turns: 8, anger: 40, price: 0.5, infamy: 3, prestige: 3, quietTurns: 52, quietAnger: 20 },
   /** How long a people takes to accept a new flag, as a share of a generation: like us, half; proud, longer. */
   settle: { like: 0.6, pride: 0.8, floor: 0.35 },
 } as const;
 export type Guard = 0 | 1 | 2;
+
+/** Pillage (5.3): a share of what the works on the zone cost and of the goods they are made of, so many turns of what the ground gives, the people who die there, and what it does to the place and to our name.
+ *  A town gives a share of some weeks of the province's output and of the stores that lie there, once in so many turns; so many of its buildings are broken. Our picks. */
+export const PILLAGE = {
+  cash: 0.08, goods: 0.25, turns: 8, least: 20, dead: 0.00004, most: 600, anger: 14, infamy: 0.5, prestige: 1,
+  town: { weeks: 8, cash: 0.2, stock: 0.5, works: 2, dead: 0.0006, most: 6000, anger: 28, infamy: 1.5, prestige: 3, restTurns: 20 },
+} as const;
 
 /** People of service age beyond the army a country starts with (22.2), as a share of those of working age, by how it recruits (the conscription dial: volunteers, a draft, a mass levy). */
 export const SERVICE = {

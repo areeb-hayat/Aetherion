@@ -1,3 +1,6 @@
+import { compact } from '@/lib/format';
+import { useWarLosses } from '@/store/warLosses';
+import { openPage } from '@/store/pages';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country, FlagRow } from '@/ui/Country';
 import { Button } from '@/ui/kit';
@@ -262,6 +265,22 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
   );
 }
 
+/** Every war there was or is that is not on the table above: a click opens what it has cost. */
+export function OtherWars({ us }: { us: string }) {
+  useWarLosses((s) => s.rev);
+  const N = useWorldStore.getState().nations, all = Object.entries(useWarLosses.getState().wars).filter(([, w]) => w.end !== undefined || (w.attacker !== us && w.defender !== us)).sort((a, b) => Number(a[1].end !== undefined) - Number(b[1].end !== undefined) || b[1].since - a[1].since);
+  if (!all.length) return null;
+  const side = (id: string) => <span className="flex min-w-0 items-center gap-2"><Flag iso2={N.get(id)?.flag ?? null} className="h-5" /><span className="truncate">{N.get(id)?.name}</span></span>;
+  return (
+    <section data-testid="other-wars"><SectionTitle>Wars of the world</SectionTitle>
+      <ul>{all.slice(0, 40).map(([pk, w]) => (
+        <li key={pk}><button data-plain data-noorder type="button" className="other-war" onClick={() => openPage({ kind: 'war', pk })}>
+          {side(w.attacker)}<Painted name="war" size={20} />{side(w.defender)}
+          <small>{w.end === undefined ? 'Still fought' : 'Over'}, about {compact(Math.round((w.a.killed + w.d.killed + w.a.civilians + w.d.civilians) / 100) * 100)} dead</small></button></li>))}</ul>
+    </section>
+  );
+}
+
 export function ActiveWars({ playerNation, only }: { playerNation: string; /** The war with this one, at the table with them: the terms are talked over there. */ only?: string }) {
   const rev = useDiplomacyStore((s) => s.rev);
   const wars = useDiplomacyStore((s) => s.wars);
@@ -315,6 +334,7 @@ export function ActiveWars({ playerNation, only }: { playerNation: string; /** T
               </div>
             )}
             <AlliesAtWar pk={pairKey(w.attacker, w.defender)} us={playerNation} />
+            <Button className="mt-2 w-full" onClick={() => openPage({ kind: 'war', pk: pairKey(w.attacker, w.defender) })}>What it has cost</Button>
             {only ? <PeaceProcess war={w} playerNation={playerNation} /> : <Button kind="primary" className="mt-2 w-full" onClick={() => openMeeting(foe, 'war')}>Talk of peace</Button>}
           </div>
         );

@@ -6,6 +6,7 @@
  *   strikeSea   the strike
  *   seaTargets  sea cells in reach with ships of theirs that we see
  */
+import { firedAt } from '@/store/warLosses';
 import { craftIn, jobOf } from '@/config/unitJobs';
 import { MISSILE } from '@/config/air';
 import { AIR_WAR, WAR_SCORE } from '@/config/combatDictionary';
@@ -111,7 +112,7 @@ export function strikeSea(ids: readonly string[], cell: number, h = now()): Stri
     if (o.bySites >= 0.1) notes.push(`The guns of the fleet stopped ${Math.round((1 - o.byFighters) * o.bySites * 100)}% of it.`);
     outcome = hit ? 'hit' : through < 0.35 ? 'repelled' : 'miss';
   } else {
-    const type = MISSILES[w.missile!], d = defenceOver(units, foe, cell, 'AUTO', side), fired = fireSalvo(w.who, w.missile!);
+    const type = MISSILES[w.missile!], d = defenceOver(units, foe, cell, 'AUTO', side), fired = fireSalvo(w.who, w.missile!); firedAt(side, foe, w.missile!, fired);
     if (fired <= 0) return { ok: false, reason: `We have none left: ${type.name.toLowerCase()}s` };
     const met = meetSalvo(fired, missileShield(foe, cell, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
     useShots(turnAt(h), met.spent); if (met.spent.size) spendStock(foe, 'interceptor', met.spent.size * STOCKS.perEngagement);

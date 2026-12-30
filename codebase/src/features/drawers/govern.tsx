@@ -1,5 +1,5 @@
 /** Governing on screen (S12): the people a war takes, our aims and our glory, the advisor, front commanders, standing orders, and land we occupy. */
-import { bagGoods, typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
+import { typedToUnits, typedUnit, unitsToTyped } from '@/lib/amount';
 import { stockView } from '@/store/stockpiles';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country } from '@/ui/Country';
@@ -15,7 +15,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { worldView } from '@/store/goals';
 import { aimsNow, gloryTable, useAims } from '@/store/aims';
 import { afterWarPerYear, goingTo, levelOf, mobilise, poolOf, storyOf, storyPerYear, tellPeople, useManpower, warFactories, worksOf } from '@/store/manpower';
-import { annex, annexOffer, guardBill, guardCost, haulOf, moodOf, requisition, revoltChance, setGuard, setStandingGuard, useOccupation } from '@/store/occupation';
+import { annex, annexOffer, guardBill, guardCost, moodOf, revoltChance, sabotageChance, setGuard, setStandingGuard, useOccupation } from '@/store/occupation';
 import { setStandingWay, settlingBill, settlingLand, useAssimilation } from '@/store/assimilation';
 import { WAYS } from '@/config/assimilate';
 import { useSimStore } from '@/store/simStore';
@@ -152,10 +152,10 @@ export function OccupiedLand({ me }: { me: string }) {
       <p className="text-th-row font-semibold">Who keeps order in what we take</p>
       <div className="flex gap-2">{G.map((g, i) => <Button key={g.id} icon={GUARD_ICON[i]} className="flex-1" kind={standing === i ? 'primary' : 'secondary'} title={g.says} onClick={() => setStandingGuard(i as Guard)}>{g.label}</Button>)}</div>
       {mine.length > 0 && <Line label={`${mine.length} ${mine.length === 1 ? 'province' : 'provinces'} held`} value={`${money(guardBill(me) / 52)} a turn`} />}
-      {mine.length > 0 && <Says>The bar is how angry the people there are.</Says>}
+      {mine.length > 0 && <Says>The bar is their resistance: sabotage from 40 on, armed rebels from 70.</Says>}
       {mine.sort((a, b) => b[1].anger - a[1].anger).slice(0, every ? undefined : 8).map(([k, h]) => (
         <button key={k} className="flex min-h-9 w-full items-center justify-between gap-2 border-b border-th-hair text-left text-th-row hover:bg-th-header" onClick={() => show(Number(k))}>
-          <Country id={useWorldStore.getState().provinces.get(Number(k))?.nationId ?? ''} className="flex-1">{place(Number(k))}</Country><span className="w-32 shrink-0" title={`Anger ${Math.round(h.anger)} of 100`}><Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} /></span>
+          <Country id={useWorldStore.getState().provinces.get(Number(k))?.nationId ?? ''} className="flex-1">{place(Number(k))}</Country><span className="w-32 shrink-0" title={`Resistance ${Math.round(h.anger)} of 100`}><Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} /></span>
         </button>
       ))}
       {mine.length > 8 && <Button className="w-full" onClick={() => setEvery(!every)}>{every ? 'Show the 8 angriest' : `Show all ${mine.length}`}</Button>}
@@ -184,16 +184,15 @@ export function LandToWin({ me }: { me: string }) {
 /** On the card of a province we hold and do not own. */
 export function OccupiedBlock({ pid }: { pid: number }) {
   day(); useUnitStore((s) => s.rev);
-  const h = useOccupation((s) => s.land[pid]), [msg, setMsg] = useState<string | null>(null), [sure, setSure] = useState<'take' | 'annex' | null>(null);
+  const h = useOccupation((s) => s.land[pid]), [msg, setMsg] = useState<string | null>(null), [sure, setSure] = useState<'annex' | null>(null);
   if (!h || h.by !== playerActor()) return null;
-  const mood = moodOf(pid), haul = haulOf(pid), offer = annexOffer(pid), risk = revoltChance(h.anger, mood.troops), bag = bagGoods(haul.bag);
+  const mood = moodOf(pid), offer = annexOffer(pid), risk = revoltChance(h.anger), boom = sabotageChance(h.anger);
   return (
     <div className="mt-2 space-y-2 border border-th-hair p-2" data-testid="occupied">
-      <Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} label="Anger" />
-      <Says>{risk > 0 ? `Rebels may take it back: ${Math.max(1, Math.round(risk * 100))} in 100 each turn.` : mood.troops ? 'Our soldiers there keep it quiet.' : 'Too calm to rise.'} {Math.round(mood.level) === Math.round(h.anger) ? 'It stays there.' : `It is heading to ${Math.round(mood.level)}.`}</Says>
+      <Meter value={h.anger / 100} tone={h.anger >= OCCUPY.revoltFrom ? 'war' : 'good'} label="Resistance" />
+      <Says>{risk > 0 ? `Armed rebels may come out: ${Math.max(1, Math.round(risk * 100))} in 100 each turn.` : boom > 0 ? `Something may be blown up: ${Math.max(1, Math.round(boom * 100))} in 100 each turn.` : 'Too calm to act.'} {Math.round(mood.level) === Math.round(h.anger) ? 'It stays there.' : `It is heading to ${Math.round(mood.level)}.`}</Says>
       <ul className="text-th-label text-th-muted">{mood.parts.map((p) => <li key={p.label} className="flex justify-between"><span>{p.label}</span><span>{p.points > 0 ? '+' : '−'}{Math.abs(Math.round(p.points))}</span></li>)}</ul>
       <div className="flex gap-2">{G.map((g, i) => <Button key={g.id} icon={GUARD_ICON[i]} className="flex-1" kind={h.guard === i ? 'primary' : 'secondary'} title={`${g.says} ${money(guardCost(pid, i as Guard) / 52)} a turn`} onClick={() => setGuard(pid, i as Guard)}>{g.label}</Button>)}</div>
-      <Button icon="stocks" className="w-full" disabled={!haul.ok} title={haul.reason ?? 'Their people, the world and our own streets will remember it'} onClick={() => { if (sure !== 'take') return setSure('take'); setSure(null); const x = requisition(pid); setMsg(x.ok ? `Taken: ${money(x.money)}${bag ? `, ${bag}` : ''}` : x.reason ?? null); }}>{sure === 'take' ? 'Yes, take it' : `Take ${money(haul.money)}${bag ? ` and ${bag}` : ''}`}</Button>
       <Button icon="country" className="w-full" kind={sure === 'annex' ? 'danger' : 'secondary'} disabled={!offer.ok} title={offer.reason ?? (offer.quiet ? 'The world has got used to it' : 'The world will call it theft')} onClick={() => { if (sure !== 'annex') return setSure('annex'); setSure(null); const x = annex(pid); setMsg(x.ok ? null : x.reason ?? null); }}>{sure === 'annex' ? 'Yes, make it ours' : offer.price ? `Make it ours, ${money(offer.price)}` : 'Make it ours, for nothing'}</Button>
       {!offer.ok && offer.reason && <Says>{offer.reason}.</Says>}
       {msg && <p role="status" className="text-th-label">{msg}.</p>}

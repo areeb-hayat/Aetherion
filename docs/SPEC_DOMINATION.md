@@ -777,6 +777,9 @@ From the third message, also mine:
 - Slice 12: the pictures and models of the new units were not shown first, because the owner was away and asked for everything to be finished.
 - Slice 12: countries begin with the new units they know how to make, a set share of each kind; mountain troops only where there are mountains, marines only with a coast. Engineers let everybody with them cross a river without waiting, clear mines four times as fast, lay them in half the time and halve repairs.
 - Slice 12: a drone swarm counts as five times the aircraft for the guns that shoot at it, and a third of it is gone after every attack.
+- Slice 13: a site gives 8% of its price and a quarter of its goods, a mine or field eight turns of what it gives; a town 8 weeks of the province's output and half the stores that lie there, once in twenty turns. The AI pillages only when it is short of money.
+- Resistance: sabotage from 40 (up to 30 in 100 a turn), armed rebels from 70 (6 to 35 in 100), at most two bands in a province; each band takes 18 off it. The rebels are units of the country that lost the land and take its orders; free again, they go home. They no longer take a province back by a roll of the dice, they must take the town.
+- Losses of the enemy are guessed within a quarter, always the same guess for the same number; of a war between others both sides are guesses.
 
 ---
 

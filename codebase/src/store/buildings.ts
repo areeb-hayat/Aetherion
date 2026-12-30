@@ -18,6 +18,7 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { worksLost } from '@/store/warLosses';
 import type { Unit } from '@/sim/units';
 import { running, whole, type Bits } from '@/sim/bits';
 import { hotTurns } from '@/sim/nuclearChannel';
@@ -658,6 +659,7 @@ export function hitBuilding(id: string, cause: PillageCause, t: number, blow: nu
   if (level <= 0) return lost ? 'lost' : null;
   if (site?.up) { stopWork(`up:${id}`, 0); useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: s.sites[pid].map((x) => { if (x.id !== id) return x; const { up: _, ...rest } = x; return rest; }) } })); }
   const h = st().hurt[id], cost = site ? site.cost : slotCost(pid, level), days = site ? site.days : 120;
+  if (damWork.striker) worksLost(controllerOf(pid), damWork.striker, cost * Math.min(1, loss));
   if (h?.gone && h.state === 'pillaged') return null;
   const was = h ? healthIn(h) + (h.state === 'repairing' ? 0 : 0) : 1, left = was - loss / strongOf(site?.code ?? (slot ? SLOT_CODE[slot] : null) ?? null, site ? levelOf(site.code) : level);
   if (h?.state === 'repairing') stopWork(`fix:${id}`, 0);
@@ -665,6 +667,19 @@ export function hitBuilding(id: string, cause: PillageCause, t: number, blow: nu
   useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause, cost, days, health: left, ...(h?.gone ? { gone: true as const } : {}) } } }));
   tell(t);
   return h?.state === 'repairing' ? 'undone' : left < HEALTH.stops && was >= HEALTH.stops ? 'damaged' : 'worse';
+}
+
+/** What stands there is worth: its price, and the goods it is made of. */
+export function lootWorth(id: string): { cost: number; bag: Partial<Record<StockId, number>> } {
+  const [pidS, kind] = id.split(':'), slot = SLOT_OF.get(kind), site = siteById(id), code = site?.code ?? (slot && SLOT_CODE[slot]), level = slot ? slotLevels(Number(pidS))[kind] || 1 : 1;
+  return { cost: site ? site.cost : slotCost(Number(pidS), level), bag: code ? stockToBuild(code, level) : {} };
+}
+/** Pillaged: whatever its strength, it stands still until it is repaired. */
+export function loot(id: string, t: number): void {
+  const h = st().hurt[id], site = siteById(id), w = lootWorth(id); if (h?.gone) return;
+  if (h?.state === 'repairing') stopWork(`fix:${id}`, 0);
+  useBuildingStore.setState((s) => ({ hurt: { ...s.hurt, [id]: { state: 'pillaged', since: t, cause: 'raid', cost: w.cost, days: site?.days ?? 120, health: Math.min(h ? healthIn(h) : 1, HEALTH.stops - 0.05) } } }));
+  tell(t);
 }
 
 /** War damage: a raid or a strike hits one (`only`: that one). */

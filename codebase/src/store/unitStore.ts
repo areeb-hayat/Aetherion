@@ -112,6 +112,7 @@ import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
 import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
+import { resetWarLosses } from '@/store/warLosses';
 import { resetStatecraft } from '@/store/statecraft';
 import { resetBaseSight } from '@/store/baseSight';
 import { resetDeals } from '@/store/dealState';
@@ -1769,7 +1770,7 @@ export const useUnitStore = create<UnitState>()(
         resetWarfare();
         resetStockpiles();
         resetAiTreasury();
-        resetWarLedger();
+        resetWarLedger(); resetWarLosses();
         publishInfra({}); resetWays();
         publishRaisedOf([]);
         const me = playerActor();

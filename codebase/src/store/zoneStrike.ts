@@ -5,6 +5,7 @@
  *   planStrike    what it would do, cost and meet on the way: nothing changes
  *   strikeZone    the strike
  */
+import { firedAt } from '@/store/warLosses';
 import { airRoleOf, craftIn, jobOf } from '@/config/unitJobs';
 import type { GameEvent } from '@/types';
 import { wellAimed } from '@/store/agentState';
@@ -379,7 +380,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
     if (r.met.length && o.byFighters >= 0.15) notes.push(`Their fighters stopped ${Math.round(o.byFighters * 100)}% of the raid.`); if (o.bySites >= 0.1) notes.push(`Air defence on the ground stopped ${Math.round((1 - o.byFighters) * o.bySites * 100)}% of it.`);
     outcome = hit ? 'hit' : through < 0.35 ? 'repelled' : 'miss';
   } else if (kind === 'missile') {
-    const id = missileOf(w.who[0]), type = MISSILES[id], d = defenceOver(units, foe, pid, 'AUTO', side, z.id), fired = fireSalvo(w.who, id);
+    const id = missileOf(w.who[0]), type = MISSILES[id], d = defenceOver(units, foe, pid, 'AUTO', side, z.id), fired = fireSalvo(w.who, id); firedAt(side, foe, id, fired);
     if (fired <= 0) return { ok: false, reason: `We have none left: ${type.name.toLowerCase()}s` };
     const met = meetSalvo(fired, missileShield(foe, pid, d.sams, type, turnAt(h), h), seed), stopped = Math.min(MISSILE.interceptCap, met.stopped / fired);
     useShots(turnAt(h), met.spent);

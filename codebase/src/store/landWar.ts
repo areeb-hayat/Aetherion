@@ -763,6 +763,7 @@ export function* landWarSteps(gameHours: number): Bits {
   for (const n of [...sides].sort()) {
     const { field, clear, lineTo } = lines.get(n)!;
     for (const u of landBy.get(n) ?? []) {
+      if (u.rebel) { supplyOf.set(u.id, { level: SUPPLY.partialFloor, town: true }); continue; }
       // the town of its province has fallen: nothing reaches it any more
       if (u.lost === u.location && mapEnemies(controllerOf(u.location), n)) { supplyOf.set(u.id, { level: 0 }); if ((u.supply ?? 1) > 0) newlyCut.push(u); continue; }
       // shut in a surrounded city it lives on the city's stores, and on nothing once they are gone (S4)
