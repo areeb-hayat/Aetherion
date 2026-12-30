@@ -25,7 +25,7 @@ export function endChecks({ run, ok, freshCampaign }: Kit) {
     freshCampaign('PAK'); at(WEEK); const off = watchStands(() => undefined);
     try {
       useSimStore.setState({ treasury: 9e10 }); const many = LANDMARKS.length, cities = wonderCities('PAK'), city = cities[0], cash = useSimStore.getState().treasury;
-      ok(cities.length > 10 && city.name === 'Karachi' && cities.every((c) => c.people >= OUR_WONDER.people), `${cities.length} cities can carry one, ${city.name} first`);
+      ok(cities.length > 10 && ['Karachi', 'Lahore'].includes(city.name) && cities.every((c) => c.people >= OUR_WONDER.people), `${cities.length} cities can carry one, ${city.name} first`);
       ok(WONDER_FORM_IDS.every((f) => [0, 1, 2, 3, 4].every((k) => LANDMARK_MODELS.includes(WONDER_FORMS[f].shape(k).piece) && existsSync(`src/features/living/pictures/lm-${WONDER_FORMS[f].shape(k).piece}.webp`))), 'each shape has a model and a photograph, for every faith');
       const r = beginWonder('tower', city, '', 0, 'safe'); ok(r.ok, `begun: ${r.reason ?? wonderName(city.name, 'tower', 0)}`);
       const stage = cash - useSimStore.getState().treasury; ok(stage > 1e7 && stage < 1e9, `the first turn of the first stage costs $${(stage / 1e6).toFixed(0)}M, and is paid when it begins`);
@@ -34,9 +34,9 @@ export function endChecks({ run, ok, freshCampaign }: Kit) {
       while (runsOf('PAK').length && turns < 400) { at(h() + WEEK); turns++; projectsWeek(h()); const run_ = runsOf('PAK')[0]; if (run_?.waits !== undefined) nextStage(run_.id, 'safe'); const m = [...standsIn(city.pid).values()].flatMap((s) => (s.marks ?? []).map((x) => x.piece)).find((x) => x.startsWith('lm:our')); if (m && !seen.includes(m)) seen.push(m); }
       ok(turns >= 100 && turns <= 130, `it takes ${turns} weeks`);
       ok(seen.join(' ') === 'lm:ourWorks lm:ourRising lm:ourTower', `on the ground: ${seen.join(', ')}`);
-      const l = landmarksIn(city.pid).find((x) => x.name === 'Karachi Tower')!, g = l && landmarkGives(l), told = wonderBrings('tower', city.pid);
+      const l = landmarksIn(city.pid).find((x) => x.name === `${city.name} Tower`)!, g = l && landmarkGives(l), told = wonderBrings('tower', city.pid);
       ok(!!l && LANDMARKS.length === many + 1 && landmarksSeen(city.pid).includes(l) && g.holder === 'PAK' && g.trade > 0 && g.output > 0 && Math.abs(g.trade / told.trade - 1) < 0.35, `it stands, and brings $${(g.trade / 1e6).toFixed(0)}M a year from visitors, as was promised ($${(told.trade / 1e6).toFixed(0)}M)`);
-      ok(projectsOnMap().some((x) => x.name === 'Karachi Tower' && x.nation === 'PAK'), 'it has its sign on the far map');
+      ok(projectsOnMap().some((x) => x.name === `${city.name} Tower` && x.nation === 'PAK'), 'it has its sign on the far map');
       ok(/until the next/.test(whyNotProject('PAK', 'wonder') ?? ''), `the next one: ${whyNotProject('PAK', 'wonder')}`);
       at(h() + 8766 * OUR_WONDER.apart + WEEK); ok(whyNotProject('PAK', 'wonder') === null && beginWonder('hall', cities[1], 'House of a Thousand Songs', 0, 'safe').ok && !beginWonder('tower', cities[2], '', 0, 'safe').ok, 'ten years later there may be another, but not a second tower');
       const id = runsOf('PAK')[0].id; useProjects.setState((s) => ({ runs: s.runs.map((x) => ({ ...x, stage: 1 })) })); ok(standingIn(cities[1].pid).some((x) => x.piece === 'ourWorks'), 'its works stand in its own city'); dropProject(id); ok(!standingIn(cities[1].pid).some((x) => x.piece === 'ourWorks') && !landmarksIn(cities[1].pid).some((x) => x.name === 'House of a Thousand Songs'), 'given up, nothing is left of it');

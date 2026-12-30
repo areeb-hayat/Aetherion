@@ -29,7 +29,7 @@ export function populationNow(id: string): number {
   const s = getNationStat(id);
   // ...and the households the jobs of what it built have drawn in (config/developments)
   // ...less the dead and those who left (store/census)
-  return s ? Math.max(0, s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) + effectsOf(id).people - census.lostOf(id)) : 0;
+  return s ? Math.max(0, s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) * census.bornOf(id) + effectsOf(id).people - census.lostOf(id)) : 0;
 }
 
 export function growthMultiplier(id: string, scar = 1): number {

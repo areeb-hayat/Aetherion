@@ -1,4 +1,6 @@
 /** docs/SPEC_REALISM.md held to the real rules: small countries and prices (4). Each section would fail again if the old nonsense came back. */
+import { populationFactor } from '@/sim/growth';
+import { populationNow } from '@/sim/nationLedger';
 import { freePurse, owed } from '@/store/works';
 import { armyShare } from '@/store/aiPlans';
 import { unitOf } from '@/config/armsDictionary';
@@ -21,7 +23,7 @@ import { publish, useBuildingStore } from '@/store/buildings';
 import { useEconomyStore } from '@/store/economyStore';
 import { useOccupation } from '@/store/occupation';
 import { bookOf, provinceBooks, wouldEarn } from '@/store/provinceBooks';
-import { aheadOf, growthOfProvince, peopleOf, provincesDay, shareOf, useProvinceLife } from '@/store/provinceLife';
+import { aheadOf, growthOfProvince, movingOf, peopleOf, provincesDay, shareOf, useProvinceLife } from '@/store/provinceLife';
 import { useRoadStore } from '@/store/roadStore';
 import { outputOfProvince } from '@/store/townLife';
 import { neighbours } from '@/sim/graph';
@@ -116,6 +118,23 @@ export function realismChecks({ run, ok, freshCampaign, play }: Tools) {
     ok(times > 1.05, `${name(a)} was built up, ${name(b)} was not: ten years on it makes ${((times - 1) * 100).toFixed(0)}% more against the other than it did`);
     ok(['Schools', 'New roads to its neighbours', 'Jobs in what was built here'].every((x) => says.includes(x)), `and its card names all three: ${says.join(', ')}`);
     ok(peopleOf(a) / W().provinces.get(a)!.data.population > peopleOf(b) / W().provinces.get(b)!.data.population, 'people moved to where the work is');
+  });
+
+  run('real: provinces 2b. every province has births of its own, a hospital and a school raise them, and the country is their sum', () => {
+    freshCampaign('PAK'); const all = settled('PAK'), a = all.find((p) => { const n = W().provinces.get(p)!.data.population; return n > 1e6 && n < 2e6; })!, was = growthOfProvince(a), people = populationNow('PAK');
+    stand('PAK', a, 'CIV-01'); stand('PAK', a, 'LIF-01'); publish(0); const now = growthOfProvince(a);
+    ok(now.births > was.births + 0.3 && now.birthWhy.some((x) => x.says === 'Hospitals') && now.birthWhy.some((x) => x.says === 'Schools'), `births less deaths go from ${was.births.toFixed(2)} to ${now.births.toFixed(2)} in a hundred a year`);
+    const alone = populationFactor('PAK', 6); run_(6); const sum = all.reduce((t, p) => t + peopleOf(p), 0), real = populationNow('PAK');
+    ok(Math.abs(sum / real - 1) < 0.002, `the provinces add up to the header: ${(sum / 1e6).toFixed(1)} and ${(real / 1e6).toFixed(1)} million`); ok(Math.abs(real / (people * alone) - 1) > 1e-6, 'and what they do moves the country');
+  });
+
+  run('real: provinces 2c. people move inside a country to where a person earns more; the poorest places empty, nobody crosses a border, and the page says who, where and why', () => {
+    freshCampaign('PAK'); for (const n of ['PAK', 'IND', 'USA']) { const l = settled(n).map((p) => ({ p, m: movingOf(p), g: growthOfProvince(p), n: peopleOf(p) })), net = l.reduce((t, x) => t + x.m.net, 0), all = l.reduce((t, x) => t + Math.abs(x.m.net), 0);
+      ok(all > 0 && Math.abs(net) < all * 0.001, `${n}: as many come as leave (${Math.round(all / 2)} a turn)`); ok(l.some((x) => x.g.people < 0), `${n}: ${l.filter((x) => x.g.people < 0).length} of ${l.length} provinces lose people`);
+      ok(l.every((x) => x.m.with.every((q) => W().provinces.get(q.pid)!.nationId === n && q.pid !== x.p && Number.isFinite(q.n))), 'only inside the country'); const out = l.filter((x) => x.m.net < 0), poor = l.filter((x) => x.g.draw < 0); ok(out.filter((x) => x.g.draw < 0).length > out.length * 0.7 && poor.length > 0, 'most who leave, leave poorer places');
+      ok(out.every((x) => x.m.with.length > 0), 'everybody who leaves goes somewhere'); ok(out.filter((x) => x.m.keep.length > 0).length > out.length * 0.9, 'and it says what would keep them'); }
+    const l = settled('PAK').sort((x, y) => growthOfProvince(x).people - growthOfProvince(y).people), low = l[0], top = l[l.length - 1], had = [peopleOf(low), peopleOf(top)]; run_(5);
+    ok(peopleOf(low) < had[0] && peopleOf(top) > had[1], `five years on ${W().provinces.get(low)!.name} has ${Math.round((100 * peopleOf(low)) / had[0])}% of its people and ${W().provinces.get(top)!.name} ${Math.round((100 * peopleOf(top)) / had[1])}%`);
   });
 
   run('real: provinces 3. thirty years in ten countries: nothing explodes and nothing dies out, and the parts stay the whole', () => {

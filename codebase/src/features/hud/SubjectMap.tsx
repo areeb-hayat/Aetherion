@@ -1,6 +1,6 @@
 /** On the map, what the card beside it is about. The places themselves are coloured (store/asked); here are the figures written on them, one for each place that makes it
  *  and one for the best ground to open next, and lines for what comes from abroad. Also the ochre frame on a place that advice points at. */
-import { isShade, SHADE_COLOR, shadeOf } from '@/store/shades';
+import { SHADE_COLOR, shadeAmount, shadeFor, shadeOf, usePeopleMap } from '@/store/shades';
 import { ZonePaint, type ZoneLayer } from '@/features/map/ZonePaint';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { DRAWINGS } from '@/config/mapArt';
@@ -142,17 +142,19 @@ function ZoneWords({ ground, words }: { ground: AskedZones; words?: (zone: numbe
   </MapSheet>);
 }
 
+const signedPercent = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}%`;
 function Shown({ subject }: { subject: Subject }) {
   const day = useSimStore((s) => Math.floor(s.gameHours / 24)), sites = useBuildingStore((s) => s.sites);
   const find = useFind();
-  const { rings, lines } = useMemo(() => ringsOf(subject), [subject, day, sites, find]); // eslint-disable-line react-hooks/exhaustive-deps
+  const grows = usePeopleMap((s) => s.growth) && subject.kind === 'value' && subject.id === 'people';
+  const { rings, lines } = useMemo(() => { const r = ringsOf(subject); return grows ? { ...r, rings: r.rings.map((x) => ({ ...x, text: signedPercent(shadeAmount('growth', x.pid)) })) } : r; }, [subject, day, sites, find, grows]); // eslint-disable-line react-hooks/exhaustive-deps
   const lit = useHints().chance, tags = useTags(rings, lit?.pid);
   useEffect(() => () => showAsked(null), []);
   const ground = useMemo(() => zonesAsked(subject), [subject, day, sites, find]), A = MAP_LIGHT[useSettingsStore((s) => s.light)].asked; // eslint-disable-line react-hooks/exhaustive-deps
   // from far whole provinces are lit; close by only the zones themselves, and their provinces' signs give way to the zones' own words
   const [close, setClose] = useState(false), zoned = useMemo(() => new Set([...ground.made.keys(), ...ground.could.keys()].map(zoneProvince)), [ground]);
   useEffect(() => { const look = () => setClose(mapControl.altitude() < DRAWINGS.zones); look(); return onMapFrame(look); }, []);
-  const light = useSettingsStore((s) => s.light), shade = useMemo(() => (subject.kind === 'value' && isShade(subject.id) ? shadeOf(subject.id) : null), [subject, day, sites]); // eslint-disable-line react-hooks/exhaustive-deps
+  const light = useSettingsStore((s) => s.light), growth = usePeopleMap((s) => s.growth), shadeId = subject.kind === 'value' ? shadeFor(subject.id, growth) : null, shade = useMemo(() => (shadeId ? shadeOf(shadeId) : null), [shadeId, day, sites]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (shade) { const C = SHADE_COLOR[shade.id][light]; showAsked({ made: new Set(), could: new Set(), tint: close ? new Map() : new Map([...shade.provinces].map(([p, i]) => [p, C[i]])) }); return; }
     const a = askedOf(subject), only = (s: ReadonlySet<number>) => (close && zoned.size ? new Set([...s].filter((p) => !zoned.has(p))) : s); showAsked({ made: only(a.made), could: only(a.could) });
@@ -163,7 +165,7 @@ function Shown({ subject }: { subject: Subject }) {
   return (
     <>
       <ZonePaint id="good-zones" layers={layers} />
-      {shade ? <ZoneWords ground={amounts} words={(z) => (shade.id === 'money' ? money : compact)(shade.amounts.get(z) ?? 0)} /> : <ZoneWords ground={ground} />}
+      {shade ? <ZoneWords ground={amounts} words={(z) => (shade.id === 'money' ? money : shade.id === 'growth' ? signedPercent : compact)(shade.amounts.get(z) ?? 0)} /> : <ZoneWords ground={ground} />}
       {lines.length > 0 && <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels + 2 }}><Lines lines={lines} /></div>}
       <MapSheet className="" style={{ zIndex: z.mapLabels + 3 }} data-testid="subject-map">
         {rings.filter((r) => tags.has(r.pid) && !(close && !r.chance && (shade || zoned.has(r.pid)))).map((r) => (

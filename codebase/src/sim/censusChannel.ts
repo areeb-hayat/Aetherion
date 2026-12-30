@@ -1,2 +1,2 @@
 /** People gone from where they lived (store/census fills it in), for what must not import a store: a province's, a country's, and a number that goes up when it changes. */
-export const census = { lostIn: (_pid: number): number => 0, /** The provinces somebody is gone from (or came to). */ places: (): Iterable<number> => [], lostOf: (_nation: string): number => 0, rev: (): number => 0 };
+export const census = { lostIn: (_pid: number): number => 0, /** The provinces somebody is gone from (or came to). */ places: (): Iterable<number> => [], lostOf: (_nation: string): number => 0, /** How many times as many live in it for the births of its own provinces. */ bornOf: (_nation: string): number => 1, rev: (): number => 0 };

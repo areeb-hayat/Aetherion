@@ -76,7 +76,7 @@ export function arsenalOf(nation: string): Record<StrikeKind, number> {
 }
 export const warheadsOf = (nation: string): number => { const a = arsenalOf(nation); return KINDS.reduce((n, k) => n + a[k], 0); };
 export const fuelOf = (nation: string): number => S().fuel[nation] ?? 0;
-function tellForces(): void {
+export function tellForces(): void {
   const all = new Set([...Object.keys(S().store), ...Object.values(S().loaded).map((l) => l.of)]);
   publishArsenal(new Map([...all].map((n) => [n, warheadsOf(n)])), new Map(Object.entries(S().guests).map(([n, g]) => [n, g.n])));
   invalidateForces();

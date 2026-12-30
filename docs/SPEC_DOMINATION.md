@@ -856,6 +856,9 @@ From the third message, also mine:
 - 13a: people who die while a zone is fought over are now really gone (0.08% of the zone a day of fighting, at most 40,000 a battle); before, the battle report named dead who were never taken off.
 - 13a: tearing down gives back 40% of the goods, by how whole it is. Unrest in the province at first: 14 for what served people, 7 for other works, 3 for a base. A base with units in it cannot be torn down, nor what is still being built (that is given up instead).
 - 13a: a zone without a town is called by its ground and side: 'the hills north of Jaipur'.
+- 13d: births are each province's own: its hospitals, schools, university, homes and sport raise them; hunger, dark towns, unrest, war, siege, ash and crowding lower them. The country's people are the sum of its provinces.
+- 13d: people move only inside a country, to where a person earns more; young, growing countries move more than old ones. The poorest places stand still or shrink by themselves; only our own orders empty a place faster.
+- 13d: the People tab says births, who comes or leaves in a turn, where to, and what would keep them; the people's map has a second view, How they grow (red loses people).
 
 ---
 

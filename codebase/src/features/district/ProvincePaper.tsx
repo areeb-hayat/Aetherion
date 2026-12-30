@@ -1,6 +1,7 @@
 /** The whole of a province on one paper (docs/SPEC_REALISM.md 14.1): its people, what it makes and why it grows, what it brings us, what it costs, what else it gives. Every figure is the one the
  *  treasury books (store/provinceBooks); a line opens what it speaks of. */
 import type { ReactNode } from 'react';
+import { showPlace } from '@/store/askOrder';
 import { deadIn } from '@/store/census';
 import { ENGINES, type EngineId } from '@/config/provinceGrowth';
 import type { TopicId } from '@/config/hud';
@@ -15,7 +16,7 @@ import { playerActor } from '@/store/diplomacyStore';
 import { poolOf } from '@/store/manpower';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { bookOf, wouldEarn } from '@/store/provinceBooks';
-import { growthOfProvince, peopleOf, shareOf } from '@/store/provinceLife';
+import { growthOfProvince, movingOf, peopleOf, shareOf } from '@/store/provinceLife';
 import { incomeOf, outputOfProvince } from '@/store/townLife';
 import { controllerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
@@ -38,6 +39,18 @@ function Line({ says, value, tone, go }: { says: ReactNode; value: ReactNode; to
 }
 const topic = (id: TopicId) => () => openTopic(id);
 
+/** Who moves here or away in a turn, where to, and what would keep them. */
+function Movers({ pid }: { pid: number }) {
+  const m = movingOf(pid), n = Math.abs(m.net), w = useWorldStore.getState().provinces, away = m.net < 0; if (n < 1) return <Line says="Nobody moves here or away" value="0" />;
+  return (
+    <div data-testid="movers">
+      <Line says={away ? 'People leave, a turn' : 'People come, a turn'} value={`${away ? '−' : '+'}${compact(Math.round(n))}`} tone={away ? 'war' : 'good'} />
+      {m.with.map((x) => <Line key={x.pid} says={<span className="pl-4">{away ? 'to' : 'from'} {w.get(x.pid)?.name}</span>} value={compact(Math.round(x.n))} go={() => showPlace(x.pid)} />)}
+      {m.keep.length > 0 && <p className="border-t border-th-hair py-1 text-th-label" data-testid="movers-keep">What would keep them: {m.keep.slice(0, 3).map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x)).join('; ')}.</p>}
+    </div>
+  );
+}
+
 /** People, economy: what anyone can see of a place. */
 function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
   const p = useWorldStore.getState().provinces.get(pid)!, g = growthOfProvince(pid), people = peopleOf(pid), d = provinceDev(pid), unrest = usePoliticsStore.getState().unrestOf(p), made = ours ? bookOf(pid).output : outputOfProvince(pid);
@@ -45,7 +58,10 @@ function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
   return (
     <>
       {part === 'people' && <Block icon="people" title="People" value={<b className="tabular-nums">{compact(people)}</b>}>
-        <Line says="In a year, if it goes on so" value={`${more < 0 ? '−' : '+'}${compact(Math.abs(more))}`} tone={more < 0 ? 'war' : undefined} />
+        <Line says="Grows a year" value={`${pts(g.people)}%, ${more < 0 ? '−' : '+'}${compact(Math.abs(more))}`} tone={more < 0 ? 'war' : 'good'} />
+        <Line says="Births less deaths" value={`${pts(g.births)}%`} tone={g.births < 0 ? 'war' : undefined} />
+        {g.birthWhy.map((x) => <Line key={x.says} says={<span className="pl-4">{x.says}</span>} value={pts(x.points)} tone={x.points < 0 ? 'war' : 'good'} />)}
+        <Movers pid={pid} />
         {deadIn(pid) >= 1 && <Line says="Killed so far" value={compact(deadIn(pid))} tone="war" />}
         {ours && <Line says="Out of work" value={compact(d.unemployed)} />}
         <Line says="Mood" value={{ calm: 'Calm', uneasy: 'Uneasy', volatile: 'Close to trouble', critical: 'About to revolt' }[unrestBand(unrest)]} tone={unrest >= 50 ? 'war' : undefined} go={() => openPlace('people')} />

@@ -1,6 +1,6 @@
 /** The card beside the map when something of the top bar is asked for (docs/SPEC_SHIP.md 5): what comes in, what goes out, how long it lasts. The map shows where. */
 import { CAUSE_WORDS, deadOf, type Cause } from '@/store/census';
-import { isShade, SHADE_COLOR, shadeOf, type ShadeId } from '@/store/shades';
+import { SHADE_COLOR, shadeFor, shadeOf, usePeopleMap, type ShadeId } from '@/store/shades';
 import { mapControl, onMapFrame } from '@/map/mapControl';
 import { DRAWINGS } from '@/config/mapArt';
 import { useEffect } from 'react';
@@ -62,6 +62,7 @@ export function BarRow({ icon, label, value, of, text, tone }: { icon: PaintedNa
     </div>
   );
 }
+const percent = (n: number): string => `${n < 0 ? '−' : n > 0 ? '+' : ''}${Math.abs(n)}%`;
 /** What the colours on the map say. */
 function Key({ id }: { id: StockId }) {
   const { made, could } = askedOf({ kind: 'stock', id }), A = MAP_LIGHT[useSettingsStore((s) => s.light)].asked;
@@ -134,16 +135,17 @@ function InfluenceFacts({ me }: { me: string }) {
   </div>);
 }
 /** What the colours on the map say: of the provinces from far, of the zones close by. */
-function ShadeKey({ id }: { id: ShadeId }) {
-  const light = useSettingsStore((s) => s.light), [close, setClose] = useState(false), C = SHADE_COLOR[id][light], say = id === 'money' ? money : compact;
+function ShadeKey({ of }: { of: 'people' | 'money' }) {
+  const growth = usePeopleMap((s) => s.growth), id: ShadeId = shadeFor(of, growth)!, light = useSettingsStore((s) => s.light), [close, setClose] = useState(false), C = SHADE_COLOR[id][light], say = id === 'money' ? money : id === 'growth' ? percent : compact;
   useEffect(() => { const look = () => setClose(mapControl.altitude() < DRAWINGS.zones); look(); return onMapFrame(look); }, []);
   const s = shadeOf(id), cuts = close ? s.zoneCuts : s.cuts;
   return (
     <div data-testid="shade-key" className="mb-3">
-      <Head>{`${id === 'money' ? 'What a' : 'People in a'} ${close ? 'zone' : 'province'}${id === 'money' ? ' makes, a turn' : ''}`}</Head>
+      {of === 'people' && <div role="tablist" className="mb-2 flex gap-2">{([[false, 'How many'], [true, 'How they grow']] as const).map(([v, label]) => <button key={label} role="tab" data-noorder data-plain aria-selected={growth === v} data-testid={v ? 'map-growth' : 'map-people'} onClick={() => usePeopleMap.setState({ growth: v })} className={`min-h-8 flex-1 border-th px-2 text-th-row ${growth === v ? 'border-th-ink bg-th-header font-semibold' : 'border-th-hair bg-transparent'}`}>{label}</button>)}</div>}
+      <Head>{id === 'growth' ? 'More or fewer people, in a year' : `${id === 'money' ? 'What a' : 'People in a'} ${close ? 'zone' : 'province'}${id === 'money' ? ' makes, a turn' : ''}`}</Head>
       <div className="flex border border-th-ink">{[0, ...cuts].map((_, i) => <i key={i} className="h-4 flex-1" style={{ background: C[i] }} />)}</div>
-      <div className="flex text-th-micro">{[0, ...cuts].map((n, i) => <span key={i} className="flex-1">{i ? say(n) : 'fewer'}</span>)}</div>
-      {!close && <p className="mt-2 text-th-micro text-th-muted">Come closer to see every zone.</p>}
+      <div className="flex text-th-micro">{[0, ...cuts].map((n, i) => <span key={i} className="flex-1">{i ? say(n) : id === 'growth' ? 'less' : 'fewer'}</span>)}</div>
+      {!close && id !== 'growth' && <p className="mt-2 text-th-micro text-th-muted">Come closer to see every zone.</p>}
     </div>
   );
 }
@@ -154,7 +156,7 @@ function Value({ id }: { id: ValueId }) {
   return (
     <CardFrame title={v.label} icon={<Painted name={v.icon} size={32} />} onClose={close}>
       <p className="mb-3 text-th-title font-semibold">{text}</p>
-      {isShade(id) && <ShadeKey id={id} />}
+      {(id === 'people' || id === 'money') && <ShadeKey of={id} />}
       {id === 'people' && (() => { const l = (Object.entries(deadOf(me)) as [Cause, number][]).sort((a, b) => b[1] - a[1]); return l.length > 0 && <div data-testid="people-dead" className="mb-3"><Head>Killed so far</Head>{l.map(([k, n]) => <p key={k} className="flex min-h-6 items-center justify-between gap-2 text-th-row"><span>{CAUSE_WORDS[k]}</span><b className="text-th-war">{compact(n)}</b></p>)}</div>; })()}
       <LastTurn id={id} />
       {id === 'money' && (() => { const lines = nextTurnMoney().lines, top = Math.max(1, ...lines.map((l) => Math.abs(l.amount))); return lines.map((l) => <BarRow key={l.label} icon={l.amount < 0 ? 'council' : 'money'} label={l.label} value={Math.abs(l.amount)} of={top} text={signedMoney(l.amount)} tone={l.amount < 0 ? 'war' : 'good'} />); })()}
