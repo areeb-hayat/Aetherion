@@ -1745,6 +1745,7 @@ export const useUnitStore = create<UnitState>()(
       reset: () => {
         lastDay = -1;
         set({ units: [], installations: [], building: {}, makes: {}, baseAt: {}, control: {}, infra: {}, contest: {}, mines: {}, laying: {}, disrupted: {}, works: {}, armed: {}, rev: 0 });
+        publishInfra({}); publishRaisedOf([]); // first: what follows reckons the grids, and must not see the last game's dark stations
         useRoadStore.getState().reset(); useRoadCrew.getState().reset();
         useStatsStore.getState().reset();
         useEmblemStore.getState().reset();
@@ -1786,8 +1787,7 @@ export const useUnitStore = create<UnitState>()(
         resetStockpiles();
         resetAiTreasury();
         resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetOutrage(); resetRaze(); resetDisasters(); resetCamps();
-        publishInfra({}); resetWays();
-        publishRaisedOf([]);
+        resetWays();
         const me = playerActor();
         if (me) get().ensureOrbat(me);
       },

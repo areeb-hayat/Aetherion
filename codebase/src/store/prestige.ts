@@ -27,6 +27,8 @@ export const PRESTIGE = {
   clout: { from: 70, mult: 1.25 },
   /** Below this a state is not trusted to start a war. */
   trustFloor: 15,
+  /** Below that floor the world forgets: so much comes back a month by itself, war or not. Without it a state with none could never begin a study again. */
+  forgets: 1.5,
 } as const;
 
 export interface PrestigeEntry { at: string; delta: number; why: string }
@@ -89,6 +91,7 @@ export function tickPrestige(gameHours: number, atWar: boolean, solvent: boolean
   usePrestige.setState({ lastMonth: month });
   let d = (atWar ? 0 : PRESTIGE.gain.peaceMonth) + (solvent ? PRESTIGE.gain.solventMonth : -PRESTIGE.loss.insolventMonth);
   d = fameStep(prestigeOf(), d);
+  if (prestigeOf() < PRESTIGE.trustFloor) d = Math.max(d, 0) + PRESTIGE.forgets;
   d -= Math.max(0, prestigeOf() - VICTORY.fame.fadeFrom) * VICTORY.fame.fade;
   const p = prestigeOf();
   usePrestige.setState({ points: clamp(p + d) });

@@ -33,6 +33,7 @@ import { useSimStore } from '@/store/simStore';
 import { stockOf } from '@/store/stockpiles';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { loadable, siloUnits } from '@/store/silos';
+import { goOn, missing, waitingList, waitsOn } from '@/store/works';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { buildingDays } from '@/sim/buildings';
 
@@ -91,11 +92,19 @@ export function spotFor(code: string): { pid: number; cost: number; turns: numbe
 /** Why it can be started nowhere. */
 export const noSpot = (code: string): string => { spotFor(code); return spots.why.get(code) || 'No province of ours has room for it'; };
 const afford = (cost: number): string => (useSimStore.getState().treasury < cost ? ` It costs ${money(cost)}, more than we have.` : '');
+/** A work under way, or what it stands still for, with the button that takes it up again. `job`: its name at the till (store/works). */
+function underWay(job: string, step: PathStep): PathStep {
+  const w = waitsOn(job), x = w && waitingList().find((y) => y.id === job);
+  if (!x) return step;
+  const says = `${step.says} It stands still: ${missing(x.why)}.`;
+  if (!x.ok) return { ...step, state: 'now', says: `${says} ${x.why === 'money' ? '' : 'Buy some, or make it.'}`.trim(), lacks: x.why === 'money' ? undefined : [x.why as StockId] };
+  return { ...step, state: 'now', says: `${says} There is enough again.`, act: { label: 'Go on building', hint: x.money > 0 ? `${money(x.money)} this turn` : undefined, run: () => { const r = goOn(job); return r.ok ? 'It goes on.' : r.reason ?? 'Not possible'; } } };
+}
 /** The step of building one of a kind: standing, going up, or where to start it. */
 export function buildStep(id: string, code: string, title: string, stands: Site | undefined, says: string): PathStep {
   if (stands) return { id, title, state: 'done', says, turns: 0, cost: 0 };
   const name = BUILDING_BY_CODE.get(code)!.name.toLowerCase(), rising = sitesCoded(code).filter((s) => s.nation === me() && s.doneAt > now()).sort((a, b) => a.doneAt - b.doneAt)[0];
-  if (rising) return { id, title, state: 'going', says: `One goes up in ${nameOf(rising.pid)}.`, turns: turnsTo(rising.doneAt), cost: 0 };
+  if (rising) return underWay(rising.id, { id, title, state: 'going', says: `One goes up in ${nameOf(rising.pid)}.`, turns: turnsTo(rising.doneAt), cost: 0 });
   const need = BUILDING_BY_CODE.get(code)!.tech, know = need && !mayRaise(me(), code, need) ? knowStep(need, false) : null;
   if (know && know.state !== 'done') return { ...know, id, title, turns: know.turns + Math.ceil((BUILDING_BY_CODE.get(code)!.days * 0.4) / 7), says: `Before we can build ${an(name)} we have to know how. ${know.says}` };
   const at = spotFor(code);
@@ -189,7 +198,7 @@ function baseStep(type: UnitType, code: string): PathStep {
   if (at.base !== undefined && roomLeft(me(), type)) return { id: 'base', title, state: 'done', says: `The one in ${nameOf(at.base)} has room.`, turns: 0, cost: 0 };
   if (kind === 'NAVAL_YARD' && !nationCoastal(me())) return { id: 'base', title, state: 'never', says: 'We have no coast: a ship of ours would have nowhere to live.', turns: 0, cost: 0 };
   const rising = Object.keys(u.building).map(Number).find((p) => (u.makes[p] ?? 'ACADEMY') === kind && controllerOf(p) === me());
-  if (rising !== undefined) return { id: 'base', title, state: 'going', says: `One goes up in ${nameOf(rising)}.`, turns: turnsTo(u.building[rising]), cost: 0 };
+  if (rising !== undefined) return underWay(`base:${rising}`, { id: 'base', title, state: 'going', says: `One goes up in ${nameOf(rising)}.`, turns: turnsTo(u.building[rising]), cost: 0 });
   const W = useWorldStore.getState().provinces, taken = new Set(u.installations.filter((i) => i.kind === kind).map((i) => i.province));
   const spot = at.build ?? provincesOf(me()).filter((p) => !taken.has(p) && u.building[p] === undefined && controllerOf(p) === me() && (kind !== 'NAVAL_YARD' || isCoastal(W.get(p)!))).sort((a, b) => W.get(b)!.data.population - W.get(a)!.data.population || a - b)[0];
   if (spot === undefined) return { id: 'base', title, state: 'now', says: 'Every one we have is full, and there is no province left for another. Move or disband a unit.', turns: 0, cost: 0 };
@@ -209,7 +218,7 @@ function factoryStep(id: string, kind: PlantKind): PathStep {
   const grow = fits.sort((a, b) => lineOf(b.id).level - lineOf(a.id).level)[0] ?? (kind === 'ARMS' ? all[0] ?? sitesCoded(PLANTS.ARMS.code).map(asRun).find((s) => s.nation === me() && s.doneAt <= now()) : undefined);
   if (grow) {
     const l = lineOf(grow.id), p = PLANTS[kind], cost = BUILDING_BY_CODE.get(grow.code)!.cost * p.grow.share, what = kind === 'ARMS' && l.level === 0 ? `The ammunition factory in ${nameOf(grow.pid)} can grow into one` : `The one in ${nameOf(grow.pid)} is too small: it has ${l.level} of the ${slips} slips it takes`;
-    if (l.growUntil !== undefined) return { id: 'factory', title, state: 'going', says: `The one in ${nameOf(grow.pid)} is growing.`, turns: turnsTo(l.growUntil) + (slips - l.level - 1 > 0 ? (slips - l.level - 1) * p.grow.turns : 0), cost: 0 };
+    if (l.growUntil !== undefined) return underWay(`grow:${grow.id}`, { id: 'factory', title, state: 'going', says: `The one in ${nameOf(grow.pid)} is growing.`, turns: turnsTo(l.growUntil) + (slips - l.level - 1 > 0 ? (slips - l.level - 1) * p.grow.turns : 0), cost: 0 });
     const steps = Math.max(1, slips - l.level);
     return { id: 'factory', title, state: 'now', says: `${what}: ${money(cost)}, ${turnsText(p.grow.turns)}.${afford(cost)}`, turns: steps * p.grow.turns, cost: steps * cost, act: { label: kind === 'ARMS' && l.level === 0 ? 'Grow it' : 'Add a slip', hint: money(cost), run: () => { const r = addLine(grow.id); return r.ok ? `The factory in ${nameOf(grow.pid)} is growing.` : r.reason ?? 'Not possible'; } } };
   }
@@ -218,7 +227,7 @@ function factoryStep(id: string, kind: PlantKind): PathStep {
   // our bases have no shore left beside them: another base, where there is more
   if (kind === 'SHIP' && s.state === 'now' && !s.act && !s.lacks) {
     const u = useUnitStore.getState(), has = new Set(u.installations.filter((i) => i.kind === 'NAVAL_YARD').map((i) => i.province)), rising = Object.keys(u.building).map(Number).find((p) => u.makes[p] === 'NAVAL_YARD' && controllerOf(p) === me()), W = useWorldStore.getState().provinces;
-    if (rising !== undefined) return { ...s, state: 'going', says: `A naval base with room for a shipyard goes up in ${nameOf(rising)}.`, turns: s.turns + turnsTo(u.building[rising]) };
+    if (rising !== undefined) return underWay(`base:${rising}`, { ...s, state: 'going', says: `A naval base with room for a shipyard goes up in ${nameOf(rising)}.`, turns: s.turns + turnsTo(u.building[rising]) });
     const at = provincesOf(me()).filter((p) => !has.has(p) && u.building[p] === undefined && controllerOf(p) === me() && isCoastal(W.get(p)!) && zonesOf(p).filter((z) => z.g.includes('coast')).length > 1).sort((a, b) => W.get(b)!.data.population - W.get(a)!.data.population || a - b)[0];
     if (at === undefined) return { ...s, state: 'never', says: 'There is no room on our coast for a shipyard: buy our ships.' };
     const cost = u.baseCost(at, 'NAVAL_YARD');

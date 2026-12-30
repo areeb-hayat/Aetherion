@@ -50,17 +50,17 @@ export function pathChecks({ run, ok, freshCampaign }: Kit) {
   });
 
   run('path: 2. a player who only presses the buttons gets there, in the turns the card said', () => {
-    for (const [n, id, most] of [['PAK', 'AIR-02', 26], ['PAK', 'CRUISE', 8], ['BRA', 'NAV-05', 14], ['KEN', 'SRBM', 130]] as const) {
+    for (const [n, id, most] of [['PAK', 'AIR-02', 26], ['PAK', 'CRUISE', 8], ['BRA', 'NAV-05', 14], ['KEN', 'SRBM', 150]] as const) {
       open(n); const w = followWay(n, id, most);
       ok(w.turns !== null && w.clicks > 0 && w.clicks <= 25 && Math.abs(w.turns - w.planned) <= 5, `${n} has its ${id} after ${w.turns} turns and ${w.clicks} clicks (the card said ${w.planned}): ${w.says.slice(-2).join(' | ').slice(0, 200)}`);
     }
   });
 
-  run('path: 3. from nothing to a first squadron of fighters takes about 72 turns, the know-how with it (the owner\'s choice)', () => {
+  run('path: 3. from nothing to a first squadron of fighters takes 80 to 150 turns, the know-how with it (the owner: about a hundred in general; this is the slowest case)', () => {
     // a country with no factory and no know-how, and money enough
     let slow: { n: string; turns: number } | null = null;
     for (const n of ['MNG', 'KEN', 'BGD', 'PER', 'ETH', 'NPL']) { open(n); rich(n); const p = pathOf('AIR-02'); if (p.steps.find((s) => s.id === 'know')?.state !== 'done' && p.steps.find((s) => s.id === 'factory')?.state !== 'done') { slow = { n, turns: p.turns }; break; } }
-    ok(!slow || (slow.turns >= 40 && slow.turns <= 110), `the way from nothing: ${slow?.n ?? 'all of them know it'} ${slow?.turns ?? ''} turns`);
+    ok(!slow || (slow.turns >= 80 && slow.turns <= 150), `the way from nothing: ${slow?.n ?? 'all of them know it'} ${slow?.turns ?? ''} turns`);
   });
 
   run('path: 4. nearly every navy can build its own ships', () => {

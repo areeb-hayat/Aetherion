@@ -310,6 +310,7 @@ export interface Inputs {
   dark?: number;
   /** The hour, for the seasons: the harvest and what warms us (sim/seasons). Left out: the middle of the year. */ at?: number;
   /** Fields that give less now, by province (droughts, floods, fires): the share that is gone. */ crops?: ReadonlyMap<number, number>;
+  /** Where a good stands cheap: the share of their pumps and pits the other countries let rest, by stock. `me` digs on, for that is ours to say. */ ebb?: { by: Float64Array; me: string | null };
   years: number;
   /** province -> who holds it, where that is not its owner. */
   control: Readonly<Record<number, string>>;
@@ -458,7 +459,8 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   const flows = new Map<string, Flow>();
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
-    for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
+    const ebb = inp.ebb && n !== inp.ebb.me ? inp.ebb.by : null;
+    for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1) * (ebb ? 1 - ebb[k] : 1);
     m[STOCK_AT.FOOD] *= (1 + oreOf(n, 'phosphate') + stepGain(n, 'food') + work.duty(n, 'food')) * (1 - (inp.dark ?? 0)) * (inp.at === undefined ? 1 : harvestOf(n, inp.at)); // fertiliser for all its farms, and the season
     const less = spared.get(n);
     const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day

@@ -321,7 +321,7 @@ export const useDilemmas = create<State>()(
         });
         if (now > get().lastMonth) {
           for (const n of [...new Set([...ACTING_POWERS, ...(me ? [me] : [])])].sort()) {
-            if (n === me && stories.running()) continue;
+            const busy = n === me && stories.running(); // while a story runs the ministers keep their small questions, but not those about money
             if (n === me && list.filter((d) => d.state === 'open' && d.nation === me).length >= Math.min(D.maxOpen, deskRoom() - homePolitics().asking())) continue;
             if (unit(n, now, 'dilemma') > D.monthlyChance * (n === me ? (earlyDays() ? SAFE_START.questions : 1) : 0.15)) continue;
             // The player is offered the first template, from a hashed starting point, whose conditions hold: a fortnight with a chance of a decision always has one.
@@ -334,7 +334,7 @@ export const useDilemmas = create<State>()(
             const own = rot.filter((i) => POOL[TEMPLATES[i].id]), rest = rot.filter((i) => !POOL[TEMPLATES[i].id]);
             const order = n !== me ? (rot.length ? [rot[0]] : [start]) : [...URGENT.map((id) => TEMPLATES.findIndex((t) => t.id === id)), ...(unit(n, now, 'pp') < 0.5 ? [...own, ...rest] : [...rest, ...own])];
             for (const idx of order) {
-              tpl = TEMPLATES[idx];
+              tpl = TEMPLATES[idx]; if (busy && tpl.slot !== 'finance') continue;
               if (list.some((d) => d.nation === n && d.tpl === tpl.id && (d.state === 'open' || h - d.at < D.repeatDays * 24))) continue;
               ctx = tpl.when(n, h); if (ctx) break;
             }

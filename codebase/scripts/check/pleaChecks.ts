@@ -44,11 +44,11 @@ export function pleaChecks({ run, ok, freshCampaign, play }: Kit): void {
   });
   run('pleas: 3. two years of building what places ask for leave a better country than two years of silence', () => {
     const years = process.env.DEEP ? 10 : 2, live = (good: boolean) => {
-      freshCampaign('PAK'); const me = playerActor()!; useSimStore.setState({ treasury: 5e10 }); let most = 0, asked = 0; const seen = new Set<string>(), what = new Set<string>();
-      play(years, (d) => { if (d % 7) return; const l = pleaViews(); most = Math.max(most, l.length); for (const p of l) { if (!seen.has(p.id)) { seen.add(p.id); asked++; what.add(p.lack); if (WORDS.test(`${p.says} ${p.why} ${p.who}`)) ok(false, `${p.says}: ${p.why}`); } if (good && !p.promised) promisePlea(p.id); if (good && !p.started) beginPlea(p.id); } });
-      const own = provincesOf(me), sum = own.reduce((t, p) => t + usePoliticsStore.getState().unrestOf(useWorldStore.getState().provinces.get(p)!), 0) / own.length; return { most, asked, what, credit: useHome.getState().credit, anger: sum, kept: S().kept, broken: S().broken, war: Object.keys(useDiplomacyStore.getState().wars).some((k) => k.includes('PAK')) };
+      freshCampaign('PAK'); const me = playerActor()!; useSimStore.setState({ treasury: 5e10 }); let most = 0, asked = 0, sumUp = 0, turns = 0; const seen = new Set<string>(), what = new Set<string>();
+      play(years, (d) => { if (d % 7) return; sumUp += useHome.getState().credit; turns++; const l = pleaViews(); most = Math.max(most, l.length); for (const p of l) { if (!seen.has(p.id)) { seen.add(p.id); asked++; what.add(p.lack); if (WORDS.test(`${p.says} ${p.why} ${p.who}`)) ok(false, `${p.says}: ${p.why}`); } if (good && !p.promised) promisePlea(p.id); if (good && !p.started) beginPlea(p.id); } });
+      const own = provincesOf(me), sum = own.reduce((t, p) => t + usePoliticsStore.getState().unrestOf(useWorldStore.getState().provinces.get(p)!), 0) / own.length; return { most, asked, what, credit: sumUp / Math.max(1, turns), anger: sum, kept: S().kept, broken: S().broken, war: Object.keys(useDiplomacyStore.getState().wars).some((k) => k.includes('PAK')) };
     }, a = live(true), b = live(false);
     ok(a.most <= PLEA.open && a.asked >= 4 * years && a.what.size >= 3, `${a.asked} requests in ${years} years, ${[...a.what].map((x) => LACKS[x as keyof typeof LACKS].short.toLowerCase()).join(', ')}; ${a.most} open at most`);
-    ok(a.kept >= a.asked * 0.4 && a.kept > a.broken, `${a.kept} kept, ${a.broken} broken`); ok(a.credit > b.credit + 4, `support earned: ${a.credit.toFixed(1)} against ${b.credit.toFixed(1)}`); ok(a.war || b.war || a.anger < b.anger + 1, `unrest: ${a.anger.toFixed(1)} against ${b.anger.toFixed(1)}`);
+    ok(a.kept >= a.asked * 0.4 && a.kept > a.broken, `${a.kept} kept, ${a.broken} broken`); ok(a.credit > b.credit + 4, `support earned, on average over the time (nothing else was done for anybody, not even in disasters): ${a.credit.toFixed(1)} against ${b.credit.toFixed(1)}`); ok(a.war || b.war || a.anger < b.anger + 1, `unrest: ${a.anger.toFixed(1)} against ${b.anger.toFixed(1)}`);
   });
 }

@@ -26,6 +26,8 @@ export const MARKET_RULES = {
   sellerExp: 0.5,
   lo: 0.45,
   hi: 3.2,
+  /** Below this share of the opening price the other countries' wells and pits rest, `rate` for every whole step under it, `most` at the most: nobody pumps on into a glut. Food grows whatever it costs. */
+  ebb: { below: 0.85, rate: 0.25, most: 0.08, of: ['OIL', 'POWER', 'METAL', 'RARE', 'URANIUM'] },
   /** A seller counts towards the price only if it lists this share of the world's making. */
   countedSeller: 0.01,
   /** Delivered price: freight per unit of war.reachBetween (0 over a land border or inside a trade bloc); sanctions add. */

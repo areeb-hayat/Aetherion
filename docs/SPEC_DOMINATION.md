@@ -977,6 +977,11 @@ From the third message, also mine:
 - Slice 17, border quarrels: war between others now begins with something that happened in one place (six kinds: lost land, kin across the border, ground, shots, fishing, a fugitive), first after 5 to 12 turns and then every 16 to 34; four wars at once at most; one in three is settled by talks. Measured with Kenya over four years: 9 quarrels, 8 wars, 31 provinces changed hands.
 - Slice 18, what places ask for: every province is measured for fourteen lacks; the first request after 3 turns, then one every 4, three open at most, two promises at once (together with the wishes of the groups). A kept word counts for four years. Building wishes were taken out of the groups' wishes: only places ask for buildings now.
 - Slice 18, stories: 41 new ones (19 of war and other countries, 22 at home), each with a cause that must really be there; two run side by side at most; three of them only come when an earlier answer calls for them, a year or more later; the small questions of ministers rest while a story runs.
+- When a good stands under 85% of its opening price, the other countries let up to 8% of their wells and pits rest, as exporters do; ours go on, for that is our choice. Food is left out.
+- Below 15 prestige the world slowly forgets: 1.5 comes back a month even in a war. Without it a country with none could never begin a study again.
+- While a crisis runs, the ministers keep their small questions to themselves, except those about money.
+- Every step of a crisis has an answer that costs no money, and that is what happens when nothing is said.
+- A way to a weapon says when a building site stands still and for want of what, with a button to go on.
 
 ---
 

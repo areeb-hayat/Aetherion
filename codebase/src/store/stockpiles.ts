@@ -35,6 +35,8 @@ import { oreOf, stepGain } from '@/sim/oreChannel';
 import { worksBurns, worksMakes, computeFlows, keeps, capOf, openingOf, unitBurn, recipeOf, N, STOCK_AT, type Flow, type Inputs } from '@/sim/stockpiles';
 import { batteryBill, turnsFor, priceOf } from '@/store/recruit';
 import { isActive, domainOfType, type Unit } from '@/sim/units';
+import { REAL } from '@/config/realGoods';
+import { MARKET_RULES } from '@/config/stockMarket';
 import { depot, publishUnmet } from '@/sim/stockChannel';
 import { yearsElapsed } from '@/sim/growth';
 import { blockadeCuts, knockedOutNow } from '@/sim/damageChannel';
@@ -134,6 +136,7 @@ export const resetStockpiles = () => {
   publishUnmet({});
   cache = null;
   warm = false;
+  gridWork.again(); // the opening prices are set by what is used on the first day, the power stations' fuel with it
 };
 
 const TURN_HOURS = TURN_DAYS * 24;
@@ -198,13 +201,19 @@ function raisedBurn(): Map<string, Float64Array> {
   return out;
 }
 
+/** What rests in the world because it stands cheap (config/stockMarket ebb). */
+function ebbNow(): Inputs['ebb'] {
+  const price = useMarket.getState().price, E = MARKET_RULES.ebb, by = new Float64Array(STOCK_IDS.length); if (!price) return undefined;
+  for (const id of E.of) { const k = STOCK_IDS.indexOf(id as StockId), p = price[k]; if (p) by[k] = Math.max(0, Math.min(E.most, (E.below - p / REAL[id as StockId].price) * E.rate)); }
+  return { by, me: playerActor() };
+}
 function inputs(): Inputs {
   const hours = useSimStore.getState().gameHours;
   const blockaded = blockadeCuts();
   const { hostile, atWar } = hostileNow();
   return {
     at: Math.floor(hours / 24) * 24, crops: cropsLost(),
-    dark: winterNow(Math.floor(hours / 24) * 24).loss,
+    dark: winterNow(Math.floor(hours / 24) * 24).loss, ebb: ebbNow(),
     years: yearsElapsed(Math.floor(hours / 24) * 24),
     control: useUnitStore.getState().control,
     blockaded,
