@@ -34,6 +34,8 @@ export const SETTINGS_DEFAULTS = {
   showTutorial: true,
   /** The later lessons that were said already (config/start LESSONS). */
   taught: [] as string[],
+  /** The turn's report opens by itself after a turn with big news. */
+  turnPage: true,
   /** Paper by day or by night (config/tokens theme). */
   light: 'day' as LightName,
 };

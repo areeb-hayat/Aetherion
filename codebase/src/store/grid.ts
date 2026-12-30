@@ -17,6 +17,8 @@ import { DAM } from '@/config/dams';
 import { lakeShare } from '@/sim/dams';
 import { isKnockedOut, knockedOut } from '@/sim/damageChannel';
 import { yearsElapsed } from '@/sim/growth';
+import { ALWAYS } from '@/config/projects';
+import { greatWorks } from '@/sim/greatWorks';
 import { oreOf, stepGain } from '@/sim/oreChannel';
 import { gridWork, NO_GRID, publishGrids, shareOut, type Grid } from '@/sim/powerChannel';
 import { stoppedBySiege } from '@/sim/siegeChannel';
@@ -114,7 +116,7 @@ export function reckon(q: Ask): Map<string, Grid> {
     const own = from.old + from.atom + from.clean + from.gas + from.coal + from.oil; sold = Math.min(sold, own);
     const can = own + bought - sold, fed = shareOut(need, can, q.cut ?? (n === me ? useGrid.getState().cut : fights.has(n) ? 'civil' : 'arms'));
     // the fuel it asks for: as if there were enough of it, clean Power first, then whatever burns, in the order its owner likes
-    let rest = Math.max(0, asked + sold - bought - cap.clean - cap.atom - a.atom); const burn = { POWER: 0, OIL: 0 }, fires = {} as Grid['fires'], thrift = 1 - stepGain(n, 'burn');
+    let rest = Math.max(0, asked + sold - bought - cap.clean - cap.atom - a.atom); const burn = { POWER: 0, OIL: 0 }, fires = {} as Grid['fires'], thrift = (1 - stepGain(n, 'burn')) * (greatWorks.done(n, 'energy') ? 1 - ALWAYS.fusion : 1);
     for (const f of q.order ?? (n === me ? useGrid.getState().order : FIRES)) { const all = f === 'old' ? cap.old : a[f], used = Math.min(rest, all), F = f === 'old' ? { id: 'POWER' as const, per: old.rate.get(n) ?? GRID.oldBurn } : GRID.fires[f === 'gas' ? 'PWR-07' : f === 'coal' ? 'PWR-01' : 'PWR-08']; rest -= used; burn[F.id] += used * F.per * thrift; fires[f] = { cap: all, used, id: F.id, per: F.per * thrift }; }
     out.set(n, { need, asked, can, bought, sold, used: Math.min(asked, can), fed, from, fires, still: cap.old + a.gas + a.coal + a.oil + a.atom - from.old - from.gas - from.coal - from.oil - a.atom * atom, burn, energy, oil, atom });
   }

@@ -19,6 +19,8 @@ interface NotificationState {
   /** Take a card away, or one report off a card. */
   dismiss: (id: string) => void;
   /** Called as a turn is ended: a card nobody opens lasts the turns of its kind. */
+  /** The turn's report holds what only had to be read: that leaves the desk. */
+  reported: () => void;
   age: () => void;
   /** Questions that have been answered, or have lapsed, leave the screen: `open` holds the ids still waiting. */
   settle: (open: ReadonlySet<string>) => void;
@@ -105,6 +107,7 @@ export const useNotificationStore = create<NotificationState>()(persist((set): N
   },
   see: (pids) => set((s) => { const marks = s.marks.filter((m) => !pids.includes(m.pid)); return marks.length === s.marks.length ? s : { marks }; }),
   dismiss: (id) => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.id === id ? [] : without(t, (x) => x === id))) })),
+  reported: () => set((s) => ({ toasts: s.toasts.flatMap((t) => (['answer', 'offers', 'made'].includes(t.kind) ? [t] : t.items.some((x) => x.id === 'below-zero') ? without(t, (id) => id !== 'below-zero') : [])) })),
   age: () => { round++; set((s) => ({ marks: s.marks.flatMap((m) => (m.left > 1 ? [{ ...m, left: m.left - 1 }] : [])), toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })); },
   settle: (open) => set((s) => {
     const next = s.toasts.flatMap((t) => (t.kind === 'answer' || t.kind === 'offers' || t.kind === 'made' ? without(t, (id) => ASKS.test(id) && !open.has(id)) : [t]));

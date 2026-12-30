@@ -107,7 +107,7 @@ import { neighbours, landmass } from '@/sim/graph';
 import { distanceKm, roadTier, latitudeOf } from '@/sim/movement';
 import { inDefencePact, pactPartnersOf } from '@/sim/diplomacy';
 import { publishControl } from '@/sim/controlChannel';
-import { capitalProvinceOf } from '@/sim/territory';
+import { capitalProvinceOf, isSeat } from '@/sim/territory';
 import { baseInfra } from '@/sim/infrastructure';
 import { devIndex } from '@/config/economy';
 import { perCapitaFor } from '@/sim/economy';
@@ -445,7 +445,7 @@ export function centreWeightOf(pid: number): number {
   const hit = weightMemo.get(pid);
   if (hit !== undefined) return hit;
   const p = useWorldStore.getState().provinces.get(pid);
-  const w = centreWeight(p?.data.population ?? 0, !!p && capitalProvinceOf(p.nationId) === pid);
+  const w = centreWeight(p?.data.population ?? 0, isSeat(pid));
   weightMemo.set(pid, w);
   return w;
 }
@@ -479,7 +479,7 @@ export function holdInput(pid: number, garrison: number, liberation: boolean): H
     fortTier: fortTier(pid),
     groundDefence: effectOf(pid, 'defence'),
     mines: st.mines[pid] ?? 0,
-    capital: !!p && capitalProvinceOf(p.nationId) === pid,
+    capital: isSeat(pid),
     unrest: 0,
     population: p?.data.population ?? 0,
     development: p ? devIndex(perCapitaFor(p.nationId)) : 0,

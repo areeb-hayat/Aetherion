@@ -40,7 +40,7 @@ export const ACT_PRICE: Readonly<Record<string, number>> = {
   gift: 1, crisis_aid: 1,
   denounce: 3, expel_diplomats: 3, close_border: 3, close_sky: 3, press_smugglers: 3, demand: 3,
   export_controls: 6, sanctions: 6, recognise: 6, embargo: 8, sever_ties: 8, show_of_force: 6,
-  lobby: 5, host: 6, border: 4, claim: 3, incident: 8,
+  lobby: 5, host: 6, helpFree: 15, border: 4, claim: 3, incident: 8,
 };
 export const priceOf = (act: string): number => ACT_PRICE[act] ?? 0;
 

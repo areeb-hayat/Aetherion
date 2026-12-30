@@ -17,6 +17,9 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { useNotificationStore } from '@/store/notificationStore';
 import { sovereigns } from '@/store/orgStore';
+import { PEOPLES } from '@/config/peoples';
+import { wishOf } from '@/store/peoples';
+import { peopleOf } from '@/store/provinceLife';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { prestigeOf } from '@/store/prestige';
 import { sharesBorder } from '@/store/pretexts';
@@ -74,7 +77,8 @@ export function pickRivals(us: string, many: number): string[] {
   return [...picked, ...(top ? [top] : [])];
 }
 
-/** Each country's part of the world's land and people. A vassal's ground is its lord's; ground somebody else stands on counts half for each; what has broken away counts for nobody. */
+/** Each country's part of the world's land and people as they are today. A vassal's ground is its lord's; ground somebody else stands on counts half for each; a province that wants a country of its own
+ *  counts half for its owner; what has broken away counts for nobody. */
 export function holdings(): Map<string, { land: number; people: number }> {
   const broken = usePoliticsStore.getState().breakaways, control = useUnitStore.getState().control, out = new Map<string, { land: number; people: number }>(), lords = new Map<string, string>();
   const top = (n: string) => { let l = lords.get(n); if (l === undefined) lords.set(n, (l = lordOf(n) ?? n)); return l; };
@@ -82,9 +86,9 @@ export function holdings(): Map<string, { land: number; people: number }> {
   let land = 0, people = 0;
   for (const p of useWorldStore.getState().provinces.values()) {
     if (p.isSea || !p.nationId || !(p.data.population > 0)) continue;
-    const a = p.data.area ?? 0, k = p.data.population, by = control[p.id]; land += a; people += k;
+    const a = p.data.area ?? 0, k = peopleOf(p.id), by = control[p.id]; land += a; people += k;
     if (broken[p.id]) continue;
-    if (by && by !== p.nationId) { give(by, a * GAME.occupied, k * GAME.occupied); give(p.nationId, a * (1 - GAME.occupied), k * (1 - GAME.occupied)); } else give(p.nationId, a, k);
+    if (by && by !== p.nationId) { give(by, a * GAME.occupied, k * GAME.occupied); give(p.nationId, a * (1 - GAME.occupied), k * (1 - GAME.occupied)); } else { const part = wishOf(p.id) >= PEOPLES.leave.from ? GAME.unhappy : 1; give(p.nationId, a * part, k * part); }
   }
   for (const e of out.values()) { e.land /= land || 1; e.people /= people || 1; }
   return out;

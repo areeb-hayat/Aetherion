@@ -32,6 +32,7 @@ import { coalitionStrength, reachBetween, sideOf, type War } from '@/sim/war';
 import { findChannel, frontFor, exhaustionOf } from '@/sim/peace';
 import { forcesOf } from '@/sim/military';
 import { fearOf } from '@/sim/fearChannel';
+import { seatWork } from '@/sim/seats';
 import { unmetOf } from '@/sim/stockChannel';
 import { inDefencePact, isRival, pairKey, dirKey } from '@/sim/diplomacy';
 import { QUARREL, PATH } from '@/config/quarrel';
@@ -291,7 +292,7 @@ function pactTurn(h: number): void {
     if (t === 'VASSAL' && r.lord) {
       const v = r.lord === a ? b : a, pay = gdp(v) * PACT.tribute * TURN_H / YEAR_HOURS;
       if (r.lord === me()) spendTreasury(-pay, 'peace'); else if (v === me()) spendTreasury(pay, 'peace');
-      if (v !== me() && fearOf(v, r.lord) < PACT.breakFear) loose.push([v, r.lord]);
+      if (v !== me() && holdOn(v, r.lord).hold < PACT.breakFear) loose.push([v, r.lord]);
     }
   }
   for (const k of Object.keys(pacts)) if (!seen.has(k)) { delete pacts[k]; changed = true; }
@@ -307,7 +308,7 @@ function pactTurn(h: number): void {
     setPact(`${pairKey(a, b)}|${t}`, null);
     if (a === me() || b === me()) news('INFO', `Our ${TREATY_LABEL[t].toLowerCase()} with ${nm(a === me() ? b : a)} has ended`, notice ? 'The notice has run.' : 'Its term is up.');
   }
-  for (const [v, lord] of loose) breakPact(v, lord, 'VASSAL');
+  for (const [v, lord] of loose) goesFree(v, lord, holdOn(v, lord).friend);
 }
 
 /* ---- vassals, land without troops, limits on arms, prisoners ------------------------------------------------------------------------- */
@@ -327,6 +328,34 @@ export function makeVassal(vassal: string, lord: string): void {
   const pk = pairKey(vassal, lord);
   useDiplomacyStore.setState((s) => ({ treaties: { ...s.treaties, [pk]: [...new Set([...(s.treaties[pk] ?? []).filter((t) => t !== 'NAP' && t !== 'DEFENCE'), 'VASSAL' as TreatyType])] }, rev: s.rev + 1 }));
   setPact(`${pk}|VASSAL`, { since: now(), until: null, lord });
+}
+/** How firmly a lord holds his vassal: its fear of him, less where he is weak or a stronger friend stands behind it. */
+export function holdOn(v: string, lord: string, friend = friendAgainst(v, lord)): { hold: number; friend?: string } {
+  if (D().opinionOf(v, lord) >= PACT.content) return { hold: 100 };
+  return { hold: fearOf(v, lord) - (seatWork.of(lord) !== undefined ? PACT.lordFell : 0) - (friend ? PACT.helped : 0), friend };
+}
+/** A stronger country that is the lord's rival and the vassal's friend; ours is asked for by hand (helpFree). */
+function friendAgainst(v: string, lord: string): string | undefined {
+  if (fearOf(v, lord) >= PACT.breakFear + PACT.helped + PACT.lordFell) return undefined;
+  const strong = forcesOf(lord).total;
+  return ACTING_POWERS.find((n) => n !== lord && n !== me() && isRival(n, lord) && D().opinionOf(v, n) >= PACT.friend && forcesOf(n).total > strong);
+}
+function goesFree(v: string, lord: string, friend?: string): void {
+  breakPact(v, lord, 'VASSAL', friend ? `${nm(friend)} stands behind it. ` : 'It no longer fears us. ');
+  if (friend) { D().applyDelta(v, friend, 10); D().applyDelta(lord, friend, -PACT.backed); }
+}
+/** Why we cannot help a vassal of somebody else to break free; null when we can. */
+export function helpFreeWhyNot(v: string): string | null {
+  const lord = lordOf(v); if (!lord) return 'It is nobody\'s vassal'; if (lord === me()) return 'It is our own vassal: set it free';
+  if (D().opinionOf(v, me()) < PACT.friend) return `${nm(v)} does not trust us enough (${Math.round(D().opinionOf(v, me()))} of ${PACT.friend})`;
+  if (forcesOf(me()).total <= forcesOf(lord).total) return `${nm(lord)} is stronger than we are`;
+  const hold = holdOn(v, lord, me()).hold; return hold < PACT.breakFear ? null : `Even with us it fears ${nm(lord)} too much (${Math.round(hold)}, it must be under ${PACT.breakFear})`;
+}
+/** We stand behind a vassal of somebody else: it tears up the pact today, and its lord will not forget who helped. */
+export function helpFree(v: string): { ok: boolean; reason?: string } {
+  const lord = lordOf(v), no = helpFreeWhyNot(v) ?? lacksInfluence(me(), priceOf('helpFree')); if (no || !lord) return { ok: false, reason: no ?? '' };
+  spend(me(), 'helpFree', `Helped ${nm(v)} to break free`); goesFree(v, lord, me()); D().addCasusBelli(lord, me(), `Taking ${nm(v)} from them`, 'brokenPact');
+  news('HIGH', `${nm(v)} is free of ${nm(lord)}`, 'We stood behind it, and everybody saw it.'); return { ok: true };
 }
 /** Nobody's vassal any more, and no harm done: it was let go, or joined. */
 export function endVassal(vassal: string, lord: string): void { D().endTreaty(vassal, lord, 'VASSAL'); setPact(`${pairKey(vassal, lord)}|VASSAL`, null); }

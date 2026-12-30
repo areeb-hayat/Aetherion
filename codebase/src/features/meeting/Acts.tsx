@@ -16,7 +16,7 @@ import { portsOf } from '@/store/blockades';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { startPretext, pretextOptions, PRETEXT, usePretexts } from '@/store/pretexts';
 import { useSimStore } from '@/store/simStore';
-import { breakPact, giveNotice, goals, mediateWar, pactsWith, releasePrisoners } from '@/store/statecraft';
+import { breakPact, giveNotice, goals, helpFree, lordOf, mediateWar, pactsWith, releasePrisoners } from '@/store/statecraft';
 import { deals, touchStockpiles } from '@/store/stockpiles';
 import { beginDrill, drillPrice, drillWatchers } from '@/store/training';
 import { lastOrder, order } from '@/store/undo';
@@ -111,6 +111,10 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
       {pretextOptions(them).map((o) => <button key={o.kind} type="button" data-reason={o.kind} disabled={!o.ok} title={o.ok ? o.says : o.reason} className="meet-line" onClick={() => run(o.label, () => startPretext(o.kind, them))}><Painted name={o.kind === 'border' ? 'borderShut' : o.kind === 'claim' ? 'map' : 'strike'} size={24} /><span className="min-w-0 flex-1"><b>{o.label}</b><small className="text-th-muted">{o.ok ? o.says : o.reason}</small></span><small>{o.influence} Influence, {turnWord(o.days)}, {Math.round(o.chance * 100)}%</small></button>)}</>;
   } else if (t.paper === 'blockade') {
     const port = portsOf(them)[0]; body = port ? <BlockadeMaker cell={port[1]} target={them} title={`Off ${useWorldStore.getState().provinces.get(port[0])?.name ?? name}`} run={(go2) => run('Sent ships to blockade them', go2)} /> : null;
+  } else if (t.paper === 'free') {
+    const lord = lordOf(them) ?? '';
+    body = <p className="flex flex-wrap items-center gap-2">It tears up its pact today, with us behind it. It pays no more tribute to <FlagRow ids={[lord]} most={1} /> and goes its own way. Its lord will hate us for it, and has a reason for war. It costs <b>{t.price} Influence</b>.</p>;
+    go = <Button data-do="free" kind="danger" onClick={() => run('Helped it break free', () => helpFree(them))}>Stand behind it</Button>;
   } else if (t.paper === 'host' && t.war) {
     body = <p>Both sides come to our capital. While they talk, the guns stop, and our name gains by it. It costs <b>{t.price} Influence</b>.</p>;
     go = <Button data-do="host" kind="primary" onClick={() => run('Offered to host talks', () => mediateWar(t.war!))}>Invite them</Button>;

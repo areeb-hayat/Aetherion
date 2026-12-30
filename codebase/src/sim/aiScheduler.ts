@@ -104,6 +104,7 @@ import { buildingsDay, publishLate } from '@/store/buildings';
 import { peoplesPolitics } from '@/store/peoplesTurn';
 import { scorchWeek } from '@/store/aiNeeds';
 import { proxyWeek } from '@/store/proxy';
+import { seatsDay } from '@/store/seats';
 import { pleasWeek } from '@/store/placeNeeds';
 import { outrageTurn } from '@/store/outrage';
 import { disastersWeek } from '@/store/disasters';
@@ -442,6 +443,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(bites(() => navalWarSteps(gameHours)));
     push(bites(() => landWarSteps(gameHours)));
     // the ground taken, the people called up, the regions, and what the player left to others (S12)
+    push(() => seatsDay(gameHours)); // a fallen capital: the government moves (store/seats)
     push(() => { occupationSync(useUnitStore.getState().control); if (occupationWeek(gameHours, pillageBest)) resistanceWeek(gameHours); assimilationWeek(gameHours); namesTurn(); sweep(); manpowerDay(gameHours); lossesDay(gameHours); });
     push(() => { usePolicyStore.getState().turn(gameHours); standingWeek(gameHours); goalsDay(gameHours); homeWeek(gameHours); pleasWeek(gameHours); unpaidWeek(gameHours); warFriendsWeek(); proxyWeek(gameHours); });
     if (influenceDue(gameHours)) { push(bites(() => influenceSteps(gameHours))); push(bites(courtingSteps)); } // what everybody's voice in the world brings in (store/influenceIncome)

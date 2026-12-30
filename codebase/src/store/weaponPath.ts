@@ -24,7 +24,7 @@ import { build, priceHere, sitesCoded, startBlock, useBuildingStore, type Site }
 import { TURN_H } from '@/store/dealCase';
 import { dealsNow, mayBuild } from '@/store/dealState';
 import { playerActor } from '@/store/diplomacyStore';
-import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, plantsOf, plantView, startMaking, stopped, studyBill, studyInFactory, workedOn } from '@/store/plants';
+import { addLine, asRun, canBuildShipAt, designWhyNot, heldOf, homeFor, lineOf, plantsOf, plantView, startMaking, stopped, studyBill, studyInFactory, studyLeft, workedOn } from '@/store/plants';
 import { poolShort } from '@/store/manpower';
 import { baseFor, batteryBill, crewOf, modelWhyNot, priceOf, roomLeft, turnsFor } from '@/store/recruit';
 import { askPlace, madeButton, noPlace } from '@/store/placing';
@@ -129,7 +129,7 @@ const labLeft = (t: Tech): number => Math.max(1, Math.ceil(labTurns(me(), t) * (
 /** Turns and money one of them still takes: in one factory, or in the laboratories. */
 const effort = (t: Tech): { turns: number; cost: number } => {
   if (!STUDIED_AT[t.id]) return { turns: labLeft(t), cost: labLeft(t) * labMoney(me(), t) };
-  const left = Math.max(1, Math.ceil(studyTurns(t) - workedOn(me(), t.id) - 1e-6));
+  const left = studyLeft(t.id);
   return { turns: left, cost: left * studyBill(t.id).money };
 };
 /** Turns until all of a chain is known: what does not wait for something else goes on side by side, as far as our laboratories reach; a factory works out one thing at a time. */
@@ -159,13 +159,16 @@ export function knowStep(tech: string | undefined, right: boolean): PathStep {
       const b = wants.code ? buildStep(id, wants.code, title, undefined, '') : null, short = `${cap(stuck.name.toLowerCase())} asks for ${wants.says.charAt(0).toLowerCase()}${wants.says.slice(1)}${wants.have > 0 ? `, and we have ${Math.floor(wants.have)}` : ''}.`;
       if (!on || b?.act) return { ...base, state: b ? b.state : 'now', lacks: b?.lacks, act: b?.act, says: `${short} ${b?.says ?? 'Schools and universities bring them.'}`, turns: sum.turns + (b?.turns ?? 0), cost: sum.cost + (b?.cost ?? 0) };
     }
+    // one of several stands still while another goes on: that is what holds everything up later, so it is said now
+    const halt = chain.map((t) => ({ t, w: goingOn(me(), t.id)?.waits })).find((x) => x.w && x.t !== first);
+    if (halt && on && !on.waits && !can.length) { const short = (Object.entries(usesOf(halt.t.id)) as [StockId, number][]).filter(([r, v]) => stockOf(me(), r) < v).map(([r]) => r); return { ...base, state: 'now', lacks: short.length ? short : undefined, says: `Our laboratories work on ${first.name.toLowerCase()}, ${turnsText(e)} more. But our work on ${halt.t.name.toLowerCase()} stands still: it waits for ${halt.w}. ${short.length ? 'Buy some, or make it.' : ''}`.trim(), bar: on.points / first.cost }; }
     const dry = on?.waits ? (Object.entries(usesOf(first.id)) as [StockId, number][]).filter(([r, v]) => stockOf(me(), r) < v).map(([r]) => r) : [];
     if (on?.waits && !can.length) return { ...base, state: 'now', lacks: dry.length ? dry : undefined, says: `Our work on ${first.name.toLowerCase()} stands still: it waits for ${on.waits}. ${dry.length ? 'Buy some, or make it.' : ''}`.trim(), bar: on.points / first.cost };
     if (on && !can.length) return { ...base, state: 'going', says: `Our laboratories work on ${first.name.toLowerCase()}, ${turnsText(e)} more.${then}`, bar: on.points / first.cost };
     return { ...base, state: 'now', says: `Our laboratories can ${on ? 'take on more at once' : 'find it out'}: ${can.map((t) => t.name.toLowerCase()).join(', ') || first.name.toLowerCase()}, ${turnsText(effort(can[0] ?? first).turns)}.${on ? '' : then}`, act: { label: 'Set our laboratories to it', hint: `${money(can.reduce((n, t) => n + labMoney(me(), t), 0))} a turn, and prestige`, run: () => { const all = (can.length ? can : [first]).map((t) => startResearch(t.id)), good = all.filter((r) => r.ok).length; return good ? `Our laboratories are on ${good === 1 ? 'it' : `${good} of them`}.` : all[0].reason ?? 'Not possible'; } } };
   }
   const at = plantsOf(me()).find((s) => lineOf(s.id).study === first.id), e = effort(first);
-  if (at) return { ...base, state: 'going', says: `The factory in ${nameOf(at.pid)} works on ${first.name.toLowerCase()}, ${turnsText(e.turns)} more.${then}`, bar: workedOn(me(), first.id) / studyTurns(first) };
+  if (at) return underWay(`line:${at.id}`, { ...base, state: 'going', says: `The factory in ${nameOf(at.pid)} works on ${first.name.toLowerCase()}, ${turnsText(e.turns)} more.${then}`, bar: workedOn(me(), first.id) / studyTurns(first) });
   const plants = plantsOf(me()).filter((s) => PLANTS[kind].code === s.code && lineOf(s.id).level > 0);
   if (!plants.length) return { ...base, state: 'later', says: `${cap(an(kindName(kind)))} of ours has to work it out: ${first.name.toLowerCase()}, ${turnsText(e.turns)}. Or a country that knows it teaches us.${then}` };
   return { ...base, state: 'now', says: `One of our factories can work it out: ${first.name.toLowerCase()}, ${turnsText(e.turns)}, ${money(e.cost)} in all. It makes nothing meanwhile.${then}`,
@@ -319,6 +322,8 @@ export function pathOf(id: string): WeaponPath {
     const done = (s: PathStep, says: string): PathStep => ({ id: s.id, title: s.title, state: 'done', says, turns: 0, cost: 0 });
     const say = enough ? 'Not needed: they are made.' : 'Not needed: we buy them.';
     const factory = factoryStep(id, d.kind); let know = knowStep(tech, mayBuild(me(), id));
+    // what a factory of its kind has to work out begins when that factory stands
+    if (tech && know.state !== 'done' && factory.state !== 'done') { const own = chainOf(tech).filter((t) => STUDIED_AT[t.id]).reduce((n, t) => n + effort(t).turns, 0); if (own) know = { ...know, turns: Math.max(know.turns, factory.turns + own) }; }
     // a carrier wants a navy that has sailed before
     if (know.state === 'done' && CARRIERS[id] && !skip) { const why = plantsOf(me()).filter((s) => s.code === PLANTS.SHIP.code).map((s) => designWhyNot(s, id)).find((w) => w && /trained navy/.test(w)); if (why) know = { ...know, state: 'now', says: `${why}. Build smaller ships first.` }; }
     const make = makeStep(id, need), goods = goodsStep(Object.fromEntries((Object.entries(d.needs) as [StockId, number][]).map(([r, v]) => [r, v * Math.max(1, need - (count ? 0 : heldOf(me(), id)))])), 'Have the goods that go into it', enough || abroad);

@@ -14,6 +14,7 @@ interface SettingsState {
   graphics: Graphics;
   showTutorial: boolean;
   taught: string[];
+  turnPage: boolean;
   /** Paper by day or by night. */
   light: LightName;
   /** The second set of country colours, for red-green colour blindness. */

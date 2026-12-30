@@ -10,6 +10,7 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { legacyView, useLegacy, type LegacyView } from '@/store/legacy';
 import { useSessionStore } from '@/store/sessionStore';
 import { useNotificationStore } from '@/store/notificationStore';
+import { controllerOf } from '@/store/unitStore';
 import { provincesOf } from '@/store/worldStore';
 import { gameDate } from '@/lib/format';
 
@@ -51,5 +52,7 @@ export function tickReign(at: number) {
   if (!me || useReign.getState().end) return;
   // The legacy baseline is taken on first reading, so read it at the start.
   if (!useLegacy.getState().base[me]) legacyView(me);
-  if (provincesOf(me).length === 0) endReign(me, 'conquest', 'No province is left to govern.', at);
+  const land = provincesOf(me);
+  if (land.length > 0 && land.every((p) => controllerOf(p) !== me)) endReign(me, 'conquest', 'The last province has fallen. No ground of ours is free.', at);
+  else if (land.length === 0) endReign(me, 'conquest', 'No province is left to govern.', at);
 }

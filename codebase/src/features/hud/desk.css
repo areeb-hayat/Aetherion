@@ -190,6 +190,7 @@
 .gold:hover { filter: brightness(1.06); } .plain:hover { background: rgb(from var(--th-brass-deep) r g b / 0.16); } .gold:active, .plain:active { translate: 0 1px; }
 
 /* the week: five lines */
+.week .week-all { width: auto; margin-left: auto; padding: 0 8px; text-decoration: underline; font-size: 14px; }
 .week { width: 640px; height: 163px; padding: 6px 14px 8px; }
 .week header { display: flex; align-items: center; gap: 10px; height: 26px; } .week header h2 { font-size: 16px; font-weight: 600; } .week header span { flex: 1; font-size: 12px; color: var(--th-muted); }
 .week ul { display: flex; flex-direction: column; height: 121px; }

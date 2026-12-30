@@ -11,11 +11,15 @@
 let fronts: ReadonlyMap<string, number> = new Map();
 /** "occupier>owner" -> provinces of `owner` held by `occupier`. */
 let occupied: ReadonlyMap<string, readonly number[]> = new Map();
+let taken: ReadonlySet<number> = new Set();
 
 export function publishControl(f: ReadonlyMap<string, number>, o: ReadonlyMap<string, readonly number[]>) {
   fronts = f;
   occupied = o;
+  taken = new Set([...o.values()].flat());
 }
 
 export const mapFront = (pairKey: string): number | undefined => fronts.get(pairKey);
+/** Somebody else than its owner holds it. */
+export const isOccupied = (pid: number): boolean => taken.has(pid);
 export const occupiedBy = (occupier: string, owner: string): readonly number[] => occupied.get(`${occupier}>${owner}`) ?? [];

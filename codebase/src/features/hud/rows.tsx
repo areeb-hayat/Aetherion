@@ -17,7 +17,7 @@ import { BaseHealth } from '@/features/units/Stationed';
 import { Shot, shot, shotOfBase, shotOfBuilding, shotOfNamed, shotOfUnit } from '@/features/living/Shot';
 import { CharacterRenderer } from '@/features/theatre/CharacterRenderer';
 import { departmentOf } from '@/features/theatre/DepartmentRegistry';
-import { eventMessage, noticeMessage, saidBy, speakerOfEvent } from '@/features/theatre/gameMessages';
+import { noticeMessage, saidBy, speakerOfEvent } from '@/features/theatre/gameMessages';
 import { toneOfEvent } from '@/features/theatre/MessageThemeResolver';
 import { usePaperStore } from '@/features/theatre/paperStore';
 import { UnitVerbs, unitDoing } from '@/features/units/UnitVerbs';
@@ -40,7 +40,6 @@ import { townHealth } from '@/store/townHealth';
 import { depositOn, worksFor } from '@/store/deposits';
 import { resourceById } from '@/config/resources';
 import { HealthBar } from '@/ui/HealthBar';
-import { openPage } from '@/store/pages';
 import { launcherById, TUBES } from '@/store/silos';
 import { MISSILES, SILO } from '@/config/armsDictionary';
 import { missileOf } from '@/sim/reach';
@@ -72,10 +71,11 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useSimStore } from '@/store/simStore';
 import { recruitPrice, stockView } from '@/store/stockpiles';
 import { turnsOf } from '@/store/turns';
-import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
-import { closeWeek, useWeekCard, type WeekLine } from '@/store/weekCard';
+import { closeWeek, useWeekCard } from '@/store/weekCard';
+import { follow } from '@/features/hud/follow';
+import { openPage } from '@/store/pages';
 import { useWorldStore } from '@/store/worldStore';
 import { strikerOf, strikerWhyNot, zoneReach } from '@/store/zoneStrike';
 import { seen, useHurt } from '@/store/hurt';
@@ -345,12 +345,6 @@ export function PlaceRow({ pid }: { pid: number }) {
 /* ---- the week and the notices ---------------------------------------------------------------------------------------------------------------------- */
 
 const TONE = { 1: 'text-th-good', 0: '', [-1]: 'text-th-war' } as const;
-function follow(l: WeekLine): void {
-  const o = l.open; closeWeek(); if (!o) return;
-  if ('topic' in o) openTopic(o.topic); else if ('stock' in o) useUIStore.getState().openSubject({ kind: 'stock', id: o.stock }); else if ('pid' in o) showPlace(o.pid);
-  else if ('support' in o) useUIStore.getState().openSubject({ kind: 'value', id: 'support' });
-  else { const e = useNotificationStore.getState().log.find((x) => x.id === o.event); if (e) usePaperStore.getState().open(eventMessage(e)); }
-}
 /** The paper after a week: five lines at most, worst first; a line opens the thing itself. */
 export function WeekSheet() {
   const sheet = useWeekCard((s) => s.sheet);
@@ -358,7 +352,7 @@ export function WeekSheet() {
   if (!sheet) return null;
   return (
     <Dealt><section data-testid="week-card" aria-label={`Turn ${sheet.turn}`} className="paper week">
-      <header><h2>The week</h2><span>{sheet.date}</span><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={closeWeek}><Icon name="close" size={16} /></button></header>
+      <header><h2>The week</h2><span>{sheet.date}</span><button data-noorder data-plain data-testid="week-all" className="week-all" onClick={() => { closeWeek(); openPage({ kind: 'turn' }); }}>The whole report</button><button data-noorder data-plain aria-label="Put it away" title="Put it away (Esc)" onClick={closeWeek}><Icon name="close" size={16} /></button></header>
       <ul>{sheet.lines.map((l, i) => <li key={i}><button data-noorder data-plain data-testid="week-line" onClick={() => follow(l)}><Painted name={l.icon} size={24} /><span>{l.says}{l.why && <small data-testid="week-why">{l.why}</small>}</span>{l.ask ? <b className="week-ask">{l.ask}</b> : l.value && <b className={TONE[l.tone]}>{l.value}</b>}</button></li>)}</ul>
     </section></Dealt>
   );

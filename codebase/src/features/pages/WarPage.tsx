@@ -20,10 +20,10 @@ import { HelpSide } from '@/features/war/HelpSide';
 import { Sheet } from './PageHost';
 
 const nation = (n: string) => useWorldStore.getState().nations.get(n), place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? '';
-const Name = ({ id, right }: { id: string; right?: boolean }) => <span className={`flex items-center gap-2 ${right ? 'flex-row-reverse' : ''}`}><Flag iso2={nation(id)?.flag ?? null} className="h-6" /><b>{nation(id)?.name ?? id}</b></span>;
+export const Name = ({ id, right }: { id: string; right?: boolean }) => <span className={`flex items-center gap-2 ${right ? 'flex-row-reverse' : ''}`}><Flag iso2={nation(id)?.flag ?? null} className="h-6" /><b>{nation(id)?.name ?? id}</b></span>;
 
 /** One line of the two columns: a number and a bar on each side of what is counted. */
-function Row({ label, art, left, right, colors, say = compact }: { label: string; art?: string; left: number; right: number; colors: readonly string[]; say?: (n: number) => string }) {
+export function Row({ label, art, left, right, colors, say = compact }: { label: string; art?: string; left: number; right: number; colors: readonly string[]; say?: (n: number) => string }) {
   const most = Math.max(left, right, 1);
   return (
     <li className="loss-row" data-loss={label}>

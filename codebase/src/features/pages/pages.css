@@ -60,6 +60,11 @@
 .law footer { display: flex; justify-content: space-between; gap: 24px; font-size: 14px; color: var(--th-muted); } .law footer span:nth-child(2) { text-align: center; color: var(--th-ink); }
 .laws-sum { position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 2px solid #231d18; box-shadow: 4px 4px 0 #231d18; } .laws-sum h2 { padding: 0; } .laws-sum .page-go { width: 100%; }
 .page-more { margin-top: 24px; padding-top: 16px; border-top: 2px solid var(--th-ink); }
+.told { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 48px; align-items: start; } .turn-main { columns: 2; column-gap: 32px; }   .told > aside { padding-right: 16px; } .turn-part { break-inside: avoid; padding-bottom: 24px; }
+.turn-part li button { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 12px; padding: 4px 8px; text-align: left; background: transparent; color: var(--th-ink); border-bottom: 1px solid var(--th-line); } .turn-part li button:hover { background: rgb(from var(--th-action) r g b / 0.2); }
+.turn-part li span { flex: 1; min-width: 0; line-height: 1.25; } .turn-part li small { display: block; font-size: 14px; color: var(--th-muted); } .turn-part li b { flex: none; font-weight: 600; } .turn-part.is-answer { padding: 16px; margin-bottom: 24px; border: 2px solid #231d18; box-shadow: 4px 4px 0 #231d18; }
+.turn-more { min-height: 36px; padding: 0 8px; background: transparent; color: var(--th-muted); text-decoration: underline; } .turn-auto { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; } .turn-auto input { width: 20px; height: 20px; accent-color: #231d18; }
+@media (max-width: 1300px) { .told { grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; } .turn-main { columns: 1; } }
 /* A province. */
 .place-figures dl { display: flex; flex-wrap: wrap; gap: 8px 48px; padding-bottom: 8px; } .place-figures dt { font-size: 14px; color: var(--th-muted); } .place-figures dd { font-size: 24px; font-weight: 600; line-height: 1.2; } .place-figures dd span { font-size: 16px; }
 .place-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; } .place-build { grid-template-columns: minmax(0, 1fr) 440px; }

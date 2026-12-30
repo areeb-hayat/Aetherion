@@ -72,6 +72,7 @@ export function SettingsBody() {
               {choice<Graphics>(['auto', 'high', 'low'], st.graphics, (graphics) => st.set({ graphics }))}
             </div>
             <Toggle on={edge} onChange={(v) => useNav.setState({ edge: v })} label="The cursor at the edge of the screen moves the map" />
+            <Toggle on={st.turnPage} onChange={(v) => st.set({ turnPage: v })} label="The report of a turn opens by itself when something big happened" />
             <Toggle on={st.showTutorial} onChange={(v) => st.set({ showTutorial: v, taught: [] })} label="Show the first steps in a new campaign" />
             <SpeedTest />
           </>

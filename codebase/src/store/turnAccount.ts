@@ -23,6 +23,7 @@ import { stockView, tradeReport } from '@/store/stockpiles';
 import { valuesNow } from '@/store/barFacts';
 import { causesNow, whyMoved, type Causes } from '@/store/whyMoved';
 import { useWeekCard, weekLines } from '@/store/weekCard';
+import { beforeTurn, makeReport, useTurnReport, type Before } from '@/store/turnReport';
 import { useStanding } from '@/store/standing';
 import { nationSays, strikeLine, strikesOf } from '@/store/strikeBook';
 import { reportLine } from '@/store/tradeLine';
@@ -32,7 +33,7 @@ import { money, gameDate } from '@/lib/format';
 import { turnWord, turnsText } from '@/lib/turnText';
 import type { GameEvent, ReportSection } from '@/types';
 
-export interface Snap { treasury: number; hours: number; logHead: string | undefined; at: Record<string, number>; stability: number | null; values: Record<string, number> | null; causes?: Causes | null }
+export interface Snap { treasury: number; hours: number; logHead: string | undefined; at: Record<string, number>; stability: number | null; values: Record<string, number> | null; causes?: Causes | null; report?: Before }
 const stability = () => { const me = playerActor(); return me ? legitimacyOf(useRegimeStore.getState().factsFor(me, useSimStore.getState().gameHours)) : null; };
 
 /** How things stand as the turn is ended. */
@@ -41,7 +42,7 @@ export function snapshot(): Snap {
   const at: Record<string, number> = {};
   for (const u of useUnitStore.getState().units) if (u.nation === me && u.strength > 0) at[u.id] = u.location;
   const { treasury, gameHours } = useSimStore.getState();
-  return { treasury, hours: gameHours, logHead: useNotificationStore.getState().log[0]?.id, at, stability: stability(), values: valuesNow(), causes: causesNow() };
+  return { treasury, hours: gameHours, logHead: useNotificationStore.getState().log[0]?.id, at, stability: stability(), values: valuesNow(), causes: causesNow(), report: me ? beforeTurn(me) : undefined };
 }
 
 /** Money since the last account, by cause. The lumps are booked as they happen; the steady budget is what is left, so the lines always add up. */
@@ -137,6 +138,10 @@ export function closeTurn(before: Snap, turn: number): void {
   const why = before.causes && week ? whyMoved(before.causes, { ...week, money: change }, { before: m.opened, lines: m.lines }) : undefined;
   keepRecord({ turn, date, before: m.opened, after: m.now, money: m.lines, sections }, week, why);
   const lines = weekLines(me, turn, ours, week, { before: m.opened, after: m.now }, why);
+  if (before.report) {
+    useTurnReport.setState({ now: makeReport(me, turn, date, before.hours, before.report, ours, { change, lines: m.lines }) });
+    useNotificationStore.getState().reported(); // what only had to be read stands in the report: the questions stay on the desk
+  }
   useWeekCard.setState({ sheet: lines.length ? { turn, date, lines } : null });
   useNotificationStore.getState().push({
     id: `turn-${turn}-${gameHours}`, gameDate: date, category: 'ECONOMIC', severity: 'INFO', kind: 'account', about: [me],

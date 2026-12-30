@@ -17,6 +17,8 @@ import { useUIStore } from '@/store/uiStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
 import { launcherById } from '@/store/silos';
 import { useUnitStore } from '@/store/unitStore';
+import { openPage, usePages } from '@/store/pages';
+import { useTurnReport } from '@/store/turnReport';
 import { closeWeek, useWeekCard } from '@/store/weekCard';
 import { BELOW_ZERO, useWorks } from '@/store/works';
 import { usePaperStore } from '@/features/theatre/paperStore';
@@ -88,6 +90,9 @@ export function Table() {
   // below zero for the first time: the letter opens by itself when the week is over
   const hole = useWorks((s) => !!s.hole), told = useRef(hole);
   useEffect(() => { if (running) return; const e = hole && !told.current ? useNotificationStore.getState().toasts.flatMap((t) => t.items).find((x) => x.id === BELOW_ZERO) : undefined; told.current = hole; if (e) usePaperStore.getState().open(eventMessage(e)); }, [hole, running]);
+  // a turn with big news: its report opens by itself
+  const ran = useRef(false);
+  useEffect(() => { const was = ran.current; ran.current = running; if (running || !was) return; const r = useTurnReport.getState().now; if (r?.big && useSettingsStore.getState().turnPage && useFirstSteps.getState().at === null && !usePages.getState().now) { closeWeek(); openPage({ kind: 'turn' }); } }, [running]);
   useEffect(() => { if (asked) closeWeek(); }, [asked]); // (a card that was open already does not put away the paper that comes)
   // a card at the right keeps its ground; an order that waits for our word may lie over it, or its buttons would not fit
   const waits = useUIStore((s) => s.confirm !== null || s.pick !== null), most = w - (waits ? 0 : card), laid = useLaid(most);

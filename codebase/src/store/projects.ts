@@ -2,6 +2,7 @@
  * National projects (docs/SPEC_SHIP.md 9): great works in stages. Each stage is built fast, cheap or safe; a stage that goes wrong costs turns and money. A finished
  * project changes values the game already has: growth, support, our name, unrest, and buildings that stand on the map. Other countries build them too, by the same rules.
  */
+import { greatWorks } from '@/sim/greatWorks';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -74,6 +75,7 @@ export function siteFor(n: string, ground: Ground): Province | null {
 
 /* ---- what is offered, and what it takes ---------------------------------------------------------------------------------- */
 
+greatWorks.done = (n, what) => S().done[n]?.[what] !== undefined;
 export const runsOf = (n: string): Run[] => S().runs.filter((r) => r.nation === n);
 export const doneBy = (n: string): Partial<Record<ProjectId, number>> => S().done[n] ?? {};
 /** One stage: what it costs this country, and the turns it takes at this length of campaign. */
@@ -88,7 +90,7 @@ export function whyNotProject(n: string, what: ProjectId): string | null {
   if (runsOf(n).some((r) => r.what === what)) return 'Under way';
   if (d.tech && !knows(n, d.tech)) return `Needs research: ${TECHS.find((t) => t.id === d.tech)?.name ?? ''}`;
   if (d.own) { const last = Math.max(...S().wonders.filter((w) => w.nation === n).map((w) => w.at)), left = OUR_WONDER.apart - (now() - last) / 8766; if (left > 0) return `${Math.ceil(left)} more ${left <= 1 ? 'year' : 'years'} until the next: one in ${OUR_WONDER.apart}`; }
-  if (runsOf(n).length >= PROJECT.atOnce) return 'Two projects are under way already';
+  if (runsOf(n).length >= PROJECT.atOnce) return 'One is under way already';
   return null;
 }
 /** What this country could build, the great works first; what its land does not allow is left out. */

@@ -402,3 +402,8 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | Fifty-three stories out of what really happened, two at once at most, one question every few turns, not twice in three years | `stories: 1.` `stories: 3.` `stories: 4.` |
 | What we answered comes back years later; we can sit between two neighbours before their war | `stories: 5.` |
 | Wars between others begin for a reason, in a place, a few a year, some settled by talks | `rivals: 4.` |
+| A fallen capital moves to the next largest town and costs support, money and Influence | `win: 6.` |
+| Land that wants to leave counts half; the game is lost when all we have is held by others | `win: 7.` |
+| A vassal can break free by war, by a friend's help, or when its lord is weak; we can help one | `win: 8.` |
+| Great works, one at a time, each with a bonus for ever | `win: 5.` `win: 9.` |
+| After a turn one page: battles, losses, land, what is finished, what runs short, what others did, and what needs an answer with its button | `win: 10.` |

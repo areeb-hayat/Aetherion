@@ -10,7 +10,7 @@ import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import type { MeetGroup } from '@/store/meeting';
 import { portsOf } from '@/store/blockades';
 import { useNuclearStore } from '@/store/nuclearStore';
-import { captivesOf, demandProblem, pactsWith } from '@/store/statecraft';
+import { captivesOf, demandProblem, helpFreeWhyNot, lordOf, pactsWith } from '@/store/statecraft';
 import { priceOf } from '@/config/influence';
 import { PATH, STEP_LABEL } from '@/config/quarrel';
 import { quarrelOf } from '@/store/quarrelState';
@@ -24,7 +24,7 @@ import { TREATY_ICON } from '@/ui/treatyIcons';
 import type { PaintedName } from '@/ui/icons/Painted';
 
 /* What each act lays on the paper. */
-export type Paper = 'act' | 'aid' | 'table' | 'gift' | 'exercise' | 'prisoners' | 'aims' | 'demand' | 'programme' | 'leave' | 'reasons' | 'host' | 'blockade' | 'calm' | 'path';
+export type Paper = 'act' | 'aid' | 'table' | 'gift' | 'exercise' | 'prisoners' | 'aims' | 'demand' | 'programme' | 'leave' | 'reasons' | 'host' | 'free' | 'blockade' | 'calm' | 'path';
 export interface Tile {
   id: string; label: string; icon: PaintedName; paper: Paper; /** Under the name: what it costs, or whether they would sign. */ says: string; tone?: 'good' | 'war'; /** What it costs in Influence. */ price?: number;
   def?: ActionDef; act?: CountryAct; treaty?: TreatyType; war?: string; order: number;
@@ -88,6 +88,7 @@ export function meetingTiles(target: string, group: MeetGroup): { tiles: Tile[];
     if (!war && !d.hasCasusBelli(me, them)) add({ id: 'reasons', label: 'Build a reason for war', icon: 'scandal', paper: 'reasons', says: 'Before the world', order: 3 });
     for (const [k, w] of Object.entries(d.wars)) if (k.split('|').includes(them) && w.attacker !== me && w.defender !== me && !d.peace[k]) { const foe = w.attacker === them ? w.defender : w.attacker; add({ id: `host:${k}`, label: `Host talks with ${useWorldStore.getState().nations.get(foe)?.name ?? foe}`, icon: 'talk', paper: 'host', war: k, says: 'We invite both', order: 2 }); }
   }
+  if (group === 'war' && !war && lordOf(target) && lordOf(target) !== me) add({ id: 'free', label: 'Help it break free', icon: 'pledge', paper: 'free', says: `From ${useWorldStore.getState().nations.get(lordOf(target)!)?.name ?? ''}`, price: priceOf('helpFree'), order: 7 }, helpFreeWhyNot(target));
   if (group === 'war' && isSovereign(them) && portsOf(them).length) add({ id: 'blockade', label: 'Blockade their ports', icon: 'port', paper: 'blockade', says: 'With the ships you choose', order: war ? 6 : 1 });
   open.sort((a, b) => b.order - a.order || (a.label < b.label ? -1 : 1));
   return { tiles: open.slice(0, MOST_TILES), more: open.slice(MOST_TILES), shut };

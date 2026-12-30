@@ -27,6 +27,7 @@
  *  Pure, apart from reading the world: no state lives here. The annexation
  *  record is diplomacyStore's, next to the rest of the settlement.
  */
+import { seatWork } from '@/sim/seats';
 import { useSimStore } from '@/store/simStore';
 import { TERRITORY } from '@/config/territory';
 import { useWorldStore, provincesOf } from '@/store/worldStore';
@@ -85,7 +86,17 @@ export function capitalProvinceOf(nationId: string): number | null {
   return at;
 }
 
+/** Is this the seat of its country's government, or was it until an enemy took it? */
+export function isSeat(pid: number): boolean {
+  const n = useWorldStore.getState().provinces.get(pid)?.nationId; if (!n) return false;
+  return capitalProvinceOf(n) === pid || (seatWork.of(n) !== undefined && firstSeatOf(n) === pid);
+}
 function findCapital(nationId: string): number | null {
+  const moved = seatWork.of(nationId);
+  return moved !== undefined && useWorldStore.getState().provinces.get(moved)?.nationId === nationId ? moved : firstSeatOf(nationId);
+}
+/** The capital by right, wherever the government sits today. */
+export function firstSeatOf(nationId: string): number | null {
   const { cities, provinces } = useWorldStore.getState();
   let flagged: number | null = null;
   let flaggedPop = -1;

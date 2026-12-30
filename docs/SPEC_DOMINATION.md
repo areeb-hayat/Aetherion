@@ -982,6 +982,13 @@ From the third message, also mine:
 - While a crisis runs, the ministers keep their small questions to themselves, except those about money.
 - Every step of a crisis has an answer that costs no money, and that is what happens when nothing is said.
 - A way to a weapon says when a building site stands still and for want of what, with a button to go on.
+- **A fallen capital:** the government moves to the largest town it still holds. It costs 15% of the money, half the Influence, 8 support and 8 prestige, and unrest rises; at most once in 26 turns. Coming home gives 4 support.
+- **Winning counts what is really held:** a province whose people want to leave counts half, like occupied land.
+- **The game is also lost** when every province of ours is held by somebody else, even before a peace.
+- **A vassal breaks free** more easily when its lord lost a war, lost its capital, is far weaker, or a friend stands behind it. We can help somebody else's vassal: it costs 15 Influence and its lord hates us for it.
+- **Great works:** one at a time. For ever after: high-speed rail doubles the speed of units by rail, an end to cancer lets more people live, fusion saves a third of the fuel of power stations, the Moon base gives Computing.
+- **The report of a turn** opens by itself after a battle, a strike, a change of land or grave news. After any other turn the small paper comes, five lines at most, with a link to the report. It can be switched off on the page and in the settings. What only had to be read no longer piles up on the desk; questions stay.
+- **Glory and the extra goals stay, but they win nothing.** Glory is how the people look back on us at the end; extra goals are taken on freely, for a reward.
 
 ---
 

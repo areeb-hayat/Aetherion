@@ -91,6 +91,9 @@ export const PACT = {
   askBefore: 8, renewEase: 15,
   /** Tribute a vassal pays a year, as a share of its output; the regard it holds back for being one; the fear below which it breaks loose. */
   tribute: 0.01, resent: 10, breakFear: 25,
+  /** A vassal's fear of its lord falls by so much when the lord's capital has fallen, and when a stronger friend, no friend of the lord, stands behind it (its regard for that friend at least `friend`). One that thinks so
+   *  well of its lord stays, however weak he is. `backed`: what the lord thinks of the friend afterwards. */
+  lordFell: 15, helped: 20, friend: 30, content: 50, backed: 25,
 } as const;
 
 /** Reasons for war (spec 24.4), best first: how good the world finds each, 0 to 1. */

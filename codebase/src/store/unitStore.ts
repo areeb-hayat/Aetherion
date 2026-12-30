@@ -114,6 +114,7 @@ import { resetAiTreasury } from '@/store/aiTreasury';
 import { resetWarLedger } from '@/store/warLedger';
 import { resetWarLosses } from '@/store/warLosses';
 import { resetAsks } from '@/store/peoplesTurn';
+import { resetSeats } from '@/store/seats';
 import { resetOutrage } from '@/store/outrage';
 import { resetDisasters } from '@/store/disasterState';
 import { resetCamps } from '@/store/campState';
@@ -1786,7 +1787,7 @@ export const useUnitStore = create<UnitState>()(
         resetWarfare();
         resetStockpiles();
         resetAiTreasury();
-        resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetOutrage(); resetRaze(); resetDisasters(); resetCamps();
+        resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetSeats(); resetOutrage(); resetRaze(); resetDisasters(); resetCamps();
         resetWays();
         const me = playerActor();
         if (me) get().ensureOrbat(me);

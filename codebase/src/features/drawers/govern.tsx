@@ -102,7 +102,7 @@ export function OurGlory() {
   day(); useAims((s) => s); const all = gloryTable(), us = all.find((g) => g.nation === playerActor()), w = worldView(); if (!us) return null;
   return (
     <div data-testid="glory" className="space-y-1">
-      <Says>The end counts what we made of the country, not how big it is.</Says>
+      <Says>This wins nothing. It is how our people will speak of us one day.</Says>
       {us.parts.map((p) => <div key={p.id} title={p.says}><Meter value={p.points / p.of} label={`${p.label}: ${p.points} of ${p.of}`} /></div>)}
       {all.filter((g) => g !== us).map((g) => <Line key={g.nation} label={nm(g.nation)} value={`${g.total} of 100`} />)}
       <Line label="Provinces of the world, ours and quiet" value={`${w.quiet.toLocaleString('en-US')} of ${w.all.toLocaleString('en-US')}`} />

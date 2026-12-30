@@ -40,6 +40,9 @@ import { neighbours } from '@/sim/graph';
 import { riverLift } from '@/sim/reaches';
 import { effectOf, crossingSpeed } from '@/sim/terrain';
 import { TERRAIN_EFFECTS } from '@/config/terrain';
+import { ALWAYS } from '@/config/projects';
+import { isOccupied } from '@/sim/controlChannel';
+import { greatWorks } from '@/sim/greatWorks';
 import { isKnockedOut } from '@/sim/damageChannel';
 import { linkSpeed, canalLift } from '@/sim/roads';
 import { LINKS } from '@/config/roads';
@@ -147,13 +150,18 @@ export function legHours(type: UnitType, from: number, to: number, built?: Built
   if (leg.lift > (MARCH_KM_PER_DAY[type] ?? 0)) return Math.min(leg.barge, leg.work / speed / PACE.stages);
   return leg.work / speed / PACE.stages;
 }
+/** High-speed rail runs here: both ends in a country that finished it, nobody else on them, and no line cut. */
+export function fastRail(from: number, to: number): boolean {
+  const all = useWorldStore.getState().provinces, n = all.get(to)?.nationId;
+  return !!n && all.get(from)?.nationId === n && greatWorks.done(n, 'rail') && !isOccupied(from) && !isOccupied(to) && !isKnockedOut(from, 'RAIL') && !isKnockedOut(to, 'RAIL');
+}
 /** What a leg is, whoever makes it: how fast a barge carries it, and the hours it takes at one zone a turn. */
 function legOf(from: number, to: number, built?: BuiltRoads): { lift: number; barge: number; work: number } {
   const lift = Math.max(riverLift(from, to), canalLift(from, to)), barge = lift > 0 ? (distanceKm(from, to) / (lift * linkSpeed(from, to))) * 24 : Infinity;
   const zones = distanceKm(from, to) / ((zoneWidth(from) + zoneWidth(to)) / 2);
   const t = groundOf(to).terrain;
   const here = roadTier(from, built), there = roadTier(to, built), roads = (here + there) / 2;
-  const perTurn = (1 / (t ? hopCost({ terrain: t }) : 1)) * crossingSpeed(from, to, here, there) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to);
+  const perTurn = (1 / (t ? hopCost({ terrain: t }) : 1)) * crossingSpeed(from, to, here, there) * (1 + DEV_SLOTS.infrastructure.effect.movePerTier! * roads) * linkSpeed(from, to) * (fastRail(from, to) ? ALWAYS.rail : 1);
   return { lift, barge, work: Number.isFinite(zones) ? (zones / perTurn) * TURN_HOURS : Infinity };
 }
 const legToday = perDay((from, to) => legOf(from, to));

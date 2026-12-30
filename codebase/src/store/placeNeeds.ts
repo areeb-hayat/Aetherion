@@ -71,7 +71,7 @@ export function lacksAt(pid: number, n = W().provinces.get(pid)?.nationId ?? '')
   if (infra.industry < 1.5 && !sitesAt(pid).some((s) => /^IND/.test(s.code)) && dev.jobs < pop * 0.01) put('work', clamp(0.75 - rich * 0.7 - infra.industry * 0.15), `There is little work beside the fields. The young leave for the big towns.`);
   if (!Object.keys(useRoadStore.getState().links).some((k) => k.split('|').includes(String(pid))) && infra.infrastructure < 3) {
     const to = [...neighbours(pid)].filter((q) => W().provinces.get(q)?.nationId === n && controllerOf(q) === n && linkBlock(pid, q, 1, useRoadStore.getState().canals) === null).sort((a, b) => peopleOf(b) - peopleOf(a))[0];
-    if (to !== undefined) out.push({ id: 'road', pid, size: clamp(0.8 - infra.infrastructure * 0.2 - rich * 0.3), says: `Lorries need a whole day to ${placeName(to)}. When it rains they do not come at all.`, code: '', to });
+    if (to !== undefined) out.push({ id: 'road', pid, size: clamp(0.8 - infra.infrastructure * 0.2 - rich * 0.3), says: `Lorries leave at dawn and are at dusk in ${placeName(to)}. When it rains they do not come at all.`, code: '', to });
   }
   const unrest = usePoliticsStore.getState().unrestOf(p); if (unrest > 28 && !has(pid, ['GOV-03'])) put('police', clamp((unrest - 15) / 45), `Shops close before dark. Unrest stands at ${Math.round(unrest)} of 100.`);
   if (onRiver(pid) && !has(pid, ['CIV-10', 'PWR-05'])) { const wet = useDisasters.getState().list.some((x) => x.pid === pid && x.kind === 'flood'); if (wet) put('flood', 0.8, 'The river came into the houses here, and nothing stands in its way.'); }

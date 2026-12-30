@@ -12,6 +12,8 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { devIndex } from '@/config/economy';
 import { landmarksIn, wonderIn } from '@/config/landmarks';
+import { ALWAYS } from '@/config/projects';
+import { greatWorks } from '@/sim/greatWorks';
 import { ENGINES, PROVINCE_GROWTH as G, type EngineId } from '@/config/provinceGrowth';
 import { anyBlockade, blockadeCut } from '@/sim/damageChannel';
 import { townsDark, worksDark } from '@/sim/powerChannel';
@@ -238,6 +240,7 @@ export function birthsOf(pid: number): Birth[] {
   const p = provinces().get(pid), l: Birth[] = [], B = G.births; if (!p?.nationId || p.isSea || !(p.data.population > 0)) return l;
   const n = p.nationId, pop = p.data.population, h = useSimStore.getState().gameHours, say = (says: string, points: number) => { if (Math.abs(points) >= 0.005) l.push({ says, points }); };
   if (developmentIndex().sources.has(pid)) { say('Hospitals', B.hospital * servedBy(pid, ['CIV-01'], pop)); say('Schools', B.school * servedBy(pid, ['LIF-01'], pop)); say('A university', B.university * servedBy(pid, ['CIV-02'], pop)); say('New homes', B.home * servedBy(pid, ['SOC-01', 'SOC-02', 'SOC-04', 'SOC-05'], pop)); say('Room for sport', B.sport * servedBy(pid, ['LIF-06'], pop)); }
+  if (greatWorks.done(n, 'medicine')) say('An end to cancer', ALWAYS.cure);
   const hunger = unmetOf(n, 'FOOD'), dark = townsDark(n); if (hunger > 0.02) say('Too little food', B.hunger * hunger); if (dark > 0.02) say('The power goes out', B.dark * Math.min(1, dark));
   const unrest = usePoliticsStore.getState().unrestOf(p); if (unrest > B.from) say('Unrest', B.unrest * (unrest - B.from));
   if (controllerOf(pid) !== n) say('A foreign army holds it', B.occupied); if (fighting(pid)) say('There is fighting here', B.fighting); if (stoppedBySiege(pid, undefined)) say('Under siege', B.siege); if (falloutUnrestAt(pid, h) > 0) say('Nuclear ash', B.ash);

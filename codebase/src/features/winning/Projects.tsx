@@ -20,6 +20,7 @@ const place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name
 /** What a finished project brings, in a few words. */
 export function brings(what: ProjectId): string {
   const d = PROJECTS[what], out: string[] = [];
+  if (d.always) out.push(d.always);
   if (d.growth) out.push(`growth +${(d.growth[0] * 100).toFixed(1)}% a year for ${d.growth[1]} years`);
   if (d.support) out.push(`support\u00a0+${d.support}`);
   if (d.fame) out.push(`standing\u00a0+${d.fame}`);
