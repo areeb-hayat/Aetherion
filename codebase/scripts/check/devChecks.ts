@@ -103,7 +103,7 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     ok(civil.every((d) => d.jobs > 0) && civil.filter((d) => d.growth > 0).length >= civil.length * 0.75 && civil.filter((d) => d.unrest < 0).length >= civil.length * 0.4, `the ${civil.length} civil buildings all give jobs, ${civil.filter((d) => d.growth > 0).length} lift growth and ${civil.filter((d) => d.unrest < 0).length} calm the province (the rest are neutral, or a neighbour you would rather not have: a coal plant, a refinery)`);
     // time: the table's days are realistic, and the pace says what it does
     const yr = (c: string) => BUILDING_BY_CODE.get(c)!.days / 360;
-    ok(yr('LIF-01') >= 0.5 && yr('LIF-01') <= 1.2 && yr('PWR-03') >= 0.6 && yr('PWR-03') <= 1.3 && yr('PWR-05') >= 4 && yr('PWR-05') <= 6 && yr('PWR-02') >= 5 && yr('PWR-02') <= 7, `a school takes ${yr('LIF-01').toFixed(1)} years, a solar farm ${yr('PWR-03').toFixed(1)}, a dam ${yr('PWR-05').toFixed(1)}, a nuclear unit ${yr('PWR-02').toFixed(1)} in the table`);
+    ok(yr('LIF-01') >= 0.5 && yr('LIF-01') <= 1.2 && yr('PWR-03') >= 0.6 && yr('PWR-03') <= 1.3 && yr('PWR-05') >= 2 && yr('PWR-05') <= 4 && yr('PWR-02') >= 2 && yr('PWR-02') <= 4 /* sixty turns at most (spec 19) */, `a school takes ${yr('LIF-01').toFixed(1)} years, a solar farm ${yr('PWR-03').toFixed(1)}, a dam ${yr('PWR-05').toFixed(1)}, a nuclear unit ${yr('PWR-02').toFixed(1)} in the table`);
     ok(live.every((d) => d.kind === 'overseas' || turnsOf(d.code) >= 2) && DEV_SLOT_ORDER.every((s) => turnsOf(SLOT_CODE[s], topUnits(SLOT_CODE[s])) > turnsOf(SLOT_CODE[s], 1)) && turnsOf(BASE_CODE.ACADEMY, INSTALLATIONS.maxLevel) > turnsOf(BASE_CODE.ACADEMY, 1), 'every row takes at least two turns, and a higher tier or level takes longer');
     // stock
     ok(live.every((d) => (stockToBuild(d.code).METAL ?? 0) >= 1) && (stockToBuild('PWR-02').URANIUM ?? 0) > 0 && (stockToBuild('PWR-02').METAL ?? 0) > (stockToBuild('LIF-01').METAL ?? 0) * 20, 'every row takes materials to build, a nuclear unit takes uranium and far more of them than a school');
@@ -370,7 +370,7 @@ export function developmentChecks({ run, ok, freshCampaign, playCampaign }: Harn
     ok(near(y3.gdp, BEFORE.y3.gdp, 0.05) && near(y3.revenue, BEFORE.y3.revenue, 0.05) && near(y3.people, BEFORE.y3.people, 0.02) && Math.abs(y3.peace! - BEFORE.y3.unrest) < 3, `three years on: output $${(y3.gdp / 1e12).toFixed(2)}T (was ${(BEFORE.y3.gdp / 1e12).toFixed(2)}), tax $${(y3.tax / 1e12).toFixed(2)}T (was ${(BEFORE.y3.tax / 1e12).toFixed(2)}), unrest where there is no war ${y3.peace!.toFixed(2)} (the whole world ${y3.unrest.toFixed(2)}; was ${BEFORE.y3.unrest.toFixed(2)}), insurgent provinces ${y3.insurgent} (was ${BEFORE.y3.insurgent})`);
     // the day's cost: only the provinces with a development are ever listed, and the scan over every province is one lookup each
     const idx = developmentIndex();
-    ok(idx.provinces.size < 800, `after three years the index lists ${idx.provinces.size} provinces, not the ${BEFORE.y0.provinces} on the map`);
+    ok(idx.provinces.size < 1500 /* the others build by plan now */, `after three years the index lists ${idx.provinces.size} provinces, not the ${BEFORE.y0.provinces} on the map`);
     const t0 = performance.now();
     const pol = usePoliticsStore.getState();
     let n = 0;

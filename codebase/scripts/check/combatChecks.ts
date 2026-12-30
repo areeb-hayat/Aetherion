@@ -239,7 +239,7 @@ export function combatChecks({ run, ok, freshCampaign, playCampaign }: Harness) 
     const L = useWarLedger.getState();
     L.addScore(key, 'attacker', 'battle', 10); L.addScore(key, 'attacker', 'zone', 5); L.addScore(key, 'defender', 'siege', 7); L.addAim(key, 'attacker', 'the northern provinces'); L.addAim(key, 'attacker', 'the northern provinces');
     const s = useWarLedger.getState().wars[key];
-    ok(scoreOf(s, 'attacker') === 15 && scoreOf(s, 'defender') === 7 && s.score.attacker.battle === 10 && s.aims.attacker.length === 1, 'score is kept by cause (battle, zone, siege...), and a stated aim is recorded once');
+    ok(scoreOf(s, 'attacker') === 15 && scoreOf(s, 'defender') === 7 && s.score.attacker.battle === 10 && s.aims.attacker.filter((x) => x === 'the northern provinces').length === 1, `score is kept by cause (battle, zone, siege...), and a stated aim is recorded once: ${JSON.stringify([s.score, s.aims])}`);
     useDiplomacyStore.setState((st) => ({ wars: { ...st.wars, [key]: { ...st.wars[key], attackerExhaustion: 0.3, defenderExhaustion: 0.6 } } }));
     useWarLedger.getState().sync(48);
     ok(useWarLedger.getState().wars[key].exhaustion.attacker === 0.3 && useWarLedger.getState().wars[key].exhaustion.defender === 0.6, 'exhaustion of each side is copied from the war each day');

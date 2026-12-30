@@ -30,7 +30,8 @@ export const CAMP = {
   /** Once the time is up. `cold` and `hunger` multiply the deaths; the rest is for 300,000 people. */
   late: { dead: 0.004, cold: 2.5, hunger: 2, sick: 0.12, support: 0.8, prestige: 0.6, anger: 1.5, unrest: 0.25, size: 300_000 },
   /** Sickness: from here an epidemic can break out among our own, from here in the province beside it; and how it is slowed. */
-  sick: { out: 0.6, beside: 0.9, chance: 0.35, calm: 0.35, rest: 10, hospital: 0.5, water: 0.7, full: 0.06, kills: 0.0015 },
+  /** `land`: turns until sickness can get out of another camp of the same country. */
+  sick: { land: 20, out: 0.6, beside: 0.9, chance: 0.35, calm: 0.35, rest: 10, hospital: 0.5, water: 0.7, full: 0.06, kills: 0.0015 },
   /** Of those whose home is safe, who go back; and turns until a place that was struck but not rebuilt is safe. */
   back: 0.08, safe: 26,
   /** Turns at Very good until it becomes the next thing; and the people a village needs to be a suburb, and a suburb to be a town. */
@@ -38,5 +39,5 @@ export const CAMP = {
   /** Refused at the border. */
   refuse: { dead: 0.03, prestige: 2, regard: -8, kin: -5, support: 0.6, onward: 0.6 },
   /** The others: how likely they put up a camp in a turn, from poor to rich; who is harsh; and how many of those they fail move on. */
-  others: { poor: 0.12, rich: 0.75, harsh: 0.35, refuse: 0.5, onward: 0.12 },
+  others: { /** Sickness in a camp at which they send wells and a clinic (the harsh do not), and at which they save again. */ wake: 0.3, calm: 0.03, poor: 0.12, rich: 0.75, harsh: 0.35, refuse: 0.5, onward: 0.12 },
 } as const;

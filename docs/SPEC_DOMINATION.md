@@ -998,6 +998,8 @@ From the third message, also mine:
 - Prices go half of the way to what supply and need ask for in a turn, and cheap wells close and open slowly, so that no price jumps up and down every turn.
 - Whoever walks out of a besieged city needs a camp in the next province, once they are 8,000.
 - The food figure at the top looks at the season the coming turn runs in.
+- Other countries send wells and a clinic to a camp once sickness rises there (the harsh do not), and sickness gets out of one camp in a country at most every twenty turns. Before this some sixty epidemics ran in the world at once; now about seven.
+- The same news from several countries is one line in the report after a turn.
 
 ---
 

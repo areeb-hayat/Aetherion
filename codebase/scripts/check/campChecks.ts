@@ -64,4 +64,11 @@ export function campChecks({ run, ok, freshCampaign }: { run: (n: string, f: () 
     freshCampaign('IND'); at(1); const dip = useDiplomacyStore.getState(); dip.addCasusBelli('RUS', 'UKR', 'test', 'refusedUltimatum'); dip.aiAct('RUS', 'UKR', 'declare_war', 'test'); const lostLand = land('UKR').slice(0, 6).map((p) => p.id); useUnitStore.setState((s) => { const control = { ...s.control }; for (const p of land('UKR').slice(0, 6)) control[p.id] = 'RUS'; return { control }; }); publishControl(new Map(), new Map([['RUS>UKR', lostLand]])); useRefugeeStore.setState({ lastMonth: 0 }); useRefugeeStore.getState().tick(720 * 2); const c = useRefugeeStore.getState().camps; ok(Object.keys(c).every((k) => c[k] >= 0), `${Object.keys(c).length} flows, none below nought`); ok(Object.values(C().groups).some((g) => g.home === 'UKR') || Object.keys(c).some((k) => k.startsWith('UKR>')), 'the war drives people out of Ukraine'); publishControl(new Map(), new Map());
     ok(campsOf('DEU').every((x) => x.run >= 1), 'who can pay runs them properly');
   });
+
+  run('camps: 8. the others send a clinic to a sick camp, and sickness gets out of one camp in a country at a time', () => {
+    freshCampaign('IND'); at(1); const pids = land('KEN').filter((p) => placesFor({ pid: p.id, nation: 'KEN' }).size).slice(0, 3).map((p) => p.id); for (const pid of pids) homeless.lost({ pid, n: 60_000, cause: 'war' }); for (let i = 2; i < 40 && campsOf('KEN').length < 2; i++) at(i);
+    const mine = campsOf('KEN'); ok(mine.length > 0, `${mine.length} camps in Kenya`); useCamps.setState((s) => ({ camps: Object.fromEntries(Object.entries(s.camps).map(([k, c]) => [k, c.nation === 'KEN' ? { ...c, run: 0, sick: 0.8 } : c])) }));
+    const w = Math.round(useSimStore.getState().gameHours / 168); for (let i = 1; i < 15; i++) at(w + i); const ill = useDisasters.getState().list.filter((d) => d.kind === 'fever' && d.nation === 'KEN').length;
+    ok(ill <= 1, `${ill} epidemic out of them in fourteen turns`); ok(campsOf('KEN').filter((c) => livesIn(c) > 0).every((c) => c.sick < 0.8), 'and they get better');
+  });
 }

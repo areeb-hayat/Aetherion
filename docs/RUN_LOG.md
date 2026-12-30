@@ -972,4 +972,4 @@ A program plays the running app with the mouse only (`scripts/play/campaign.mjs`
 |---|---|---|
 | Kenya (weak) | 60 | No dead end. Oil prices went up and down every turn: they now go half of the way. Every region's paper told the same stories: each now has its own. |
 | Pakistan (middle) | 90 | No dead end. "Confirm" for a loan opened behind the full page: a question now always lies in front. A good nobody sells to us showed an empty list: it now says who refuses and why. |
-| India (strong), at war with Pakistan from turn 6 | 110 | War, peace signed on the map, an epidemic, a vote ahead; no dead end and no error of the page. The papers told one text three times and put Morocco in Europe: mended. |
+| India (strong), at war with Pakistan from turn 6 | 110 | War, peace signed on the map, an epidemic, a vote ahead; no dead end and no error of the page. The papers told one text three times and put Morocco in Europe: mended. Sixty epidemics ran in the world at once, out of camps the others ran badly: they now send a clinic, and about seven run. |

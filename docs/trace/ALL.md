@@ -411,3 +411,4 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | Minorities ask for schools and holy places; fewer volunteers; half a heart against kin | `pleas: 4.` |
 | Police hold caught agents | `agents: 6.` |
 | Cyber command attacks grids and factories, and guards ours | `war model: runways, stocks` |
+| Others send a clinic to a sick camp; one epidemic out of the camps of a country at a time | `camps: 8.` |

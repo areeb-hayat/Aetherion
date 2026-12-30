@@ -179,7 +179,7 @@ function lifeOf(c: Camp, h: number, paid: boolean): void {
 }
 /** Sickness gets out of a camp, to our own people there and then to the province beside it. */
 function outbreak(pid: number, sick: number, h: number, calm: () => void): void {
-  const K = C.sick; if (sick < K.out || unit('ill', pid, h) > K.chance) return; const at = [pid, ...(sick >= K.beside ? [...neighbours(pid)].filter((q) => ours(q, prov(pid)!.nationId!)) : [])].find((q) => (S().ill[q] ?? -1e9) < h - K.rest * WEEK && !disasterAt(q)); if (at === undefined || !begin('fever', at, h, sick >= K.beside ? 1 : 0, false)) return;
+  const K = C.sick, land = prov(pid)?.nationId; if (sick < K.out || unit('ill', pid, h) > K.chance || Object.entries(S().ill).some(([q, t]) => t > h - K.land * WEEK && prov(Number(q))?.nationId === land)) return; const at = [pid, ...(sick >= K.beside ? [...neighbours(pid)].filter((q) => ours(q, prov(pid)!.nationId!)) : [])].find((q) => (S().ill[q] ?? -1e9) < h - K.rest * WEEK && !disasterAt(q)); if (at === undefined || !begin('fever', at, h, sick >= K.beside ? 1 : 0, false)) return;
   useCamps.setState((s) => ({ ill: { ...s.ill, [at]: h } })); calm();
 }
 /** The time is up and they still sleep outside. */
@@ -210,7 +210,8 @@ export function campsTurn(h: number): void {
 function liveOn(h: number): void {
   settle();
   const open = Object.values(S().camps).filter(isOpen), us = me(), purse = open.filter((c) => c.nation === us), sum = purse.reduce((t, c) => t + billOf(c).money, 0), can = sum <= useSimStore.getState().treasury; if (sum > 0 && can) spendTreasury(sum, 'home');
-  for (const c of open) lifeOf(c, h, c.nation === us ? can : livesIn(c) < 1 || aiPay(c.nation, billOf(c).money));
+  for (const c of open) if (c.nation !== us && !isHarsh(c.nation)) { const O = C.others, low = usual(c.nation), run = c.sick > O.wake ? Math.max(1, low) : c.sick < O.calm ? low : c.run; if (run !== c.run) putCamp({ ...c, run }); }
+  for (const c of open.map((x) => S().camps[x.id] ?? x)) lifeOf(c, h, c.nation === us ? can : livesIn(c) < 1 || aiPay(c.nation, billOf(c).money));
   for (const g of Object.values(S().groups)) { if (g.border) { if (h >= g.due) refuse(g.id); continue; } if (g.nation !== us) theirs(g, h); const x = S().groups[g.id]; if (x && h >= x.due) lateFor(x, h); }
 }
 /** The camp is gone: whoever lived in it stands outside again. */
