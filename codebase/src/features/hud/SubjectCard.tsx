@@ -1,4 +1,9 @@
 /** The card beside the map when something of the top bar is asked for (docs/SPEC_SHIP.md 5): what comes in, what goes out, how long it lasts. The map shows where. */
+import { CAUSE_WORDS, deadOf, type Cause } from '@/store/census';
+import { isShade, SHADE_COLOR, shadeOf, type ShadeId } from '@/store/shades';
+import { mapControl, onMapFrame } from '@/map/mapControl';
+import { DRAWINGS } from '@/config/mapArt';
+import { useEffect } from 'react';
 import { useMemo, useState } from 'react';
 import { DESIGNS } from '@/config/armsDictionary';
 import { amountNumber, amountOf } from '@/lib/amount';
@@ -128,6 +133,20 @@ function InfluenceFacts({ me }: { me: string }) {
     {log.length > 0 && <><Head>Spent lately</Head>{log.map((e, i) => <p key={i} className="flex min-h-8 items-center justify-between gap-2 border-b border-th-hair py-1 text-th-row last:border-b-0"><span className="min-w-0">{e.why}</span><b>{one(e.delta)}</b></p>)}</>}
   </div>);
 }
+/** What the colours on the map say: of the provinces from far, of the zones close by. */
+function ShadeKey({ id }: { id: ShadeId }) {
+  const light = useSettingsStore((s) => s.light), [close, setClose] = useState(false), C = SHADE_COLOR[id][light], say = id === 'money' ? money : compact;
+  useEffect(() => { const look = () => setClose(mapControl.altitude() < DRAWINGS.zones); look(); return onMapFrame(look); }, []);
+  const s = shadeOf(id), cuts = close ? s.zoneCuts : s.cuts;
+  return (
+    <div data-testid="shade-key" className="mb-3">
+      <Head>{`${id === 'money' ? 'What a' : 'People in a'} ${close ? 'zone' : 'province'}${id === 'money' ? ' makes, a turn' : ''}`}</Head>
+      <div className="flex border border-th-ink">{[0, ...cuts].map((_, i) => <i key={i} className="h-4 flex-1" style={{ background: C[i] }} />)}</div>
+      <div className="flex text-th-micro">{[0, ...cuts].map((n, i) => <span key={i} className="flex-1">{i ? say(n) : 'fewer'}</span>)}</div>
+      {!close && <p className="mt-2 text-th-micro text-th-muted">Come closer to see every zone.</p>}
+    </div>
+  );
+}
 function Value({ id }: { id: ValueId }) {
   const me = playerActor() ?? '', now = valuesNow(), v = VALUES[id], h = useSimStore.getState().gameHours, places = placesOf(id);
   if (!now) return null;
@@ -135,6 +154,8 @@ function Value({ id }: { id: ValueId }) {
   return (
     <CardFrame title={v.label} icon={<Painted name={v.icon} size={32} />} onClose={close}>
       <p className="mb-3 text-th-title font-semibold">{text}</p>
+      {isShade(id) && <ShadeKey id={id} />}
+      {id === 'people' && (() => { const l = (Object.entries(deadOf(me)) as [Cause, number][]).sort((a, b) => b[1] - a[1]); return l.length > 0 && <div data-testid="people-dead" className="mb-3"><Head>Killed so far</Head>{l.map(([k, n]) => <p key={k} className="flex min-h-6 items-center justify-between gap-2 text-th-row"><span>{CAUSE_WORDS[k]}</span><b className="text-th-war">{compact(n)}</b></p>)}</div>; })()}
       <LastTurn id={id} />
       {id === 'money' && (() => { const lines = nextTurnMoney().lines, top = Math.max(1, ...lines.map((l) => Math.abs(l.amount))); return lines.map((l) => <BarRow key={l.label} icon={l.amount < 0 ? 'council' : 'money'} label={l.label} value={Math.abs(l.amount)} of={top} text={signedMoney(l.amount)} tone={l.amount < 0 ? 'war' : 'good'} />); })()}
       {id === 'unrest' && (() => { const parts = angerCauses(popFactsFor(me, h), now.unrest), top = Math.max(1, ...parts.map((x) => Math.abs(x.points))); return <><h3 className="mb-1 text-th-row font-semibold">Why</h3>{parts.map((x) => <BarRow key={x.label} icon={x.points > 0 ? 'grumbling' : 'calm'} label={x.label} value={Math.abs(x.points)} of={top} text={`${x.points < 0 ? '−' : '+'}${Math.round(Math.abs(x.points))}`} tone={x.points > 0 ? 'war' : 'good'} />)}<Head>Who is angry</Head></>; })()}

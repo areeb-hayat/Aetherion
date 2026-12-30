@@ -1,4 +1,5 @@
 /** What can lie on the table (Table.tsx), one thing at a time: an order to confirm, a base, a unit, several units, a place, the week, or the notices that wait. Each is a row of sheets of the same height. */
+import { zonePeople } from '@/store/census';
 import { baseZones } from '@/store/baseZones';
 import { heldWords } from '@/store/heldWords';
 import { knownFor } from '@/features/district/Landmarks';
@@ -32,7 +33,7 @@ import { waterZone } from '@/sim/waterZones';
 import { GroupOrders, groupSays, InGroup } from '@/features/units/ArmyGroup';
 import { useStanding } from '@/store/standing';
 import { fedWords } from '@/store/supplyLines';
-import { isLake, zonesOf, type Zone } from '@/sim/zones';
+import { isLake, zonesOf, type Zone, zoneName } from '@/sim/zones';
 import { mainZone } from '@/store/zonePlace';
 import { besiegedZones, zoneHealth } from '@/store/zoneSiege';
 import { townHealth } from '@/store/townHealth';
@@ -295,7 +296,8 @@ export function ZoneRow({ pid, zone }: { pid: number; zone: Zone }) {
   const res = dep && resourceById.get(dep.res), works = dep && worksFor(dep.res);
   return (
     <>
-      <Dealt><Head title={town ? `${p.name}, the town` : `${isLake(zone) ? 'Lake' : TERRAIN_NAMES[zone.t] ?? zone.t}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} onMore={() => openPlace('overview')}>
+      <Dealt><Head title={town ? `${p.name}, the town` : `${!isLake(zone) && zoneName(zone) || (isLake(zone) ? 'Lake' : TERRAIN_NAMES[zone.t] ?? zone.t)}, ${p.name}`} flag={nation ? nation.flag ?? null : undefined} close={clearDesk} onMore={() => openPlace('overview')}>
+        {!isLake(zone) && p.nationId && <p className="dim" data-testid="zone-people">{compact(Math.round(zonePeople(zone.id)))} people live here</p>}
         {taken && <p className={`font-semibold ${taken.lost ? 'text-th-war' : ''}`} data-testid="held-words">{taken.text}</p>}
         {res && <p className="dim" data-testid="zone-ground">{isLake(zone) && res.id === 'fish' ? (stands.some((d) => d.state !== 'building') ? 'Boats fish here' : 'Fish in the lake: a fishing harbour can stand here') : stands.some((d) => d.state !== 'building') ? `${res.name} is dug here` : `${res.name} in the ground${works ? `: a ${works.toLowerCase()} would dig it` : ''}`}</p>}
         {!res && !stands.length && !town && !damAtWall(zone.id) && !damOfBasin(zone.id) && <p className="dim">Nothing is built here</p>}

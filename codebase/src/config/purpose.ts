@@ -20,7 +20,7 @@ export const PURPOSE: Readonly<Record<string, string>> = {
   'AIR-04': 'Shoots down aircraft before they arrive. Carries nothing for the ground.',
   'ATK-03': 'Strikes the ground before radar sees it.',
   'ATK-04': 'Circles over a battle and shoots at soldiers. Only under a sky that is ours.',
-  'DRN-01': 'Hunts tanks all day with no pilot to lose.',
+  'DRN-01': 'Hunts tanks for hours with no pilot to lose.',
   'DRN-03': 'So many at once that air defences run out of shots.',
   'NAV-12': 'Sinks bigger ships close to our coast. One hit sinks it.',
   'NAV-13': 'Shields a whole fleet and fires at the coast.',

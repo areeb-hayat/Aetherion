@@ -21,7 +21,7 @@ type Tools = { run: (n: string, f: () => void) => void; ok: (c: boolean, m: stri
 /** Everything in plenty. */
 export const addStock = (n: string, v = 5000): void => useStockpiles.setState((s) => ({ stock: { ...s.stock, [n]: Object.fromEntries(STOCK_IDS.map((id) => [id, v])) }, rev: s.rev + 1 }));
 let seq = 0;
-const put = (n: string, code: string, k = 1) => { for (let i = 0; i < k; i++) { const pid = provincesOf(n)[i % provincesOf(n).length], d = BUILDING_BY_CODE.get(code)!; useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `${pid}:${code}#r${++seq}`, code, pid, nation: n, since: 0, doneAt: 0, cost: d.cost, days: d.days }] } })); } };
+export const put = (n: string, code: string, k = 1) => { for (let i = 0; i < k; i++) { const pid = provincesOf(n)[i % provincesOf(n).length], d = BUILDING_BY_CODE.get(code)!; useBuildingStore.setState((s) => ({ sites: { ...s.sites, [pid]: [...(s.sites[pid] ?? []), { id: `${pid}:${code}#r${++seq}`, code, pid, nation: n, since: 0, doneAt: 0, cost: d.cost, days: d.days }] } })); } };
 const clear = (n: string, code: string) => useBuildingStore.setState((s) => ({ sites: Object.fromEntries(Object.entries(s.sites).map(([p, l]) => [p, l.filter((x) => x.nation !== n || x.code !== code)])) }));
 
 export function researchChecks({ run, ok, freshCampaign }: Tools) {

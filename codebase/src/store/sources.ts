@@ -2,6 +2,7 @@
  * Where a thing comes from and where more could come from (docs/SPEC_SHIP.md 5): behind a click on the top bar. The map shows the
  * places in rings, the card beside it the sums. It reads and changes nothing.
  */
+import { shadeAmount } from '@/store/shades';
 import { BUILDING_BY_CODE, BUILDING_BY_NAME } from '@/config/buildings';
 import { WORKS } from '@/config/armsDictionary';
 import { AMMO_RULES, STOCK_IDS, type StockId } from '@/config/stockpiles';
@@ -22,8 +23,6 @@ import { deals, flowsNow, takenDeposits } from '@/store/stockpiles';
 import { ways } from '@/store/tradeLanes';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
-import { provinceGdp } from '@/sim/economy';
-import { growthFactor, yearsElapsed } from '@/sim/growth';
 import { capitalProvinceOf } from '@/sim/territory';
 
 export interface Source { pid: number; /** What it gives a turn (or holds). */ amount: number; works: boolean }
@@ -101,8 +100,7 @@ export function suppliesOf(id: StockId, me = playerActor() ?? ''): Supply[] {
 /** The same for a value of the country: the places that weigh most in it. */
 export function placesOf(id: ValueId, me = playerActor() ?? '', most = 24): { pid: number; amount: number }[] {
   const w = useWorldStore.getState().provinces, ours = provincesOf(me).filter((p) => !w.get(p)?.isSea), top = (f: (p: number) => number, least = 0) => ours.map((pid) => ({ pid, amount: f(pid) })).filter((x) => x.amount > least).sort((a, b) => b.amount - a.amount || a.pid - b.pid).slice(0, most);
-  if (id === 'money') { const k = growthFactor(me, yearsElapsed(useSimStore.getState().gameHours)) / 52; return top((p) => { const d = w.get(p)!; return provinceGdp(d.nationId, d.data.population, d.data.economy.resourceOutput) * k; }); }
-  if (id === 'people') return top((p) => w.get(p)?.data.population ?? 0);
+  if (id === 'money' || id === 'people') return top((p) => shadeAmount(id, p));
   if (id === 'unrest' || id === 'support') { const st = usePoliticsStore.getState(); return top((p) => st.unrestOf(w.get(p)!), 25); }
   if (id === 'soldiers') {
     const at = new Map<number, number>();

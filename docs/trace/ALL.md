@@ -150,7 +150,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 21.5 | Order what a seller has the design and the plant for; the promise; their needs first | S7c, A4 | `deals: units ordered`, `arms: 19.`, `arms: 20.`, `play: aircraft ordered` |
 | 21.6 | Buy, swap or work on knowledge together; steal it | S7c | `deals: knowledge is bought`, `play: aircraft ordered` |
 | 21.7 | The card lists the acts; the desk answers live; the advisor suggests a deal | S13, final pass | `hud: 3.`, `hud: 6.`, `deals: how close we are` |
-| 22.1 | Land taken: yield, police, a unit, rebels, requisition, annexing | S12 | `govern: 1.`, `govern: 2.`, `govern: 3.`, `govern: 4.` |
+| 22.1 | Land taken: yield, police, a unit, rebels, requisition, annexing | S12 | `govern: 1.`, `govern: 2.`, `pillage: 1.`, `govern: 4.` |
 | 22.2 | People of service age, calling up, volunteers or draft, war factories | S12 | `govern: 5.`, `govern: 6.`, `govern: 7.` |
 | 22.3 | Morale of a unit; veterans hold longer; it routs or gives up | S3 | `competence and unit state`, `ground battles: phases` |
 | 22.3 | The will of the nation, and talks when it is gone | S7 | `statecraft: a whole war`, `interlock: an army needs people` |

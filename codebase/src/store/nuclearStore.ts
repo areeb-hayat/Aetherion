@@ -26,6 +26,7 @@
  *  reason does, or under an ultimatum — from the player (`demandHalt`) or from
  *  the strongest nuclear power that has seen its missiles.
  */
+import { blame } from '@/store/warfare';
 import { ruin, useBuildingStore, type Site } from '@/store/buildings';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { WAR_RULES } from '@/config/war';
@@ -120,9 +121,6 @@ interface NuclearState {
   fallout: Record<number, Fallout>;
   /** The fall in world trade the last detonation left. */
   tradeShock: TradeShock | null;
-  /** One-shot multipliers on a nation's growth scar — what a strike destroyed
-   *  of its economy. Consumed by economyStore, like a peace's. */
-  scarHits: Record<string, number>;
   /** MOTIVE: gameHours of the last annexation already read for a defeat. */
   lastLossSeen: number;
   /** MOTIVE: why each AI programme began. A seeded one (Iran's) has none,
@@ -151,7 +149,6 @@ interface NuclearState {
   strike: (kind: StrikeKind, foe: string, zone: number, carrier?: string) => { ok: boolean; reason?: string; says?: string };
   /** Our word on what is flying at us: answer with everything, with one, or not at all; then it lands. */
   meet: (how: 'all' | 'one' | 'none') => void;
-  takeScarHit: (id: string) => number | null;
   tickNuclear: (gameHours: number) => void;
   /** The same in small bites, for the scheduler. */
   nuclearDay: (gameHours: number) => Bits;
@@ -180,7 +177,7 @@ function notify(severity: Severity, headline: string, detail?: string) {
 function seeded(): Record<string, Programme> {
   return { IRN: { nation: 'IRN', stage: 1, began: { 1: -2 * 360 * DAY } } };
 }
-const fresh = () => ({ programmes: seeded(), responded: {}, used: [], incoming: [], bans: {}, asked: {}, renounced: {}, winter: 0, fallout: {}, tradeShock: null, scarHits: {}, lastLossSeen: 0, motives: {}, demanded: {}, warned: {}, fired: {}, rev: 0 });
+const fresh = () => ({ programmes: seeded(), responded: {}, used: [], incoming: [], bans: {}, asked: {}, renounced: {}, winter: 0, fallout: {}, tradeShock: null, lastLossSeen: 0, motives: {}, demanded: {}, warned: {}, fired: {}, rev: 0 });
 /** How far a country has come, read off what it does (config STAGES). */
 export function stageNow(n: string): number {
   const have = warheadsOf(n); if (have >= NUCLEAR.minimumDeterrent) return 5;
@@ -250,15 +247,6 @@ export const useNuclearStore = create<NuclearState>()(
         const me = playerActor(), blows = get().incoming; if (!me || !blows.length) return;
         if (how !== 'none') for (const by of new Set(blows.map((b) => b.by))) answerAll(me, by, blows.find((b) => b.by === by)!, how === 'all' ? Infinity : 1);
         landIncoming();
-      },
-
-      takeScarHit: (id) => {
-        const v = get().scarHits[id];
-        if (v == null) return null;
-        const scarHits = { ...get().scarHits };
-        delete scarHits[id];
-        set({ scarHits });
-        return v;
       },
 
       canDemand: (target) => {
@@ -464,7 +452,6 @@ export const useNuclearStore = create<NuclearState>()(
         used: s.used, incoming: s.incoming, bans: s.bans, asked: s.asked, renounced: s.renounced, winter: s.winter,
         fallout: s.fallout,
         tradeShock: s.tradeShock,
-        scarHits: s.scarHits,
         warned: s.warned,
         fired: s.fired,
         lastLossSeen: s.lastLossSeen,
@@ -624,7 +611,7 @@ function land(b: Incoming, on: string): string {
   const d = useDiplomacyStore.getState(), aim = zoneById(b.zone), at = now(), me = playerActor(); if (!aim) return '';
   const { by, kind } = b, { provinces } = useWorldStore.getState();
   const rings = blastRings(kind, aim), zones = rings.flat(), wind = downwind(kind, aim), town = zones.some((z) => z.g.includes('urban'));
-  let killed = 0, theirs = 0;
+  let killed = 0;
   const fallout = { ...useNuclearStore.getState().fallout }, hit: number[] = [];
   const ash = (id: number, k: number, own: number[], blown: number[]) => {
     const was = fallout[id], keep = (l: number[] | undefined) => (l ?? []).filter((z) => hotTurns(id, z, at) > 0), weight = (x: StrikeKind) => KINDS.indexOf(x);
@@ -632,7 +619,7 @@ function land(b: Incoming, on: string): string {
   };
   for (const [id, k] of applyBlast(by, kind, rings, at)) {
     const holder = provinces.get(id)?.nationId;
-    killed += k; if (holder === on) theirs += k; hit.push(id);
+    killed += k; if (holder) blame(by, holder, k); hit.push(id);
     ash(id, k, zones.filter((z) => z.p === id).map((z) => z.id), wind.filter((z) => z.p === id).map((z) => z.id));
     // a country that has nothing to do with this war has been bombed too
     if (holder && holder !== on && holder !== by && !useDiplomacyStore.getState().wars[pairKey(by, holder)]) useDiplomacyStore.getState().applyDelta(holder, by, FIRST_USE.bystander);
@@ -640,11 +627,9 @@ function land(b: Incoming, on: string): string {
   for (const id of new Set(wind.map((z) => z.p))) if (!hit.includes(id)) ash(id, 0, [], wind.filter((z) => z.p === id).map((z) => z.id));
   recordStrike({ kind: 'nuke', side: by, against: on, targetPid: aim.p, targetZone: aim.id, zones: zones.map((z) => z.id), unitType: kind, at, outcome: 'hit', note: `${STRIKE_LABEL[kind]} on ${zoneWords(aim)}` });
   const war = d.wars[b.pk], side = war && sideOf(war, by); if (side) d.bendWar(b.pk, (w) => strikeWar(w, kind, side));
-  // what it destroyed of the economy: the output of the people it killed, as a share of the country's
-  const pop = getNationStat(on)?.population ?? 0, lost = pop > 0 ? Math.min(0.9, theirs / pop) : 0;
   useNuclearStore.setState((s) => ({
     used: [...s.used, { at, by, on, kind, town }], fallout, tradeShock: deepenTradeDrop(s.tradeShock, kind, at),
-    scarHits: lost > 0 ? { ...s.scarHits, [on]: (s.scarHits[on] ?? 1) * (1 - lost) } : s.scarHits, rev: s.rev + 1,
+    rev: s.rev + 1, // (what the dead made is gone with them: store/census)
   }));
   invalidateForces(); useNuclearStore.getState().publish();
   const where = hit.map((id) => provinces.get(id)?.name ?? '').filter(Boolean).slice(0, 4).join(', '), says = `${zoneWords(aim)}${hit.length > 1 ? ` (${where})` : ''}: about ${compact(killed)} dead.`;

@@ -8,6 +8,7 @@
  * from the campaign start by `sim/growth`, so an AI nation queried in game-year
  * twelve reports a twelve-years-grown economy, not its opening figure.
  */
+import { census } from '@/sim/censusChannel';
 import { atHome, newLandLost } from '@/sim/homeChannel';
 import { occupationMult } from '@/sim/occupationChannel';
 import { tradeKeptOf } from '@/sim/tradeChannel';
@@ -27,7 +28,8 @@ import { boostFactor } from '@/store/boosts';
 export function populationNow(id: string): number {
   const s = getNationStat(id);
   // ...and the households the jobs of what it built have drawn in (config/developments)
-  return s ? s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) + effectsOf(id).people : 0;
+  // ...less the dead and those who left (store/census)
+  return s ? Math.max(0, s.population * populationFactor(id, yearsElapsed(useSimStore.getState().gameHours)) + effectsOf(id).people - census.lostOf(id)) : 0;
 }
 
 export function growthMultiplier(id: string, scar = 1): number {

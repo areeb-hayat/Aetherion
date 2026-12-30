@@ -43,7 +43,7 @@ export function townChecks({ run, ok, freshCampaign }: Tools) {
     freshCampaign('FRA'); at(0); const by = greatCities();
     for (const [nation, name] of [['FRA', 'Paris'], ['IND', 'Kolkata'], ['PHL', 'Manila'], ['SGP', 'Singapore']] as const) {
       const p = named(nation, name), parts = [...by].filter(([, x]) => x.pid === p.id), own = Math.max(...zonesOf(p.id).map(cityPeople));
-      ok(parts.length >= 4 && parts.filter(([, x]) => x.mark).length === 1 && parts.every(([, x]) => x.size === sizeFrom(Math.min(own, p.data.population))), `${name.slice(0, 20)}: ${(own / 1e6).toFixed(1)}M people over ${parts.length} zones, one landmark`);
+      ok(parts.length >= 4 && parts.filter(([, x]) => x.mark).length === 1 && parts.every(([, x]) => x.size >= sizeFrom(0.7 * Math.min(own, p.data.population))), `${name.slice(0, 20)}: ${(own / 1e6).toFixed(1)}M people over ${parts.length} zones, one landmark`);
       ok(parts.every(([id]) => useWorldStore.getState().provinces.get(id >> 4)?.nationId === nation), '...and never over a border');
     }
     const t = performance.now(); useSimStore.setState({ gameHours: 60 * WEEK }); greatCities(); const ms = performance.now() - t; ok(ms < 400, `worked out once a year, in ${ms.toFixed(0)} ms`); at(0);

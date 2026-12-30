@@ -89,7 +89,7 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
     const live = MODELS.filter((m) => !isRetired(m.code) && SPEC_BY_CODE.has(m.code));
     ok(live.every((m) => PURPOSE[m.code]), `all ${live.length} have a purpose (${live.filter((m) => !PURPOSE[m.code]).map((m) => m.name).join(', ') || 'none missing'})`);
     ok(Object.keys(DESIGNS).every((d) => PURPOSE[d] || domainOfType(MODELS.find((m) => m.code === d)?.type ?? 'INFANTRY') === 'land' && PURPOSE[d] !== undefined), 'and so has everything a factory makes');
-    ok(live.every((m) => purposeOf(m.code).length <= 130 && !WORDS.test(purposeOf(m.code))), 'in one plain line');
+    ok(live.every((m) => purposeOf(m.code).length <= 130 && !WORDS.test(purposeOf(m.code))), `in one plain line: ${live.filter((m) => purposeOf(m.code).length > 130 || WORDS.test(purposeOf(m.code))).map((m) => `${purposeOf(m.code).length} ${purposeOf(m.code)}`).join(' / ')}`);
     ok(new Set(live.map((m) => PURPOSE[m.code])).size === live.length, 'no two the same');
     ok(bestAgainst('HEL-01').join() === 'tanks' && bestAgainst('AIR-02').join() === 'aircraft' && bestAgainst('BMB-02').join() === 'buildings', 'a helicopter hunts tanks, a fighter aircraft, a bomber buildings');
   });

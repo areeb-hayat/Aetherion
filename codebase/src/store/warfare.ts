@@ -4,6 +4,8 @@
  * cyber attacks and civilian harm. The player and the AI go through the same
  * functions. Persisted ('aetherion-warfare').
  */
+import { die } from '@/store/census';
+import { peopleOf } from '@/store/provinceLife';
 import { work } from '@/sim/buildingChannel';
 import { skyClosed } from '@/store/tradeState';
 import { hosts } from '@/sim/leaseChannel';
@@ -273,12 +275,14 @@ export function cyberAttack(pid: number, nation = playerActor() ?? ''): { ok: bo
 /* -- civilian harm ------------------------------------------------------------ */
 
 /** Record the civilians a strike killed, and what the world makes of it. */
-export const harmOf = (pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number => Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * HARM[how] * Math.min(1, targetLoss) * (1 - work.duty(controllerOf(pid), 'dead', pid)));
-export function civilianHarm(by: string, victim: string, pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number {
-  const dead = harmOf(pid, how, targetLoss); if (dead > 0) bumpAnger(pid, by, Math.min(12, 1 + dead / 100));
+export const harmOf = (pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number): number => Math.round(peopleOf(pid) * HARM[how] * Math.min(1, targetLoss) * (1 - work.duty(controllerOf(pid), 'dead', pid)));
+export function civilianHarm(by: string, victim: string, pid: number, how: 'air' | 'missile' | 'infra', targetLoss: number, zone?: number): number {
+  const dead = die(pid, harmOf(pid, how, targetLoss), 'war', zone); if (dead > 0) bumpAnger(pid, by, Math.min(12, 1 + dead / 100));
   return civiliansKilled(by, victim, dead);
 }
 
+/** Lay `dead` civilians at a country's door, without a word from the world (nuclear weapons are judged on their own). */
+export const blame = (by: string, victim: string, dead: number): void => { if (dead > 0 && by !== victim) useWarfare.setState((s) => ({ harm: { ...s.harm, [`${by}>${victim}`]: (s.harm[`${by}>${victim}`] ?? 0) + dead } })); };
 /** `dead` civilians of `victim` laid at `by`'s door (strikes and sieges alike), and the condemnation each round number of them brings. */
 export function civiliansKilled(by: string, victim: string, dead: number): number {
   if (dead <= 0) return 0;

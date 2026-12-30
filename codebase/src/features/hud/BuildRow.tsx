@@ -16,7 +16,7 @@ import { money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { mapControl } from '@/map/mapControl';
 import { isCoastal } from '@/sim/infrastructure';
-import { zonesOf, type Zone } from '@/sim/zones';
+import { zonesOf, type Zone, zoneName } from '@/sim/zones';
 import { afterSays, outlook, priceEach, priceSays, type Price } from '@/store/works';
 import { stockToBuild } from '@/sim/developments';
 import { buildOptions, priceOfBuild, revenueOf, useBuildingStore, zoneChoices } from '@/store/buildings';
@@ -97,7 +97,7 @@ export function BuildRow({ pid, at, onDone }: { pid: number; at?: number; onDone
           <Shot src={code ? shotOfBuilding(code) : shotOfBase(base!)} className="where-shot" />
           {[...free, ...shut].map(({ zone: z, reason }) => { const raw = depositOn(pid, z.id); return (
             <button key={z.id} data-plain data-order={`Build ${name.toLowerCase()}`} aria-disabled={!!reason} onMouseEnter={() => { if (code && shieldKm(code)) showCover(z.id, shieldKm(code)!, me); }} onMouseLeave={() => showCover(null)} onClick={() => place(z.id)} className={`paper sheet-press zone ${reason ? 'tile-off' : ''}`}>
-              <b>Zone {all.findIndex((x) => x.id === z.id) + 1}</b><span>{(z.n ?? z.t.toLowerCase().replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase())}{z.g.length ? `, ${z.g.join(', ')}` : ''}</span>
+              <b>{zoneName(z) ?? `Zone ${all.findIndex((x) => x.id === z.id) + 1}`}</b><span>{(z.t.toLowerCase().replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase())}{z.g.length ? `, ${z.g.join(', ')}` : ''}</span>
               {raw && <span className="flex items-center gap-1"><RawIcon res={raw.res} size={16} />{reason === 'Already built on' ? '' : worksFor(raw.res) ?? ''}</span>}<span className={reason ? 'tile-why' : 'tile-gain'}>{reason ?? ((g) => (g ? `+${amountGoods(g.id, g.perTurn)} a turn` : 'Free'))(code ? earningsOf(code, pid, z.id).stock.find((x) => x.from !== 'factory' && x.from !== 'saved') : undefined)}</span>
             </button>); })}
         </div>

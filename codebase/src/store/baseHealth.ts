@@ -42,12 +42,12 @@ export function hitBase(pid: number, kind: InstallationKind, loss: number): { he
   return { health, out: !was.out && health <= BASE.outAt, did: was.turns !== null ? 'undone' : !was.out && health <= BASE.outAt ? 'damaged' : 'worse' };
 }
 /** Nothing is left of it: it has to be built again. */
-export function destroyBase(pid: number, kind: InstallationKind): void {
+export function destroyBase(pid: number, kind: InstallationKind, quiet = false): void {
   const k = keyOf(pid, kind), base = useUnitStore.getState().installations.find((i) => i.province === pid && i.kind === kind);
   forget([`mend:${k}`]); put(k, null);
   if (!base) return;
   useUnitStore.setState((s) => ({ installations: s.installations.filter((i) => i !== base), rev: s.rev + 1 }));
-  if (base.nation === playerActor()) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', severity: 'HIGH', headline: `${INSTALLATION_LABEL[kind]} destroyed in ${useWorldStore.getState().provinces.get(pid)?.name}`, detail: 'Nothing of it can be saved: it has to be built again. What was stationed there needs another base.' });
+  if (base.nation === playerActor() && !quiet) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(now()), category: 'MILITARY', severity: 'HIGH', headline: `${INSTALLATION_LABEL[kind]} destroyed in ${useWorldStore.getState().provinces.get(pid)?.name}`, detail: 'Nothing of it can be saved: it has to be built again. What was stationed there needs another base.' });
 }
 /** A base being built here, on this zone; hit, it is lost with what was paid. (Only ours are built piece by piece.) */
 export const baseSite = (pid: number, zone?: number): InstallationKind | null => { const s = useUnitStore.getState(); return s.building[pid] === undefined || (zone !== undefined && s.baseAt[pid] !== undefined && s.baseAt[pid] !== zone) ? null : s.makes[pid] ?? 'ACADEMY'; };

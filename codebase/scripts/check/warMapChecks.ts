@@ -141,17 +141,17 @@ export function warMapChecks(run: Run, ok: Ok, freshCampaign: (id: string) => vo
     for (const [me, foe] of [['IND', 'PAK'], ['RUS', 'UKR'], ['CHN', 'IND']] as const) {
       freshCampaign(me); resetWarMap(); useDiplomacyStore.getState().addCasusBelli(me, foe, 'testing'); useDiplomacyStore.getState().act('declare_war', foe); days(1);
       const sent = new Set<string>(); let n = 0;
-      const watch: { target: number; plan: ReturnType<typeof assaultPlan>; ids: string[]; a: Map<string, number>; d: Map<string, number>; on: boolean; over: boolean }[] = [];
+      const watch: { target: number; plan: ReturnType<typeof assaultPlan>; ids: string[]; a: Map<string, number>; d: Map<string, number>; was: Map<string, number>; on: boolean; over: boolean }[] = [];
       for (const target of frontierWith(foe, me).filter((p) => controllerOf(p) === foe && land(foe).some((u) => u.location === p))) {
         const ids = land(me).filter((u) => !sent.has(u.id) && !u.order && neighbours(u.location).includes(target) && ROLES[u.type]?.holds && marchLeft(u) === 168).slice(0, 1 + (n % 4)).map((u) => u.id); if (!ids.length) continue;
         const plan = assaultPlan(ids, target); if (!plan.ok || !launchAssault(ids, target).ok) continue;
-        ids.forEach((i) => sent.add(i)); n++; watch.push({ target, plan, ids, a: new Map(), d: new Map(), on: false, over: false }); if (n >= 10) break;
+        ids.forEach((i) => sent.add(i)); n++; watch.push({ target, plan, ids, a: new Map(), d: new Map(), was: new Map(land(me).filter((u) => ids.includes(u.id)).map((u) => [u.id, u.strength])), on: false, over: false }); if (n >= 10) break;
       }
       for (let i = 0; i < 45 && watch.some((w) => !w.over); i++) {
         days(1);
         for (const w of watch) {
           const t = battleAt(w.target) as { tale?: { units: Record<string, { side: 'a' | 'd'; lost: number }> } } | undefined;
-          if (t?.tale) { w.on = true; for (const [id, u] of Object.entries(t.tale.units)) (u.side === 'a' ? w.a : w.d).set(id, u.lost); } else if (w.on || i > 12) w.over = true;
+          if (t?.tale) { w.on = true; for (const [id, u] of Object.entries(t.tale.units)) (u.side === 'a' ? w.a : w.d).set(id, u.lost); } else if (w.on || i > 12) { if (w.on && !w.over) for (const [id, s] of w.was) w.a.set(id, Math.max(w.a.get(id) ?? 0, 1 - (land(me).find((u) => u.id === id)?.strength ?? 0) / s)); w.over = true; } // (its last day is in no tale: read off the units)
         }
       }
       for (const w of watch) if (w.on && w.a.size && w.d.size) {

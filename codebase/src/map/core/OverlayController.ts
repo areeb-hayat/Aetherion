@@ -105,7 +105,7 @@ export class OverlayController {
     const asked = lit ? null : useAsked.getState().asked;
     if (asked) {
       const A = MAP_LIGHT[useSettingsStore.getState().light].asked, made = hexToRgb(A.made), could = hexToRgb(A.could), rest = hexToRgb(A.rest), far = hexToRgb(A.far), me = playerActor();
-      for (const p of this.provinces) { const c = asked.made.has(p.id) ? made : asked.could.has(p.id) ? could : p.nationId === me ? rest : far, o = p.id * 4; buf[o] = c.r; buf[o + 1] = c.g; buf[o + 2] = c.b; buf[o + 3] = p.isSea ? 0 : 1; }
+      for (const p of this.provinces) { const own = asked.tint?.get(p.id), c = own ? hexToRgb(own) : asked.made.has(p.id) ? made : asked.could.has(p.id) ? could : p.nationId === me ? rest : far, o = p.id * 4; buf[o] = c.r; buf[o + 1] = c.g; buf[o + 2] = c.b; buf[o + 3] = p.isSea ? 0 : 1; }
       return;
     }
     for (const p of this.provinces) {

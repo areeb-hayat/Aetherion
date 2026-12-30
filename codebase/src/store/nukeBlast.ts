@@ -1,8 +1,8 @@
 /** What a nuclear weapon does where it falls: the zone it is aimed at and those round it, whoever holds them and whichever province or country they are in. Nothing that was built there is left to
  *  repair: it has to be built again, once the ground can be worked. Who may fire, and what the world answers, is store/nuclearStore. */
+import { die, zonePeople } from '@/store/census';
 import { FIRST_USE, NUKE_BLAST, type StrikeKind } from '@/config/nuclear';
 import { INSTALLATION_LABEL, WORKS_AS } from '@/config/installations';
-import { STRIKE } from '@/config/strikes';
 import { struckBy } from '@/sim/dams';
 import { isLake, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { capitalProvinceOf } from '@/sim/territory';
@@ -39,13 +39,7 @@ export function downwind(kind: StrikeKind, zone: Zone): Zone[] {
   }
   return out;
 }
-/** The share of a province's people who live on one of its zones. */
-export function peopleShare(z: Zone): number {
-  const all = zonesOf(z.p).filter((x) => !isLake(x)), city = all.filter((x) => x.g.includes('urban')).length, inCity = z.g.includes('urban');
-  if (!city || city === all.length) return 1 / Math.max(1, all.length);
-  return inCity ? STRIKE.people.city / city : (1 - STRIKE.people.city) / (all.length - city);
-}
-const peopleOf = (z: Zone) => (useWorldStore.getState().provinces.get(z.p)?.data.population ?? 0) * peopleShare(z);
+const peopleOf = (z: Zone) => zonePeople(z.id);
 const there = (z: Zone): Unit[] => useUnitStore.getState().units.filter((u) => u.location === z.p && u.strength > 0 && isActive(u) && standsOn(u, z));
 
 export interface BlastPlan { zones: Zone[]; /** Poisoned by the wind, not hit. */ wind: Zone[]; /** A town is among them. */ town: boolean; dead: number; provinces: number; units: number; ours: number; buildings: number; bases: string[]; /** Other countries it falls on, that are not our enemies. */ others: string[] }
@@ -84,7 +78,7 @@ export function applyBlast(by: string, kind: StrikeKind, rings: readonly (readon
   let infra = { ...useUnitStore.getState().infra };
   zones.forEach((z) => {
     const r = ringOf.get(z.id)!;
-    dead.set(z.p, (dead.get(z.p) ?? 0) + Math.round(peopleOf(z) * B.dead[r]));
+    dead.set(z.p, (dead.get(z.p) ?? 0) + die(z.p, peopleOf(z) * B.dead[r], 'nuclear', z.id));
     for (const u of there(z)) hurt.set(u.id, Math.max(hurt.get(u.id) ?? 0, B.units[r] * (1 - (shelterOf(u)?.saves ?? 0))));
     for (const b of baseZones(z.p)) if (b.zone === z.id) { lostBases.add(`${z.p}:${b.kind}`); delete infra[`${z.p}:${WORKS_AS[b.kind]}`]; }
     infra = { ...infra, [`${z.p}:RAIL`]: { health: 0, until: h + FIRST_USE.roadDays * 24 } };

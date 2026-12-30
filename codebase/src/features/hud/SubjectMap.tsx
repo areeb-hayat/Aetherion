@@ -1,5 +1,6 @@
 /** On the map, what the card beside it is about. The places themselves are coloured (store/asked); here are the figures written on them, one for each place that makes it
  *  and one for the best ground to open next, and lines for what comes from abroad. Also the ochre frame on a place that advice points at. */
+import { isShade, SHADE_COLOR, shadeOf } from '@/store/shades';
 import { ZonePaint, type ZoneLayer } from '@/features/map/ZonePaint';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { DRAWINGS } from '@/config/mapArt';
@@ -125,19 +126,19 @@ function Lines({ lines }: { lines: readonly Line[] }) {
 }
 
 /** What kind of ground each of those zones is, written on it when one stands close enough to read it. */
-function ZoneWords({ ground }: { ground: AskedZones }) {
+function ZoneWords({ ground, words }: { ground: AskedZones; words?: (zone: number) => string }) {
   const [near, setNear] = useState<{ id: number; res: string; works: boolean }[]>([]);
   useEffect(() => {
-    let last = '';
+    let last = ''; const q = { x: 0, y: 0 };
     const look = () => {
       const win = mapControl.altitude() < DRAWINGS.zones ? windowOnMap() : null, out: typeof near = [];
-      if (win && ground.made.size + ground.could.size) for (const p of placesNear(win.x, win.y, win.reach)) for (const zone of zonesOf(p.id)) { const m = ground.made.get(zone.id), res = m ?? ground.could.get(zone.id); if (res) out.push({ id: zone.id, res, works: !!m }); }
+      if (win && ground.made.size + ground.could.size) for (const p of placesNear(win.x, win.y, win.reach)) for (const zone of zonesOf(p.id)) { const m = ground.made.get(zone.id), res = m ?? ground.could.get(zone.id); if (res && mapControl.project(zone.c[0], zone.c[1], q) && q.x > 0 && q.y > 0 && q.x < window.innerWidth && q.y < window.innerHeight) out.push({ id: zone.id, res, works: !!m }); }
       const sig = out.length > 120 ? '' : out.map((x) => x.id).join(); if (sig === last) return; last = sig; setNear(sig ? out : []);
     };
     look(); return onMapFrame(look);
   }, [ground]);
   return (<MapSheet className="" style={{ zIndex: z.mapLabels + 1 }} data-testid="zone-words">
-    {near.map((x) => { const zone = zoneById(x.id)!; return <Pinned key={x.id} at={[zone.c[0], zone.c[1]]} style={{ width: 0, height: 0 }}><span className={`absolute mt-6 -translate-x-1/2 whitespace-nowrap border border-th-ink px-1 text-th-micro font-semibold text-th-ink ${x.works ? 'bg-th-panel' : 'bg-th-header'}`}>{BUILDING_BY_CODE.get(x.res)?.name ?? resourceById.get(x.res)?.name ?? x.res}</span></Pinned>; })}
+    {near.map((x) => { const zone = zoneById(x.id)!; return <Pinned key={x.id} at={[zone.c[0], zone.c[1]]} style={{ width: 0, height: 0 }}><span className={`absolute mt-6 -translate-x-1/2 whitespace-nowrap border border-th-ink px-1 text-th-micro font-semibold text-th-ink ${x.works ? 'bg-th-panel' : 'bg-th-header'}`}>{words ? words(x.id) : BUILDING_BY_CODE.get(x.res)?.name ?? resourceById.get(x.res)?.name ?? x.res}</span></Pinned>; })}
   </MapSheet>);
 }
 
@@ -151,16 +152,21 @@ function Shown({ subject }: { subject: Subject }) {
   // from far whole provinces are lit; close by only the zones themselves, and their provinces' signs give way to the zones' own words
   const [close, setClose] = useState(false), zoned = useMemo(() => new Set([...ground.made.keys(), ...ground.could.keys()].map(zoneProvince)), [ground]);
   useEffect(() => { const look = () => setClose(mapControl.altitude() < DRAWINGS.zones); look(); return onMapFrame(look); }, []);
-  useEffect(() => { const a = askedOf(subject), only = (s: ReadonlySet<number>) => (close && zoned.size ? new Set([...s].filter((p) => !zoned.has(p))) : s); showAsked({ made: only(a.made), could: only(a.could) }); }, [subject, day, sites, find, close, zoned]);
-  const layers = useMemo<ZoneLayer[]>(() => (ground.made.size + ground.could.size ? [{ key: 'could', zones: ground.could.keys(), fill: A.could, opacity: 0.45, line: A.made, width: 2, dash: '6 4' }, { key: 'made', zones: ground.made.keys(), fill: A.made, opacity: 0.8, line: '#231d18', width: 2.5 }].map((l) => ({ ...l, zones: [...l.zones] })) : []), [ground, A]);
+  const light = useSettingsStore((s) => s.light), shade = useMemo(() => (subject.kind === 'value' && isShade(subject.id) ? shadeOf(subject.id) : null), [subject, day, sites]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (shade) { const C = SHADE_COLOR[shade.id][light]; showAsked({ made: new Set(), could: new Set(), tint: close ? new Map() : new Map([...shade.provinces].map(([p, i]) => [p, C[i]])) }); return; }
+    const a = askedOf(subject), only = (s: ReadonlySet<number>) => (close && zoned.size ? new Set([...s].filter((p) => !zoned.has(p))) : s); showAsked({ made: only(a.made), could: only(a.could) });
+  }, [subject, day, sites, find, close, zoned, shade, light]);
+  const layers = useMemo<ZoneLayer[]>(() => (shade ? SHADE_COLOR[shade.id][light].map((fill, i) => ({ key: `s${i}`, zones: [...shade.zones].filter(([, k]) => k === i).map(([z]) => z), fill, opacity: 0.8, line: '#231d18', width: 1 })) : ground.made.size + ground.could.size ? [{ key: 'could', zones: ground.could.keys(), fill: A.could, opacity: 0.45, line: A.made, width: 2, dash: '6 4' }, { key: 'made', zones: ground.made.keys(), fill: A.made, opacity: 0.8, line: '#231d18', width: 2.5 }].map((l) => ({ ...l, zones: [...l.zones] })) : []), [ground, A, shade, light]);
+  const amounts = useMemo<AskedZones>(() => ({ made: new Map(shade ? [...shade.amounts.keys()].map((z) => [z, 'x']) : []), could: new Map() }), [shade]);
   const icon = (subject.kind === 'stock' ? subject.id : subject.kind === 'find' ? 'map' : subject.kind === 'grid' ? 'volt' : subject.kind === 'force' ? FORCES[subject.id].icon : subject.id === 'support' ? 'protest' : VALUES[subject.id].icon) as PaintedName;
   return (
     <>
       <ZonePaint id="good-zones" layers={layers} />
-      <ZoneWords ground={ground} />
+      {shade ? <ZoneWords ground={amounts} words={(z) => (shade.id === 'money' ? money : compact)(shade.amounts.get(z) ?? 0)} /> : <ZoneWords ground={ground} />}
       {lines.length > 0 && <div className="pointer-events-none absolute inset-0" style={{ zIndex: z.mapLabels + 2 }}><Lines lines={lines} /></div>}
       <MapSheet className="" style={{ zIndex: z.mapLabels + 3 }} data-testid="subject-map">
-        {rings.filter((r) => tags.has(r.pid) && !(close && !r.chance && zoned.has(r.pid))).map((r) => (
+        {rings.filter((r) => tags.has(r.pid) && !(close && !r.chance && (shade || zoned.has(r.pid)))).map((r) => (
           <Pinned key={`${r.kind}${r.pid}`} at={r.at} style={{ width: 0, height: 0 }}>
             <button style={{ marginTop: tags.get(r.pid) }} data-noorder data-plain data-ring={r.kind} aria-label={`${useWorldStore.getState().provinces.get(r.pid)?.name}: ${r.says ?? r.text}`} title={`${useWorldStore.getState().provinces.get(r.pid)?.name}${r.says ? `: ${r.says}` : ''}${r.chance ? `: open it for ${r.text} a turn` : ''}`} onClick={() => (r.chance ? askBuild(r.chance) : showPlace(r.pid))}
               className={`${r.chance && lit?.pid === r.pid ? 'hud-lit ' : ''}pointer-events-auto absolute flex h-6 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap border-th px-1 text-th-micro font-semibold ${r.kind === 'chance' ? 'border-dashed border-th-line bg-th-header text-th-ink hover:bg-th-action hover:text-th-onAction' : 'border-th-line bg-th-panel text-th-ink hover:bg-th-header'}`}>

@@ -1,5 +1,7 @@
 /** Buildings in our district (P-043): what stands and its state, repairs, the
  *  build menu, and the river port (P-030). */
+import { openPage } from '@/store/pages';
+import { canTear } from '@/store/tearDown';
 import { Cure } from '@/ui/Cure';
 import { earnerOf } from '@/store/zoneHold';
 import { amountOf } from '@/lib/amount';
@@ -45,6 +47,7 @@ export function Works({ d, pid, onSay }: { d: DevelopmentView; pid: number; onSa
       {d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
       {mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={onSay} /></>}
       {[STATION, ENRICH.code, WARHEAD_PLANT].includes(d.code ?? '') && mine && d.state === 'intact' && <StationCard />}
+      {mine && canTear(d.id) && <Button className="mt-2 w-full" data-noorder data-testid="tear" onClick={() => openPage({ kind: 'tear', id: d.id })}>Tear it down</Button>}
       {d.code === SILO.code && mine && <SiloCard site={d.id} />}
     </>
   );

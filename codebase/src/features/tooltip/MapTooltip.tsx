@@ -3,6 +3,11 @@
  * province in cartographic serif with its nation (flag + colour swatch), plus
  * terrain and population at a glance — a miniature of the detail panel.
  */
+import { DRAWINGS } from '@/config/mapArt';
+import { mapControl } from '@/map/mapControl';
+import { zoneName } from '@/sim/zones';
+import { zonePeople } from '@/store/census';
+import { peopleOf } from '@/store/provinceLife';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useUIStore } from '@/store/uiStore';
 import { heldWords } from '@/store/heldWords';
@@ -31,7 +36,7 @@ export function MapTooltip() {
 
   // it steps to the other side of the pointer rather than off the screen or over the table
   const wide = 200, tall = 150, right = pointer.x + 18 + wide > window.innerWidth, up = pointer.y + 18 + tall > window.innerHeight - size.bar;
-  const people = province?.data.population ?? 0, taken = province ? heldWords(province.id, zoneAtScreen(province.id, pointer.x, pointer.y)?.id) : null;
+  const zone = province && mapControl.altitude() < DRAWINGS.zones ? zoneAtScreen(province.id, pointer.x, pointer.y) : undefined, town = zone && zoneName(zone), people = zone ? zonePeople(zone.id) : province ? peopleOf(province.id) : 0, taken = province ? heldWords(province.id, zoneAtScreen(province.id, pointer.x, pointer.y)?.id) : null;
 
   return (
     <AnimatePresence>
@@ -48,7 +53,7 @@ export function MapTooltip() {
             <OrderHint pid={province.id} />
             <div className="min-w-[168px] border border-th-hair bg-th-panel px-3 py-2 shadow-th-card">
               <div className=" text-th-row font-medium leading-tight text-th-ink">
-                {province.name}
+                {town && town !== province.name ? `${town}, ${province.name}` : province.name}
               </div>
               <div className="mt-1 flex items-center gap-2 text-th-micro text-th-muted">
                 {nation?.flag ? (
@@ -64,7 +69,7 @@ export function MapTooltip() {
                   {pretty(province.data.terrain)}
                 </span>
                 <span className="text-th-micro tabular-nums text-th-info">
-                  {compact(people)} people
+                  {compact(Math.round(people))} {zone ? 'live here' : 'people'}
                 </span>
               </div>}
               {known.length > 0 && <div className="mt-1 max-w-[220px] text-th-micro font-semibold text-th-ink">{known.join(', ')}</div>}

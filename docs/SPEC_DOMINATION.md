@@ -439,13 +439,38 @@ A click on a building opens a window: picture, **everything it gives** each turn
 | Long-range air defence | Radar station · missile factory at level 2 · Electronics each turn |
 | Fusion | 3 universities · research campus · much Computing for 40 turns |
 
-- 10 to 40 turns each. Two projects at once; a third and fourth place come with universities.
+- 10 to 40 turns each. Several at once: see 10.1.
 - What it brings is shown before starting: the unit's picture, the building, the figure that changes. **Every step opens a unit, a building or a clearly felt bonus**; none that gives "2% more".
 - Weapon projects are worked on in their factory, infantry in the academy, the rest in universities. All are started and seen on the one page.
 - **Stealing:** agents take progress from whoever is ahead. The victim may find out. Ours can be stolen too, and the page shows when.
 - **Sharing:** allies may work on one together, or sell the finished step.
 - **Captured weapons** of a kind we do not know give a part of its project.
 - When goods run short, the project waits and loses nothing.
+
+### 10.1 From an idea to a unit (owner, 2026-12-30)
+**First the technology, then the design, then the factory builds it, then it is recruited.** Nobody makes a plane who does not know jet engines.
+
+- **Base technologies** come first and open nothing by themselves but the way on: metallurgy, engines, jet engines, turbofans, rocket engines, guidance, radar, electronics, computing, composites, stealth shaping, shipbuilding, naval turbines, sonar, explosives and more.
+- **Every unit needs several of them.** Examples:
+
+| Design | Needs |
+|---|---|
+| Jet fighter | jet engines · airframes · radar |
+| Stealth fighter | multirole fighter · turbofans · stealth materials · advanced radar · computing |
+| Long-range air defence | radar · guidance · rocket engines |
+| Battle tank | heavy engines · composite armour · fire control |
+| Submarine | shipbuilding · sonar · naval reactors |
+
+- **Air defence too** needs its technologies, or it is bought.
+- **Who knows what at the start is as in the real world**: few make jet engines, more make rifles and trucks, some make ships.
+- **Who does not know how** keeps what it has, **buys** abroad, or pays for a **licence** to build that one design. Its own designs need the technology.
+- **Buildings:** farms, mines, homes, schools, clinics, roads, barracks and coal power are always open. Factories for electronics, alloys, aircraft, ships and missiles, refineries, nuclear power, data centres and the like need their technology. Rich countries know most of it at the start.
+- **What it costs:** money, goods and Computing every turn, and **prestige to begin**, by its size. Whoever finishes a great one among the first in the world gets more prestige back.
+- **As many at once as you like**, each paid for by itself. Beyond what our universities and laboratories can carry, all of them go slower.
+- **From nothing to a jet fighter of our own takes a middling country about 100 turns** (two years).
+
+### 10.2 One arms market
+Everything military is bought and sold in one place: units, single weapons, missiles, air defence, licences, technology (15 builds on it). Whoever has something to sell is seen there with price, time and conditions; whoever wants something of ours asks.
 
 ---
 
@@ -594,6 +619,48 @@ A law with five steps: **no religion allowed, secular, favoured religion, state 
 
 ---
 
+## 14B. People on the land (owner, 2026-12-30)
+
+### 14B.1 Where people live
+- **Every zone has its own people and its own output.** Most of a province lives in its town (more than half, always); the rest lives where the real towns and villages are, and on the better ground.
+- Each province grows by itself, in people and in output. **The country's number in the header is the sum of its provinces.** Nothing is counted twice and nothing gets lost.
+- **A click on people or money in the header** turns the map into a map of it: each province shaded by its number, and close up each zone by its own. The legend says what the shades mean, and the greatest places are named.
+
+### 14B.1a Growth and moving (owner, 2026-12-30)
+- **Every province has its own growth rate**, shown with its reasons. Clinics, hospitals, schools and a university raise it clearly; so do homes, power, food and calm.
+- **A bigger, richer economy draws people**: they move from poor provinces to the economic centres **of the same country** (never over a border: owner). A poor province can shrink year after year.
+- **Nothing stops that by itself** (owner): only work, schools, clinics, homes and roads there hold people. The province's page says who leaves, how many a turn, where to, and what would keep them.
+
+### 14B.2 Names
+- **A province bears the name of the largest town in it**, from a list of all the world's towns of 500 people or more. Zones bear the name of their own largest town.
+
+### 14B.3 The dead are counted once, and where they lived
+- Bombs, shells, sieges, pillage, floods, nuclear weapons, massacres and attacks kill people **of that zone**, and they are gone from the zone, the province and the country. Fallen soldiers are gone from the provinces they came from.
+- With them goes what they made. The losses page, the province and the country always show the same dead.
+
+### 14B.4 Tearing down and razing
+- **Any development of ours can be torn down**: some of its goods come back, the jobs are gone, people there are angry for a while.
+- **A town can be razed**, ours or one we hold. The window asks what becomes of its people: they move out (inside the country, or over the border), or they are killed. It shows the numbers, what it does to approval, unrest, resistance and our name, and asks twice.
+- The town is ruins: its buildings are gone, its zone is empty.
+- **At home** it costs approval and brings unrest in the whole country. **On land we hold** it is a crime: the world condemns it, and sanctions and embargoes can follow (14B.6).
+
+### 14B.5 Founding and renaming
+- **On an empty zone we can found a village or a suburb** of people from a place of ours that we choose. It has our culture and faith, and it gets a name in our language, which can be changed. Founded on the ruins of the town, it becomes the new town of the province.
+- Settling our own people on land we only hold is a violation: condemned, and it can bring sanctions.
+- **A town can be renamed**; the game offers names of our culture.
+
+### 14B.6 Sanctions and embargoes
+- **One engine for all of it.** A country that is appalled by a deed weighs: how bad it was, how it feels about both sides, what it would lose, how much it fears us, and what its government is like. Then it stays silent, condemns, puts sanctions on some goods, on all, or an embargo.
+- **They come in waves**: first words, then those who hate it most, then others who follow them. A vote in the Council can bind many at once; a veto stops it.
+- **They bite by what is really traded**: each ends a part of what we sell and buy there, and prices rise. A page shows who holds what against us, why, what it costs each turn, and **what would end it**.
+- **They end** when the reason is gone or paid for (land given back, the wronged paid, the ruler changed), or slowly by themselves when nobody cares any more.
+- We can do the same to others, alone or with friends, with a demand attached.
+
+### 14B.7 The others do all of this too
+- Brutal governments raze, drive out and settle, seldom. Others tear down what they do not need, found towns in empty land, and rename what they have won. They hold sanctions against each other and against us by the same rules.
+
+---
+
 ## 15. Winning and losing
 
 - **Win: we and our vassals hold half of the world's land and half of its people.** The page Domination shows how far every power is.
@@ -684,9 +751,13 @@ Each slice ends with a game that can be played, its own checks, all older checks
 | 11 | Research and the academy | 6, 8, 10 |
 | 12 | New units, with approved pictures | 7, 11 |
 | 13 | Losses, pillage, resistance | 3, 10 |
-| 13b | Peoples and faiths: the data, the map filters, relations, minorities, the acts, the law, new countries | 10, 13 |
-| 14 | War goals, score, peace on the map | 13b |
-| 15 | The arms and goods market | 11, 10 |
+| 13a | People on the land: names by towns, people and output of each zone, the two maps, the dead taken off where they lived, tearing down | 13 |
+| 13b | Peoples and faiths: the data, the map filters, relations, minorities, the acts, the law, new countries | 10, 13a |
+| 13c | Razing, driving out, founding and renaming; the engine of sanctions and embargoes | 13b |
+| 13d | Growth and moving between provinces | 13a |
+| 13e | Technology, design, factory, unit: the base technologies, who knows what, licences, locked buildings, cost and prestige, any number at once | 11, 12 |
+| 14 | War goals, score, peace on the map | 13c |
+| 15 | The arms and goods market: one place for everything military, licences and technology | 11, 10, 13e |
 | 16 | The other countries: plans, building, research, war; difficulty | 9, 12, 15 |
 | 17 | Wars among them, revenge, proxy wars | 14, 16 |
 | 18 | Crises, and what places ask for | 8, 13, 17 |
@@ -780,6 +851,11 @@ From the third message, also mine:
 - Slice 13: a site gives 8% of its price and a quarter of its goods, a mine or field eight turns of what it gives; a town 8 weeks of the province's output and half the stores that lie there, once in twenty turns. The AI pillages only when it is short of money.
 - Resistance: sabotage from 40 (up to 30 in 100 a turn), armed rebels from 70 (6 to 35 in 100), at most two bands in a province; each band takes 18 off it. The rebels are units of the country that lost the land and take its orders; free again, they go home. They no longer take a province back by a roll of the dice, they must take the town.
 - Losses of the enemy are guessed within a quarter, always the same guess for the same number; of a war between others both sides are guesses.
+- 13a: a country's total number of people stays the real one; its provinces share it by the people of their real towns, and the rest by good ground and number of villages (GeoNames, 31,748 of 56,212 zones have a named town).
+- 13a: the maps of people and of money colour our own country only, in five steps with round numbers; close up each zone, with its figure.
+- 13a: people who die while a zone is fought over are now really gone (0.08% of the zone a day of fighting, at most 40,000 a battle); before, the battle report named dead who were never taken off.
+- 13a: tearing down gives back 40% of the goods, by how whole it is. Unrest in the province at first: 14 for what served people, 7 for other works, 3 for a base. A base with units in it cannot be torn down, nor what is still being built (that is given up instead).
+- 13a: a zone without a town is called by its ground and side: 'the hills north of Jaipur'.
 
 ---
 

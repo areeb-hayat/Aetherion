@@ -7,6 +7,7 @@
  * (theft, bribery, sabotage, influence) caught or not. AI nations raise their
  * guard under threat. Hash-driven and persisted: a reload agrees.
  */
+import { die } from '@/store/census';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -115,7 +116,7 @@ export const useSecurity = create<State>()(
               const pid = cells[Math.floor(unit(g.id, now, 'tgt') * cells.length)];
               seq++;
               const foiled = unit(g.id, now, 'foil') < eff;
-              const dead = foiled ? 0 : Math.max(1, Math.round(g.strength * (S.casualties.low + unit(g.id, now, 'cas') * S.casualties.span)));
+              const dead = foiled ? 0 : die(pid, Math.max(1, Math.round(g.strength * (S.casualties.low + unit(g.id, now, 'cas') * S.casualties.span))), 'terror');
               const kind = unit(g.id, now, 'kind') < 0.15 ? 'assassination attempt' : unit(g.id, now, 'kind') < 0.5 ? 'bombing' : 'armed raid';
               const effects: string[] = [];
               if (foiled) { g.strength = Math.max(0, g.strength - 10); g.cells[pid] = Math.max(0, (g.cells[pid] ?? 0) - 1); effects.push('Cell broken up, arrests made'); }

@@ -1,5 +1,6 @@
 /** Dams (docs/SPEC_DOMINATION.md 8.5): where one can stand, who has to move, the lake that rises behind it, and what happens when the wall goes. The wall itself is a building like any other
  *  (store/buildings): it is paid for, hit, knocked out and repaired by the same rules. What is under water is read by everybody from sim/dams. */
+import { die, zonePeople } from '@/store/census';
 import { BUILDING_BY_CODE } from '@/config/buildings';
 import { DAM, damSize, floodReach, type HomeKind } from '@/config/dams';
 import { INSTALLATION_LABEL } from '@/config/installations';
@@ -16,7 +17,7 @@ import { statecraft } from '@/sim/statecraftChannel';
 import { isActive, unitName } from '@/sim/units';
 import { isLake, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { baseZones } from '@/store/baseZones';
-import { developmentsAt, drown, growthOf, hitBuilding, siteById, sitesCoded, useBuildingStore } from '@/store/buildings';
+import { developmentsAt, drown, hitBuilding, siteById, sitesCoded, useBuildingStore } from '@/store/buildings';
 import { useDams, type Dam } from '@/store/damState';
 import { depositOn } from '@/store/deposits';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
@@ -41,7 +42,7 @@ export const damName = (p: DamPlace): string => { if (p.real) return /dam$/i.tes
 /* ---- before it is built --------------------------------------------------------------------------------------------------- */
 
 /** The people who live on a zone today. */
-export function peopleOn(z: Zone): number { return growthOf(z.p).zones.find((x) => x.zone === z.id)?.people ?? 0; }
+export const peopleOn = (z: Zone): number => Math.round(zonePeople(z.id));
 export interface Drowned { people: number; /** What stands there, in words. */ buildings: string[]; /** Raw ground that is lost, and what can still be reached from the water. */ lost: string[]; kept: string[]; back: Bag; /** Whoever must leave first. */ units: string[]; bases: string[] }
 /** What goes under. */
 export function drowned(p: DamPlace): Drowned {
@@ -157,7 +158,7 @@ function flood(p: DamPlace, share: number, h: number): void {
   const F = DAM.flood, { zones, people } = floodPlan(p, share), by = damWork.striker, me = playerActor(), owner = controllerOf(zoneProvince(p.wall)) ?? prov(zoneProvince(p.wall))?.nationId ?? '', dead = new Map<string, number>(), hurt = new Map<string, number>(); let infra = { ...useUnitStore.getState().infra };
   zones.forEach((z, i) => {
     const f = force(i, zones.length) * share, nation = prov(z.p)?.nationId ?? '';
-    dead.set(nation, (dead.get(nation) ?? 0) + Math.round(peopleOn(z) * F.dead * f));
+    dead.set(nation, (dead.get(nation) ?? 0) + die(z.p, peopleOn(z) * F.dead * f, 'flood', z.id));
     for (const u of useUnitStore.getState().units) if (u.location === z.p && u.strength > 0 && isActive(u) && standsOn(u, z)) hurt.set(u.id, Math.max(hurt.get(u.id) ?? 0, F.unit * f));
     for (const x of developmentsAt(z.p)) if (x.zone === z.id) hitBuilding(x.id, 'flood', h, F.building * f);
     infra = { ...infra, [`${z.p}:RAIL`]: { health: 0.2, until: h + F.roads } };

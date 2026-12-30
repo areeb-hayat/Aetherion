@@ -1,6 +1,7 @@
 /** The whole of a province on one paper (docs/SPEC_REALISM.md 14.1): its people, what it makes and why it grows, what it brings us, what it costs, what else it gives. Every figure is the one the
  *  treasury books (store/provinceBooks); a line opens what it speaks of. */
 import type { ReactNode } from 'react';
+import { deadIn } from '@/store/census';
 import { ENGINES, type EngineId } from '@/config/provinceGrowth';
 import type { TopicId } from '@/config/hud';
 import { resourceById } from '@/config/resources';
@@ -45,6 +46,7 @@ function Seen({ pid, ours, part }: { pid: number; ours: boolean; part: Part }) {
     <>
       {part === 'people' && <Block icon="people" title="People" value={<b className="tabular-nums">{compact(people)}</b>}>
         <Line says="In a year, if it goes on so" value={`${more < 0 ? '−' : '+'}${compact(Math.abs(more))}`} tone={more < 0 ? 'war' : undefined} />
+        {deadIn(pid) >= 1 && <Line says="Killed so far" value={compact(deadIn(pid))} tone="war" />}
         {ours && <Line says="Out of work" value={compact(d.unemployed)} />}
         <Line says="Mood" value={{ calm: 'Calm', uneasy: 'Uneasy', volatile: 'Close to trouble', critical: 'About to revolt' }[unrestBand(unrest)]} tone={unrest >= 50 ? 'war' : undefined} go={() => openPlace('people')} />
       </Block>}

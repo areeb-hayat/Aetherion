@@ -18,6 +18,7 @@
  *  living standard, stability (fed to unrest), legitimacy (fed to the regime),
  *  pollution, research and a power grid; the economy reads gdp / trade / upkeep.
  */
+import { peopleByZone } from '@/store/census';
 import { worksLost } from '@/store/warLosses';
 import type { Unit } from '@/sim/units';
 import { running, whole, type Bits } from '@/sim/bits';
@@ -74,12 +75,12 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
 import { isSovereign } from '@/sim/sovereignty';
-import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone, cityPeople } from '@/sim/zones';
+import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone } from '@/sim/zones';
 import { LINES, WHOLE_ZONE, levelOf, lineOf, lineOfKind, nextOf } from '@/config/levels';
 import { baseZones } from '@/store/baseZones';
 import { monumentNow, type MonumentGift } from '@/config/buildingWork';
 import type { WonderForm } from '@/config/ourWonder';
-import { SETTLEMENT, SETTLE_PULL, ECONOMIC, TOWN, waterNeed } from '@/config/zones';
+import { SETTLEMENT, ECONOMIC, TOWN, waterNeed } from '@/config/zones';
 import { neighbours } from '@/sim/graph';
 import { useRoadStore } from '@/store/roadStore';
 import { provinceZoneBlock } from '@/sim/zoneRules';
@@ -710,6 +711,15 @@ export function destroySite(id: string): boolean {
   return true;
 }
 
+/** Torn down by its owner: gone without a word. (What came with the country leaves an empty lot, to be built on again.) */
+export function tearSite(id: string): void {
+  const site = siteById(id); if (!site) { ruin(id, now(), 'raid'); return; }
+  forget([`up:${id}`, `fix:${id}`]);
+  useBuildingStore.setState((s) => { const hurt = { ...s.hurt }, shieldHp = { ...s.shieldHp }; delete hurt[id]; delete shieldHp[id]; return { hurt, shieldHp, sites: { ...s.sites, [site.pid]: s.sites[site.pid].filter((x) => x.id !== id) } }; });
+  if (site.code === DAM.code && site.zone !== undefined) damWork.fell(site.zone, now());
+  publish(now());
+}
+
 /** The water comes over a zone, or has run out of it: whatever was built there is gone. */
 export function drown(zone: number): void {
   const pid = zoneProvince(zone), gone = (st().sites[pid] ?? []).filter((s) => s.zone === zone); if (!gone.length) return;
@@ -1178,22 +1188,16 @@ export interface GrowthView {
   spillsTo: number[];
 }
 
-/** People on each zone: the province's people settle developed zones first (SETTLE_PULL), then by area. */
+/** People on each zone today (store/census). */
 export function growthOf(pid: number): GrowthView {
   const p = getProvince(pid);
   const zs = zonesOf(pid);
   const used = new Map<number, string>();
   for (const s of st().sites[pid] ?? []) if (s.zone !== undefined && !lineOf(s.code)) used.set(s.zone, BUILDING_BY_CODE.get(s.code)!.name);
   for (const [k, z] of Object.entries(slotLayout(pid))) used.set(z, k);
-  const pop = p?.data.population ?? 0;
-  // City people live in their city's own zone (never more than the province holds); the rest settle the other zones.
-  const listed = zs.reduce((n, z) => n + cityPeople(z), 0);
-  const fit = listed > pop && listed > 0 ? pop / listed : 1;
-  const wts = zs.map((z) => (cityPeople(z) > 0 || isLake(z) ? 0 : z.a * (used.has(z.id) || homesOn(z.id) ? SETTLE_PULL : 1)));
-  const tot = wts.reduce((a, b) => a + b, 0) || 1;
-  const rest = pop - listed * fit;
-  const zones = zs.map((z, i): ZoneLife => {
-    const people = Math.round(cityPeople(z) * fit + (rest * wts[i]) / tot);
+  const here = peopleByZone(pid);
+  const zones = zs.map((z): ZoneLife => {
+    const people = Math.round(here.get(z.id) ?? 0);
     const stage = [...SETTLEMENT].reverse().find((s) => people >= s.from)!.id;
     return { zone: z.id, people, stage, developed: used.has(z.id), kind: used.get(z.id) ?? null };
   });

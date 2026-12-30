@@ -3,6 +3,7 @@
  * Once a day it compares what stands now with what stood yesterday, so no fight, strike, siege or bomb has to report here. Only missiles fired and works broken are told to it, because nothing
  * else remembers whose they were. Saved with the campaign ('aetherion-war-losses').
  */
+import { fallen } from '@/store/census';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -59,17 +60,18 @@ export function lossesDay(h: number): void {
       for (const p of [pid, ...neighbours(pid)]) { const s = near.get(p), f = s && all.find((x) => s.has(x)); if (f) return f; }
       return all[0];
     };
-    const still = new Map<string, Unit>(); for (const u of now.units) still.set(u.id, u);
+    const still = new Map<string, Unit>(), died = new Map<string, number>(); for (const u of now.units) still.set(u.id, u);
     for (const [id, was] of units) {
       if (!foes.has(was.u.nation)) continue;
       const u = still.get(id), lost = u ? was.s - u.strength + (u.record.replaced - was.r) : gone(was.u, h) ? was.s : 0;
       if (lost < 1e-4 || (u && u.strength <= 0 && u.order?.kind === 'FORMING')) continue; // (sent to be refitted, not lost)
       const t = side(was.u.nation, foeAt(was.u.nation, was.u.location)); if (!t) continue;
       const dom = domainOfType(was.u.type), men = lost * (LOSS.crew[dom as 'land'] ?? 0), code = was.u.model ?? PLAIN[was.u.type] ?? '', size = batchOf(code)?.size;
-      t.killed += men * LOSS.killed; t.wounded += men * (1 - LOSS.killed);
+      t.killed += men * LOSS.killed; died.set(was.u.nation, (died.get(was.u.nation) ?? 0) + men * LOSS.killed); t.wounded += men * (1 - LOSS.killed);
       // a ship that is hit is not a ship lost: only one that goes down is counted
       if (size && DESIGNS[code]?.kind !== 'ARMS') { if (size > 1) t.gear[code] = (t.gear[code] ?? 0) + size * lost; else if (!u || u.strength <= 0) t.gear[code] = (t.gear[code] ?? 0) + 1; }
     }
+    for (const [n, k] of died) fallen(n, k, h / 24);
     for (const [k, n] of Object.entries(nowHarm)) { const d = n - (harm[k] ?? 0); if (d > 0) { const [by, victim] = k.split('>'), t = side(victim, by); if (t) t.civilians += d; } }
     for (const [k, n] of Object.entries(nowHeld)) { const d = n - (held[k] ?? 0); if (d > 0) { const [by, owner] = k.split('>'), t = side(owner, by); if (t) t.prisoners += d; } }
     if (now.control !== control) for (const [k, by] of Object.entries(now.control)) if (control[Number(k)] !== by) { const pid = Number(k), from = control[pid] ?? ownerOf(pid), t = from && side(from, by); if (t && !t.towns.includes(pid)) t.towns.push(pid); }

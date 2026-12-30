@@ -14,6 +14,7 @@ import { ENGINES, PROVINCE_GROWTH as G, type EngineId } from '@/config/provinceG
 import { anyBlockade, blockadeCut } from '@/sim/damageChannel';
 import { townsDark, worksDark } from '@/sim/powerChannel';
 import { neighbours } from '@/sim/graph';
+import { census } from '@/sim/censusChannel';
 import { provinceCoastal } from '@/sim/geography';
 import { growthRate, populationFactor, yearsElapsed } from '@/sim/growth';
 import { baseInfra, mergeLevels } from '@/sim/infrastructure';
@@ -43,7 +44,7 @@ const tidy = (v: number): number => Math.round(clamp(v, -2, 2) * STEP) / STEP;
 interface Kept { week: number; data: string }
 const fresh = (): Kept => ({ week: -1, data: '' });
 export const useProvinceLife = create<Kept>()(persist(fresh, { name: 'aetherion-provinces', version: 1, storage: deferredStorage<Kept>() }));
-export const resetProvinceLife = (): void => { useProvinceLife.setState(fresh(), true); };
+export const resetProvinceLife = (): void => { useProvinceLife.setState(fresh(), true); forgetProvinceLife(); };
 
 let seen: string | null = null, out = new Float32Array(0), people = new Float32Array(0), rev = 0;
 const provinces = () => useWorldStore.getState().provinces;
@@ -75,15 +76,22 @@ const towns = new WeakMap<Province, number>();
 /** What the size of its biggest town does to a place's income a head (against no town). */
 const townPull = (p: Province): number => { let t = towns.get(p); if (t === undefined) { let most = 0; const zs = zonesOf(p.id); for (const z of zs) most = Math.max(most, cityPeople(z)); t = Math.max(LEAST, Math.min(most, p.data.population || 0)) ** BIGGER; if (zs.length) towns.set(p, t); } return t; };
 
-interface Whole { people: number; /** People weighed by how they earn. */ earn: number; earnNow: number; peopleNow: number }
-let wholes: { rev: number; owners: number; world: unknown; by: Map<string, Whole> } | null = null;
+interface Whole { people: number; /** People weighed by how they earn. */ earn: number; /** The same with how far each pulled ahead, and that less for those who are gone. */ earnAll: number; earnNow: number; peopleNow: number }
+/** The share of its people a province still has: what it makes goes with them. */
+const alive = (pid: number): number => { const n = census.lostIn(pid); if (!n) return 1; const g = grossOf(pid); return g > 0 ? Math.max(0.0001, 1 - n / g) : 1; };
+let wholes: { rev: number; lost: number; owners: number; world: unknown; by: Map<string, Whole> } | null = null;
 /** Each country's sums, over the provinces it owns: what every share is weighed against. */
 function wholeOf(nation: string): Whole | undefined {
   kept(); const w = useWorldStore.getState();
   if (!wholes || wholes.rev !== rev || wholes.owners !== w.sovereigntyRev || wholes.world !== w.provinces) {
     const by = new Map<string, Whole>();
-    for (const p of w.provinces.values()) { const n = p.data.population; if (p.isSea || !p.nationId || !(n > 0)) continue; let s = by.get(p.nationId); if (!s) by.set(p.nationId, (s = { people: 0, earn: 0, earnNow: 0, peopleNow: 0 })); const e = n * townPull(p); s.people += n; s.earn += e; s.earnNow += e * Math.exp(out[p.id]); s.peopleNow += n * Math.exp(people[p.id]); }
-    wholes = { rev, owners: w.sovereigntyRev, world: w.provinces, by };
+    for (const p of w.provinces.values()) { const n = p.data.population; if (p.isSea || !p.nationId || !(n > 0)) continue; let s = by.get(p.nationId); if (!s) by.set(p.nationId, (s = { people: 0, earn: 0, earnAll: 0, earnNow: 0, peopleNow: 0 })); const e = n * townPull(p); s.people += n; s.earn += e; s.earnAll += e * Math.exp(out[p.id]); s.peopleNow += n * Math.exp(people[p.id]); }
+    wholes = { rev, lost: NaN, owners: w.sovereigntyRev, world: w.provinces, by };
+  }
+  // (how many are left of a place is asked of the sums above, so this comes after them)
+  if (wholes.lost !== census.rev()) {
+    wholes.lost = census.rev(); const by = wholes.by; for (const s of by.values()) s.earnNow = s.earnAll;
+    for (const pid of census.places()) { const p = w.provinces.get(pid), s = p?.nationId ? by.get(p.nationId) : undefined; if (p && s && p.data.population > 0) s.earnNow -= p.data.population * townPull(p) * Math.exp(out[pid]) * (1 - alive(pid)); }
   }
   return wholes.by.get(nation);
 }
@@ -91,12 +99,12 @@ function wholeOf(nation: string): Whole | undefined {
 export function shareOf(pid: number): { output: number; people: number } {
   const p = provinces().get(pid), n = p?.data.population ?? 0, s = p?.nationId ? wholeOf(p.nationId) : undefined;
   if (!p || p.isSea || !s || !(n > 0)) return { output: 0, people: 0 };
-  return { output: (n * townPull(p) * Math.exp(out[pid])) / s.earnNow, people: (n * Math.exp(people[pid])) / s.peopleNow };
+  return { output: (n * townPull(p) * Math.exp(out[pid]) * alive(pid)) / s.earnNow, people: (n * Math.exp(people[pid])) / s.peopleNow };
 }
 /** How many times its share on the first day a province's output is, and its people. */
 export function aheadOf(pid: number): { output: number; people: number } {
   const p = provinces().get(pid), s = p?.nationId ? wholeOf(p.nationId) : undefined;
-  return s ? { output: (Math.exp(out[pid]) * s.earn) / s.earnNow, people: (Math.exp(people[pid]) * s.people) / s.peopleNow } : { output: 1, people: 1 };
+  return s ? { output: (Math.exp(out[pid]) * alive(pid) * s.earn) / s.earnNow, people: (Math.exp(people[pid]) * s.people) / s.peopleNow } : { output: 1, people: 1 };
 }
 
 /** Something that happened there moves what it makes at once: a flood, a strike, a great fair (store/placeEvents). By `by`, as a share. */
@@ -110,9 +118,13 @@ const years = () => yearsElapsed(useSimStore.getState().gameHours);
 /** How many times its opening number of people a province holds today: births, those who followed the work, and those its new work has drawn in. */
 export function peopleTimes(pid: number): number {
   const p = provinces().get(pid), n = p?.data.population ?? 0; if (!p?.nationId || !(n > 0)) return 1;
-  return populationFactor(p.nationId, years()) * aheadOf(pid).people + (developmentIndex().provinces.get(pid)?.migrants ?? 0) / n;
+  const s = wholeOf(p.nationId); // (its people alone: what it makes asks how many are left)
+  return populationFactor(p.nationId, years()) * (s ? (Math.exp(people[pid]) * s.people) / s.peopleNow : 1) + (developmentIndex().provinces.get(pid)?.migrants ?? 0) / n;
 }
-export const peopleOf = (pid: number): number => (provinces().get(pid)?.data.population ?? 0) * peopleTimes(pid);
+/** As many as would live there had nobody died or been moved. */
+export const grossOf = (pid: number): number => (provinces().get(pid)?.data.population ?? 0) * peopleTimes(pid);
+/** The people of a province today. */
+export const peopleOf = (pid: number): number => Math.max(0, grossOf(pid) - census.lostIn(pid));
 const scarOf = (nation: string): number => (nation === useSessionStore.getState().playerNation ? useEconomyStore.getState().growth.scar : 1);
 /** What a province's people make a year by themselves, before what has been built on top: its share of the country, grown to today. */
 export function madeIn(pid: number): number {

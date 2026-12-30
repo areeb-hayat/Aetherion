@@ -12,11 +12,12 @@
  *  deterministic placeholder ramps so the whole toolbar is wired end-to-end;
  *  they light up as their systems land in later phases (`live: false`).
  */
+import { peopleOf } from '@/store/provinceLife';
+import { outputOfProvince } from '@/store/townLife';
 import type { OverlayDef, OverlayId, Province } from '@/types';
 import { rgbToHex, heat, hslToRgb, hexToRgb } from '@/lib/color';
 import { color, mapViz } from '@/config/tokens';
 import { dominantResource, resourceColor } from '@/config/resources';
-import { provinceGdp } from '@/sim/economy';
 import { industrialOutput } from '@/sim/infrastructure';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
 import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
@@ -146,7 +147,7 @@ const logRamp = (v: number, lo: number, hi: number) =>
 // ponytail: opening-year output — the ramp spans four decades of $, so a
 // campaign's growth moves a province's colour by a few percent of one step.
 // Pass sim/growth's multiplier here if the ramp is ever narrowed to a band.
-const gdpOf = (p: Province) => provinceGdp(p.nationId, p.data.population, p.data.economy.resourceOutput);
+const gdpOf = (p: Province) => outputOfProvince(p.id);
 
 const defs: Record<OverlayId, OverlayDef> = {
   sovereignty: {
@@ -187,7 +188,7 @@ const defs: Record<OverlayId, OverlayDef> = {
     short: 'POP',
     hint: 'People per province',
     live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(p.data.population, 3, 7.3) ** 1.6, cold, hexToRgb('#2f5f95'))),
+    colorFor: (p) => rgbToHex(heat(logRamp(peopleOf(p.id), 3, 7.3) ** 1.6, cold, hexToRgb('#2f5f95'))),
   },
   industrial: {
     id: 'industrial',

@@ -61,6 +61,7 @@ export const CREDITS: readonly Credit[] = [
   { what: 'Depth of the sea', who: 'NASA Earth Observatory, Reto Stöckli', licence: 'Public domain', link: 'https://science.nasa.gov/earth/earth-observatory/' },
   { what: 'Height of the land', who: 'GEBCO, by way of NASA Earth Observatory', licence: 'Public domain', link: 'https://www.gebco.net' },
   { what: 'Provinces and districts', who: 'geoBoundaries (Runfola and others, 2020)', licence: 'CC BY 4.0; the shapes of some countries: ODbL 1.0', link: 'https://www.geoboundaries.org' },
+  { what: 'Towns, their names and how many live in them', who: 'GeoNames (geonames.org)', licence: 'CC BY 4.0', link: 'https://www.geonames.org' },
   { what: 'Drawings of units and buildings, recoloured, cut and combined', who: 'Lorc, Delapouite, Skoll and others (game-icons.net)', licence: 'CC BY 3.0', link: 'https://creativecommons.org/licenses/by/3.0/' },
   { what: 'Signs of the interface, cut and combined', who: 'Pictogrammers (Material Design Icons) and Google (Material Symbols)', licence: 'Apache Licence 2.0', link: 'https://www.apache.org/licenses/LICENSE-2.0' },
   { what: 'Flags', who: 'Flagpedia', licence: 'Public domain', link: 'https://flagpedia.net' },

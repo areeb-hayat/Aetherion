@@ -10,6 +10,7 @@
  *  ring does the work. An empty city falls by the occupation clock as before, but it goes hungry and stops earning like any other.
  *  Saved with the campaign ('aetherion-sieges'). Nothing here imports the land war: what it needs of it comes in the call.
  */
+import { die, zonePeople } from '@/store/census';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -24,7 +25,7 @@ import { publishSieges, publishStrain, type SiegeEffect } from '@/sim/siegeChann
 import { moraleOf } from '@/sim/competence';
 import { roll } from '@/sim/luck';
 import { centreOf } from '@/sim/centre';
-import { isLake, landZones, zoneById, zoneProvince, cityPeople, type Zone } from '@/sim/zones';
+import { isLake, landZones, zoneById, zoneProvince, type Zone } from '@/sim/zones';
 import { neighbours } from '@/sim/graph';
 import { portCell } from '@/sim/naval';
 import { domainOfType, isActive, type Unit } from '@/sim/units';
@@ -125,8 +126,7 @@ export function cityZone(pid: number): Zone | null {
   return z && z.g.includes('urban') && z.nb.some((n) => zoneById(n)) ? z : null;
 }
 const peopleOf = (z: Zone, pid: number): number => {
-  const pop = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0;
-  return Math.min(pop, cityPeople(z) || pop * SIEGE.townShare);
+  void pid; return Math.round(zonePeople(z.id));
 };
 
 /** The zones beside this one, the city left out. */
@@ -362,7 +362,7 @@ export function siegeDay(c: SiegeCtx): SiegeResult {
     delete n.breakout;
     next[pid] = n;
     const dead = Math.floor(n.dead) - Math.floor(s.dead);
-    if (dead > 0) civiliansKilled(s.by, s.holder, dead);
+    if (dead > 0) civiliansKilled(s.by, s.holder, die(pid, dead, 'siege', s.zone));
     if (left > 0) useRefugeeStore.getState().flee(s.holder, left);
     if (shame.besieger) strain(s.by, -shame.besieger, c.gameHours);
     if (shame.holder) strain(s.holder, -shame.holder, c.gameHours);

@@ -7,6 +7,7 @@
  * read-only. This is the buildable foundation the war/economy/logistics systems
  * extend.
  */
+import { ZonesHere } from './ZonesHere';
 import { turnWord } from '@/lib/turnText';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { Meter } from '@/ui/kit';
@@ -407,8 +408,8 @@ export function DistrictDetailPanel({ tab }: { tab?: PlaceTab }) {
       {owned && dry && citiesIn(pid).length > 0 && <CityNames key={`names${pid}`} pid={pid} />}
     </div>
   );
-  if (tab === 'people') return <div data-testid="place-card" className="place-two"><ProvincePaper key={pid} pid={pid} part="people" />{lived && <StabilitySection province={province} owned={owned} />}</div>;
-  if (tab === 'economy') return <div data-testid="place-card" className="panel-cols"><ProvincePaper key={pid} pid={pid} part="economy" /><WhoEarns pid={pid} /></div>;
+  if (tab === 'people') return <div data-testid="place-card" className="place-two"><div><ProvincePaper key={pid} pid={pid} part="people" />{lived && <StabilitySection province={province} owned={owned} />}</div>{lived && <ZonesHere pid={pid} by="people" />}</div>;
+  if (tab === 'economy') return <div data-testid="place-card" className="place-two"><div className="panel-cols"><ProvincePaper key={pid} pid={pid} part="economy" /><WhoEarns pid={pid} /></div>{lived && <ZonesHere pid={pid} by="money" />}</div>;
   if (tab === 'units') return (
     <div data-testid="place-card">
       <div className="tiles"><Standing pid={pid} units={seenIn(pid)} stands={[]} from={0} /></div>

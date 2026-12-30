@@ -61,6 +61,12 @@ export function setCities(list: readonly { name: string; pop: number; province: 
 }
 /** The people of the city an urban zone holds (0 for a town the city list does not know). */
 export const cityPeople = (z: Zone): number => (z.n ? cityPops.get(`${z.p}:${z.n}`) ?? 0 : 0);
+/** The towns of every zone (map/towns.json, etl/build-towns): the name of its largest, and the people in all of them. */
+let townRows = new Map<number, { n: string; people: number }>();
+export const setTowns = (rows: readonly (readonly [number, string, number])[]): void => { townRows = new Map(rows.map(([z, n, people]) => [z, { n, people }])); };
+export const townPeople = (zone: number): number => townRows.get(zone)?.people ?? 0;
+/** What a zone is called: its city, or the largest town on it. */
+export const zoneName = (z: Zone): string | undefined => z.n ?? townRows.get(z.id)?.n;
 export const zoneById = (id: number): Zone | undefined => byId.get(id);
 export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
 /** A zone of open water: a lake, or the lake behind a dam. */

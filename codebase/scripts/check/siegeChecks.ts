@@ -1,4 +1,5 @@
 /** Slice S4: sieges (rules and engine), and the S1 to S3 gaps closed with it: battles saved, war score written, trapped brigades, weather. Registered from run.ts. */
+import { useCensus } from '@/store/census';
 import { mainZone } from '@/store/zonePlace';
 import { SIEGE, CALIBRATION, SUPPLY as OUT, MORALE, WEATHER, WAR_SCORE } from '@/config/combatDictionary';
 import { SUPPLY } from '@/config/combat';
@@ -257,8 +258,8 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
   });
 
   run('sieges and battles: saved in the middle, loaded, they go on the same (S4 and the S3 battle record)', () => {
-    const KEYS = ['aetherion-units', 'aetherion-sieges', 'aetherion-battles', 'aetherion-diplomacy', 'aetherion-war-ledger', 'aetherion-buildings', 'aetherion-ai-campaign', 'aetherion-stockpiles'];
-    const stores = [useUnitStore, useSieges, useLandBattles, useDiplomacyStore, useWarLedger, useBuildingStore, useAiCampaign, useStockpiles];
+    const KEYS = ['aetherion-units', 'aetherion-sieges', 'aetherion-battles', 'aetherion-diplomacy', 'aetherion-war-ledger', 'aetherion-buildings', 'aetherion-ai-campaign', 'aetherion-stockpiles', 'aetherion-census'];
+    const stores = [useUnitStore, useSieges, useLandBattles, useDiplomacyStore, useWarLedger, useBuildingStore, useAiCampaign, useStockpiles, useCensus];
     const { pid, inside } = stage();
     surroundCity(pid);
     day(10);
@@ -275,7 +276,7 @@ export function siegeChecks({ run, ok, freshCampaign }: { run: (n: string, f: ()
     ok(!!disk['aetherion-sieges'] && !!disk['aetherion-battles'], 'both are written with the campaign');
     const at = hours();
     const since = battleAt(other)!.since, lost = battleAt(other)!.lostA;
-    const state = () => JSON.stringify([U().units.map((u) => [u.id, u.location, u.zone, u.strength, u.morale, u.cutDays]), useSieges.getState(), useLandBattles.getState().list, U().control, U().contest]);
+    const state = () => JSON.stringify([U().units.map((u) => [u.id, u.location, u.zone, u.strength, u.morale, u.cutDays]), useSieges.getState(), useLandBattles.getState().list, U().control, U().contest], (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)); // (in which order a record was written says nothing)
     day(8);
     const first = state();
     flushDeferred();

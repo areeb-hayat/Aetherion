@@ -21,7 +21,7 @@ import { placesOf, sourcesOf } from '@/store/sources';
 import type { Subject } from '@/store/uiStore';
 import { provincesOf } from '@/store/worldStore';
 
-export interface Asked { made: ReadonlySet<number>; could: ReadonlySet<number> }
+export interface Asked { made: ReadonlySet<number>; could: ReadonlySet<number>; /** Each place in its own colour instead: how much there is of it. */ tint?: ReadonlyMap<number, string> }
 /** The very zones of a good: those with works on them, and those where works could stand, each with the kind of ground it is. By-products too. */
 export interface AskedZones { made: Map<number, string>; could: Map<number, string> }
 export function zonesAsked(s: Subject, me = playerActor() ?? ''): AskedZones {

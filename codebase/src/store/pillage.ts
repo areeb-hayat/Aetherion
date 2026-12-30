@@ -2,6 +2,7 @@
  * Pillage (docs/SPEC_DOMINATION.md 5.3): soldiers standing on a zone of the enemy's take what is there, once. Money and goods now; the works stand still until somebody repairs them, people die, our
  * name suffers and the place hates us. The same rules for every army.
  */
+import { die, zonePeople } from '@/store/census';
 import { PILLAGE } from '@/config/govern';
 import type { Bag, StockId } from '@/config/stockpiles';
 import { money, gameDate } from '@/lib/format';
@@ -36,12 +37,12 @@ export function lootOf(zone: number, by = playerActor() ?? ''): Loot {
   let cash = 0, dead = 0;
   for (const d of works) { const v = lootWorth(d.id); cash += v.cost * P.cash; for (const [id, n] of Object.entries(v.bag)) add(id as StockId, n! * P.goods); }
   const g = groundHurt(zone) ? null : zoneGives(pid, zone); if (g) add(g.id, (g.itself + g.works) * P.turns);
-  const people = p?.data.population ?? 0;
+  const people = zonePeople(zone);
   if (town) {
     const f = flowsNow().get(owner), gdp = p?.data.economy.gdp ?? 0; cash += (gdp / 52) * P.town.weeks * P.town.cash;
     if (f) { let all = 0; for (const x of W().provinces.values()) if (x.nationId === owner && !x.isSea) all += x.data.economy.gdp; const share = all > 0 ? gdp / all : 0; for (const id of ['FOOD', 'OIL', 'METAL'] as const) add(id, stockOf(owner, id) * share * P.town.stock); }
     dead += Math.min(P.town.most, people * P.town.dead);
-  } else dead += works.length || g ? Math.min(P.most, P.least + people * P.dead) : 0;
+  } else dead += works.length || g ? Math.min(people, P.most, P.least + people * P.dead) : 0;
   const what = [...(town ? ['The town'] : []), ...(town ? [] : works.map((d) => d.kind)), ...(g ? ['What the ground gives'] : [])], k = town ? P.town : P;
   const out: Loot = { ok: true, what, town, money: Math.round(cash), bag, dead: Math.round(dead), anger: k.anger, infamy: k.infamy, prestige: k.prestige };
   const no = (reason: string): Loot => ({ ...out, ok: false, reason });
@@ -62,7 +63,7 @@ export function pillageZone(zone: number, by = playerActor() ?? ''): Loot {
   if (by === me) spendTreasury(-l.money, 'seized'); else aiReceive(by, l.money);
   for (const d of worksOn(pid, zone).slice(0, l.town ? PILLAGE.town.works : undefined)) loot(d.id, h);
   if (!l.town && zoneGives(pid, zone)) strikeGround(zone, 'raid', h);
-  civiliansKilled(by, owner, l.dead); addInfamy(by, l.infamy); if (by === me) losePrestige(l.prestige, `pillaged ${zoneWords(zoneById(zone)!)}`);
+  l.dead = die(pid, l.dead, 'pillage', zone); civiliansKilled(by, owner, l.dead); addInfamy(by, l.infamy); if (by === me) losePrestige(l.prestige, `pillaged ${zoneWords(zoneById(zone)!)}`);
   bumpAnger(pid, by, l.anger); useOccupation.setState((s) => ({ looted: { ...s.looted, [zone]: h } }));
   if (owner === me) useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(h), category: 'MILITARY', severity: 'HIGH', headline: `${nm(by)} pillages ${zoneWords(zoneById(zone)!)}`, detail: `${money(l.money)} and what lay in store are gone, and ${l.dead.toLocaleString('en-US')} of our people are dead.`, provinceId: pid } as never);
   return l;

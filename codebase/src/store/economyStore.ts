@@ -56,7 +56,6 @@ import { popsFor } from '@/sim/popsView';
 import { strikeLoss } from '@/sim/pops';
 import { setAusterity } from '@/sim/regime';
 import { nuclearIsolated, worldTradeDrop } from '@/sim/nuclearChannel';
-import { useNuclearStore } from '@/store/nuclearStore';
 import { NUCLEAR } from '@/config/nuclear';
 import { growthMultiplier, populationNow } from '@/sim/nationLedger';
 import { commodityPosition, pricedResourceOutput } from '@/sim/market';
@@ -744,12 +743,10 @@ export const useEconomyStore = create<EconomyState>()(
         // capture — the diplomacy layer queues it, the scar is ours to apply.
         const defeat = d.takePeaceEffect(actor) ?? 1;
         const rate = growthRate(pid, years) - drag, felt = g.felt ?? growthRate(pid, years);
-        // ...and so does a city lost to a warhead (GDD 17, nuclearStore).
-        const struck = useNuclearStore.getState().takeScarHit(pid) ?? 1;
         set({
           growth: {
             ...g,
-            scar: advanceScar(g.scar * defeat * struck, drag, days),
+            scar: advanceScar(g.scar * defeat, drag, days),
             rate,
             felt: felt + (rate - felt) * Math.min(1, (days * 24) / YEAR_HOURS),
             lastTick: gameHours,

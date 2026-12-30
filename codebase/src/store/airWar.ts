@@ -17,6 +17,7 @@
  *  `forecastStrike` runs the same resolution on the world as it stands and
  *  applies nothing — what the panel shows before the order is given.
  */
+import { mainZone } from '@/store/zonePlace';
 import { firedAt } from '@/store/warLosses';
 import { airRoleOf, craftIn, seaRoleOf } from '@/config/unitJobs';
 import { wearZones } from '@/store/zoneSiege';
@@ -510,7 +511,7 @@ export function* airWarSteps(gameHours: number): Bits {
     if (p.strikers.every((u) => munitionOf(u) === 'MUN-02')) spendStock(p.side, 'cruise', p.strikers.length * STOCKS.perSortie);
     for (const u of [...p.strikers, ...p.escorts]) flew.add(u.id);
     onNeutralGround(p.side, p.target);
-    civilianHarm(p.side, defender, p.target, isInfra(p.strike) ? 'infra' : 'air', out.targetLoss);
+    civilianHarm(p.side, defender, p.target, isInfra(p.strike) ? 'infra' : 'air', out.targetLoss, mainZone(p.target));
     // A strike on the base craters its runways too.
     if (p.strike === 'AIRBASE' && out.delivered > 0) hitInfra(p.target, 'RUNWAY', Math.min(1, out.targetLoss * 5), p.side, defender);
     recordStrike({
@@ -605,7 +606,7 @@ export function* airWarSteps(gameHours: number): Bits {
     let works = 0;
     if (strike === 'AUTO' && delivered > 0) works = hitZone(target, hp, gameHours).knocked;
     onNeutralGround(side, target);
-    civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss);
+    civilianHarm(side, defender, target, isInfra(strike) ? 'infra' : 'missile', targetLoss, mainZone(target));
     // Intercepts on the records, in missiles.
     for (const [id, n] of met.stoppedBy) {
       const c = credit.get(id) ?? { downed: 0, intercepts: 0, engaged: true };

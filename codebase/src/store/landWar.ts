@@ -22,6 +22,8 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { die, zonePeople } from '@/store/census';
+import { civiliansKilled } from '@/store/warfare';
 import { jobOf, roleOf } from '@/config/unitJobs';
 import { whole, type Bits } from '@/sim/bits';
 import { angryYield } from '@/sim/homeChannel';
@@ -252,6 +254,12 @@ export const battleOn = (zone: number): Battle | undefined => battles.get(zone);
 export const battleList = (): Battle[] => [...battles.values()];
 export const battlePids = (): number[] => [...new Set([...battles.values()].map((b) => b.pid))];
 let battles = new Map<number, Battle>();
+/** People of the zone who died while it was fought over: gone from it for good, and on the account of whoever came there. */
+function battleDead(b: Battle, zone: number, days: number): number {
+  const owner = useWorldStore.getState().provinces.get(b.pid)?.nationId ?? '', n = die(b.pid, Math.min(TIMELINE.civilianMost, zonePeople(zone) * TIMELINE.civilianPerDay * days), 'war', zone);
+  if (n > 0) civiliansKilled(b.attacker === owner ? b.defender : b.attacker, owner, n);
+  return n;
+}
 onBattlesLoaded((b) => { battles = b; });
 
 function notify(severity: Severity, headline: string, detail?: string) {
@@ -956,7 +964,7 @@ export function* landWarSteps(gameHours: number): Bits {
     if (!b) return;
     const pid = b.pid;
     battles.delete(zone);
-    const days = Math.max(1, Math.round((gameHours - b.since) / 24)), us = ourSide(b, me), civilian = Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * TIMELINE.civilianPerDay * days);
+    const days = Math.max(1, Math.round((gameHours - b.since) / 24)), us = ourSide(b, me), civilian = battleDead(b, zone, days);
     const report = us ? reportOf(b, pid, us, { won: us === 'a', days, civilians: civilian, leaders: { a: undefined, d: undefined }, after: us === 'a' ? 'The defenders are shut up in the city. The siege goes on.' : 'Our troops are shut up in the city. The siege goes on.' }) : undefined;
     const entry = recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: {}, days,
       casualties: { attackerMilitary: us ? menLost(b, 'a') : Math.round(b.lostA * TIMELINE.menPerBrigade), defenderMilitary: us ? menLost(b, 'd') : Math.round(b.lostD * TIMELINE.menPerBrigade), civilian },
@@ -1246,7 +1254,7 @@ export function* landWarSteps(gameHours: number): Bits {
     {
       const days = Math.max(1, Math.round((gameHours - b.since) / 24));
       const led = (ids: Set<string>) => leaderOf(units.filter((x) => ids.has(x.id))), ledA = led(b.attackers), ledD = led(b.defenders);
-      const civilian = Math.round((useWorldStore.getState().provinces.get(pid)?.data.population ?? 0) * TIMELINE.civilianPerDay * days), won = us === 'a' ? att.length > 0 : att.length === 0;
+      const civilian = battleDead(b, zone, days), won = us === 'a' ? att.length > 0 : att.length === 0;
       const report = us ? reportOf(b, pid, us, { won, days, civilians: civilian, leaders: { a: ledA?.name, d: ledD?.name },
         after: us === 'a' ? (won ? (main ? `The defenders of ${provinceName(pid)} are beaten. It is ours when nothing is left of the town's health.` : `The zone is ours. ${provinceName(pid)} is ours when we take its main zone.`) : 'We gained no ground.') : won ? `We still hold ${main ? provinceName(pid) : 'the zone'}.` : main ? `They stand in ${provinceName(pid)}. It is lost when nothing is left of the town's health: drive them out before that.` : `They hold a zone of ${provinceName(pid)}. The province is still ours.` }) : undefined;
       const entry = recordBattle({ at: gameHours, pid, attacker: b.attacker, defender: b.defender, attackers: b.attackers.size, defenders: b.defenders.size, commanders: { attacker: ledA?.name, defender: ledD?.name }, days,

@@ -14,13 +14,14 @@ import { cityPeople, isLake, zonesOf } from '@/sim/zones';
 import { BASE as BASE_RULES, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { baseState } from '@/store/baseHealth';
 import { baseZones } from '@/store/baseZones';
-import { growthOf, useBuildingStore } from '@/store/buildings';
+import { useBuildingStore } from '@/store/buildings';
+import { peopleByZone } from '@/store/census';
 import { depositOn } from '@/store/deposits';
 import { useDams } from '@/store/damState';
 import { useEconomyStore } from '@/store/economyStore';
 import { useRiverPorts } from '@/store/riverPorts';
 import { useSimStore } from '@/store/simStore';
-import { peopleTimes, wealthOf } from '@/store/townLife';
+import { wealthOf } from '@/store/townLife';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { invEqualEarth } from '@/map/data/sphere';
@@ -104,7 +105,7 @@ function builtIn(pid: number): Built {
 export function standsIn(pid: number): Map<number, Stand> {
   let out = known.get(pid); if (out) return out; const p = useWorldStore.getState().provinces.get(pid); if (!p || p.isSea) { known.set(pid, (out = new Map())); return out; }
   const { out: was, hidden, towns, guards, plain } = builtIn(pid), on = useLayers.getState(), wonder = wonderIn(pid); out = new Map(was); known.set(pid, out); if (wonder) out.set(wonder.zone, { ...plain, id: 'wonder', wonder: `nat:${wonder.piece}` });
-  const times = peopleTimes(pid), people = new Map(growthOf(pid).zones.map((z) => [z.zone, z.people * times]));
+  const people = peopleByZone(pid);
   if (on.towns) for (const z of zonesOf(pid)) {
     if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; if (mudUntil(z.id) > useSimStore.getState().gameHours) { out.set(z.id, { ...plain, id: 'mud' }); continue; } const n = Math.max(people.get(z.id) ?? 0, homesOn(z.id));
     const town = z.g.includes('urban') || landmarksIn(pid).some((l) => landmarkZone(l) === z.id) ? sizeFrom(n) : -1, part = greatCities().get(z.id);
