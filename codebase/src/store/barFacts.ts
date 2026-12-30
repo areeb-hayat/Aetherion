@@ -1,4 +1,5 @@
 /** What the top bar says (docs/SPEC_SHIP.md 5): six values of the country and its eleven stocks, each with what a turn changes. It reads and changes nothing. */
+import { enrichers, fuelOf, loadedCount, warheadPlants, warheadsOf } from '@/store/warheads';
 import { amountNumber, amountOf } from '@/lib/amount';
 import { computingOf } from '@/store/research';
 import { POPS } from '@/config/pops';
@@ -94,6 +95,12 @@ export function barStocks(me: string): BarStock[][] {
   }));
 }
 
+/** Warheads beside the armies: all of them, and how many are loaded; and before the first, how far we are. */
+export interface AtomFact { n: number; loaded: number; says: string }
+export function atomFact(me = playerActor() ?? ''): AtomFact | null {
+  const n = warheadsOf(me), loaded = loadedCount(me), fuel = fuelOf(me), on = enrichers(me, true).length + warheadPlants(me, true).length > 0; if (!n && !fuel && !on) return null;
+  return { n, loaded, says: n ? `${n} nuclear ${n === 1 ? 'warhead' : 'warheads'}, ${loaded} of them loaded. Only a loaded one can be used.` : `No warhead yet. We hold ${Math.round(fuel)} kg of weapon fuel.` };
+}
 /** Computing, beside Power, once a country has any or wants any. */
 export function computingFact(me = playerActor() ?? ''): GridFact | null {
   const c = computingOf(me); if (!c.made && !c.used) return null;

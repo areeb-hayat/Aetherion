@@ -180,6 +180,9 @@ import { reportChecks } from './reportChecks';
 import { armsChecks } from './armsChecks';
 import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
+import { zonesOf } from '@/sim/zones';
+import { nuclearChecks } from './nuclearChecks';
+import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
 import { addStock, researchChecks } from './researchChecks';
 import { factoryChecks } from './factoryChecks';
@@ -290,7 +293,7 @@ import { reverseSelfCheck, schedule as scheduleRe } from '@/sim/reverse';
 import { CATEGORIES as ARMS, IMPORTERS, EULA } from '@/config/arms';
 import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme } from '@/sim/nuclear';
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
-import { worldTradeDrop, falloutAt, spentWarheads } from '@/sim/nuclearChannel';
+import { worldTradeDrop, falloutAt } from '@/sim/nuclearChannel';
 import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
 import { isSovereign as isSovereignFn, isUnfounded } from '@/sim/sovereignty';
 import { sharesAnyBloc } from '@/sim/diplomacy';
@@ -466,8 +469,7 @@ import { themeCss } from '@/config/cssVars';
 import { startEngine as startEngineSP, stopEngine as stopEngineSP, setSimSpeed as setSimSpeedSP, allowClock as allowClockSP, clockRuns as clockRunsSP } from '@/engine/engineSingleton';
 import { turnWord as turnWordSP } from '@/lib/turnText';
 import * as turnsSP from '@/store/turns';
-import { addMade as addMadeAC, plantView, setBomb } from '@/store/plants';
-import { atomWaits } from '@/store/atom';
+import { addMade as addMadeAC, plantView } from '@/store/plants';
 import { legFuel as legFuelFn, wayBetween as wayBetweenFn, MARCH as MARCH_FN } from '@/sim/marchFuel';
 import { marchFuel as marchFuelFn, marchHours as marchHoursFn } from '@/store/unitStore';
 import { DESIGNS as DESIGNS_AC, UNIT_OF as UNIT_OF_AC } from '@/config/armsDictionary';
@@ -2139,291 +2141,13 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   });
 
   /* -- 5o. The nuclear lifecycle (GDD Ch.17) ------------------------------ */
-  run('nuclear: a programme is seen, answered, and ends in isolation or a deterrent', () => {
-    const nuc = () => useNuclearStore.getState();
-    const d = () => useDiplomacyStore.getState();
-    const DAYH = 24;
-    const setProgramme = (p: Programme) => useNuclearStore.setState({ programmes: { ...nuc().programmes, [p.nation]: p } });
-    /** A finished nuclear power station and a missile factory at work on the warhead, for a player who has neither. */
-    const places = (nation: string) => {
-      const p = provincesOf(nation)[0];
-      useBuildingStore.setState((s) => ({ sites: { ...s.sites, [p]: [...(s.sites[p] ?? []), ...(['PWR-02', 'IND-05'] as const).map((code) => ({ id: `${p}:${code}#t`, code, pid: p, nation, since: 0, doneAt: 0, cost: 0, days: 0, seed: true }))] } }));
-      return `${p}:IND-05#t`;
-    };
-    const ticks = (from: number, days: number) => {
-      for (let day = 1; day <= days; day++) {
-        const h = from + day * DAYH;
-        useSimStore.setState({ gameHours: h });
-        nuc().tickNuclear(h);
-      }
-      return from + days * DAYH;
-    };
-
-    /* -- the world already knows about Iran ---------------------------------- */
-    freshCampaign('USA');
-    let t = ticks(0, 2);
-    ok((nuc().responded['USA>IRN'] ?? 0) >= 1, "Iran's enrichment is known in Washington from the start");
-
-    /* -- detection is the evidence clock ------------------------------------- */
-    // A fresh stage-1 programme is noticed sooner by a strong service than a
-    // weak one, and not at all on day one.
-    const fresh: Programme = { nation: 'VEN', stage: 1, progress: 0, began: { 1: 0 }, warheads: 0 };
-    const ties = tiesFrom(d());
-    ok(knownStage('USA', fresh, 0, 0, ties) === 0, 'nobody hears of enrichment the day it starts');
-    const firstDay = (obs: string) => {
-      for (let day = 0; day < 4000; day++) if (knownStage(obs, fresh, day * DAYH, 0, ties) >= 1) return day;
-      return Infinity;
-    };
-    ok(firstDay('USA') < firstDay('NGA'), `a strong service notices first (USA day ${firstDay('USA')}, Nigeria day ${firstDay('NGA') === Infinity ? 'never' : firstDay('NGA')})`);
-
-    /* -- weaponisation: sanctions from those already cool ------------------- */
-    const sanctionsOn = (id: string) => Object.entries(d().sanctions).filter(([k, l]) => k.endsWith(`>${id}`) && l.length > 0).length;
-    const before = sanctionsOn('IRN');
-    setProgramme({ nation: 'IRN', stage: 2, progress: 0.5, began: { 1: -4000 * DAYH, 2: -400 * DAYH }, warheads: 0 });
-    t = ticks(t, 5);
-    ok(sanctionsOn('IRN') > before + 10, `weaponisation brings sanctions (${before} → ${sanctionsOn('IRN')})`);
-
-    /* -- delivery: grounds for a pre-emptive strike ------------------------- */
-    setProgramme({ nation: 'IRN', stage: 3, progress: 0.99, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -400 * DAYH }, warheads: 0 });
-    t = ticks(t, 5);
-    // Every one that has SEEN the missiles — a service blind to Iran (North
-    // Korea's) has no grounds, because it has nothing to point at.
-    const nuclearNonAllies = ACTING_POWERS.filter(
-      (id) => forcesOf(id).deterrence > 0 && !sharersOf('IRN', ties).includes(id) && id !== 'IRN' && (nuc().responded[`${id}>IRN`] ?? 0) >= 3,
-    );
-    ok(nuclearNonAllies.length >= 5, `most nuclear powers have seen the missile tests (${nuclearNonAllies.join(' ')})`);
-    ok(nuclearNonAllies.every((id) => d().hasCasusBelli(id, 'IRN')), `every nuclear power that is not an ally may now strike first (missing: ${nuclearNonAllies.filter((id) => !d().hasCasusBelli(id, 'IRN')).map((id) => `${id} knows ${nuc().responded[`${id}>IRN`] ?? 0}`).join(' ')})`);
-
-    /* -- the test: everyone hears it, and isolation --------------------------- */
-    const w0 = forcesOf('IRN').warheads;
-    t = ticks(t, 10);
-    ok(nuc().programmes.IRN.stage === 4, 'the programme reaches a test');
-    ok(useNotificationStore.getState().log.some((n) => /tests a nuclear weapon/.test(n.headline)), 'and the world is told');
-    const embargoed = Object.entries(d().sanctions).filter(([k, l]) => k.endsWith('>IRN') && l.includes('EMBARGO')).map(([k]) => k.split('>')[0]);
-    const nonAllies = ACTING_POWERS.filter((id) => id !== 'IRN' && id !== 'USA' && !sharersOf('IRN', ties).includes(id) && isSovereignFn(id));
-    ok(embargoed.length >= nonAllies.length * 0.9, `total economic isolation (${embargoed.length} of ${nonAllies.length} powers embargo)`);
-    t = ticks(t, 360);
-    ok(forcesOf('IRN').warheads > w0 && forcesOf('IRN').deterrence > 0, `and a deterrent follows (${forcesOf('IRN').warheads} warheads)`);
-
-    /* -- the player: an ultimatum at the missiles, and compliance ends it ----- */
-    freshCampaign('EGY');
-    ok(!nuc().canStart().ok && /power station/.test(nuc().canStart().reason ?? ''), 'Egypt has uranium but nowhere to work on it');
-    places('EGY');
-    ok(nuc().canStart().ok, `with a nuclear power station it can begin one`);
-    useSimStore.setState({ treasury: 1e13 });
-    ok(nuc().start().ok, 'and does');
-    setProgramme({ nation: 'EGY', stage: 3, progress: 0.1, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -60 * DAYH }, warheads: 0 });
-    t = ticks(0, 5);
-    const ult = useDialogueStore.getState().pending.find((p) => p.demand === 'HALT_PROGRAMME');
-    ok(!!ult, `the strongest nuclear power that has seen our missiles issues an ultimatum (${ult?.from})`);
-    if (ult) {
-      const taken = useDialogueStore.getState().take(ult.id)!;
-      answerProposal(taken, true, t);
-      ok(!nuc().programmes.EGY, 'complying dismantles the programme');
-    }
-
-    /* -- ...or defiance, a test, and credit collapse ------------------------ */
-    freshCampaign('EGY');
-    useSimStore.setState({ treasury: 1e13 });
-    const factory = places('EGY');
-    nuc().start();
-    ok(!setBomb(factory, true).ok, 'a missile factory cannot begin before the scientists are done');
-    setProgramme({ nation: 'EGY', stage: 3, progress: 0.995, began: { 1: -3000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0, ultimatum: true });
-    t = ticks(0, 10);
-    ok(nuc().programmes.EGY.stage === 3 && atomWaits('EGY', 3) !== null, 'the missile is not worked out until a factory is set to it');
-    ok(setBomb(factory, true).ok && plantView(factory)?.perTurn === 0, 'and one set to it makes no missiles meanwhile');
-    t = ticks(t, 30);
-    ok(nuc().programmes.EGY.stage >= 4 && nuc().programmes.EGY.secret === true, 'then the weapon is ready, and nobody has heard it');
-    ok(!Object.entries(d().sanctions).some(([k, l]) => k.endsWith('>EGY') && l.includes('EMBARGO')), 'a weapon never tested brings no isolation');
-    ok(nuc().testNow().ok && !nuc().programmes.EGY.secret && !nuc().testNow().ok, 'we may test it, once');
-    const held = nuc().programmes.EGY.warheads;
-    ok(setBomb(factory, false).ok, 'the factory can go back to missiles');
-    t = ticks(t, 30);
-    ok(nuc().programmes.EGY.warheads === held, 'and no warhead is made while none works on them');
-    useEconomyStore.getState().recompute();
-    const rating = useEconomyStore.getState().ledger?.creditRating ?? 'AAA';
-    ok(RATING_ORDER.indexOf(rating) >= RATING_ORDER.indexOf(NUCLEAR.isolationRatingCap), `a tested and embargoed state's credit collapses (${rating})`);
-    ok(nuc().costPerYear('EGY') > 0 && STAGES[1].years > 0, 'and the programme cost money every year it ran');
-  });
 
 
   /* -- 5p. Nuclear first use (GDD Ch.17) ----------------------------------- */
-  run('nuclear: first use brings the world, the answer in kind, and the ash', () => {
-    const nuc = () => useNuclearStore.getState();
-    const d = () => useDiplomacyStore.getState();
-    const DAYH = 24;
-    const atWar = (a: string, b: string) => {
-      useSimStore.setState({ gameHours: 30 * DAYH });
-      useDiplomacyStore.setState({ wars: { [pk2(a, b)]: freshWar(a, b, 0) }, lastWarTick: 30 * DAYH });
-    };
-    const against = (pk: string, id: string) => {
-      const w = d().wars[pk];
-      return w ? belligerents(w, sideOf(w, id) === 'attacker' ? 'defender' : 'attacker') : [];
-    };
-    const provincesHitOf = (id: string) =>
-      Object.keys(nuc().fallout).filter((p) => useWorldStore.getState().provinces.get(Number(p))?.nationId === id);
-
-    /* -- the gate ------------------------------------------------------------ */
-    freshCampaign('IND');
-    ok(!nuc().canStrike('TACTICAL', 'PAK').ok, 'no war, no strike');
-    freshCampaign('BRA');
-    atWar('BRA', 'ARG');
-    ok(!nuc().canStrike('TACTICAL', 'ARG').ok, 'and no warheads, no strike');
-
-    /* -- a tactical strike on a nuclear power: the answer in kind ------------- */
-    freshCampaign('IND');
-    atWar('IND', 'PAK');
-    const PK = pk2('IND', 'PAK');
-    const front0 = d().wars[PK].front;
-    const indUnrest0 = provincesOf('IND').map((id) => usePoliticsStore.getState().unrestOf(useWorldStore.getState().provinces.get(id)!));
-    ok(nuc().canStrike('TACTICAL', 'PAK').ok, `India may fire on Pakistan (${nuc().canStrike('TACTICAL', 'PAK').reason ?? 'ok'})`);
-    ok(nuc().strike('TACTICAL', 'PAK').ok, 'and does');
-    const w = d().wars[PK];
-    ok(provincesHitOf('PAK').length >= FIRST_USE.tacticalProvinces, `the front provinces carry fallout (${provincesHitOf('PAK').length})`);
-    ok(spentWarheads('IND') === FIRST_USE.warheads.TACTICAL, 'the warheads are spent');
-    // Pakistan answers in kind, so the front's break is undone by its own
-    // tactical strike: what is left is the two exhaustions.
-    ok(spentWarheads('PAK') === FIRST_USE.warheads.TACTICAL, 'Pakistan answers in kind');
-    ok(provincesHitOf('IND').length >= FIRST_USE.tacticalProvinces, `and Indian provinces carry its fallout (${provincesHitOf('IND').length})`);
-    ok(Math.abs(w.front - front0) < 1e-9, `two tactical strikes cancel at the front (${front0} → ${w.front})`);
-    ok(w.attackerExhaustion > 0 && w.defenderExhaustion > 0, 'and both sides are hurt');
-    const joined = against(PK, 'IND').length - 1;
-    const indAllies = sharersOf('IND', tiesFrom(d())).length;
-    ok(joined === FIRST_USE.maxJoin, `those with a reason join the war against the first user — capped at ${FIRST_USE.maxJoin}, not the whole world (${joined} nations; India has ${indAllies} allies who stay out)`);
-    ok(sharersOf('IND', tiesFrom(d())).every((a) => sideOf(d().wars[PK], a) !== 'defender'), 'and none of them is our ally');
-    ok(d().opinionOf('BRA', 'IND') < -40, `opinion collapses everywhere (Brazil: ${d().opinionOf('BRA', 'IND').toFixed(0)})`);
-    ok(Math.abs(worldTradeDrop(useSimStore.getState().gameHours) - FIRST_USE.tradeDrop.TACTICAL) < 1e-9, 'world trade falls by a fifth');
-    const struck = provincesHitOf('IND').map(Number);
-    const after = struck.map((id) => usePoliticsStore.getState().unrestOf(useWorldStore.getState().provinces.get(id)!));
-    const before = struck.map((id) => indUnrest0[provincesOf('IND').indexOf(id)]);
-    ok(after.every((u, i) => u > before[i]), `and the struck provinces seethe (${before.map((u) => u.toFixed(0)).join('/')} → ${after.map((u) => u.toFixed(0)).join('/')})`);
-    ok(useNotificationStore.getState().log.some((n) => /nations join the war against/.test(n.headline)), 'one dispatch, not a hundred');
-    ok(useNotificationStore.getState().log.filter((n) => /enters the war/.test(n.headline)).length === 0, 'and no flood');
-
-    /* -- the ledger feels it, and it fades ------------------------------------ */
-    useEconomyStore.getState().recompute();
-    const tradeHit = useEconomyStore.getState().ledger?.revenue.trade ?? 0;
-    useSimStore.setState({ gameHours: 30 * DAYH + FIRST_USE.tradeRecoveryYears * 360 * DAYH });
-    useEconomyStore.getState().recompute();
-    ok(worldTradeDrop(useSimStore.getState().gameHours) === 0, 'world trade recovers in its years');
-    ok((useEconomyStore.getState().ledger?.revenue.trade ?? 0) > tradeHit, 'and so does our trade revenue');
-
-    /* -- a strike on a city under someone's umbrella -------------------------- */
-    freshCampaign('RUS');
-    atWar('RUS', 'EST');
-    const PK2 = pk2('RUS', 'EST');
-    ok(nuc().strike('STRATEGIC', 'EST').ok, 'Russia strikes Tallinn');
-    const capital = capitalProvinceOf('EST')!;
-    ok(falloutAt(capital)?.kind === 'STRATEGIC', 'the capital carries the fallout');
-    {
-      const t0 = falloutAt(capital)!.at;
-      const cv = contaminationView(t0).find((c) => c.pid === capital);
-      ok(!!cv && cv.level === 1 && cv.kind === 'STRATEGIC' && cv.nukedAt === t0 && /ago|this year/.test(cv.note), 'the fallout view: the capital is fully contaminated, with a plain note');
-      ok(contaminationOf(capital, t0 + 15 * 360 * 24) > 0.3 && contaminationOf(capital, t0 + 15 * 360 * 24) < 0.7 && contaminationOf(capital, t0 + 31 * 360 * 24) === 0, 'and it recovers, to nothing after thirty years');
-    }
-    const umbrella = useNotificationStore.getState().log.find((n) => /Nuclear umbrella invoked/.test(n.headline));
-    ok(!!umbrella, `a nuclear ally answers for Estonia (${umbrella?.headline})`);
-    ok(falloutAt(capitalProvinceOf('RUS')!)?.kind === 'STRATEGIC', 'on Moscow');
-    ok((nuc().scarHits.RUS ?? 1) < 1, `and our economy carries the wound (${(nuc().scarHits.RUS ?? 1).toFixed(4)})`);
-    ok(d().wars[PK2].attackerExhaustion >= FIRST_USE.exhaustion.STRATEGIC, 'our will to fight with it');
-    useEconomyStore.getState().tickGrowth(useSimStore.getState().gameHours + 2 * DAYH);
-    ok(nuc().scarHits.RUS === undefined && useEconomyStore.getState().growth.scar < 1, `the scar takes it (${useEconomyStore.getState().growth.scar.toFixed(4)})`);
-
-    /* -- a victim with no-one to answer for it -------------------------------- */
-    freshCampaign('USA');
-    const shielded = (id: string) => forcesOf(id).warheads > 0 || sharersOf(id, tiesFrom(d())).some((a) => forcesOf(a).warheads > 0 && !sharersOf('USA', tiesFrom(d())).includes(a));
-    const lonely = ['CUB', 'VEN', 'NIC', 'BOL', 'ZWE'].find((id) => !shielded(id));
-    ok(!!lonely, 'some state has no nuclear friend');
-    if (lonely) {
-      atWar('USA', lonely);
-      ok(nuc().strike('STRATEGIC', lonely).ok, `the United States strikes ${lonely}`);
-      ok(provincesHitOf('USA').length === 0, 'and nobody answers in kind');
-      ok(against(pk2('USA', lonely), 'USA').length > FIRST_USE.maxJoin, 'but the world still goes to war (a coalition of those with a reason, not everyone)');
-    }
-
-    /* -- determinism ---------------------------------------------------------- */
-    const run1 = (() => { freshCampaign('IND'); atWar('IND', 'PAK'); nuc().strike('TACTICAL', 'PAK'); return JSON.stringify(nuc().fallout); })();
-    const run2 = (() => { freshCampaign('IND'); atWar('IND', 'PAK'); nuc().strike('TACTICAL', 'PAK'); return JSON.stringify(nuc().fallout); })();
-    ok(run1 === run2, 'the same strike lands on the same ground');
-  });
 
 
 
   /* -- 5q. Nuclear doctrine: when an AI state fires first (GDD Ch.17, 4.1) --- */
-  run('nuclear doctrine: only to survive, never into a deterrent, and the player is warned', () => {
-    const nuc = () => useNuclearStore.getState();
-    const d = () => useDiplomacyStore.getState();
-    const DAYH = 24;
-    let t = 0;
-    const days = (n: number) => {
-      for (let i = 0; i < n; i++) {
-        t += DAYH;
-        useSimStore.setState({ gameHours: t });
-        nuc().tickNuclear(t);
-      }
-    };
-    // A war already going badly for `a`: the front at -40 against it, both
-    // sides part-spent, `b` with `allies` beside it.
-    const losing = (a: string, b: string, allies: string[]) => {
-      t = 30 * DAYH;
-      useSimStore.setState({ gameHours: t });
-      nuc().tickNuclear(t); // the daily clock's first tick only sets it
-      const war = { ...freshWar(a, b, 0), defenderAllies: allies, front: -40, attackerExhaustion: 0.3, defenderExhaustion: 0.3 };
-      useDiplomacyStore.setState({ wars: { [pk2(a, b)]: war }, lastWarTick: t });
-      return pk2(a, b);
-    };
-    const ARABS = ['SAU', 'TUR', 'IRN', 'IRQ', 'SYR', 'JOR'];
-
-    /* -- facing defeat with no-one to answer: it fires ----------------------- */
-    freshCampaign('BRA');
-    let PK = losing('ISR', 'EGY', ARABS);
-    ok(facingDefeat(d().wars[PK], 'ISR', t, 0), 'Israel, losing ground to a coalition, is facing defeat');
-    ok(answererFor('ISR', 'EGY', 'TACTICAL', tiesFrom(d())) === null, 'and Egypt has nobody to answer for it');
-    days(2);
-    ok(!!nuc().fired[PK] && spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, `so it fires (${spentWarheads('ISR')} warheads)`);
-    ok(Object.values(nuc().fallout).some((f) => f.by === 'ISR'), 'and the ash lands on Egypt');
-    ok(sideOf(d().wars[PK], 'BRA') === null, 'the world goes to war with it — the player is not drafted');
-    ok(belligerents(d().wars[PK], 'defender').length >= FIRST_USE.maxJoin, `but a coalition of those with a reason is (${belligerents(d().wars[PK], 'defender').length})`);
-    days(30);
-    ok(spentWarheads('ISR') === FIRST_USE.warheads.TACTICAL, 'and it fires once a war, not daily');
-
-    /* -- the MAD brake: never into a deterrent -------------------------------- */
-    freshCampaign('BRA');
-    PK = losing('PAK', 'IND', []);
-    ok(facingDefeat(d().wars[PK], 'PAK', t, 0), 'Pakistan, losing to India, is facing defeat');
-    days(10);
-    ok(!nuc().fired[PK] && spentWarheads('PAK') === 0, 'but India can answer in kind, so it does not fire');
-
-    /* -- a war that will end at a table is not existential -------------------- */
-    freshCampaign('BRA');
-    PK = losing('RUS', 'UKR', ['DEU', 'JPN', 'ITA', 'POL', 'TUR', 'CAN', 'ESP']);
-    ok(!facingDefeat(d().wars[PK], 'RUS', t, 0), 'Russia, losing ground but not the war, is not facing defeat');
-    days(10);
-    ok(spentWarheads('RUS') === 0, 'and keeps its warheads in their silos');
-
-    /* -- the player is warned, and a ceasefire is the way out ----------------- */
-    freshCampaign('EGY');
-    PK = losing('ISR', 'EGY', ARABS);
-    days(2);
-    const warning = useDialogueStore.getState().pending.find((p) => p.demand === 'HALT_ADVANCE');
-    ok(!!warning && warning.from === 'ISR', 'the player is warned before anything is fired');
-    ok(spentWarheads('ISR') === 0, 'and nothing is, yet');
-    if (warning) {
-      answerProposal(useDialogueStore.getState().take(warning.id)!, true, t);
-      ok(d().peace[PK]?.stage === 'CEASEFIRE', 'complying freezes the front in a ceasefire');
-      days(DIALOGUE.expiryDays.ULTIMATUM + 5);
-      ok(spentWarheads('ISR') === 0, 'and the warheads stay where they are');
-    }
-
-    /* -- ...or the deadline passes ------------------------------------------- */
-    freshCampaign('EGY');
-    PK = losing('ISR', 'EGY', ARABS);
-    days(2);
-    ok(spentWarheads('ISR') === 0, 'warned, not yet struck');
-    days(DIALOGUE.expiryDays.ULTIMATUM + 2);
-    ok(spentWarheads('ISR') > 0, `silence is refusal, and they fire (day ${DIALOGUE.expiryDays.ULTIMATUM + 4})`);
-    ok(useNotificationStore.getState().log.some((n) => /strikes us with nuclear weapons|uses nuclear weapons against Egypt/.test(n.headline)), 'and we are told');
-  });
 
 
   /* -- 5r. Nuclear motive: why an AI state begins a programme (GDD Ch.17) -- */
@@ -2474,9 +2198,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- a rival's bomb ------------------------------------------------------- */
     freshCampaign('BRA');
     start();
-    useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 3, progress: 0.999, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0 } } });
+    useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 4, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH, 4: t } } } });
     days(5);
-    ok(nuc().programmes.IRN.stage >= 4, 'Iran tests');
+    ok(nuc().programmes.IRN.stage >= 4, 'Iran has tested');
     ok(!!nuc().programmes.SAU, `its rival Saudi Arabia answers with a programme (${JSON.stringify(nuc().motives.SAU)})`);
     const bystanders = ['MEX', 'ARG', 'NZL', 'IDN', 'VNM'].filter((id) => nuc().programmes[id]);
     ok(bystanders.length === 0, `states with no quarrel with Iran do not (${bystanders.join(' ') || 'none'})`);
@@ -2486,7 +2210,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     /* -- the player decides for itself ---------------------------------------- */
     freshCampaign('SAU');
     start();
-    useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 3, progress: 0.999, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH }, warheads: 0 } } });
+    useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 4, began: { 1: -4000 * DAYH, 2: -1500 * DAYH, 3: -1000 * DAYH, 4: t } } } });
     days(5);
     ok(!nuc().programmes.SAU, 'a player whose rival tests is not enrolled in a programme');
   });
@@ -2503,7 +2227,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const quiet = world.provinces.get(provincesOf('BRA')[0])!;
     const ctx = { nationsById: world.nations };
     ok(fallout.live && fallout.colorFor(tallinn, ctx) === fallout.colorFor(quiet, ctx), 'before a strike, the map is dark everywhere');
-    useNuclearStore.getState().strike('STRATEGIC', 'EST');
+    useUnitStore.getState().ensureOrbat('RUS'); addWarheads('RUS', 'ATOMIC', 1); { const z = zonesOf(tallinn.id).find((x) => x.g.includes('urban'))!; for (const c of carriersOf('RUS')) { unload('RUS', c.id); loadWarhead('RUS', c.id, 'ATOMIC', 1); } const r = useNuclearStore.getState().strike('ATOMIC', 'EST', z.id, shooters('RUS', 'ATOMIC', z).find((c) => c.what !== 'bomber')?.id); ok(r.ok, `Russia strikes Tallinn (${r.reason ?? r.says})`); }
     const fresh = fallout.colorFor(tallinn, ctx);
     ok(fresh !== fallout.colorFor(quiet, ctx), `a struck capital burns (${fresh})`);
     useSimStore.setState({ gameHours: 30 * 24 + 20 * 360 * 24 });
@@ -2534,7 +2258,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
       nuc().tickNuclear(t);
     };
     const working = (id: string, stage: 1 | 2 | 3 = 1): Programme =>
-      ({ nation: id, stage, progress: 0.1, began: { 1: t - 2000 * DAYH, ...(stage >= 2 ? { 2: t - 800 * DAYH } : {}), ...(stage >= 3 ? { 3: t - 300 * DAYH } : {}) }, warheads: 0 });
+      ({ nation: id, stage, began: { 1: t - 2000 * DAYH, ...(stage >= 2 ? { 2: t - 800 * DAYH } : {}), ...(stage >= 3 ? { 3: t - 300 * DAYH } : {}) } });
 
     /* -- the land comes back ------------------------------------------------- */
     freshCampaign('BRA');
@@ -8853,6 +8577,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsChecks({ run, ok, freshCampaign, play: (y, f) => { playCampaign(y, f); } });
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
+  nuclearChecks({ run, ok, freshCampaign });
   studyChecks({ run, ok, freshCampaign });
   researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });

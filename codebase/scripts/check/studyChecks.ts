@@ -1,5 +1,6 @@
 /** Factories that work out what they will build, and units that need a home (owner, 2026-12-24; docs/SPEC_LIVING_MAP.md). Registered from run.ts. */
 import { ARMS_BRANCH } from '@/config/research';
+import { isNuclearTech } from '@/config/nuclear';
 import { useFactory } from '@/store/factoryOpen';
 import { stepBack } from '@/store/basePanel';
 import { DESIGNS, PLANTS, STUDIED_AT } from '@/config/armsDictionary';
@@ -9,7 +10,6 @@ import { TECHS } from '@/config/research';
 import { STOCK_IDS, TURN_DAYS } from '@/config/stockpiles';
 import { isRetired, SPEC_BY_CODE } from '@/config/unitSpecs';
 import { domainOfType } from '@/sim/units';
-import { bombFactories, stationsOf } from '@/store/atom';
 import { useBuildingStore } from '@/store/buildings';
 import { useNuclearStore } from '@/store/nuclearStore';
 import { addMade, lineOf, madeOf, mayMake, plantBurn, plantsOf, plantView, orderMade, setDesign, setStudy, startMaking, studyBill, studyInFactory, tickPlants, usePlants, workedOn } from '@/store/plants';
@@ -31,7 +31,7 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
   const jets = () => plantsOf('IND').filter((s) => s.code === PLANTS.AIRCRAFT.code);
 
   run('study: every weapon has a factory that works it out, and a national programme cannot', () => {
-    const arms = TECHS.filter((t) => ARMS_BRANCH.has(t.branch) && !['drones', 'directedEnergy', 'paratroops', 'specialForces'].includes(t.id));
+    const arms = TECHS.filter((t) => ARMS_BRANCH.has(t.branch) && !isNuclearTech(t.id) && !['drones', 'directedEnergy', 'paratroops', 'specialForces'].includes(t.id));
     ok(arms.every((t) => STUDIED_AT[t.id]), `all ${arms.length} are worked out in a factory (${arms.filter((t) => !STUDIED_AT[t.id]).map((t) => t.name).join(', ') || 'none left out'})`);
     ok(Object.values(DESIGNS).every((d) => !d.tech || !STUDIED_AT[d.tech] || TECHS.some((t) => t.id === d.tech)), 'and every design points at one that exists');
     start();
@@ -94,17 +94,4 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
     ok(bestAgainst('HEL-01').join() === 'tanks' && bestAgainst('AIR-02').join() === 'aircraft' && bestAgainst('BMB-02').join() === 'buildings', 'a helicopter hunts tanks, a fighter aircraft, a bomber buildings');
   });
 
-  run('nuclear: the others need the same places, and build a power station when they have none', () => {
-    freshCampaign('BRA');
-    ok(stationsOf('IRN').length === 1 && stationsOf('FRA').length === 3 && stationsOf('SYR').length === 0, 'Iran and France have nuclear power stations at the start, Syria none');
-    const n = () => useNuclearStore.getState(), run1 = (from: number, days: number) => { for (let d = 1; d <= days; d++) { useSimStore.setState({ gameHours: from + d * 24 }); n().tickNuclear(from + d * 24); } };
-    useNuclearStore.setState({ programmes: { SYR: { nation: 'SYR', stage: 1, progress: 0.2, began: { 1: 0 }, warheads: 0 }, IRN: { nation: 'IRN', stage: 3, progress: 0.2, began: { 1: -9000, 2: -6000, 3: 0 }, warheads: 0 } } });
-    run1(0, 40);
-    ok(n().programmes.SYR.progress === 0.2, 'without one the work stands still');
-    ok(bombFactories('IRN').length === 1 && n().programmes.IRN.progress > 0.2 && plantView(bombFactories('IRN')[0].id)!.perTurn === 0, 'Iran sets a missile factory to it, which makes no missiles');
-    const s = stationsOf('IRN')[0]; useNuclearStore.setState({ programmes: { IRN: { nation: 'IRN', stage: 1, progress: 0.5, began: { 1: 0 }, warheads: 0 } } });
-    useBuildingStore.setState((b) => ({ hurt: { ...b.hurt, [s.id]: { until: 1e9 } as never } })); run1(40 * 24, 20);
-    ok(n().programmes.IRN.progress === 0.5, 'a station that was hit works on nothing');
-    void usePlants;
-  });
 }

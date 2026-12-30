@@ -20,6 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { COLD, coldOf } from '@/sim/coldChannel';
 import { LINKS } from '@/config/roads';
 import { linkTier } from '@/sim/roadChannel';
 import { work } from '@/sim/buildingChannel';
@@ -114,6 +115,7 @@ import { resetStatecraft } from '@/store/statecraft';
 import { resetBaseSight } from '@/store/baseSight';
 import { resetDeals } from '@/store/dealState';
 import { asBooked, resetUsed } from '@/store/usedState';
+import { resetWarFriends } from '@/store/warCold';
 import { resetProducers } from '@/store/producers';
 import { resetTradeState } from '@/store/tradeState';
 import { resetAccount } from '@/store/accountState';
@@ -703,7 +705,7 @@ function marchable(nation: string): (pid: number) => boolean {
     if (holder === nation || leaseAt(pid, nation, 'ACADEMY')) return true; // (a base we lease is open to us whatever the host lets by elsewhere)
     let v = ok.get(holder);
     if (v === undefined) {
-      v = inDefencePact(nation, holder) || givesPassage(d.pairMods(nation, holder).treaties) || mapEnemies(nation, holder) || coBelligerents(nation, holder);
+      v = ((inDefencePact(nation, holder) || givesPassage(d.pairMods(nation, holder).treaties)) && coldOf(holder, nation) < COLD.passage) || mapEnemies(nation, holder) || coBelligerents(nation, holder);
       ok.set(holder, v);
     }
     return v;
@@ -1738,7 +1740,7 @@ export const useUnitStore = create<UnitState>()(
         resetStatecraft();
         resetBaseSight();
         resetDeals(); resetUsed();
-        resetTradeState(); resetProducers();
+        resetTradeState(); resetProducers(); resetWarFriends();
         resetTraining();
         resetAccount();
         resetPretexts();

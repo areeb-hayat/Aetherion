@@ -17,7 +17,7 @@ import { showWorks } from '@/store/askOrder';
 import { useBuildingStore } from '@/store/buildings';
 import { allFactories, boardOf, buildAfter, doing, factoryName, onLeave, pickedOf, restOf, techOf, thenOf, type Bar, type Button as Act } from '@/store/factoryBoard';
 import { closeFactory, openFactories, openFactory, useFactory, type FactoryTab } from '@/store/factoryOpen';
-import { addLine, plantView, setBomb, setMore, usePlants } from '@/store/plants';
+import { addLine, plantView, setMore, usePlants } from '@/store/plants';
 import { useSimStore } from '@/store/simStore';
 import { useStockpiles } from '@/store/stockpiles';
 import { useUIStore } from '@/store/uiStore';
@@ -111,7 +111,6 @@ function Picked({ id, pick, tab, say, msg }: { id: string; pick: string; tab: Fa
       {p.state && <p className="fac-state">{p.state}</p>}
       {p.act && <Go act={p.act} say={say} kind={p.state ? 'fac-two' : 'fac-go'} />}
       <div className="fac-more">
-        {v.bomb && <Go act={{ label: v.bomb.on ? 'Go back to missiles' : v.bomb.made ? 'Build nuclear warheads' : 'Work on the nuclear warhead', run: () => setBomb(id, !v.bomb!.on) }} say={say} kind="fac-two" />}
         {!v.growing && v.level > 0 && v.level < v.most && <Go act={{ label: `Add a line, ${money(v.growCost)}`, hint: `It has ${v.level} of ${v.most}. Each works as fast as the first.`, run: () => addLine(id) }} say={say} kind="fac-two" />}
         {v.growing && <p>One more line in {v.growing}</p>}
         <button data-noorder data-plain className="fac-two" onClick={() => { closeFactory(); showWorks(v.pid, id); }}>The building</button>

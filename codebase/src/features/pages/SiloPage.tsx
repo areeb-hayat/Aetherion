@@ -1,4 +1,7 @@
 /** The missile silo (docs/SPEC_DOMINATION.md 6): the silo cut open with its missiles standing in it, what the depot holds, how far they reach, and the one word: pick a target. */
+import { STRIKE_LABEL } from '@/config/nuclear';
+import { openTopic } from '@/store/askOrder';
+import { useWarheads } from '@/store/warheads';
 import { useMemo, useState } from 'react';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
 import { showPath } from '@/store/askOrder';
@@ -61,8 +64,8 @@ function Cut({ id, n, onTube }: { id: MissileId; n: number; onTube: (n: number) 
 }
 
 export function SiloPage({ site }: { site: string }) {
-  useWarfare((s) => s.silos); useWarfare((s) => s.stocks);
-  const id = `silo:${site}`, u = launcherById(id), [msg, setMsg] = useState(''), at = useMemo(() => (u ? placeOf(u) : undefined), [u?.zone, u?.location]); // eslint-disable-line react-hooks/exhaustive-deps
+  useWarfare((s) => s.silos); useWarfare((s) => s.stocks); 
+  const id = `silo:${site}`, atom = useWarheads((s) => s.loaded[`silo:${site}`]), u = launcherById(id), [msg, setMsg] = useState(''), at = useMemo(() => (u ? placeOf(u) : undefined), [u?.zone, u?.location]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!u) return <Sheet title="Missile silo"><p className="text-th-war">It is out of action until it is repaired.</p></Sheet>;
   const all = loads(u), now = all.find((x) => x.on)!, n = u.loaded ?? 0, wait = reloadTurns(id), target = u.order?.kind === 'MISSION' ? useWorldStore.getState().provinces.get(u.order.target)?.name : undefined, place = useWorldStore.getState().provinces.get(u.location);
   const foes = [...useWorldStore.getState().nations.keys()].some((x) => mapEnemies(x, u.nation)), say = (r: { ok: boolean; reason?: string }) => setMsg(r.ok ? '' : r.reason ?? 'Not possible');
@@ -75,6 +78,7 @@ export function SiloPage({ site }: { site: string }) {
         {target ? <button data-plain type="button" className="page-go" onClick={() => callOff(id)}>Call it off</button> : <button data-plain type="button" className="page-go" data-testid="silo-aim" disabled={!!why} onClick={aim}>Pick a target</button>}</>}>
       <div className="silo">
         <div>
+          {atom && <p className="raise-lost" data-testid="silo-atom"><b>{STRIKE_LABEL[atom.kind]}</b> stands ready in it. No other missile goes in until it is taken out. <button data-plain data-noorder type="button" className="meet-chip" onClick={() => { closePage(); openTopic('army.nuclear'); }}>Nuclear weapons</button></p>}
           <Cut id={now.id} n={n} onTube={(k) => say(loadSilo(id, now.id, k))} />
           <div className="silo-under"><b className="tabular-nums">{n} of {TUBES} loaded</b>
             <button data-plain type="button" className="meet-chip" disabled={n >= TUBES} onClick={() => { say(loadSilo(id, now.id)); }}>Fill it</button>

@@ -40,8 +40,6 @@ export interface StageDef {
   label: string;
   /** What is happening, in plain words. */
   about: string;
-  /** Years of work at the standard pace; 0 = an event, not a phase. */
-  years: number;
   /** Days an observer with PERFECT coverage needs to notice it; divided by
    *  the observer's real coverage. 0 = the whole world knows at once. */
   signatureDays: number;
@@ -49,80 +47,33 @@ export interface StageDef {
   seenBy: Discipline;
 }
 
-/** The stage timings are a modelling choice anchored to the programmes that
- *  have finished: South Africa went from enrichment to six devices in about
- *  five years; Pakistan took over twenty from Kahuta to Chagai; North Korea
- *  about seventeen. Shortened for the game (2026-12-24): three and a half years
- *  with ONE place at work, a third of that with three (store/atom). */
+/** How far a country has come, as others can find out. It is read off what it really does (store/nuclearStore): enrichment being learnt or under way; a weapon being worked out or a warhead plant; warheads on
+ *  their way; the first one ready; enough of them. signatureDays: what the best service needs to notice it. */
 export const STAGES: Record<NuclearStage, StageDef> = {
-  1: {
-    label: 'Enrichment',
-    about: 'Nuclear power stations turn uranium into fuel that could become a weapon.',
-    years: 2,
-    // GDD 17: "Low — SIGINT power draw anomaly".
-    signatureDays: 270, // halved with the stage (2026-12-24)
-    seenBy: 'SIGINT',
-  },
-  2: {
-    label: 'Weaponisation',
-    about: 'Designing and building a warhead. There is no civilian explanation any more.',
-    years: 1,
-    // "HIGH — permanent programme signature".
-    signatureDays: 90,
-    seenBy: 'GEOINT',
-  },
-  3: {
-    label: 'Delivery',
-    about: 'A missile factory fits the warhead to a missile. Every test launch is visible from orbit.',
-    years: 0.5,
-    // "VERY HIGH — test launches visible".
-    signatureDays: 10,
-    seenBy: 'GEOINT',
-  },
-  4: {
-    label: 'First test',
-    about: 'A warhead detonated underground. Every seismograph on earth records it.',
-    years: 0,
-    // "ABSOLUTE — global seismic detection".
-    signatureDays: 0,
-    seenBy: 'GEOINT',
-  },
-  5: {
-    label: 'Deterrence',
-    about: 'Enough deliverable warheads that striking first is suicide for anyone.',
-    years: 0,
-    signatureDays: 0,
-    seenBy: 'GEOINT',
-  },
+  1: { label: 'Enrichment', about: 'It turns uranium into fuel that could become a weapon.', signatureDays: 270, seenBy: 'SIGINT' },
+  2: { label: 'Weapon design', about: 'It works out a warhead. There is no civilian explanation any more.', signatureDays: 120, seenBy: 'GEOINT' },
+  3: { label: 'Warheads', about: 'Its warhead plant is at work.', signatureDays: 30, seenBy: 'GEOINT' },
+  4: { label: 'First test', about: 'A warhead goes off under ground. Every seismograph on earth records it.', signatureDays: 0, seenBy: 'GEOINT' },
+  5: { label: 'Deterrence', about: 'Enough warheads that striking first is suicide for anyone.', signatureDays: 0, seenBy: 'GEOINT' },
 };
+
+/** The steps of research, in their order (config/research), and the two buildings. */
+export const NUCLEAR_TECHS = ['enrichment', 'tacticalBomb', 'atomicBomb', 'hydrogenBomb'] as const;
+export const isNuclearTech = (id: string): boolean => (NUCLEAR_TECHS as readonly string[]).includes(id);
+export const ENRICH = { code: 'MIL-18', /** Tonnes of uranium a turn, kilograms of weapon fuel out of it, and dollars. */ uranium: 3, fuel: 5, cost: 4e6, /** It rests when this much lies in store. */ full: 600 } as const;
+export const WARHEAD_PLANT = 'MIL-19';
 
 export const NUCLEAR = {
   /** Stage 1 needs uranium: out of our own ground, or bought. GDD 17: "Uranium RGO". */
   needsUranium: 'uranium',
-  /** Without ground of its own a country buys it (owner, 2026-12-27): tonnes each station takes a turn while the fuel is made, and what must lie in the depot to begin. Our picks: some 25 kg of weapon fuel out of 5 t each, with what is lost on the way. */
-  fuel: { perTurn: 3, start: 15 },
   /** Closeness a country asks before it sells uranium (config/dealsDictionary TIER): a close friend. */
   uraniumTier: 3,
   /** A weapon that is ready and was never tested (owner, 2026-12-27: the test is optional). days: how long the best spies need to find it out, divided by what they really see. awe: how much of its weight it carries with those who found it out.
    *  opinion: how much of the anger of a test they feel. The full answer of the world waits for the test. Our picks. */
   secret: { days: 360, awe: 0.6, opinion: 0.5 },
 
-  /** What a programme costs while it runs, as a share of GDP a year. "Vast
-   *  resource dedication" — a modelling choice at the order of the estimates
-   *  for Pakistan's and North Korea's programmes. */
-  costOfGdp: 0.01,
-
-  /** Stage 5 is "4–6 deliverable warheads + second-strike survivability". At
-   *  the first test a state has one; it builds to the minimum at this rate. */
-  warheadsPerYear: 5,
+  /** Stage 5: enough of them. */
   minimumDeterrent: 5,
-  /** ...and keeps building afterwards, more slowly — Pakistan and India add
-   *  roughly five to ten a year. */
-  arsenalGrowthPerYear: 5,
-  /** ...each at one missile factory that makes nothing else (store/atom). More places than this at one stage add nothing. */
-  mostPlaces: 3,
-  /** What one warhead takes once we can make them: money, and tonnes of what goes in (25 kg of weapon fuel is some 5 t of uranium). Our picks. */
-  warhead: { cost: 60e6, needs: { URANIUM: 5, CHIPS: 0.5, ALLOY: 0.5, BLAST: 1 } },
 
   /** THE WORLD'S RESPONSE, per stage, when an observer learns of it. Opinion
    *  is the observer's view of the proliferator. */
@@ -147,29 +98,53 @@ export const NUCLEAR = {
 
 /* ---- FIRST USE ------------------------------------------------------------ */
 
-/** The two ways to cross the line. GDD 17: "any nuclear first use, EVEN
- *  TACTICAL" — so the world's answer is the same in kind for both, and only
- *  its size differs. */
-export type StrikeKind = 'TACTICAL' | 'STRATEGIC';
-
-export const STRIKE_LABEL: Record<StrikeKind, string> = {
-  TACTICAL: 'Nuclear strike, small warheads',
-  STRATEGIC: 'Nuclear strike, a large warhead',
-};
-
+/** The three kinds (docs/SPEC_DOMINATION.md 6A.2). */
+export type StrikeKind = 'TACTICAL' | 'ATOMIC' | 'HYDROGEN';
+export const KINDS: readonly StrikeKind[] = ['TACTICAL', 'ATOMIC', 'HYDROGEN'];
+export const STRIKE_LABEL: Record<StrikeKind, string> = { TACTICAL: 'Tactical weapon', ATOMIC: 'Atomic bomb', HYDROGEN: 'Hydrogen bomb' };
 export const STRIKE_ABOUT: Record<StrikeKind, string> = {
-  TACTICAL: 'Smaller warheads on one zone and those beside it. Little is left of the army there, and the front breaks.',
-  STRATEGIC: 'A large warhead on one zone and all those round it. A city hit by it is gone, and their will to fight with it.',
+  TACTICAL: 'Falls on one zone. Little is left of the units there.',
+  ATOMIC: 'Falls on a zone and those round it. A town hit by it is gone.',
+  HYDROGEN: 'Takes a province and what lies beyond.',
 };
-
-/** What one blow does to the zones it takes: the one it is aimed at and those round it, across any border (store/nukeBlast). Our picks. */
+export const TECH_OF: Record<StrikeKind, string> = { TACTICAL: 'tacticalBomb', ATOMIC: 'atomicBomb', HYDROGEN: 'hydrogenBomb' };
+/** What one warhead takes in a warhead plant: kilograms of weapon fuel, turns of one plant, dollars, and tonnes of goods. */
+export const WARHEADS: Record<StrikeKind, { fuel: number; turns: number; cost: number; needs: Partial<Record<'CHIPS' | 'BLAST' | 'ALLOY', number>> }> = {
+  TACTICAL: { fuel: 10, turns: 4, cost: 60e6, needs: { CHIPS: 0.5, BLAST: 2, ALLOY: 0.5 } },
+  ATOMIC: { fuel: 25, turns: 8, cost: 150e6, needs: { CHIPS: 1, BLAST: 4, ALLOY: 1 } },
+  HYDROGEN: { fuel: 60, turns: 16, cost: 500e6, needs: { CHIPS: 3, BLAST: 8, ALLOY: 3 } },
+};
+/** Warheads at the start, scaled down (owner, 2026-12-29), and how many silos and missile submarines carry them. */
+export const START_ARSENAL: Readonly<Record<string, Readonly<Record<StrikeKind, number>>>> = {
+  RUS: { TACTICAL: 20, ATOMIC: 28, HYDROGEN: 12 }, USA: { TACTICAL: 16, ATOMIC: 30, HYDROGEN: 14 }, CHN: { TACTICAL: 4, ATOMIC: 12, HYDROGEN: 4 }, FRA: { TACTICAL: 2, ATOMIC: 7, HYDROGEN: 3 }, GBR: { TACTICAL: 0, ATOMIC: 7, HYDROGEN: 2 },
+  IND: { TACTICAL: 2, ATOMIC: 4, HYDROGEN: 1 }, PAK: { TACTICAL: 4, ATOMIC: 3, HYDROGEN: 0 }, ISR: { TACTICAL: 2, ATOMIC: 3, HYDROGEN: 0 }, PRK: { TACTICAL: 1, ATOMIC: 2, HYDROGEN: 0 },
+};
+export const START_CARRIERS: Readonly<Record<string, { silos: number; subs: number }>> = { RUS: { silos: 4, subs: 3 }, USA: { silos: 4, subs: 4 }, CHN: { silos: 3, subs: 2 }, FRA: { silos: 1, subs: 2 }, GBR: { silos: 1, subs: 2 }, IND: { silos: 2, subs: 1 }, PAK: { silos: 2, subs: 0 }, ISR: { silos: 1, subs: 0 }, PRK: { silos: 1, subs: 0 } };
+/** What carries them: how many each, and how far one flies (a bomber as far as it always does). A longer missile known makes it go farther. */
+export const CARRY = { silo: 1, sub: 4, bomber: 1, km: [[null, 1500], ['mediumMissiles', 4000], ['longMissiles', 14000]] as readonly (readonly [string | null, number])[] } as const;
+/** What one blow does. ring: how many rings of zones round the one it is aimed at. units, dead: the share lost on that one, and on each ring outwards. turns: how long nothing can be built there. wind: zones downwind that are poisoned as well, for half as long. */
 export const NUKE_BLAST = {
-  /** zones: how many one aimed blow takes. each: how many when three fall apart from each other. units, dead: the share lost on the zone it is aimed at, and on those round it. turns: how long nothing can be built there. */
-  TACTICAL: { zones: 5, each: 2, units: [0.9, 0.5], dead: [0.06, 0.03], turns: 26 },
-  STRATEGIC: { zones: 8, each: 8, units: [0.98, 0.7], dead: [0.4, 0.25], turns: 104 },
+  TACTICAL: { ring: 0, units: [0.92], dead: [0.05], turns: 26, wind: 1 },
+  ATOMIC: { ring: 1, units: [0.98, 0.7], dead: [0.4, 0.15], turns: 78, wind: 3 },
+  HYDROGEN: { ring: 3, units: [0.99, 0.95, 0.8, 0.45], dead: [0.75, 0.5, 0.25, 0.08], turns: 130, wind: 8 },
   /** Under this strength nothing is left of a unit. */
   nothingLeft: 0.12,
 } as const;
+
+/** What the world does (docs/SPEC_DOMINATION.md 6A.4). How bad it is, 0 to 1: the kind, a town or an army under it, the first or an answer, a country that fights for its last land. Each government then sets that against what it thinks of whoever fired. */
+export const JUDGED = {
+  kind: { TACTICAL: 0.35, ATOMIC: 0.6, HYDROGEN: 0.85 } as Record<StrikeKind, number>, town: 0.25, answer: 0.25, lastStand: 0.55,
+  /** Anger: bad x 100, less half of its regard, less this for a pact with the striker and for the striker's weight in the world, more for a tie to the victim or a rivalry with the striker. */
+  regard: 0.5, pact: 40, weight: 20, tied: 30, rival: 15,
+  /** From this anger on an embargo, for so many turns and one more for each point; from that on war, if it has a reason to be in it. */
+  embargo: 40, turns: 10, war: 75,
+  /** Regard lost for each point of anger. */
+  cold: 0.7,
+  /** From this many joining, the striker's own friends come in on its side: two camps, and a world war. */
+  camps: 3, friend: 45,
+} as const;
+/** Nuclear winter: weapons used in the world (a tactical one counts little, a hydrogen bomb double), the share of every harvest lost, and for how many years it fades. */
+export const WINTER = { counts: { TACTICAL: 0.3, ATOMIC: 1, HYDROGEN: 2 } as Record<StrikeKind, number>, steps: [[10, 0.12, 3], [25, 0.3, 6], [50, 0.55, 10]] as readonly (readonly [number, number, number])[] } as const;
 
 export const FIRST_USE = {
   /** Roads and rails through a struck province are cut this long. */
@@ -177,25 +152,19 @@ export const FIRST_USE = {
   /** Opinion of the striker in a country the blast reached that had no part in the war. */
   bystander: -60,
 
-  /** Warheads one strike spends. A tactical strike is a salvo across a front;
-   *  a strike on a city is one weapon. */
-  warheads: { TACTICAL: 3, STRATEGIC: 1 } as Record<StrikeKind, number>,
-
-  /** How many of the enemy's provinces a strike hits. TACTICAL: the ones
-   *  nearest us, which is where the front is (the same ranking a peace uses
-   *  to decide what an army reached, sim/territory). STRATEGIC: the capital. */
+  /** How many provinces a government that names no zone looks at for an army to hit: those nearest its enemy. */
   tacticalProvinces: 3,
 
   /** What it does to the war. TACTICAL breaks the front toward the striker,
    *  on the war's own -100..+100 scale. STRATEGIC adds to the victim's
    *  exhaustion (0..1): a capital gone is a government with less to fight for. */
-  front: { TACTICAL: 25, STRATEGIC: 0 } as Record<StrikeKind, number>,
-  exhaustion: { TACTICAL: 0.05, STRATEGIC: 0.35 } as Record<StrikeKind, number>,
+  front: { TACTICAL: 25, ATOMIC: 30, HYDROGEN: 40 } as Record<StrikeKind, number>,
+  exhaustion: { TACTICAL: 0.05, ATOMIC: 0.2, HYDROGEN: 0.4 } as Record<StrikeKind, number>,
 
   /** GDD 17: "global trade volume drops 20–40%". The two ends of that range,
    *  one per kind. A second strike while the first is still felt deepens it
    *  to the larger of the two, never past the top of the range. */
-  tradeDrop: { TACTICAL: 0.2, STRATEGIC: 0.4 } as Record<StrikeKind, number>,
+  tradeDrop: { TACTICAL: 0.1, ATOMIC: 0.2, HYDROGEN: 0.35 } as Record<StrikeKind, number>,
   tradeDropMax: 0.4,
   /** ...and how long world trade takes to come back, linearly. Anchored to the
    *  nearest thing on record: world trade fell about 12% in 2009 and was back
@@ -208,20 +177,8 @@ export const FIRST_USE = {
    *  STRATEGIC is set above the 34 a conquered province carries
    *  (config/territory) — the largest single pressure the model applies, and
    *  living in the ash of your own city is worse than living under a new flag. */
-  falloutUnrest: { TACTICAL: 20, STRATEGIC: 45 } as Record<StrikeKind, number>,
+  falloutUnrest: { TACTICAL: 12, ATOMIC: 30, HYDROGEN: 45 } as Record<StrikeKind, number>,
   falloutYears: 30,
-
-  /** Opinion of the striker, everywhere; its allies feel half.
-   *
-   *  The rest of the answer is not a number. "Phase 5 international
-   *  intervention against the user": the GDD names no Phase 5 of intervention,
-   *  and its escalation ladder's rung L5 is a declared regional war with
-   *  alliance clauses triggered — so every sovereign power that is not the
-   *  striker's ally joins the war against it. "All allied nuclear states
-   *  mobilize their deterrent forces": the victim strikes back in kind if it
-   *  can, and if it cannot, the strongest nuclear power whose umbrella covers
-   *  it does. */
-  worldOpinion: -80,
 
   /** How many states actually go to WAR with a state that has used a nuclear
    *  weapon (owner decision 2026-12-15, after an 8-year run in which 94 did):
@@ -250,6 +207,12 @@ export const FIRST_USE = {
  *  It fires once per war — tactical if it has the warheads for it, a city if it
  *  has fewer. What follows is the same world's answer the player would face. */
 export const DOCTRINE = {
+  /** The last of its land is about to fall: this little of what was its own is left, or its capital is gone. */
+  lastLand: 0.35,
+  /** Turns after a blow in which firing back is an answer and not a first use. */
+  answer: 6,
+  /** An answer: as many as came, and never more than this; "launch everything" has no limit. */
+  back: 3,
   /** Days between steps when the war is run forward to its end. The war model
    *  is linear inside a step, so this only coarsens WHEN it ends, not how. */
   projectionStepDays: 30,

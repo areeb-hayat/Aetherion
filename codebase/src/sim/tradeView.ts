@@ -11,6 +11,7 @@
  *  model needs what a nation sells, what it needs, and how far apart the two
  *  are, and this game has held all three since the commodity market shipped.
  */
+import { warmTrade } from '@/sim/coldChannel';
 import { bindsToFight } from '@/config/diplomacy';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
 import { useSimStore } from '@/store/simStore';
@@ -64,6 +65,7 @@ function barrierBetween(a: string, b: string, today: Ways): number | readonly nu
   }
   if (d.severed[pk]) m *= G.severedBarrier;
   if (d.wars[pk]) m *= G.warBarrier;
+  m *= warmTrade(a, b); // a friend of our enemy (12.4b)
   // ...times what the way itself lets through (blockades, straits, closed borders: slice S8), and nobody smuggles for an enemy
   const w = today.calm(a) && today.calm(b) && !d.sanctions[dirKey(a, b)] && !d.sanctions[dirKey(b, a)] ? null : today.way(a, b);
   const moves = (legal: number) => (!w ? legal : d.wars[pk] ? arriving(legal * w.legal, { leak: 0, longer: w.longer }) : arriving(legal * w.legal, w));

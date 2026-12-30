@@ -29,9 +29,9 @@ export const factoryBills = {
   next: (_nation: string): Due[] => [],
   name: (_id: string): string => '', pid: (_id: string): number | undefined => undefined,
 };
-/** The nuclear programme's weekly bill (store/nuclearStore), under the name `atom`. */
-export const ATOM = 'atom';
-export const atomBill = { next: (_nation: string): Due | null => null };
+/** The bills of the enrichment and warhead plants (store/warheads), under names that begin with `atom:`; '' for everybody's. */
+export const atomBill = { next: (_nation: string): Due[] => [], name: (_id: string): string => '', pid: (_id: string): number | undefined => undefined };
+export const isAtom = (id: string): boolean => id.startsWith('atom:');
 /** What the player's treasury should hold when the next turn's makers are paid (store/nextTurn), and the goods left in the depot by then (store/stockpiles). */
 export const nextTurnHas = { money: (): number => 0, goods: (_nation: string): Bag => ({}),
   /** The deals we shall not be able to pay next turn: their sellers wait and send nothing. */

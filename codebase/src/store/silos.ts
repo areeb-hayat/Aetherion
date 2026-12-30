@@ -53,12 +53,15 @@ export function missileFor(u: Unit, km: number, strike: StrikeTarget): MissileId
   return loads(u).filter((x) => x.held > 0 && x.km >= km && MISSILES[x.id][strike === 'SHIPS' ? 'ships' : 'land'] > 0).sort((a, b) => MISSILES[a.id].cost - MISSILES[b.id].cost || a.km - b.km)[0]?.id;
 }
 
+/** Whether a nuclear missile stands in it (store/warheads). */
+export const atomIn: { has: (id: string) => boolean } = { has: () => false };
 const giveBack = (nation: string, id: MissileId, n: number): void => { if (n > 0) addMissiles(nation, id, n); };
 /** Put a type into a silo, as many as fit and the depot holds, or exactly `n` of them; what stood there of another type goes back to the depot. */
 export function loadSilo(id: string, missile: MissileId, n: number = TUBES): { ok: boolean; reason?: string } {
   const st = stateOf(id), u = launcherById(id);
   if (!u) return { ok: false, reason: 'The silo is out of action' };
   if (st.order) return { ok: false, reason: 'It is about to fire. Call it off first' };
+  if (n > 0 && atomIn.has(id)) return { ok: false, reason: 'A nuclear missile stands in it: take it out first' };
   const had = u.loaded ?? 0, same = missileOf(u) === missile, want = Math.max(0, Math.min(TUBES, Math.floor(n)));
   if (!same) giveBack(u.nation, missileOf(u), had);
   const now0 = same ? had : 0;

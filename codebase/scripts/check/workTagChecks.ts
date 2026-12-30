@@ -42,7 +42,7 @@ export function workTagChecks({ run, ok, freshCampaign }: Kit) {
     for (const k of Object.keys(INSTALLATION_LABEL) as InstallationKind[]) things.set(`${INSTALLATION_LABEL[k]} (base)`, Sg.signOfBase(k));
     for (const t of Object.keys(UNIT_TYPES)) things.set(`${t} (unit)`, Sg.signOfUnit(t));
     for (const t of Object.keys(LINKS)) things.set(`link ${t}`, Sg.signOfRoad(Number(t)));
-    things.set('bridge', Sg.BRIDGE_SIGN); things.set('warhead', Sg.BOMB_SIGN);
+    things.set('bridge', Sg.BRIDGE_SIGN);
     for (const s of DEV_SLOT_ORDER) things.set(`province's ${s}`, Sg.signOfSlot(s));
     for (const p of PROJECT_IDS) things.set(`project ${p}`, Sg.signOfProject(p));
     for (const d of Object.keys(DESIGNS)) if (isKit(d) || d in MISSILES || d === 'INTERCEPTOR') things.set(DESIGNS[d].name, Sg.signOfDesign(d));

@@ -61,7 +61,7 @@ const plantsFor = (nation: string, design: string): Site[] => plantsBy(nation).f
 
 /** The factories of ours that could build this for somebody: the idle first, then the soonest done. `why`: what keeps one from it. `idle`: it stands still now anyway. */
 export function orderSites(design: string, count: number): { id: string; turns: number; idle: boolean; why: string | null }[] {
-  return plantsFor(me(), design).map((s) => { const l = lineOf(s.id), why = jobWhyNot(s.id, design); return { id: s.id, turns: why ? Infinity : jobTurns(s.id, design, count), idle: !l.study && !l.bomb && !l.job && !!l.order && l.order.n <= l.order.done, why }; })
+  return plantsFor(me(), design).map((s) => { const l = lineOf(s.id), why = jobWhyNot(s.id, design); return { id: s.id, turns: why ? Infinity : jobTurns(s.id, design, count), idle: !l.study && !l.job && !!l.order && l.order.n <= l.order.done, why }; })
     .sort((a, b) => Number(!!a.why) - Number(!!b.why) || Number(b.idle) - Number(a.idle) || a.turns - b.turns || (a.id < b.id ? -1 : 1));
 }
 const promised = (turns: number): number => Math.ceil(turns * ARMS_TRADE.slack) + ORDER.ship;

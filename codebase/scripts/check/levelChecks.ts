@@ -85,7 +85,7 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     const hit = () => { const p = planStrike([plane.id], field.id), u = p.units.find((x) => x.id === t.id); return u ? u.hi : planLoss(); }, planLoss = () => NaN;
     // (what the plan says of a brigade we have not found is nothing: ask the sums through the blast instead)
     const open = hit(), took: number[] = [], losses: number[] = [];
-    const blast = () => { fresh(); applyBlast('PAK', 'TACTICAL', [field], hours()); return 1 - (U().find((u) => u.id === t.id)?.strength ?? 0); };
+    const blast = () => { fresh(); applyBlast('PAK', 'TACTICAL', [[field]], hours()); return 1 - (U().find((u) => u.id === t.id)?.strength ?? 0); };
     const bare = blast();
     for (const code of LINES[1].codes) { useBuildingStore.getState().reset(); fresh(); stand(at, code, field.id, 'IND'); ok(bunkerOn(field.id) === levelOf(code) && shelterOf(U().find((u) => u.id === t.id)!)?.saves === BUNKER.levels[levelOf(code) - 1].saves, `level ${levelOf(code)} shelters the brigade on it`); took.push(hit()); losses.push(blast()); }
     ok(Number.isNaN(open) || took.every((x, i) => x < (i ? took[i - 1] : open)), `a strike takes less at each level (${[open, ...took].map((x) => `${Math.round(x * 100)}%`).join(', ')})`);

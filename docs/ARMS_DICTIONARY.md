@@ -97,8 +97,8 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Body armour | $0.5M | 0.05 steel, 0.15 aluminium | 10 | 40 | Body armour, 2026 | generation 3.5 and newer |
 | Squad drones | $2M | 0.05 aluminium, 0.25 electronics, 0.1 explosives, 0.05 rare materials | 8 | 40 | Squad drones, 2027 | none |
 | Heavy mortar | $0.2M | 0.1 steel, 0.05 explosives | 12 | 72 | open to all | all |
-| Parachute kit | $1M | 0.1 aluminium, 0.05 electronics, 0.05 explosives | 8 | 40 | open to all | all |
-| Special forces kit | $5M | 0.1 aluminium, 0.3 electronics, 0.05 explosives, 0.1 rare materials | 4 | 20 | open to all | all |
+| Parachute kit | $1M | 0.1 aluminium, 0.05 electronics, 0.05 explosives | 8 | 40 | Paratroopers, 2026 | generation 3 and newer |
+| Special forces kit | $5M | 0.1 aluminium, 0.3 electronics, 0.05 explosives, 0.1 rare materials | 4 | 20 | Special forces, 2026 | generation 3 and newer |
 | Powered armour | $25M | 0.2 steel, 0.6 aluminium, 1.2 electronics, 0.4 rare materials | 2 | 40 | Directed energy and railguns, 2032 | none |
 
 18 aircraft of a kind are recruited as one squadron, with one button; it stands 1 turns later. It costs nothing more: each was paid for as it was made. The plants a country opens with rest until they are asked for something; any other rests with one squadron in store unless told otherwise. A finished hull is one ship. What one costs is paid as it is made, so a big ship is paid for turn by turn. A brigade of tanks or guns also needs its soldiers, trucks and shells: they cost what an infantry brigade costs. A country with works opens with one aircraft factory at 100 combat aircraft, one more at 700 and one more at 2000.
@@ -110,7 +110,7 @@ A new design is worked out in a factory of its kind, which makes nothing meanwhi
 
 Finished units need a home: brigades an army base, aircraft an air base, ships a naval base. With no room anywhere they wait at the factory, which can make no more, but can still work on something new.
 
-A nuclear weapon is worked out in our nuclear power stations (fuel 2 years, warhead 1), then fitted to a missile in a missile factory (0.5), which builds the warheads after it, about 5 a year each. Up to 3 places at work make each step that many times as fast. The years are for one.
+A nuclear weapon begins with research: enrichment (a university and a nuclear power station), then a weapon. An enrichment plant turns 3 t of uranium into 5 kg of weapon fuel a turn; a warhead plant builds to order: tactical weapon 10 kg and 4 turns, atomic bomb 25 kg and 8 turns, hydrogen bomb 60 kg and 16 turns. A warhead is used from a missile silo, a missile submarine or a bomber, and only when loaded.
 
 ## What the infantry carries
 

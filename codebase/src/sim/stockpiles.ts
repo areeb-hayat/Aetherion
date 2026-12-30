@@ -305,6 +305,8 @@ function baselineAt(years: number, s: Shares): Baseline {
 /* ---- one turn's flows --------------------------------------------------------------------------------------------- */
 
 export interface Inputs {
+  /** The share of every harvest in the world a nuclear winter takes. */
+  dark?: number;
   years: number;
   /** province -> who holds it, where that is not its owner. */
   control: Readonly<Record<number, string>>;
@@ -451,7 +453,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    m[STOCK_AT.FOOD] *= 1 + oreOf(n, 'phosphate') + stepGain(n, 'food') + work.duty(n, 'food'); // fertiliser for all its farms
+    m[STOCK_AT.FOOD] *= (1 + oreOf(n, 'phosphate') + stepGain(n, 'food') + work.duty(n, 'food')) * (1 - (inp.dark ?? 0)); // fertiliser for all its farms
     const less = spared.get(n);
     const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day
     // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces

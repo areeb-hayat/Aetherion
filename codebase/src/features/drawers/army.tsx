@@ -1,4 +1,3 @@
-import { askNuke } from '@/store/askNuke';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { Country, FlagRow } from '@/ui/Country';
 import { Button } from '@/ui/kit';
@@ -19,11 +18,9 @@ import { themed as color } from '@/config/themeColor';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
 import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
-import { useNuclearStore } from '@/store/nuclearStore';
 import { useArmsStore } from '@/store/armsStore';
 import { CATEGORIES as ARMS_CATEGORIES, CATEGORY_ORDER as ARMS_ORDER, ORDER_SIZES, LEVER_ORDER, LEVER_LABEL, type ArmsCategory } from '@/config/arms';
-import { FIRST_USE, STRIKE_LABEL, STRIKE_ABOUT } from '@/config/nuclear';
-import { forcesOf, importedFraction } from '@/sim/military';
+import { importedFraction } from '@/sim/military';
 import { phaseAt } from '@/sim/reverse';
 import { useUnitStore} from '@/store/unitStore';
 import { useUnitMarkerStore } from '@/store/unitMarkerStore';
@@ -261,35 +258,6 @@ export function PeaceProcess({ war, playerNation }: { war: War; playerNation: st
       )}
 
       {msg && <p className="mt-1 text-th-row text-th-ink">{msg}</p>}
-    </div>
-  );
-}
-
-/** GDD 17's first use. Only shown to a nuclear power: a button asks the map for the zone, the bar says what would happen, and one word fires it (store/askNuke). */
-export function NuclearRelease({ playerNation }: { playerNation: string }) {
-  useDiplomacyStore((s) => s.rev);
-  const foes = Object.values(useDiplomacyStore.getState().wars).flatMap((w) => (w.attacker === playerNation ? [w.defender] : w.defender === playerNation ? [w.attacker] : []));
-  return <>{foes.map((f) => <Release key={f} foe={f} />)}</>;
-}
-function Release({ foe }: { foe: string }) {
-  useNuclearStore((s) => s.rev);
-  const me = playerActor();
-  if (!me || forcesOf(me).warheads <= 0) return null;
-  const nuc = useNuclearStore.getState();
-  const name = useWorldStore.getState().nations.get(foe)?.name ?? foe;
-  return (
-    <div className="mt-2 border border-th-war bg-th-chip-war-bg px-2 py-2" data-testid="nuclear-release">
-      <p className="mb-1 text-th-row font-semibold">Nuclear weapons against {name}</p>
-      {(['TACTICAL', 'STRATEGIC'] as const).map((kind) => {
-        const can = nuc.canStrike(kind, foe);
-        return (
-          <div key={kind} className="mb-2 last:mb-0">
-            <FinanceButton label={STRIKE_LABEL[kind]} tone="crimson" disabled={!can.ok} title={can.reason} onClick={() => askNuke(kind, foe)} />
-            <p className="mt-1 text-th-label">{can.ok ? STRIKE_ABOUT[kind] : can.reason}</p>
-          </div>
-        );
-      })}
-      <p className="text-th-label">World trade falls by {pct(FIRST_USE.tradeDrop.TACTICAL, 0)} to {pct(FIRST_USE.tradeDrop.STRATEGIC, 0)}. Whoever stands behind {name} may answer in kind.</p>
     </div>
   );
 }

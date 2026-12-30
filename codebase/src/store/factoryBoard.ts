@@ -9,7 +9,7 @@ import { money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import { openTopic, openTrade, showWorks } from '@/store/askOrder';
 import { playerActor } from '@/store/diplomacyStore';
-import { addLine, costOf, designWhyNot, growCost, lineOf, opensOf, plantsOf, plantView, rateOf, setBomb, setStudy, setThen, startMaking, studyLeft, studyBill, studyWhyNot, workedOn, type Rest } from '@/store/plants';
+import { addLine, costOf, designWhyNot, growCost, lineOf, opensOf, plantsOf, plantView, rateOf, setStudy, setThen, startMaking, studyLeft, studyBill, studyWhyNot, workedOn, type Rest } from '@/store/plants';
 export { doing, factoryName } from '@/store/factoryWords';
 import { factoryName } from '@/store/factoryWords';
 import { knows } from '@/store/research';
@@ -59,7 +59,7 @@ export function boardOf(id: string): BoardNode[] {
   const v = plantView(id); if (!v) return [];
   const me = playerActor() ?? '', from = leadsOf(v.kind), site = plantsOf(me).find((s) => s.id === id)!, bar = v.bar ?? undefined;
   return Object.entries(BOARD[v.kind]).map(([d, [col, row]]) => {
-    const design = d in DESIGNS, k = known(me, d), t = techOf(d), making = design && v.design === d && !v.study && !v.bomb?.on, on = !!t && v.studyId === t;
+    const design = d in DESIGNS, k = known(me, d), t = techOf(d), making = design && v.design === d && !v.study, on = !!t && v.studyId === t;
     const why = design && k ? designWhyNot(site, d) : null, b = design && k && !why ? toBuild(id, d) : null, kept = design && !making ? Math.round(((v.bars[d] ?? 0) / loadOf(d)) * 100) : 0;
     const build = !design ? { says: k ? 'Known' : 'Research it first', lit: k } : !k ? { says: 'Research it first', lit: false } : making && bar ? { says: turnsText(bar.left), lit: true, bar } : why ? { says: why, lit: false } : { says: `${turnsText(b!.turns)}, ${money(b!.money)}${kept ? `, ${kept}% done` : ''}`, lit: true };
     const no = t && !k ? (STUDIED_AT[t] ? studyWhyNot(site, t) : 'Our laboratories find it out') : null, other = t && !k ? elsewhere(id, t) : undefined;
@@ -77,9 +77,9 @@ export function pickedOf(id: string, d: string, tab: FactoryTab): { name: string
     if (!k) return { ...base, facts: [], note: 'Research it first.', act: { label: 'Go to its research', run: () => { openFactory(id, 'research', d); return { ok: true }; } } };
     const why = designWhyNot(site, d), b = toBuild(id, d), left = (loadOf(d) - (v.design === d ? lineOf(id).part : v.bars[d] ?? 0)), goods = (Object.entries(DESIGNS[d].needs) as [StockId, number][]).map(([r, n]) => `${amountOf(r, n * left)} of ${STOCKS[r].label.toLowerCase()}`).join(', ');
     const facts: [string, string][] = [['Takes', turnsText(b.turns)], ['Costs', money(b.money)], ['Goods', goods || 'none'], ['Power', power]];
-    if (v.design === d && !v.study && !v.bomb?.on && v.bar) return { ...base, facts: [['Ready in', turnsText(v.bar.left)], ['Costs', `${money(v.cost)} a turn`], ['Goods', goods], ['Power', power]], state: 'Being built now' };
+    if (v.design === d && !v.study && v.bar) return { ...base, facts: [['Ready in', turnsText(v.bar.left)], ['Costs', `${money(v.cost)} a turn`], ['Goods', goods], ['Power', power]], state: 'Being built now' };
     if (why) return { ...base, facts, note: `${why}.`, act: /add a line/.test(why) && !v.growing ? { label: 'Add a line', hint: money(growCost(site)), run: () => addLine(id) } : undefined };
-    const stops = v.study ? `Research stops meanwhile and is kept.` : v.bomb?.on ? 'Work on the warhead stops meanwhile.' : v.bar && v.design !== d ? `${v.name} keeps ${v.bar.done} turns of work.` : '';
+    const stops = v.study ? `Research stops meanwhile and is kept.` : v.bar && v.design !== d ? `${v.name} keeps ${v.bar.done} turns of work.` : '';
     return { ...base, facts, note: [b.setup.turns ? `${turnsText(b.setup.turns)} and ${money(b.setup.money)} of it set the factory up.` : '', stops].filter(Boolean).join(' ') || undefined, act: { label: `Build ${loadWord(d) === 'one' ? 'one' : isKit(d) ? 'enough for a brigade' : loadWord(d)}`, run: () => startMaking(id, d) } };
   }
   if (k) return { ...base, facts: [], state: 'Known', act: design ? { label: 'Go to building it', run: () => { openFactory(id, 'build', d); return { ok: true }; } } : undefined };
@@ -105,7 +105,6 @@ export function restOf(id: string): { says: string; act?: Button } | null {
   if (word === 'order') return { says: `It has no order. It is set up for ${designWord(2, v.design)}.`, act: { label: `Build ${loadWord(v.design) === 'one' ? 'one' : isKit(v.design) ? 'enough for a brigade' : loadWord(v.design)}`, hint: v.name, run: () => startMaking(id, v.design) } };
   if (word === 'hurt') return { says: 'It is damaged.', act: { label: 'Repair it', run: ok(() => { off(); showWorks(v.pid, id); }) } };
   if (word === 'grow') return { says: v.says, act: v.growing ? undefined : { label: 'Grow it into a weapons factory', hint: money(v.growCost), run: () => addLine(id) } };
-  if (word === 'bomb') return { says: 'It makes no missiles meanwhile.', act: { label: 'Go back to missiles', run: () => setBomb(id, false) } };
   if (word === 'paused') {
     const p = v.paused, short = p && Object.keys(STOCKS).find((s) => p.includes(STOCKS[s as StockId].label.toLowerCase())) as StockId | undefined;
     return { says: v.says, act: short ? { label: `Get ${STOCKS[short].label.toLowerCase()}`, run: ok(() => { off(); openTrade(short); }) } : /money|below zero/i.test(v.says) ? { label: 'Find money', run: ok(() => { off(); openTopic('nation.debt'); }) } : undefined };
@@ -114,7 +113,7 @@ export function restOf(id: string): { says: string; act?: Button } | null {
 }
 /** What comes after what is in hand: so many more, without end, or rest; after research: build one. */
 export function thenOf(id: string): { kind: 'build'; more: number | null } | { kind: 'research'; build: boolean; what: string | null } | null {
-  const v = plantView(id), l = lineOf(id); if (!v || v.level === 0 || v.bomb?.on) return null;
+  const v = plantView(id), l = lineOf(id); if (!v || v.level === 0) return null;
   if (v.studyId) { const d = opensOf(v.studyId); return { kind: 'research', build: v.then, what: d ? DESIGNS[d].name.toLowerCase() : null }; }
   if (!v.bar) return null;
   return { kind: 'build', more: l.order ? Math.max(0, Math.ceil((l.order.n - l.order.done) / loadOf(l.design)) - 1) : null };
@@ -123,7 +122,7 @@ export const buildAfter = (id: string, on: boolean): void => setThen(id, on);
 
 /** Every factory of ours: the idle first, then by how soon it is done. */
 export function allFactories(): { id: string; name: string; kind: PlantKind; pid: number }[] {
-  const rank = (id: string) => { const v = plantView(id)!; return v.rest === 'order' ? 0 : v.rest === 'grow' ? 3 : v.rest && v.rest !== 'setting' && v.rest !== 'study' && v.rest !== 'bomb' ? 1 : 2; };
+  const rank = (id: string) => { const v = plantView(id)!; return v.rest === 'order' ? 0 : v.rest === 'grow' ? 3 : v.rest && v.rest !== 'setting' && v.rest !== 'study' ? 1 : 2; };
   return plantsOf(playerActor() ?? '').filter((s) => plantView(s.id)).map((s) => ({ id: s.id, name: factoryName(s.id), kind: plantView(s.id)!.kind, pid: s.pid }))
     .sort((a, b) => rank(a.id) - rank(b.id) || (plantView(a.id)!.bar?.left ?? 999) - (plantView(b.id)!.bar?.left ?? 999) || (a.name < b.name ? -1 : 1));
 }

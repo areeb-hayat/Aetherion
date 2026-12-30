@@ -5,9 +5,7 @@ import { STOCK_IDS, STOCK_RULES } from '@/config/stockpiles';
 import { ACTING_POWERS } from '@/sim/aiForeignPolicy';
 import { knownStage } from '@/sim/nuclear';
 import { forcesOf, invalidateForces } from '@/sim/military';
-import { atomFuel, seenNuclear } from '@/sim/nuclearChannel';
 import { isSovereign } from '@/sim/sovereignty';
-import { atomPace, atomWaits, buysFuel, STATION, stationsOf } from '@/store/atom';
 import { sitesCoded, startBlock, useBuildingStore } from '@/store/buildings';
 import { closeTo } from '@/store/dealCase';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -97,61 +95,10 @@ export function pathChecks({ run, ok, freshCampaign }: Kit) {
     followPath('AIR-02', false); ok(!('AIR-02' in (usePlants.getState().follow ?? {})), 'and it can be left again');
   });
 
-  run('path: 7. uranium: our own ground, or a close friend; a depot has room for it; a mine moves the works aside', () => {
-    open('BEL');
-    const offers = listingsFor('BEL', 'URANIUM'), yes = offers.filter((l) => l.ok), no = offers.filter((l) => !l.ok);
-    ok(yes.length > 0 && yes.every((l) => closeTo(l.seller).close.tier >= NUCLEAR.uraniumTier), `only close friends sell it: ${yes.map((l) => l.seller).join(' ')}`);
-    ok(no.some((l) => /close friends/.test(l.reason ?? '')), `the others say why: ${no[0]?.reason}`);
-    ok(buysFuel('BEL') && !nuc().canStart().ok && /uranium/.test(nuc().canStart().reason ?? ''), `without any we cannot begin: ${nuc().canStart().reason}`);
-    const r = buy(yes[0].id, 40); ok(r.ok && stockOf('BEL', 'URANIUM') >= 40 && STOCK_RULES.least.URANIUM! >= 100, `a country that never used it can buy it: ${r.ok ? 'bought' : r.reason}`);
-    ok(nuc().start().ok, 'and begin');
-    ok(atomFuel.list().some(([n, t]) => n === 'BEL' && t >= NUCLEAR.fuel.perTurn), `the work takes ${atomFuel.list().find(([n]) => n === 'BEL')?.[1]} t a turn`);
-    const was = stockOf('BEL', 'URANIUM'), order = nuc().programmes.BEL.progress; for (let d = 0; d < 14; d++) oneDay();
-    ok(nuc().programmes.BEL.progress > order, 'it goes on'); void was;
-    // the supply stops: every seller turns away and the depot runs dry
-    useDiplomacyStore.setState((s) => ({ rev: s.rev + 1, sanctions: { ...s.sanctions, ...Object.fromEntries(offers.map((l) => [`${l.seller}>BEL`, ['EMBARGO'] as never])) } }));
-    useStockpiles.setState((s) => ({ stock: { ...s.stock, BEL: { ...s.stock.BEL, URANIUM: 0 } }, rev: s.rev + 1 }));
-    for (let d = 0; d < 21; d++) oneDay();
-    const stood = nuc().programmes.BEL.progress; for (let d = 0; d < 7; d++) oneDay();
-    ok(atomPace('BEL', 1) === 0 && nuc().programmes.BEL.progress === stood && /uranium/.test(atomWaits('BEL', 1) ?? ''), `without supply the work stands still: ${atomWaits('BEL', 1)}`);
-    ok(pathOf('NUKE').steps[0].state === 'now', 'and the way says so');
-    open('VNM'); const deep = provincesOf('VNM').filter((p) => depositsOf(p).some((d) => d.res === 'uranium')); rich('VNM');
-    ok(deep.some((p) => startBlock('RES-12', p) === null), 'a mine can be dug where the works of a country stood on the deposit');
-  });
 
   /** A finished weapon that nobody has heard of, for a country without one. */
   const secret = (n: string) => { open(n); rich(n); useNuclearStore.setState((s) => ({ programmes: { ...s.programmes, [n]: { nation: n, stage: 4 as const, progress: 0, began: { 1: -4000 * H, 2: -3000 * H, 3: -2000 * H, 4: 24 }, warheads: 3, secret: true } }, responded: { ...s.responded, ...Object.fromEntries(ACTING_POWERS.map((a) => [`${a}>${n}`, 3])) }, rev: s.rev + 1 })); nuc().publish(); invalidateForces(); };
 
-  run('path: 8. a bomb kept secret frightens only those who find it out, and a test tells everyone', () => {
-    secret('EGY');
-    ok(forcesOf('EGY').warheads === 3 && forcesOf('EGY').deterrence > 0, 'it is a real weapon');
-    ok(ACTING_POWERS.filter((a) => a !== 'EGY').every((a) => seenNuclear.share(a, 'EGY') === 0) && seenNuclear.share('EGY', 'EGY') === 1, 'and nobody else counts with it');
-    const before = fearOf('SDN', 'EGY'), d = useDiplomacyStore.getState();
-    ok(!Object.entries(d.sanctions).some(([k, l]) => k.endsWith('>EGY') && l.includes('EMBARGO')), 'no country cuts its trade');
-    let found = 0; for (let t = 0; t < 160 && !found; t++) { for (let i = 0; i < 7; i++) oneDay(); if (ACTING_POWERS.some((a) => a !== 'EGY' && seenNuclear.share(a, 'EGY') > 0)) found = t + 1; }
-    ok(found > 20, `the best spies need a while: the first finds it out after ${found} turns`);
-    ok(useNotificationStore.getState().log.some((x) => /found out that we have the bomb/.test(x.headline)), 'and we are told who');
-    const knower = ACTING_POWERS.find((a) => a !== 'EGY' && seenNuclear.share(a, 'EGY') > 0)!;
-    ok(seenNuclear.share(knower, 'EGY') === NUCLEAR.secret.awe && !(useDiplomacyStore.getState().sanctions[`${knower}>EGY`] ?? []).includes('EMBARGO'), `${knower} fears it less than a tested one, and does not cut its trade over it`);
-    ok(worldKnows().some((x) => x.stage === 4 && x.who.includes(knower)), 'the card lists who knows');
-    secret('EGY'); const way = pathOf('NUKE'), test = way.steps.find((s) => s.id === 'test')!;
-    ok(test.free === true && test.state === 'now' && way.steps.filter((s) => !s.free).every((s) => s.id === 'launcher' || s.state === 'done'), 'the way is done without a test: it is our choice');
-    test.act!.run(); for (let i = 0; i < 2; i++) oneDay();
-    ok(!nuc().programmes.EGY.secret && Object.entries(useDiplomacyStore.getState().sanctions).filter(([k, l]) => k.endsWith('>EGY') && l.includes('EMBARGO')).length >= 5, 'tested, the world cuts its trade with us');
-    ok(fearOf('SDN', 'EGY') > before, `and fears us more: Sudan ${before.toFixed(0)}, then ${fearOf('SDN', 'EGY').toFixed(0)}`);
-    ok(knownStage('USA', nuc().programmes.EGY, hours(), 0, {} as never, () => 0.01) >= 4, 'everyone knows');
-  });
 
-  run('path: 9. a secret bomb can still be given up, and its first use tells everyone', () => {
-    secret('EGY'); nuc().dismantle('EGY'); ok(!nuc().programmes.EGY && forcesOf('EGY').warheads === 0, 'given up when a power demands it');
-    secret('EGY'); useDiplomacyStore.getState().act('declare_war', 'ISR'); const r = nuc().strike('STRATEGIC', 'ISR');
-    ok(!r.ok || !nuc().programmes.EGY.secret, `after its use it is no secret (${r.ok ? 'used' : r.reason})`);
-  });
 
-  run('path: 10. the way to the bomb, from the first stone to the weapon, by its buttons', () => {
-    open('BEL'); const w = followWay('BEL', 'NUKE', 200);
-    ok(w.turns !== null && w.turns >= 120 && w.turns <= 200 && w.clicks <= 40, `Belgium, which has a station, holds its first after ${w.turns} turns and ${w.clicks} clicks`);
-    ok(nuc().programmes.BEL?.secret === true && stationsOf('BEL').length > 0 && sitesCoded(STATION).length > 0, 'and nobody is told');
-    ok(Object.keys(useBuildingStore.getState().sites).length > 0, 'the world stands');
-  });
 }

@@ -4,6 +4,7 @@
  * one act each, chosen from the same catalogue the player has and paid for out of their own treasuries. What is done to us waits for our answer
  * on the desk; pressure comes at once, with its reason. Everything is read off the state of the world and the seeded luck, so a reloaded campaign goes the same way.
  */
+import { isNuclearTech } from '@/config/nuclear';
 import { pactsOf } from '@/sim/pairIndex';
 import type { Bits } from '@/sim/bits';
 import { AI_DEALS, AI_STATE, DEMAND_ORDER } from '@/config/aiDictionary';
@@ -318,7 +319,7 @@ export function sellKnowledge(n: string, targets: readonly string[]): boolean {
   for (const x of targets) {
     if (x === me() || !free(x) || D().opinionOf(n, x) < K.regard || D().opinionOf(x, n) < K.regard) continue;
     const busy = dealsNow().learning.some((l) => l.nation === x);
-    const t = busy ? undefined : TECHS.filter((y) => knows(n, y.id) && !knows(x, y.id) && y.needs.every((q) => knows(x, q)) && !dealsNow().licensed[n]?.includes(y.id)).sort((a, b) => a.cost - b.cost || (a.id < b.id ? -1 : 1))[0];
+    const t = busy ? undefined : TECHS.filter((y) => !isNuclearTech(y.id) && knows(n, y.id) && !knows(x, y.id) && y.needs.every((q) => knows(x, q)) && !dealsNow().licensed[n]?.includes(y.id)).sort((a, b) => a.cost - b.cost || (a.id < b.id ? -1 : 1))[0];
     const price = t ? licencePrice(t) : 0;
     if (!t || !aiPay(x, price)) continue;
     aiReceive(n, price);

@@ -1,9 +1,11 @@
 /** Ammunition factories: every army starts with a few at its bases, and more can be built (Build, Military). Only an intact
  *  one makes anything, so a strike that hits it stops production until it is repaired. */
+import { stood } from '@/sim/nuclearChannel';
+import { ENRICH, START_CARRIERS, WARHEAD_PLANT } from '@/config/nuclear';
 import { poweredShare } from '@/sim/powerChannel';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { AMMO_RULES, TURN_DAYS, type StockId } from '@/config/stockpiles';
-import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, START_SCIENCE, MISSILES, PLANTS, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
+import { MADE, START_WORKS, WORKS, WORKS_BY_CODE, START_ROOM, START_MISSILES, START_AIRCRAFT, START_VEHICLES, START_YARDS, START_STATIONS, START_SCIENCE, MISSILES, PLANTS, SILO, PLANT_BY_CODE, type MadeStock } from '@/config/armsDictionary';
 import { nationStatsMap } from '@/features/menu/nationStats';
 import { groundWhyNot } from '@/sim/buildings';
 import { stoppedBySiege } from '@/sim/siegeChannel';
@@ -44,7 +46,9 @@ export function ensureWorks(): void {
   if (useSimStore.getState().gameHours >= TURN_DAYS * 24) return;
   const have = new Set(Object.values(useBuildingStore.getState().sites).flat().filter((s) => WORKS_BY_CODE.has(s.code) || (PLANT_BY_CODE.has(s.code) && s.code !== FACTORY)).map((s) => s.nation));
   for (const n of [...nationStatsMap().keys()].sort()) if (!have.has(n)) startWorks(n);
+  stood.then();
 }
+/** Told when a new campaign's works stand (store/warheads loads what carries a warhead). */
 /** One country's, in its most peopled provinces. */
 function startWorks(nation: string): void {
   const gdp = nationStatsMap().get(nation)?.gdp ?? 0, each = START_WORKS.filter((x) => gdp >= x).length;
@@ -57,13 +61,14 @@ function startWorks(nation: string): void {
   const c = countsOf(nation), yards = each ? START_YARDS.filter((x) => c.surface + c.subs + c.carriers >= x).length : 0, vehicles = each ? START_VEHICLES.filter((x) => c.brigades >= x).length : 0;
   const stations = START_STATIONS[nation] ?? 0;
   const colleges = START_SCIENCE.universities.filter((x) => gdp >= x).length, academy = c.brigades >= START_SCIENCE.academy ? 1 : 0, servers = knewAtStart(nation, 'datacentres') ? START_SCIENCE.computing.filter((x) => gdp >= x).length : 0;
-  if (!each && !plants && !stations && !colleges && !academy) return;
+  const carry = START_CARRIERS[nation], enrich = carry || nation === 'IRN' ? 1 : 0;
+  if (!each && !plants && !stations && !colleges && !academy && !enrich) return;
   const ports = new Set(useUnitStore.getState().installations.filter((i) => i.nation === nation && i.kind === 'NAVAL_YARD').map((i) => i.province));
   const world = useWorldStore.getState();
   const homes = provincesOf(nation).map((id) => world.provinces.get(id)!).filter((p) => !p.isSea).sort((a, b) => b.data.population - a.data.population || a.id - b.id);
   const t = useSimStore.getState().gameHours;
   let at = 0;
-  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const, [PLANTS.AIRCRAFT.code, jets] as const, [PLANTS.SHIP.code, yards] as const, [PLANTS.VEHICLE.code, vehicles] as const, ['PWR-02', stations] as const, ['CIV-02', colleges] as const, [ACADEMY.code, academy] as const, [COMPUTING.code, servers] as const]) {
+  for (const [code, count] of [...MADE.map((id) => [WORKS[id].code, each] as const), [PLANTS.MISSILE.code, plants] as const, [PLANTS.AIRCRAFT.code, jets] as const, [PLANTS.SHIP.code, yards] as const, [PLANTS.VEHICLE.code, vehicles] as const, ['PWR-02', stations] as const, ['CIV-02', colleges] as const, [ACADEMY.code, academy] as const, [ENRICH.code, enrich] as const, [WARHEAD_PLANT, carry ? 1 : 0] as const, [SILO.code, carry?.silos ?? 0] as const, [COMPUTING.code, servers] as const]) {
     const def = BUILDING_BY_CODE.get(code)!;
     for (let n = 0; n < count; n++) {
       // the next big province with ground and a free zone for it

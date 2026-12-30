@@ -25,6 +25,7 @@ import { money } from '@/lib/format';
 import { BUILD_RULES_OF, BUILDING_BY_CODE } from '@/config/buildings';
 import { PlantCard, SiloCard, StationCard } from './PlantCard';
 import { STATION } from '@/store/atom';
+import { ENRICH, WARHEAD_PLANT } from '@/config/nuclear';
 import { SILO } from '@/config/armsDictionary';
 import { controllerOf } from '@/store/unitStore';
 
@@ -43,7 +44,7 @@ export function Works({ d, pid, onSay }: { d: DevelopmentView; pid: number; onSa
       {runs && <PlantCard id={d.id} />}
       {d.code && <EarnBox code={d.code} pid={pid} zone={d.zone ?? undefined} says={d.says} />}
       {mine && <><BunkerWords d={d} /><Raise d={d} place={useWorldStore.getState().provinces.get(pid)?.name ?? ''} onSay={onSay} /></>}
-      {d.code === STATION && mine && d.state === 'intact' && <StationCard />}
+      {[STATION, ENRICH.code, WARHEAD_PLANT].includes(d.code ?? '') && mine && d.state === 'intact' && <StationCard />}
       {d.code === SILO.code && mine && <SiloCard site={d.id} />}
     </>
   );

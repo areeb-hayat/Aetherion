@@ -38,6 +38,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { ballotOf, useOrgStore } from '@/store/orgStore';
 import { formingUnit, keepPerYear, modelWhyNot, wanted } from '@/store/recruit';
 import { adjust } from '@/store/reputation';
+import { isNuclearTech } from '@/config/nuclear';
 import { advance, knows, leak, learn, licencePrice, worthStealing } from '@/store/research';
 import { SPOILS } from '@/config/research';
 import { useCovertStore } from '@/store/covertStore';
@@ -591,7 +592,7 @@ function otherOffer(h: number): void {
       const mine = MODELS.filter((x) => x.type === type && spareUnits(us, x.code).length > 3).sort((a, b) => b.power - a.power)[0];
       if (mine) { const price = Math.floor(Math.min(handlerOf({ kind: 'units', code: mine.code, count: 1 }).worth({ kind: 'units', code: mine.code, count: 1 }, 'us', c, 1, 0) / 1.3, c.reserves * SIZE.money[c.close.tier]) / 1e6) * 1e6; if (price >= 1e6) tries.push([standard(them, [{ kind: 'units', code: mine.code, count: 1 }], [{ kind: 'money', amount: price }]), (w) => `${nm(them)} is at war and asks for ${w.give}, for ${w.get}.`]); }
     }
-    if (c.close.tier >= 3) for (const x of TECHS) if (knows(them, x.id) && !knows(us, x.id)) { const p = Math.ceil((licencePrice(x) * 1.3) / 1e6) * 1e6; if (p < treasury) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'tech', tech: x.id }]), (w) => `${nm(them)} offers ${w.get}, for ${w.give}.`]); }
+    if (c.close.tier >= 3) for (const x of TECHS) if (!isNuclearTech(x.id) && knows(them, x.id) && !knows(us, x.id)) { const p = Math.ceil((licencePrice(x) * 1.3) / 1e6) * 1e6; if (p < treasury) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'tech', tech: x.id }]), (w) => `${nm(them)} offers ${w.get}, for ${w.give}.`]); }
     const better = MODELS.filter((x) => !isRetired(x.code) && (x.type === 'FIGHTER' || x.type === 'ARMOURED') && modelWhyNot(us, x) && !modelWhyNot(them, x)).sort((a, b) => b.power - a.power)[0];
     if (better && unitOf(better.code)) { const i = { kind: 'made' as const, design: better.code, count: lotOf(better.code), price: 0 }, price = fairMade(i, 'them', c, c.ask(designTier(better.code), 1, false).total); if (price * i.count < treasury * 0.25) tries.push([standard(them, [], [{ ...i, price }]), (w) => `${nm(them)} would build us ${w.get}.`]); }
     else if (better) { const p = Math.ceil((priceAt(them, better.type, better.code) * 1.8) / 1e6) * 1e6; if (p < treasury * 0.25) tries.push([standard(them, [{ kind: 'money', amount: p }], [{ kind: 'units', code: better.code, count: 1 }]), (w) => `${nm(them)} would sell us ${w.get}, for ${w.give}.`]); }
@@ -718,7 +719,7 @@ export function thingsWith(them: string, g: Giver): { item: DealItem; text: stri
   for (const x of MODELS) if (!isRetired(x.code)) out.push({ kind: 'units', code: x.code, count: 1 }, { kind: 'design', code: x.code });
   for (const design of Object.keys(DESIGNS)) { const i = { kind: 'made' as const, design, count: lotOf(design), price: 0 }; out.push({ ...i, price: fairMade(i, g, c, c.ask(designTier(design), 1, false).total) }); }
   for (const id of lotDesk.list(g, them)) out.push({ kind: 'lot', id });
-  for (const t of TECHS) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }
+  for (const t of TECHS) if (!isNuclearTech(t.id)) { out.push({ kind: 'tech', tech: t.id }); if (g === 'them') out.push({ kind: 'joint', tech: t.id }); }
   for (const r of useOrgStore.getState().open) out.push({ kind: 'vote', resolution: r.id, vote: 'YES' }, { kind: 'vote', resolution: r.id, vote: 'NO' });
   for (const f of new Set([...foesOf(them), ...foesOf(us)])) out.push({ kind: 'stand', against: f });
   out.push({ kind: 'agent' }, { kind: 'duty' }, { kind: 'lift', what: 'sanctions' }, { kind: 'lift', what: 'controls' }, { kind: 'lift', what: 'border' });

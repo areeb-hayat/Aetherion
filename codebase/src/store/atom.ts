@@ -1,44 +1,43 @@
-/** Where a nuclear weapon is worked out and made (owner, 2026-12-24): the fuel and the warhead at our nuclear power stations, the missile that carries it and every warhead after it at a missile factory that makes no missiles meanwhile.
- *  Three places at it are three times as fast; one that is hit, held or besieged does nothing. The programme itself, and how the world answers, is store/nuclearStore. */
-import { NUCLEAR, type NuclearStage } from '@/config/nuclear';
-import { PLANTS } from '@/config/armsDictionary';
-import type { Programme } from '@/sim/nuclear';
-import { unmetOf } from '@/sim/stockChannel';
-import { holdsGround } from '@/store/zoneHold';
-import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
+/** How the others come to a nuclear weapon and keep it (docs/SPEC_DOMINATION.md 6A), by the player's rules: they learn the steps, build the enrichment plant and the warhead plant, order warheads, and load them. Why one begins, and how the world answers, is store/nuclearStore. */
+import { ENRICH, KINDS, NUCLEAR_TECHS, START_ARSENAL, TECH_OF, WARHEAD_PLANT, type StrikeKind } from '@/config/nuclear';
+import { SILO } from '@/config/armsDictionary';
+import { PROJECTS } from '@/config/research';
+import { sitesCoded, type Site } from '@/store/buildings';
 import { useSimStore } from '@/store/simStore';
-import { asRun, lineOf, plantsOf, setBomb, stopped } from '@/store/plants';
+import { asRun, stopped } from '@/store/plants';
 import { raise } from '@/store/aiArms';
+import { resting, setRest } from '@/store/statecraft';
+import { cannotStudy, goingOn, ground, knows, startResearch, stopResearch, underWay } from '@/store/research';
+import { arsenalOf, carriersOf, enrichers, fuelOf, inStore, loadAll, orderOf, orderWarheads, resting as plantRests, setResting, warheadPlants, warheadsOf } from '@/store/warheads';
 
 export const STATION = 'PWR-02';
-const allStations = (nation: string): Site[] => sitesCoded(STATION).map(asRun).filter((s) => s.nation === nation);
 /** Our nuclear power stations that work today. */
-export const stationsOf = (nation: string): Site[] => { const t = useSimStore.getState().gameHours; return allStations(nation).filter((s) => t >= s.doneAt && !stopped(s)); };
-const missileFactories = (nation: string): Site[] => plantsOf(nation).filter((s) => s.code === PLANTS.MISSILE.code);
-export const bombFactories = (nation: string): Site[] => missileFactories(nation).filter((s) => lineOf(s.id).bomb && !stopped(s));
+export const stationsOf = (nation: string): Site[] => { const t = useSimStore.getState().gameHours; return sitesCoded(STATION).map(asRun).filter((s) => s.nation === nation && t >= s.doneAt && !stopped(s)); };
+/** The step of research that comes next, or null when it knows all four. */
+export const nextStep = (nation: string): string | null => NUCLEAR_TECHS.find((id) => !knows(nation, id)) ?? null;
 
-/** How many places work on this stage, at most three. */
-export const atomPlaces = (nation: string, stage: NuclearStage): number => Math.min(NUCLEAR.mostPlaces, (stage <= 2 ? stationsOf(nation) : bombFactories(nation)).length);
-/** Whether the fuel is made of uranium bought abroad: our own ground gives none. */
-export const buysFuel = (nation: string): boolean => !holdsGround(nation, NUCLEAR.needsUranium);
-/** Tonnes of bought uranium the stations take a turn while the fuel is made. */
-export const fuelNeed = (nation: string): number => (buysFuel(nation) ? NUCLEAR.fuel.perTurn * atomPlaces(nation, 1) : 0);
-/** How fast this stage goes, in places at work: 0 = it stands still. Short of the uranium it buys, the fuel goes that much slower. */
-export const atomPace = (nation: string, stage: NuclearStage): number => atomPlaces(nation, stage) * (stage === 1 && buysFuel(nation) ? 1 - unmetOf(nation, 'URANIUM') : 1);
-/** What the work waits for, in plain words, or null. */
-export function atomWaits(nation: string, stage: NuclearStage): string | null {
-  if (atomPace(nation, stage) > 0) return null;
-  if (stage === 1 && atomPlaces(nation, 1) > 0) return 'It waits for uranium: our ground gives none and the depot is empty.';
-  if (stage <= 2) return 'It waits for a working nuclear power station.';
-  return missileFactories(nation).length ? 'Set a missile factory to work on it.' : 'Build a missile factory first.';
+/** How many it wants: a little more than it began with, or enough to be left alone. */
+const wanted = (nation: string): number => Math.max(6, Math.round(1.2 * KINDS.reduce((n, k) => n + (START_ARSENAL[nation]?.[k] ?? 0), 0)));
+/** Which kind it orders next: mostly atomic bombs, a few small ones for the field, the great ones where it can. */
+function kindNext(nation: string): StrikeKind | null {
+  const a = arsenalOf(nation), all = Math.max(1, warheadsOf(nation)), can = KINDS.filter((k) => knows(nation, TECH_OF[k])); if (!can.length) return null;
+  if (can.includes('HYDROGEN') && a.HYDROGEN / all < 0.25) return 'HYDROGEN';
+  return can.includes('ATOMIC') && (a.TACTICAL / all >= 0.25 || all < 3) ? 'ATOMIC' : 'TACTICAL';
 }
-
-/** The others keep the same rules: no station, they build one; the warhead needs one of their missile factories, and once they hold enough it goes back to missiles unless they have another. */
-export function aiAtom(nation: string, p: Programme): void {
-  if (p.stage <= 2) { if (!allStations(nation).length) raise(nation, STATION); return; }
-  const all = missileFactories(nation), on = all.filter((s) => lineOf(s.id).bomb);
-  if (!all.length) { if (!Object.values(useBuildingStore.getState().sites).flat().some((s) => s.nation === nation && s.code === PLANTS.MISSILE.code)) raise(nation, PLANTS.MISSILE.code); return; }
-  const enough = p.warheads >= NUCLEAR.minimumDeterrent && all.length < 2;
-  if (enough) for (const s of on) setBomb(s.id, false, nation);
-  else if (!on.length) setBomb(all[all.length - 1].id, true, nation);
+/** What a country does for its next step, a week at a time. `learns`: it is on its way and still has steps to learn. */
+export function aiAtom(nation: string, learns: boolean): void {
+  const step = learns ? nextStep(nation) : null;
+  // it stops at the atomic bomb unless it is rich: the great one is for great powers
+  if (step && (step !== 'hydrogenBomb' || ground.built(nation, 'CIV-02') >= 3) && !goingOn(nation, step)) {
+    const why = cannotStudy(nation, step);
+    if (!why) { const busy = underWay(nation); if (!startResearch(step, nation).ok && busy.length) { stopResearch(busy[busy.length - 1].id, nation); startResearch(step, nation); } }
+    else if (!resting(`atom:${nation}`)) { const lacks = (PROJECTS[step]?.demands ?? []).find((d) => d.built && d.built.reduce((k, c) => k + ground.built(nation, c), 0) < d.n); if (lacks?.built && raise(nation, lacks.built[0])) setRest(`atom:${nation}`, 12); }
+  }
+  if (!resting(`atomworks:${nation}`)) {
+    const lacks = knows(nation, 'enrichment') && !enrichers(nation, true).length ? ENRICH.code : knows(nation, 'tacticalBomb') && !warheadPlants(nation, true).length ? WARHEAD_PLANT : warheadsOf(nation) > 0 && !carriersOf(nation).length ? SILO.code : null;
+    if (lacks && raise(nation, lacks)) setRest(`atomworks:${nation}`, 20);
+  }
+  for (const s of enrichers(nation)) { const full = fuelOf(nation) > 150; if (full !== plantRests(s.id)) setResting(s.id, full); }
+  if (warheadsOf(nation) < wanted(nation)) for (const s of warheadPlants(nation)) { const o = orderOf(s.id); if (!o || o.n === 0) { const k = kindNext(nation); if (k) orderWarheads(s.id, k, 1, nation); } }
+  if (KINDS.some((k) => (inStore(nation)[k] ?? 0) >= 1)) loadAll(nation);
 }

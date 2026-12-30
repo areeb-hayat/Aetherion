@@ -26,15 +26,12 @@ import { TECHS } from '@/config/research';
 import { forcesOf } from '@/sim/military';
 import { N, STOCK_AT } from '@/sim/stockpiles';
 import { stoppedBySiege } from '@/sim/siegeChannel';
-import { factoryBills, jobKinds, type Due } from '@/sim/worksChannel';
-import { atomFuel } from '@/sim/nuclearChannel';
+import { atomBill, factoryBills, jobKinds, type Due } from '@/sim/worksChannel';
 import { gameDate, money } from '@/lib/format';
 import { forget, forgetWait, pausedSays, startWork, waitsOn, worksTurn } from '@/store/works';
 import { sitesCoded, useBuildingStore, type Site } from '@/store/buildings';
 import { controllerOf, useUnitStore } from '@/store/unitStore';
 import { earnerOf, takenShare } from '@/store/zoneHold';
-import { NUCLEAR } from '@/config/nuclear';
-import { programmeStage } from '@/sim/nuclearChannel';
 import { cannotStudy, computingOf, inFactory, knows, learn, noPlace, studyPace, studyTurns, usefulness } from '@/store/research';
 import { PROJECTS as DEMANDS } from '@/config/research';
 import { mayBuild, owedBy, partnersOn } from '@/store/dealState';
@@ -71,15 +68,13 @@ export interface Line {
   then?: boolean;
   /** The technology it is working out instead of making anything (config/armsDictionary STUDIED_AT). */
   study?: string;
-  /** A missile factory at work on the nuclear warhead (store/atom), as long as there is a programme that needs one. */
-  bomb?: boolean;
   /** Whose orders these are, where the factory works for somebody else than it was built for (captured, or its ground changed hands). */
   by?: string;
   /** gameHours of the order it works on: the oldest is paid first (store/works). */
   from?: number;
   /** It works for somebody else for now (store/armsOrders): the order, and who it is for. `own`: its own work, which goes on where it stopped when the order is done. */
   job?: { order: string; buyer: string };
-  own?: Pick<Line, 'design' | 'order' | 'study' | 'then' | 'bomb' | 'fit' | 'keep'>;
+  own?: Pick<Line, 'design' | 'order' | 'study' | 'then' | 'fit' | 'keep'>;
 }
 interface State {
   lines: Record<string, Line>;
@@ -176,17 +171,6 @@ const toMake = (nation: string, l: Line): number => {
   return n <= 0 ? 0 : Math.ceil(n / load - 1e-9) * load;
 };
 
-/** It works on the nuclear warhead: our programme has come to the missile (stage 3) or makes warheads (4, 5). */
-const onBomb = (nation: string, l: Line): boolean => !!l.bomb && programmeStage.of(nation) >= 3;
-/** Set a missile factory to the nuclear warhead, or back to its missiles. */
-export function setBomb(id: string, on: boolean, nation = playerActor() ?? ''): Result {
-  const s = siteById(id), lent = lentWhy(id); if (lent) return { ok: false, reason: lent };
-  if (!s || kindOf(s) !== 'MISSILE' || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working missile factory of ours' };
-  if (on && programmeStage.of(nation) < 3) return { ok: false, reason: 'Our nuclear power stations have to work the warhead out first' };
-  put(id, { bomb: on || undefined, from: now(), ...(on ? { study: undefined } : {}) });
-  return { ok: true };
-}
-
 /** What keeps a factory from any work at all, or null. */
 export function stopped(s: Site): string | null {
   if (useBuildingStore.getState().hurt[s.id]) return 'It has been hit and stands still until it is repaired.';
@@ -205,7 +189,6 @@ function rests(s: Site): string | null {
   const halt = stopped(s);
   if (halt) return halt;
   if (l.study) return 'It makes nothing while its engineers work on something new.';
-  if (onBomb(s.nation, l)) return 'It makes no missiles while it works on the nuclear warhead.';
   if (l.toolUntil !== undefined && t < l.toolUntil) return `Being set up for the new design: ${turns(l.toolUntil)}.`;
   if (byOrder(s.nation)) return toMake(s.nation, l) > 0 ? null : l.order!.n ? 'It rests: what we ordered is made.' : 'It rests: it has no order.';
   if (heldOf(s.nation, l.design) >= goalOf(s.nation, l)) {
@@ -218,7 +201,7 @@ function rests(s: Site): string | null {
 /** Why a plant is not making anything today, or null: it rests, or it has paused. */
 const idle = (s: Site): string | null => rests(s) ?? pausedFor(s);
 /** What it waits for, as one word: the screens have a button for each. */
-export type Rest = 'order' | 'home' | 'hurt' | 'held' | 'siege' | 'setting' | 'study' | 'bomb' | 'paused' | 'grow';
+export type Rest = 'order' | 'home' | 'hurt' | 'held' | 'siege' | 'setting' | 'study' | 'paused' | 'grow';
 function restWord(s: Site): Rest | null {
   const l = lineOf(s.id), t = now();
   if (useBuildingStore.getState().hurt[s.id]) return 'hurt';
@@ -227,20 +210,12 @@ function restWord(s: Site): Rest | null {
   if (l.level === 0) return 'grow';
   if (pausedFor(s)) return 'paused';
   if (l.study) return 'study';
-  if (onBomb(s.nation, l)) return 'bomb';
   if (l.toolUntil !== undefined && t < l.toolUntil) return 'setting';
   if (!byOrder(s.nation) && noHome(s.nation, l.design)) return 'home';
   return toMake(s.nation, l) > 0 ? null : 'order';
 }
 const pausedFor = (s: Site): string | null => (s.nation === playerActor() ? pausedSays(lineId(s.id)) : null);
 const turns = (until: number) => { const n = Math.max(1, Math.ceil((until - now()) / HOURS)); return `${n} turn${n === 1 ? '' : 's'}`; };
-
-/** Uranium the nuclear power stations burn for the programme a turn, by nation: into the flows (store/stockpiles). What the factories take is on their bills. */
-export function atomBurn(): Map<string, Float64Array> {
-  const out = new Map<string, Float64Array>();
-  for (const [n, t] of atomFuel.list()) { let row = out.get(n); if (!row) out.set(n, (row = new Float64Array(N))); row[STOCK_AT.URANIUM] += t; }
-  return out;
-}
 
 /** What a country's own ores do in its factories (config/ores): nickel for tanks and guns, cobalt for aircraft, rare earths in missiles, titanium in aircraft and submarines. */
 const sooner = (n: string, kind: PlantKind): number => 1 + (kind === 'VEHICLE' ? oreOf(n, 'nickel') : kind === 'AIRCRAFT' ? oreOf(n, 'cobalt') : 0);
@@ -250,7 +225,7 @@ export const costOf = (n: string, design: string): number => { const d = DESIGNS
 const times = (bag: Bag, by: number): Bag => Object.fromEntries(Object.entries(bag).map(([r, v]) => [r, v! * by]));
 const lineId = (id: string) => `line:${id}`;
 /** What a factory does in `turns` turns, and the money and goods it asks for that: a whole piece or part of one is paid for in the turn it is worked on. Null while it rests. `ready`: it will have been set up by then. */
-interface Work { study?: string; bomb?: true; work: number; money: number; bag: Bag }
+interface Work { study?: string; work: number; money: number; bag: Bag }
 function workOf(s: Site, l: Line, turns: number, ready = false): Work | null {
   if (stopped(s)) return null;
   if (l.study) {
@@ -258,7 +233,6 @@ function workOf(s: Site, l: Line, turns: number, ready = false): Work | null {
     const bill = studyBill(l.study, s.nation), work = Math.max(0, Math.min(turns * bill.pace * studySpeed(s.nation, l.study) * willing(s) * (1 + does.duty(s.nation, 'study', s.pid)), bill.turns - workedOn(s.nation, l.study)));
     return work > 1e-9 ? { study: l.study, work, money: (work / bill.pace) * bill.money, bag: times(bill.bag, work / bill.pace) } : null;
   }
-  if (onBomb(s.nation, l)) return { bomb: true, work: turns, money: 0, bag: times(NUCLEAR.warhead.needs, (turns * NUCLEAR.arsenalGrowthPerYear * TURN_DAYS) / 360) };
   if (l.level === 0 || (!ready && rests(s))) return null;
   const d = DESIGNS[l.design], work = Math.max(0, Math.min(d.perTurn * l.level * turns * atHome(s.nation).arms * willing(s) * sooner(s.nation, d.kind), toMake(s.nation, l) - l.part));
   return work > 1e-9 ? { work, money: work * costOf(s.nation, l.design), bag: times(d.needs, work * lessGoods(s.nation, d.kind)) } : null;
@@ -269,12 +243,12 @@ factoryBills.next = (nation) => {
   const end = now() + HOURS;
   return plantsOf(nation || undefined).flatMap((s) => { const l = lineOf(s.id), w = workOf(s, l, 1, l.toolUntil !== undefined && l.toolUntil > now() && l.toolUntil <= end); return w ? [dueOf(s, l, w, () => {})] : []; });
 };
-factoryBills.name = (id) => { const s = siteById(id.slice(5)), l = s && lineOf(s.id); return !s || !l ? 'A factory' : l.study ? `${techBy.get(l.study)!.name} in ${at(s)}` : onBomb(s.nation, l) ? `The warhead in ${at(s)}` : `${DESIGNS[l.design].name} in ${at(s)}`; };
+factoryBills.name = (id) => { const s = siteById(id.slice(5)), l = s && lineOf(s.id); return !s || !l ? 'A factory' : l.study ? `${techBy.get(l.study)!.name} in ${at(s)}` : `${DESIGNS[l.design].name} in ${at(s)}`; };
 factoryBills.pid = (id) => siteById(id.slice(5))?.pid;
 /** Goods the factories at work ask a turn, by nation, and what the player's or another's cost: the same bills the till will be shown. */
 export function plantBurn(): Map<string, Float64Array> {
   const out = new Map<string, Float64Array>();
-  for (const d of factoryBills.next('')) if (!waitsOn(d.id)) { let row = out.get(d.nation); if (!row) out.set(d.nation, (row = new Float64Array(N))); for (const [r, v] of Object.entries(d.bag)) row[STOCK_AT[r]] += v!; }
+  for (const d of [...factoryBills.next(''), ...atomBill.next('')]) if (!waitsOn(d.id)) { let row = out.get(d.nation); if (!row) out.set(d.nation, (row = new Float64Array(N))); for (const [r, v] of Object.entries(d.bag)) row[STOCK_AT[r]] += v!; }
   return out;
 }
 export const nextPlantMoney = (nation: string): number => factoryBills.next(nation).reduce((n, d) => n + (waitsOn(d.id) ? 0 : d.money), 0);
@@ -298,8 +272,8 @@ factoryBills.now = function* (count) {
     if (l.study && knows(s.nation, l.study)) { save(s.id, { study: undefined }); continue; }
     if (s.nation === me && waitsOn(lineId(s.id))) continue; // it stands still until we say so
     const w = workOf(s, l, count);
-    if (!w) { if (s.nation !== me && !l.study && !onBomb(s.nation, l) && rests(s)) aiStudy(s, l); continue; }
-    out.push(dueOf(s, l, w, () => (w.study ? studied(s, w.study, w.work) : w.bomb ? undefined : made(s, w.work))));
+    if (!w) { if (s.nation !== me && !l.study && rests(s)) aiStudy(s, l); continue; }
+    out.push(dueOf(s, l, w, () => (w.study ? studied(s, w.study, w.work) : made(s, w.work))));
   }
   return out;
 };
@@ -375,7 +349,7 @@ export function setStudy(id: string, tech: string | null, nation = playerActor()
   if (!s || !kindOf(s) || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
   const why = tech === null ? null : studyWhyNot(s, tech) ?? (onIt(nation, tech).length || lineOf(id).study ? null : noPlace(nation));
   if (why) return { ok: false, reason: why };
-  put(id, { study: tech ?? undefined, bomb: undefined, from: now(), then: tech && then ? true : undefined });
+  put(id, { study: tech ?? undefined, from: now(), then: tech && then ? true : undefined });
   return { ok: true };
 }
 /** The factory that can best be spared for it: one that rests, else the first. */
@@ -488,7 +462,7 @@ export function setDesign(id: string, design: string, nation = playerActor() ?? 
   if (!s || !kind || s.nation !== nation || now() < s.doneAt) return { ok: false, reason: 'Not a working factory of ours' };
   const l = lineOf(id), why = designWhyNot(s, design), lent = lentWhy(id);
   if (lent) return { ok: false, reason: lent };
-  if (l.design === design) { if (l.study || l.bomb) put(id, { study: undefined, then: undefined, bomb: undefined }); return { ok: true }; }
+  if (l.design === design) { if (l.study) put(id, { study: undefined, then: undefined }); return { ok: true }; }
   if (why) return { ok: false, reason: why };
   const { tool } = PLANTS[kind];
   const went = startWork({ id: `tool:${id}`, kind: 'tool', nation, cost: tool.cost, days: tool.turns * TURN_DAYS, cause: 'plants' });
@@ -553,8 +527,8 @@ export function lendTo(id: string, order: string, buyer: string, design: string,
   const s = siteById(id)!, l = lineOf(id), same = l.design === design, { tool } = PLANTS[kindOf(s)!];
   if (!same) { const went = startWork({ id: `tool:${id}`, kind: 'tool', nation: s.nation, cost: tool.cost, days: tool.turns * TURN_DAYS, cause: 'plants' }); if (!went.ok) return { ok: false, reason: `Setting it up costs ${money(tool.cost)}. ${went.reason}` }; }
   put(id, {
-    job: { order, buyer }, own: { design: l.design, order: l.order, study: l.study, then: l.then, bomb: l.bomb, fit: l.fit, keep: l.keep }, bars: { ...l.bars, [l.design]: l.part },
-    design, part: 0, order: { n, done: 0 }, study: undefined, then: undefined, bomb: undefined, fit: same ? undefined : tool.turns, toolUntil: same ? undefined : now() + tool.turns * HOURS, from: now(),
+    job: { order, buyer }, own: { design: l.design, order: l.order, study: l.study, then: l.then, fit: l.fit, keep: l.keep }, bars: { ...l.bars, [l.design]: l.part },
+    design, part: 0, order: { n, done: 0 }, study: undefined, then: undefined, fit: same ? undefined : tool.turns, toolUntil: same ? undefined : now() + tool.turns * HOURS, from: now(),
   });
   return { ok: true };
 }
@@ -568,7 +542,7 @@ export function takeBack(id: string): void {
 /** Pieces that should leave this factory next turn. */
 export function comesNext(id: string): number {
   const s = siteById(id); if (!s) return 0; const l = lineOf(id), end = now() + HOURS, w = waitsOn(lineId(id)) ? null : workOf(s, l, 1, l.toolUntil !== undefined && l.toolUntil > now() && l.toolUntil <= end), load = loadOf(l.design);
-  return w && !w.study && !w.bomb ? Math.floor((l.part + w.work + 1e-6) / load) * load : 0;
+  return w && !w.study ? Math.floor((l.part + w.work + 1e-6) / load) * load : 0;
 }
 /** After what it is working out: build one of it, or rest. */
 export const setThen = (id: string, on: boolean): void => put(id, { then: on || undefined });
@@ -591,8 +565,6 @@ export function plantView(id: string) {
   const setting = l.toolUntil !== undefined && l.toolUntil > now() ? Math.ceil((l.toolUntil - now()) / HOURS - 1e-6) : 0;
   const turnsLeft = (t: string, by: number) => studyLeft(t, s.nation, by), load = loadOf(l.design), rate = d.perTurn * l.level * atHome(s.nation).arms * Math.max(1e-6, willing(s)) * sooner(s.nation, d.kind);
   return {
-    /** The nuclear warhead: null for a factory that cannot have to do with it. */
-    bomb: kind === 'MISSILE' && programmeStage.of(s.nation) >= 3 ? { on: onBomb(s.nation, l), made: programmeStage.of(s.nation) >= 4 } : null,
     /** What its engineers work on, and what they could. */
     study: mine && l.study ? { name: techBy.get(l.study)!.name, done: Math.min(1, workedOn(s.nation, l.study) / mine.turns), left: turnsLeft(l.study, onIt(s.nation, l.study).length), others: onIt(s.nation, l.study).length - 1, cost: mine.money, uses: bagRows(mine.bag) } : null,
     studies: TECHS.filter((x) => STUDIED_AT[x.id] === kind && !knows(s.nation, x.id) && x.id !== l.study).map((x) => ({ id: x.id, name: x.name, says: x.says, why: studyWhyNot(s, x.id), left: turnsLeft(x.id, onIt(s.nation, x.id).length + 1), cost: studyBill(x.id, s.nation).money })),

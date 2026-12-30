@@ -8,7 +8,7 @@
  * The two decay curves live here rather than in `sim/nuclear` for the same
  * reason: the readers need them, and they are a line each.
  */
-import { FIRST_USE, NUKE_BLAST, type StrikeKind } from '@/config/nuclear';
+import { FIRST_USE, KINDS, NUKE_BLAST, START_ARSENAL, WINTER, type StrikeKind } from '@/config/nuclear';
 
 /** A province a warhead has landed on. */
 export interface Fallout {
@@ -21,6 +21,8 @@ export interface Fallout {
   killed: number;
   /** The zones of it that were hit: nothing can be built there for a while. */
   zones?: number[];
+  /** Those the wind carried it to: half as long. */
+  wind?: number[];
 }
 
 /** The fall in world trade the last detonation left: `depth` (0..1) at `at`. */
@@ -31,44 +33,50 @@ export interface TradeShock {
 
 const YEAR_H = 360 * 24;
 
-/** The stage a nation's own weapons programme stands at, 0 for none or one that is halted (store/nuclearStore sets it): the missile factories read it (store/plants). */
-export const programmeStage = { of: (_nation: string): number => 0 };
-
-let arsenal: ReadonlyMap<string, number> = new Map();
+let arsenal: ReadonlyMap<string, number> = new Map(Object.entries(START_ARSENAL).map(([n, k]) => [n, KINDS.reduce((a, x) => a + k[x], 0)]));
+/** Warheads by country (store/warheads tells it). */
+export const publishArsenal = (a: ReadonlyMap<string, number>, g: ReadonlyMap<string, number> = new Map()): void => { arsenal = a; guests = g; };
+let guests: ReadonlyMap<string, number> = new Map();
+/** An ally's bombs on its land: they frighten like its own. */
+export const guestBombs = (id: string): number => guests.get(id) ?? 0;
 let isolated: ReadonlySet<string> = new Set();
-let spent: Readonly<Record<string, number>> = {};
+let used: readonly { at: number; kind: StrikeKind }[] = [];
 let fallout: Readonly<Record<number, Fallout>> = {};
 let shock: TradeShock | null = null;
 
 export function publishNuclear(
-  a: ReadonlyMap<string, number>,
   iso: ReadonlySet<string>,
-  used: Readonly<Record<string, number>> = {},
+  fired: readonly { at: number; kind: StrikeKind }[] = [],
   ash: Readonly<Record<number, Fallout>> = {},
   trade: TradeShock | null = null,
 ) {
-  arsenal = a;
   isolated = iso;
-  spent = used;
+  used = fired;
   fallout = ash;
   shock = trade;
 }
-/** Warheads a programme has built this campaign, on top of the seeded arsenal. */
-export const builtWarheads = (id: string) => Math.floor(arsenal.get(id) ?? 0);
-/** Warheads fired this campaign — off the seeded arsenal or the built one. */
-export const spentWarheads = (id: string) => spent[id] ?? 0;
+/** Warheads a country has today, in store and loaded. */
+export const warheadsNow = (id: string) => arsenal.get(id) ?? 0;
+/** Nuclear winter: what the weapons used in the world weigh together, the step they have come to, and the share of every harvest lost now. */
+export function winterNow(now: number): { weight: number; step: number; loss: number; years: number } {
+  let weight = 0, best = { step: 0, loss: 0, years: 0 };
+  for (const u of used) {
+    weight += WINTER.counts[u.kind];
+    WINTER.steps.forEach(([from, share, years], i) => { if (weight >= from) { const left = 1 - (now - u.at) / (years * YEAR_H); if (left > 0 && share * left > best.loss) best = { step: i + 1, loss: share * left, years: years * left }; } });
+  }
+  return { weight, ...best };
+}
+export const nukesUsed = (): number => used.length;
 /** What `observer` counts of another's nuclear weapons, 0 to 1: a bomb never tested frightens nobody who has not found it out (store/nuclearStore sets it). */
 export const seenNuclear = { share: (_observer: string, _nation: string): number => 1, /** Whether the whole world knows. */ open: (_nation: string): boolean => true };
-/** The uranium each programme takes a turn, where the ground gives none (store/nuclearStore sets it; store/plants counts it). */
-export const atomFuel = { list: (): [string, number][] => [] };
 /** Tested and embargoed: GDD 17's "credit collapse". */
 export const nuclearIsolated = (id: string) => isolated.has(id);
 
 /** Turns until a zone can be built on again after a nuclear blast; 0: it can be. */
 export function hotTurns(pid: number, zone: number, now: number): number {
   const f = fallout[pid];
-  if (!f?.zones?.includes(zone)) return 0;
-  return Math.max(0, Math.ceil(NUKE_BLAST[f.kind].turns - (now - f.at) / 168));
+  const part = f?.zones?.includes(zone) ? 1 : f?.wind?.includes(zone) ? 0.5 : 0; if (!f || !part) return 0;
+  return Math.max(0, Math.ceil(NUKE_BLAST[f.kind].turns * part - (now - f.at) / 168));
 }
 /** Unrest points a fallout record puts on its province `now`: full at the
  *  detonation, nothing after `FIRST_USE.falloutYears`, linear between —
@@ -90,7 +98,7 @@ export function tradeDropAt(s: TradeShock | null, now: number): number {
 /** A new detonation: the fall deepens to the larger of what is left and this
  *  kind's drop, never past the top of GDD 17's range. */
 export function deepenTradeDrop(s: TradeShock | null, kind: StrikeKind, now: number): TradeShock {
-  const depth = Math.min(FIRST_USE.tradeDropMax, Math.max(tradeDropAt(s, now), FIRST_USE.tradeDrop[kind]));
+  const was = tradeDropAt(s, now), one = FIRST_USE.tradeDrop[kind], depth = Math.min(FIRST_USE.tradeDropMax, Math.max(was, one) + Math.min(was, one) / 4);
   return { depth, at: now };
 }
 
@@ -134,8 +142,10 @@ export function contaminationView(now: number): ContaminationView[] {
     const yrs = Math.max(0, (now - f.at) / YEAR_H);
     out.push({
       pid: Number(k), level, nukedAt: f.at, kind: f.kind, by: f.by, killed: f.killed,
-      note: `${f.kind === 'TACTICAL' ? 'Tactical' : 'Strategic'} warhead ${yrs < 1 ? 'this year' : `${Math.floor(yrs)} year${Math.floor(yrs) === 1 ? '' : 's'} ago`}; the ground recovers over ${FIRST_USE.falloutYears} years`,
+      note: `${f.kind === 'TACTICAL' ? 'A tactical weapon' : f.kind === 'ATOMIC' ? 'An atomic bomb' : 'A hydrogen bomb'} ${yrs < 1 ? 'this year' : `${Math.floor(yrs)} year${Math.floor(yrs) === 1 ? '' : 's'} ago`}; the ground recovers over ${FIRST_USE.falloutYears} years`,
     });
   }
   return out.sort((a, b) => b.level - a.level || a.pid - b.pid);
 }
+/** What wants to know when the works of a new campaign stand (store/arsenals calls it, store/warheads listens). */
+export const stood: { then: () => void } = { then: () => {} };

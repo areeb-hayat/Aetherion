@@ -6,6 +6,7 @@
  * LIVE (brief 3, step 1): every nation has a depot. Each turn (one week of the campaign clock) it takes in what its provinces
  * make (sim/stockpiles) and the open market brings, and gives out what it burns. Saved ('aetherion-stockpiles').
  */
+import { winterNow } from '@/sim/nuclearChannel';
 import { whole, type Bits } from '@/sim/bits';
 import { amountGoods, bagGoods } from '@/lib/amount';
 import { create } from 'zustand';
@@ -15,7 +16,7 @@ import { STOCK_IDS, STOCKS, STOCK_RULES, SHORT_BITES, TURN_DAYS, ORDER_MULT, UNI
 import { MARCH_KM_PER_DAY, UNIT_TYPES } from '@/config/units';
 import { SAIL_KM_PER_DAY } from '@/config/naval';
 import { MISSILE_RANGE_KM } from '@/config/air';
-import { atomBurn, resetPlants } from '@/store/plants';
+import { resetPlants } from '@/store/plants';
 import { gridWork, allGrids, townsDark } from '@/sim/powerChannel';
 import { GRID } from '@/config/grid';
 import { gridNotices, resetGrid } from '@/store/grid';
@@ -201,6 +202,7 @@ function inputs(): Inputs {
   const blockaded = blockadeCuts();
   const { hostile, atWar } = hostileNow();
   return {
+    dark: winterNow(Math.floor(hours / 24) * 24).loss,
     years: yearsElapsed(Math.floor(hours / 24) * 24),
     control: useUnitStore.getState().control,
     blockaded,
@@ -222,7 +224,7 @@ function inputs(): Inputs {
 
 /** The works, and what they and all other buildings burn. Where the store of a good is full its works rest: they make what is used and no more, and burn no more than that takes. */
 function withRest(hours: number): Pick<Inputs, 'makers' | 'built' | 'making'> {
-  const makers = workingMakers(hours), built = new Map(withPlants(developmentBurn())), making = goodsAsked(), full = new Map<string, number>(), stock = useStockpiles.getState().stock, rest = new Map<string, number>();
+  const makers = workingMakers(hours), built = new Map(developmentBurn()), making = goodsAsked(), full = new Map<string, number>(), stock = useStockpiles.getState().stock, rest = new Map<string, number>();
   for (const m of makers) { const key = `${m.holder}|${m.id}`; full.set(key, (full.get(key) ?? 0) + worksMakes(m.id, m.holder) * m.share); }
   for (const [key, all] of full) {
     const [n, id] = key.split('|') as [string, MadeStock], k = STOCK_AT[id], have = stock[n]?.[id]; if (have === undefined || all <= 0) continue;
@@ -244,13 +246,6 @@ const standingNow = (): Map<string, number> => { const now = new Map<string, num
 function aliveNow(): Map<string, number> { const now = standingNow(); return new Map(Object.entries(useStockpiles.getState().began).map(([n, w]) => [n, w > 0 ? Math.min(1, (now.get(n) ?? 0) / w) : 1])); }
 /** Once a turn: whoever's forces stand heavier than ever before begins from there. */
 function noteForces(): void { const began = { ...useStockpiles.getState().began }; let more = false; for (const [n, w] of standingNow()) if (w > (began[n] ?? 0) + 1e-6) { began[n] = w; more = true; } if (more) useStockpiles.setState({ began }); }
-
-/** What the developments burn, and the uranium of the nuclear programmes (store/plants). */
-function withPlants(built: ReadonlyMap<string, Float64Array>): ReadonlyMap<string, Float64Array> {
-  const out = new Map(built);
-  for (const [n, row] of atomBurn()) { const b = out.get(n); out.set(n, b ? row.map((v, k) => v + b[k]) : row); }
-  return out;
-}
 
 /** The deposits an enemy brigade stands on inside a province it has not taken, and the part of the deposit under each. */
 export function takenDeposits(): { pid: number; res: string; share: number; holder: string }[] {

@@ -768,6 +768,11 @@ From the third message, also mine:
 - Agents bring home 40% of a project; a machine of a kind we do not know, taken from a beaten unit, gives 8%, and such pieces never more than half. The page says who went after ours.
 - Computing: a data centre makes 2 a turn, a base on the Moon 4; large projects take 1 to 4 while they run, a satellite ground station 1, an attack on a network needs 1 free. Shown beside Power as soon as a country has or wants any.
 - Military academy (MIL-17), a zone of its own, one a province: paratroopers and special forces are worked out there; new units start with the experience of two exercises, two more for each further academy, at most six. Countries start with universities by their wealth (up to 4), one academy from ten brigades on, and the two richest groups of modern countries with data centres.
+- Nuclear weapons (slice 5b), my numbers: an enrichment plant makes 5 kg of weapon fuel from 3 t of uranium a turn; a tactical weapon takes 10 kg and 4 turns, an atomic bomb 25 kg and 8, a hydrogen bomb 60 kg and 16. Ground is dead for 26, 78 or 130 turns, half as long where only the wind carried it. A silo holds one, a submarine four, a bomber one. World trade falls by 10, 20 or 35 percent, at most 40, and comes back.
+- Whoever is hit fires back before the blow lands if it has radar, a ground station or a modern army; else with what is left. A country without its own is answered for by a sworn nuclear friend. We are asked unless we set the standing order; it is off when a game begins. The others have it on.
+- The world weighs a blow by its kind, whether a town was hit, whether it was an answer or a last stand, and by each country's regard for us; the window before firing shows exactly that sum, country by country.
+- A nuclear country keeps its word: whoever gives the bomb up for a guarantee and begins again loses the guarantor's trust. After a test nobody gives it up.
+- Friends in a war (12.4b): a country that likes one side turns cold to the other by up to 12 points of a hundred a turn; at 30 it closes its land and its bases, at 50 it stops trading; regard falls by up to 50, which ends the sale of weapons. After the war it fades by 4 a turn. A friend of both keeps out of it.
 
 ---
 

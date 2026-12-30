@@ -191,6 +191,8 @@ export const DEVS: DevSpec[] = [
   B('MIL-13', 'service', 120, 0, 0),
   B('MIL-14', 'service', 60, 0, 0),
   B('MIL-15', 'service', 200, -0.01, 0.2, { run: { OIL: 0.5 } }),
+  B('MIL-18', 'service', 900, 0.02, 0.1, { stock: { ALLOY: 40, CHIPS: 6 }, note: 'It works every turn until it is told to rest, and pays for its uranium as it goes.' }),
+  B('MIL-19', 'service', 700, 0.01, 0.1, { stock: { STEEL: 60, CHIPS: 8 }, note: 'What it takes for a warhead it takes turn by turn while it builds one.' }),
   B('MIL-17', 'service', 700, 0, 0, { run: { FOOD: 0.05 } }),
   B('MIL-16', 'service', 300, -0.02, 0.1, { stock: { RARE: 6, CHIPS: 8 } }),
   /* -- industry: what they burn is what they turn into steel, aluminium, electronics and explosives (config/armsDictionary WORKS) ------------------------------ */

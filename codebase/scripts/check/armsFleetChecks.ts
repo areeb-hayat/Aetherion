@@ -1,4 +1,5 @@
 /** A5 (docs/SPEC_ARMS.md 3, 4, 9.5): ships, tanks and guns, and what the infantry carries, out of plants. Registered from run.ts. */
+import { enrichers, setResting } from '@/store/warheads';
 import { ARMS_BRANCH } from '@/config/research';
 import { batchOf, CARRIES_KIT, DESIGNS, GEAR, isKit, kitOf, KITS, pieces, PLANTS, SHIPS, VEHICLES } from '@/config/armsDictionary';
 import { MODELS, PLAIN } from '@/config/models';
@@ -89,8 +90,8 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     ok(MODELS.filter((m) => !isRetired(m.code) && !batchOf(m.code)).map((m) => m.code).sort().join() === 'INF-01,INF-05', 'only militia and rifle brigades are raised for money alone; everything else is made or bought');
     ok(/Takes 90/.test(U().raise('ARMOURED', at).reason ?? '') && !WORDS.test(`${notMade('IND', 'ARM-02')} ${notMade('IND', 'NAV-05')}`), `none in store (${U().raise('ARMOURED', at).reason}): ${notMade('IND', 'ARM-02')}. ${notMade('IND', 'NAV-05')}`);
     ok(U().raise('INFANTRY', at).ok, 'infantry needs no plant');
-    orderMade(p.id, 90); const m0 = cash(); work(1);
-    ok(lineOf(p.id).part === 4 && madeOf('IND', 'ARM-02') === 0 && Math.abs(m0 - cash() - 4 * VEHICLES['ARM-02'].cost) < 1e5, 'four tanks a turn, paid for');
+    for (const s of enrichers('IND')) setResting(s.id, true); orderMade(p.id, 90); const m0 = cash(); work(1);
+    ok(lineOf(p.id).part === 4 && madeOf('IND', 'ARM-02') === 0 && Math.abs(m0 - cash() - 4 * VEHICLES['ARM-02'].cost) < 1e5, `four tanks a turn, paid for (${lineOf(p.id).part}, ${madeOf('IND', 'ARM-02')}, ${Math.round(m0 - cash())} for ${4 * VEHICLES['ARM-02'].cost})`);
     work(22); ok(madeOf('IND', 'ARM-02') === 90 && /a brigade can be recruited/.test(card('ARM-02')?.headline ?? ''), `after twenty-three turns: ${card('ARM-02')?.headline}. ${card('ARM-02')?.detail}`);
     const busy = U().units.filter((u) => u.nation === 'IND' && !isActive(u)); useUnitStore.setState((s) => ({ units: s.units.filter((u) => !busy.includes(u)) }));
     fill('IND'); const crew = crewOf('IND', 'ARM-02'), m1 = cash(), r = U().raise('ARMOURED', at); ok(r.ok && madeOf('IND', 'ARM-02') === 0 && Math.abs(m1 - cash() - crew.money) < 1 && crew.money > 0 && (crew.bag.FOOD ?? 0) > 0, `a brigade forms out of them; its soldiers and trucks cost what infantry does ($${(crew.money / 1e9).toFixed(2)}B), and the tanks are not paid for twice`);

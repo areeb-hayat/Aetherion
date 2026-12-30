@@ -12,7 +12,7 @@ import { DEV_SLOTS, type DevSlotId } from '@/config/infrastructure';
 import { TECHS } from '@/config/research';
 import { resourceById } from '@/config/resources';
 import { LINKS } from '@/config/roads';
-import { BOMB_SIGN, BRIDGE_SIGN, signOfBase, signOfBuilding, signOfDesign, signOfKind, signOfRaw, signOfRoad, signOfSlot, signOfStudy, signOfUnit } from '@/config/signs';
+import { BRIDGE_SIGN, signOfBase, signOfBuilding, signOfDesign, signOfKind, signOfRaw, signOfRoad, signOfSlot, signOfStudy, signOfUnit } from '@/config/signs';
 import { STOCKS, type StockId } from '@/config/stockpiles';
 import { capitalProvinceOf } from '@/sim/territory';
 import { jobKinds } from '@/sim/worksChannel';
@@ -88,7 +88,7 @@ function ofFactory(id: string, me: string): WorkTag | null {
   const v = plantView(id); if (!v || !v.bar || v.level === 0) return null;
   const word = v.rest, wait = useWorks.getState().waits[`line:${id}`], study = v.studyId ? techBy.get(v.studyId) : undefined;
   const stop = wait ? short(wait.why) : word && WAITS[word] ? WAITS[word] : poweredShare(me, PLANTS[v.kind].code) <= 0 ? 'No Power' : null;
-  return { key: `f${id}`, nation: me, own: true, kind: study ? 'study' : 'unit', sign: study ? signOfStudy(study.id, study.unlocks) : v.bomb?.on ? BOMB_SIGN : signOfDesign(v.design) ?? 'machines', name: study?.name ?? DESIGNS[v.design].name,
+  return { key: `f${id}`, nation: me, own: true, kind: study ? 'study' : 'unit', sign: study ? signOfStudy(study.id, study.unlocks) : signOfDesign(v.design) ?? 'machines', name: study?.name ?? DESIGNS[v.design].name,
     pid: v.pid, zone: v.zone, part: v.bar.share, turns: Math.max(1, v.bar.left), stop, opens: 'factory', ref: id };
 }
 

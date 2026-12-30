@@ -14,7 +14,7 @@ import { bagGoods } from '@/lib/amount';
 import { gameDate, money } from '@/lib/format';
 import { turnsText } from '@/lib/turnText';
 import type { Bits } from '@/sim/bits';
-import { ATOM, atomBill, factoryBills, jobKinds, nextTurnHas, officesSlow, type Due } from '@/sim/worksChannel';
+import { isAtom, atomBill, factoryBills, jobKinds, nextTurnHas, officesSlow, type Due } from '@/sim/worksChannel';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { aiMoney, aiPay, aiReceive } from '@/store/aiTreasury';
 import { playerActor } from '@/store/diplomacyStore';
@@ -132,7 +132,7 @@ export const pausedSays = (id: string): string | null => { const w = st().waits[
 /* ---- the bills of a turn --------------------------------------------------------------------------------------------------- */
 
 /** Bills that come every turn as long as the work goes on: the factories', and the nuclear programme's. */
-const lineBills = (nation: string): Due[] => { const atom = atomBill.next(nation); return atom ? [...factoryBills.next(nation), atom] : factoryBills.next(nation); };
+const lineBills = (nation: string): Due[] => [...factoryBills.next(nation), ...atomBill.next(nation)];
 const untilOf = (j: Job): number | null => jobKinds[j.kind]?.until(j.id) ?? null;
 /** What a job asks at the hour `t`: its even share of what is left. */
 const billOf = (j: Job, t: number, until: number): { money: number; bag: Bag } => { const k = Math.max(1, Math.ceil((until - t) / TURN_H - EPS)); return { money: j.left / k, bag: share(j.bagLeft, 1 / k) }; };
@@ -171,7 +171,7 @@ export function* worksTurn(turns: number): Bits<Map<string, Bag>> {
   }
   yield;
   for (const d of yield* factoryBills.now(turns)) ask(d);
-  { const d = me && !s.waits[ATOM] ? atomBill.next(me) : null; if (d) ask(d); }
+  for (const d of atomBill.next('')) if (d.nation !== me || !s.waits[d.id]) ask(d);
   yield;
   const stopped: { id: string; why: string }[] = [];
   let seen = 0;
@@ -222,12 +222,12 @@ export function waitingList(): Waiting[] {
     const j = jobs[id], until = j && untilOf(j), line = lines.get(id);
     if (j ? until === null || until === undefined : !line) continue;
     const bill = j ? billOf(j, t, until! - TURN_H) : line!, reason = lackNow(bill.money, bill.bag);
-    out.push({ id, name: nameOfWork(id), pid: j ? jobKinds[j.kind].pid(id)   : id === ATOM ? undefined : factoryBills.pid(id), why: w.why, money: bill.money, bag: bill.bag, since: j?.since ?? line!.since, ok: !reason, reason });
+    out.push({ id, name: nameOfWork(id), pid: j ? jobKinds[j.kind].pid(id)   : isAtom(id) ? atomBill.pid(id) : factoryBills.pid(id), why: w.why, money: bill.money, bag: bill.bag, since: j?.since ?? line!.since, ok: !reason, reason });
   }
   return out.sort((a, b) => a.since - b.since || (a.id < b.id ? -1 : 1));
 }
 const lackNow = (cash: number, bag: Bag): string | null => (cash > EPS && cash > treasury() + EPS ? (treasury() < 0 ? 'Our treasury is below zero' : `Needs ${money(cash)}, more than we have`) : bagShort(playerActor() ?? '', bag));
-export const nameOfWork = (id: string): string => { const j = st().jobs[id]; return j ? jobKinds[j.kind].name(id) : id === ATOM ? 'The nuclear programme' : factoryBills.name(id); };
+export const nameOfWork = (id: string): string => { const j = st().jobs[id]; return j ? jobKinds[j.kind].name(id) : isAtom(id) ? atomBill.name(id) : factoryBills.name(id); };
 
 /** Go on with one of ours. A building pays this turn's share at once, as when it began; a factory is paid at the end of the turn it works. */
 export function goOn(id: string): { ok: boolean; reason?: string } {

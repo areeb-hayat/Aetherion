@@ -3,6 +3,7 @@
  * Screens reach all of it through `store/stockpiles`, which re-exports the views below. The arithmetic is sim/stockMarket.
  * Stock itself stays in `useStockpiles`; what arrived by trade is remembered here as `imported` and can never be sold on.
  */
+import { coldOf, warmTrade } from '@/sim/coldChannel';
 import { RANK } from '@/config/ores';
 import { rankPrice, squeezed, squeezePrice } from '@/store/producers';
 import { uraniumFriend } from '@/sim/stockChannel';
@@ -215,7 +216,8 @@ function links(res?: StockId): (a: string, b: string) => Link {
   // uranium is sold to close friends alone (owner, 2026-12-27); between the others it is not asked
   const buyer = res === 'URANIUM' ? playerActor() : null;
   const fit = (l0: Kept, a: string, b: string): Link => {
-    const l = a === buyer && !l0.blocked && !uraniumFriend.is(b) ? { ...l0, blocked: `${nameOf(b)} sells uranium to close friends alone` } : l0;
+    const cold = l0.blocked ? 1 : warmTrade(a, b);
+    const l = cold <= 0 ? { ...l0, blocked: `${nameOf(coldOf(b, a) >= coldOf(a, b) ? b : a)} stands by a friend that is at war with ${nameOf(coldOf(b, a) >= coldOf(a, b) ? a : b)}` } : a === buyer && !l0.blocked && !uraniumFriend.is(b) ? { ...l0, blocked: `${nameOf(b)} sells uranium to close friends alone` } : l0;
     if (!calm || !today.calm(b)) {
       const w = today.way(a, b), got = w.legal + (1 - w.legal) * w.leak;
       l.plain = false; l.arrives = got; l.distance = l.base * w.longer; l.smuggled = got > 0 ? (SMUGGLE.price * (got - w.legal)) / got : 0;

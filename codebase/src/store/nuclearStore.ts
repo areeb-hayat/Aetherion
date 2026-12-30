@@ -12,15 +12,10 @@
  *  power, and an ultimatum to the player from the strongest; at the test,
  *  embargo from everyone who is not an ally.
  *
- *  FIRST USE (`strike`): warheads land on the enemy's front or capital, and
- *  the world answers in one step — every power that is not our ally joins the
- *  war against us, the victim or the power whose umbrella covers it strikes
- *  back in kind, world trade falls 20–40%, and the provinces hit carry fallout
- *  for thirty years.
+ *  USE (`fire`): only from something that is loaded and gets there (store/warheads). A bomber may be shot down on the way, a missile never. Whoever sees it coming answers before it lands; ours is asked
+ *  (`incoming`). Every government judges it by itself: whom it fell on, whether it was the first or an answer, and who did it (`judge`).
  *
- *  DOCTRINE (`doctrinePass`): an AI state fires first only to survive — the war
- *  is taking its land and will be lost — and never against anyone who could
- *  answer in kind. The player is warned first.
+ *  DOCTRINE (`doctrinePass`): a state fires first only when the last of its land is about to fall. The player is warned first.
  *
  *  MOTIVE (`motivePass`, and the test in `respond`): an AI state begins a
  *  programme of its own when it loses land to a nuclear power, or learns a
@@ -31,13 +26,18 @@
  *  reason does, or under an ultimatum — from the player (`demandHalt`) or from
  *  the strongest nuclear power that has seen its missiles.
  */
+import { ruin, useBuildingStore, type Site } from '@/store/buildings';
+import { BUILDING_BY_CODE } from '@/config/buildings';
+import { WAR_RULES } from '@/config/war';
+import { reachBetween } from '@/sim/war';
 import { whole, type Bits } from '@/sim/bits';
 import { holdsGround } from '@/store/zoneHold';
 import { recordStrike } from '@/store/strikeStore';
-import { aiAtom, atomPace, buysFuel, fuelNeed, stationsOf } from '@/store/atom';
-import { depot } from '@/sim/stockChannel';
-import { atomFuel, hotTurns, programmeStage, seenNuclear } from '@/sim/nuclearChannel';
-import { aimsOf, applyBlast, blastZones, nukeReaches } from '@/store/nukeBlast';
+import { aiAtom } from '@/store/atom';
+import { goingOn, ground, stopResearch } from '@/store/research';
+import { arsenalOf, arrives, enrichers, inStore, loadedOf, made, orderOf, resetWarheads, shooters, spend, useWarheads, warheadPlants, warheadsOf, warheadsWeek, type Carrier, type Pile } from '@/store/warheads';
+import { hotTurns, seenNuclear, winterNow } from '@/sim/nuclearChannel';
+import { aimsAt, applyBlast, blastRings, downwind } from '@/store/nukeBlast';
 import { zoneWords } from '@/store/zoneStrike';
 import { zoneById, type Zone } from '@/sim/zones';
 import { create } from 'zustand';
@@ -45,18 +45,17 @@ import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
 import { statecraft } from '@/sim/statecraftChannel';
 import { WORLD } from '@/config/diplomacyDictionary';
-import { FIRST_USE, NUCLEAR, NUKE_BLAST, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
+import { DOCTRINE, FIRST_USE, JUDGED, KINDS, NUCLEAR, NUCLEAR_TECHS, STAGES, START_ARSENAL, STRIKE_LABEL, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { DIALOGUE } from '@/config/dialogue';
 import {
-  advanceProgramme,
+  angerOf,
+  howBad,
+  reachStage,
   knownStage,
   newProgramme,
   publishNuclear,
   strikeWar,
   answererFor,
-  facingDefeat,
-  doctrineKind,
-  frontAgainst,
   underUmbrella,
   motiveGone,
   type Motive,
@@ -75,7 +74,10 @@ import { epochalGrievance } from '@/sim/memoryChannel';
 import { claimExpired } from '@/sim/territory';
 import { pairKey, isRival, sharesAnyBloc } from '@/sim/diplomacy';
 import { landBorder } from '@/store/unitStore';
-import { TERRITORY } from '@/config/territory';
+import { capitalProvinceOf } from '@/sim/territory';
+import { roll } from '@/sim/luck';
+import { controllerOf, useUnitStore } from '@/store/unitStore';
+import { provincesOf } from '@/store/worldStore';
 import { tiesFrom, sharersOf, coverage } from '@/sim/intelligence';
 import type { Discipline } from '@/config/intelligence';
 import { stance } from '@/sim/diplomacy';
@@ -92,17 +94,27 @@ import { lacksInfluence, payInfluence } from '@/store/influence';
 import { useSimStore } from '@/store/simStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { waitsOn } from '@/store/works';
-import { ATOM, atomBill } from '@/sim/worksChannel';
 import { compact, gameDate } from '@/lib/format';
 import type { Severity } from '@/types';
+
+/** A weapon on its way to us that we saw coming: it lands when we have answered. */
+export interface Incoming { by: string; kind: StrikeKind; zone: number; pk: string; answer: boolean; carrier: Carrier['what'] }
 
 interface NuclearState {
   programmes: Record<string, Programme>;
   /** `${observer}>${nation}` → the last stage that observer has answered. */
   responded: Record<string, number>;
-  /** Warheads each state has fired this campaign. */
-  spent: Record<string, number>;
+  /** Every weapon used in the world so far. */
+  used: { at: number; by: string; on: string; kind: StrikeKind; town: boolean }[];
+  incoming: Incoming[];
+  /** `${a}>${b}` → gameHours an embargo over the use of one ends. */
+  bans: Record<string, number>;
+  /** What we were asked about already (store/nuclearLetters). */
+  asked: Record<string, true>;
+  /** Those we gave our word to that we would give the bomb up, and when. */
+  renounced: Record<string, { to: string; at: number }>;
+  /** The step of nuclear winter the world was last told of. */
+  winter: number;
   /** Every province a warhead has landed on (GDD 17's "fallout modifiers on
    *  affected province nodes"). The latest detonation wins a province. */
   fallout: Record<number, Fallout>;
@@ -125,10 +137,6 @@ interface NuclearState {
   fired: Record<string, true>;
   rev: number;
 
-  /** Can the player begin one, and if not, why not. */
-  canStart: () => { ok: boolean; reason?: string };
-  start: () => { ok: boolean; reason?: string };
-  setHalted: (halted: boolean) => void;
   /** Test the weapon we kept secret: the whole world hears it, and fears us in full. */
   testNow: () => { ok: boolean; reason?: string };
   /** Can the player demand `target` dismantle its programme, and why not. */
@@ -137,12 +145,12 @@ interface NuclearState {
   demandHalt: (target: string) => { ok: boolean; outcome?: 'comply' | 'negotiate' | 'defy'; reason?: string };
   /** Comply with GDD 17's ultimatum: the programme is dismantled. */
   dismantle: (nation: string) => void;
-  /** What a programme costs its owner a year, $. */
-  costPerYear: (nation: string) => number;
   /** Can the player fire on `foe`, and if not, why not. */
   canStrike: (kind: StrikeKind, foe: string) => { ok: boolean; reason?: string };
   /** GDD 17's first use. */
-  strike: (kind: StrikeKind, foe: string, zone?: number) => { ok: boolean; reason?: string };
+  strike: (kind: StrikeKind, foe: string, zone: number, carrier?: string) => { ok: boolean; reason?: string; says?: string };
+  /** Our word on what is flying at us: answer with everything, with one, or not at all; then it lands. */
+  meet: (how: 'all' | 'one' | 'none') => void;
   takeScarHit: (id: string) => number | null;
   tickNuclear: (gameHours: number) => void;
   /** The same in small bites, for the scheduler. */
@@ -170,11 +178,18 @@ function notify(severity: Severity, headline: string, detail?: string) {
  *  has been public for two decades; seeded most of the way through stage 1,
  *  begun far enough back that the world's services already know. */
 function seeded(): Record<string, Programme> {
-  const yearsIn = STAGES[1].years * 0.8;
-  return {
-    IRN: { nation: 'IRN', stage: 1, progress: yearsIn / STAGES[1].years, began: { 1: -yearsIn * 360 * DAY }, warheads: 0 },
-  };
+  return { IRN: { nation: 'IRN', stage: 1, began: { 1: -2 * 360 * DAY } } };
 }
+const fresh = () => ({ programmes: seeded(), responded: {}, used: [], incoming: [], bans: {}, asked: {}, renounced: {}, winter: 0, fallout: {}, tradeShock: null, scarHits: {}, lastLossSeen: 0, motives: {}, demanded: {}, warned: {}, fired: {}, rev: 0 });
+/** How far a country has come, read off what it does (config STAGES). */
+export function stageNow(n: string): number {
+  const have = warheadsOf(n); if (have >= NUCLEAR.minimumDeterrent) return 5;
+  if (have >= 1) return 4;
+  const plants = warheadPlants(n, true); if (plants.some((s) => (orderOf(s.id)?.n ?? 0) !== 0 && !!orderOf(s.id))) return 3;
+  if (plants.length || NUCLEAR_TECHS.slice(1).some((id) => goingOn(n, id))) return 2;
+  return goingOn(n, 'enrichment') || enrichers(n, true).length ? 1 : 0;
+}
+const oldPower = (n: string): boolean => n in START_ARSENAL;
 
 /** Last daily pass — outside persisted state for the same reason covert's is. */
 let lastTick = -1;
@@ -184,44 +199,7 @@ const covCache = new Map<string, number>();
 export const useNuclearStore = create<NuclearState>()(
   persist(
     (set, get) => ({
-      programmes: seeded(),
-      responded: {},
-      spent: {},
-      fallout: {},
-      tradeShock: null,
-      scarHits: {},
-      lastLossSeen: 0,
-      motives: {},
-      demanded: {},
-      warned: {},
-      fired: {},
-      rev: 0,
-
-      canStart: () => {
-        const me = playerActor();
-        if (!me) return { ok: false, reason: 'No nation' };
-        if (!isSovereign(me)) return { ok: false, reason: 'Only a free country can' };
-        if (get().programmes[me]) return { ok: false, reason: 'A programme is already under way' };
-        if (forcesOf(me).warheads > 0) return { ok: false, reason: 'We are already a nuclear power' };
-        if (buysFuel(me) && depot.of(me, 'URANIUM') < NUCLEAR.fuel.start) return { ok: false, reason: `Our ground has no uranium: buy at least ${NUCLEAR.fuel.start} t first. Only close friends sell it` };
-        if (!stationsOf(me).length) return { ok: false, reason: 'It is worked out in a nuclear power station: build one first' };
-        return { ok: true };
-      },
-
-      start: () => {
-        const c = get().canStart();
-        if (!c.ok) return c;
-        const me = playerActor()!;
-        set((s) => ({ programmes: { ...s.programmes, [me]: newProgramme(me, now()) }, rev: s.rev + 1 }));
-        return { ok: true };
-      },
-
-      setHalted: (halted) => {
-        const me = playerActor();
-        const p = me ? get().programmes[me] : undefined;
-        if (!me || !p || p.stage >= 4) return;
-        set((s) => ({ programmes: { ...s.programmes, [me]: { ...p, halted } }, rev: s.rev + 1 }));
-      },
+      ...fresh(),
 
       testNow: () => {
         const me = playerActor(), p = me ? get().programmes[me] : undefined;
@@ -236,6 +214,9 @@ export const useNuclearStore = create<NuclearState>()(
         if (!p || (p.stage >= 4 && !p.secret)) return;
         const programmes = { ...get().programmes };
         delete programmes[nation];
+        for (const id of NUCLEAR_TECHS) if (goingOn(nation, id)) stopResearch(id, nation);
+        for (const s of [...enrichers(nation, true), ...warheadPlants(nation, true)]) ruin(s.id, now());
+        useWarheads.setState((w) => ({ fuel: { ...w.fuel, [nation]: 0 }, store: { ...w.store, [nation]: {} }, loaded: Object.fromEntries(Object.entries(w.loaded).filter(([, l]) => l.of !== nation)), rev: w.rev + 1 }));
         set((s) => ({ programmes, rev: s.rev + 1 }));
         get().publish();
       },
@@ -248,20 +229,27 @@ export const useNuclearStore = create<NuclearState>()(
         if (!war) return { ok: false, reason: 'We are not at war with them' };
         const talks = d.peace[pairKey(me, foe)];
         if (talks && talks.stage !== 'CONTACT') return { ok: false, reason: 'A ceasefire holds' };
-        const need = FIRST_USE.warheads[kind];
-        const have = forcesOf(me).warheads;
-        if (have <= 0) return { ok: false, reason: 'We have no nuclear weapons' };
-        if (have < need) return { ok: false, reason: `It takes ${need} warheads; we have ${have}` };
+        const of = loadedOf(me);
+        if (!warheadsOf(me)) return { ok: false, reason: 'We have no nuclear weapons' };
+        if (!arsenalOf(me)[kind]) return { ok: false, reason: 'We have none of these' };
+        if (!of.some(([, l]) => l.kind === kind)) return { ok: false, reason: 'None of these is loaded: put one in a silo, on a missile submarine or on a bomber' };
         return { ok: true };
       },
 
-      strike: (kind, foe, zone) => {
+      strike: (kind, foe, zone, carrier) => {
         const c = get().canStrike(kind, foe);
         if (!c.ok) return c;
-        const z = zone === undefined ? undefined : zoneById(zone);
-        if (z && !nukeReaches(playerActor()!, z)) return { ok: false, reason: 'Nothing of ours that carries a warhead reaches it' };
-        release(playerActor()!, foe, kind, false, undefined, z);
-        return { ok: true };
+        const me = playerActor()!, z = zoneById(zone);
+        if (!z) return { ok: false, reason: 'There is no such zone' };
+        const with_ = shooters(me, kind, z), at = with_.find((x) => x.id === carrier) ?? with_[0];
+        if (!at) return { ok: false, reason: 'Nothing that is loaded with one reaches it' };
+        return { ok: true, says: fire(me, foe, at, z, pairKey(me, foe), answering(me, foe)) };
+      },
+
+      meet: (how) => {
+        const me = playerActor(), blows = get().incoming; if (!me || !blows.length) return;
+        if (how !== 'none') for (const by of new Set(blows.map((b) => b.by))) answerAll(me, by, blows.find((b) => b.by === by)!, how === 'all' ? Infinity : 1);
+        landIncoming();
       },
 
       takeScarHit: (id) => {
@@ -292,31 +280,38 @@ export const useNuclearStore = create<NuclearState>()(
         return { ok: true, outcome: pressure(playerActor()!, target) };
       },
 
-      costPerYear: (nation) => NUCLEAR.costOfGdp * (getNationStat(nation)?.gdp ?? 0),
-
       tickNuclear: (gameHours) => whole(get().nuclearDay(gameHours)),
       nuclearDay: function* (gameHours) {
         if (lastTick >= 0 && gameHours - lastTick < DAY) return;
-        const days = lastTick < 0 ? 0 : (gameHours - lastTick) / DAY;
         lastTick = gameHours;
+        landIncoming(); // whatever nobody answered has landed
+        warheadsWeek(captured);
+        guests.week(gameHours);
+        const me = playerActor();
+        fade(gameHours);
+        winterTold(gameHours);
+        // ours begins when we do
+        if (me && !oldPower(me) && !get().programmes[me] && stageNow(me) > 0) begin(me);
         const s = get();
         const ids = Object.keys(s.programmes);
-        if (ids.length === 0) return;
-        const me = playerActor();
 
         /* -- the work ------------------------------------------------------- */
         const programmes = { ...s.programmes };
         let changed = false;
         for (const id of ids) {
-          if (id !== me && !programmes[id].halted) aiAtom(id, programmes[id]);
-          const { next, entered } = advanceProgramme(programmes[id], id === me && waitsOn(ATOM) ? 0 : days, gameHours, (stage) => atomPace(id, stage), id === me);
-          if (next !== programmes[id]) {
-            programmes[id] = next;
-            changed = true;
-          }
-          for (const stage of entered) announce(id, stage, me);
+          if (id !== me && !programmes[id].halted) aiAtom(id, true);
+          const stage = stageNow(id);
+          // we laid it all aside before there was anything to show
+          if (id === me && !stage && programmes[id].stage <= 2) { set((st) => { const p = { ...st.programmes }; delete p[id]; return { programmes: p, rev: st.rev + 1 }; }); delete programmes[id]; continue; }
+          const { next, entered } = reachStage(programmes[id], stage, gameHours);
+          if (next !== programmes[id]) { programmes[id] = next; changed = true; }
+          // the others test theirs: it is made to be feared
+          if (id !== me && entered.includes(4)) { const { secret: _, ...open } = programmes[id]; programmes[id] = open; }
+          for (const st of entered) announce(id, st, me);
           yield;
         }
+        for (const id of Object.keys(START_ARSENAL)) if (id !== me && isSovereign(id)) { aiAtom(id, false); yield; }
+        ids.splice(0, ids.length, ...ids.filter((id) => programmes[id]));
         /* -- what the world has learned, and how it answers ------------------ */
         const d = useDiplomacyStore.getState();
         const ties = tiesFrom(d);
@@ -353,12 +348,12 @@ export const useNuclearStore = create<NuclearState>()(
             const key = `${obs}>${id}`;
             const had = responded[key] ?? 0;
             if (had >= p.stage) continue;
-            const knows = knownStage(obs, p, gameHours, years, ties, coverageThisMonth);
-            if (knows <= had) continue;
-            responded[key] = knows;
+            const sees = p.open ? p.stage : knownStage(obs, p, gameHours, years, ties, coverageThisMonth);
+            if (sees <= had) continue;
+            responded[key] = sees;
             changed = true;
             yield;
-            for (let st = had + 1; st <= knows; st++) {
+            for (let st = had + 1; st <= sees; st++) {
               respond(obs, id, st as NuclearStage, allies.has(obs), me, !!p.secret);
               if (st === 4 && p.secret) finders.push(obs);
               // GDD 17 stage 3: "superpower ultimata". To an AI state too (THE
@@ -431,14 +426,13 @@ export const useNuclearStore = create<NuclearState>()(
         yield;
         reviewMotives(gameHours);
         doctrinePass(gameHours);
+        letters.day(gameHours);
       },
 
       publish: () => {
         const d = useDiplomacyStore.getState();
-        const arsenal = new Map<string, number>();
         const isolated = new Set<string>();
         for (const p of Object.values(get().programmes)) {
-          if (p.warheads > 0) arsenal.set(p.nation, p.warheads);
           if (p.stage >= 4 && !p.secret) {
             const embargoed = Object.entries(d.sanctions).some(
               ([k, list]) => k.endsWith(`>${p.nation}`) && list.includes('EMBARGO'),
@@ -447,13 +441,13 @@ export const useNuclearStore = create<NuclearState>()(
           }
         }
         const s = get();
-        publishNuclear(arsenal, isolated, s.spent, s.fallout, s.tradeShock);
+        publishNuclear(isolated, s.used, s.fallout, s.tradeShock);
       },
 
       reset: () => {
         covMonth = -1;
         covCache.clear();
-        set({ programmes: seeded(), responded: {}, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, lastLossSeen: 0, motives: {}, demanded: {}, warned: {}, fired: {}, rev: 0 });
+        set(fresh()); resetWarheads();
         lastReview = -1;
         lastTick = -1;
         get().publish();
@@ -461,24 +455,13 @@ export const useNuclearStore = create<NuclearState>()(
     }),
     {
       name: 'aetherion-nuclear',
-      version: 5,
+      version: 6,
       storage: deferredStorage(), // written on the autosave (lib/deferredStorage)
-      // v1 had no first use: nothing fired, nothing to carry.
-      migrate: (persisted, version) => {
-        const p = persisted as Partial<NuclearState>;
-        const v4 = { lastLossSeen: 0, motives: {}, demanded: {} };
-        if (version < 2) return { ...p, spent: {}, fallout: {}, tradeShock: null, scarHits: {}, warned: {}, fired: {}, ...v4 };
-        // v2 had no doctrine; v3 no motive.
-        if (version < 3) return { ...p, warned: {}, fired: {}, ...v4 };
-        if (version < 4) return { ...p, ...v4 };
-        // v4 kept the motive as a sentence; there is nothing to review in one.
-        if (version < 5) return { ...p, motives: {}, demanded: {} };
-        return p;
-      },
+      migrate: () => fresh() as unknown as NuclearState, // a campaign from before the warheads were things begins with today's
       partialize: (s) => ({
         programmes: s.programmes,
         responded: s.responded,
-        spent: s.spent,
+        used: s.used, incoming: s.incoming, bans: s.bans, asked: s.asked, renounced: s.renounced, winter: s.winter,
         fallout: s.fallout,
         tradeShock: s.tradeShock,
         scarHits: s.scarHits,
@@ -493,7 +476,28 @@ export const useNuclearStore = create<NuclearState>()(
   ),
 );
 
-programmeStage.of = (nation) => { const p = useNuclearStore.getState().programmes[nation]; return p && !p.halted ? p.stage : 0; };
+/** A country begins: the clock of who finds out runs from here. Whoever gave its word breaks it. */
+function begin(nation: string): void {
+  const s = useNuclearStore.getState(), word = s.renounced[nation];
+  useNuclearStore.setState({ programmes: { ...s.programmes, [nation]: newProgramme(nation, now()) }, rev: s.rev + 1, ...(word ? { renounced: Object.fromEntries(Object.entries(s.renounced).filter(([k]) => k !== nation)) } : {}) });
+  if (word) { useDiplomacyStore.getState().applyDelta(word.to, nation, -60); if (nation === playerActor()) notify('HIGH', `${nationName(word.to)} says we broke our word`, 'We promised to give the bomb up, and we have begun again.'); }
+}
+/** Everybody may know: nobody has to find it out. */
+export function goOpenly(nation: string): void { const s = useNuclearStore.getState(), p = s.programmes[nation]; if (p) useNuclearStore.setState({ programmes: { ...s.programmes, [nation]: { ...p, open: true } }, rev: s.rev + 1 }); }
+export const giveWord = (nation: string, to: string): void => { useNuclearStore.getState().dismantle(nation); useNuclearStore.setState((s) => ({ renounced: { ...s.renounced, [nation]: { to, at: now() } } })); };
+/** Told by store/atomHelp: an ally's bombs on another's land, and whose trust a blow of ours breaks. */
+export const guests: { week: (h: number) => void; broken: (on: string) => string[] } = { week: () => {}, broken: () => [] };
+/** The letters of store/nuclearLetters, which reads this store. */
+export const letters: { day: (h: number) => void; found: (nation: string, stage: NuclearStage) => void; used: (by: string, on: string, kind: StrikeKind) => void } = { day: () => {}, found: () => {}, used: () => {} };
+made.told = (nation, kind) => { if (nation === playerActor() && warheadsOf(nation) > 1) notify('INFO', `Ready: ${STRIKE_LABEL[kind].toLowerCase()}`, `We hold ${warheadsOf(nation)} warheads. A warhead does nothing until it is loaded.`); };
+/** Weapon fuel and warheads in a plant or a silo that changed hands. */
+function captured(from: string, to: string, what: { fuel: number; pile: Pile; pid: number }): void {
+  const n = KINDS.reduce((a, k) => a + (what.pile[k] ?? 0), 0), me = playerActor();
+  useWarheads.setState((s) => ({ store: { ...s.store, [to]: Object.fromEntries(KINDS.map((k) => [k, (inStore(to)[k] ?? 0) + (what.pile[k] ?? 0)])) }, rev: s.rev + 1 }));
+  if (from !== me && to !== me) return;
+  const got = [n ? `${n} nuclear warhead${n === 1 ? '' : 's'}` : '', what.fuel ? `${what.fuel} kg of weapon fuel` : ''].filter(Boolean).join(' and '); if (!got) return;
+  notify('CRITICAL', to === me ? `We captured ${got}` : `${nationName(to)} captured ${got} of ours`, `In ${useWorldStore.getState().provinces.get(what.pid)?.name ?? 'a province'}.`);
+}
 
 /** A weapon nobody outside was sure of is out in the open, by a test or by its use: the world answers it as one it has just heard. */
 function reveal(nation: string): void {
@@ -506,8 +510,6 @@ function reveal(nation: string): void {
 }
 seenNuclear.open = (n) => !useNuclearStore.getState().programmes[n]?.secret;
 seenNuclear.share = (obs, n) => (obs === n || seenNuclear.open(n) ? 1 : (useNuclearStore.getState().responded[`${obs}>${n}`] ?? 0) >= 4 ? NUCLEAR.secret.awe : 0);
-atomFuel.list = () => Object.values(useNuclearStore.getState().programmes).flatMap((p): [string, number][] => { const t = p.stage === 1 && !p.halted ? fuelNeed(p.nation) : 0; return t > 0 ? [[p.nation, t]] : []; });
-
 /** A stage reached. The player hears of its own; the world hears of a test. */
 function announce(id: string, stage: NuclearStage, me: string | null) {
   if (id === me) {
@@ -524,12 +526,13 @@ function announce(id: string, stage: NuclearStage, me: string | null) {
 /** `obs` has just learned `nation` reached `stage`. GDD 17's response column. */
 function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean, me: string | null, secret = false) {
   const d = useDiplomacyStore.getState();
-  const R = NUCLEAR.response[stage], found = secret && stage === 4;
-  if (R.opinion) d.applyDelta(obs, nation, (ally ? R.opinion / 2 : R.opinion) * (found ? NUCLEAR.secret.opinion : 1));
+  const R = NUCLEAR.response[stage], found = secret && stage === 4, open = !!useNuclearStore.getState().programmes[nation]?.open;
+  if (R.opinion) d.applyDelta(obs, nation, (ally ? R.opinion / 2 : R.opinion) * (found ? NUCLEAR.secret.opinion : open ? 0.6 : 1)); // it told us itself: that angers less than a lie
 
   const ai = obs !== me;
   if (obs === me && stage <= 3) {
     notify('HIGH', `Our services detect ${nationName(nation)}'s weapons programme`, `${STAGES[stage].label}: ${STAGES[stage].about}`);
+    letters.found(nation, stage);
   }
   if (ally) return; // allies grumble; they do not punish
 
@@ -539,6 +542,8 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
       d.aiAct(obs, nation, 'sanctions', 'answering a nuclear weapons programme');
     }
   }
+  // a neighbour that hates it and has the bombers does not wait
+  if (ai && (stage === 2 || stage === 3) && !warheadsOf(nation) && (isRival(obs, nation) || d.opinionOf(obs, nation) <= -70) && roll(`raid|${obs}|${nation}|${stage}`) < 0.3 && canRaid(obs, nation)) raidPlant(obs, nation);
   if (stage === NUCLEAR.casusBelliAtStage && forcesOf(obs).deterrence > 0) {
     d.addCasusBelli(obs, nation, 'A nuclear weapons programme within reach of us', 'nuclear');
   }
@@ -555,171 +560,200 @@ function respond(obs: string, nation: string, stage: NuclearStage, ally: boolean
   }
 }
 
-/* -- first use ------------------------------------------------------------------ */
+/* -- use ------------------------------------------------------------------------ */
 
-/** Warheads land: `by` fires `kind` on `victim`. `retaliation` is the answer
- *  in kind — it hurts as much, but it is not FIRST use, so the world does not
- *  turn on whoever gives it (GDD 17 names only the first). `pk` is the war it
- *  is fired in — an ally answering for a victim is not a principal of it. */
-function release(by: string, victim: string, kind: StrikeKind, retaliation: boolean, pk = pairKey(by, victim), zone?: Zone): void {
-  const d = useDiplomacyStore.getState();
-  const war = d.wars[pk];
-  if (!war) return;
-  const side = sideOf(war, by);
-  if (!side) return;
-  const at = now();
-  const me = playerActor();
-  reveal(by);
-  const { provinces } = useWorldStore.getState();
+/** Does it see a missile coming? Radar, a ground station for satellites, or the eyes in space of a great army. */
+export const seesComing = (n: string): boolean => ground.built(n, 'MIL-05') + ground.built(n, 'NXT-10') > 0 || forcesOf(n).generation >= 4;
+/** Is a blow of `by` against `on` an answer to one of theirs? */
+export const answering = (by: string, on: string): boolean => useNuclearStore.getState().used.some((u) => u.by === on && u.on === by && now() - u.at <= DOCTRINE.answer * 7 * DAY);
+/** Is the last of its land about to fall? */
+export function lastStand(id: string): boolean {
+  const { provinces } = useWorldStore.getState(), own = provincesOf(id).filter((p) => !provinces.get(p)!.isSea); if (!own.length) return false;
+  const held = own.filter((p) => controllerOf(p) === id).length, cap = capitalProvinceOf(id);
+  return held < own.length && (held / own.length <= DOCTRINE.lastLand || (cap !== null && controllerOf(cap) !== id));
+}
 
-  // Tactical warheads land on the front: the victim's ground nearest whoever
-  // it is fighting there, which is the striker's principal.
-  const facing = side === 'attacker' ? war.attacker : war.defender;
-  const aims = zone ? [zone] : aimsOf(by, kind, victim, facing);
+/** One warhead leaves its carrier: `by` against `on`, at a zone. `back`: how many times this has gone to and fro. Says what came of it, in plain words. */
+function fire(by: string, on: string, c: Carrier, zone: Zone, pk: string, answer: boolean, back = 0): string {
+  const kind = c.load!.kind, me = playerActor(), where = zoneWords(zone), odds = arrives(c, zone);
+  spend(c.id); reveal(by);
+  if (c.what === 'bomber' && roll(`nuke|${c.id}|${zone.id}|${now()}|${useNuclearStore.getState().used.length}`) >= odds.chance) {
+    useUnitStore.setState((s) => ({ units: s.units.flatMap((u) => (u.id !== c.id ? [u] : u.strength > 0.5 ? [{ ...u, strength: u.strength - 0.4 }] : [])), rev: s.rev + 1 }));
+    const says = `${by === me ? 'Our bomber' : `A bomber of ${nationName(by)}`} with a nuclear weapon was shot down on the way to ${where}.`;
+    if (by === me || on === me) notify('CRITICAL', by === me ? 'Our bomber did not get through' : 'We shot down a nuclear bomber', says);
+    judge(by, on, kind, false, answer, 0.5);
+    return says;
+  }
+  const blow: Incoming = { by, kind, zone: zone.id, pk, answer, carrier: c.what };
+  if (on === me) {
+    const all = !!useWarheads.getState().standing[on], sees = seesComing(on);
+    if (sees && all) answerAll(on, by, blow, Infinity, back + 1);
+    if (sees) { useNuclearStore.setState((s) => ({ incoming: [...s.incoming, blow], rev: s.rev + 1 })); return `It flies at ${where}.`; }
+    land(blow, on);
+    if (all) answerAll(on, by, blow, Infinity, back + 1);
+    return '';
+  }
+  // whoever sees it coming fires before it lands; whoever does not has only what is left
+  const sees = seesComing(on); if (sees) reply(by, on, blow, back);
+  const says = land(blow, on); if (!sees) reply(by, on, blow, back);
+  return says;
+}
+/** What the one who was hit does about it: as many back as came, everything when its towns burn, and its protector for it when it has none. */
+function reply(by: string, on: string, blow: Incoming, back: number): void {
+  if (back >= 3) return;
+  const town = zoneById(blow.zone)?.g.includes('urban') && blow.kind !== 'TACTICAL';
+  if (loadedOf(on).length) return answerAll(on, by, blow, town ? DOCTRINE.back : 1, back + 1);
+  if (warheadsOf(on) > 0) return;
+  const d = useDiplomacyStore.getState(), who = answererFor(by, on, tiesFrom(d)); if (!who || who === on || who === playerActor()) return;
+  const war = d.wars[blow.pk]; if (!war) return;
+  if (!sideOf(war, who)) d.joinWar(blow.pk, sideOf(war, by) === 'attacker' ? 'defender' : 'attacker', who, true, `honouring its nuclear guarantee to ${nationName(on)}`, now());
+  notify('CRITICAL', `${nationName(who)} answers for ${nationName(on)}`, 'It has put its nuclear weapons at the service of its ally.');
+  answerAll(who, by, blow, 1, back + 1);
+}
+/** `n` of `who`'s loaded weapons go back at `by`: at its silos, its capital, its towns. */
+function answerAll(who: string, by: string, blow: Incoming, n: number, back = 1): void {
+  const free = loadedOf(who).reduce((k, [, l]) => k + l.n, 0), most = Math.min(n, free); if (most < 1) return;
+  const small = blow.kind === 'TACTICAL' && n === 1;
+  const aims = aimsAt(who, by, small ? 'army' : 'answer', (z) => shooters(who, null, z).length > 0, most);
+  if (!aims.length && small) return answerAll(who, by, { ...blow, kind: 'ATOMIC' }, n, back);
+  for (let i = 0; i < most && aims.length; i++) { const z = aims[i % aims.length], c = shooters(who, small ? 'TACTICAL' : null, z)[0] ?? shooters(who, null, z)[0]; if (c) fire(who, by, c, z, blow.pk, true, back); }
+}
+
+/** It lands. */
+function land(b: Incoming, on: string): string {
+  const d = useDiplomacyStore.getState(), aim = zoneById(b.zone), at = now(), me = playerActor(); if (!aim) return '';
+  const { by, kind } = b, { provinces } = useWorldStore.getState();
+  const rings = blastRings(kind, aim), zones = rings.flat(), wind = downwind(kind, aim), town = zones.some((z) => z.g.includes('urban'));
   let killed = 0, theirs = 0;
   const fallout = { ...useNuclearStore.getState().fallout }, hit: number[] = [];
-  for (const aim of aims) {
-    const zones = blastZones(kind, aim, zone ? NUKE_BLAST[kind].zones : NUKE_BLAST[kind].each);
-    for (const [id, k] of applyBlast(by, kind, zones, at)) {
-      const was = fallout[id], own = zones.filter((z) => z.p === id).map((z) => z.id), holder = provinces.get(id)?.nationId;
-      killed += k;
-      if (holder === victim) theirs += k;
-      if (!hit.includes(id)) hit.push(id);
-      // what still burned there from before stays on the record
-      fallout[id] = { kind: was && was.kind === 'STRATEGIC' ? 'STRATEGIC' : kind, at, by, killed: k + (was?.at === at ? was.killed : 0), zones: [...new Set([...(was?.zones ?? []).filter((z) => hotTurns(id, z, at) > 0), ...own])] };
-      // a country that has nothing to do with this war has been bombed too
-      if (holder && holder !== victim && holder !== by && !useDiplomacyStore.getState().wars[pairKey(by, holder)]) useDiplomacyStore.getState().applyDelta(holder, by, FIRST_USE.bystander);
-    }
-    recordStrike({ kind: 'nuke', side: by, against: victim, targetPid: aim.p, targetZone: aim.id, zones: zones.map((z) => z.id), unitType: kind, at, outcome: 'hit', note: `${kind === 'TACTICAL' ? 'A small warhead' : 'A large warhead'} on ${zoneWords(aim)}` });
+  const ash = (id: number, k: number, own: number[], blown: number[]) => {
+    const was = fallout[id], keep = (l: number[] | undefined) => (l ?? []).filter((z) => hotTurns(id, z, at) > 0), weight = (x: StrikeKind) => KINDS.indexOf(x);
+    fallout[id] = { kind: was && weight(was.kind) > weight(kind) && at - was.at < 360 * DAY ? was.kind : kind, at, by, killed: k + (was?.at === at ? was.killed : 0), zones: [...new Set([...keep(was?.zones), ...own])], wind: [...new Set([...keep(was?.wind), ...blown])] };
+  };
+  for (const [id, k] of applyBlast(by, kind, rings, at)) {
+    const holder = provinces.get(id)?.nationId;
+    killed += k; if (holder === on) theirs += k; hit.push(id);
+    ash(id, k, zones.filter((z) => z.p === id).map((z) => z.id), wind.filter((z) => z.p === id).map((z) => z.id));
+    // a country that has nothing to do with this war has been bombed too
+    if (holder && holder !== on && holder !== by && !useDiplomacyStore.getState().wars[pairKey(by, holder)]) useDiplomacyStore.getState().applyDelta(holder, by, FIRST_USE.bystander);
   }
-  d.bendWar(pk, (w) => strikeWar(w, kind, side));
-
-  // What it destroyed of the victim's economy: the output of the people it
-  // killed, as a share of the country's. economyStore applies it to the scar,
-  // and only the player's economy carries one.
-  const pop = getNationStat(victim)?.population ?? 0;
-  const lost = pop > 0 ? Math.min(0.9, theirs / pop) : 0;
-
+  for (const id of new Set(wind.map((z) => z.p))) if (!hit.includes(id)) ash(id, 0, [], wind.filter((z) => z.p === id).map((z) => z.id));
+  recordStrike({ kind: 'nuke', side: by, against: on, targetPid: aim.p, targetZone: aim.id, zones: zones.map((z) => z.id), unitType: kind, at, outcome: 'hit', note: `${STRIKE_LABEL[kind]} on ${zoneWords(aim)}` });
+  const war = d.wars[b.pk], side = war && sideOf(war, by); if (side) d.bendWar(b.pk, (w) => strikeWar(w, kind, side));
+  // what it destroyed of the economy: the output of the people it killed, as a share of the country's
+  const pop = getNationStat(on)?.population ?? 0, lost = pop > 0 ? Math.min(0.9, theirs / pop) : 0;
   useNuclearStore.setState((s) => ({
-    spent: { ...s.spent, [by]: (s.spent[by] ?? 0) + FIRST_USE.warheads[kind] },
-    fallout,
-    tradeShock: deepenTradeDrop(s.tradeShock, kind, at),
-    scarHits: lost > 0 ? { ...s.scarHits, [victim]: (s.scarHits[victim] ?? 1) * (1 - lost) } : s.scarHits,
-    rev: s.rev + 1,
+    used: [...s.used, { at, by, on, kind, town }], fallout, tradeShock: deepenTradeDrop(s.tradeShock, kind, at),
+    scarHits: lost > 0 ? { ...s.scarHits, [on]: (s.scarHits[on] ?? 1) * (1 - lost) } : s.scarHits, rev: s.rev + 1,
   }));
-  invalidateForces();
-  useNuclearStore.getState().publish();
-
-  const where = hit.map((id) => provinces.get(id)?.name ?? `#${id}`).join(', ');
-  if (by === me) {
-    notify('CRITICAL', `We use nuclear weapons against ${nationName(victim)}`,
-      `${where}: about ${compact(killed)} dead. World trade is falling.`);
-  } else if (victim === me) {
-    notify('CRITICAL', `${nationName(by)} strikes us with nuclear weapons`,
-      `${where}: about ${compact(killed)} dead. The fallout will be with us for a generation.`);
-  } else {
-    notify('CRITICAL', `${nationName(by)} uses nuclear weapons against ${nationName(victim)}`,
-      `${where}: about ${compact(killed)} dead.`);
-  }
-
-  if (!retaliation) answerFirstUse(by, victim, kind, pk);
+  invalidateForces(); useNuclearStore.getState().publish();
+  const where = hit.map((id) => provinces.get(id)?.name ?? '').filter(Boolean).slice(0, 4).join(', '), says = `${zoneWords(aim)}${hit.length > 1 ? ` (${where})` : ''}: about ${compact(killed)} dead.`;
+  if (by === me) notify('CRITICAL', `We used ${kind === 'TACTICAL' ? 'a tactical nuclear weapon' : `${kind === 'ATOMIC' ? 'an atomic' : 'a hydrogen'} bomb`} against ${nationName(on)}`, says);
+  else notify('CRITICAL', on === me ? `${nationName(by)} hit us with a nuclear weapon` : `${nationName(by)} used a nuclear weapon against ${nationName(on)}`, on === me ? `${says} Nothing can be built there for a long time.` : says);
+  judge(by, on, kind, town, b.answer);
+  if (by !== me && on !== me && !b.answer) letters.used(by, on, kind);
+  // whoever has reason to fear the one who fired wants one of its own
+  if (!b.answer) for (const id of ACTING_POWERS) if (id !== by && id !== on && isRival(id, by)) considerProgramme(id, { kind: 'RIVAL', other: by });
+  return says;
+}
+function landIncoming(): void {
+  const me = playerActor(), all = useNuclearStore.getState().incoming; if (!all.length) return;
+  useNuclearStore.setState((s) => ({ incoming: [], rev: s.rev + 1 }));
+  if (me) for (const b of all) land(b, me);
 }
 
-/** GDD 17: "any nuclear first use, even tactical, immediately triggers" — the
- *  world's answer, in one step. */
-function answerFirstUse(by: string, victim: string, kind: StrikeKind, pk: string): void {
-  const d = useDiplomacyStore.getState();
-  const ties = tiesFrom(d);
-  const at = now();
-  const mine = new Set(sharersOf(by, ties));
-  const player = playerActor();
-
-  // Opinion, everywhere, in one write. Our own allies feel half — and stay out.
-  d.worldReaction(by, FIRST_USE.worldOpinion);
-  statecraft().shame(by, WORLD.infamy.nuclear);
-  for (const id of mine) d.applyDelta(id, by, -FIRST_USE.worldOpinion / 2);
-
-  // "Phase 5 international intervention": everyone else joins the war against
-  // the striker. Quietly, one by one, then one dispatch for the lot.
-  const war = useDiplomacyStore.getState().wars[pk];
-  if (!war) return;
-  const against: Side = sideOf(war, by) === 'attacker' ? 'defender' : 'attacker';
-  const now0 = useDiplomacyStore.getState().wars[pk] ?? war;
-  const willing = ACTING_POWERS.filter(
-    (id) => id !== by && id !== player && !mine.has(id) && isSovereign(id) && !sideOf(now0, id),
-  );
-  // Not everyone fights: those with a reason do (owner decision, config FIRST_USE.maxJoin).
-  const reason = (id: string): number =>
-    (sharesAnyBloc(id, victim) ? 3 : 0) + (landBorder(id, by) ? 2 : 0) + (landBorder(id, victim) ? 1.5 : 0) + (isRival(id, by) ? 1 : 0) - d.opinionOf(id, by) / 100;
-  const joined = [...willing].sort((a, b) => reason(b) - reason(a) || (a < b ? -1 : 1)).slice(0, FIRST_USE.maxJoin);
-  // The player's foreign policy is the player's: the world goes to war, the
-  // player is told and decides for itself.
+/** How much a country counts for in the world: 1 = the richest. */
+const weightIn = (n: string): number => { const g = getNationStat(n)?.gdp ?? 0, top = Math.max(...ACTING_POWERS.map((x) => getNationStat(x)?.gdp ?? 0), 1); return Math.sqrt(g / top); };
+export interface Verdict { who: string; anger: number; does: 'war' | 'embargo' | 'cold' }
+/** What each government would do about it. The window before the order asks the same. */
+export function verdicts(by: string, on: string, kind: StrikeKind, town: boolean, answer: boolean, part = 1): Verdict[] {
+  const d = useDiplomacyStore.getState(), ties = tiesFrom(d), bad = part * howBad(kind, { town, answer, lastStand: lastStand(by) }), weight = weightIn(by), mine = new Set(sharersOf(by, ties)), theirs = new Set(sharersOf(on, ties));
+  const reason = (id: string): boolean => sharesAnyBloc(id, on) || theirs.has(id) || landBorder(id, by) || landBorder(id, on) || forcesOf(id).warheads > 0;
+  return ACTING_POWERS.filter((id) => id !== by && id !== on && isSovereign(id)).map((who): Verdict => {
+    const anger = angerOf(bad, { regard: d.opinionOf(who, by), pact: mine.has(who), tied: theirs.has(who) || sharesAnyBloc(who, on), rival: isRival(who, by), weight });
+    return { who, anger, does: anger >= JUDGED.war && reason(who) && !mine.has(who) ? 'war' : anger >= JUDGED.embargo ? 'embargo' : 'cold' };
+  }).sort((a, b) => b.anger - a.anger || (a.who < b.who ? -1 : 1));
+}
+/** The world's answer: colder everywhere, embargoes that end by themselves, war from those with a reason, and two camps when enough of them come. */
+function judge(by: string, on: string, kind: StrikeKind, town: boolean, answer: boolean, part = 1): void {
+  const me = playerActor(), at = now(), again = useNuclearStore.getState().used.filter((u) => u.by === by && at - u.at < 7 * DAY).length > 1 ? 0.35 : 1;
+  const all = verdicts(by, on, kind, town, answer, part * again), d = useDiplomacyStore.getState(), bad = howBad(kind, { town, answer, lastStand: lastStand(by) }) * part * again;
+  if (by === me && !answer) for (const x of guests.broken(on)) { d.applyDelta(x, by, -40); notify('HIGH', `${nationName(x)} says we broke our word`, 'It helped us, and we promised never to use a weapon on its friends.'); }
+  d.worldReaction(by, -Math.round(bad * 20)); statecraft().shame(by, WORLD.infamy.nuclear * bad);
+  const bans: string[] = [], until: Record<string, number> = {};
+  for (const v of all) {
+    d.applyDelta(v.who, by, -v.anger * JUDGED.cold);
+    if (v.who === me || v.does === 'cold') continue;
+    if (!d.sanctions[`${v.who}>${by}`]?.includes('EMBARGO')) { d.aiAct(v.who, by, 'embargo', 'answering the use of a nuclear weapon'); bans.push(v.who); }
+    until[`${v.who}>${by}`] = at + (JUDGED.turns + v.anger - JUDGED.embargo) * 7 * DAY;
+  }
+  useNuclearStore.setState((s) => ({ bans: { ...s.bans, ...until } }));
+  if (bans.length && (by === me || on === me || bans.length >= 5)) notify('HIGH', `${bans.length === 1 ? `${nationName(bans[0])} stops` : `${bans.length} countries stop`} trading with ${by === me ? 'us' : nationName(by)}`, `Over the nuclear weapon${by === me ? '. The embargoes end by themselves as the anger fades' : ''}.`);
+  const pk = pairKey(by, on), war = useDiplomacyStore.getState().wars[pk]; if (!war) return;
+  const side = sideOf(war, by); if (!side) return;
+  const against: Side = side === 'attacker' ? 'defender' : 'attacker', free = (id: string) => id !== me && !sideOf(war, id);
+  const joined = all.filter((v) => v.does === 'war' && free(v.who)).slice(0, FIRST_USE.maxJoin).map((v) => v.who); if (!joined.length) return;
   useDiplomacyStore.getState().intervene(pk, against, joined);
-  if (joined.length) {
-    const named = joined.slice(0, 6).map(nationName).join(', ');
-    notify('CRITICAL', `${joined.length} nations join the war against ${nationName(by)}`,
-      `No state may use nuclear weapons and keep its place in the world. ${named}${joined.length > 6 ? ' and the rest' : ''} are now at war with ${nationName(by)}.`);
-  }
-
-  // "All allied nuclear states mobilize their deterrent forces": the victim
-  // strikes back in kind if it can; if it cannot, the strongest nuclear power
-  // whose umbrella covers it does. A power that is ALSO the striker's ally is
-  // not going to fire on it for them.
-  const after = useDiplomacyStore.getState().wars[pk];
-  if (!after) return;
-  const answerer = answererFor(by, victim, kind, ties);
-  if (answerer && answerer !== victim) {
-    // An umbrella that fires is in the war (it will already be, unless it
-    // was busy elsewhere).
-    if (!sideOf(after, answerer)) {
-      useDiplomacyStore.getState().joinWar(pk, against, answerer, true, `honouring its nuclear guarantee to ${nationName(victim)}`, at);
-    }
-    notify('CRITICAL', `Nuclear umbrella invoked: ${nationName(answerer)} answers for ${nationName(victim)}`,
-      `${nationName(answerer)} has put its nuclear forces at the service of its ally.`);
-  }
-  if (answerer) release(answerer, by, kind, true, pk);
+  const names = (l: string[]) => `${l.slice(0, 6).map(nationName).join(', ')}${l.length > 6 ? ' and others' : ''}`;
+  notify('CRITICAL', `${joined.length === 1 ? `${nationName(joined[0])} joins` : `${joined.length} countries join`} the war against ${by === me ? 'us' : nationName(by)}`, `${names(joined)}: they will not live beside whoever does this.`);
+  if (joined.length < JUDGED.camps) return;
+  const sworn = new Set(sharersOf(by, tiesFrom(useDiplomacyStore.getState()))), camp = ACTING_POWERS.filter((id) => free(id) && id !== on && !joined.includes(id) && isSovereign(id) && (sworn.has(id) || useDiplomacyStore.getState().opinionOf(id, by) >= 70) && useDiplomacyStore.getState().opinionOf(id, by) >= JUDGED.friend - 30).slice(0, FIRST_USE.maxJoin);
+  if (camp.length) useDiplomacyStore.getState().intervene(pk, side, camp);
+  notify('CRITICAL', 'A world war has begun', camp.length ? `${names(joined)} fight against ${by === me ? 'us' : nationName(by)}; ${names(camp)} fight beside ${by === me ? 'us' : 'it'}.` : `${names(joined)} fight against ${by === me ? 'us' : nationName(by)}. Nobody stands beside ${by === me ? 'us' : 'it'}.`);
+}
+/** The embargoes over it end as the anger fades. */
+function fade(h: number): void {
+  const { bans } = useNuclearStore.getState(), over = Object.keys(bans).filter((k) => bans[k] <= h); if (!over.length) return;
+  for (const k of over) { const [a, b] = k.split('>'), d = useDiplomacyStore.getState(); if (d.sanctions[k]?.includes('EMBARGO') && !d.wars[pairKey(a, b)]) { d.aiAct(a, b, 'lift_embargo', 'letting the matter rest'); d.applyDelta(a, b, 15); } }
+  useNuclearStore.setState((s) => ({ bans: Object.fromEntries(Object.entries(s.bans).filter(([k]) => !over.includes(k))) }));
+}
+const WINTER_SAYS = ['', 'The sky darkens', 'A nuclear winter begins', 'The world freezes'];
+function winterTold(h: number): void {
+  const w = winterNow(h), had = useNuclearStore.getState().winter; if (w.step === had) return;
+  useNuclearStore.setState({ winter: w.step });
+  if (w.step > had) notify('CRITICAL', WINTER_SAYS[w.step], `So many nuclear weapons have been used that ash hides the sun. Every harvest in the world is ${Math.round(w.loss * 100)}% smaller, and it takes about ${Math.round(w.years)} years to pass.`);
+  else if (!w.step) notify('HIGH', 'The sky clears', 'The harvests of the world are as large as before.');
 }
 
-/* -- doctrine: when an AI state fires first ------------------------------------- */
+/* -- a raid on somebody's plants -------------------------------------------------- */
 
-/** Daily. Every war with a nuclear-armed AI principal that is losing ground is
- *  tested against config/nuclear DOCTRINE; the cheap tests come first, and the
- *  war is run forward only for a state already losing land. */
-function doctrinePass(now: number): void {
-  const d = useDiplomacyStore.getState();
-  const me = playerActor();
-  const years = yearsElapsed(now);
-  let ties: ReturnType<typeof tiesFrom> | null = null;
+const raiders = (n: string) => useUnitStore.getState().units.filter((u) => u.nation === n && u.strength > 0.3 && (u.type === 'BOMBER' || u.type === 'STRIKE'));
+/** Has it aircraft for it, and is there something to hit within reach? */
+export const canRaid = (by: string, on: string): boolean => raiders(by).length > 0 && enrichers(on, true).length + warheadPlants(on, true).length > 0 && reachBetween(by, on) <= WAR_RULES.ai.reachLimit;
+/** The chance that the bombs hit: less for every air defence in the province. */
+export function raidOdds(on: string): { site: Site; chance: number } | null {
+  const site = [...warheadPlants(on, true), ...enrichers(on, true)][0]; if (!site) return null;
+  const guns = useUnitStore.getState().units.filter((u) => u.nation === on && u.location === site.pid && u.strength > 0 && (u.type.startsWith('SAM') || u.type === 'FIGHTER')).length + (useBuildingStore.getState().sites[site.pid] ?? []).filter((s) => s.code === 'MIL-04').length;
+  return { site, chance: Math.max(0.15, 0.8 - 0.12 * guns) };
+}
+/** Bombers over another country's plant, without a war: the plant is gone or it is not, and the other has every reason to begin one. */
+export function raidPlant(by: string, on: string): string {
+  const o = raidOdds(on), me = playerActor(); if (!o) return 'There is nothing to hit';
+  const hit = roll(`raid|${by}|${on}|${now()}`) < o.chance, d = useDiplomacyStore.getState(), what = BUILDING_BY_CODE.get(o.site.code)!.name.toLowerCase(), at = useWorldStore.getState().provinces.get(o.site.pid)?.name ?? '';
+  if (hit) ruin(o.site.id, now()); else { const u = raiders(by)[0]; if (u) useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === u.id ? { ...x, strength: Math.max(0.1, x.strength - 0.35) } : x)), rev: s.rev + 1 })); }
+  d.applyDelta(on, by, -50); d.addCasusBelli(on, by, 'Bombed one of our plants', 'incident');
+  recordStrike({ kind: 'air', side: by, against: on, targetPid: o.site.pid, targetZone: o.site.zone, unitType: 'BOMBER', at: now(), outcome: hit ? 'hit' : 'repelled', note: `A raid on the ${what} in ${at}` });
+  const says = hit ? `The ${what} in ${at} is gone.` : `The bombers were driven off over ${at}.`;
+  if (by === me || on === me || seenNuclear.open(on)) notify('HIGH', `${by === me ? 'We bombed' : `${nationName(by)} bombs`} ${on === me ? 'our nuclear works' : `the nuclear works of ${nationName(on)}`}`, `${says} ${on === me ? 'We have grounds for war.' : `${nationName(on)} has grounds for war.`}`);
+  return says;
+}
 
+/* -- doctrine: when a state fires first ------------------------------------------- */
+
+/** Daily, for every war with a nuclear country in it that is about to lose the last of its land. Once a war. */
+function doctrinePass(h: number): void {
+  const d = useDiplomacyStore.getState(), me = playerActor();
   for (const [pk, war] of Object.entries(d.wars)) {
-    const s = useNuclearStore.getState();
-    if (s.fired[pk]) continue;
-    const talks = d.peace[pk];
-    if (talks && talks.stage !== 'CONTACT') continue; // a ceasefire holds
+    if (useNuclearStore.getState().fired[pk]) continue;
+    const talks = d.peace[pk]; if (talks && talks.stage !== 'CONTACT') continue; // a ceasefire holds
     for (const id of [war.attacker, war.defender]) {
-      if (id === me) continue; // the player decides for itself
-      const kind = doctrineKind(forcesOf(id).warheads);
-      if (!kind) continue;
-      if (frontAgainst(war, id) < TERRITORY.minFront) continue;
+      if (id === me || !loadedOf(id).length || !lastStand(id)) continue;
       const foe = id === war.attacker ? war.defender : war.attacker;
-      ties ??= tiesFrom(d);
-      // GDD 4.1's nuclear shadow: anyone who could answer in kind, and it
-      // does not fire. Asked before the war is run forward, which is the
-      // dear question.
-      if (answererFor(id, foe, kind, ties, true)) continue;
-      if (!facingDefeat(war, id, now, years)) continue;
-
-      // The player is told first. Silence or refusal is the answer.
-      if (foe === me) {
-        const lapses = s.warned[pk];
-        if (lapses === undefined) {
-          warnPlayer(id, foe, pk, now);
-          continue;
-        }
-        if (now < lapses) continue;
-      }
+      const aim = aimsAt(id, foe, 'army', (z) => shooters(id, null, z).length > 0)[0] ?? aimsAt(id, foe, 'answer', (z) => shooters(id, null, z).length > 0)[0]; if (!aim) continue;
+      // we are told first; silence or a refusal is the answer
+      if (foe === me) { const lapses = useNuclearStore.getState().warned[pk]; if (lapses === undefined) { warnPlayer(id, foe, pk, h); continue; } if (h < lapses) continue; }
       useNuclearStore.setState((st) => ({ fired: { ...st.fired, [pk]: true } }));
-      release(id, foe, kind, false, pk);
+      const c = shooters(id, 'TACTICAL', aim)[0] ?? shooters(id, null, aim)[0]; if (c) fire(id, foe, c, aim, pk, answering(id, foe));
       break;
     }
   }
@@ -729,16 +763,9 @@ function warnPlayer(from: string, to: string, pk: string, at: number): void {
   const expires = at + DIALOGUE.expiryDays.ULTIMATUM * DAY;
   useNuclearStore.setState((s) => ({ warned: { ...s.warned, [pk]: expires } }));
   useDialogueStore.getState().open({
-    id: crypto.randomUUID(),
-    kind: 'ULTIMATUM',
-    from,
-    to,
-    demand: 'HALT_ADVANCE',
-    war: pk,
-    at,
-    expires,
+    id: crypto.randomUUID(), kind: 'ULTIMATUM', from, to, demand: 'HALT_ADVANCE', war: pk, at, expires,
     headline: `${nationName(from)} threatens to use nuclear weapons`,
-    detail: `${nationName(from)} is losing the war and its land with it. Its government has told us, through every channel it has, that it will not lose it.`,
+    detail: `${nationName(from)} is about to lose the last of its land. Its government has told us, through every channel it has, that it will not go down alone.`,
     consequence: 'Comply and a ceasefire freezes the front where it stands. Refuse, or let the deadline pass, and they fire.',
   });
 }
@@ -750,7 +777,7 @@ function considerProgramme(id: string, motive: Motive): boolean {
   if (id === playerActor() || !isSovereign(id)) return false;
   const s = useNuclearStore.getState();
   if (s.programmes[id] || forcesOf(id).warheads > 0) return false;
-  if (!holdsGround(id, NUCLEAR.needsUranium, false)) return false;
+  if (!holdsGround(id, NUCLEAR.needsUranium, false) && !friendSells(id)) return false;
   if (underUmbrella(id, tiesFrom(useDiplomacyStore.getState()))) return false;
   useNuclearStore.setState((st) => ({
     programmes: { ...st.programmes, [id]: newProgramme(id, now()) },
@@ -762,8 +789,10 @@ function considerProgramme(id: string, motive: Motive): boolean {
   return true;
 }
 
+/** Somebody who has uranium and is close to it. */
+const friendSells = (id: string): boolean => { const d = useDiplomacyStore.getState(); return tiesFrom(d).treatyAllies(id).some((a) => holdsGround(a, NUCLEAR.needsUranium, false)); };
 /** Has it the ground for a bomb, and nobody who would use his for it? */
-export const couldSeekBomb = (id: string): boolean => !useNuclearStore.getState().programmes[id] && holdsGround(id, NUCLEAR.needsUranium, false) && !underUmbrella(id, tiesFrom(useDiplomacyStore.getState()));
+export const couldSeekBomb = (id: string): boolean => !useNuclearStore.getState().programmes[id] && (holdsGround(id, NUCLEAR.needsUranium, false) || friendSells(id)) && !underUmbrella(id, tiesFrom(useDiplomacyStore.getState()));
 /** Its plan is a bomb of its own (store/aiPlans). */
 export const seekBomb = (id: string, other: string): boolean => considerProgramme(id, { kind: 'RIVAL', other });
 Object.assign(told, { couldSeekBomb, seekBomb });
@@ -875,10 +904,3 @@ function reviewMotives(now: number): void {
   }
 }
 
-/** What the player's programme costs a turn while it runs, and each warhead past the deterrent as it is made: a bill like any other (store/works). */
-atomBill.next = (nation) => {
-  const p = nation === playerActor() ? useNuclearStore.getState().programmes[nation] : undefined;
-  if (!p || p.halted) return null;
-  const each = p.stage <= 4 ? (useNuclearStore.getState().costPerYear(nation) * 7) / 360 : ((NUCLEAR.arsenalGrowthPerYear * 7) / 360) * atomPace(nation, 5) * NUCLEAR.warhead.cost;
-  return each > 0 ? { id: ATOM, nation, since: p.began[1] ?? 0, money: each, bag: {}, cause: 'nuclear', paid: () => {} } : null;
-};

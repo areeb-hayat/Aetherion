@@ -1,6 +1,6 @@
 /** The generated arms dictionary (docs/ARMS_DICTIONARY.md): config/armsDictionary in words. `node scripts/combat-dict.mjs` writes it; "arms: 0" fails if it has drifted. */
 import { ORDER } from '@/config/dealsDictionary';
-import { NUCLEAR, STAGES } from '@/config/nuclear';
+import { ENRICH, KINDS, STRIKE_LABEL, WARHEADS } from '@/config/nuclear';
 import { ARMS_TRADE, batchOf, DESIGNS, KITS, START_VEHICLES, START_YARDS, MADE, MADE_DEPOT, MISSILE_IDS, MISSILES, PLANTS, SILO, START_AIRCRAFT, START_MISSILES, START_WORKS, STEEL_IN, STUDY, UNIT_OF, WORK_MARKUP, WORKS } from '@/config/armsDictionary';
 import { MISSILE } from '@/config/air';
 import { BUILDING_BY_CODE } from '@/config/buildings';
@@ -33,7 +33,7 @@ export function armsDictionaryMarkdown(): string {
     '## Working something new out',
     `A new design is worked out in a factory of its kind, which makes nothing meanwhile. What one finds out, all our factories know; two at the same work are twice as fast. It takes at least ${STUDY.least} turns, money every turn and the goods of the prototypes. What was done so far is kept when it is stopped.`, '',
     `Finished units need a home: brigades an army base, aircraft an air base, ships a naval base. With no room anywhere they wait at the factory, which can make no more, but can still work on something new.`, '',
-    `A nuclear weapon is worked out in our nuclear power stations (fuel ${STAGES[1].years} years, warhead ${STAGES[2].years}), then fitted to a missile in a missile factory (${STAGES[3].years}), which builds the warheads after it, about ${NUCLEAR.arsenalGrowthPerYear} a year each. Up to ${NUCLEAR.mostPlaces} places at work make each step that many times as fast. The years are for one.`, '',
+    `A nuclear weapon begins with research: enrichment (a university and a nuclear power station), then a weapon. An enrichment plant turns ${ENRICH.uranium} t of uranium into ${ENRICH.fuel} kg of weapon fuel a turn; a warhead plant builds to order: ${KINDS.map((k) => `${STRIKE_LABEL[k].toLowerCase()} ${WARHEADS[k].fuel} kg and ${WARHEADS[k].turns} turns`).join(', ')}. A warhead is used from a missile silo, a missile submarine or a bomber, and only when loaded.`, '',
     '## What the infantry carries',
     ...table(['Weapon', 'All it does', 'Against tanks', 'Losses'], Object.values(KITS).map((k) => [k.name, k.fire ? `${Math.round(k.fire * 100)}% more` : 'the same', k.armour ? `${Math.round(k.armour * 100)}% more` : 'the same', k.guard ? `${Math.round(k.guard * 100)}% fewer` : 'the same'])),
     `Made by the company set. ${UNIT_OF.ARMS.size} sets go to one infantry, airborne or special forces brigade, with one button. The smart-sight rifle takes the place of the modern one.`, '',

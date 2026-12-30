@@ -1,4 +1,5 @@
 /** The paper of the talks: where we stand, what can be done in four groups, and the act that lies on it with its price and what it changes on both sides (docs/SPEC_CLEAR_PLAY.md 9). */
+import { friendsIf } from '@/store/warFriends';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TREATY_LABEL } from '@/config/diplomacy';
 import { money } from '@/lib/format';
@@ -40,6 +41,12 @@ export type Heard = { text: string; by?: number };
 const priceWords = (influence = 0, cash = 0, standing = 0): string => [influence ? `${influence} Influence` : '', cash > 0 ? money(cash) : '', standing ? `${standing} standing` : ''].filter(Boolean).join(' and ') || 'nothing';
 
 /** Aid for a country in trouble: we name the sum, and see what it changes before it goes. */
+/** Whose friends would do what (12.4b), before the war begins. */
+function WarFriends({ them }: { them: string }) {
+  const f = friendsIf(playerActor() ?? '', them), row = (l: typeof f.ours, does: 'shuts out' | 'cools', words: string) => { const ids = l.filter((x) => x.does === does).map((x) => x.who); return ids.length > 0 && <p className="flex flex-wrap items-center gap-2">{words} <FlagRow ids={ids} most={8} /></p>; };
+  return <div data-testid="war-friends">{row(f.theirs, 'shuts out', 'Would stop trading with us, sell us no weapons and let nobody through:')}{row(f.theirs, 'cools', 'Would turn cooler to us:')}{row(f.ours, 'shuts out', `Our friends who would shut out ${nameOf(them)}:`)}{row(f.ours, 'cools', `Our friends who would turn cooler to ${nameOf(them)}:`)}</div>;
+}
+
 function AidPaper({ them, usual, price, blurb, run }: { them: string; usual: number; price: number; blurb: string; run: (says: string, go: () => Went) => void }) {
   const M = 1e6, cash = useSimStore((s) => s.treasury), [sum, setSum] = useState(() => Math.max(M, Math.round(Math.min(usual, cash / 4) / M) * M)), f = foresee('crisis_aid', them, aidShare(sum, usual));
   return (<>
@@ -67,6 +74,7 @@ function Laid({ t, me, them, run, drop }: { t: Tile; me: string; them: string; r
       <p>{d.blurb}{a.note ? ` ${a.note}` : ''}</p>
       {a.signs && <p className={refuse ? 'text-th-war' : 'text-th-good'}><b>{refuse ? 'They would refuse' : 'They would sign'}:</b> {a.signs.why}.{refuse ? ' Asking all the same costs some of their regard.' : ''}</p>}
       {d.effect.war && <p className="flex flex-wrap items-center gap-2">{joins.length ? <>May join against us: <FlagRow ids={joins} most={8} /></> : 'No country is bound to help it.'} A war ends only by talks.</p>}
+      {d.effect.war && <WarFriends them={them} />}
       {d.id === 'embargo' && <EmbargoList them={them} />}
       <p>It costs <b>{cost}</b>{f && Math.abs(f.prestige) >= 0.5 && !d.effect.war ? <> and brings <b>{sign(f.prestige)} standing</b></> : null}{d.cooldownDays > 0 && !d.effect.war ? <>. Again in {turnWord(d.cooldownDays)}</> : null}.</p>
       {f && !refuse && <Changes rows={[[`${name} sees us`, ...f.theirs], [`We see ${name}`, ...f.ours]]} />}

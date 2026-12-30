@@ -26,7 +26,7 @@ export const unitsIn = (id: ForceId, me = playerActor() ?? ''): Unit[] => all(me
 /** What our missile factories hand over next turn, by type: they leave by the salvo. */
 export function missilesComing(me = playerActor() ?? ''): Map<string, number> {
   const out = new Map<string, number>();
-  for (const s of plantsOf(me)) { const v = plantView(s.id); if (v?.kind !== 'MISSILE' || !v.perTurn || v.study || v.bomb?.on) continue; const load = loadOf(v.design), n = Math.floor(Math.min(v.perTurn + lineOf(s.id).part, v.order?.n != null ? v.order.n - v.order.done : Infinity) / load + 1e-6) * load; if (n > 0) out.set(v.design, (out.get(v.design) ?? 0) + n); }
+  for (const s of plantsOf(me)) { const v = plantView(s.id); if (v?.kind !== 'MISSILE' || !v.perTurn || v.study) continue; const load = loadOf(v.design), n = Math.floor(Math.min(v.perTurn + lineOf(s.id).part, v.order?.n != null ? v.order.n - v.order.done : Infinity) / load + 1e-6) * load; if (n > 0) out.set(v.design, (out.get(v.design) ?? 0) + n); }
   return out;
 }
 export interface ForceCount { id: ForceId; n: number; coming: number; says: string }

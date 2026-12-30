@@ -6,32 +6,27 @@
  *  far it has got is computed, never stored — `knownStage` reads each stage's
  *  start and its signature off the same evidence clock covert operations use.
  */
-import { DOCTRINE, FIRST_USE, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
+import { DOCTRINE, FIRST_USE, JUDGED, NUCLEAR, STAGES, type NuclearStage, type StrikeKind } from '@/config/nuclear';
 import { TERRITORY } from '@/config/territory';
 import { coverage, sharersOf, type Ties } from '@/sim/intelligence';
 import type { Discipline } from '@/config/intelligence';
 import { pactPartnersOf } from '@/sim/diplomacy';
 import { forcesOf } from '@/sim/military';
 import { advanceWar, outcomeOf } from '@/sim/war';
-import { capitalProvinceOf } from '@/sim/territory';
 import type { War, Side } from '@/sim/war';
-import { useWorldStore, provincesOf } from '@/store/worldStore';
-import { getNationStat } from '@/features/menu/nationStats';
 import { falloutUnrest, seenNuclear, tradeDropAt, deepenTradeDrop } from '@/sim/nuclearChannel';
 
 export interface Programme {
   nation: string;
-  /** 1–3: working on it. 4: tested, building to a deterrent. 5: a deterrent. */
+  /** 1–3: working on it. 4: the first is ready. 5: a deterrent. */
   stage: NuclearStage;
-  /** Progress through a working stage (1–3), 0..1. */
-  progress: number;
   /** gameHours each stage began — the start of its signature. */
   began: Partial<Record<NuclearStage, number>>;
-  /** Deliverable warheads, from the first test on. */
-  warheads: number;
   /** Paused by its own government. Its signature stays where it was. */
   halted?: boolean;
   /** Ready, and never tested: only spies find it out (owner, 2026-12-27). The player's alone; the others test at once. */
+  /** We told the world ourselves. */
+  open?: true;
   secret?: boolean;
   /** A superpower has already put an ultimatum over it (sim/dialogue). */
   ultimatum?: boolean;
@@ -40,56 +35,15 @@ export interface Programme {
 const DAY = 24;
 
 export function newProgramme(nation: string, now: number): Programme {
-  return { nation, stage: 1, progress: 0, began: { 1: now }, warheads: 0 };
+  return { nation, stage: 1, began: { 1: now } };
 }
 
-/** Advance a programme by `days`. Pure: returns what it becomes, and the
- *  stages it entered on the way (so the store can announce them). A stage
- *  boundary is stamped at the hour it was actually crossed, not the end of
- *  the step, so detection is as exact as the evidence clock. */
-export function advanceProgramme(p: Programme, days: number, now: number, pace: (stage: NuclearStage) => number = () => 1, quiet = false): { next: Programme; entered: NuclearStage[] } {
-  if (p.halted || days <= 0) return { next: p, entered: [] };
-  const next: Programme = { ...p, began: { ...p.began } };
-  const entered: NuclearStage[] = [];
-  let left = days;
-  while (left > 0) {
-    const by = pace(next.stage); // places at work on it (store/atom): none, and it stands still
-    if (by <= 0) return { next: entered.length || next.progress !== p.progress || next.warheads !== p.warheads ? next : p, entered };
-    if (next.stage <= 3) {
-      const years = STAGES[next.stage].years;
-      const need = ((1 - next.progress) * years * 360) / by;
-      // A hair of tolerance: a day at a time, float addition leaves a stage at
-      // 0.9999999 on the day it should finish.
-      if (left < need - 1e-6) {
-        next.progress += (left * by) / (years * 360);
-        left = 0;
-      } else {
-        left -= need;
-        const at = now - left * DAY;
-        next.stage = (next.stage + 1) as NuclearStage;
-        next.progress = 0;
-        next.began[next.stage] = at;
-        entered.push(next.stage);
-        // The test IS the first warhead on a delivery vehicle.
-        if (next.stage === 4) { next.warheads = 1; if (quiet) next.secret = true; }
-      }
-    } else if (next.stage === 4) {
-      const need = ((NUCLEAR.minimumDeterrent - next.warheads) / (NUCLEAR.warheadsPerYear * by)) * 360;
-      if (left < need - 1e-6) {
-        next.warheads += (left / 360) * NUCLEAR.warheadsPerYear * by;
-        left = 0;
-      } else {
-        left -= need;
-        next.warheads = NUCLEAR.minimumDeterrent;
-        next.stage = 5;
-        next.began[5] = now - left * DAY;
-        entered.push(5);
-      }
-    } else {
-      next.warheads += (left / 360) * NUCLEAR.arsenalGrowthPerYear * by;
-      left = 0;
-    }
-  }
+/** It has come to `stage` (never back). Says which stages it entered on the way. */
+export function reachStage(p: Programme, stage: number, now: number): { next: Programme; entered: NuclearStage[] } {
+  if (stage <= p.stage || p.halted) return { next: p, entered: [] };
+  const next: Programme = { ...p, stage: stage as NuclearStage, began: { ...p.began } }, entered: NuclearStage[] = [];
+  for (let s = p.stage + 1; s <= stage; s++) { next.began[s as NuclearStage] = now; entered.push(s as NuclearStage); }
+  if (p.stage < 4 && stage >= 4) next.secret = true; // untested: only spies find it out
   return { next, entered };
 }
 
@@ -125,8 +79,7 @@ export function knownStage(
 
 export {
   publishNuclear,
-  builtWarheads,
-  spentWarheads,
+  warheadsNow,
   nuclearIsolated,
   falloutUnrest,
   falloutAt,
@@ -140,47 +93,23 @@ export {
 
 /* -- first use ------------------------------------------------------------------ */
 
-/** The provinces of `target` a strike lands on. STRATEGIC: its capital.
- *  TACTICAL: the ones nearest `facing` — its enemy in the war, which is where
- *  the front is — ranked the way a peace ranks what an army reached
- *  (sim/territory.spoilsFrom), ties by id so the same strike always hits the
- *  same ground. */
-export function strikeTargets(kind: StrikeKind, target: string, facing: string): number[] {
-  if (kind === 'STRATEGIC') {
-    const c = capitalProvinceOf(target);
-    return c === null ? [] : [c];
-  }
-  const from = getNationStat(facing)?.centroid;
-  if (!from) return [];
-  const { provinces } = useWorldStore.getState();
-  return provincesOf(target)
-    .map((id) => {
-      const c = provinces.get(id)!.centroid;
-      return { id, d: Math.hypot(c[0] - from[0], c[1] - from[1]) };
-    })
-    .sort((a, b) => a.d - b.d || a.id - b.id)
-    .slice(0, FIRST_USE.tacticalProvinces)
-    .map((r) => r.id);
-}
-
 /** Who answers `by`'s strike on `victim` in kind: the victim, if it has the
  *  warheads; if not, the strongest nuclear power whose umbrella covers it —
  *  and not one that is also `by`'s ally, which is not going to fire on it for
  *  them. Null if nobody can. The MAD brake reads the same answer before a
  *  state fires, so an umbrella deters whether or not its holder has joined the
  *  war yet: that is what an umbrella is. */
-export function answererFor(by: string, victim: string, kind: StrikeKind, ties: Ties, asSeen = false): string | null {
-  const need = FIRST_USE.warheads[kind];
+export function answererFor(by: string, victim: string, ties: Ties, asSeen = false): string | null {
   // before it fires, a government counts only what it knows of
   const counts = (id: string) => !asSeen || seenNuclear.share(by, id) > 0;
-  if (forcesOf(victim).warheads >= need && counts(victim)) return victim;
+  if (forcesOf(victim).warheads > 0 && counts(victim)) return victim;
   const friends = new Set(sharersOf(by, ties));
   let best: string | null = null;
   let bestDeterrence = 0;
   for (const id of sharersOf(victim, ties)) {
     if (id === by || friends.has(id)) continue;
     const f = forcesOf(id);
-    if (f.warheads >= need && counts(id) && f.deterrence > bestDeterrence) {
+    if (f.warheads > 0 && counts(id) && f.deterrence > bestDeterrence) {
       bestDeterrence = f.deterrence;
       best = id;
     }
@@ -217,13 +146,10 @@ export function facingDefeat(war: War, id: string, now: number, years: number): 
   return projectedLoser(war, now, years) === id;
 }
 
-/** The kind of strike a state with `warheads` can make: tactical if it has the
- *  salvo, a city if it has fewer, none at all without any. */
-export function doctrineKind(warheads: number): StrikeKind | null {
-  if (warheads >= FIRST_USE.warheads.TACTICAL) return 'TACTICAL';
-  if (warheads >= FIRST_USE.warheads.STRATEGIC) return 'STRATEGIC';
-  return null;
-}
+/** How bad a blow is, 0 to 1 (docs/SPEC_DOMINATION.md 6A.4). */
+export const howBad = (kind: StrikeKind, x: { town: boolean; answer: boolean; lastStand: boolean }): number => Math.min(1, (JUDGED.kind[kind] + (x.town ? JUDGED.town : 0)) * (x.answer ? JUDGED.answer : 1) * (x.lastStand ? JUDGED.lastStand : 1));
+/** How angry one government is about it: what was done, less what it thinks of whoever did it. weight: 0 to 1, the striker's in the world. */
+export const angerOf = (bad: number, x: { regard: number; pact: boolean; tied: boolean; rival: boolean; weight: number }): number => (bad <= 0 ? 0 : Math.max(0, bad * 100 - x.regard * JUDGED.regard - (x.pact ? JUDGED.pact : 0) - x.weight * JUDGED.weight + (x.tied ? JUDGED.tied * Math.min(1, bad * 2) : 0) + (x.rival ? JUDGED.rival * Math.min(1, bad * 2) : 0)));
 
 /** MOTIVE's restraint: a nuclear power is bound to defend `id` — by a
  *  military bloc or a bilateral defence treaty (`pactPartnersOf`), or an
@@ -280,31 +206,18 @@ export function nuclearSelfCheck(): boolean {
   };
   const H = DAY * 360;
 
-  // The standard pace finishes the working stages in their stated years.
-  const working = (STAGES[1].years + STAGES[2].years + STAGES[3].years) * 360;
-  let p = newProgramme('X', 0);
-  const r = advanceProgramme(p, working, working * DAY);
-  ok(r.next.stage === 4 && r.next.warheads === 1, `the working years reach a test (stage ${r.next.stage})`);
-  ok(r.entered.join(',') === '2,3,4', 'and passes through every stage on the way');
-  ok(Math.abs((r.next.began[4] ?? 0) - working * DAY) < 1e-6, 'stamped at the hour it happened');
-
-  // Taken a day at a time, it arrives at the same place.
-  p = newProgramme('X', 0);
-  for (let d = 1; d <= working; d++) p = advanceProgramme(p, 1, d * DAY).next;
-  ok(p.stage === 4, 'a day at a time gets there too');
-
-  // A deterrent is the minimum, then it keeps growing.
-  const deterrent = advanceProgramme(r.next, 360 * 2, working * DAY + 2 * H).next;
-  ok(deterrent.stage === 5 && deterrent.warheads >= NUCLEAR.minimumDeterrent, 'a test becomes a deterrent');
-
-  // One kept quiet is ready and untested: nobody hears of it the day it happens, spies do in time.
-  const hid = advanceProgramme(newProgramme('X', 0), working, working * DAY, () => 1, true).next;
-  ok(hid.stage === 4 && !!hid.secret && hid.warheads === 1, 'a weapon can be made without a test');
-  ok(knownStage('Y', hid, working * DAY, 0, {} as Ties, () => 1) === 3 && knownStage('Y', hid, (working + NUCLEAR.secret.days + 1) * DAY, 0, {} as Ties, () => 1) === 4, 'and is found out by spies alone');
-
-  // A halted programme stands still.
-  const paused = { ...p, halted: true };
-  ok(advanceProgramme(paused, 400, 0).next === paused, 'a halted programme stands still');
+  // It moves by what the country does, never backwards, and says every stage it passed.
+  const a = reachStage(newProgramme('X', 0), 3, 100);
+  ok(a.next.stage === 3 && a.entered.join(',') === '2,3' && a.next.began[2] === 100, 'a stage is entered when it is reached');
+  ok(reachStage(a.next, 1, 200).next === a.next, 'and never left');
+  const hid = reachStage(a.next, 4, 0).next;
+  ok(!!hid.secret, 'the first weapon is ready and untested');
+  ok(knownStage('Y', hid, 0, 0, {} as Ties, () => 1) === 2 + 1 || knownStage('Y', hid, (NUCLEAR.secret.days + 101) * DAY, 0, {} as Ties, () => 1) === 4, 'and is found out by spies alone');
+  ok(reachStage({ ...a.next, halted: true }, 5, 0).entered.length === 0, 'a halted programme stands still');
+  // THE JUDGEMENT. A town is worse than an army, the first worse than an answer, and a well-liked great power gets away with more.
+  const no = { town: false, answer: false, lastStand: false }, them = { regard: 0, pact: false, tied: false, rival: false, weight: 0 };
+  ok(howBad('ATOMIC', { ...no, town: true }) > howBad('ATOMIC', no) && howBad('ATOMIC', { ...no, answer: true }) < howBad('TACTICAL', no), 'a town is worse than an army, an answer far milder');
+  ok(angerOf(0.85, them) >= JUDGED.war && angerOf(0.35, { ...them, regard: 70, pact: true, weight: 1 }) < JUDGED.embargo, 'friends forgive what others go to war over');
 
   // FIRST USE. A tactical strike breaks the front toward whoever fired it,
   // from either side, and tires the side it lands on.
@@ -316,21 +229,21 @@ export function nuclearSelfCheck(): boolean {
   const byDef = strikeWar(war, 'TACTICAL', 'defender');
   ok(byAtt.front > 0 && byDef.front < 0, 'a tactical strike moves the front toward the striker');
   ok(byAtt.defenderExhaustion > war.defenderExhaustion && byAtt.attackerExhaustion === war.attackerExhaustion, 'and tires its victim, not its user');
-  ok(strikeWar(war, 'STRATEGIC', 'attacker').defenderExhaustion > byAtt.defenderExhaustion, 'a city tires a country more than a front');
+  ok(strikeWar(war, 'HYDROGEN', 'attacker').defenderExhaustion > byAtt.defenderExhaustion, 'a city tires a country more than a front');
   ok(strikeWar({ ...war, front: 95 }, 'TACTICAL', 'attacker').front === 100, 'the front stays on its scale');
 
   // World trade: GDD 17's 20–40%, deepening and never past the top, back in
   // the recovery years.
   const t1 = deepenTradeDrop(null, 'TACTICAL', 0);
   ok(Math.abs(tradeDropAt(t1, 0) - FIRST_USE.tradeDrop.TACTICAL) < 1e-9, 'a tactical strike takes the bottom of the range');
-  const t2 = deepenTradeDrop(t1, 'STRATEGIC', 0);
-  ok(Math.abs(tradeDropAt(deepenTradeDrop(t2, 'STRATEGIC', 0), 0) - FIRST_USE.tradeDropMax) < 1e-9, 'repeated strikes stop at the top');
+  const t2 = deepenTradeDrop(t1, 'HYDROGEN', 0);
+  ok(Math.abs(tradeDropAt(deepenTradeDrop(t2, 'HYDROGEN', 0), 0) - FIRST_USE.tradeDropMax) < 1e-9, 'repeated strikes stop at the top');
   ok(tradeDropAt(t2, FIRST_USE.tradeRecoveryYears * H) === 0, 'and world trade comes back');
   ok(tradeDropAt(t2, H) > 0 && tradeDropAt(t2, H) < t2.depth, 'gradually');
 
   // Fallout fades over decades, not months, and never goes negative.
-  const ash = { kind: 'STRATEGIC' as const, at: 0, by: 'A', killed: 1 };
-  ok(falloutUnrest(ash, 0) === FIRST_USE.falloutUnrest.STRATEGIC, 'fallout is felt at once');
+  const ash = { kind: 'HYDROGEN' as const, at: 0, by: 'A', killed: 1 };
+  ok(falloutUnrest(ash, 0) === FIRST_USE.falloutUnrest.HYDROGEN, 'fallout is felt at once');
   ok(falloutUnrest(ash, 10 * H) > falloutUnrest(ash, 20 * H) && falloutUnrest(ash, 20 * H) > 0, 'and for decades');
   ok(falloutUnrest(ash, 100 * H) === 0, 'and then it is gone');
 

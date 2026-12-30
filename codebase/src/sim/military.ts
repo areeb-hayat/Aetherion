@@ -29,7 +29,7 @@
  *  config/nationMilitary.json.
  */
 import { MILITARY, FORCES, genQuality, fallbackShare, type MilitarySeed } from '@/config/military';
-import { builtWarheads, spentWarheads } from '@/sim/nuclearChannel';
+import { guestBombs, warheadsNow } from '@/sim/nuclearChannel';
 import { importedPower, supplyLost } from '@/sim/armsChannel';
 import { armySize, raisedPower } from '@/sim/unitChannel';
 import { IMPORTERS, WORLD_ARMS_TRADE } from '@/config/arms';
@@ -182,10 +182,7 @@ function computeForces(id: string, years: number, scar: number): Forces {
   const landEquip = equip(landShare, 'land') + (bought?.land ?? 0) + (raised?.land ?? 0);
   const land = landEquip + mass;
 
-  // Seeded arsenals, plus whatever a programme has built this campaign
-  // (GDD Ch.17, sim/nuclear).
-  // ...less whatever it has fired (FIRST_USE).
-  const warheads = Math.max(0, (seed.n ?? 0) + builtWarheads(id) - spentWarheads(id));
+  const warheads = warheadsNow(id);
   const air = equip(airShare, 'air') + (bought?.air ?? 0) + (raised?.air ?? 0);
   const navalPower = equip(naval, 'naval') + (bought?.naval ?? 0) + (raised?.naval ?? 0);
 
@@ -199,7 +196,7 @@ function computeForces(id: string, years: number, scar: number): Forces {
     naval: navalPower,
     total: land + air + navalPower,
     warheads,
-    deterrence: Math.min(MILITARY.deterrenceCeiling, warheads * MILITARY.deterrencePerWarhead),
+    deterrence: MILITARY.deterrenceCeiling * (1 - Math.exp(-(warheads + guestBombs(id)) / MILITARY.deterrenceScale)),
     massShare: land > 0 ? mass / land : 0,
     seeded,
   };

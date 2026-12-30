@@ -84,7 +84,7 @@ export const MILITARY = {
   /** Nuclear deterrence is not combat power and must never be added to it: it
    *  is a separate line the diplomacy layer reads. This is only what one
    *  warhead is worth as DETERRENCE, on the same 0..1 scale as a stance. */
-  deterrencePerWarhead: 0.0016,
+  deterrenceScale: 8,
   /** Deterrence saturates: the 400th warhead deters no better than the 200th. */
   deterrenceCeiling: 0.95,
 

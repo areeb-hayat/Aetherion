@@ -6,6 +6,7 @@
  *  academy, the rest in its universities. A project asks for something first (PROJECTS), takes goods every turn, and waits without losing anything when
  *  they are missing. An AI takes the cheapest for its use to it (usefulness). Weekly, persisted ('aetherion-research').
  */
+import { isNuclearTech, NUCLEAR_TECHS } from '@/config/nuclear';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { AI_RESEARCH, ARMS_BRANCH, COMPUTING, FOR_WAR, PACE, PLACES, PROJECTS, SPOILS, TECHS, RESEARCH, PERK_FLOOR, type Demand, type Lived, type Tech, type Perk } from '@/config/research';
@@ -52,7 +53,7 @@ export const useResearchStore = create<State>()(
 
 const techById = new Map(TECHS.map((t) => [t.id, t]));
 /** What its forces' generation says it knew before the campaign began. */
-export const knewAtStart = (nation: string, id: string): boolean => { const g = techById.get(id)?.gen; return g !== undefined && forcesOf(nation, 0).generation >= g; };
+export const knewAtStart = (nation: string, id: string): boolean => { const x = techById.get(id), g = x?.gen; if (x?.start) return x.start.includes(nation); return g !== undefined && forcesOf(nation, 0).generation >= g; };
 export const knows = (nation: string, id: string): boolean => (useResearchStore.getState().done[nation] ?? []).includes(id) || knewAtStart(nation, id);
 
 /** What the techs a nation knows save on `what`, as a multiplier on the price or time (1 = nothing saved; never below half). */
@@ -209,10 +210,12 @@ export function takeApart(nation: string, code: string | undefined): string | nu
   advance(nation, x.id, SPOILS.piece, SPOILS.most); return x.id;
 }
 
+/** It has begun on the way to a nuclear weapon: only then is that worth stealing. */
+export const seeksBomb = (n: string): boolean => NUCLEAR_TECHS.some((id) => !!goingOn(n, id) || (id === 'enrichment' && knows(n, id)));
 /** The dearest technology `from` knows that `to` does not and could start on today: what a spy would copy. */
 export function worthStealing(to: string, from: string): Tech | null {
-  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !needsFirst(to, x) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
-  return can.sort((a, b) => b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
+  const can = TECHS.filter((x) => knows(from, x.id) && !knows(to, x.id) && !needsFirst(to, x) && (!isNuclearTech(x.id) || seeksBomb(to)) && !dealsNow().learning.some((l) => l.nation === to && l.what === x.id));
+  return can.sort((a, b) => Number(isNuclearTech(b.id)) - Number(isNuclearTech(a.id)) || b.cost - a.cost || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 
 /** What a technology is worth to an AI nation (A6): arms in a war or beside a rival, but only what its forces could field; the rest in peace. */
@@ -257,7 +260,7 @@ export function tickResearch(t: number): void {
 /** An AI country fills its places with what is of most use to it for its size and can begin. */
 function choose(n: string, week: number): void {
   let room = placesOf(n); if (room.used >= room.all) return;
-  const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !goingOn(n, x.id) && !knows(n, x.id) && !lockedBecause(n, x)); if (!can.length) return;
+  const can = TECHS.filter((x) => !STUDIED_AT[x.id] && !isNuclearTech(x.id) && !goingOn(n, x.id) && !knows(n, x.id) && !lockedBecause(n, x)); if (!can.length) return;
   const use = usefulness(n), free = computingOf(n); let think = free.made - free.used;
   for (const x of can.sort((a, b) => a.cost / use(a) - b.cost / use(b) || (a.id < b.id ? -1 : 1))) {
     // one place is left to its factories, when it has any; what they do not take in eight turns the universities do

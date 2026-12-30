@@ -52,6 +52,7 @@ import { FilmScreen } from '@/features/winning/Film';
 import { EventCard } from '@/features/winning/EventCard';
 import { FrontPage } from '@/features/winning/FrontPage';
 import { ReignEnd } from '@/features/state/ReignEnd';
+import { NukeWindow } from '@/features/war/NukeWindow';
 import { NewGovernment } from '@/features/state/NewGovernment';
 import { BoxSelect } from '@/features/units/BoxSelect';
 import { DialogPause, dialogOpen } from '@/features/hud/DialogPause';
@@ -321,6 +322,7 @@ export default function App() {
       {playing && <Ending />}
       {playing && <FilmScreen />}
       {playing && <NewGovernment />}
+      {playing && <NukeWindow />}
       {playing && <BoxSelect />}
       {playing && <DialogPause />}
 

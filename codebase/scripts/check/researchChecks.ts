@@ -1,4 +1,5 @@
 /** Research (docs/SPEC_DOMINATION.md 10): demands, places, goods and Computing every turn, theft, captured machines, the academy. */
+import { isNuclearTech } from '@/config/nuclear';
 import { BRANCHES, PACE, PLACES, PROJECTS, SPOILS, TECHS } from '@/config/research';
 import { DESIGNS, STUDIED_AT } from '@/config/armsDictionary';
 import { STOCK_IDS } from '@/config/stockpiles';
@@ -31,7 +32,7 @@ export function researchChecks({ run, ok, freshCampaign }: Tools) {
   run('projects: nine branches, ten to forty turns, and each one opens something or helps', () => {
     ok(BRANCHES.every((b) => TECHS.some((t) => t.branch === b)), `${TECHS.length} projects in ${BRANCHES.length} branches`);
     ok(TECHS.every((t) => baseTurns(t) >= PACE.turns[0] && baseTurns(t) <= PACE.turns[1]), 'none is quicker than ten turns or slower than forty in a middling country');
-    const idle = TECHS.filter((t) => !t.unlocks.length && !t.perk && !TECHS.some((x) => x.needs.includes(t.id)) && !Object.values(DESIGNS).some((d) => d.tech === t.id));
+    const idle = TECHS.filter((t) => !isNuclearTech(t.id) && !t.unlocks.length && !t.perk && !TECHS.some((x) => x.needs.includes(t.id)) && !Object.values(DESIGNS).some((d) => d.tech === t.id));
     ok(!idle.length, `none is there for nothing (${idle.map((t) => t.id).join() || 'all serve'})`);
     ok(Object.entries(PROJECTS).every(([id, p]) => (p.demands ?? []).every((d) => (!d.plant || !!STUDIED_AT[id]) && (d.built ?? []).every((c) => BUILDING_BY_CODE.has(c)))), 'and what they ask for exists');
     start(); const t = techTree('IND').find((x) => x.id === 'stealthFighter')!;

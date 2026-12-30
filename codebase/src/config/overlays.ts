@@ -95,7 +95,7 @@ const burn = hexToRgb(color.warning);
 function falloutColor(p: Province): string {
   const u = falloutUnrestAt(p.id, useSimStore.getState().gameHours);
   if (u <= 0) return color.codeDark;
-  return rgbToHex(heat(0.25 + 0.75 * Math.min(1, u / FIRST_USE.falloutUnrest.STRATEGIC), ash, burn));
+  return rgbToHex(heat(0.25 + 0.75 * Math.min(1, u / FIRST_USE.falloutUnrest.HYDROGEN), ash, burn));
 }
 
 /** Coalition map: colour by primary bloc (military blocs win — see blocs.json). */

@@ -29,6 +29,7 @@
  *  ponytail: ballistic and cruise batteries, drones and recon assets are
  *  defined (config/units) but not yet fielded — WAR_MODEL slice 7.
  */
+import { START_CARRIERS } from '@/config/nuclear';
 import { nameArmy } from '@/config/unitNames';
 import { START_FORCE } from '@/config/govern';
 import { ARMIES } from '@/config/zoneWar';
@@ -285,6 +286,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
         nation: id,
         type,
         ...(type === 'CARRIER' && fleet[k - 1] !== FLEET_CARRIER ? { model: fleet[k - 1] } : {}),
+        ...(type === 'SUBMARINE' && k <= (START_CARRIERS[id]?.subs ?? 0) ? { model: 'SUB-02' } : {}), // those that carry its warheads
         number: k,
         location,
         strength: 1,

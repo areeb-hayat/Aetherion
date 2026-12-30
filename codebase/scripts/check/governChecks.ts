@@ -236,7 +236,7 @@ export function governChecks({ run, ok, freshCampaign, play }: Tools) {
     freshCampaign('IND'); let last = 0, sum = 0, real = 0;
     play(0.35, (d) => { if (d % 7 === 0 && d > 28) { if (last) { real += cash() - last; } last = cash(); sum += d > 35 ? nextTurnMoney().total : 0; } });
     const drift = useEconomyStore.getState().financing!.treasuryDriftPerYear / 52; ok(Math.abs(nextTurnMoney().total - drift) < Math.abs(drift) + 1e9 && Number.isFinite(sum + real), `next turn ${Math.round(nextTurnMoney().total / 1e6)}m, the steady part ${Math.round(drift / 1e6)}m`);
-    plain(nextTurnMoney().lines.map((l) => l.label), 'its lines'); ok(Object.values(STRIKE_LABEL).every((l) => /^Nuclear/.test(l)), Object.values(STRIKE_LABEL).join(', '));
+    plain(nextTurnMoney().lines.map((l) => l.label), 'its lines'); ok(Object.values(STRIKE_LABEL).every((l) => /weapon|bomb/.test(l)), Object.values(STRIKE_LABEL).join(', '));
   });
 
   run('govern: 20. what we do in one province costs a province, not a country', () => {

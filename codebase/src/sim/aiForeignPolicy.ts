@@ -222,7 +222,8 @@ function warPermitted(actor: string, them: string, s: Store): boolean {
   for (const partner of defendersOf(them)) {
     theirDeterrence = Math.max(theirDeterrence, forcesOf(partner).deterrence * seenNuclear.share(actor, partner));
   }
-  if (theirDeterrence - mine.deterrence > WAR_RULES.ai.deterrenceVeto) return false;
+  // (owner, 2026-12-29: "countries are always scared to go to war with nuclear countries even if they have nukes": our own takes away only half of the fear)
+  if (theirDeterrence - mine.deterrence / 2 > WAR_RULES.ai.deterrenceVeto) return false;
   // Nor someone on the other side of the world.
   if (reachBetween(actor, them) > WAR_RULES.ai.reachLimit) return false;
   // Nor, between two of the strongest, without a good reason (22.10).

@@ -213,7 +213,7 @@ export class LandLayer {
   /** Provinces a warhead has turned to wasteland show grey. */
   private syncWaste() {
     const hours = useSimStore.getState().gameHours; let changed = false;
-    for (const k of Object.keys(useNuclearStore.getState().fallout)) { const id = +k, v = falloutUnrestAt(id, hours) / FIRST_USE.falloutUnrest.STRATEGIC >= 0.35 ? 255 : 0; if (this.waste[id * 2] !== v) { this.waste[id * 2] = v; changed = true; } }
+    for (const k of Object.keys(useNuclearStore.getState().fallout)) { const id = +k, v = falloutUnrestAt(id, hours) / FIRST_USE.falloutUnrest.HYDROGEN >= 0.35 ? 255 : 0; if (this.waste[id * 2] !== v) { this.waste[id * 2] = v; changed = true; } }
     if (changed) this.wasteTex.needsUpdate = true;
   }
 

@@ -22,6 +22,8 @@ export interface Tech {
   needs: string[];
   /** Forces of this generation or newer (sim/military) had it before the campaign began. */
   gen?: number;
+  /** Countries that know it from the start, whatever their industry. */
+  start?: readonly string[];
   /** Plain line for the tree. */
   says: string;
   /** Building codes it opens (checked against config/buildings `tech`), plus unit codes for FUT/SPC. */
@@ -33,6 +35,8 @@ export interface Tech {
 export type Perk = 'buildCost' | 'buildDays' | 'raiseCost' | 'raiseTurns';
 export const PERK_FLOOR = 0.5;
 
+/** Those who have the bomb today. */
+export const NUCLEAR_STATES: readonly string[] = ['USA', 'RUS', 'CHN', 'FRA', 'GBR', 'IND', 'PAK', 'ISR', 'PRK'];
 export const TECHS: Tech[] = [
   { id: 'procurement', name: 'Public procurement', branch: 'Industry', year: 2026, cost: 150, needs: [], says: 'Bulk contracts: every building costs 10% less.', unlocks: [], perk: { buildCost: 0.1 } },
   { id: 'prefab', name: 'Prefabrication', branch: 'Industry', year: 2026, cost: 150, needs: [], says: 'Parts made in a yard: buildings go up 20% faster.', unlocks: [], perk: { buildDays: 0.2 } },
@@ -55,6 +59,10 @@ export const TECHS: Tech[] = [
   { id: 'satellites', name: 'Satellite networks', branch: 'Science', year: 2026, cost: 250, needs: [], says: 'Imagery, signals and navigation from orbit.', unlocks: ['NXT-10'] },
   { id: 'drones', name: 'Autonomous drones', branch: 'Air', year: 2026, cost: 300, needs: [], says: 'Swarms and one-way drones.', unlocks: ['NXT-07', 'FUT-03', 'FUT-05', 'FUT-06'] },
   { id: 'spaceflight', name: 'Reusable spaceflight', branch: 'Science', year: 2030, cost: 2000, needs: ['satellites'], says: 'Routine launches; anti-satellite platforms follow.', unlocks: ['NXT-05'] },
+  { id: 'enrichment', name: 'Uranium enrichment', branch: 'Missiles', year: 2026, cost: 900, needs: [], start: [...NUCLEAR_STATES, 'IRN'], says: 'Uranium becomes fuel for a weapon. Who sees it will ask what it is for.', unlocks: ['MIL-18'] },
+  { id: 'tacticalBomb', name: 'Tactical nuclear weapon', branch: 'Missiles', year: 2026, cost: 700, needs: ['enrichment'], start: NUCLEAR_STATES, says: 'A small warhead that takes one zone and the units on it.', unlocks: ['MIL-19'] },
+  { id: 'atomicBomb', name: 'Atomic bomb', branch: 'Missiles', year: 2026, cost: 1500, needs: ['tacticalBomb'], start: NUCLEAR_STATES, says: 'A warhead that takes a town and what lies round it.', unlocks: [] },
+  { id: 'hydrogenBomb', name: 'Hydrogen bomb', branch: 'Missiles', year: 2026, cost: 4500, needs: ['atomicBomb'], start: ['USA', 'RUS', 'CHN', 'FRA', 'GBR', 'IND'], says: 'A warhead that takes a province and more.', unlocks: [] },
   { id: 'directedEnergy', name: 'Directed energy and railguns', branch: 'Missiles', year: 2032, cost: 3000, needs: ['drones'], says: 'Lasers and railguns for forces of the future.', unlocks: ['FUT-01', 'FUT-04', 'MIL-16'] },
   { id: 'fusion', name: 'Fusion power', branch: 'Power', year: 2038, cost: 8000, needs: ['datacentres'], says: 'Limitless clean power.', unlocks: ['NXT-01'] },
   { id: 'antiShip', name: 'Anti-ship missiles', branch: 'Missiles', year: 2026, cost: 120, needs: [], gen: 3.5, says: 'A missile made to find and sink ships, close to the coast.', unlocks: [] },
@@ -114,6 +122,8 @@ export const PROJECTS: Readonly<Record<string, Project>> = {
   destroyers: { demands: [plant(2)] }, navalReactors: { demands: [uni(1), plant(2)] }, submarines: { demands: [plant(2)] }, carriers: { demands: [plant(3), lived('sea', 5)] }, superCarriers: { demands: [uni(2), plant(3), lived('sea', 10)] }, missileSubs: { demands: [uni(1), plant(3)] },
   newTanks: { demands: [uni(1), plant(2), lived('tanks', 5)] }, rocketGuns: { demands: [plant(2)] },
   squadDrones: { demands: [uni(1)] }, smartRifles: { demands: [uni(1), lived('foot', 5)] },
+  enrichment: { demands: [uni(1), built(1, 'PWR-02')], uses: { URANIUM: 2 } }, tacticalBomb: { demands: [uni(1), built(1, 'MIL-18')], uses: { URANIUM: 1, BLAST: 4 } }, atomicBomb: { demands: [uni(2), built(1, 'MIL-19')], uses: { URANIUM: 2, BLAST: 6, CHIPS: 0.5 } },
+  hydrogenBomb: { demands: [uni(3), built(1, 'MIL-19')], uses: { URANIUM: 3, BLAST: 8, CHIPS: 1 }, thinks: 3 },
   paratroops: { demands: [built(1, ACADEMY_CODE)], uses: { FOOD: 200 } }, specialForces: { demands: [built(1, ACADEMY_CODE), lived('foot', 5)], uses: { FOOD: 200, CHIPS: 0.3 } },
 };
 /** Every kind of building a project asks for. */

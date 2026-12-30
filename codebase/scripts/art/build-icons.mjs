@@ -21,7 +21,7 @@ b_NXT01 mdi:white-balance-sunny@mdi:atom|b_NXT02 gi:habitat-dome|b_NXT03 mdi:tra
 b_NXT07 mdi:quadcopter@mdi:map-marker|b_NXT08 mdi:hydrogen-station|b_NXT09 mdi:molecule-co2|b_NXT10 mdi:satellite-uplink|b_AIR_BASE mdi:airplane-takeoff|b_NAVAL_YARD mdi:anchor_mdi:waves
 b_CIV04 mdi:fire-truck|b_CIV05 mdi:shield-home|b_CIV06 mdi:water-pump|b_CIV07 mdi:hammer-wrench|b_CIV08 gi:pill|b_CIV09 mdi:water-sync|b_SOC05 mdi:office-building-marker|b_SOC06 mdi:subway-variant
 b_GOV07 gi:gavel|b_GOV08 mdi:broadcast|b_GOV09 mdi:translate|b_GOV10 mdi:finance|b_GOV11 mdi:passport|b_GOV12 gi:spy|b_LIF06 mdi:soccer|b_LIF07 gi:candle-flame|b_LIF08 gi:obelisk
-b_MIL12 gi:guards|b_MIL13 gi:underground-cave|b_MIL14 gi:rank-3|b_MIL15 gi:target-dummy|b_MIL17 gi:sergeant|clock mdi:timer-sand|b_MIL16 gi:laser-turret|b_IND09 mdi:ruler-square-compass|b_IND10 gi:fertilizer-bag|b_IND11 mdi:robot
+b_MIL12 gi:guards|b_MIL13 gi:underground-cave|b_MIL14 gi:rank-3|b_MIL15 gi:target-dummy|b_MIL17 gi:sergeant|b_MIL18 gi:chemical-tank|b_MIL19 gi:nuclear-bomb|clock mdi:timer-sand|b_MIL16 gi:laser-turret|b_IND09 mdi:ruler-square-compass|b_IND10 gi:fertilizer-bag|b_IND11 mdi:robot
 b_TRN07 gi:granary|b_TRN08 mdi:forklift|b_PWR09 mdi:battery-high|b_NXT12 mdi:microscope
 b_ACADEMY gi:barracks-tent|r_wheat gi:wheat|r_rice gi:bowl-of-rice|r_maize gi:corn|r_livestock mdi:cow|r_fish gi:fishing-net
 r_sugar gi:sugar-cane|r_phosphate cart:P|r_tea mdi:tea|r_coffee gi:coffee-beans|r_cocoa gi:chocolate-bar|r_cotton gi:cotton-flower

@@ -256,10 +256,14 @@ export interface Dilemma { id: string; tpl: string; nation: string; slot: SlotId
 interface State { list: Dilemma[]; seq: number; lastMonth: number; tick: (h: number) => void; reset: () => void }
 
 /** The stories (store/stories) ask their questions here; they say what their answers are and hear which was given. */
+interface Asker { options: (tpl: string) => Opt[] | null; answered: (d: Dilemma, option: string, h: number) => void }
+/** Others that ask by a name of their own (store/nuclearLetters). */
+const askers: Asker[] = [];
+export const addAsker = (a: Asker): void => { askers.push(a); };
 let stories: { options: (tpl: string) => Opt[] | null; answered: (d: Dilemma, option: string, h: number) => void } = { options: () => null, answered: () => {} };
 export const setStories = (s: typeof stories): void => { stories = s; };
 /** The answers to a question, whoever asks it. */
-export const optionsOf = (tpl: string): readonly Opt[] => stories.options(tpl) ?? TEMPLATES.find((t) => t.id === tpl)?.options ?? [];
+export const optionsOf = (tpl: string): readonly Opt[] => stories.options(tpl) ?? askers.reduce<Opt[] | null>((o, a) => o ?? a.options(tpl), null) ?? TEMPLATES.find((t) => t.id === tpl)?.options ?? [];
 /** Put a question to the player that is not one of the templates. */
 export function raise(q: Pick<Dilemma, 'tpl' | 'nation' | 'slot' | 'title' | 'body' | 'options' | 'default' | 'ctx'>, h: number): void {
   const who = holderOf(q.nation, q.slot), s = useDilemmas.getState(), d: Dilemma = { ...q, id: `D${s.seq + 1}`, raisedBy: who.name, raisedByRole: who.role.label, at: h, deadline: h + D.deadlineDays * 24, state: 'open' };
@@ -375,7 +379,7 @@ export function choose(id: string, option: string): { ok: boolean; reason?: stri
   const result = apply(d.nation, o, d.ctx, h, d.title);
   useDilemmas.setState({ list: s.list.map((x) => (x.id === id ? { ...x, state: 'decided', chosen: option, result } : x)) });
   useTimeline.getState().record({ at: h, name: `${d.title}`, category: 'politics', nations: [d.nation], importance: 1, summary: `We chose: ${o.label}.`, detail: `${d.body} ${d.raisedBy} advised. ${result}.`, links: [] });
-  stories.answered(d, option, h);
+  stories.answered(d, option, h); for (const a of askers) a.answered(d, option, h);
   return { ok: true, result };
 }
 export const DILEMMA_IDS = TEMPLATES.map((t) => t.id);

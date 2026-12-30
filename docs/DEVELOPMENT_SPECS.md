@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-119 developments, one row each: 107 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+121 developments, one row each: 109 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -84,6 +84,8 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | MIL-13 | Command bunker | Military | $500M | 5% | 19 | 1,091 | 120 | – | – | none | – | – | – | 20 materials | – | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove; research: Hardened command | security +0.2, power -0.02 GW |
 | MIL-14 | Recruiting office | Military | $60M | 10% | 7 | 360 | 60 | – | – | none | – | – | – | 2 materials | – | service | never | 3,000,000 | 1 | not mountains, alpine peaks | power -0.002 GW |
 | MIL-15 | Training ground | Military | $300M | 6% | 14 | 900 | 200 | -0.01 | +0.2 | none | – | – | – | 12 materials | 0.5 oil | service | never | 1,000,000 | 1 | not wetland, swamp, mangrove, polar ice | power -0.004 GW |
+| MIL-18 | Enrichment plant | Military | $2.2bn | 3% | 42 | 2,200 | 900 | +0.02 | +0.1 | none | – | – | – | 88 materials, 40 ALLOY, 6 CHIPS | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; research: Uranium enrichment | security -0.2, power -0.12 GW |
+| MIL-19 | Warhead plant | Military | $3bn | 3% | 52 | 2,400 | 700 | +0.01 | +0.1 | none | – | – | – | 120 materials, 60 STEEL, 8 CHIPS | – | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; research: Tactical nuclear weapon | security -0.2, power -0.05 GW |
 | MIL-17 | Military academy | Military | $600M | 6% | 21 | 1,200 | 700 | – | – | none | – | – | – | 24 materials | 0.05 food | service | never | 1,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | power -0.01 GW |
 | MIL-16 | Laser defence site | Military | $2.4bn | 5% | 18 | 5,760 | 300 | -0.02 | +0.1 | none | – | – | – | 96 materials, 6 rare, 8 CHIPS | – | service | never | 1,000,000 | 3 | not wetland, swamp, mangrove; research: Directed energy and railguns | power -0.12 GW, defence +7% |
 | IND-01 | Steelworks | Industry | $1.4bn | 4% | 18 | 3,360 | 3,200 | +0.05 | +0.4 | none | – | 2% | 2% | 56 materials | 1.6 materials, 0.8 gas+coal | decades | 27.1 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | pollution +9, power -0.12 GW |
@@ -154,6 +156,8 @@ Notes on the rows:
 - **Shield site** (MIL-07): The small shield site (the air-defence development): a crew of guns and radar, a few hundred jobs and a little noise. Materials only to build, so a destroyed one can always be rebuilt.
 - **Large shield site** (MIL-08): The large shield site covers a region with missiles and radar: more staff, a bigger neighbour. Materials only to build.
 - **Ammunition factory** (MIL-06): Steel, brass and powder go in, and 400 tonnes of shells a turn come out.
+- **Enrichment plant** (MIL-18): It works every turn until it is told to rest, and pays for its uranium as it goes.
+- **Warhead plant** (MIL-19): What it takes for a warhead it takes turn by turn while it builds one.
 - **Steelworks** (IND-01): Smoke and shift work: thousands of jobs and a dirty sky.
 - **Recycling plant** (IND-02): What a town throws away is a mine that never runs out.
 - **Electronics plant** (IND-03): Clean, well-paid work, and the costliest of the four to build.
@@ -277,6 +281,8 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Command bunker**: Gives work to about 120 people (0% of the workforce of 1,000,000 people).
 - **Recruiting office**: Gives work to about 60 people (0% of the workforce of 1,000,000 people).
 - **Training ground**: Gives work to about 200 people (0% of the workforce of 1,000,000 people). Stirs up the province by about 0.2 points. Slows the province's growth by 0 points a year, for 8 years. Uses 500 barrels of oil a turn.
+- **Enrichment plant**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years.
+- **Warhead plant**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years.
 - **Military academy**: Gives work to about 700 people (0.2% of the workforce of 1,000,000 people). Uses 50 t of food a turn.
 - **Laser defence site**: Gives work to about 300 people (0.1% of the workforce of 1,000,000 people). Stirs up the province by about 0.1 points. Slows the province's growth by 0 points a year, for 8 years.
 - **Steelworks**: Gives work to about 3,200 people (0.8% of the workforce of 1,000,000 people). Stirs up the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. Uses 1.6K t of materials and 800 t of energy a turn.
