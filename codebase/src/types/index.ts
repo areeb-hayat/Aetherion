@@ -1,3 +1,4 @@
+import type { StockId } from '@/config/stockpiles';
 /**
  * ============================================================================
  *  AETHERION — SHARED TYPES  (one home for every cross-module shape)
@@ -74,43 +75,12 @@ export interface TextureManifest {
 
 /* ---- Map overlays --------------------------------------------------------*/
 export type OverlayId =
-  | 'sovereignty'
-  | 'diplomatic'
-  | 'coalition'
-  | 'gdp'
-  | 'population'
-  | 'religion'
-  | 'culture'
-  | 'wish'
-  | 'content'
-  | 'support'
-  | 'industrial'
-  | 'military'
-  | 'sides'
-  | 'resource'
-  | 'tension'
-  | 'trade'
-  | 'intelligence'
-  | 'ideology'
-  | 'terrain'
-  | 'satellite'
-  | 'fallout';
-
-/** Context handed to every overlay color function (extended as systems land). */
-export interface OverlayContext {
-  nationsById: Map<string, Nation>;
-}
-
-export interface OverlayDef {
-  id: OverlayId;
-  label: string;
-  short: string; // 1–3 char toolbar glyph/abbreviation
-  hint: string;
-  /** Pure: province + context -> hex color. Cached per tick by the renderer. */
-  colorFor: (province: Province, ctx: OverlayContext) => string;
-  /** True once the overlay is backed by real simulation data (Phase 1: only sovereignty). */
-  live: boolean;
-}
+  | 'sovereignty' | 'diplomatic' | 'coalition' | 'government' | 'intelligence'
+  | 'population' | 'growth' | 'culture' | 'religion' | 'content' | 'support' | 'wish'
+  | 'gdp' | 'worth' | 'leaves' | 'jobs' | 'industrial'
+  | 'terrain' | 'season' | 'resource' | 'roads' | 'health'
+  | 'sides' | 'units' | 'military' | 'fallout'
+  | `good:${StockId}`;
 
 /* ---- Notifications (subset of TDD Ch.09 for Phase 1) --------------------*/
 export type Severity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'INFO';

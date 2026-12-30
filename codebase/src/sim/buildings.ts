@@ -41,6 +41,7 @@ export function groundWhyNot(kind: string, p: Province): string | null {
   if (def.water === 'coast' && !coast) return `${kind} needs a coast`;
   if (def.water === 'river' && !river) return `${kind} needs a navigable river`;
   if (def.water === 'water' && !coast && !river) return `${kind} needs a coast or a river`;
+  if (def.water === 'bank' && !zonesOf(p.id).some((z) => z.g.includes('river'))) return `${kind} needs a zone beside a river`;
   if (def.minPop && p.data.population < def.minPop) return `${kind} needs a town of ${def.minPop.toLocaleString('en')} people`;
   return null;
 }

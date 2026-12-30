@@ -33,7 +33,6 @@ const billOf = (pid: number, share: number): number => { const v = madeIn(pid) *
 
 /* ---- where it can happen ------------------------------------------------------------------------------------------------------------------------- */
 
-const water = (pid: number): boolean => zonesOf(pid).some((z) => z.g.includes('river') || z.g.includes('coast'));
 const port = (pid: number): boolean => { const p = get(pid); return !!p && provinceCoastal(p) && p.data.population >= PLACE.strike.people && zonesOf(pid).some((z) => z.g.includes('urban')); };
 const bigCity = (pid: number): boolean => (get(pid)?.data.population ?? 0) >= PLACE.fair.people && zonesOf(pid).some((z) => z.g.includes('urban'));
 /** A free zone where works for it could stand, and what could be found there. */
@@ -43,7 +42,7 @@ function groundFor(pid: number, key: string): { zone: number; res: string } | nu
   const res = PLACE.find.res.filter((r) => !has.has(r) && worksFor(r)); if (!res.length) return null;
   return { zone: free[Math.floor(unit(key, 'zone') * free.length)].id, res: res[Math.floor(unit(key, 'res') * res.length)] };
 }
-const FITS: Record<PlaceKind, (pid: number) => boolean> = { flood: water, strike: port, find: (p) => !!groundFor(p, 'any'), fair: bigCity };
+const FITS: Record<PlaceKind, (pid: number) => boolean> = { strike: port, find: (p) => !!groundFor(p, 'any'), fair: bigCity };
 
 /** Somewhere of theirs it can happen: the more people, the sooner. */
 function placeFor(nation: string, kind: PlaceKind, key: string, h: number): number | null {
@@ -56,11 +55,11 @@ function placeFor(nation: string, kind: PlaceKind, key: string, h: number): numb
   }
   return null;
 }
-function kindFor(key: string): PlaceKind { const all = Object.entries(PLACE.odds) as [PlaceKind, number][]; let at = unit(key, 'kind') * all.reduce((t, [, w]) => t + w, 0); for (const [k, w] of all) if ((at -= w) <= 0) return k; return 'flood'; }
+function kindFor(key: string): PlaceKind { const all = Object.entries(PLACE.odds) as [PlaceKind, number][]; let at = unit(key, 'kind') * all.reduce((t, [, w]) => t + w, 0); for (const [k, w] of all) if ((at -= w) <= 0) return k; return 'fair'; }
 
 /* ---- it happens ---------------------------------------------------------------------------------------------------------------------------------- */
 
-const TPL: Record<Exclude<PlaceKind, 'find'>, string> = { flood: 'disaster', strike: 'dock-strike', fair: 'city-fair' };
+const TPL: Record<Exclude<PlaceKind, 'find'>, string> = { strike: 'dock-strike', fair: 'city-fair' };
 const upset = (pid: number, by: number) => usePoliticsStore.getState().addResentment(pid, by);
 
 /** Let it happen there now. */
@@ -69,20 +68,18 @@ export function happenAt(kind: PlaceKind, pid: number, h: number): Happening | n
   const found = kind === 'find' ? groundFor(pid, id) : null; if (kind === 'find' && !found) return null;
   const me = playerActor(), x: Happening = { id, kind, pid, nation: n, from: h, until: h + PLACE.turns[kind] * WEEK, ...(found ? { res: found.res } : {}) };
   useHappenings.setState((s) => ({ list: [...s.list.filter((y) => y.nation === me).slice(-60), ...s.list.filter((y) => y.nation !== me).slice(-90), x], ...(found ? { finds: [...s.finds, { pid, ...found, points: PLACE.find.points }] } : {}) }));
-  if (kind === 'flood') { shake(pid, -PLACE.flood.takes); upset(pid, PLACE.flood.anger); }
   if (kind === 'strike') upset(pid, PLACE.strike.anger);
   if (kind === 'fair') shake(pid, PLACE.fair.leaves);
   if (n === me) {
-    useTimeline.getState().record({ at: h, links: [], detail: '', category: kind === 'flood' ? 'disaster' : kind === 'strike' ? 'politics' : 'economy', name: titleOf(x), nations: [n], summary: wordsOf(x), importance: 1 });
+    useTimeline.getState().record({ at: h, links: [], detail: '', category: kind === 'strike' ? 'politics' : 'economy', name: titleOf(x), nations: [n], summary: wordsOf(x), importance: 1 });
     if (kind === 'find') useNotificationStore.getState().push({ id: `found:${id}`, gameDate: gameDate(h), category: 'ECONOMY', severity: 'MEDIUM', headline: titleOf(x), detail: wordsOf(x), provinceId: pid } as never);
     // asked on the desk when there is room on it; its answer always waits on the place's own card as well
     else if (dilemmas().length + homePolitics().asking() < deskRoom() - 1) raise({ tpl: TPL[kind], nation: n, slot: 'interior', title: titleOf(x), body: wordsOf(x), options: optionsOf(TPL[kind]).map((o) => ({ id: o.id, label: o.label, says: o.says })), default: 'leave', ctx: { place: id } }, h);
   } else if (!x.done && kind !== 'find' && unit(id, 'help') < 0.7) settle(id, n);
   return x;
 }
-export const titleOf = (x: Happening): string => ({ flood: `A flood in ${name(x.pid)}`, strike: `The port of ${name(x.pid)} stands still`, find: `${resourceById.get(x.res ?? '')?.name ?? 'Something'} found in ${name(x.pid)}`, fair: `A great fair in ${name(x.pid)}` })[x.kind];
+export const titleOf = (x: Happening): string => ({ strike: `The port of ${name(x.pid)} stands still`, find: `${resourceById.get(x.res ?? '')?.name ?? 'Something'} found in ${name(x.pid)}`, fair: `A great fair in ${name(x.pid)}` })[x.kind];
 export const wordsOf = (x: Happening): string => ({
-  flood: `The water rose in the night. Towns in ${name(x.pid)} are under it, and one part in twenty of what the province makes is gone.`,
   strike: `The dockers of ${name(x.pid)} have put down their tools for better pay. Every turn it lasts, the province makes less.`,
   find: `Engineers drilling in ${name(x.pid)} have found ${(resourceById.get(x.res ?? '')?.name ?? 'something').toLowerCase()}. Nothing comes of it until works stand on that zone.`,
   fair: `Traders and visitors from everywhere fill ${name(x.pid)} for ${PLACE.turns.fair} turns.`,
@@ -91,24 +88,23 @@ export const wordsOf = (x: Happening): string => ({
 export const costOf = (x: Happening): number => (x.kind === 'find' ? 0 : billOf(x.pid, PLACE[x.kind].cost));
 
 /** What the card's own button says and does. */
-const WHAT = { flood: { id: 'relief', label: 'Send help' }, strike: { id: 'pay', label: 'Pay what they ask' }, fair: { id: 'great', label: 'Make it a great one' } } as const;
+const WHAT = { strike: { id: 'pay', label: 'Pay what they ask' }, fair: { id: 'great', label: 'Make it a great one' } } as const;
 export function offerOf(x: Happening): { label: string; cost: number; run: () => { ok: boolean; reason?: string } } | null {
   const me = playerActor(); if (x.done || x.nation !== me || x.kind === 'find') return null;
   const { id, label } = WHAT[x.kind], cost = costOf(x);
   return { label, cost, run: () => {
     const asked = dilemmas().find((d) => d.ctx.place === x.id); if (asked) return choose(asked.id, id);
     if (useSimStore.getState().treasury < cost) return { ok: false, reason: 'The treasury cannot pay for it' };
-    const o = optionsOf(TPL[x.kind as 'flood']).find((y) => y.id === id)!; applyFx(me!, o.fx(me!, { place: x.id }), useSimStore.getState().gameHours, titleOf(x), o.label); return { ok: true };
+    const o = optionsOf(TPL[x.kind as 'strike']).find((y) => y.id === id)!; applyFx(me!, o.fx(me!, { place: x.id }), useSimStore.getState().gameHours, titleOf(x), o.label); return { ok: true };
   } };
 }
 /** Help, pay, or make it great. The money of the others comes out of their own treasury; ours is taken by whoever asked us. */
 export function settle(id: string, by: string): boolean {
   const x = S().list.find((y) => y.id === id); if (!x || x.done || x.kind === 'find') return false;
   if (by !== playerActor() && !aiPay(by, costOf(x))) return false;
-  if (x.kind === 'flood') { shake(x.pid, PLACE.flood.helped); upset(x.pid, -PLACE.flood.anger); }
   if (x.kind === 'strike') upset(x.pid, -PLACE.strike.anger);
   if (x.kind === 'fair') shake(x.pid, PLACE.fair.great - PLACE.fair.leaves);
-  const h = S().week * WEEK; if (by === playerActor()) useDilemmas.setState((s) => ({ list: s.list.map((d) => (d.ctx.place === id && d.state === 'open' ? { ...d, state: 'decided', chosen: WHAT[x.kind as 'flood'].id } : d)) }));
+  const h = S().week * WEEK; if (by === playerActor()) useDilemmas.setState((s) => ({ list: s.list.map((d) => (d.ctx.place === id && d.state === 'open' ? { ...d, state: 'decided', chosen: WHAT[x.kind as 'strike'].id } : d)) }));
   useHappenings.setState((s) => ({ list: s.list.map((y) => (y.id === id ? { ...y, done: true, ...(y.kind === 'strike' ? { until: Math.max(y.from + 1, Math.min(y.until, h + 1)) } : {}) } : y)) }));
   return true;
 }

@@ -3,6 +3,7 @@
  * exactly along their borders; and what lies in the ground (oil, wheat, coal, iron, cotton), painted by the shader, never an icon.
  */
 import * as THREE from 'three';
+import { SNOW } from '@/config/seasons';
 import { COMMON, type Shared } from './glsl';
 import { GROUND, lin, HOLDS, KINDS, PALETTE, STEP, WATER_Y, SIDES, type Hold, type Side } from './look';
 import patch from './patch.json';
@@ -90,9 +91,9 @@ G town(vec2 p, vec3 base, float mask, float seed, float px){ G g; float a=seed*1
 G paved(vec2 p, vec3 base, float d, float seed, float px, vec3 A, vec3 B, vec3 C){ G g; vec2 q=turn(0.52)*p, id=floor(q/1.9), f=(fract(q/1.9)-0.5)*1.9; float w=px*0.7+0.008, on=smoothstep(1.0-w,1.0+w,d), kerb=smoothstep(0.86-w,0.86+w,d)*(1.0-on), joint=1.0-smoothstep(0.02+px*0.4,0.05+px*0.7,0.95-max(abs(f.x),abs(f.y))); vec3 c=mix(A,B,hash(id+seed*7.0)*0.6+0.3*(fbm(p*0.35+seed)-0.3)); c*=1.0-joint*0.24*(1.0-smoothstep(0.10,0.3,px)); c=mix(c,C,smoothstep(0.60,0.85,fbm(p*0.22+seed*5.0))*0.3); g.c=mix(base,c,on); g.c=mix(g.c,vec3(0.66,0.61,0.50),kerb*0.9); g.s=vec2(0); g.rough=0.85; g.metal=0.0; g.on=max(on,kerb); return g; }
 `;
 export const VERT = /* glsl */ `
-attribute vec4 aZone; attribute vec4 aAt; attribute vec3 aTone; attribute float aTop; uniform float uBend; // uBend: how the ground falls away with the globe (0 on the table)
+attribute vec4 aZone; attribute vec4 aAt; attribute vec3 aTone; attribute float aTop; attribute vec2 aCold; flat varying vec2 vCold; uniform float uBend; // uBend: how the ground falls away with the globe (0 on the table)
 varying vec3 vP, vL, vN; flat varying vec4 vZone, vAt; flat varying vec3 vTone; varying float vTop;
-void main(){ vL=position; vec3 q=position; q.y-=dot(q.xz,q.xz)*uBend; vP=(modelMatrix*vec4(q,1.0)).xyz; vN=mat3(modelMatrix)*normal; vZone=aZone; vAt=aAt; vTone=aTone; vTop=aTop; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0); }`;
+void main(){ vL=position; vec3 q=position; q.y-=dot(q.xz,q.xz)*uBend; vP=(modelMatrix*vec4(q,1.0)).xyz; vN=mat3(modelMatrix)*normal; vZone=aZone; vAt=aAt; vTone=aTone; vTop=aTop; vCold=aCold; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.0); }`;
 /** Only on the world's map (world/ground.ts): whose land it is now, the province under the pointer, and the maps that colour whole provinces. */
 const WORLD = /* glsl */ `
 uniform sampler2D tSides, tColours, tPalette, tWaste, tNation; uniform float uWide, uPlain, uHoverId, uSelId, uHiNation; uniform vec3 uBrass;
@@ -108,7 +109,7 @@ ${WORLD}
 uniform vec3 uSides[${SIDES.length}];
 #endif
  uniform int uKind[${HOLDS.length}];
-varying vec3 vP, vL, vN; flat varying vec4 vZone, vAt; flat varying vec3 vTone; varying float vTop; // vL: the place on its own piece of ground. vZone: first edge, how many, what lies in it, seed. vAt: centre, radius, height of the zone
+varying vec3 vP, vL, vN; flat varying vec4 vZone, vAt; flat varying vec3 vTone; flat varying vec2 vCold; varying float vTop; // vL: the place on its own piece of ground. vZone: first edge, how many, what lies in it, seed. vAt: centre, radius, height of the zone
 ${RES}
 void main(){
   vec3 N=normalize(vN), c=vTone; float px=length(fwidth(vP.xz)), rough=0.95, metal=0.0, wet=0.0; vec2 p=vL.xz; vec3 glow=vec3(0);
@@ -144,7 +145,9 @@ void main(){
     vec4 own=texelFetch(tSides,spot(mine),0); float held=own.g; { float part=0.0, by=0.0; if(abs(own.g-own.r)>0.5){ part=0.5; by=own.g; } else if(own.b>0.5){ part=0.5*own.a; by=own.b; }
       // ground held by another, or being taken: strips of card in the colour of who is there, as wide as the taking has come
       if(part>0.0&&uPlain<0.5){ float z=exp2(ceil(log2(max(px*17.0,1.5)))), f=fract((p.x+p.y)*0.7071/z), e=px/z; float on=smoothstep(0.0,e,f)*(1.0-smoothstep(part,part+e,f)); vec3 sc=card(by)*(1.0+S.r*uGrain*0.16); c=mix(c,sc,on*0.62); } }
-    { vec4 w=texelFetch(tWaste,ivec2(int(mine+0.5)%4096,int(mine+0.5)/4096),0); c=mix(c,vec3(dot(c,vec3(0.333)))*vec3(0.55,0.49,0.45),w.r*0.85); }
+    { vec4 w=texelFetch(tWaste,ivec2(int(mine+0.5)%4096,int(mine+0.5)/4096),0); c=mix(c,vec3(dot(c,vec3(0.333)))*vec3(0.55,0.49,0.45),w.r*0.85);
+      // snow: thin at first and in patches, then over everything; the cut of the sheets and what has been laid on the ground still show through
+      float cx=clamp((${SNOW.from.toFixed(1)}-(w.b*80.0-40.0-vCold.x))/${(SNOW.from - SNOW.full).toFixed(1)},0.0,1.0), lie=cx*cx*(3.0-2.0*cx)*vCold.y; if(lie>0.01){ float on=smoothstep(0.0,0.22,lie*1.22-fbm(p*0.32+seed*7.0)*0.9)*smoothstep(0.1,0.5,bank); c=mix(c,vec3(0.86,0.89,0.90)*(0.94+0.08*S.a),on*(worked>0.5?0.72:0.9)); rough=mix(rough,0.95,on); metal*=1.0-on; } }
     // the maps that ask something of a whole province: its own flat colour, the ground still under it
     if(uPlain>0.0){ vec3 pc=pow(texelFetch(tPalette,spot(mine),0).rgb,vec3(2.2)); c=mix(c,pc*(0.92+0.10*S.a)*(1.0+S.r*uGrain*0.10),uPlain*0.86); rough=mix(rough,0.95,uPlain); metal*=1.0-uPlain; }
     if(uHiNation>0.5) c*=abs(texelFetch(tNation,spot(mine),0).r-uHiNation)<0.5?1.12:0.55;

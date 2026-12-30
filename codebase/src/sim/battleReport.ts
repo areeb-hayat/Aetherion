@@ -12,7 +12,7 @@ import type { UnitType } from '@/config/units';
 
 export type Side = 'a' | 'd';
 /** Everything that can tilt a day's fire, as the fight's own multipliers. */
-export type Cause = 'numbers' | 'supply' | 'skill' | 'arms' | 'air' | 'flank' | 'reserves' | 'surprise' | 'landing' | 'ground' | 'works' | 'mines' | 'streets' | 'luck' | 'upset';
+export type Cause = 'numbers' | 'supply' | 'skill' | 'arms' | 'air' | 'flank' | 'reserves' | 'surprise' | 'landing' | 'ground' | 'works' | 'mines' | 'streets' | 'snow' | 'luck' | 'upset';
 export type StoryKey = 'ambush' | 'landing' | 'drop' | 'storm' | 'rain' | 'clear' | 'sky' | 'reserves' | 'stalemate' | 'upset' | 'tide' | 'breaks' | 'yields' | 'caught' | 'surrenders' | 'destroyed' | 'breakout' | 'city' | 'sighted' | 'port' | 'sunk';
 export interface StoryEvent { at: number; k: StoryKey; side?: Side; name?: string; to?: string }
 export interface Soldier { name: string; type: UnitType; nation: string; side: Side; lost: number; gone?: true; /** Left the fight for port. */ fled?: true; /** Its worth in the field on the day it came: strength lost in the fight is an outcome, not a cause. */ worth: number }
@@ -52,6 +52,7 @@ const SAYS: Record<Cause, [string, string]> = {
   ground: ['The ground was on our side.', 'The ground was on their side.'],
   works: ['Our fortifications held them up.', 'Their fortifications held us up.'],
   mines: ['They had to cross our minefields.', 'We had to cross their minefields.'],
+  snow: ['The snow held them back.', 'The snow held us back.'],
   streets: ['Street by street, their fire counted for less.', 'Street by street, our fire counted for less.'],
   luck: ['Luck was with us.', 'Luck was with them.'],
   upset: ['Against the odds, everything went right for us at once.', 'Against the odds, everything went right for them at once.'],

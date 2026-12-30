@@ -3,6 +3,9 @@
  * stand and takes the losses off them; `playOut` calls it for days on end with copies of the same brigades and other luck, and counts how often the attacker wins. What is
  * promised is what happens, but for the luck.
  */
+import { SNOW } from '@/config/seasons';
+import { snowIn } from '@/sim/seasons';
+import type { TerrainId } from '@/config/terrain';
 import { engineersAt } from '@/store/unitStore';
 import { jobOf } from '@/config/unitJobs';
 import { work } from '@/sim/buildingChannel';
@@ -54,6 +57,8 @@ export interface Field {
   froms: number;
   /** Multiplier on the attackers' fire in the streets of a surrounded city (1: no such thing). */
   streets: number;
+  /** ...and over ground that lies under snow (1: none lies there). */
+  snow: number;
   /** The first day only: defenders nobody had seen; troops coming ashore, and what that leaves of their fire. */
   ambush: boolean; ashore: number;
   unsure: number;
@@ -139,6 +144,7 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
       fort: sameSide(defender, holder) ? fort + work.duty(holder, 'fight', pid) : 0, mines: sameSide(defender, holder) ? (useUnitStore.getState().mines[pid] ?? 0) * (attackers.some((a) => jobOf(a)?.engineers) ? 0.3 : 1) : 0,
       supportA, supportD, skyA, skyD, shieldA: shieldOver(pid, isAtt), shieldD: shieldOver(pid, isDef), froms: froms.length,
       streets: x.city ? assaultFire(hands.length ? hands.reduce((n, u) => n + skillOf(u, 'siege', gameHours), 0) / hands.length : null) : 1,
+      snow: 1 - (z ? snowIn(pid, gameHours, z.t) * (SNOW.march[z.t as TerrainId] ? SNOW.fire.high : SNOW.fire.plain) * (attackers.reduce((n, a) => n + (jobOf(a)?.climbs ? SNOW.climbers : 1), 0) / attackers.length) : 0),
       ambush: !!x.ambush, ashore, unsure: unsureOf(attacker, holder),
     };
   };
@@ -165,7 +171,7 @@ export function reckon(b: Battlefield, f: Field, attackers: readonly Unit[], hol
   const lot = 1 + ZONE_WAR.fortune * (roll(`${fate}|a`) + roll(`${fate}|b`) - 1), airA = 1 + airBonus(f.skyA, f.skyD, f.shieldD), airD = 1 + airBonus(f.skyD, f.skyA, f.shieldA), flank = flankBonus(f.froms), luckA = swing(`${seed}|a`, unc) * lot, luckD = swing(`${seed}|d`, unc) / lot;
   const freshA = reserveFire(attackers.reduce((n, u) => n + u.strength, 0), tide?.start ?? 0, tide?.resA ?? 0), freshD = reserveFire(holders.reduce((n, u) => n + u.strength, 0), tide?.startD ?? 0, tide?.resD ?? 0);
   const day = dayOfBattle(attF, defF, f.cls, f.fort, f.supportA, f.supportD, ambush ? DETECTION.ambush : 1, ashore, f.ground, {
-    attackerFire: mixA * airA * flank * freshA * luckA * (weakIsAtt ? up : 1) * sky * f.streets, defenderFire: mixD * airD * freshD * luckD * (weakIsAtt ? 1 : up) * sky, mines: f.mines,
+    attackerFire: mixA * airA * flank * freshA * luckA * (weakIsAtt ? up : 1) * sky * f.streets * f.snow, defenderFire: mixD * airD * freshD * luckD * (weakIsAtt ? 1 : up) * sky, mines: f.mines,
   });
   return { day, bad, ambush, ashore, compA, compD, mixA, mixD, airA, airD, flank, freshA, freshD, luckA, luckD, up, weakIsAtt };
 }

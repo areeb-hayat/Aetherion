@@ -940,6 +940,15 @@ From the third message, also mine:
 - Razing (13c): the window offers three fates (move within the country, drive over the border, kill), shows the numbers and what each government would do, and asks twice. Not possible in our own capital, nor against the greater part of our own people.
 - Sanctions (13c): a government speaks from 32 points, puts on sanctions from 46, stops all trade from 66; words after one turn, the first to act after two, those who follow them from five; it fades in 2 to 8 years, faster once the land is given back, those who suffered are paid, or another government rules.
 - Founding (13c): 5,000 to 400,000 people from another province of ours, at most a quarter of it; they bring their people and faith along. On taken land it counts as a crime.
+- Seasons go by the calendar and by latitude; the warm current keeps western Europe mild. A country has one season on the turn button: that of where most of its people live.
+- Farms give a third more in late summer and a third less in spring; stores at the start hold what the first winter takes.
+- Disasters: one that needs you about every twenty to forty turns in a large country, one in seven of them terrible. The old small floods among the events of a place are gone; floods are disasters now.
+- A brigade that helps after a disaster cannot march for two turns. Doing nothing costs approval, helping brings some.
+- New building: the river wall, on a zone at any river; it takes most of a flood away.
+- The northern seas freeze in the coldest weeks: ships crawl behind an ice-breaker, no harbour is shut altogether.
+- Views of the map count over the whole world, so a poor country looks pale on the map of output. The header's people and money still show our own country in its own steps.
+- 'What it is worth' is a year's output, a year of what its ground gives at calm prices, and what its buildings cost.
+- A country to be released must hang together, may not take the capital and not most of our people.
 
 ---
 

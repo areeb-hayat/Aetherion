@@ -4,18 +4,19 @@
  */
 /** What a building does for its province, its neighbours or its country, beyond the figures every building has. `by`: how much one of them does; `most`: all of them together. */
 export type Duty =
-  /** here */ 'harm' | 'dead' | 'works' | 'study' | 'fight' | 'town' | 'drill' | 'settle'
+  /** here */ 'harm' | 'dead' | 'dike' | 'works' | 'study' | 'fight' | 'town' | 'drill' | 'settle'
   /** the whole country */ | 'fever' | 'healAll' | 'weary' | 'influence' | 'agents' | 'guard' | 'catch' | 'smugglers' | 'men' | 'food' | 'sun' | 'closer' | 'mend' | 'officers';
 export interface DutyRow { key: Duty; by: number; most: number; /** Where it is felt: its province, the next ones too, or the whole country. */ wide: 'here' | 'near' | 'land'; says: string }
 const du = (key: Duty, by: number, most: number, wide: DutyRow['wide'], says: string): DutyRow => ({ key, by, most, wide, says });
 export const DUTIES: Readonly<Record<string, readonly DutyRow[]>> = {
   'CIV-01': [du('fever', 0.05, 0.3, 'land', 'Epidemics are 5% rarer for each hospital')],
   'CIV-04': [du('harm', 0.35, 0.35, 'here', 'Strikes and disasters do 35% less damage to buildings here')],
-  'CIV-05': [du('dead', 0.5, 0.5, 'here', 'Half as many civilians die when this province is struck')],
+  'CIV-05': [du('dead', 0.5, 0.5, 'here', 'Half as many civilians die here, in strikes and in disasters')],
   'CIV-06': [du('fever', 0.04, 0.3, 'land', 'Clean water: epidemics are 4% rarer')],
   'CIV-07': [du('works', 0.2, 0.2, 'near', 'Factories here and next door work 20% faster')],
   'CIV-08': [du('healAll', 0.15, 0.3, 'land', 'The wounded return 15% sooner, everywhere'), du('fever', 0.15, 0.3, 'land', 'Epidemics are 15% rarer')],
   'CIV-09': [du('food', 0.02, 0.08, 'land', 'Water for the fields: 2% more food')],
+  'CIV-10': [du('dike', 0.7, 0.7, 'here', 'Floods here do 70% less harm')],
   'GOV-07': [du('settle', 0.03, 0.03, 'near', 'Captured land here and next door comes to terms with us faster')],
   'GOV-08': [du('guard', 0.02, 0.08, 'land', 'Foreign agents are caught more often')],
   'GOV-09': [du('influence', 1, 3, 'land', '1 more Influence every turn')],

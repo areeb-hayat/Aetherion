@@ -8,6 +8,7 @@
  *  A raider may slip through a screen or be caught (seeded). Nothing here reads a store: the order, preview and refusal code call it with what they know.
  */
 import { HOP_COST, HOP_LINK, HOP_WEAK, SEASON_MOVE, SUPPLY, WEATHER, MORALE, type Season } from '@/config/combatDictionary';
+import { SNOW as SNOWS } from '@/config/seasons';
 import type { TerrainId } from '@/config/terrain';
 import { roll } from '@/sim/luck';
 
@@ -23,10 +24,12 @@ const MUD: ReadonlySet<TerrainId> = new Set(['SWAMP', 'WETLAND', 'MANGROVE', 'RA
 const SNOW: ReadonlySet<TerrainId> = new Set(['TUNDRA', 'POLAR', 'ALPINE']);
 
 /** The season for a latitude (degrees, north positive) on a game day: a southern country's winter is a northern one's summer; the tropics keep two seasons (dry and wet) and count as summer and autumn. */
+/** The day of the year of the calendar (365 and a quarter), counted in 360. */
+export const yearDay = (h: number): number => (((h / 24) % 365.2425) * 360) / 365.2425;
 export function seasonOf(latitude: number, gameHours: number): Season {
-  const day = Math.floor(gameHours / 24) % 360;
+  const day = yearDay(gameHours);
   const north: Season = day < 90 ? 'winter' : day < 180 ? 'spring' : day < 270 ? 'summer' : 'autumn';
-  if (Math.abs(latitude) < 15) return day % 360 < 180 ? 'summer' : 'autumn';
+  if (Math.abs(latitude) < 15) return day < 180 ? 'summer' : 'autumn';
   if (latitude >= 0) return north;
   return ({ winter: 'summer', spring: 'autumn', summer: 'winter', autumn: 'spring' } as Record<Season, Season>)[north];
 }
@@ -76,8 +79,8 @@ export function hunger(mob: SupplyMob, hungry: number): { morale: number; bleed:
 /** What is left of what a brigade carries after a day: full again where its line holds and the stores at home can pay. */
 export const carriedAfter = (left: number | undefined, days: number, fed: boolean): number | undefined => { if (fed) return undefined; const n = (left ?? SUPPLY.carries) - days / 7; return n < 0.01 ? 0 : n; };
 /** What a brigade in enemy land takes from home in a turn, `stages` along its line. */
-export function abroadBag(mob: string, strength: number, stages: number): { OIL: number; FOOD: number } {
-  const far = Math.min(SUPPLY.abroad.most, 1 + SUPPLY.abroad.perStage * Math.max(0, stages));
+export function abroadBag(mob: string, strength: number, stages: number, /** How much snow lies there, 0 to 1. */ snow = 0): { OIL: number; FOOD: number } {
+  const far = Math.min(SUPPLY.abroad.most, 1 + SUPPLY.abroad.perStage * Math.max(0, stages)) * (1 + SNOWS.supply * snow);
   return { OIL: (SUPPLY.abroad.oil[mob] ?? 0) * strength * far, FOOD: SUPPLY.abroad.food * strength * far };
 }
 

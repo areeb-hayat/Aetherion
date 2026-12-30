@@ -33,6 +33,10 @@ import { FxLayer } from '@/features/fx/FxLayer';
 import { FxDevPanel } from '@/features/fx/FxDevPanel';
 import { HeldZones } from '@/features/map/HeldZones';
 import { StrikeZones } from '@/features/map/StrikeZones';
+import { DisasterLayer } from '@/features/map/DisasterLayer';
+import { PickBar } from '@/features/map/PickBar';
+import { usePickLand } from '@/store/pickLand';
+import { ViewKey, ViewLayer } from '@/features/map/ViewLayer';
 import { CoverLayer } from '@/features/map/CoverLayer';
 import { RangeRings } from '@/features/map/RangeRings';
 import { UnitGallery } from '@/features/units3d/Gallery';
@@ -132,6 +136,7 @@ export default function App() {
   const playerNation = useSessionStore((s) => s.playerNation);
   const worldLoaded = useWorldStore((s) => s.loaded);
   const [hudVisible, setHudVisible] = useState(true);
+  const picking = usePickLand((s) => !!s.now);
   const asked = useUIStore((s) => s.subject !== null);
 
   // The clock belongs to a campaign: it is set when one opens and stands still until a turn is ended.
@@ -274,6 +279,9 @@ export default function App() {
       {playing && <Travellers />}
       {playing && <RangeRings />}
       {playing && <HeldZones />}
+      {playing && <ViewLayer />}
+      {playing && <PickBar />}
+      {playing && <DisasterLayer />}
       {playing && <CoverLayer />}
       {playing && <StrikeZones />}
       {import.meta.env.DEV && location.search.includes('units') && <UnitGallery />}
@@ -290,7 +298,7 @@ export default function App() {
 
       {/* In-game HUD */}
       <AnimatePresence>
-        {playing && hudVisible && (
+        {playing && hudVisible && !picking && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -302,6 +310,7 @@ export default function App() {
             {/* the figures top left, the end of the turn top right, the table bottom left, what a figure or a view opens at the right: the rest is map (docs/DESIGN.md) */}
             <TopBar />
             <TurnCorner onMenu={openGameMenu} />
+            <div className="pointer-events-none absolute left-3 top-36 z-10"><ViewKey /></div>
             <div className="dock-room pointer-events-none absolute z-10 flex items-start justify-end"><Dock /></div>
             <Table />
             <OrderNotes />

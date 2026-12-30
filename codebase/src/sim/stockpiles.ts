@@ -16,6 +16,7 @@
  *  scaled each turn by (world baseline use now / at year zero). Peace never starves the world; war does.
  *  Everything here is a function of state that is saved, so a reloaded game flows exactly as the running one.
  */
+import { barnsAtStart, harvestOf, heatingOf } from '@/sim/seasons';
 import { work } from '@/sim/buildingChannel';
 import { foundPoints } from '@/sim/findsChannel';
 import { angryYield, atHome } from '@/sim/homeChannel';
@@ -307,6 +308,8 @@ function baselineAt(years: number, s: Shares): Baseline {
 export interface Inputs {
   /** The share of every harvest in the world a nuclear winter takes. */
   dark?: number;
+  /** The hour, for the seasons: the harvest and what warms us (sim/seasons). Left out: the middle of the year. */ at?: number;
+  /** Fields that give less now, by province (droughts, floods, fires): the share that is gone. */ crops?: ReadonlyMap<number, number>;
   years: number;
   /** province -> who holds it, where that is not its owner. */
   control: Readonly<Record<number, string>>;
@@ -438,6 +441,9 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     rowOf(x.holder)[k] += all * part(x.holder);
   }
 
+  // ...and fields under water, burnt or dry give less
+  for (const [pid, lost] of inp.crops ?? []) { const y = g.at.get(pid), owner = g.ownerOf.get(pid); if (!y || !owner) continue; const from = inp.control[pid] ?? owner; rowOf(from)[STOCK_AT.FOOD] -= y[STOCK_AT.FOOD] * lost * (from === owner ? 1 : OCCUPIED.yield * angryYield(pid)); }
+
   // ...and a deposit that was struck flat gives nobody anything until it is put right
   for (const x of inp.down ?? []) {
     const owner = g.ownerOf.get(x.pid), k = FEEDS.get(x.res);
@@ -453,7 +459,7 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
   for (const n of new Set([...use.keys(), ...made.keys()])) {
     const m = made.get(n) ?? new Float64Array(N);
     for (let k = 0; k < N; k++) m[k] = Math.max(0, m[k]) * (STOCK_USE[STOCK_IDS[k]] ? grown[k] : 1);
-    m[STOCK_AT.FOOD] *= (1 + oreOf(n, 'phosphate') + stepGain(n, 'food') + work.duty(n, 'food')) * (1 - (inp.dark ?? 0)); // fertiliser for all its farms
+    m[STOCK_AT.FOOD] *= (1 + oreOf(n, 'phosphate') + stepGain(n, 'food') + work.duty(n, 'food')) * (1 - (inp.dark ?? 0)) * (inp.at === undefined ? 1 : harvestOf(n, inp.at)); // fertiliser for all its farms, and the season
     const less = spared.get(n);
     const base = Float64Array.from(use.get(n) ?? new Float64Array(N)); // a copy: a dependency's use is added to it below, and the baseline is kept for the day
     // beyond its baseline: what units raised this campaign burn, and the tempo of a war on all its forces
@@ -463,9 +469,10 @@ export function computeFlows(inp: Inputs): Map<string, Flow> {
     const army = mil.get(n);
     const built = inp.built?.get(n), make = Float64Array.from(inp.making?.get(n) ?? new Float64Array(N));
     const who = { people: new Float64Array(N), old: new Float64Array(N), fires: new Float64Array(N), forces: new Float64Array(N), built: new Float64Array(N) }, stood = old.get(n), alive = inp.alive?.get(n) ?? 1, fires = inp.fires?.get(n);
+    const cold = inp.at === undefined ? 1 : heatingOf(n, inp.at);
     if (fires) { who.fires[STOCK_AT.POWER] = fires.POWER; who.fires[STOCK_AT.OIL] = fires.OIL; }
     for (let k = 0; k < N; k++) {
-      const a = army ? army[k] : 0; who.old[k] = stood ? stood[k] : 0; who.people[k] = base[k] - a - who.old[k]; who.built[k] = built ? built[k] : 0;
+      const a = army ? army[k] : 0; who.old[k] = stood ? stood[k] : 0; who.people[k] = base[k] - a - who.old[k]; if (k === STOCK_AT.POWER) { base[k] += who.people[k] * (cold - 1); who.people[k] *= cold; } who.built[k] = built ? built[k] : 0;
       who.forces[k] = a * alive * (1 + war) + (raised ? raised[k] * (1 + war) : 0);
       base[k] += who.fires[k] - a * (1 - alive);
       extra[k] = who.built[k] + make[k] + (raised ? raised[k] * (1 + war) : 0) + a * alive * war;
@@ -493,4 +500,4 @@ export const capOf = (f: Flow, k: number): number => Math.max(STOCK_IDS[k] === '
 /** Wheat keeps: how much more its food stores hold (config/ores). */
 export const keeps = (nation: string, id: StockId): number => (id === 'FOOD' ? 1 + oreOf(nation, 'wheat') : 1);
 /** What a nation's depot holds when the campaign opens. */
-export const openingOf = (f: Flow, k: number): number => Math.min(capOf(f, k), (isMade(STOCK_IDS[k]) ? MADE_DEPOT.opening : 0) + STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));
+export const openingOf = (f: Flow, k: number, nation?: string): number => Math.min(capOf(f, k), (nation && STOCK_IDS[k] === 'FOOD' ? barnsAtStart(nation) * f.made[k] : 0) + (isMade(STOCK_IDS[k]) ? MADE_DEPOT.opening : 0) + STOCK_RULES.startTurns * (f.base[k] > 0 ? f.base[k] : f.made[k]));

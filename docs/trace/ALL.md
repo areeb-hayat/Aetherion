@@ -354,3 +354,14 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | Sanctions and embargoes come in waves, cost trade, and end when mended or forgotten | `deeds: 4.` |
 | A new town with a name of our own, on free ground or on ruins; a crime on taken land | `deeds: 5.` |
 | The other countries raze, drive out and are judged by the same rules | `deeds: 6.` |
+| Seasons by date and place; snow on heights and in cold lands; the south turned round | `seasons: 1.` |
+| Snow slows marches, uses supplies, weakens attacks in the mountains; mountain troops mind less | `seasons: 2.` |
+| Food follows the harvest, fuel the cold; barns carry a country through winter | `seasons: 3.` |
+| Each disaster only on its own ground and in its season; floods only on river zones | `seasons: 4.` |
+| A disaster takes what is there: people, homes, buildings, fields, roads; walls and shelters help | `seasons: 5.` |
+| What we do before and after a disaster counts, and is remembered | `seasons: 6.` |
+| A large country has a disaster once in twenty turns or more | `seasons: 7.` |
+| A view of the map for everything, with figures and a key | `views: 1.` |
+| Close by every zone has its own figure, and they add up | `views: 2.` |
+| The views follow what happens | `views: 3.` |
+| A vassal is released by choosing its provinces on the map | `views: 4.` |

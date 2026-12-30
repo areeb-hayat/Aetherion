@@ -9,7 +9,8 @@ import { useHome } from '@/store/home';
 import { useSimStore } from '@/store/simStore';
 import { nextStory, ripe, storiesWeek, storyNow, useStories } from '@/store/stories';
 import { useTimeline } from '@/store/timeline';
-import { useWorldStore } from '@/store/worldStore';
+import { begin } from '@/store/disasters';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
 
 interface Kit { run: (name: string, fn: () => void) => void; ok: (cond: boolean, what: string) => void; freshCampaign: (n: string) => void; play: (years: number, onDay?: (d: number) => void) => void }
 const WEEK = 168, nm = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n;
@@ -61,7 +62,7 @@ export function storyChecks({ run, ok, freshCampaign, play }: Kit): void {
       freshCampaign(n); const can = STORY_IDS.filter((id) => (ripe(id, playerActor()!, hours())?.weight ?? 0) > 0), got = new Set<string>(); for (let i = 0; i < 200; i++) { const s = nextStory(playerActor()!, i * WEEK); if (s) got.add(s); }
       ok(can.length >= 4 && can.length < 12 && got.size >= 4, `${nm(n)}: ${can.map((x) => { const o = ripe(x, playerActor()!, hours())?.other; return `${STORIES[x].label}${o ? ` (${nm(o)})` : ''}`; }).join(', ')}`);
     }
-    freshCampaign('SAU'); ok(!ripe('flood', 'SAU', 0), 'no river rises in Saudi Arabia'); freshCampaign('CHE'); ok(!ripe('drought', 'CHE', 0), 'and Switzerland has no dry fields');
+    freshCampaign('SAU'); ok(!ripe('flood', 'SAU', 0) && !ripe('drought', 'SAU', 0), 'no flood and no drought is told of where there is none'); { const p = provincesOf('SAU').find((q) => !useWorldStore.getState().provinces.get(q)!.isSea)!; begin('drought', p, 0, 1, false); ok(ripe('drought', 'SAU', 0)?.pid === p, 'and it is told of where it is'); }
   });
   run('stories: 4. two years as they come: the first by turn 5, never two at once, never more than three questions', () => {
     freshCampaign('IND'); let first = 0, most = 0, told = 0; const ids = new Set<string>();

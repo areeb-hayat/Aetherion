@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { wholeGlobe } from '@/map/core/whole';
 import { STEPS } from '@/config/mapLook';
+import { COLDER, SNOW } from '@/config/seasons';
+import type { TerrainId } from '@/config/terrain';
 import { invEqualEarth } from '@/map/data/sphere';
 import { allZones, zoneCorners } from '@/sim/zones';
 
@@ -45,6 +47,10 @@ export const STEPS_GLSL = /* glsl */ `
   uniform sampler2D uSteps;
   uniform float uStepScale, uStepLen, uStepGap, uStepReach, uStepDark, uStepShade, uStepLift, uStepInk, uStepEdge;
   uniform vec2 uStepWay;
+  uniform vec2 uCold[${KINDS.length + 1}]; // how much colder than the plain each kind is, and how much snow stays on it
+  uniform vec3 uSnow;
+  float gWarm = 30.0; // the plain's warmth here: the land's shader sets it
+  float snowOn(int k) { float x = clamp((${SNOW.from.toFixed(1)} - (gWarm - uCold[k].x)) / ${(SNOW.from - SNOW.full).toFixed(1)}, 0.0, 1.0); return x * x * (3.0 - 2.0 * x) * uCold[k].y; }
   uniform vec3 uKinds[${KINDS.length + 1}], uLight, uStepLine, uStepCool;
   /** How high (x), a side face (y), which kind of land (z). */
   vec3 stepAt(ivec2 p) { return floor(texelFetch(uSteps, clamp(p, ivec2(0), textureSize(uSteps, 0) - 1), 0).rgb * 255.0 + 0.5); }
@@ -65,7 +71,7 @@ export const STEPS_GLSL = /* glsl */ `
       ivec2 q = p + ivec2(k & 1, k >> 1);
       vec3 v = stepAt(q);
       int land = v.z > 0.5 ? int(v.z) : kind;
-      vec3 c = mix(own, mix(uKinds[land], own, tint), bare);
+      vec3 c = mix(own, mix(mix(uKinds[land], uSnow, snowOn(land) * 0.92), own, tint), bare);
       if (v.y > 0.5) c *= mix(1.0, uStepShade, shown);
       else {
         c = mix(c, uLight, min(v.x * uStepLift, 0.45) * shown) * mix(uStepCool, vec3(1.0), dark);
@@ -93,7 +99,7 @@ export class Steps {
     const S = STEPS, len = Math.hypot(S.side[0], S.side[1]);
     this.uniforms = {
       uSteps: { value: this.target.texture }, uStepScale: { value: 1 }, uStepLen: { value: 1 }, uStepGap: { value: 1 }, uStepReach: { value: 1 }, uStepDark: { value: S.shadow.dark }, uStepShade: { value: S.sideShade }, uStepEdge: { value: S.edge }, uStepCool: { value: rgb(S.shadow.colour) }, uStepLift: { value: S.lift }, uStepInk: { value: S.ink },
-      uStepWay: { value: new THREE.Vector2(S.side[0] / len, -S.side[1] / len) }, uKinds: { value: [S.kinds.GRASSLAND, ...Object.values(S.kinds)].map(rgb) }, uLight: { value: rgb(S.light) }, uStepLine: { value: rgb('#2b2622') },
+      uStepWay: { value: new THREE.Vector2(S.side[0] / len, -S.side[1] / len) }, uKinds: { value: [S.kinds.GRASSLAND, ...Object.values(S.kinds)].map(rgb) }, uLight: { value: rgb(S.light) }, uSnow: { value: rgb('#f4f6f5') }, uCold: { value: ['GRASSLAND', ...KINDS].map((k) => new THREE.Vector2(COLDER[k as TerrainId] ?? 0, SNOW.dry[k as TerrainId] ?? 1)) }, uStepLine: { value: rgb('#2b2622') },
     };
     void this.load();
   }
@@ -101,7 +107,7 @@ export class Steps {
   /** Day or night: how bright the kinds of land stand, and the ink round them. */
   setLight(level: number, ink: THREE.Vector3) {
     const u = this.uniforms, of = (h: string) => { const c = rgb(h), grey = c.x * 0.3 + c.y * 0.59 + c.z * 0.11; return level === 1 ? c : c.lerp(new THREE.Vector3(grey, grey, grey), 0.2).multiplyScalar(level); };
-    u.uKinds.value = [STEPS.kinds.GRASSLAND, ...Object.values(STEPS.kinds)].map(of); u.uLight.value = rgb(STEPS.light).multiplyScalar(level === 1 ? 1 : level + 0.14); u.uStepLine.value = ink.clone();
+    u.uKinds.value = [STEPS.kinds.GRASSLAND, ...Object.values(STEPS.kinds)].map(of); u.uLight.value = rgb(STEPS.light).multiplyScalar(level === 1 ? 1 : level + 0.14); u.uStepLine.value = ink.clone(); u.uSnow.value = of('#f4f6f5');
   }
 
   private async load() {

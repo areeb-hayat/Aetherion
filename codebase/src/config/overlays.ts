@@ -1,342 +1,148 @@
 /**
- * ============================================================================
- *  AETHERION — MAP OVERLAY REGISTRY  (the 15 map views, TDD Ch.06 + GDD Ch.17)
- * ============================================================================
- *  Each overlay is ONE entry: a label, a toolbar glyph, and a pure function
- *  that maps a province to a color. The renderer iterates this list to build
- *  the toolbar and to recolor the globe. To add/retune a view, edit ONLY here.
- *
- *  Live views (real data): sovereignty, terrain, resource, gdp, population,
- *  industrial — the latter four backed by the ETL's per-province deposits +
- *  economy (build-resources.mjs). The rest are registered and switchable with
- *  deterministic placeholder ramps so the whole toolbar is wired end-to-end;
- *  they light up as their systems land in later phases (`live: false`).
+ * THE VIEWS OF THE MAP (docs/SPEC_DOMINATION.md 14A.6a). Each is one entry. A MEASURE counts something: every province has a figure and one of five steps of a colour, and
+ * close by every zone has its own. A KIND says which of several something is: every place has a name and that name's colour. The map (map/core/OverlayController) paints
+ * `colorFor`; the figures, the zones and the key beside the map (features/map/ViewLayer) come from the same entry, so that colour, figure and key cannot disagree.
  */
-import { faithColor, peopleColor } from '@/sim/peoples';
-import { contentOf, supportOf, topOf, wishOf } from '@/store/peoples';
-import { peopleOf } from '@/store/provinceLife';
-import { outputOfProvince } from '@/store/townLife';
-import type { OverlayDef, OverlayId, Province } from '@/types';
-import { rgbToHex, heat, hslToRgb, hexToRgb } from '@/lib/color';
-import { color, mapViz } from '@/config/tokens';
-import { dominantResource, resourceColor } from '@/config/resources';
-import { industrialOutput } from '@/sim/infrastructure';
-import { useDiplomacyStore, playerActor } from '@/store/diplomacyStore';
-import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
-import { primaryBlocOf } from '@/sim/diplomacy';
-import { forcesOf } from '@/sim/military';
-import { yearsElapsed } from '@/sim/growth';
-import { useSimStore } from '@/store/simStore';
-import { relationOf, type Rel } from '@/store/sight';
-import { controllerOf } from '@/store/unitStore';
-import { intelReport } from '@/sim/intelView';
-import { falloutUnrestAt } from '@/sim/nuclearChannel';
+import { color, mapViz, type LightName } from '@/config/tokens';
 import { FIRST_USE } from '@/config/nuclear';
+import { FAMILY } from '@/config/regime';
+import { dominantResource, resourceColor } from '@/config/resources';
+import { STOCKS, STOCK_IDS } from '@/config/stockpiles';
+import { TERRAIN_NAMES } from '@/config/terrain';
+import { useSettingsStore } from '@/store/settingsStore';
+import { amountNumber } from '@/lib/amount';
+import { compact, money } from '@/lib/format';
+import { primaryBlocOf } from '@/sim/diplomacy';
+import { governmentFor } from '@/sim/economy';
+import { yearsElapsed } from '@/sim/growth';
+import { industrialOutput } from '@/sim/infrastructure';
+import { intelReport } from '@/sim/intelView';
+import { forcesOf } from '@/sim/military';
+import { falloutUnrestAt } from '@/sim/nuclearChannel';
+import { faithColor, faithName, peopleColor, peopleName } from '@/sim/peoples';
+import { effectiveForeignPolicyNation } from '@/sim/sovereignty';
+import { snowOn, spotOf, warmthAt, warmthOf } from '@/sim/seasons';
+import { COLDER } from '@/config/seasons';
+import { zonesOf } from '@/sim/zones';
+import { outputByZone, peopleByZone } from '@/store/census';
+import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
+import { contentOf, supportOf, topOf, wishOf } from '@/store/peoples';
+import { growthOfProvince, peopleOf } from '@/store/provinceLife';
+import { relationOf, type Rel } from '@/store/sight';
+import { useSimStore } from '@/store/simStore';
+import { outputOfProvince } from '@/store/townLife';
+import { controllerOf } from '@/store/unitStore';
+import { goodAt, goodByZone, healthAt, healthByZone, jobsAt, jobsByZone, leavesAt, leavesByZone, roadAt, unitsAt, unitsByZone, worthAt, worthByZone } from '@/store/viewFacts';
+import { provincesOf, useWorldStore } from '@/store/worldStore';
+import type { OverlayId, Province } from '@/types';
 
-/** Whose ground it is to us, as the military map and its legend paint it. */
+type Five = readonly [string, string, string, string, string];
+/** From little to much; `mood` from bad over middling to good, `warm` from cold to hot. */
+export const RAMPS = {
+  gold: { day: ['#e6dcc0', '#dcc68c', '#cfa850', '#b0801f', '#7a5208'], night: ['#3f3a2e', '#5f5232', '#8a7232', '#bd9634', '#f0c552'] },
+  blue: { day: ['#d9dfdc', '#b4c9d3', '#86a9c1', '#5282a8', '#2b5580'], night: ['#333c48', '#3f5670', '#4f7599', '#6b9bc6', '#a5cdf0'] },
+  rust: { day: ['#e8dcc6', '#dfbb93', '#cf8f5c', '#b0602f', '#7a3714'], night: ['#3f3630', '#634733', '#8f5d38', '#c07a44', '#f0a567'] },
+  green: { day: ['#e2e0c8', '#c0cea0', '#93b374', '#5f8f4a', '#336329'], night: ['#363c33', '#455a3e', '#5b7d4c', '#79a862', '#a9dc8b'] },
+  red: { day: ['#e6decb', '#e0b9a0', '#cf8671', '#b04c3c', '#7c2018'], night: ['#3d3633', '#65423c', '#8f4c41', '#c0604f', '#f28a72'] },
+  mood: { day: ['#a3402c', '#d9a48f', '#e6e0cf', '#a9c39a', '#4d8050'], night: ['#c25a42', '#7d4a40', '#3f4148', '#4b6a50', '#79b37b'] },
+  warm: { day: ['#f4f6f6', '#bcd3de', '#dfe0c2', '#e0b565', '#c0632f'], night: ['#cfdde6', '#5f8197', '#5d6650', '#9a7a3a', '#c8703c'] },
+} satisfies Record<string, Record<LightName, Five>>;
+export type RampId = keyof typeof RAMPS;
+/** Whose ground it is to us, as the map of sides and its key paint it. */
 export const SIDE_COLOR: Record<Rel, string> = { own: '#2f7d4f', allied: '#2b6cb0', neutral: '#8c8a82', enemy: '#b91c1c' };
-let sideKey = '';
-const sides = new Map<string, Rel>();
-function sideOfGround(p: Province): Rel {
-  const me = playerActor() ?? '', key = `${useDiplomacyStore.getState().rev}:${me}`, who = p.isSea ? '' : controllerOf(p.id);
-  if (key !== sideKey) { sideKey = key; sides.clear(); }
-  let r = sides.get(who);
-  if (!r) sides.set(who, (r = who ? relationOf(who, me) : 'neutral'));
-  return r;
+const SIDE_WORD: Record<Rel, string> = { own: 'Ours', allied: 'Friends', neutral: 'Neither', enemy: 'Enemies' };
+export const NOTHING = color.neutralGrey;
+
+export type ViewGroup = 'Countries' | 'People' | 'Money' | 'Land' | 'War' | 'Goods';
+export interface Measure {
+  ramp: RampId; /** What the figures are, over the key: "People who live there". */ about: string;
+  /** Nothing where there is nothing to say. */ of(p: Province): number | null; zones?(p: Province): Map<number, number>;
+  say(n: number): string; /** Where each step but the first begins; without them they follow what there is in the world. */ cuts?: readonly number[];
+  /** The figure is its country's, not the place's. */ land?: boolean;
 }
+export interface Kinds { about: string; of(p: Province): { name: string; color: string; /** Of the place's people, 0 to 1. */ share?: number } | null; /** The same for the whole country. */ land?: boolean }
+export interface View { id: OverlayId; label: string; hint: string; group: ViewGroup; measure?: Measure; kinds?: Kinds; colorFor(p: Province): string }
 
-/** Maps that show how much there is of something: pale paper where there is little, one strong colour where there is most. */
-const cold = hexToRgb('#d8d1ba');
-const gold = hexToRgb('#a8740c');
-const ally = hexToRgb(color.ally);
-const enemy = hexToRgb(color.enemy);
+const W = () => useWorldStore.getState().provinces, hours = () => useSimStore.getState().gameHours;
+const lived = (p: Province): boolean => !p.isSea && !!p.nationId && p.data.population > 0, held = (p: Province): boolean => !p.isSea && !!p.nationId;
+const nm = (id: string): string => useWorldStore.getState().nations.get(id)?.name ?? id;
+const percent = (n: number): string => `${Math.round(n)}%`, signed = (n: number): string => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}%`, of100 = (n: number): string => `${Math.round(n)} of 100`, degrees = (n: number): string => `${n < 0 ? '−' : ''}${Math.abs(Math.round(n))}°`;
 
-/* -- diplomatic alignment: their view of YOU, memoized per nation ----------
- * colorFor runs for ~56k provinces on every overlay recompute; opinions are
- * per-NATION, so one cache keyed on (store rev, player) collapses that to ~200
- * opinion evaluations. */
-let dipKey = '';
-const dipCache = new Map<string, string>();
-function diplomaticColor(nationId: string): string {
-  if (!nationId) return color.neutralGrey;
-  const store = useDiplomacyStore.getState();
-  const actor = playerActor();
-  const key = `${store.rev}:${actor ?? ''}`;
-  if (key !== dipKey) {
-    dipKey = key;
-    dipCache.clear();
-  }
-  let c = dipCache.get(nationId);
-  if (!c) {
-    const eff = effectiveForeignPolicyNation(nationId);
-    if (!actor) c = color.neutralGrey;
-    else if (eff === actor) c = color.gold; // you and yours
-    else c = rgbToHex(heat((store.opinionOf(eff, actor) + 100) / 200, enemy, ally));
-    dipCache.set(nationId, c);
-  }
-  return c;
+/** What is asked of a whole country is asked once until something changes. */
+function perNation<T>(key: () => string, f: (n: string) => T): (n: string) => T { let was = ''; const had = new Map<string, T>(); return (n) => { const k = key(); if (k !== was) { was = k; had.clear(); } let v = had.get(n); if (v === undefined) had.set(n, (v = f(n))); return v; }; }
+const day = () => `${Math.floor(hours() / 24)}|${useWorldStore.getState().sovereigntyRev}`, dip = () => `${useDiplomacyStore.getState().rev}|${playerActor()}`;
+const opinion = perNation(dip, (n) => useDiplomacyStore.getState().opinionOf(effectiveForeignPolicyNation(n), playerActor() ?? ''));
+const side = perNation(dip, (n) => relationOf(n, playerActor() ?? ''));
+const power = perNation(() => String(Math.floor(yearsElapsed(hours()))), (n) => forcesOf(effectiveForeignPolicyNation(n), Math.floor(yearsElapsed(hours()))).total);
+const seen = perNation(day, (n) => { const r = intelReport(n); return r ? (100 * (r.coverage.SIGINT + r.coverage.GEOINT + r.coverage.HUMINT)) / 3 : 0; });
+const bloc = perNation(day, (n) => primaryBlocOf(effectiveForeignPolicyNation(n)));
+
+/* ---- the steps ---- */
+const stepOf = (n: number, cuts: readonly number[]): number => { let i = 0; while (i < cuts.length && n >= cuts[i]) i++; return i; };
+const round = (n: number): number => { if (!(n > 0)) return 0; const p = 10 ** Math.floor(Math.log10(n)), k = n / p; return (k < 1.5 ? 1 : k < 2.5 ? 2 : k < 4 ? 3 : k < 6 ? 5 : k < 8.5 ? 7 : 10) * p; };
+/** Round numbers that part a list into five: many of little, few of most. */
+export function cutsOf(l: number[]): number[] {
+  const s = l.filter((n) => n > 0).sort((a, b) => a - b), out: number[] = [];
+  for (const q of [0.35, 0.65, 0.85, 0.96]) { let c = round(s[Math.min(s.length - 1, Math.floor(q * s.length))] ?? 0); const had = out[out.length - 1] ?? 0; for (let k = 1.4; c > 0 && c <= had; k += 0.3) c = round(had * k); if (c > 0) out.push(c); }
+  return out;
 }
+const cutsKept = new Map<string, { key: string; cuts: readonly number[] }>();
+function kept(id: string, make: () => readonly number[]): readonly number[] { const key = `${Math.floor(hours() / 672)}|${playerActor()}`, x = cutsKept.get(id); if (x?.key === key) return x.cuts; const cuts = make(); cutsKept.set(id, { key, cuts }); return cuts; }
+/** Where the steps of a view begin, for provinces: the same all over the world. */
+export const cutsFor = (v: View): readonly number[] => v.measure!.cuts ?? kept(v.id, () => cutsOf(v.measure!.land ? [...useWorldStore.getState().nations.keys()].map((n) => { const p = provincesOf(n)[0]; return p === undefined ? 0 : v.measure!.of(W().get(p)!) ?? 0; }) : [...W().values()].filter(held).map((p) => v.measure!.of(p) ?? 0)));
+/** ...and for zones: from those of our country and of some hundreds of places all over the world. */
+export const zoneCutsFor = (v: View): readonly number[] => v.measure!.cuts ?? kept(`${v.id}|z`, () => { const all: number[] = [], some = [...W().values()].filter((p) => lived(p) && (p.nationId === playerActor() || p.id % 61 === 0)); for (const p of some) for (const n of v.measure!.zones!(p).values()) all.push(n); return cutsOf(all); });
+const light = (): LightName => useSettingsStore.getState().light;
+export const stepColour = (v: View, n: number, zone = false): string => RAMPS[v.measure!.ramp][light()][stepOf(n, zone ? zoneCutsFor(v) : cutsFor(v))];
+export const stepColours = (v: View): readonly string[] => RAMPS[v.measure!.ramp][light()];
 
-/** Intelligence coverage: the player's view of each nation, dark where we are
- *  blind and bright where we see. Our own ground is ours. */
-function intelColor(nationId: string): string {
-  if (!nationId) return color.neutralGrey;
-  if (!playerActor()) return color.neutralGrey;
-  if (effectiveForeignPolicyNation(nationId) === playerActor()) return color.gold;
-  const r = intelReport(nationId);
-  if (!r) return color.neutralGrey;
-  const seen = (r.coverage.SIGINT + r.coverage.GEOINT + r.coverage.HUMINT) / 3;
-  return rgbToHex(heat(seen, hexToRgb(color.ink), hexToRgb(color.codeBlue)));
+/** Those that are voted out are blue and green, those that are not brown and red. */
+const GOV_COLOR: Record<string, string> = { 'Federal Republic': '#2f5f95', 'Parliamentary Republic': '#4f7fa8', 'Parliamentary Democracy': '#6b9bc0', 'Constitutional Monarchy': '#5f8f7a', 'Semi-Presidential Republic': '#7f9f5a', 'Presidential Republic': '#4a8a5a', Republic: '#8fa86a', 'Hybrid Regime': '#c79a3c', Transitional: '#d8c07a', Authoritarian: '#a8483a', 'One-Party State': '#8a2f2f', 'Absolute Monarchy': '#8a5a9a', Theocracy: '#5a6a3a', 'Military Junta': '#5c4632' };
+
+/* ---- the list ---- */
+const list: View[] = [];
+const measure = (id: OverlayId, group: ViewGroup, label: string, hint: string, m: Measure): void => { const v: View = { id, group, label, hint, measure: m, colorFor: (p) => { const n = held(p) ? m.of(p) : null; return n === null ? NOTHING : stepColour(v, n); } }; list.push(v); };
+const kinds = (id: OverlayId, group: ViewGroup, label: string, hint: string, k: Kinds): void => { list.push({ id, group, label, hint, kinds: k, colorFor: (p) => k.of(p)?.color ?? NOTHING }); };
+
+list.push({ id: 'sovereignty', group: 'Countries', label: 'Countries', hint: 'Each country in its colour', colorFor: (p) => p.color });
+measure('diplomatic', 'Countries', 'How they see us', 'What each country thinks of us', { ramp: 'mood', about: 'What they think of us', land: true, cuts: [-50, -15, 15, 50], of: (p) => (!playerActor() || effectiveForeignPolicyNation(p.nationId) === playerActor() ? null : opinion(p.nationId)), say: (n) => `${n < 0 ? '−' : '+'}${Math.abs(Math.round(n))}` });
+kinds('coalition', 'Countries', 'Alliances', 'Who has joined whom', { about: 'Alliance', land: true, of: (p) => { if (!held(p)) return null; const b = bloc(p.nationId); return b ? { name: b.replace(/_/g, ' '), color: mapViz.diplomacy.blocs[b] ?? mapViz.diplomacy.nonAligned } : { name: 'In none', color: mapViz.diplomacy.nonAligned }; } });
+kinds('government', 'Countries', 'Governments', 'How each country is ruled', { about: 'Kind of government', land: true, of: (p) => { if (!held(p)) return null; const g = governmentFor(p.nationId); return { name: g, color: GOV_COLOR[g] ?? { ELECTORAL: '#4f7fa8', HYBRID: '#c79a3c', CLOSED: '#a8483a' }[FAMILY[g] ?? 'HYBRID'] }; } });
+measure('intelligence', 'Countries', 'What our agents see', 'How much we can see of each country', { ramp: 'blue', about: 'How much we see', land: true, cuts: [10, 25, 45, 70], of: (p) => (effectiveForeignPolicyNation(p.nationId) === playerActor() ? null : seen(p.nationId)), say: percent });
+
+measure('population', 'People', 'How many live there', 'People of every province, and of every zone close by', { ramp: 'blue', about: 'People', of: (p) => (lived(p) ? peopleOf(p.id) : null), zones: (p) => peopleByZone(p.id), say: compact });
+measure('growth', 'People', 'Growth', 'Where there are more people every year, and where fewer', { ramp: 'mood', about: 'More or fewer people, in a year', cuts: [-0.5, 0, 0.75, 1.5], of: (p) => (lived(p) ? growthOfProvince(p.id).people : null), say: signed });
+kinds('culture', 'People', 'Peoples', 'The people that is the greater part of a province', { about: 'The greatest people there', of: (p) => { const t = lived(p) ? topOf(p.id) : null; return t && { name: peopleName(t.c), color: peopleColor(t.c), share: t.cs }; } });
+kinds('religion', 'People', 'Faiths', 'The faith most people of a province share', { about: 'The greatest faith there', of: (p) => { const t = lived(p) ? topOf(p.id) : null; return t && { name: faithName(t.f), color: faithColor(t.f), share: t.fs }; } });
+measure('content', 'People', 'How content they are', 'How well people live there, from angry to calm', { ramp: 'mood', about: 'How content they are', cuts: [35, 50, 65, 80], of: (p) => (lived(p) ? contentOf(p.id) : null), say: of100 });
+measure('support', 'People', 'Behind the government', 'How far a province stands behind the government of its country', { ramp: 'mood', about: 'How far they stand behind their government', cuts: [30, 43, 57, 70], of: (p) => (lived(p) ? supportOf(p.id) : null), say: of100 });
+measure('wish', 'People', 'Wish to leave', 'How much a province wants to be a country of its own, or join its kin', { ramp: 'red', about: 'How much they want to leave', cuts: [15, 30, 50, 70], of: (p) => (lived(p) ? wishOf(p.id) : null), say: of100 });
+
+measure('gdp', 'Money', 'What it makes', 'What people and works make a turn', { ramp: 'gold', about: 'Made in a turn', of: (p) => (lived(p) ? outputOfProvince(p.id) / 52 : null), zones: (p) => new Map([...outputByZone(p.id)].map(([z, n]) => [z, n / 52])), say: money });
+measure('worth', 'Money', 'What it is worth', 'What a place makes in a year, what comes out of its ground, and what has been built on it', { ramp: 'gold', about: 'What it is worth', of: (p) => (held(p) ? worthAt(p.id) : null), zones: (p) => worthByZone(p.id), say: money });
+measure('leaves', 'Money', 'What it leaves the state', 'Taxes from there a turn, less the keep of what stands there', { ramp: 'mood', about: 'Left to its state in a turn', cuts: [-1e5, 0, 5e6, 4e7], of: (p) => (lived(p) ? leavesAt(p.id) : null), zones: (p) => leavesByZone(p.id), say: money });
+measure('jobs', 'Money', 'Jobs', 'People who work in what was built there', { ramp: 'green', about: 'Jobs in works and offices', of: (p) => (lived(p) ? jobsAt(p.id) : null), zones: (p) => jobsByZone(p.id), say: compact });
+measure('industrial', 'Money', 'Industry', 'Fuel and ore that industry lives on', { ramp: 'rust', about: 'Fuel and ore in a year', of: (p) => (held(p) ? industrialOutput(p) : null), say: money });
+
+kinds('terrain', 'Land', 'Terrain', 'What kind of land it is', { about: 'Kind of land', of: (p) => (p.isSea ? null : { name: TERRAIN_NAMES[p.data.terrain as keyof typeof TERRAIN_NAMES] ?? p.data.terrain, color: mapViz.terrain.palette[p.data.terrain] ?? NOTHING }) });
+measure('season', 'Land', 'Season and snow', 'How warm it is now; snow lies where it is white', { ramp: 'warm', about: 'How warm it is', cuts: [0, 8, 18, 27], of: (p) => (p.isSea ? null : warmthOf(p.id, hours())), zones: (p) => new Map(zonesOf(p.id).map((z) => { const s = spotOf(z.c); return [z.id, warmthAt(s.lat, s.lon, hours()) - (COLDER[z.t] ?? 0)]; })), say: (n) => `${degrees(n)}${snowOn('GRASSLAND', n) > 0.4 ? ', snow' : ''}` });
+kinds('resource', 'Land', 'What the ground holds', 'The richest find of every province', { about: 'The richest find', of: (p) => { const d = dominantResource(p); return d ? { name: d.name, color: resourceColor(d.id) } : null; } });
+kinds('roads', 'Land', 'Roads and rail', 'The best way through every province', { about: 'The best way through', of: (p) => (held(p) ? roadAt(p.id) : null) });
+measure('health', 'Land', 'Health of works', 'How whole the buildings are that stand there', { ramp: 'mood', about: 'How whole the works are', cuts: [40, 70, 90, 99.5], of: (p) => healthAt(p.id), zones: (p) => healthByZone(p.id), say: percent });
+
+kinds('sides', 'War', 'Who holds the ground', 'Ours, our friends\', our enemies\', and the rest, as it is held now', { about: 'Who holds it', of: (p) => { const who = p.isSea ? '' : controllerOf(p.id); if (!who) return null; const r = side(who); return { name: SIDE_WORD[r], color: SIDE_COLOR[r] }; } });
+measure('units', 'War', 'Units', 'How many units stand there: all of ours, and those of others that we can see', { ramp: 'rust', about: 'Units that we know of', cuts: [1, 2, 4, 8], of: (p) => unitsAt(p.id), zones: (p) => unitsByZone(p.id), say: (n) => String(Math.round(n)) });
+measure('military', 'War', 'Strength of armies', 'What each country can put in the field', { ramp: 'red', about: 'Strength of the whole army', land: true, of: (p) => power(p.nationId), say: compact });
+measure('fallout', 'War', 'Fallout', 'Where warheads have landed, and how much of the ash is still felt', { ramp: 'red', about: 'Ash that is still felt', cuts: [1, 20, 45, 70], of: (p) => (100 * falloutUnrestAt(p.id, hours())) / FIRST_USE.falloutUnrest.HYDROGEN, say: percent });
+for (const id of STOCK_IDS) measure(`good:${id}`, 'Goods', STOCKS[id].label, `How much ${STOCKS[id].label} every place makes in a turn`, { ramp: 'green', about: `${STOCKS[id].label} in a turn`, of: (p) => (held(p) ? goodAt(id, p.id) : null), zones: (p) => goodByZone(id, p.id), say: (n) => amountNumber(id, n) });
+
+export const VIEWS: readonly View[] = list;
+const byId = new Map(list.map((v) => [v.id, v]));
+export const getOverlay = (id: OverlayId): View => byId.get(id) ?? list[0];
+export const OVERLAYS = Object.fromEntries(byId) as Record<OverlayId, View>;
+/** The colour and the words for one place, for the pointer: "Hindi, 62%". */
+export function wordsAt(v: View, p: Province, zone?: number): string | null {
+  if (v.kinds) { const k = v.kinds.of(p); return k && `${k.name}${k.share !== undefined ? `, ${percent(k.share * 100)}` : ''}`; }
+  if (!v.measure || !held(p)) return null;
+  const n = zone !== undefined && v.measure.zones ? v.measure.zones(p).get(zone) ?? 0 : v.measure.of(p); return n === null ? null : `${v.measure.say(n)}${v.measure.land ? `, ${nm(p.nationId)}` : ''}`;
 }
-
-/** Fallout (GDD Ch.17): what is still felt where a warhead has landed, as a
- *  share of a city strike's fresh weight — the ash cools over thirty years,
- *  and so does the colour. Everywhere untouched sits dark, so the few struck
- *  provinces are the whole picture. */
-const ash = hexToRgb(color.codeDark);
-const burn = hexToRgb(color.warning);
-function falloutColor(p: Province): string {
-  const u = falloutUnrestAt(p.id, useSimStore.getState().gameHours);
-  if (u <= 0) return color.codeDark;
-  return rgbToHex(heat(0.25 + 0.75 * Math.min(1, u / FIRST_USE.falloutUnrest.HYDROGEN), ash, burn));
-}
-
-/** Coalition map: colour by primary bloc (military blocs win — see blocs.json). */
-const blocCache = new Map<string, string>();
-function coalitionColor(nationId: string): string {
-  if (!nationId) return mapViz.diplomacy.nonAligned;
-  let c = blocCache.get(nationId);
-  if (!c) {
-    const bloc = primaryBlocOf(effectiveForeignPolicyNation(nationId));
-    c = (bloc && mapViz.diplomacy.blocs[bloc]) || mapViz.diplomacy.nonAligned;
-    blocCache.set(nationId, c);
-  }
-  return c;
-}
-
-/** Stable 0..1 pseudo-value per province for placeholder ramps. */
-const pseudo = (p: Province) => ((p.id * 2654435761) % 1000) / 1000;
-
-/** A nation's combat power, memoized for the length of a repaint — the overlay
- *  asks once per province and a nation owns hundreds. Its foreign policy's
- *  owner answers for a dependency, the same rule the diplomacy overlay uses. */
-let powerYear = -1;
-const powerCache = new Map<string, number>();
-const militaryPowerOf = (nationId: string) => {
-  if (!nationId) return 0;
-  // Forces track the economy over decades, so the cache turns over once a
-  // campaign year — the same shape as the diplomatic cache above.
-  const years = yearsElapsed(useSimStore.getState().gameHours);
-  const year = Math.floor(years);
-  if (year !== powerYear) {
-    powerYear = year;
-    powerCache.clear();
-  }
-  let v = powerCache.get(nationId);
-  if (v === undefined) {
-    v = forcesOf(effectiveForeignPolicyNation(nationId), year).total;
-    powerCache.set(nationId, v);
-  }
-  return v;
-};
-
-/** Log-normalize a $ or headcount figure onto 0..1 between two decade marks —
- *  economic data spans 6+ orders of magnitude, linear ramps would be all-cold. */
-const logRamp = (v: number, lo: number, hi: number) =>
-  v > 0 ? Math.max(0, Math.min(1, (Math.log10(v) - lo) / (hi - lo))) : 0;
-
-/** Realistic province output ($/yr) for the GDP heat map. */
-// ponytail: opening-year output — the ramp spans four decades of $, so a
-// campaign's growth moves a province's colour by a few percent of one step.
-// Pass sim/growth's multiplier here if the ramp is ever narrowed to a band.
-const gdpOf = (p: Province) => outputOfProvince(p.id);
-
-const lived = (p: Province): boolean => !p.isSea && !!p.nationId && p.data.population > 0;
-const red = hexToRgb('#b03a24'), sand = hexToRgb('#e0c98a'), green = hexToRgb('#3d7a4a');
-/** From red (0) over sand (50) to green (100). */
-const moodShade = (v: number): string => rgbToHex(v < 50 ? heat(v / 50, red, sand) : heat((v - 50) / 50, sand, green));
-
-const defs: Record<OverlayId, OverlayDef> = {
-  sovereignty: {
-    id: 'sovereignty',
-    label: 'Countries',
-    short: 'SOV',
-    hint: 'Nation ownership',
-    live: true,
-    colorFor: (p) => p.color,
-  },
-  diplomatic: {
-    id: 'diplomatic',
-    label: 'How they see us',
-    short: 'DIP',
-    hint: 'How each nation regards you (ally ↔ hostile)',
-    live: true,
-    colorFor: (p) => diplomaticColor(p.nationId),
-  },
-  coalition: {
-    id: 'coalition',
-    label: 'Alliances',
-    short: 'COA',
-    hint: 'Bloc membership (NATO, EU, CSTO…)',
-    live: true,
-    colorFor: (p) => coalitionColor(p.nationId),
-  },
-  gdp: {
-    id: 'gdp',
-    label: 'Output',
-    short: 'GDP',
-    hint: 'Yearly economic output (services + resources)',
-    live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(gdpOf(p), 7.5, 11.5) ** 1.4, cold, gold)),
-  },
-  population: {
-    id: 'population',
-    label: 'People',
-    short: 'POP',
-    hint: 'People per province',
-    live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(peopleOf(p.id), 3, 7.3) ** 1.6, cold, hexToRgb('#2f5f95'))),
-  },
-  religion: {
-    id: 'religion',
-    label: 'Religion',
-    short: 'REL',
-    hint: 'The faith most people of a province share',
-    live: true,
-    colorFor: (p) => { const t = lived(p) ? topOf(p.id) : null; return t ? faithColor(t.f) : color.neutralGrey; },
-  },
-  culture: {
-    id: 'culture',
-    label: 'Peoples',
-    short: 'CUL',
-    hint: 'The people that is the greater part of a province',
-    live: true,
-    colorFor: (p) => { const t = lived(p) ? topOf(p.id) : null; return t ? peopleColor(t.c) : color.neutralGrey; },
-  },
-  wish: {
-    id: 'wish',
-    label: 'Wish to leave',
-    short: 'WIS',
-    hint: 'How much a province wants to be a country of its own',
-    live: true,
-    colorFor: (p) => rgbToHex(heat(lived(p) ? wishOf(p.id) / 80 : 0, cold, enemy)),
-  },
-  content: {
-    id: 'content',
-    label: 'How content they are',
-    short: 'CON',
-    hint: 'How well people live there, from angry to calm',
-    live: true,
-    colorFor: (p) => (lived(p) ? moodShade(contentOf(p.id)) : color.neutralGrey),
-  },
-  support: {
-    id: 'support',
-    label: 'Behind the government',
-    short: 'SUP',
-    hint: 'How far a province stands behind the government of its country',
-    live: true,
-    colorFor: (p) => (lived(p) ? moodShade(supportOf(p.id)) : color.neutralGrey),
-  },
-  industrial: {
-    id: 'industrial',
-    label: 'Industry',
-    short: 'IND',
-    hint: 'Fuel + industrial mineral output',
-    live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(industrialOutput(p), 7.4, 10), cold, hexToRgb('#a94a1c'))),
-  },
-  sides: {
-    id: 'sides',
-    label: 'Ours, friends, enemies',
-    short: 'SID',
-    hint: 'Who holds the ground now: we, those who would fight beside us, our enemies, and the rest',
-    live: true,
-    colorFor: (p) => SIDE_COLOR[sideOfGround(p)],
-  },
-  military: {
-    id: 'military',
-    label: 'Military strength',
-    short: 'MIL',
-    hint: 'What each nation can field (Hardware Registry)',
-    live: true,
-    colorFor: (p) => rgbToHex(heat(logRamp(militaryPowerOf(p.nationId), 1, 4.4), hexToRgb(color.steel), enemy)),
-  },
-  resource: {
-    id: 'resource',
-    label: 'Resources',
-    short: 'RES',
-    hint: 'Dominant deposit per province',
-    live: true,
-    colorFor: (p) => {
-      const d = dominantResource(p);
-      return d ? resourceColor(d.id) : mapViz.resources.none;
-    },
-  },
-  tension: {
-    id: 'tension',
-    label: 'Tension',
-    short: 'TEN',
-    hint: 'Border friction',
-    live: false,
-    colorFor: (p) => rgbToHex(heat(pseudo(p), hexToRgb(color.gold), enemy)),
-  },
-  trade: {
-    id: 'trade',
-    label: 'Trade routes',
-    short: 'TRD',
-    hint: 'Trade flow volume',
-    live: false,
-    colorFor: (p) => rgbToHex(heat(pseudo(p), cold, hexToRgb(color.codeBlue))),
-  },
-  intelligence: {
-    id: 'intelligence',
-    label: 'What our spies see',
-    short: 'INT',
-    hint: 'How much we can see of each nation — signals, imagery, agents',
-    live: true,
-    colorFor: (p) => intelColor(p.nationId),
-  },
-  ideology: {
-    id: 'ideology',
-    label: 'Government',
-    short: 'IDE',
-    hint: 'Dominant POP ideology',
-    live: false,
-    colorFor: (p) => rgbToHex(hslToRgb(pseudo(p) * 320, 0.5, 0.52)),
-  },
-  terrain: {
-    id: 'terrain',
-    label: 'Terrain',
-    short: 'TER',
-    hint: 'Terrain types (elevation + latitude derived)',
-    live: true, // backed by the ETL's per-province terrain classification
-    colorFor: (p) => mapViz.terrain.palette[p.data.terrain] ?? color.neutralGrey,
-  },
-  fallout: {
-    id: 'fallout',
-    label: 'Fallout',
-    short: 'NUC',
-    hint: 'Where warheads have landed, and how much of the ash is still felt',
-    live: true,
-    colorFor: (p) => falloutColor(p),
-  },
-  satellite: {
-    id: 'satellite',
-    label: 'What satellites see',
-    short: 'SAT',
-    hint: 'Orbital footprints',
-    live: false,
-    colorFor: (p) => rgbToHex(heat(pseudo(p), hexToRgb(color.ink), hexToRgb(color.teal))),
-  },
-};
-
-/** Toolbar order (TDD Ch.06 numbering). */
-export const OVERLAY_ORDER: OverlayId[] = [
-  'sovereignty', 'diplomatic', 'coalition', 'gdp', 'population', 'religion', 'culture', 'content', 'support', 'wish', 'industrial',
-  'sides', 'military', 'resource', 'tension', 'trade', 'intelligence', 'ideology',
-  'terrain', 'satellite', 'fallout',
-];
-
-export const OVERLAYS = defs;
-export const overlayList = OVERLAY_ORDER.map((id) => defs[id]);
-export const getOverlay = (id: OverlayId) => defs[id];

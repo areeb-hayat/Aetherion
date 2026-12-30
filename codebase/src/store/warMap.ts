@@ -39,6 +39,9 @@ import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
 import { weSee } from '@/store/sight';
 import { useHappenings } from '@/store/placeState';
+import { DISASTERS } from '@/config/disasters';
+import { useDisasters } from '@/store/disasterState';
+import { titleOf as titleOfDisaster } from '@/store/disasters';
 import { titleOf } from '@/store/placeEvents';
 import { PLACE_ICON } from '@/config/placeEvents';
 import { coBelligerents, controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
@@ -59,7 +62,7 @@ export interface PostMark extends Base { kind: 'post'; nation: string; own: bool
 /** A national project where it stands: growing stage by stage, then there for good. */
 export interface ProjectMark extends Base { kind: 'project'; nation: string; icon: PaintedName; art: 24 | 32 | 48; stages: number; stage: number; part: number; /** It stands still: "No steel", or it waits for our word. */ stop?: string; says: string }
 /** A flood, a strike, a find, a fair: at its own place on the map. */
-export interface HappeningMark extends Base { kind: 'happening'; says: string; icon: PaintedName; bad: boolean }
+export interface HappeningMark extends Base { kind: 'happening'; says: string; icon: PaintedName; bad: boolean; /** Opens the window of this disaster. */ disaster?: string }
 /** What is being built, made or studied: one tag for each close in, one for a province from farther off. */
 export interface WorkMark extends Base { kind: 'work'; /** With its name. */ near: boolean; /** The one it shows: what is done next. */ first: WorkTag; count: number; /** So many of them stand still. */ stopped: number; says: string }
 export type Mark = WorkMark | PostMark | HappeningMark | UnitMark | StretchMark | BattleMark | SignMark | ProjectMark;
@@ -249,7 +252,9 @@ export function warMap(v: View): { marks: Mark[]; markers: UnitMarker[] } {
     add({ kind: 'beat', key: `beat${x.zone}`, at: z.c as unknown as Place, pid: x.pid, ...size('beat'), dy: 26, rank: 4, says: `${what.map((w) => w.name).join(', ')}: ${Math.round(h * 100)}% left. The zone is ${x.by === me ? 'ours' : 'theirs'} when it is gone`, bad: holder === me, count: 1, health: h });
   }
   // what happens in one place: ours, and what goes on elsewhere
-  if (v.alt < 0.7) for (const x of useHappenings.getState().list) { if (hours >= x.until || (x.nation !== me && far)) continue; const at = centre(x.pid); if (at) add({ kind: 'happening', key: `hap${x.id}`, at, pid: x.pid, ...size('need'), rank: x.nation === me ? 6 : 9, says: titleOf(x), icon: PLACE_ICON[x.kind], bad: !x.done && (x.kind === 'flood' || x.kind === 'strike') }); }
+  if (v.alt < 0.7) for (const x of useHappenings.getState().list) { if (hours >= x.until || (x.nation !== me && far)) continue; const at = centre(x.pid); if (at) add({ kind: 'happening', key: `hap${x.id}`, at, pid: x.pid, ...size('need'), rank: x.nation === me ? 6 : 9, says: titleOf(x), icon: PLACE_ICON[x.kind], bad: !x.done && x.kind === 'strike' }); }
+  // disasters: ours wherever we look, theirs from nearer; a storm on its way stands over the sea it comes from
+  if (v.alt < 2.4) for (const d of useDisasters.getState().list) { if (d.over || (d.nation !== me && (far || !d.struck))) continue; const at = !d.struck && d.sea ? d.sea : centre(d.pid); if (at) add({ kind: 'happening', key: `dis${d.id}`, at: at as Place, pid: d.pid, ...size('need'), rank: d.nation === me ? 1.5 : 8, says: d.struck ? titleOfDisaster(d) : `${DISASTERS[d.kind].label} coming to ${nameOf(d.pid)}`, icon: DISASTERS[d.kind].icon, bad: d.nation === me && !Object.keys(d.done).length, disaster: d.id }); }
   // land that rose against us: one torn flag for ground that lies together
   const lost = Object.keys(usePoliticsStore.getState().breakaways).map(Number).filter((q) => provinces.get(q)?.nationId === me && !battleAt(q));
   if (lost.length && v.alt < 0.7) for (const [, list] of group(lost, (q) => { const c = centre(q)!; return `${Math.floor(c[0] / (px * 90))}|${Math.floor(c[1] / (px * 90))}`; })) {

@@ -44,7 +44,7 @@ export type BuildingGroup = 'Transport' | 'Power' | 'Military' | 'Society' | 'Se
 export const WORKS_BONUS = 0.5;
 /** Construction takes this share of the table's days (the owner found it slow): a plantation in about ten turns, not twenty-five. */
 export const BUILD_PACE = 0.4;
-export type Water = 'coast' | 'river' | 'water';
+export type Water = 'coast' | 'river' | 'water' | /** On a zone beside any river, great or small. */ 'bank';
 
 export interface Effects {
   gdp?: number; trade?: number; living?: number; legitimacy?: number;
@@ -199,6 +199,7 @@ export const BUILDINGS: BuildingDef[] = [
   D('CIV-08', 'Medicine laboratory', 'Society', 0.45 * bn, 360, 0.06, BASE, { living: 0.5, research: 30, power: -0.03 }, 'Vaccines and medicines of our own.', { covers: 2e7, tech: 'medicine' }),
   D('CIV-09', 'Desalination plant', 'Society', 0.9 * bn, 420, 0.05, [...STEEP, 'POLAR'], { living: 0.6, pollution: 1, power: -0.15 }, 'Turns the sea into water for towns and fields.', { covers: 4e6, water: 'coast', tech: 'desalination' }),
   // ---- Settlements (how a place is built up) --------------------------------
+  D('CIV-10', 'River wall', 'Society', 0.18 * bn, 300, 0.02, ['DESERT', 'POLAR'], { living: 0.1, power: -0.003 }, 'Walls, gates and pumps along the river: when it rises, it stays in its bed.', { water: 'bank', max: 1 }),
   D('SOC-01', 'Village', 'Settlement', 0.02 * bn, 90, 0.04, ['POLAR'], { living: 0.2 }, 'A farming village: homes, a well and a track to market.', { max: 4, covers: 2e5 }),
   D('SOC-02', 'Suburb', 'Settlement', 0.25 * bn, 360, 0.03, BASE, { living: 1.0, gdp: 0.019, pollution: 2, power: -0.1 }, 'Housing around a town: more people, more commuters, more cars.', { minPop: 100_000, covers: 1e6, max: 3 }),
   D('SOC-03', 'Informal settlement', 'Settlement', 0.01 * bn, 45, 0.02, [...STEEP, 'POLAR'], { living: -0.5, pollution: 3, gdp: 0.0008 }, 'Cheap housing thrown up by need: shelters people at once, with no water or sewers.', { minPop: 200_000, covers: 1e6, max: 4 }),

@@ -16,7 +16,7 @@ import { outputOfProvince } from '@/store/townLife';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
 
-export type Cause = 'war' | 'fallen' | 'siege' | 'pillage' | 'flood' | 'nuclear' | 'massacre' | 'terror';
+export type Cause = 'war' | 'fallen' | 'siege' | 'pillage' | 'flood' | 'nuclear' | 'massacre' | 'terror' | 'disaster';
 interface State {
   /** People fewer on a zone than would live there (below nought: more). */
   gone: Record<number, number>;
@@ -113,6 +113,6 @@ export function fallen(nation: string, n: number, seed: number): void {
 }
 export const deadIn = (pid: number): number => useCensus.getState().deadIn[pid] ?? 0;
 /** What killed them, in words. */
-export const CAUSE_WORDS: Record<Cause, string> = { war: 'Civilians, in the fighting and under bombs', fallen: 'Soldiers who fell', siege: 'In besieged towns', pillage: 'When places were pillaged', flood: 'In floods from broken dams', nuclear: 'Under nuclear weapons', massacre: 'Massacred', terror: 'In attacks at home' };
+export const CAUSE_WORDS: Record<Cause, string> = { war: 'Civilians, in the fighting and under bombs', fallen: 'Soldiers who fell', siege: 'In besieged towns', pillage: 'When places were pillaged', flood: 'In floods from broken dams', nuclear: 'Under nuclear weapons', massacre: 'Massacred', terror: 'In attacks at home', disaster: 'In floods, storms, droughts and other disasters' };
 /** The dead of a country so far, by cause. */
 export const deadOf = (nation: string): Partial<Record<Cause, number>> => Object.fromEntries(Object.entries(useCensus.getState().dead).filter(([k]) => k.startsWith(`${nation}|`)).map(([k, v]) => [k.slice(nation.length + 1), v]));

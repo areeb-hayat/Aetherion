@@ -2,6 +2,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { gameDate } from '@/lib/format';
+import { seasonWord, type SeasonWord } from '@/sim/seasons';
+import { latitudeOf } from '@/sim/movement';
+import { capitalProvinceOf } from '@/sim/territory';
+import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { motion as M } from '@/config/tokens';
 import { useSettingsStore } from '@/store/settingsStore';
 import { playerActor } from '@/store/diplomacyStore';
@@ -39,16 +43,18 @@ function Orders() {
   );
 }
 
+/** What the season is called and its sign: ours, by where the capital lies. */
+const SEASON_SIGN: Record<SeasonWord, PaintedName> = { Winter: 'winter', Spring: 'spring', Summer: 'summer', Autumn: 'autumn', 'Rainy season': 'rains', 'Dry season': 'dry' };
 export function TurnCorner({ onMenu }: { onMenu: () => void }) {
   useNow();
   const running = useTurns((s) => s.running), hours = useSimStore((s) => s.gameHours), me = playerActor(), lit = useHints().end, light = useSettingsStore((s) => s.light);
   if (!me) return null;
-  const part = running ? (hours % 168) / 168 : 0;
+  const season = seasonWord(latitudeOf(capitalProvinceOf(me) ?? 0), hours), part = running ? (hours % 168) / 168 : 0;
   return (
     <div data-hud data-hud-name="turn corner" className="turn pointer-events-auto z-20 text-th-ink">
       <button data-noorder data-plain data-testid="end-turn" data-running={running} onClick={() => endTurn()} title={running ? 'Skip to the end of the week (Enter)' : 'End turn (Enter): one turn is one week'} className={`turn-go ${lit ? 'hud-lit' : ''}`}>
         {running && <i aria-hidden className="turn-week" style={{ transform: `scaleX(${part})` }} />}
-        <span className="flex items-center justify-between"><b>{running ? 'Skip' : 'End turn'}</b><Icon name={running ? 'fast' : 'play'} size={24} fill="currentColor" /></span>
+        <span className="flex items-center justify-between"><b>{running ? 'Skip' : 'End turn'}</b><span data-testid="season" data-season={season} className="ml-auto mr-3 flex items-center gap-1 text-th-label font-semibold"><Painted name={SEASON_SIGN[season]} size={20} />{season}</span><Icon name={running ? 'fast' : 'play'} size={24} fill="currentColor" /></span>
         <span className="mt-1 flex justify-between gap-2 text-th-micro font-semibold"><span className="truncate">{running ? 'The week goes by' : endSays(me)}</span><span className="shrink-0">Turn {turnAt(hours)}, {gameDate(hours)}</span></span>
       </button>
       <div className="paper turn-row">

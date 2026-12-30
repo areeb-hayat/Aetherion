@@ -6,6 +6,7 @@
  * LIVE (brief 3, step 1): every nation has a depot. Each turn (one week of the campaign clock) it takes in what its provinces
  * make (sim/stockpiles) and the open market brings, and gives out what it burns. Saved ('aetherion-stockpiles').
  */
+import { cropsLost } from '@/sim/hazards';
 import { winterNow } from '@/sim/nuclearChannel';
 import { whole, type Bits } from '@/sim/bits';
 import { amountGoods, bagGoods } from '@/lib/amount';
@@ -202,6 +203,7 @@ function inputs(): Inputs {
   const blockaded = blockadeCuts();
   const { hostile, atWar } = hostileNow();
   return {
+    at: Math.floor(hours / 24) * 24, crops: cropsLost(),
     dark: winterNow(Math.floor(hours / 24) * 24).loss,
     years: yearsElapsed(Math.floor(hours / 24) * 24),
     control: useUnitStore.getState().control,
@@ -294,7 +296,7 @@ export function stockOf(nation: string, id: StockId): number {
   const held = useStockpiles.getState().stock[nation]?.[id];
   if (held !== undefined) return held;
   const f = flowsNow().get(nation);
-  return f ? openingOf(f, STOCK_AT[id]) : 0;
+  return f ? openingOf(f, STOCK_AT[id], nation) : 0;
 }
 
 /* ---- the turn ------------------------------------------------------------------------------------------------------ */

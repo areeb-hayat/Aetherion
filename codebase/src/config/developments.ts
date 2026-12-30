@@ -216,6 +216,7 @@ export const DEVS: DevSpec[] = [
   B('CIV-06', 'years', 500, 0.09, -0.6, { serves: true }),
   B('CIV-07', 'years', 500, 0.05, -0.4, { serves: true }),
   B('CIV-08', 'service', 900, 0.02, -0.1, { run: { RARE: 0.1 } }),
+  B('CIV-10', 'decades', 120, 0.02, -0.4, { serves: true, note: 'A flood takes less than a third of what it would have taken.' }),
   B('CIV-09', 'decades', 300, 0.06, -0.4, { serves: true, note: 'Salt out, water in, and a great deal of Power for it.' }),
   /* -- settlements -------------------------------------------------------------------------------------------------------- */
   B('SOC-01', 'service',   120,  0.02,  -0.2),

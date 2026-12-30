@@ -111,9 +111,10 @@ export function aheadOf(pid: number): { output: number; people: number } {
 }
 
 /** Something that happened there moves what it makes at once: a flood, a strike, a great fair (store/placeEvents). By `by`, as a share. */
-export function shake(pid: number, by: number): void {
-  kept(); if (!(pid < out.length)) return;
-  out[pid] = tidy(out[pid] + Math.log(Math.max(0.5, 1 + by))); rev++;
+export const shake = (pid: number, by: number): void => shakeAll([[pid, by]]);
+/** ...and many at once: they are written down in one go. */
+export function shakeAll(list: Iterable<readonly [number, number]>): void {
+  kept(); let any = false; for (const [pid, by] of list) if (pid < out.length && by) { out[pid] = tidy(out[pid] + Math.log(Math.max(0.5, 1 + by))); any = true; } if (!any) return; rev++;
   const data = pack(); seen = data; useProvinceLife.setState({ data });
 }
 

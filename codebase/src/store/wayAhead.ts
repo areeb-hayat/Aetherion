@@ -1,9 +1,12 @@
 /** The way a unit would take to the place under the cursor, before the word is given: every zone it crosses, a number where each turn ends, and what slows it. Drawn by features/war/OrderWays. */
+import { jobOf } from '@/config/unitJobs';
+import { snowDrag } from '@/sim/movement';
 import { create } from 'zustand';
 import type { Unit } from '@/sim/units';
 import { domainOfType, drives } from '@/sim/units';
 import { zoneById } from '@/sim/zones';
 import { plotCourse, legHoursAtSea } from '@/sim/naval';
+import { iceOn } from '@/sim/seasons';
 import { latitudeOf, seasonLeg } from '@/sim/movement';
 import { seasonOf } from '@/sim/zoneMove';
 import { wayBetween } from '@/sim/marchFuel';
@@ -35,7 +38,8 @@ function slowed(u: Unit, path: readonly number[]): string[] {
   if ((u.cutDays ?? 0) > 0) out.push('it is starving');
   if (path.slice(1).some((b, i) => fordAhead(u, path[i], b))) out.push('a river with no bridge');
   if (u.strength < 0.5) out.push('it is badly worn');
-  if (legs.some(([, b]) => seasonLeg(b, at) > 1.05)) out.push(SEASON_WORD[seasonOf(latitudeOf(u.location), at)]);
+  const climbs = !!jobOf(u)?.climbs, snowy = legs.some(([, b]) => snowDrag(b, at, climbs) > 0.1); if (snowy) out.push('snow');
+  if (!snowy && legs.some(([, b]) => seasonLeg(b, at) > 1.05)) out.push(SEASON_WORD[seasonOf(latitudeOf(u.location), at)]);
   if (legs.some(([a, b]) => crossingSpeed(a, b) < 0.95 && wayBetween(a, b) !== 'rail')) out.push('rivers and passes');
   if (legs.some(([, b]) => mapEnemies(controllerOf(b), u.nation))) out.push('enemy land');
   return out.slice(0, 3);
@@ -48,12 +52,12 @@ export function wayAhead(u: Unit, pid: number, zone?: number | null): WayAhead |
   }
   const h = standsAt(u), sea = dom === 'naval', path = sea ? plotCourse(u, pid)?.path : drives(u.type) ? useUnitStore.getState().routeTo(u.id, pid).route?.path : undefined;
   if (!path || path.length < 2) return null;
-  const first = sea ? legHoursAtSea(u, path[0], path[1]) : stageHours(u, path[0], path[1], h), all = sea ? path.slice(1).reduce((n, b, i) => n + legHoursAtSea(u, path[i], b), 0) : marchHours(u, path);
+  const first = sea ? legHoursAtSea(u, path[0], path[1]) : stageHours(u, path[0], path[1], h), all = sea ? path.slice(1).reduce((n, b, i) => n + legHoursAtSea(u, path[i], b, h), 0) : marchHours(u, path);
   // the way of the order as it would stand the moment it is given
   const w = wayOf({ ...u, order: { kind: sea ? 'SAIL' : 'MOVE', path, legEnd: h + first, arrive: h + all, ...(zone == null ? {} : { zone }) } as Unit['order'] }); if (!w || w.pts.length < 2) return null;
   const left = marchLeft(u), turns = turnsAway(u, sea ? all : hoursTo(u, path)), stops: WayAhead['stops'] = []; let cut = w.pts.length - 1;
   for (let n = 0; n < turns && n < 60; n++) { const s = spotAt(w, h + left + n * WEEK); stops.push({ at: s.at, n }); if (!n) cut = s.i; }
-  return { pts: w.pts, cut, stops, turns, slow: sea ? [] : slowed(u, path), attack: !sea && mapEnemies(controllerOf(pid), u.nation) };
+  return { pts: w.pts, cut, stops, turns, slow: sea ? (path.slice(1).some((b) => iceOn(b, h)) ? ['ice'] : []) : slowed(u, path), attack: !sea && mapEnemies(controllerOf(pid), u.nation) };
 }
 /** The way under the cursor now, or null. */
 export const useWayAhead = create<{ way: WayAhead | null }>(() => ({ way: null }));

@@ -127,7 +127,7 @@ function sides(flows: Map<string, Flow> = flowsNow(), stock = useStockpiles.getS
     if (!isSovereign(id) || hasNoGovernment(id)) continue;
     const s: Side = { id, made: [], use: [], cap: [], flow: f, own: [], imp: [] };
     STOCK_IDS.forEach((r, k) => {
-      const have = stock[id]?.[r] ?? openingOf(f, k);
+      const have = stock[id]?.[r] ?? openingOf(f, k, id);
       const imp = Math.min(have, imported[id]?.[r] ?? 0);
       s.made[k] = f.made[k];
       s.use[k] = f.base[k] + f.extra[k];
@@ -327,7 +327,7 @@ function listed(me: string | null, s: Side, k: number): number {
   if (wantOf(me, s, k) > 1e-9 || contractFlow(me, s.id, k, 'in') > 0) return 0;
   const id = STOCK_IDS[k];
   // uranium, ammunition and what is made have no home use: a nation's opening stock is its reserve
-  const reserve = id === 'URANIUM' || id === 'AMMO' || isMade(id) ? (s.id === me ? 0 : Math.max(openingOf(s.flow, k), id === 'AMMO' ? AMMO_RULES.depot : 0)) : undefined;
+  const reserve = id === 'URANIUM' || id === 'AMMO' || isMade(id) ? (s.id === me ? 0 : Math.max(openingOf(s.flow, k, s.id), id === 'AMMO' ? AMMO_RULES.depot : 0)) : undefined;
   return spareOf(s.own[k], s.made[k], s.use[k], contractFlow(me, s.id, k, 'out'), reserve);
 }
 

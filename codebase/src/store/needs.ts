@@ -4,6 +4,7 @@ import { useBuildingStore } from '@/store/buildings';
 import { playerActor } from '@/store/diplomacyStore';
 import { ourBattles } from '@/store/hudFacts';
 import { idleUnits } from '@/store/idle';
+import { openOnes, titleOf } from '@/store/disasters';
 import { useOccupation } from '@/store/occupation';
 import { usePoliticsStore } from '@/store/politicsStore';
 import { useSimStore } from '@/store/simStore';
@@ -22,6 +23,7 @@ export function needs(): Need[] {
   const h = useSimStore.getState().gameHours, w = useWorldStore.getState().provinces, out: Need[] = [], name = (pid: number) => w.get(pid)?.name ?? 'A province';
   for (const b of ourBattles(me)) out.push({ id: `battle${b.pids[0]}`, pid: b.pids[0], why: `Battle at ${name(b.pids[0])}`, bad: true, battle: true });
   for (const s of Object.values(useSieges.getState().sieges)) if (s.holder === me && siegeAt(s.pid)) out.push({ id: `siege${s.pid}`, pid: s.pid, why: `${s.city} is surrounded`, bad: true });
+  for (const d of openOnes().slice(0, MOST)) out.push({ id: d.id, pid: d.pid, why: titleOf(d), bad: true });
   for (const p of Object.keys(usePoliticsStore.getState().breakaways).map(Number).filter((x) => w.get(x)?.nationId === me).slice(0, MOST)) out.push({ id: `lost${p}`, pid: p, why: `${name(p)} has broken away`, bad: true });
   for (const [p, x] of Object.entries(useOccupation.getState().land).filter(([, y]) => y.by === me && y.anger >= 60).slice(0, MOST)) out.push({ id: `angry${p}`, pid: Number(p), why: `${name(Number(p))} is close to rising (anger ${Math.round(x.anger)} of 100)`, bad: true });
   const done = Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === me && !s.seed && s.doneAt <= h && s.doneAt > h - TURN_DAYS * 24).slice(0, MOST);

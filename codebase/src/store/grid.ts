@@ -3,6 +3,7 @@
  * a province lost or struck takes its share of them along. New stations add to them, by the fuel there is. Clean Power is used first, then the atom, then the new stations that
  * burn Energy, then the old ones, so that whatever is built saves the fuel of what is dearer. All of it is worked out from saved state; only our choice, and what we were told, is kept.
  */
+import { coolingOf } from '@/sim/seasons';
 import { work } from '@/sim/buildingChannel';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -106,7 +107,7 @@ export function reckon(q: Ask): Map<string, Grid> {
     const g = livingFactor(n, years, GRID.lives), root = Math.sqrt(Math.max(1e-6, o.need));
     // the power companies follow the towns, but for the part that is the state's
     const kept = o.need < GRID.companies.least ? Math.max(1, g) : 1 + Math.max(0, g - 1 - (GRID.companies.gap * years) / root);
-    const town = had('need') * g, need: Record<PowerGroup, number> = { towns: 0, civil: 0, arms: 0 }; for (const k of POWER_GROUPS) need[k] = town * GRID.share[k] + a.need[k];
+    const town = had('need') * g * coolingOf(n, t), need: Record<PowerGroup, number> = { towns: 0, civil: 0, arms: 0 }; for (const k of POWER_GROUPS) need[k] = town * GRID.share[k] + a.need[k];
     const asked = need.towns + need.civil + need.arms, energy = q.energy ?? 1 - unmetOf(n, 'POWER'), oil = q.oil ?? 1 - unmetOf(n, 'OIL'), atom = q.atom ?? 1 - unmetOf(n, 'URANIUM');
     const cap = { old: had('fuel') * kept, clean: had('clean') * kept + a.clean, atom: had('atom') * kept }, from = { old: cap.old * energy, atom: cap.atom + a.atom * atom, clean: cap.clean, gas: a.gas * energy, coal: a.coal * energy, oil: a.oil * oil };
     let bought = 0, sold = 0; for (const l of lines) { if (l.buyer === n) bought += l.gw; else if (l.seller === n) sold += l.gw; }

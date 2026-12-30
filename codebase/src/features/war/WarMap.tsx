@@ -7,6 +7,7 @@ import { useHurt } from '@/store/hurt';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MapSheet, Pinned } from '@/map/Pinned';
 import { mapControl, onMapFrame } from '@/map/mapControl';
+import { openPage } from '@/store/pages';
 import { markBoxes, warMap, POST, SIZE, type PostMark, type WorkMark, type BattleMark, type HappeningMark, type Mark, type Place, type ProjectMark, type SignMark, type StretchMark, type UnitMark } from '@/store/warMap';
 import { anchorsOf, pinned, type Anchor } from '@/features/map/anchor';
 import { useRoadDraw } from '@/store/roadCrew';
@@ -181,7 +182,7 @@ const Work = ({ m }: { m: WorkMark }) => <WorkTag m={m}>{(face, go) => <Btn titl
 
 /** Something that happens in this one place. */
 function Happens({ m }: { m: HappeningMark }) {
-  return <Btn title={m.says} aria-label={m.says} data-testid="happening-marker" onClick={() => showPlace(m.pid)}><Round r={16} fill={m.bad ? WAR.trouble : WAR.calm} edge={WAR.ink}><span style={{ color: m.bad ? WAR.light : WAR.ink }}><Painted name={m.icon} size={20} /></span></Round></Btn>;
+  return <Btn title={m.says} aria-label={m.says} data-testid="happening-marker" onClick={() => (m.disaster ? openPage({ kind: 'disaster', id: m.disaster }) : showPlace(m.pid))}><Round r={16} fill={m.bad ? WAR.trouble : WAR.calm} edge={WAR.ink}><span style={{ color: m.bad ? WAR.light : WAR.ink }}><Painted name={m.icon} size={20} /></span></Round></Btn>;
 }
 
 /** A battle: a square marker, crossed swords over a bar split like the odds. */

@@ -134,6 +134,7 @@ function reasons(b: Battlefield, f: Field, mine: readonly Unit[], theirs: readon
   if (shut) up.push([1.9, 'We surround the town']);
   if (f.ashore < 1) down.push([1 / f.ashore, 'We come ashore under fire']);
   if (mine.filter((u) => u.location !== f.pid && neighbours(u.location).includes(f.pid) && fordAhead(u, u.location, f.pid)).length * 2 > mine.length) down.push([1.4, 'We cross a river with no bridge']);
+  if (f.snow < 0.97) down.push([1 / f.snow, 'Deep snow']);
   if (r.bad) down.push([1.02, 'Bad weather']);
   void b;
   const top = (l: [number, string][]) => l.sort((x, y) => y[0] - x[0]).slice(0, 3).map((x) => x[1]);

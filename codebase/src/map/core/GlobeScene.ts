@@ -45,6 +45,7 @@ import { markBoxes, workBoxes } from '@/store/warMap';
 import { registerMapControl } from '@/map/mapControl';
 import { pinsMoving, placePins } from '@/map/pins';
 import { outliner } from '@/map/outline';
+import { picking, togglePick } from '@/store/pickLand';
 import type { World } from '@/features/living/world/world';
 
 /** How high each layer lies, in globe radii: a hair apart, so they never fight and never part at the edge of the view. */
@@ -212,6 +213,8 @@ export class GlobeScene {
     // -- store bindings ----------------------------------------------------
     this.selId.value = useUIStore.getState().selectedProvinceId ?? -1;
     const repaint = () => { this.overlay.setOverlay(useUIStore.getState().activeOverlay); this.wake(); };
+    // every view but the countries' own shows its colours as they are, so that they are those of its key
+    const plain = () => { const v = useUIStore.getState().activeOverlay; this.land.setAsked(!!useAsked.getState().asked || (v !== 'sovereignty' && v !== 'terrain')); }; plain();
     this.unsub.push(
       useSettingsStore.subscribe((s, prev) => {
         if (s.light !== prev.light) { this.setLight(s.light); repaint(); }
@@ -219,7 +222,7 @@ export class GlobeScene {
         colourWorld(data.world, s.colourBlind); this.land.sides.repaint(); useWorldStore.setState((w) => ({ sovereigntyRev: w.sovereigntyRev + 1 }));
       }),
       useUIStore.subscribe((s, prev) => {
-        if (s.activeOverlay !== prev.activeOverlay) repaint();
+        if (s.activeOverlay !== prev.activeOverlay) { plain(); repaint(); }
         if (s.selectedProvinceId !== prev.selectedProvinceId) { this.selId.value = s.selectedProvinceId ?? -1; this.wake(); }
       }),
       // NB: wake only on REAL transitions: the session also changes with every save.
@@ -240,7 +243,7 @@ export class GlobeScene {
         if (s.control !== prev.control && useUIStore.getState().activeOverlay === 'sides') repaint();
       }),
       usePoliticsStore.subscribe((s, prev) => { if (s.breakaways !== prev.breakaways) this.syncLand(); }),
-      useAsked.subscribe((s) => { this.land.setAsked(!!s.asked); repaint(); }),
+      useAsked.subscribe(() => { plain(); repaint(); }),
       useLit.subscribe((s, prev) => { if (s.rev !== prev.rev) { this.lit.value = s.ok ? 1 : 0; repaint(); } }),
       useNuclearStore.subscribe((s, prev) => { if (s.fallout !== prev.fallout && useUIStore.getState().activeOverlay === 'fallout') repaint(); }),
       usePeoples.subscribe((s, prev) => { if (s.week !== prev.week || s.rev !== prev.rev) { const a = useUIStore.getState().activeOverlay; if (a === 'religion' || a === 'culture' || a === 'wish' || a === 'content' || a === 'support') repaint(); } }),
@@ -556,6 +559,7 @@ export class GlobeScene {
       if (nid) useSessionStore.getState().setSetupNation(nid);
       return;
     }
+    if (picking()) { if (id > 0) togglePick(id); return; }
     useUIStore.getState().select(id > 0 ? id : null);
   };
 

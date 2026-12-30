@@ -1,5 +1,7 @@
 /** One piece of the world's ground as cut sheets: the same drawing as the approved table (land.ts), with the owners of the land read from the game. */
 import * as THREE from 'three';
+import { COLDER, SNOW } from '@/config/seasons';
+import type { TerrainId } from '@/config/terrain';
 import type { Shared } from '../glsl';
 import { code, FRAG, landShadow, seedOf, VERT, type Sheet, type XZ, type Zone } from '../land';
 import { GROUND, HOLDS, KINDS, lin, PALETTE, STEP, WATER_Y, type Hold } from '../look';
@@ -12,8 +14,8 @@ let shadow: THREE.ShaderMaterial | null = null;
 const LONG = 40;
 
 export function makeGround(plots: Plot[], shared: Shared, owners: Owners, holds: Map<number, Hold>, sheets: Sheet[]): THREE.Mesh {
-  const pos: number[] = [], nor: number[] = [], zn: number[] = [], at: number[] = [], tone: number[] = [], top: number[] = [], idx: number[] = [], edges: number[] = []; let first = 0, count = 0, hold = 0, wide = 0, mid: XZ | undefined, z: Zone = plots[0], col = lin('#ffffff');
-  const put = (x: number, h: number, w: number, nx: number, ny: number, nz: number, t: number) => { pos.push(x, h, w); nor.push(nx, ny, nz); zn.push(first, count, hold, seedOf(z.id)); at.push((mid ?? z.c)[0], (mid ?? z.c)[1], wide || z.r, z.step); tone.push(col.r, col.g, col.b); top.push(t); return pos.length / 3 - 1; };
+  const pos: number[] = [], nor: number[] = [], zn: number[] = [], at: number[] = [], tone: number[] = [], top: number[] = [], cold: number[] = [], idx: number[] = [], edges: number[] = []; let first = 0, count = 0, hold = 0, wide = 0, mid: XZ | undefined, z: Zone = plots[0], col = lin('#ffffff');
+  const put = (x: number, h: number, w: number, nx: number, ny: number, nz: number, t: number) => { pos.push(x, h, w); nor.push(nx, ny, nz); zn.push(first, count, hold, seedOf(z.id)); at.push((mid ?? z.c)[0], (mid ?? z.c)[1], wide || z.r, z.step); tone.push(col.r, col.g, col.b); top.push(t); cold.push(COLDER[z.t as TerrainId] ?? 0, SNOW.dry[z.t as TerrainId] ?? 1); return pos.length / 3 - 1; };
   const flat = (rings: XZ[][], y: number) => {
     const v = rings.map((r) => r.map(([x, w]) => new THREE.Vector2(x, w))), all = v.flat(), made = new Map<string, number>(), ids = all.map((p) => put(p.x, y, p.y, 0, 1, 0, 1));
     const half = (a: number, b: number) => { const k = a < b ? `${a}|${b}` : `${b}|${a}`; let m = made.get(k); if (m === undefined) made.set(k, (m = put((pos[a * 3] + pos[b * 3]) / 2, y, (pos[a * 3 + 2] + pos[b * 3 + 2]) / 2, 0, 1, 0, 1))); return m; }, long = (a: number, b: number) => (pos[a * 3] - pos[b * 3]) ** 2 + (pos[a * 3 + 2] - pos[b * 3 + 2]) ** 2;
@@ -35,7 +37,7 @@ export function makeGround(plots: Plot[], shared: Shared, owners: Owners, holds:
     s.ring.forEach((a, i) => { const b = s.ring[(i + 1) % n]; edges.push(a[0], a[1], b[0], b[1], 0, down ? z.step + 1 : z.step - 1, z.p, z.p); }); s.hole?.forEach((a, i) => { const b = s.hole![(i + 1) % s.hole!.length]; edges.push(a[0], a[1], b[0], b[1], 5, z.step - 1, z.p, z.p); }); count = edges.length / 8 - first;
     flat(s.hole ? [s.ring, s.hole] : [s.ring], s.y); s.ring.forEach((a, i) => wall(a, s.ring[(i + 1) % n], Math.max(s.y, s.from), Math.min(s.y, s.from), down ? -1 : 1));
   }
-  const g = new THREE.BufferGeometry(), f = (name: string, v: number[], n: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, n)); f('position', pos, 3); f('normal', nor, 3); f('aZone', zn, 4); f('aAt', at, 4); f('aTone', tone, 3); f('aTop', top, 1); g.setIndex(idx); g.computeBoundingSphere(); g.boundingSphere!.radius += 6;
+  const g = new THREE.BufferGeometry(), f = (name: string, v: number[], n: number) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, n)); f('position', pos, 3); f('normal', nor, 3); f('aZone', zn, 4); f('aAt', at, 4); f('aTone', tone, 3); f('aTop', top, 1); f('aCold', cold, 2); g.setIndex(idx); g.computeBoundingSphere(); g.boundingSphere!.radius += 6;
   const W = 2048, H = Math.max(1, Math.ceil(edges.length / 4 / W)), data = new Float32Array(W * H * 4); data.set(edges); const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true;
   const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, defines: { WORLD: 1 }, uniforms: { ...shared, ...owners, tEdge: { value: t }, uBend: { value: BEND }, uPal: { value: PALETTE }, uKind: { value: KINDS } }, vertexShader: VERT, fragmentShader: FRAG });
   const mesh = new THREE.Mesh(g, m); mesh.userData.shadow = shadow ??= landShadow(BEND); mesh.userData.free = () => { g.dispose(); m.dispose(); t.dispose(); }; return mesh;

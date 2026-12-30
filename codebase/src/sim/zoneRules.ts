@@ -29,7 +29,7 @@ export function zoneWhyNot(kind: string, z: Zone): string | null {
   if (g) return g;
   const need = waterNeed(kind, BUILDING_BY_NAME.get(kind));
   if (need === 'coast' && !z.g.includes('coast')) return `${kind} needs a zone on the coast`;
-  if (need === 'river' && !z.g.includes('river')) return `${kind} needs a zone on a river`;
+  if ((need === 'river' || need === 'bank') && !z.g.includes('river')) return `${kind} needs a zone on a river`;
   if (need === 'water' && !z.g.some((t) => t === 'coast' || t === 'river' || t === 'lake')) return `${kind} needs a zone on a coast, river or lake`;
   return null;
 }

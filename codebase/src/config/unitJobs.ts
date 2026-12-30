@@ -23,6 +23,8 @@ export interface Job {
   fords?: true;
   /** Builds the bridge for everybody of ours who stands with it, clears mines, and mends what is broken. */
   engineers?: true;
+  /** Snow and heights hardly slow it, and it does not freeze (config/seasons SNOW.climbers). */
+  climbs?: true;
   /** Comes ashore without losing force on the beach. */
   ashore?: true;
   /** Sees one province further than others. */
@@ -39,7 +41,7 @@ export const JOBS: Readonly<Record<string, Job>> = {
   'ARM-06': { name: '{n} Tank Destroyer Brigade', best: 'Kills tanks two to one, above all from the defence. Weak against soldiers on foot.', land: { attack: 0.5, defence: 0.7, antiArmour: 2.6, hard: 0.7 } },
   'VEH-01': { name: '{n} Fighting Vehicle Brigade', best: 'Fights beside the tanks and carries its soldiers through fire.', land: { attack: 1.15, defence: 1.05, antiArmour: 0.95, hard: 0.7 } },
   'INF-07': { name: '{n} Motorised Brigade', best: 'Infantry that keeps up with the tanks: four zones a turn.', land: { attack: 0.8, defence: 1.1, antiArmour: 0.6 } },
-  'INF-08': { name: '{n} Mountain Brigade', best: 'At home in the mountains, where it fights half as hard again.', on: { MOUNTAIN: 1.5, JUNGLE: 1.15, OPEN: 0.9, DESERT: 0.85 } },
+  'INF-08': { name: '{n} Mountain Brigade', best: 'At home in the mountains: it fights half as hard again there, and snow hardly slows it.', on: { MOUNTAIN: 1.5, JUNGLE: 1.15, OPEN: 0.9, DESERT: 0.85 }, climbs: true },
   'INF-09': { name: '{n} Marine Brigade', best: 'Lands on a hostile beach at full force, and crosses rivers as it comes to them.', land: { attack: 0.95 }, fords: true, ashore: true },
   'INF-10': { name: '{n} Engineer Brigade', best: 'Bridges rivers for everybody with it, lays and clears mines twice as fast, and mends what is broken.', land: { attack: 0.4, defence: 0.8, antiArmour: 0.4 }, fords: true, engineers: true },
   'AIR-04': { name: 'No. {#} Interceptor Squadron', best: 'Best of its age against aircraft. Carries nothing for the ground.', air: { airToAir: 1.45, airToGround: 0 } },

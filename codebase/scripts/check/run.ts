@@ -187,6 +187,8 @@ import { lossChecks } from './lossChecks';
 import { peopleChecks } from './peopleChecks';
 import { folkChecks } from './folkChecks';
 import { deedChecks } from './deedChecks';
+import { seasonChecks } from './seasonChecks';
+import { viewChecks } from './viewChecks';
 import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
 import { addMade as addMadeSP } from '@/store/plants';
@@ -356,6 +358,7 @@ import { reliefOption, sendRelief, RELIEF } from '@/store/relief';
 const RELIEF_WAR_DAYS = WAR_RULES.stalemateDays;
 import { pactPartnersOf as pactPartnersOfFn, inDefencePact as inDefencePactFn } from '@/sim/diplomacy';
 import { getOverlay } from '@/config/overlays';
+import { harvestOf } from '@/sim/seasons';
 import { territorySelfCheck, capitalProvinceOf, spoilsFrom } from '@/sim/territory';
 import {
   coalitionSelfCheck,
@@ -2235,16 +2238,15 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const world = useWorldStore.getState();
     const tallinn = world.provinces.get(capitalProvinceOf('EST')!)!;
     const quiet = world.provinces.get(provincesOf('BRA')[0])!;
-    const ctx = { nationsById: world.nations };
-    ok(fallout.live && fallout.colorFor(tallinn, ctx) === fallout.colorFor(quiet, ctx), 'before a strike, the map is dark everywhere');
+    ok(fallout.colorFor(tallinn) === fallout.colorFor(quiet), 'before a strike, the map is dark everywhere');
     useUnitStore.getState().ensureOrbat('RUS'); addWarheads('RUS', 'ATOMIC', 1); { const z = zonesOf(tallinn.id).find((x) => x.g.includes('urban'))!; for (const c of carriersOf('RUS')) { unload('RUS', c.id); loadWarhead('RUS', c.id, 'ATOMIC', 1); } const r = useNuclearStore.getState().strike('ATOMIC', 'EST', z.id, shooters('RUS', 'ATOMIC', z).find((c) => c.what !== 'bomber')?.id); ok(r.ok, `Russia strikes Tallinn (${r.reason ?? r.says})`); }
-    const fresh = fallout.colorFor(tallinn, ctx);
-    ok(fresh !== fallout.colorFor(quiet, ctx), `a struck capital burns (${fresh})`);
+    const fresh = fallout.colorFor(tallinn);
+    ok(fresh !== fallout.colorFor(quiet), `a struck capital burns (${fresh})`);
     useSimStore.setState({ gameHours: 30 * 24 + 20 * 360 * 24 });
-    const cooled = fallout.colorFor(tallinn, ctx);
-    ok(cooled !== fresh && cooled !== fallout.colorFor(quiet, ctx), `and twenty years on it still shows, cooler (${cooled})`);
+    const cooled = fallout.colorFor(tallinn);
+    ok(cooled !== fresh && cooled !== fallout.colorFor(quiet), `and twenty years on it still shows, cooler (${cooled})`);
     useSimStore.setState({ gameHours: 30 * 24 + (FIRST_USE.falloutYears + 1) * 360 * 24 });
-    ok(fallout.colorFor(tallinn, ctx) === fallout.colorFor(quiet, ctx), 'and after thirty it is gone');
+    ok(fallout.colorFor(tallinn) === fallout.colorFor(quiet), 'and after thirty it is gone');
   });
 
 
@@ -2971,7 +2973,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     done();
     const gain = flowsNowSP().get('IND')!.made[k] - base;
     const all = worksYieldSP(prov.id, first.res) * baselineSP(0).grown[k];
-    ok(gain > 0 && Math.abs(gain - (all * Math.min(2, zones.length)) / zones.length) < 1e-6 * Math.max(1, gain) + 1e-6, `two works draw their two zones' share of the deposit (${gain.toFixed(3)} of ${all.toFixed(3)} at most)`);
+    const ripeNow = STOCK_IDS_SP[k] === 'FOOD' ? harvestOf('IND', useSimStore.getState().gameHours) : 1; // (fields give by the season)
+    ok(gain > 0 && Math.abs(gain - (ripeNow * all * Math.min(2, zones.length)) / zones.length) < 1e-6 * Math.max(1, gain) + 1e-6, `two works draw their two zones' share of the deposit (${gain.toFixed(3)} of ${all.toFixed(3)} at most)`);
     const e = earningsOf(def.code, prov.id, zones[0].zone, 'IND');
     ok(e.stock.length === 1 && Math.abs(e.stock[0].perTurn - all / zones.length) < 1e-6 * all, 'its earnings say what one works gives each turn');
     useBuildingStore.getState().reset();
@@ -8591,6 +8594,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   peopleChecks({ run, ok, freshCampaign });
   folkChecks({ run, ok, freshCampaign });
   deedChecks({ run, ok, freshCampaign });
+  seasonChecks({ run, ok, freshCampaign });
+  viewChecks({ run, ok, freshCampaign });
   studyChecks({ run, ok, freshCampaign });
   researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });

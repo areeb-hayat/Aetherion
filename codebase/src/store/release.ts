@@ -27,6 +27,8 @@ import { gainPrestige, losePrestige } from '@/store/prestige';
 import { useSimStore } from '@/store/simStore';
 import { addInfamy, endVassal, lordOf, makeVassal, transferByTreaty } from '@/store/statecraft';
 import { controllerOf } from '@/store/unitStore';
+import { mixOf } from '@/store/peoples';
+import { peopleName } from '@/sim/peoples';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 import { turnWord } from '@/lib/turnText';
 
@@ -85,7 +87,9 @@ export function candidates(pids: readonly number[], by = me()): Candidate[] {
   const out: Candidate[] = [], gone = new Set(pids.map(homeOf).filter((n) => n && n !== by && !provincesOf(n).length));
   for (const n of gone) out.push({ key: `real:${n}`, name: nm(n), says: 'Bring it back', design: null, real: n });
   for (const s of OLD_STATES) if (near(pids, s) && !S().list.some((c) => c.name === s.name)) out.push({ key: `old:${s.name}`, name: s.name, says: 'It once stood here', design: plain(s.name, s.field, s.colours) });
+  const folk = new Map<string, number>(); for (const p of pids) for (const m of mixOf(p)) folk.set(m.c, (folk.get(m.c) ?? 0) + m.share * people(p)); const top = [...folk].sort((a, b) => b[1] - a[1])[0];
   const first = [...pids].sort((a, b) => people(b) - people(a) || a - b)[0], name = W().provinces.get(first)?.name ?? 'New country', f = PLAIN_FLAGS[first % PLAIN_FLAGS.length];
+  if (top && top[1] > sum(pids) * 0.5) { const who = `${peopleName(top[0])} Republic`, g = PLAIN_FLAGS[(first + 1) % PLAIN_FLAGS.length]; if (![...W().nations.values()].some((n) => n.name === who)) out.push({ key: 'folk', name: who, says: 'Named after its people', design: plain(who, g[0], [g[1], g[2], g[3]]) }); }
   if (!out.some((c) => c.name === name)) out.push({ key: 'new', name, says: 'A new country', design: plain(name, f[0], [f[1], f[2], f[3]]) });
   return out;
 }

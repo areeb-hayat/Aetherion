@@ -2,7 +2,7 @@
 
 Source of truth: `codebase/src/config/developments.ts` (what each row does to its province), joined to `config/buildings.ts`, `config/infrastructure.ts`, `config/installations.ts` and `config/overseas.ts` (price, time, ground, national effects). **This file is generated** by `node scripts/dev-specs.mjs`; the check "developments: the document is the table" fails if it drifts.
 
-121 developments, one row each: 109 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
+122 developments, one row each: 110 buildings, 6 slots (per tier), 3 military bases (per level), 3 overseas bases (per tier).
 
 ## What the columns say
 
@@ -107,6 +107,7 @@ Source of truth: `codebase/src/config/developments.ts` (what each row does to it
 | CIV-06 | Waterworks | Society | $300M | 5% | 19 | 675 | 500 * | +0.09 | -0.6 | none | 50% | – | – | 12 materials | – | years | 8.5 | 3,000,000 | 2 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +1.1, power -0.02 GW |
 | CIV-07 | Technical college | Society | $150M | 7% | 18 | 360 | 500 * | +0.05 | -0.4 | none | 50% | – | – | 6 materials | – | years | 11.7 | 2,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice | living +0.3, power -0.008 GW, research +14 |
 | CIV-08 | Medicine laboratory | Society | $450M | 6% | 21 | 900 | 900 | +0.02 | -0.1 | none | 50% | – | – | 18 materials | 0.1 rare | service | never | 20,000,000 | 1 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; research: Vaccines and medicines | living +0.5, power -0.03 GW, research +30 |
+| CIV-10 | River wall | Society | $180M | 2% | 18 | 432 | 120 * | +0.02 | -0.4 | none | 50% | – | – | 7 materials | – | decades | 59.8 | 1,000,000 | 1 | not desert, polar ice; coast or river | living +0.1, power -0.003 GW |
 | CIV-09 | Desalination plant | Society | $900M | 5% | 24 | 1,543 | 300 * | +0.06 | -0.4 | none | 50% | – | – | 36 materials | – | decades | 31.0 | 4,000,000 | 1 | not mountains, alpine peaks, polar ice; coast; research: Water from the sea | living +0.6, pollution +1, power -0.15 GW |
 | SOC-01 | Village | Settlement | $20M | 4% | 6 | 160 | 120 | +0.02 | -0.2 | none | 50% | – | – | 1 materials | – | service | 41.6 | 200,000 | 4 | not polar ice | living +0.2 |
 | SOC-02 | Suburb | Settlement | $250M | 3% | 21 | 500 | 900 * | +0.1 | -0.5 | none | 50% | 1.9% | – | 10 materials | – | years | 3.0 | 1,000,000 | 3 | not mountains, alpine peaks, wetland, swamp, mangrove, polar ice; 100,000+ people | living +1, pollution +2, power -0.1 GW |
@@ -169,6 +170,7 @@ Notes on the rows:
 - **Fertiliser plant** (IND-10): Rock and gas go in, sacks come out.
 - **Hospital** (CIV-01): Bombing a hospital angers the province more than it grieves it: the calm turns into 0.6 of itself in anger.
 - **Refugee camp** (CIV-03): A camp calms a crisis, then becomes a town of its own: after three years it keeps a third of its calm.
+- **River wall** (CIV-10): A flood takes less than a third of what it would have taken.
 - **Desalination plant** (CIV-09): Salt out, water in, and a great deal of Power for it.
 - **Informal settlement** (SOC-03): A settlement thrown up by need: people housed at once, with no water or sewers, and angry about it.
 - **Police station** (GOV-03): Police are the strongest calm in the table; they cost the most to run.
@@ -304,6 +306,7 @@ Leased through the deal desk (S7b): we pay to build it, then rent and upkeep. A 
 - **Waterworks**: Gives work to about 500 people (0.1% of the workforce of 1,000,000 people). Calms the province by about 0.6 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Technical college**: Gives work to about 500 people (0.1% of the workforce of 1,000,000 people). Calms the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Medicine laboratory**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.1 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry. Uses 0.1 t of rare materials a turn.
+- **River wall**: Gives work to about 120 people (0% of the workforce of 1,000,000 people). Calms the province by about 0.4 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Desalination plant**: Gives work to about 300 people (0.1% of the workforce of 1,000,000 people). Calms the province by about 0.4 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Village**: Gives work to about 120 people (0% of the workforce of 1,000,000 people). Calms the province by about 0 points. Quickens the province's growth by 0 points a year, for 8 years. If it is bombed or closed the district turns angry.
 - **Suburb**: Gives work to about 900 people (0.2% of the workforce of 1,000,000 people). Calms the province by about 0.5 points. Quickens the province's growth by 0.1 points a year, for 8 years. If it is bombed or closed the district turns angry.

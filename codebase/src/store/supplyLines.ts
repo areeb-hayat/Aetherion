@@ -1,4 +1,6 @@
 /** How our brigades in enemy land are fed, for their sheet and for the map (docs/SPEC_DOMINATION.md 5.1). Reads only; the rules are store/landWar's. */
+import { snowIn } from '@/sim/seasons';
+import { useSimStore } from '@/store/simStore';
 import { SUPPLY } from '@/config/combatDictionary';
 import { SUPPLY as WAR } from '@/config/combat';
 import { specOf } from '@/config/unitSpecs';
@@ -22,7 +24,7 @@ export function fedWords(u: Unit): { text: string; bad: boolean } | null {
     return { bad: true, text: `${cutOff(u) ? 'Cut off' : 'The stores at home are empty'}. Food for ${turns(food)}${dry}.` };
   }
   if (u.away === undefined) return null;
-  const b = abroadBag(specOf(u)?.mob ?? 'foot', u.strength, u.away);
+  const b = abroadBag(specOf(u)?.mob ?? 'foot', u.strength, u.away, snowIn(u.location, useSimStore.getState().gameHours));
   return { bad: false, text: `Supplied from home: ${amountGoods('OIL', b.OIL)} and ${amountGoods('FOOD', b.FOOD)} a turn.` };
 }
 

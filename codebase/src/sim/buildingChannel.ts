@@ -51,7 +51,7 @@ export const setBuildingWork = (w: BuildingWork) => { Object.assign(work, w); };
 /** Does anything with health of its own stand on a zone (store/zoneSiege), and marks that change when that may have changed. */
 export const standing: { on: (pid: number, zone: number) => boolean; mark: () => readonly unknown[] } = { on: () => false, mark: () => [] };
 
-export type PillageCause = 'raid' | 'strike' | 'sabotage' | 'nuke' | 'flood';
+export type PillageCause = 'raid' | 'strike' | 'sabotage' | 'nuke' | 'flood' | 'disaster';
 let handler: (pid: number, cause: PillageCause, gameHours: number) => number | void = () => {};
 export const onPillage = (fn: typeof handler) => { handler = fn; };
 /** War calls this when a district is taken, raided or struck. */

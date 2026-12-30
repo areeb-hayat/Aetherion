@@ -8,7 +8,7 @@
  *  (coast / river / lake / frontier); the terrain and water rules of
  *  config/buildings are checked against the ZONE, not the province.
  */
-import type { BuildingDef } from '@/config/buildings';
+import type { BuildingDef, Water } from '@/config/buildings';
 
 /** How many zones a province has (the owner's choice of 2026-12-24, about 55,000 in the world): two (three where `crowd` people live), one more past each of these sizes (km2) and each of these
  *  numbers of people, never fewer than one for each kind of deposit and one to spare. The baker (scripts/etl/build-zones.mjs) reads this very table. */
@@ -51,7 +51,7 @@ export const ZONE_WATER: Record<string, 'coast' | 'river' | 'water'> = {
 };
 
 /** What a kind needs of its zone's water tags, or undefined. */
-export const waterNeed = (kind: string, def?: BuildingDef): 'coast' | 'river' | 'water' | undefined => def?.water ?? ZONE_WATER[kind];
+export const waterNeed = (kind: string, def?: BuildingDef): Water | undefined => def?.water ?? ZONE_WATER[kind];
 
 /** Drawing size follows the zone's fitting circle, clamped (Equal-Earth units; ~1 unit = 6,371 km). */
 export const ZONE_DRAW = { minRadius: 0.0012, maxRadius: 0.006, fill: 0.8 };

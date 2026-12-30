@@ -10,7 +10,7 @@ import { MAP_LIGHT } from '@/config/mapLook';
 import { playerActor } from '@/store/diplomacyStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import * as THREE from 'three';
-import type { Nation, OverlayId, WorldData } from '@/types';
+import type { OverlayId, WorldData } from '@/types';
 import { getOverlay } from '@/config/overlays';
 import { hexToRgb as parseHex, type RGB } from '@/lib/color';
 import { motion, color as tokenColor } from '@/config/tokens';
@@ -36,13 +36,11 @@ export class OverlayController {
   private t = 1; // fade progress 0..1 (1 = settled)
   private wanted: OverlayId | null = null; // asked for, painted by the next frame: ten requests in a frame are one repaint
   private paintedAt = -Infinity;
-  private readonly nationsById: Map<string, Nation>;
   private readonly provinces: WorldData['provinces'];
 
   constructor(world: WorldData) {
     this.height = Math.ceil((world.meta.provinceCount + 1) / PALETTE_W);
     this.provinces = world.provinces;
-    this.nationsById = new Map(world.nations.map((n) => [n.id, n]));
 
     const texels = PALETTE_W * this.height * 4;
     this.data = new Float32Array(texels);
@@ -109,7 +107,7 @@ export class OverlayController {
       return;
     }
     for (const p of this.provinces) {
-      const c = hexToRgb(overlay.colorFor(p, { nationsById: this.nationsById }));
+      const c = hexToRgb(overlay.colorFor(p));
       const o = p.id * 4;
       buf[o] = c.r;
       buf[o + 1] = c.g;

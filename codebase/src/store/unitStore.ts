@@ -115,6 +115,8 @@ import { resetWarLedger } from '@/store/warLedger';
 import { resetWarLosses } from '@/store/warLosses';
 import { resetAsks } from '@/store/peoplesTurn';
 import { resetOutrage } from '@/store/outrage';
+import { resetDisasters } from '@/store/disasterState';
+import { helpingAt } from '@/sim/hazards';
 import { resetRaze } from '@/store/raze';
 import { resetPeoples } from '@/store/peoples';
 import { resetCensus } from '@/store/census';
@@ -750,7 +752,7 @@ export function fordAhead(u: Unit, a: number, b: number, roads = builtRoads(u.na
 /** The hours after which a unit on its way into a province meets the enemy there: at the border, but behind a river only once it is over. */
 const untilMet = (u: Unit, a: number, b: number, leg: number): number => (fordAhead(u, a, b) ? leg : Math.min(leg, CONTACT_HOURS));
 /** The hours one stage takes this unit: its pace, the season, and twice as quick over ground of our own side, where it goes by road and rail. (On the enemy's land no trains run for us: his railway is a highway to us.) */
-export const stageHours = (u: Unit, a: number, b: number, at: number, roads = builtRoads(u.nation)): number => Math.max(fordAhead(u, a, b, roads) ? FORD_HOURS : 0, (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, at)) / marchPace(u) / (ourSide(u.nation, a) && ourSide(u.nation, b) ? PACE.home : linkTier(a, b) === 3 ? (1 + LINKS[3].speed) / (1 + LINKS[2].speed) : 1));
+export const stageHours = (u: Unit, a: number, b: number, at: number, roads = builtRoads(u.nation)): number => Math.max(fordAhead(u, a, b, roads) ? FORD_HOURS : 0, (legHours(u.type, a, b, roads, u.model) * seasonLeg(b, at, !!jobOf(u)?.climbs)) / marchPace(u) / (ourSide(u.nation, a) && ourSide(u.nation, b) ? PACE.home : linkTier(a, b) === 3 ? (1 + LINKS[3].speed) / (1 + LINKS[2].speed) : 1));
 /** The hours a whole way takes it: its own pace, the season and the roads. */
 export const marchHours = (u: Unit, path: readonly number[], at = now()): number => { const roads = builtRoads(u.nation); let sum = 0; for (let i = 1; i < path.length; i++) sum += stageHours(u, path[i - 1], path[i], at, roads); return sum; };
 /** How many times the turn is ended before a unit of ours has made a way of so many hours: 0 is at once. */
@@ -812,6 +814,8 @@ export const cutOff = (u: Unit): boolean => (u.supply ?? 1) <= 0;
 export const dryTanks = (u: Unit): boolean => u.fuel === 0 && needsFuel(u.type, u.model);
 /** Can it make the next stage? A brigade with a line home burns what is in the country's store. */
 const canBurn = (u: Unit, oil: number, spent: number): boolean => !needsFuel(u.type, u.model) || (cutOff(u) ? !dryTanks(u) : stockOf(u.nation, 'OIL') - spent >= oil - 1e-9);
+/** It digs and carries for people in need (store/disasters): until then it stays. */
+const helping = (u: Unit): string | null => { const x = helpingAt(u.id, now()), n = x ? Math.ceil((x.until - now()) / WEEK) : 0; return x ? `It helps the people of ${useWorldStore.getState().provinces.get(x.pid)?.name ?? 'a province'} for ${n} more turn${n === 1 ? '' : 's'}` : null; };
 /** Why a march or a sailing would be refused, in words, or null: asked before the word is given. (move and sail refuse for the same reasons.) */
 export function goWhyNot(id: string, dest: number): string | null {
   const st = useUnitStore.getState(), u = st.units.find((x) => x.id === id); if (!u) return 'No such unit';
@@ -820,6 +824,7 @@ export function goWhyNot(id: string, dest: number): string | null {
   const r = st.routeTo(id, dest); if (!r.route) return r.reason ?? 'No way there by land';
   if (r.route.path.length < 2) return null;
   if (dryTanks(u)) return refusal('outOfSupply');
+  const helps = helping(u); if (helps) return helps;
   if (firedNow(u)) return 'Its guns fired this turn: they march next turn';
   const lack = marchLack(u, r.route.path); if (lack) return `Not enough oil for the way. ${lack}`;
   const paid = payOrder(u, dest, { ask: true }); return paid.ok ? null : paid.reason ?? 'Cannot supply it';
@@ -1313,6 +1318,7 @@ export const useUnitStore = create<UnitState>()(
           return { ok: true, days: 0 };
         }
         if (dryTanks(u)) return { ok: false, reason: refusal('outOfSupply') };
+        const helps = helping(u); if (helps) return { ok: false, reason: helps };
         if (firedNow(u)) return { ok: false, reason: 'Its guns fired this turn: they march next turn' };
         const lack = marchLack(u, path);
         if (lack) return { ok: false, reason: `Not enough oil for the way. ${lack}` };
@@ -1775,7 +1781,7 @@ export const useUnitStore = create<UnitState>()(
         resetWarfare();
         resetStockpiles();
         resetAiTreasury();
-        resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetOutrage(); resetRaze();
+        resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetOutrage(); resetRaze(); resetDisasters();
         publishInfra({}); resetWays();
         publishRaisedOf([]);
         const me = playerActor();

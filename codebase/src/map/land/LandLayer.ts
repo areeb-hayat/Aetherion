@@ -19,6 +19,7 @@ import { useLit } from '@/store/lit';
 import { PaperRivers } from '@/map/art/PaperRivers';
 import { Lines } from './Lines';
 import { Sides } from './sides';
+import { spotOf, warmthAt } from '@/sim/seasons';
 import { KINDS, Steps, STEPS_GLSL } from './Steps';
 
 const rgb = (h: string) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
@@ -78,7 +79,7 @@ const landFrag = /* glsl */ `
     if (uAsked < 0.5 && uOrder < 0.5) own = paint(own); // a question or an order has its own plain colours
 
     vec3 col = own;
-    vec2 land = texelFetch(uWaste, ivec2(id % 4096, id / 4096), 0).rg;
+    vec3 land = texelFetch(uWaste, ivec2(id % 4096, id / 4096), 0).rgb; gWarm = land.b * 80.0 - 40.0;
     if (uRise > 0.003 || uGround > 0.003) {
       float band = texture2D(uBand, gl_FragCoord.xy / uView).r;
       float keep = smoothstep(0.0, 0.75, band) * uBandOn;
@@ -133,9 +134,11 @@ export class LandLayer {
   readonly steps: Steps;
   private land: THREE.ShaderMaterial;
   private rivers: PaperRivers;
-  private waste = new Uint8Array(4096 * 16 * 2); // by province: wasteland or not, and its kind of land where no zone lies
-  private wasteTex = new THREE.DataTexture(this.waste, 4096, 16, THREE.RGFormat, THREE.UnsignedByteType);
+  private waste = new Uint8Array(4096 * 16 * 4); // by province: wasteland or not, its kind of land where no zone lies, and how warm its plain is (for the snow)
+  private wasteTex = new THREE.DataTexture(this.waste, 4096, 16, THREE.RGBAFormat, THREE.UnsignedByteType);
   private lastWaste = 0;
+  private warmAt = -1;
+  private spots: [number, { lat: number; lon: number }][] = [];
   private sheet = { value: 1 };
   private sea: Record<'uSea' | 'uShelfA' | 'uShelfB' | 'uFlat', THREE.IUniform<THREE.Vector3>> = { uSea: { value: new THREE.Vector3() }, uShelfA: { value: new THREE.Vector3() }, uShelfB: { value: new THREE.Vector3() }, uFlat: { value: new THREE.Vector3() } };
   get riverPick() { return this.rivers.pick; }
@@ -150,8 +153,9 @@ export class LandLayer {
     this.sides = new Sides(shared.provinces, shared.nations);
     this.lines = new Lines(this.sides, onChange);
     this.steps = new Steps(shared.strong, onChange);
-    for (const p of shared.provinces) this.waste[p.id * 2 + 1] = KINDS.indexOf(p.data.terrain) + 1;
-    this.wasteTex.needsUpdate = true;
+    for (const p of shared.provinces) this.waste[p.id * 4 + 1] = KINDS.indexOf(p.data.terrain) + 1;
+    this.spots = shared.provinces.filter((p) => !p.isSea && p.centroid).map((p) => [p.id, spotOf(p.centroid)]);
+    this.syncWaste(); this.wasteTex.needsUpdate = true;
     const grainTex = new THREE.DataTexture(Uint8Array.from(grain(), (v) => Math.max(0, Math.min(255, 128 + v * 127))), GRAIN, GRAIN, THREE.RedFormat, THREE.UnsignedByteType);
     grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.magFilter = grainTex.minFilter = THREE.LinearFilter; grainTex.needsUpdate = true;
     const paper = { uGrain: { value: grainTex }, uGrainOn: { value: LOOK.grain.strength }, uSheet: this.sheet };
@@ -213,7 +217,8 @@ export class LandLayer {
   /** Provinces a warhead has turned to wasteland show grey. */
   private syncWaste() {
     const hours = useSimStore.getState().gameHours; let changed = false;
-    for (const k of Object.keys(useNuclearStore.getState().fallout)) { const id = +k, v = falloutUnrestAt(id, hours) / FIRST_USE.falloutUnrest.HYDROGEN >= 0.35 ? 255 : 0; if (this.waste[id * 2] !== v) { this.waste[id * 2] = v; changed = true; } }
+    for (const k of Object.keys(useNuclearStore.getState().fallout)) { const id = +k, v = falloutUnrestAt(id, hours) / FIRST_USE.falloutUnrest.HYDROGEN >= 0.35 ? 255 : 0; if (this.waste[id * 4] !== v) { this.waste[id * 4] = v; changed = true; } }
+    const at = Math.floor(hours / 24); if (at !== this.warmAt) { this.warmAt = at; changed = true; for (const [id, s] of this.spots) this.waste[id * 4 + 2] = Math.max(0, Math.min(255, Math.round(((warmthAt(s.lat, s.lon, hours) + 40) / 80) * 255))); this.onChange(); }
     if (changed) this.wasteTex.needsUpdate = true;
   }
 

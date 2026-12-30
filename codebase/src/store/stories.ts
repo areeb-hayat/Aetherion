@@ -2,9 +2,7 @@
  * Crises and stories (docs/SPEC_SHIP.md 9): one chain at a time, set off by the real state of the world. A question of it is asked like any other decision
  * (store/dilemmas); the answer decides the next one, some turns later. How it ended is remembered: by the people, in the chronicle, and in the words of the next one.
  */
-import { work } from '@/sim/buildingChannel';
-import { WORK } from '@/config/buildingWork';
-import { workingAt } from '@/store/buildingWork';
+import { useDisasters } from '@/store/disasterState';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -17,7 +15,6 @@ import { getNationStat } from '@/features/menu/nationStats';
 import { unit } from '@/sim/people';
 import { capitalProvinceOf } from '@/sim/territory';
 import { applyFx, dilemmas, raise, setStories, type Dilemma, type Fx } from '@/store/dilemmas';
-import { freeZone } from '@/store/buildings';
 import { coupView } from '@/store/coups';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useEconomyStore } from '@/store/economyStore';
@@ -52,7 +49,6 @@ const fill = (s: string, x: { pid: number; other?: string }, n: string) => s.rep
 
 /* ---- what the state of the world calls for ------------------------------------------------------------------------------- */
 
-const DRY = new Set(['DESERT', 'STEPPE', 'SAVANNA']);
 interface Ripe { weight: number; pid: number; other?: string }
 /** How much the world calls for each story now; null: it could not happen here. */
 export function ripe(id: StoryId, n: string, h: number): Ripe | null {
@@ -63,10 +59,9 @@ export function ripe(id: StoryId, n: string, h: number): Ripe | null {
   const near = () => [...borderingNations(n)].filter((x) => x !== n && !d.wars[pairKey(n, x)]);
   const growth = growthRate(n, yearsElapsed(h)), month = new Date(Date.UTC(2026, 0, 1) + h * 3.6e6).getUTCMonth(), south = city.centroid[1] < 0, cool = Math.abs(latitudeOf(city.id)) > 30, people = (x: string) => getNationStat(x)?.population ?? 0;
   switch (id) {
-    case 'drought': { const farm = siteFor(n, 'farm'), dry = own.filter((p) => DRY.has(w.get(p)?.data.terrain ?? '')).length / Math.max(1, own.length), food = row('FOOD'); return farm && (dry > 0.08 || food?.turnsLeft !== null) ? at(0.4 + dry + (food?.short ? 1.5 : food?.turnsLeft !== null ? 0.7 : 0), farm.id) : null; }
-    case 'flood': { const r = riverSite(n); return r ? at(0.6 * (workingAt(n, WORK.dam.code).includes(r.id) ? WORK.dam.floods : 1), r.id) : null; }
+    // these three are told only while one of them is really there (store/disasters)
+    case 'drought': case 'flood': case 'sickness': { const kind = id === 'sickness' ? 'fever' : id, x = useDisasters.getState().list.find((y) => y.nation === n && y.kind === kind && y.struck && !y.over); return x ? at(1.5, x.pid) : null; }
     case 'strike': return at(0.4 + Math.max(0, 55 - support(n)) / 30 + (growth < 0 ? 0.6 : 0), second());
-    case 'sickness': { const pid = second(); return at((0.45 + (1 - l.development) * 0.5) * (workingAt(n, WORK.hospital.code).includes(pid) ? WORK.hospital.fever : 1) * (1 - Math.min(0.7, work.duty(n, 'fever'))), pid); }
     case 'refugees': { const here = refugeesOf(n).hostedFrom[0], war = near().find((x) => Object.values(d.wars).some((y) => y.attacker === x || y.defender === x)), weak = near().sort((a, b) => coupView(b).pressure - coupView(a).pressure)[0], other = here?.from ?? war ?? (weak && coupView(weak).pressure > 0.2 ? weak : undefined); return other ? at(here || war ? 1.4 : 0.6, edge(n, other) ?? city.id, other) : null; }
     case 'scandal': return at(0.35 + Math.max(0, 55 - support(n)) / 25);
     case 'plot': { const p = coupView(n).pressure; return p > 0.08 ? at(0.3 + p * 4) : null; }
@@ -84,10 +79,6 @@ function edge(n: string, other: string): number | null {
   return provincesOf(n).find((p) => [...neighbours(p)].some((q) => theirs.has(q))) ?? null;
 }
 
-/** The biggest town on a river, or none. */
-function riverSite(n: string) {
-  const p = siteFor(n, 'river'); return p && freeZone('Dam', p.id).zone ? p : null;
-}
 
 /* ---- telling it ----------------------------------------------------------------------------------------------------------- */
 

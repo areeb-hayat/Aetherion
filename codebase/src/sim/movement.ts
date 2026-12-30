@@ -18,6 +18,10 @@ import { DEV_SLOTS } from '@/config/infrastructure';
 import { roundAt } from '@/map/data/sphere';
 import { perDay } from '@/sim/bits';
 import { hopCost, seasonOf } from '@/sim/zoneMove';
+import { marchThrough } from '@/sim/hazards';
+import { snowIn } from '@/sim/seasons';
+import { SNOW } from '@/config/seasons';
+import type { TerrainId } from '@/config/terrain';
 import { mudUntil } from '@/sim/dams';
 import { landZones } from '@/sim/zones';
 import { specOf } from '@/config/unitSpecs';
@@ -126,9 +130,13 @@ const widthOf = (pid: number): number => {
 };
 
 /** What the season does to a leg into `to` at `gameHours`: mud in spring and autumn, snow in winter, heat on the desert (config/combatDictionary SEASON_MOVE) over the same ground in summer. Applied where a leg starts, so a leg is the same hours however many times it is asked about. */
-export const seasonLeg = (to: number, gameHours: number): number => {
+/** Snow on the way into `to`: how much longer the march takes. A cleared road takes most of it away, and who is at home in the mountains feels little of it. */
+export const snowDrag = (to: number, gameHours: number, climbs = false, roads = roadTier(to)): number => {
+  const t = groundOf(to).terrain, snow = t ? snowIn(to, gameHours, t) : 0; return snow <= 0 ? 0 : snow * (SNOW.march[t as TerrainId] ?? SNOW.plain) * (climbs ? SNOW.climbers : 1) * Math.max(0.2, 1 - SNOW.cleared * roads);
+};
+export const seasonLeg = (to: number, gameHours: number, climbs = false): number => {
   const t = groundOf(to).terrain, l = landZones(to), mud = l.length ? l.filter((z) => mudUntil(z.id) > gameHours).length / l.length : 0;
-  return (t ? hopCost({ terrain: t }, seasonOf(latitudeOf(to), gameHours)) / hopCost({ terrain: t }) : 1) * (1 + mud);
+  return (t ? hopCost({ terrain: t }, seasonOf(latitudeOf(to), gameHours)) / hopCost({ terrain: t }) : 1) * (1 + mud) * (1 + snowDrag(to, gameHours, climbs)) * marchThrough(to);
 };
 
 /** Hours for one leg between neighbouring provinces: the zones between the two centres, each costing what its ground costs (config/combatDictionary HOP_COST), at the unit's zones a turn, lifted by roads, links and bridged borders. A barge on a river or canal keeps its km pace. */

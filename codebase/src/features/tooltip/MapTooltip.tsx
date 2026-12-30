@@ -19,6 +19,7 @@ import { Flag } from '@/ui/Flag';
 import { wonderIn } from '@/config/landmarks';
 import { landmarksSeen } from '@/features/living/world/stands';
 import { compact } from '@/lib/format';
+import { getOverlay, wordsAt } from '@/config/overlays';
 import { sortedDeposits, resourceColor } from '@/config/resources';
 
 const pretty = (terrain: string) =>
@@ -38,6 +39,7 @@ export function MapTooltip() {
   const wide = 200, tall = 150, right = pointer.x + 18 + wide > window.innerWidth, up = pointer.y + 18 + tall > window.innerHeight - size.bar;
   const zone = province && mapControl.altitude() < DRAWINGS.zones ? zoneAtScreen(province.id, pointer.x, pointer.y) : undefined, town = zone && zoneName(zone), people = zone ? zonePeople(zone.id) : province ? peopleOf(province.id) : 0, taken = province ? heldWords(province.id, zoneAtScreen(province.id, pointer.x, pointer.y)?.id) : null;
 
+  const view = getOverlay(useUIStore((s) => s.activeOverlay)), says = province && view.id !== 'sovereignty' ? wordsAt(view, province, zone?.id) : null;
   return (
     <AnimatePresence>
       {province && !overPanel && (
@@ -64,6 +66,7 @@ export function MapTooltip() {
                 <span className="">{nation?.name ?? 'Open sea'}</span>
               </div>
               {taken && <div className={`mt-1 max-w-[220px] text-th-label font-semibold ${taken.lost ? 'text-th-war' : 'text-th-ink'}`} data-testid="held-words">{taken.text}</div>}
+              {says && <div className="mt-1 max-w-[220px] text-th-label font-semibold text-th-ink" data-testid="view-words">{view.label}: {says}</div>}
               {people > 0 && <div className="mt-2 flex items-center justify-between gap-4 border-t border-th-hair pt-2">
                 <span className=" text-th-micro text-th-muted">
                   {pretty(province.data.terrain)}

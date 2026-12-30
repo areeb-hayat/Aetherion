@@ -146,3 +146,7 @@
 .holds-deed { padding: 16px; border: 2px solid #231d18; box-shadow: 4px 4px 0 #231d18; } .holds-deed h3 { font-size: 20px; font-weight: 600; } .holds-deed .page-link { padding: 0; } .holds-deed p { font-size: 15px; line-height: 1.4; }
 .holds-list li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.2fr) 96px 120px; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--th-hair); font-size: 16px; } .holds-list small { display: block; font-size: 14px; } .holds-list b { font-weight: 600; } .holds-list button, .holds-deed li button { min-height: 32px; padding: 0 12px; border: 2px solid #231d18; background: var(--th-panel); font-size: 14px; font-weight: 600; }
 @media (max-width: 1300px) { .deed { grid-template-columns: 300px minmax(0, 1fr); } .holds-two { grid-template-columns: minmax(0, 1fr); } }
+
+/* a disaster */
+.calamity-says { display: flex; align-items: center; gap: 16px; font-size: 17px; line-height: 1.4; } .calamity-says > :first-child { flex: none; }
+.calamity-acts { display: flex; flex-direction: column; gap: 12px; padding: 0 4px 4px 0; } .calamity-acts .deed-fate:disabled { opacity: 0.6; box-shadow: none; } .calamity-acts .deed-fate.is-done { opacity: 1; background: var(--th-hair); }

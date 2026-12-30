@@ -22,6 +22,8 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { SNOW } from '@/config/seasons';
+import { snowIn } from '@/sim/seasons';
 import { die, zonePeople } from '@/store/census';
 import { civiliansKilled } from '@/store/warfare';
 import { jobOf, roleOf } from '@/config/unitJobs';
@@ -803,12 +805,13 @@ export function* landWarSteps(gameHours: number): Bits {
   // Copied only where the line changed: most days, for most brigades, it has not.
   // What a brigade needs in enemy land leaves the stores at home every day the line holds; with the line cut, or the stores empty, it lives on what it carries (docs/SPEC_DOMINATION.md 5.1).
   const dried: Unit[] = [], hungryNow: Unit[] = [], bills = new Map<string, { OIL: number; FOOD: number }>(), stores = new Map<string, { OIL: number; FOOD: number }>(), provs = useWorldStore.getState().provinces;
+  const snows = new Map<number, number>(), snowNow = (pid: number) => { let v = snows.get(pid); if (v === undefined) snows.set(pid, (v = snowIn(pid, gameHours))); return v; };
   const units = units0.map((u) => {
     const sp = supplyOf.get(u.id); if (!sp || domainOfType(u.type) !== 'land') return u;
     const mob = specOf(u)?.mob ?? 'foot', foreign = mapEnemies(provs.get(u.location)?.nationId ?? '', u.nation), line = sp.level > 0;
     let food = line, oil = line;
     if (line && foreign && !sp.town) {
-      const need = abroadBag(mob, u.strength, sp.away ?? 0), bill = bills.get(u.nation) ?? { OIL: 0, FOOD: 0 }; let had = stores.get(u.nation); if (!had) stores.set(u.nation, (had = { OIL: stockOf(u.nation, 'OIL'), FOOD: stockOf(u.nation, 'FOOD') }));
+      const need = abroadBag(mob, u.strength, sp.away ?? 0, snowNow(u.location)), bill = bills.get(u.nation) ?? { OIL: 0, FOOD: 0 }; let had = stores.get(u.nation); if (!had) stores.set(u.nation, (had = { OIL: stockOf(u.nation, 'OIL'), FOOD: stockOf(u.nation, 'FOOD') }));
       oil = bill.OIL + need.OIL / 7 <= had.OIL; food = bill.FOOD + need.FOOD / 7 <= had.FOOD;
       bills.set(u.nation, { OIL: bill.OIL + (oil ? need.OIL / 7 : 0), FOOD: bill.FOOD + (food ? need.FOOD / 7 : 0) });
     }
@@ -817,7 +820,7 @@ export function* landWarSteps(gameHours: number): Bits {
     if (dryTanks(v)) { if (!dryTanks(u)) dried.push(v); if (v.order?.kind === 'MOVE') v = { ...v, order: undefined }; }
     if (!cutDays || sp.town) return v; // (a garrison's hunger is its siege's: sim/siege)
     if (cutDays === 1) hungryNow.push(v);
-    const st = hunger(mob as SupplyMob, cutDays / 7), cold = st.bleed && seasonOf(latitudeOf(u.location), gameHours) === 'winter' ? WEATHER.coldBleedPerTurn : 0;
+    const st = hunger(mob as SupplyMob, cutDays / 7), cold = st.bleed && snowNow(u.location) >= SNOW.bleeds && !jobOf(u)?.climbs ? WEATHER.coldBleedPerTurn : 0;
     return { ...v, strength: Math.max(0.01, v.strength * (1 - (st.bleed + cold) / 7)), morale: Math.max(0, moraleOf(v, gameHours, 0) - st.morale / 7), moraleAt: gameHours };
   });
   if (bills.size) spendBags([...bills], 'Supplies for our troops in enemy land');
@@ -1061,7 +1064,7 @@ export function* landWarSteps(gameHours: number): Bits {
       weigh(t, [...attackers, ...holders].reduce((n, u) => n + (day.lossBy.get(u.id) ?? 0) * u.strength, 0), {
         numbers: strong(attackers) / Math.max(1e-9, strong(holders)), supply: fedD > 0 ? Math.max(0.05, fedA) / fedD : 1, skill: fireFactor(r.compA) / fireFactor(r.compD), arms: r.mixA / r.mixD, air: r.airA / r.airD, flank: r.flank,
         reserves: r.freshA / r.freshD, surprise: ambush ? 1 / DETECTION.ambush : 1, landing: r.ashore, ground: f.ground.offence / (TERRAIN_COMBAT[f.cls].defence * f.ground.defence),
-        works: 1 / (1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * f.fort), mines: 1 / (1 + MINES.attackerLoss * f.mines), streets: f.streets, luck: r.luckA / r.luckD, upset: r.up === 1 ? 1 : r.weakIsAtt ? r.up : 1 / r.up,
+        works: 1 / (1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * f.fort), mines: 1 / (1 + MINES.attackerLoss * f.mines), streets: f.streets, snow: f.snow, luck: r.luckA / r.luckD, upset: r.up === 1 ? 1 : r.weakIsAtt ? r.up : 1 / r.up,
       });
       const at = gameHours;
       if (ambush) note(t, { at, k: 'ambush', side: 'd' });

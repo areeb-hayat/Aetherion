@@ -16,6 +16,7 @@ import { applyBlast } from '@/store/nukeBlast';
 import { workingShields } from '@/store/shields';
 import { cityZone, surroundCity } from '@/store/siegeWar';
 import { useSimStore } from '@/store/simStore';
+import { hazardAt } from '@/store/disasters';
 import { ripe } from '@/store/stories';
 import { WORK } from '@/config/buildingWork';
 import { work } from '@/sim/buildingChannel';
@@ -119,9 +120,9 @@ export function levelChecks({ run, ok, freshCampaign }: Tools) {
     useEconomyStore.getState().recompute(); const owed = useEconomyStore.getState().ledger!.spending.debtInterest;
     const h = stand(pid, WORK.hospital.code, z[0].id, 'PAK');
     ok(Math.abs(recoveryPerDay(u) / rest - WORK.hospital.heal) < 1e-9 && recoveryPerDay({ ...u, type: 'FRIGATE' }) === ship, `beside a hospital a brigade gets back ${(recoveryPerDay(u) * 100).toFixed(2)}% a day (${(rest * 100).toFixed(2)}% without), a ship no more than before`);
-    const big = land('PAK').sort((a, b) => useWorldStore.getState().provinces.get(b)!.data.population - useWorldStore.getState().provinces.get(a)!.data.population)[1], fever = () => ripe('sickness', 'PAK', hours())!, was = fever().weight;
+    const big = land('PAK').sort((a, b) => useWorldStore.getState().provinces.get(b)!.data.population - useWorldStore.getState().provinces.get(a)!.data.population)[1], fever = () => ({ pid: big, weight: hazardAt('fever', big, 196 * 24) }), was = fever().weight;
     stand(fever().pid, WORK.hospital.code, zonesOf(big)[0].id, 'PAK'); { const k = fever().weight / was; ok(k <= WORK.hospital.fever + 1e-9 && k > WORK.hospital.fever * 0.85, `a fever is half as likely where a hospital stands, and rarer in the whole country: ${k.toFixed(3)}`); }
-    const river = ripe('flood', 'PAK', hours())!; stand(river.pid, WORK.dam.code, zonesOf(river.pid)[0].id, 'PAK'); ok(Math.abs(ripe('flood', 'PAK', hours())!.weight / river.weight - WORK.dam.floods) < 1e-9, 'and floods are rarer where a dam holds the river');
+    const july = 196 * 24, river = land('PAK').sort((a, b) => hazardAt('flood', b, july) - hazardAt('flood', a, july))[0], wet = hazardAt('flood', river, july); stand(river, WORK.dam.code, zonesOf(river)[0].id, 'PAK'); ok(wet > 0 && Math.abs(hazardAt('flood', river, july) / wet - WORK.dam.floods) < 1e-9, 'and floods are rarer where a dam holds the river');
     pillageAt(pid, 'strike', hours(), h); ok(recoveryPerDay(u) === rest, 'a bombed hospital heals nobody');
     ok(work.closer('PAK', pid) === 0 && !radarNear('PAK', pid), 'no depot and no radar yet');
     stand(pid, WORK.depot.code, z[1].id, 'PAK'); stand(pid, WORK.radar.code, z[2].id, 'PAK');

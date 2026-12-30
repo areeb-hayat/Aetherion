@@ -33,7 +33,7 @@ export const FIND_GROUPS: readonly { name: string; items: readonly FindItem[] }[
   ] },
   { name: 'Other', items: [{ id: 'hurt', label: 'Knocked out, to be repaired', icon: 'siren', special: 'hurt' }, { id: 'landmarks', label: 'Landmarks', icon: 'prestige', special: 'landmark' }, { id: 'health', label: 'Hospitals', icon: 'b_CIV01', codes: ['CIV-01'] }, { id: 'study', label: 'Universities and colleges', icon: 'b_CIV02', codes: ['CIV-02', 'CIV-07', 'NXT-12'] }] },
   { name: 'In the towns', items: [
-    { id: 'schools', label: 'Schools', icon: 'b_LIF01', codes: ['LIF-01'] }, { id: 'fire', label: 'Fire stations and shelters', icon: 'b_CIV04', codes: ['CIV-04', 'CIV-05'] }, { id: 'water', label: 'Waterworks', icon: 'b_CIV06', codes: ['CIV-06', 'CIV-09'] }, { id: 'police', label: 'Police and courts', icon: 'b_GOV03', codes: ['GOV-03', 'GOV-07'] },
+    { id: 'schools', label: 'Schools', icon: 'b_LIF01', codes: ['LIF-01'] }, { id: 'fire', label: 'Fire stations and shelters', icon: 'b_CIV04', codes: ['CIV-04', 'CIV-05'] }, { id: 'water', label: 'Waterworks', icon: 'b_CIV06', codes: ['CIV-06', 'CIV-09'] }, { id: 'walls', label: 'River walls', icon: 'b_CIV10', codes: ['CIV-10'] }, { id: 'police', label: 'Police and courts', icon: 'b_GOV03', codes: ['GOV-03', 'GOV-07'] },
     { id: 'offices', label: 'Institutes and agents', icon: 'b_GOV12', codes: ['GOV-09', 'GOV-12', 'GOV-08'] }, { id: 'banks', label: 'Banks, exchanges, markets', icon: 'b_GOV05', codes: ['GOV-05', 'GOV-10', 'LIF-02', 'GOV-11'] }, { id: 'ours', label: 'Our monuments', icon: 'b_LIF08', codes: ['LIF-08', 'LIF-07'] },
   ] },
 ];

@@ -3,6 +3,8 @@
  *  AETHERION — SEA ROUTES AND A DAY OF NAVAL BATTLE  (WAR_MODEL slice 7c; pure)
  * ============================================================================
  */
+import { ICE } from '@/config/seasons';
+import { iceOn } from '@/sim/seasons';
 import { seaRoleOf } from '@/config/unitJobs';
 import { paceOf } from '@/config/models';
 import { oilPace } from '@/sim/stockChannel';
@@ -166,7 +168,7 @@ export function whyNoCourse(u: Unit, dest: number): string {
 }
 
 /** Hours for one leg at sea. With `at`, the hour it starts: a storm on the way slows it. Without, what a calm sea would take. */
-export const legHoursAtSea = (u: Unit, a: number, b: number, at?: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u) * oilPace(u.nation))) * 24 / (at !== undefined && badWeather(b, at) ? WEATHER.shipSpeed : 1);
+export const legHoursAtSea = (u: Unit, a: number, b: number, at?: number) => (distanceKm(a, b) / ((SAIL_KM_PER_DAY[u.type] ?? 1) * paceOf(u) * oilPace(u.nation))) * 24 / (at === undefined ? 1 : iceOn(b, at) ? ICE.speed : badWeather(b, at) ? WEATHER.shipSpeed : 1);
 
 export interface Ship {
   id: string;

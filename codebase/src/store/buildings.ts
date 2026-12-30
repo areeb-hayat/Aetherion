@@ -1140,7 +1140,7 @@ const frontierOf = (n: string, foe: string): Set<number> => new Set(provincesOf(
 
 /* -- a light AI: rich nations build something now and then -------------------- */
 // Clean and useful first; coal last (a play test showed every AI nation raising a coal plant on day one).
-const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'CIV-06', 'LIF-06', 'CIV-04', 'SOC-05', 'GOV-07', 'GOV-11', 'CIV-08', 'NXT-06', 'PWR-01'];
+const AI_WANTS = ['CIV-01', 'LIF-01', 'PWR-03', 'LIF-02', 'CIV-02', 'PWR-04', 'SOC-02', 'GOV-03', 'MIL-05', 'LIF-05', 'CIV-06', 'LIF-06', 'CIV-04', 'CIV-10', 'SOC-05', 'GOV-07', 'GOV-11', 'CIV-08', 'NXT-06', 'PWR-01'];
 const AI_PROVINCES = 5;
 const stationComing = (n: string): boolean => { const t = now(); return sitesByNation().get(n)?.some(([, l]) => l.some((x) => x.doneAt > t && makesGw(x.code) > 0)) ?? false; };
 /** What it would build for Power, the best first: gas where it has fuel to spare, else what burns nothing. */
