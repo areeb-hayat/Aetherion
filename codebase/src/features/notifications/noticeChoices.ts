@@ -1,6 +1,7 @@
 /** What can be done about a notice: answer the offer it brings, reply to the country it names, renew or answer a trade deal, buy what is
  *  running out, or go where it happened. Nothing here is a new rule: each choice is an existing order. The stage (theatre) shows them as its
  *  buttons; the event log shows the same ones inline. `run` returns a few words about what happened, if anything. */
+import { capitalProvinceOf } from '@/sim/territory';
 import { useDialogueStore } from '@/store/dialogueStore';
 import { effectWords, waysToAnswer } from '@/store/answers';
 import { openMeeting, openTable } from '@/store/meeting';
@@ -27,6 +28,9 @@ import { openMarket, sellThis } from '@/store/marketOpen';
 import { acceptOffer } from '@/store/acceptOffer';
 import { ORDER_NOTICE } from '@/store/armsOrders';
 import { madeButton } from '@/store/placing';
+import { CAMP_NOTICE } from '@/store/camps';
+import { useCamps } from '@/store/campState';
+import { openPage } from '@/store/pages';
 import { WORN_NOTICE, wornChoices } from '@/store/aging';
 import type { UnitType } from '@/config/units';
 import { QUARREL_NOTICE } from '@/store/quarrel';
@@ -55,10 +59,16 @@ export function namedNation(e: GameEvent): string | null {
   return found?.id ?? null;
 }
 
+const toMap = (pid: number): Choice => ({ id: 'map', label: 'Show on map', kind: 'secondary', run: () => { locate(pid); } });
+/** What can be done about it, and always the way to its place: that of the thing itself, else the capital of the country it names. */
 export function noticeChoices(e: GameEvent): Choice[] {
+  const out = answersTo(e); if (out.some((c) => c.id === 'map')) return out; if (e.pid !== undefined) return [...out, toMap(e.pid)];
+  const n = e.report ? null : namedNation(e), c = n ? capitalProvinceOf(n) : null; return c === null || c === undefined ? out : [...out, toMap(c)];
+}
+function answersTo(e: GameEvent): Choice[] {
   const out: Choice[] = [];
-  const map: Choice = { id: 'map', label: 'Show on map', kind: 'secondary', run: () => { locate(e.pid!); } };
-  if (e.report) return e.pid === undefined ? [] : [map]; // a report is read, not answered
+  const map = { label: 'Show on map' };
+  if (e.report) return []; // a report is read, not answered
 
   // a question at home: its answers are the buttons
   if (e.id.startsWith('decide:')) {
@@ -98,6 +108,8 @@ export function noticeChoices(e: GameEvent): Choice[] {
     } else out.push({ id: 'trade-gone', label: 'It has lapsed', kind: 'secondary', run: () => undefined });
   }
 
+  // people without a home: find them a place (store/camps)
+  if (e.id.startsWith(CAMP_NOTICE)) { const about = e.id.slice(CAMP_NOTICE.length).split(':').slice(0, -1).join(':'), s = useCamps.getState(), g = s.groups[about]; if (g || s.camps[about]) out.push({ id: 'camp', label: g?.border ? 'Decide' : g ? 'Find them a place' : 'See how it is run', run: () => openPage({ kind: 'camps', at: about }) }); }
   // an order of ours that no factory builds any more
   if (e.id.startsWith(ORDER_NOTICE)) return [{ id: 'orders', label: 'See the order', run: () => openMarket('orders') }];
 
@@ -173,6 +185,5 @@ export function noticeChoices(e: GameEvent): Choice[] {
   // the one thing the notice is about
   const other = actionFor(e);
   if (other && !offer && !did && !(e.pid !== undefined && other.label === map.label)) out.push({ id: 'other', label: other.label, kind: 'secondary', run: () => { other.run(); } });
-  if (e.pid !== undefined) out.push(map);
   return out;
 }

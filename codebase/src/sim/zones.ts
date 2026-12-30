@@ -67,12 +67,19 @@ export const setTowns = (rows: readonly (readonly [number, string, number])[]): 
 export const townPeople = (zone: number): number => townRows.get(zone)?.people ?? 0;
 /** Names given in the game (store/ownNames), by zone. */
 let given = new Map<number, string>();
-export const setGivenNames = (names: ReadonlyMap<number, string>): void => { given = new Map(names); };
+export const setGivenNames = (names: ReadonlyMap<number, string>): void => { given = new Map(names); namesAt++; };
+let namesAt = 0;
+/** Changes when something is named anew. */
+export const namesRev = (): number => namesAt;
 /** What a zone is called: the name given to it, its city, or the largest town on it. */
 export const zoneName = (z: Zone): string | undefined => given.get(z.id) ?? z.n ?? townRows.get(z.id)?.n;
 export const zoneById = (id: number): Zone | undefined => byId.get(id);
 export const zonesOf = (pid: number): readonly Zone[] => byProv.get(pid) ?? [];
 /** A zone of open water: a lake, or the lake behind a dam. */
+/** Zones that have become a town in the game (store/campState), beside those that were one from the start. */
+let grownTowns: ReadonlySet<number> = new Set();
+export const growTowns = (zones: readonly number[]): void => { grownTowns = new Set(zones); };
+export const isTown = (z: Zone): boolean => z.g.includes('urban') || grownTowns.has(z.id);
 export const isLake = (z: Zone): boolean => z.g.includes('water') || isFlooded(z.id);
 let dryBy = new Map<number, readonly Zone[]>(), dryAt = 0;
 /** The zones of a province a unit can stand on or a road can cross: all but its lakes. */

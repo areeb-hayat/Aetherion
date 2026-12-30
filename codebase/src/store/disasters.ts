@@ -7,6 +7,7 @@ import { compact, gameDate } from '@/lib/format';
 import { domainOfType, isActive, unitName, type Unit } from '@/sim/units';
 import { work } from '@/sim/buildingChannel';
 import { neighbours } from '@/sim/graph';
+import { homeless as roofless } from '@/sim/homeless';
 import { provinceCoastal } from '@/sim/geography';
 import { portCell } from '@/sim/naval';
 import { nationLedger } from '@/sim/nationLedger';
@@ -130,6 +131,7 @@ function strike(id: string, h: number): void {
     const gone = two(x.out, d.big) * part * spared; if (!x.slow) jolt(pid, -gone); out += gone; usePoliticsStore.getState().addResentment(pid, D.anger * (d.big + 1) * part);
   });
   put(id, { people, dead, rest, homeless: Math.round(homeless), out, hit }); const now_ = disasterById(id)!, mine = d.nation === me();
+  if (homeless >= 1) landsOf(d).forEach((q, i, l) => roofless.lost({ pid: q, n: homeless * (l.length === 1 ? 1 : i ? 0.4 / (l.length - 1) : 0.6), cause: 'disaster', why: id, zone: i ? undefined : d.zones[0] }));
   if (mine || d.big) news(now_, mine ? (d.big ? 'CRITICAL' : 'HIGH') : 'MEDIUM', titleOf(now_), wordsOf(now_), h);
   if (mine || d.big) useTimeline.getState().record({ at: h, links: [], detail: '', category: 'disaster', name: titleOf(now_), nations: [d.nation], pid: d.pid, summary: wordsOf(now_), importance: d.big ? 2 : 1 });
   if (!mine) theirAnswer(now_, h);

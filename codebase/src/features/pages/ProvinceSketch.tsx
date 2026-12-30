@@ -5,7 +5,7 @@ import { signOfBase, signOfKind } from '@/config/signs';
 import { depositsOf } from '@/store/deposits';
 import { baseZones } from '@/store/baseZones';
 import { developmentsAt } from '@/store/buildings';
-import { isLake, ringsOfZone, zonesOf } from '@/sim/zones';
+import { isLake, isTown, ringsOfZone, zonesOf } from '@/sim/zones';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { signOfRaw } from '@/config/signs';
 
@@ -23,7 +23,7 @@ export function ProvinceSketch({ pid, zone, add, label, w = 300, h = 210, also =
   if (add) put(zone, add);
   return (
     <figure className="sketch"><div style={{ width: w, height: h }}>
-      <svg width={w} height={h} role="img" aria-label={label}>{zones.map((z, i) => <path key={z.id} d={rings[i].map((r) => `M${Array.from({ length: r.length / 2 }, (_, j) => `${X(r[2 * j]).toFixed(1)} ${Y(r[2 * j + 1]).toFixed(1)}`).join('L')}Z`).join('')} fill={tint?.get(z.id) ? tint.get(z.id) : isLake(z) || wet?.has(z.id) ? '#7fb0b8' : z.g.includes('urban') ? '#d8c9a8' : GROUND[z.t] ?? '#b3b868'} stroke="#231d18" strokeWidth={1.2} fillRule="evenodd" {...(picks?.can.has(z.id) ? { className: `sketch-pick${picks.on.includes(z.id) ? ' is-on' : ''}`, onClick: () => picks.pick(z.id), role: 'button', tabIndex: 0, 'aria-pressed': picks.on.includes(z.id), 'aria-label': `Zone ${i + 1}`, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picks.pick(z.id); } } } : {})} />)}
+      <svg width={w} height={h} role="img" aria-label={label}>{zones.map((z, i) => <path key={z.id} d={rings[i].map((r) => `M${Array.from({ length: r.length / 2 }, (_, j) => `${X(r[2 * j]).toFixed(1)} ${Y(r[2 * j + 1]).toFixed(1)}`).join('L')}Z`).join('')} fill={tint?.get(z.id) ? tint.get(z.id) : isLake(z) || wet?.has(z.id) ? '#7fb0b8' : isTown(z) ? '#d8c9a8' : GROUND[z.t] ?? '#b3b868'} stroke="#231d18" strokeWidth={1.2} fillRule="evenodd" {...(picks?.can.has(z.id) ? { className: `sketch-pick${picks.on.includes(z.id) ? ' is-on' : ''}`, onClick: () => picks.pick(z.id), role: 'button', tabIndex: 0, 'aria-pressed': picks.on.includes(z.id), 'aria-label': `Zone ${i + 1}`, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picks.pick(z.id); } } } : {})} />)}
         {zones.map((z, i) => z.id === zone && <path key={z.id} d={rings[i].map((r) => `M${Array.from({ length: r.length / 2 }, (_, j) => `${X(r[2 * j])} ${Y(r[2 * j + 1])}`).join('L')}Z`).join('')} fill="none" stroke={add ? '#c97a12' : '#231d18'} strokeWidth={3.5} fillRule="evenodd" />)}</svg>
       {zones.map((z) => { const l = on.get(z.id); return l && <span key={z.id} className="sketch-signs" style={{ left: X(z.c[0]), top: Y(z.c[1]) }}>{l.slice(-4).map((s, i) => <i key={i} className={add && z.id === zone && i === Math.min(4, l.length) - 1 ? 'is-new' : ''}><Painted name={s} size={16} /></i>)}</span>; })}
     </div><figcaption>{label}</figcaption></figure>

@@ -34,7 +34,7 @@ import { kmApart as apart, missileOf, reachKm } from '@/sim/reach';
 import { groundOf } from '@/sim/terrain';
 import { domainOfType, effectiveness, isActive, unitName, type Unit } from '@/sim/units';
 import { struckBy } from '@/sim/dams';
-import { isLake, landZones, linkZones, zoneById, type Zone, zoneName } from '@/sim/zones';
+import { isLake, isTown as grownTown, landZones, linkZones, zoneById, type Zone, zoneName } from '@/sim/zones';
 import { leasesAt } from '@/sim/leaseChannel';
 import { oilRefusal } from '@/sim/stockChannel';
 import { baseZones } from '@/store/baseZones';
@@ -234,7 +234,7 @@ export interface Meet { id: string; name: string; what: 'fighter' | 'site' | 'sh
 /** What stands in the way of a raid or a salvo, as the plan and the map show it. */
 export const meetOf = (u: Unit): Meet => ({ id: u.id, what: u.type === 'FIGHTER' ? 'fighter' : domainOfType(u.type) === 'naval' ? 'ship' : 'site', name: isShieldUnit(u) ? shields(u.nation).find((x) => SHIELD_ID + x.id === u.id)?.name ?? 'Air defence site' : unitName(u), pid: u.location, zone: u.zone });
 /** Civilians a strike on this zone kills, by what it does to the target. */
-const civiliansAt = (z: Zone, kind: Striker, loss: number): number => Math.min(zonePeople(z.id), harmOf(z.p, kind === 'missile' ? 'missile' : 'air', loss * 0.25 * (z.g.includes('urban') ? STRIKE.people.city : STRIKE.people.land)));
+const civiliansAt = (z: Zone, kind: Striker, loss: number): number => Math.min(zonePeople(z.id), harmOf(z.p, kind === 'missile' ? 'missile' : 'air', loss * 0.25 * (grownTown(z) ? STRIKE.people.city : STRIKE.people.land)));
 export interface StrikePlan {
   ok: boolean; reason?: string;
   zone: Zone; where: string; foe?: string; strikers: string[]; escorts: string[];
@@ -422,7 +422,7 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
     useUnitStore.setState((st) => ({ infra, rev: st.rev + 1 })); publishInfra(infra);
     if (out) done.push('the road there is cut');
   }
-  if (z.g.includes('urban')) cityShelled(pid, h);
+  if (grownTown(z)) cityShelled(pid, h);
   if (hit && isTown(pid, zone) && mapEnemies(side, controllerOf(pid))) { const left = hurtTown(pid, side, (ZONE_WAR.town.strike[kind] ?? 0.1) * weightOf(through), h); done.push(`the town is at ${Math.round(left * 100)}% health`); }
   onNeutralGround(side, pid);
   civilianHarm(side, foe, pid, kind === 'missile' ? 'missile' : 'air', (hurt[0]?.loss ?? (hit ? 0.1 : 0.02)) * 0.25 * (z.g.includes('urban') ? STRIKE.people.city : STRIKE.people.land), z.id);

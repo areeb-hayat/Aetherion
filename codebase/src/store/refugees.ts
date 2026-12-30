@@ -16,6 +16,8 @@ import { pushUnrest } from '@/store/emblemStore';
 import { borderNations } from '@/store/borders';
 import { borderClosed } from '@/store/tradeState';
 import { occupiedBy } from '@/sim/controlChannel';
+import { homeless } from '@/sim/homeless';
+import { neighbours } from '@/sim/graph';
 import { knockedOutNow } from '@/sim/damageChannel';
 import { gameDate } from '@/lib/format';
 import { getNationStat } from '@/features/menu/nationStats';
@@ -50,7 +52,7 @@ export const useRefugeeStore = create<State>()(
         const d = useDiplomacyStore.getState();
         const w = useWorldStore.getState();
         const camps = { ...get().camps };
-        const atWar = new Map<string, Set<string>>();
+        const atWar = new Map<string, Set<string>>(), coming: [string, string, number, number][] = [], staying: [number, number, number][] = [];
         for (const war of Object.values(d.wars)) {
           for (const x of [war.attacker, ...war.attackerAllies]) for (const y of [war.defender, ...war.defenderAllies]) {
             (atWar.get(x) ?? atWar.set(x, new Set()).get(x)!).add(y);
@@ -61,8 +63,8 @@ export const useRefugeeStore = create<State>()(
         const struck = new Map<string, number>();
         for (const pid of knockedOutNow()) { const p = w.provinces.get(pid); if (p?.nationId) struck.set(p.nationId, (struck.get(p.nationId) ?? 0) + p.data.population); }
         for (const [id, foes] of atWar) {
-          let out = 0;
-          for (const f of foes) for (const pid of occupiedBy(f, id)) out += (w.provinces.get(pid)?.data.population ?? 0) * R.occupiedPerMonth;
+          let out = 0; const worst: [number, number][] = [];
+          for (const f of foes) for (const pid of occupiedBy(f, id)) { const n = (w.provinces.get(pid)?.data.population ?? 0) * R.occupiedPerMonth; out += n; worst.push([pid, n]); }
           out += (struck.get(id) ?? 0) * R.struckPerMonth;
           const weary = d.warStanding(id).weariness;
           out += popOf(id) * Math.min(1, weary) * R.wearyPerMonth;
@@ -74,13 +76,16 @@ export const useRefugeeStore = create<State>()(
           const total = wts.reduce((a, b) => a + b, 0);
           // half flee abroad if anyone will take them; the rest stay displaced at home
           const abroad = hosts.length ? out * 0.5 : 0;
-          hosts.forEach((h, i) => { camps[`${id}>${h}`] = (camps[`${id}>${h}`] ?? 0) + abroad * wts[i] / total; });
+          const src = worst.sort((a, b) => b[1] - a[1])[0]?.[0] ?? [...knockedOutNow()].find((p) => w.provinces.get(p)?.nationId === id) ?? null;
+          hosts.forEach((h, i) => { const n = abroad * wts[i] / total, near = src ?? provincesOf(id).find((p) => neighbours(p).some((q) => w.provinces.get(q)?.nationId === h)); if (near === undefined || !coming.push([id, h, n, near])) camps[`${id}>${h}`] = (camps[`${id}>${h}`] ?? 0) + n; });
           camps[`${id}>${id}`] = (camps[`${id}>${id}`] ?? 0) + (out - abroad);
+          if (src !== null) { const to = [src, ...neighbours(src)].find((q) => w.provinces.get(q)?.nationId === id && !w.provinces.get(q)!.isSea && !worst.some(([o]) => o === q)); if (to !== undefined) staying.push([src, to, out - abroad]); }
         }
         // 2. return home / drift
         for (const k of Object.keys(camps)) {
           const from = k.split('>')[0];
-          camps[k] *= 1 - (atWar.has(from) ? R.drift : R.returnPeace);
+          const to = k.split('>')[1], followed = to === from ? 0 : Math.min(camps[k], homeless.kept(from, to)); // (store/camps sends its own home)
+          camps[k] = followed + (camps[k] - followed) * (1 - (atWar.has(from) ? R.drift : R.returnPeace));
           if (camps[k] < 1000) delete camps[k];
         }
         // 3. strain
@@ -91,6 +96,8 @@ export const useRefugeeStore = create<State>()(
           if (strain >= 1) pushUnrest(nation, strain / 12);
         }
         set({ camps });
+        for (const [home, host, n, near] of coming) if (!homeless.come(home, host, n, near)) set((s) => ({ camps: { ...s.camps, [`${home}>${host}`]: (s.camps[`${home}>${host}`] ?? 0) + n } }));
+        for (const [src, to, n] of staying) homeless.lost({ pid: to, n, cause: 'war', from: src, walk: src !== to });
         const big = Object.entries(camps).filter(([k, n]) => { const [f, t] = k.split('>'); return f !== t && n > 500_000; }).sort((a, b) => b[1] - a[1])[0];
         if (big && get().lastMonth % 3 === 0) { const [f, t] = big[0].split('>'); useNotificationStore.getState().push({ id: crypto.randomUUID(), gameDate: gameDate(gameHours), category: 'GLOBAL', severity: 'MEDIUM', headline: `${Math.round(big[1] / 1000)}k refugees from ${nm(f)} shelter in ${nm(t)}`, detail: 'The camps strain the host and ease only when the war ends.' }); }
       },

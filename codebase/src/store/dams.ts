@@ -10,6 +10,7 @@ import { TURN_DAYS } from '@/config/stockpiles';
 import { turnsText } from '@/lib/turnText';
 import { zoneProvince } from '@/config/zones';
 import { gameDate } from '@/lib/format';
+import { homeless } from '@/sim/homeless';
 import { damAtWall, damOfBasin, damPlace, damPlaces, damWork, homesOn, mudUntil, type DamPlace } from '@/sim/dams';
 import { stockToBuild } from '@/sim/developments';
 import { isSovereign } from '@/sim/sovereignty';
@@ -22,7 +23,6 @@ import { useDams, type Dam } from '@/store/damState';
 import { depositOn } from '@/store/deposits';
 import { playerActor, useDiplomacyStore } from '@/store/diplomacyStore';
 import { useNotificationStore } from '@/store/notificationStore';
-import { useRefugeeStore } from '@/store/refugees';
 import { useSimStore } from '@/store/simStore';
 import { spendBag } from '@/store/stockpiles';
 import { controllerOf, publishInfra, useUnitStore } from '@/store/unitStore';
@@ -112,7 +112,7 @@ export function damTurn(h: number): void {
     // given up before the wall stood: nobody has to leave
     if (!site) { if (d.phase === 'raising') useDams.setState((x) => { const { [d.place]: _, ...dams } = x.dams; return { dams }; }); else put({ ...d, phase: 'draining' }); continue; }
     if (d.phase === 'full' || h < site.doneAt) continue;
-    if (d.phase === 'raising') { const back = drowned(p).back; if (Object.keys(back).length) spendBag(d.nation, Object.fromEntries(Object.entries(back).map(([k, v]) => [k, -v!])) as Bag, 'Taken down before the water came'); put({ ...d, phase: 'filling', at: h }); if (us === me) tell('INFO', `The wall of the ${damName(p)} stands`, `The valley is empty. The lake is full in ${fillTurns(p)} turns, and the Power grows with it.`); continue; }
+    if (d.phase === 'raising') { const gone = drowned(p), back = gone.back; if (!d.homes.length) for (const z of p.basin) homeless.lost({ pid: zoneProvince(z), n: zonePeople(z), cause: 'dam', zone: z }); if (Object.keys(back).length) spendBag(d.nation, Object.fromEntries(Object.entries(back).map(([k, v]) => [k, -v!])) as Bag, 'Taken down before the water came'); put({ ...d, phase: 'filling', at: h }); if (us === me) tell('INFO', `The wall of the ${damName(p)} stands`, `The valley is empty. The lake is full in ${fillTurns(p)} turns, and the Power grows with it.`); continue; }
     if (h - d.at < DAM.fillTurns * TURN_DAYS * 24) continue;
     const next = p.basin[d.wet], z = zoneById(next)!, who = useUnitStore.getState().units.find((u) => u.location === z.p && u.strength > 0 && isActive(u) && standsOn(u, z)), base = baseZones(z.p).find((b) => b.zone === next);
     const held = who ? `${unitName(who)} of ${nm(who.nation)} stands in the valley.` : base ? `The ${INSTALLATION_LABEL[base.kind].toLowerCase()} is still there.` : '';
@@ -155,7 +155,7 @@ export function floodPlan(p: DamPlace, share = 1): FloodPlan {
 }
 const force = (i: number, n: number) => 1 - i / (n + 1);
 function flood(p: DamPlace, share: number, h: number): void {
-  const F = DAM.flood, { zones, people } = floodPlan(p, share), by = damWork.striker, me = playerActor(), owner = controllerOf(zoneProvince(p.wall)) ?? prov(zoneProvince(p.wall))?.nationId ?? '', dead = new Map<string, number>(), hurt = new Map<string, number>(); let infra = { ...useUnitStore.getState().infra };
+  const F = DAM.flood, { zones } = floodPlan(p, share), by = damWork.striker, me = playerActor(), owner = controllerOf(zoneProvince(p.wall)) ?? prov(zoneProvince(p.wall))?.nationId ?? '', dead = new Map<string, number>(), hurt = new Map<string, number>(); let infra = { ...useUnitStore.getState().infra };
   zones.forEach((z, i) => {
     const f = force(i, zones.length) * share, nation = prov(z.p)?.nationId ?? '';
     dead.set(nation, (dead.get(nation) ?? 0) + die(z.p, peopleOn(z) * F.dead * f, 'flood', z.id));
@@ -165,7 +165,7 @@ function flood(p: DamPlace, share: number, h: number): void {
   });
   useUnitStore.setState((s) => ({ infra, rev: s.rev + 1, units: s.units.map((u) => { const l = hurt.get(u.id); return l ? { ...u, strength: Math.max(0.05, u.strength * (1 - l)) } : u; }) })); publishInfra(infra);
   const all = [...dead.values()].reduce((a, b) => a + b, 0), hit = [...dead.keys()].filter(Boolean), where = `${zones.length} zones down the ${p.river || 'river'}`;
-  for (const n of hit) useRefugeeStore.getState().flee(n, Math.round((people * F.flee * share) / hit.length));
+  for (const z of zones) homeless.lost({ pid: z.p, n: peopleOn(z) * F.flee * share, cause: 'flood', zone: z.id });
   if (by && by !== owner) {
     const d = useDiplomacyStore.getState(); for (const n of hit) if (n !== by) civiliansKilled(by, n, dead.get(n)!);
     d.applyDeltas([...useWorldStore.getState().nations.keys()].filter((n) => n !== by && isSovereign(n)), by, F.opinion); statecraft().shame(by, F.infamy);

@@ -116,6 +116,7 @@ import { resetWarLosses } from '@/store/warLosses';
 import { resetAsks } from '@/store/peoplesTurn';
 import { resetOutrage } from '@/store/outrage';
 import { resetDisasters } from '@/store/disasterState';
+import { resetCamps } from '@/store/campState';
 import { helpingAt } from '@/sim/hazards';
 import { resetRaze } from '@/store/raze';
 import { resetPeoples } from '@/store/peoples';
@@ -1781,7 +1782,7 @@ export const useUnitStore = create<UnitState>()(
         resetWarfare();
         resetStockpiles();
         resetAiTreasury();
-        resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetOutrage(); resetRaze(); resetDisasters();
+        resetWarLedger(); resetWarLosses(); resetCensus(); resetPeoples(); resetAsks(); resetOutrage(); resetRaze(); resetDisasters(); resetCamps();
         publishInfra({}); resetWays();
         publishRaisedOf([]);
         const me = playerActor();

@@ -12,6 +12,7 @@ import { useEconomyStore } from '@/store/economyStore';
 import { nextPowerMoney } from '@/store/powerLines';
 import { nextRents } from '@/store/leases';
 import { nextLent } from '@/store/loans';
+import { homeless } from '@/sim/homeless';
 import { nextStakes } from '@/store/overseas';
 import { nextTurnHas } from '@/sim/worksChannel';
 import { nextBills } from '@/store/works';
@@ -57,6 +58,7 @@ function running(): { bonds: number; lines: NextLine[] } {
     by('invest', nextStakes(me, now, until)),
     by('peace', instalments(me, until) + nextTribute(me)),
     by('loans', nextLent() + rescuePart(until)),
+    { label: 'Camps and settlements', amount: -homeless.bill(me) },
   ];
   // the deals are settled with what the rest of the week leaves
   all.splice(3, 0, by('goods', nextGoodsMoney(useSimStore.getState().treasury + all.reduce((n, l) => n + l.amount, 0)).sum));

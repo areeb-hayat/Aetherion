@@ -1,5 +1,6 @@
 /** A paper, read: the whole screen becomes the office of whoever brings it. They stand behind their desk; the letter hangs in the middle with the answers as its reply slip; the places it speaks of are
  *  pinned beside it as photographs taken on our own map. Laid out for 1920 by 1080 and sized to the window as one picture. */
+import { Placed } from '@/ui/Place';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { motion as M } from '@/config/tokens';
@@ -108,8 +109,8 @@ export function MessageStage({ message, onClose, scale, light: asked, next }: { 
         <div className="hud-scroll letter-page">
           <h2>{message.headline}</h2>
           {message.urgency && <p className="letter-when">{message.urgency}</p>}
-          {message.body.filter(Boolean).map((p, i) => <p key={i}>{p}</p>)}
-          {message.sections?.map((s) => <section key={s.title}><h3>{s.title}</h3>{s.lines.map((l, i) => <p key={i}>{l}</p>)}</section>)}
+          {message.body.filter(Boolean).map((p, i) => <p key={i}><Placed text={p} /></p>)}
+          {message.sections?.map((s) => <section key={s.title}><h3>{s.title}</h3>{s.lines.map((l, i) => <p key={i}><Placed text={l} /></p>)}</section>)}
           {message.facts && <dl>{message.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd className={f.tone && f.tone !== 'neutral' ? TONE[f.tone] : ''}>{f.value}</dd></div>)}</dl>}
           {message.sheet === 'below-zero' && <BelowZero />}
           {message.lines && <ul className="letter-lines">{message.lines.map((l) => <li key={l.id}><button data-noorder data-plain onClick={l.open}><span className="min-w-0 flex-1"><b className={l.tone ? TONE[l.tone] : ''}>{l.text}</b>{l.under && <span>{l.under}</span>}</span><Icon name="right" size={20} /></button></li>)}</ul>}

@@ -9,6 +9,10 @@ import { isOurs, kindOf, struckLine } from '@/store/noticeRules';
 import type { GameEvent, Severity } from '@/types';
 
 interface NotificationState {
+  /** Places where something happened that nobody has looked at yet: a sign stands there until it is seen. */
+  marks: Mark[];
+  /** They have been seen. */
+  see: (pids: readonly number[]) => void;
   toasts: Notice[]; // waiting to be opened or dismissed, oldest first
   log: GameEvent[]; // rolling history (capped)
   push: (e: GameEvent) => void;
@@ -22,6 +26,14 @@ interface NotificationState {
 
 /** A card: its gravest report in front, everything it holds in `items` (newest first), and how many more turns it stays. */
 export type Notice = GameEvent & { kind: NoticeKind; items: GameEvent[]; left: number };
+export interface Mark { id: string; pid: number; headline: string; kind: NoticeKind; severity: Severity; sign?: string; left: number }
+/** Turns a sign stands there if nobody looks, and how many stand at most. */
+const MARK = { turns: 6, most: 60 };
+/** What is worth a sign on the map: ours, with a place, and more than a line for the book. One for each kind of thing and place. */
+function marked(marks: Mark[], e: GameEvent): Mark[] {
+  const kind = kindOf(e); if (e.pid === undefined || e.quiet || GRAVE[e.severity] < GRAVE.MEDIUM || kind === 'account' || !isOurs(e)) return marks;
+  return [{ id: e.id, pid: e.pid, headline: e.headline, kind, severity: e.severity, sign: e.sign, left: MARK.turns }, ...marks.filter((m) => m.pid !== e.pid || m.kind !== kind)].slice(0, MARK.most);
+}
 const WAITING_CAP = 40;
 
 const LOG_CAP = 200;
@@ -66,9 +78,10 @@ function shown(toasts: Notice[], e: GameEvent): Notice[] {
 
 export const useNotificationStore = create<NotificationState>()(persist((set): NotificationState => ({
   toasts: [],
+  marks: [],
   log: [],
   push: (e0) => {
-    const e = e0.pid === undefined && e0.detail !== WORLD_DESK ? { ...e0, pid: placeOf(e0.headline) } : e0;
+    const e = e0.pid === undefined && e0.detail !== WORLD_DESK ? { ...e0, pid: placeOf(e0.headline, e0.detail) } : e0;
     set((s) => {
       if (e.detail === WORLD_DESK) {
         const own = desk.get(e.gameDate);
@@ -84,16 +97,17 @@ export const useNotificationStore = create<NotificationState>()(persist((set): N
       const had = e.folds ? s.log.find((x) => x.folds && x.headline === e.headline) : undefined;
       if (had) {
         const times = (had.times ?? 1) + 1, here = e.struck && begun.get('strikes') === round ? s.toasts.find((t) => t.kind === 'strikes')?.items.find((x) => x.id === had.id)?.struck : undefined, again: GameEvent = { ...e, id: had.id, times, ...(e.struck && here ? { struck: { by: e.struck.by, n: (here.n ?? 1) + 1, bases: here.bases + e.struck.bases, works: here.works + e.struck.works, units: here.units + e.struck.units } } : {}), detail: `${(e.detail ?? '').trim()} ${times} times so far.`.trim() };
-        return { toasts: shown(s.toasts, again), log: [again, ...s.log.filter((x) => x.id !== had.id)] };
+        return { toasts: shown(s.toasts, again), marks: marked(s.marks, again), log: [again, ...s.log.filter((x) => x.id !== had.id)] };
       }
       // a question asked again when a save is opened is the same question: it keeps its line
-      return { toasts: shown(s.toasts, e), log: s.log.some((x) => x.id === e.id && x.headline === e.headline) ? s.log.map((x) => (x.id === e.id ? e : x)) : [e, ...s.log].slice(0, LOG_CAP) };
+      return { toasts: shown(s.toasts, e), marks: marked(s.marks, e), log: s.log.some((x) => x.id === e.id && x.headline === e.headline) ? s.log.map((x) => (x.id === e.id ? e : x)) : [e, ...s.log].slice(0, LOG_CAP) };
     });
   },
+  see: (pids) => set((s) => { const marks = s.marks.filter((m) => !pids.includes(m.pid)); return marks.length === s.marks.length ? s : { marks }; }),
   dismiss: (id) => set((s) => ({ toasts: s.toasts.flatMap((t) => (t.id === id ? [] : without(t, (x) => x === id))) })),
-  age: () => { round++; set((s) => ({ toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })); },
+  age: () => { round++; set((s) => ({ marks: s.marks.flatMap((m) => (m.left > 1 ? [{ ...m, left: m.left - 1 }] : [])), toasts: s.toasts.flatMap((t) => (t.left > 1 ? [{ ...t, left: t.left - 1 }] : [])) })); },
   settle: (open) => set((s) => {
     const next = s.toasts.flatMap((t) => (t.kind === 'answer' || t.kind === 'offers' || t.kind === 'made' ? without(t, (id) => ASKS.test(id) && !open.has(id)) : [t]));
     return next.length === s.toasts.length && next.every((t, i) => t === s.toasts[i]) ? s : { toasts: next };
   }),
-}), { name: 'aetherion-notices', version: 1, storage: deferredStorage<{ log: GameEvent[] }>(), partialize: (s) => ({ log: s.log.slice(0, LOG_KEPT) }) }));
+}), { name: 'aetherion-notices', version: 1, storage: deferredStorage<{ log: GameEvent[]; marks: Mark[] }>(), partialize: (s) => ({ log: s.log.slice(0, LOG_KEPT), marks: s.marks }) }));

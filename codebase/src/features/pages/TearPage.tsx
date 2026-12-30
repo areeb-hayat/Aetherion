@@ -1,4 +1,5 @@
 /** Before something of ours is torn down (docs/SPEC_DOMINATION.md 14B.4): what comes back and what it costs. Nothing happens until the button is pressed. */
+import { compact } from '@/lib/format';
 import { useState } from 'react';
 import { Shot, shotOfBase, shotOfBuilding, shotOfNamed } from '@/features/living/Shot';
 import { closePage } from '@/store/pages';
@@ -23,6 +24,7 @@ export function TearPage({ id }: { id: string }) {
           <section><h2>What comes back</h2><p className="raise-says">{goods || 'Nothing that can be used again'}</p></section>
           <section><h2>What it costs</h2><ul className="raise-list">
             <li><span>Jobs there</span><b className={t.jobs ? 'text-th-war' : ''}>{t.jobs ? `−${t.jobs.toLocaleString('en-US')}` : 'None'}</b></li>
+            {!!t.driven && <li><span>People it leaves without a roof</span><b className="text-th-war">{compact(t.driven)}</b></li>}
             <li><span>Unrest in {p.name}</span><b className="text-th-war">{calm} to {Math.min(100, calm + t.anger)}, then slowly down</b></li>
             <li><span>Its zone</span><b>Free to build on</b></li>
           </ul></section>

@@ -150,3 +150,6 @@
 /* a disaster */
 .calamity-says { display: flex; align-items: center; gap: 16px; font-size: 17px; line-height: 1.4; } .calamity-says > :first-child { flex: none; }
 .calamity-acts { display: flex; flex-direction: column; gap: 12px; padding: 0 4px 4px 0; } .calamity-acts .deed-fate:disabled { opacity: 0.6; box-shadow: none; } .calamity-acts .deed-fate.is-done { opacity: 1; background: var(--th-hair); }
+
+/* a place, wherever it is named: a click shows it on the map */
+.place-link { display: inline; padding: 0; background: none; color: inherit; font: inherit; text-align: inherit; text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 3px; cursor: pointer; } .place-link:hover { text-decoration-style: solid; }

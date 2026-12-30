@@ -23,7 +23,7 @@ import { falloutUnrestAt } from '@/sim/nuclearChannel';
 import { perCapitaFor } from '@/sim/economy';
 import { stoppedBySiege } from '@/sim/siegeChannel';
 import { unmetOf } from '@/sim/stockChannel';
-import { cityPeople, zonesOf } from '@/sim/zones';
+import { isTown, cityPeople, zonesOf } from '@/sim/zones';
 import { developmentIndex, useBuildingStore } from '@/store/buildings';
 import { boostRate } from '@/store/boosts';
 import { useDiplomacyStore } from '@/store/diplomacyStore';
@@ -163,7 +163,7 @@ function fighting(pid: number): boolean {
 /** Is every zone but the towns built on? Only places with something built are looked at. */
 function isFull(pid: number): boolean {
   const sites = useBuildingStore.getState().sites[pid]; if (!sites || sites.length < 2) return false;
-  const used = new Set(sites.map((s) => s.zone)), zs = zonesOf(pid); let n = 0; for (const z of zs) if (z.g.includes('urban') || used.has(z.id)) n++;
+  const used = new Set(sites.map((s) => s.zone)), zs = zonesOf(pid); let n = 0; for (const z of zs) if (isTown(z) || used.has(z.id)) n++;
   return zs.length > 1 && n >= zs.length;
 }
 /** Income a head of a place beside the others, in its own country's money. */

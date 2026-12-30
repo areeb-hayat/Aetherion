@@ -949,6 +949,16 @@ From the third message, also mine:
 - Views of the map count over the whole world, so a poor country looks pale on the map of output. The header's people and money still show our own country in its own steps.
 - 'What it is worth' is a year's output, a year of what its ground gives at calm prices, and what its buildings cost.
 - A country to be released must hang together, may not take the capital and not most of our people.
+- Fewer than 8,000 people without a home find a bed with relations and raise no demand.
+- A camp has room for 300,000, an informal settlement for 500,000, a village for 250,000, a suburb for 1.2 million. A camp takes a quarter more than that, and sickness feeds on it.
+- Twenty turns run very well make a camp the next thing. A village needs 60,000 people to become a suburb, a suburb 120,000 to become a town, and a province has two towns at most this way.
+- A camp under construction holds the deadline: nobody dies while it is being built.
+- Where neither the province nor those touching it have free ground, a camp may stand one step further.
+- Each turn 8 in 100 guests go home once their home is safe: at once after a disaster we have rebuilt, half a year later where nobody did. From a valley under a lake and from a razed town nobody goes back.
+- Whoever waits at the border for six turns without an answer counts as turned away.
+- War refugees leave the province that suffers most; their number a month is as it was before.
+- A sign of something that happened stands on its place for six turns at most, or until the province is picked or the map has been close to it for a moment. Minor news raises no sign.
+- A report that names a country and no place leads to its capital.
 
 ---
 

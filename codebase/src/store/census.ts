@@ -9,14 +9,14 @@ import { deferredStorage } from '@/lib/deferredStorage';
 import { PEOPLE as P } from '@/config/census';
 import { census } from '@/sim/censusChannel';
 import { homesOn, watersRev } from '@/sim/dams';
-import { cityPeople, isLake, townPeople, zoneById, zonesOf, type Zone } from '@/sim/zones';
+import { cityPeople, isLake, isTown, townPeople, zoneById, zonesOf, type Zone } from '@/sim/zones';
 import { useBuildingStore } from '@/store/buildings';
 import { grossOf } from '@/store/provinceLife';
 import { outputOfProvince } from '@/store/townLife';
 import { provincesOf, useWorldStore } from '@/store/worldStore';
 
 
-export type Cause = 'war' | 'fallen' | 'siege' | 'pillage' | 'flood' | 'nuclear' | 'massacre' | 'terror' | 'disaster';
+export type Cause = 'war' | 'fallen' | 'siege' | 'pillage' | 'flood' | 'nuclear' | 'massacre' | 'terror' | 'disaster' | 'homeless';
 interface State {
   /** People fewer on a zone than would live there (below nought: more). */
   gone: Record<number, number>;
@@ -33,11 +33,11 @@ export const resetCensus = (): void => { useCensus.setState(fresh(), true); shar
 /* ---- the shares ----------------------------------------------------------------------------------------------------------------- */
 
 const shares = new Map<number, { sites: unknown; waters: number; of: Map<number, number> }>();
-const isTown = (z: Zone) => z.g.includes('urban');
+const wasTown = (z: Zone) => z.g.includes('urban');
 /** The share of a province's people each of its zones holds, before anybody died or left. They add up to one. */
 export function sharesOf(pid: number): ReadonlyMap<number, number> {
   const sites = useBuildingStore.getState().sites[pid], had = shares.get(pid); if (had && had.sites === sites && had.waters === watersRev()) return had.of;
-  const zs = zonesOf(pid), dry = zs.filter((z) => !isLake(z)), towns = dry.filter(isTown), land = dry.filter((z) => !isTown(z)), of = new Map<number, number>(zs.map((z) => [z.id, 0])), used = new Set((sites ?? []).filter((s) => !s.seed).map((s) => s.zone));
+  const zs = zonesOf(pid), dry = zs.filter((z) => !isLake(z)), towns = dry.filter(wasTown), land = dry.filter((z) => !wasTown(z)), of = new Map<number, number>(zs.map((z) => [z.id, 0])), used = new Set((sites ?? []).filter((s) => !s.seed).map((s) => s.zone));
   const spread = (l: Zone[], sum: number, w: (z: Zone) => number) => { const t = l.reduce((n, z) => n + w(z), 0); for (const z of l) of.set(z.id, t > 0 ? (sum * w(z)) / t : sum / l.length); };
   if (dry.length) {
     const pop = useWorldStore.getState().provinces.get(pid)?.data.population ?? 0, inTowns = towns.reduce((n, z) => n + Math.max(cityPeople(z), townPeople(z.id)), 0);
@@ -65,7 +65,7 @@ export const zonePeople = (zone: number): number => { const z = zoneById(zone); 
 export function outputByZone(pid: number): Map<number, number> {
   const all = outputOfProvince(pid), w = new Map<number, number>(); let t = 0; const people = peopleByZone(pid), n = [...people.values()].reduce((a, b) => a + b, 0) || 1;
   const works = new Map<number, number>(); for (const s of useBuildingStore.getState().sites[pid] ?? []) if (s.zone !== undefined) works.set(s.zone, (works.get(s.zone) ?? 0) + s.cost * P.works);
-  for (const [z, k] of people) { const v = ((zoneById(z)?.g.includes('urban') ? P.townWork : 1) * k * all) / n + (works.get(z) ?? 0); w.set(z, v); t += v; }
+  for (const [z, k] of people) { const v = ((isTown(zoneById(z)!) ? P.townWork : 1) * k * all) / n + (works.get(z) ?? 0); w.set(z, v); t += v; }
   for (const [z, v] of w) w.set(z, t > 0 ? (v * all) / t : 0);
   return w;
 }
@@ -113,6 +113,6 @@ export function fallen(nation: string, n: number, seed: number): void {
 }
 export const deadIn = (pid: number): number => useCensus.getState().deadIn[pid] ?? 0;
 /** What killed them, in words. */
-export const CAUSE_WORDS: Record<Cause, string> = { war: 'Civilians, in the fighting and under bombs', fallen: 'Soldiers who fell', siege: 'In besieged towns', pillage: 'When places were pillaged', flood: 'In floods from broken dams', nuclear: 'Under nuclear weapons', massacre: 'Massacred', terror: 'In attacks at home', disaster: 'In floods, storms, droughts and other disasters' };
+export const CAUSE_WORDS: Record<Cause, string> = { war: 'Civilians, in the fighting and under bombs', fallen: 'Soldiers who fell', siege: 'In besieged towns', pillage: 'When places were pillaged', flood: 'In floods from broken dams', nuclear: 'Under nuclear weapons', massacre: 'Massacred', terror: 'In attacks at home', disaster: 'In floods, storms, droughts and other disasters', homeless: 'Without a roof, of cold, hunger and sickness' };
 /** The dead of a country so far, by cause. */
 export const deadOf = (nation: string): Partial<Record<Cause, number>> => Object.fromEntries(Object.entries(useCensus.getState().dead).filter(([k]) => k.startsWith(`${nation}|`)).map(([k, v]) => [k.slice(nation.length + 1), v]));

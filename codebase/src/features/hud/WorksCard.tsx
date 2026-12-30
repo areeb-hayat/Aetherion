@@ -5,6 +5,8 @@ import { HEALTH } from '@/config/health';
 import { shownKind } from '@/config/buildings';
 import { useState } from 'react';
 import { order } from '@/store/undo';
+import { useCamps } from '@/store/campState';
+import { openPage } from '@/store/pages';
 import { Button, Meter } from '@/ui/kit';
 import { turnWord } from '@/lib/turnText';
 import { Shot, shotOfBuilding, shotOfNamed } from '@/features/living/Shot';
@@ -43,6 +45,7 @@ export function WorksCard({ pid, id }: { pid: number; id: string }) {
         </div>
       </div>
       {d.state === 'building' && earnerOf(pid, d.zone ?? undefined) === playerActor() && <div className="mt-2 flex gap-2"><Button kind="primary" className="flex-1" onClick={() => report(order(`Speed up ${shownKind(d.kind).toLowerCase()} in ${place}`, () => speedUp(id)))}>Speed up</Button><Button className="flex-1" onClick={() => report(order(`Stop ${shownKind(d.kind).toLowerCase()} in ${place}`, () => cancelSite(id)))}>Stop, half back</Button></div>}
+      {useCamps.getState().camps[id] && <Button className="mt-2 w-full" onClick={() => openPage({ kind: 'camps', at: id })}>How it is run</Button>}
       <Mend pid={pid} id={id} />
       {msg && <p role="status" className="mt-1 text-th-label text-th-war">{msg}</p>}
       <Works d={d} pid={pid} onSay={setMsg} />

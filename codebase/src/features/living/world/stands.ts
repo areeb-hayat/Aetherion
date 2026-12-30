@@ -11,7 +11,7 @@ import { resourceById } from '@/config/resources';
 import { BUILDING_BY_NAME } from '@/config/buildings';
 import { lineOfKind } from '@/config/levels';
 import { damAtWall, homesOn, mudUntil, type DamPlace } from '@/sim/dams';
-import { cityPeople, isLake, zonesOf } from '@/sim/zones';
+import { cityPeople, isLake, isTown, zonesOf } from '@/sim/zones';
 import { BASE as BASE_RULES, WORKS_AS, type InstallationKind } from '@/config/installations';
 import { baseState } from '@/store/baseHealth';
 import { baseZones } from '@/store/baseZones';
@@ -110,7 +110,7 @@ export function standsIn(pid: number): Map<number, Stand> {
   if (on.towns) for (const z of zonesOf(pid)) {
     if (out.has(z.id) || hidden.has(z.id) || isLake(z)) continue; if (mudUntil(z.id) > useSimStore.getState().gameHours) { out.set(z.id, { ...plain, id: 'mud' }); continue; } const n = Math.max(people.get(z.id) ?? 0, homesOn(z.id));
     if (isRazed(z.id)) { out.set(z.id, { ...plain, id: 'mud', harm: 3 }); continue; }
-    const town = z.g.includes('urban') || landmarksIn(pid).some((l) => landmarkZone(l) === z.id) ? sizeFrom(n) : -1, part = greatCities().get(z.id);
+    const town = isTown(z) || landmarksIn(pid).some((l) => landmarkZone(l) === z.id) ? sizeFrom(n) : -1, part = greatCities().get(z.id);
     if (part && part.size >= town) out.set(z.id, { ...plain, id: 'city', size: part.size, wealth: wealthOf(part.pid), part, ...seen(marksOf(ownOf(part) ?? -1)) });
     // a town that keeps its own look beside a greater city still has what that city put on its ground
     else if (town >= 0) out.set(z.id, { ...plain, id: 'city', size: town, ...seen([...marksOf(z.id), ...(part ? marksOf(ownOf(part) ?? -1).filter((m) => m.zone === z.id && !marksOf(z.id).includes(m)) : [])]) });

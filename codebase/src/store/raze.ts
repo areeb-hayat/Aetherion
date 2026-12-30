@@ -13,10 +13,11 @@ import { cultureOf } from '@/config/people';
 import { NAME_POOLS } from '@/data/names';
 import { neighbours } from '@/sim/graph';
 import { roll } from '@/sim/luck';
+import { homeless } from '@/sim/homeless';
 import type { Group } from '@/sim/peoples';
 import { isActive } from '@/sim/units';
 import { capitalProvinceOf } from '@/sim/territory';
-import { zoneById, zoneName, zonesOf, isLake, type Zone } from '@/sim/zones';
+import { zoneById, zoneName, zonesOf, isLake, isTown, type Zone } from '@/sim/zones';
 import { baseZones } from '@/store/baseZones';
 import { build, developmentsAt, zoneChoices, siteById, tearSite } from '@/store/buildings';
 import { die, zonePeople } from '@/store/census';
@@ -71,6 +72,7 @@ export function raze(pid: number, fate: Fate, target: Target | null = null, by =
   let went = 0; for (const x of mix) for (const q of r.to) went += resettle(pid, q.pid, x, (r.gone * x.share * q.share) / all, zone);
   const before = peopleOf(pid), part = target ? mixShare(pid, target) : 1, dead = die(pid, r.dead, fate === 'kill' ? 'massacre' : 'war', zone); if (target && before > dead) reweigh(pid, (g, s) => (inGroup(g, target) ? Math.max(0, s - (dead / before) * (s / Math.max(1e-9, part))) : s)); saveMix(); r.dead = dead; r.gone = went; if (dead) civiliansKilled(by, owner, dead);
   if (r.town) { for (const d of developmentsAt(pid)) if (d.id.includes('#') && (d.zone ?? r.zone) === r.zone) tearSite(d.id); const z = zoneById(r.zone)!; useRaze.setState((s) => ({ razed: { ...s.razed, [r.zone]: { at: h, by, name: zoneName(z) ?? pl(pid) } } })); }
+  if (fate === 'move') for (const q of r.to) homeless.lost({ pid: q.pid, n: went * q.share, cause: 'raze', from: pid });
   grieve(pid, RAZE.grief[fate]); for (const n of new Set([owner, by])) for (const q of provincesOf(n)) if (q !== pid && topOf(q)?.c === r.group.c && folkOf(by)?.c !== r.group.c) grieve(q, RAZE.grief.kin);
   if (r.on) bumpAnger(pid, by, r.anger); else { usePoliticsStore.getState().addResentment(pid, r.anger * 0.6); pushUnrest(by, r.unrest); } if (by === me() && r.support) deed(-r.support, `${r.town ? 'The razing of' : 'What was done in'} ${pl(pid)}`);
   deedDone({ by, kind: r.kind, on: r.on, c: r.group.c, f: r.group.f, n: r.people, dead, pid }); return r;
@@ -90,7 +92,7 @@ export interface Founding { ok: boolean; reason?: string; code: string; ruins: b
 /** Why this zone can take a new place, and what it would be. */
 export function foundOf(zone: number, from: number | null, n: number, by = me()): Founding {
   const z = zoneById(zone), pid = z?.p ?? -1, ruins = isRazed(zone), taken = useDiplomacyStore.getState().annexations[pid], violation = !!taken && taken.to === by, code = n > 60_000 && (W().provinces.get(pid)?.data.population ?? 0) >= 100_000 ? 'SOC-02' : 'SOC-01', most = from === null ? RAZE.found.most : Math.floor(Math.min(RAZE.found.most, peopleOf(from) * RAZE.found.share)), out: Founding = { ok: true, code, ruins, violation, most, cost: n * RAZE.found.home, minds: [] }, no = (reason: string): Founding => ({ ...out, ok: false, reason });
-  if (!z || isLake(z)) return no('Nobody can live here'); if (W().provinces.get(pid)?.nationId !== by || controllerOf(pid) !== by) return no('Only on land that is ours'); if (z.g.includes('urban') && !ruins) return no('A town stands here'); if (Object.values(S().coming).some((c) => c.zone === zone)) return no('People are on their way already');
+  if (!z || isLake(z)) return no('Nobody can live here'); if (W().provinces.get(pid)?.nationId !== by || controllerOf(pid) !== by) return no('Only on land that is ours'); if (isTown(z) && !ruins) return no('A town stands here'); if (Object.values(S().coming).some((c) => c.zone === zone)) return no('People are on their way already');
   if (developmentsAt(pid).some((d) => d.zone === zone && !d.gone) || baseZones(pid).some((b) => b.zone === zone)) return no('Something stands here'); if (from !== null && (from === pid || W().provinces.get(from)?.nationId !== by)) return no('They have to come from another province of ours'); if (n < RAZE.found.least) return no(`At least ${compact(RAZE.found.least)} people`); if (from !== null && n > most) return no('So many will not leave there');
   const ground = zoneChoices(code, pid).find((c) => c.zone.id === zone); if (!ground || ground.reason) return no(ground?.reason ?? 'Nobody can live here');
   if (violation) { const own = folkOf(by); if (own) out.minds = mindsOf({ by, kind: 'settle', on: taken.from, c: topOf(pid)?.c ?? own.c, f: topOf(pid)?.f ?? own.f, n }); } return out;

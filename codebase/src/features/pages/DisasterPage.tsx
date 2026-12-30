@@ -1,4 +1,5 @@
 /** A disaster (docs/SPEC_DOMINATION.md 14C.2): what is hit, how many, and what can be done about it, each with its price. */
+import { Place } from '@/ui/Place';
 import { useState } from 'react';
 import { DISASTERS } from '@/config/disasters';
 import { compact } from '@/lib/format';
@@ -30,7 +31,7 @@ export function DisasterPage({ id }: { id: string }) {
       <div className="deed" data-testid="disaster" data-kind={d.kind}>
         <div className="flex flex-col gap-4"><p className="calamity-says"><Painted name={x.icon} size={48} />{x.says}</p>
           <ProvinceSketch pid={d.pid} label={p.name} w={340} h={220} tint={new Map(d.zones.filter((z) => zoneById(z)).map((z) => [z, TINT[d.kind]]))} />
-          {others.length > 0 && <p className="raise-says">It reaches {others.length === 1 ? others[0] : `${others.length} provinces beside it`} as well.</p>}
+          {others.length > 0 && <p className="raise-says">It reaches {d.reach.slice(0, 4).map((q, i) => <span key={q}>{i ? ', ' : ''}<Place pid={q} /></span>)}{d.reach.length > 4 ? ` and ${d.reach.length - 4} more` : ''} as well.</p>}
         </div>
         <section><h2>{d.struck ? 'What it has done' : 'What it may do'}</h2><ul className="raise-list">
           {d.struck ? <><li><span>People in its way</span><b>{compact(d.people)}</b></li>

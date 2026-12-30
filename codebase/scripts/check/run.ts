@@ -189,6 +189,8 @@ import { folkChecks } from './folkChecks';
 import { deedChecks } from './deedChecks';
 import { seasonChecks } from './seasonChecks';
 import { viewChecks } from './viewChecks';
+import { campChecks } from './campChecks';
+import { alertChecks } from './alertChecks';
 import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
 import { addMade as addMadeSP } from '@/store/plants';
@@ -8596,6 +8598,8 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   deedChecks({ run, ok, freshCampaign });
   seasonChecks({ run, ok, freshCampaign });
   viewChecks({ run, ok, freshCampaign });
+  campChecks({ run, ok, freshCampaign });
+  alertChecks({ run, ok, freshCampaign, play: playCampaign });
   studyChecks({ run, ok, freshCampaign });
   researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });

@@ -1,4 +1,5 @@
 /** Internal security: budgets, laws, armed groups, attacks, foreign agents. */
+import { Place } from '@/ui/Place';
 import { Painted, type PaintedName } from '@/ui/icons/Painted';
 import { contaminationView } from '@/sim/nuclearChannel';
 import { useSimStore } from '@/store/simStore';
@@ -96,7 +97,7 @@ export function SecurityTab({ nation }: { nation: string }) {
       {contaminationView(useSimStore.getState().gameHours).length > 0 && (
         <Section title="Poisoned ground">
           {contaminationView(useSimStore.getState().gameHours).slice(0, 8).map((c) => (
-            <p key={c.pid} className="text-th-label"><b>{useWorldStore.getState().provinces.get(c.pid)?.name}</b> {Math.round(c.level * 100)}%. {c.note}</p>
+            <p key={c.pid} className="text-th-label"><b><Place pid={c.pid} /></b> {Math.round(c.level * 100)}%. {c.note}</p>
           ))}
         </Section>
       )}

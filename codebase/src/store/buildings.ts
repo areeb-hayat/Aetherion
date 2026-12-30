@@ -75,7 +75,7 @@ import { useNotificationStore } from '@/store/notificationStore';
 import { useEconomyStore } from '@/store/economyStore';
 import { knows } from '@/store/research';
 import { isSovereign } from '@/sim/sovereignty';
-import { hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone } from '@/sim/zones';
+import { isTown, hasZones, zonesOf, zoneById, zoneProvince, linkZones, isLake, type Zone } from '@/sim/zones';
 import { LINES, WHOLE_ZONE, levelOf, lineOf, lineOfKind, nextOf } from '@/config/levels';
 import { baseZones } from '@/store/baseZones';
 import { monumentNow, type MonumentGift } from '@/config/buildingWork';
@@ -291,7 +291,6 @@ function standingAt(pid: number): Unit[] | undefined {
 /** How many developments stand on each used zone of the province. */
 type Use = Map<number, number>;
 const put = (use: Use, zone: number) => use.set(zone, (use.get(zone) ?? 0) + 1);
-const isTown = (z: Zone) => z.g.includes('urban');
 /** Places in this town: by the people of the province, shared among its towns. */
 export const placesIn = (z: Zone): number => TOWN.room((getProvince(z.p)?.data.population ?? 0) / Math.max(1, zonesOf(z.p).filter(isTown).length));
 /** So full that not even what shares a zone fits: a base or a fort stands there. */
@@ -709,6 +708,14 @@ export function destroySite(id: string): boolean {
   if (site.nation === playerActor()) note('HIGH', `${BUILDING_BY_CODE.get(site.code)?.name ?? 'A development'} destroyed in ${getProvince(site.pid)?.name}`, 'Nothing of it can be saved: it has to be built again.');
   publish(now());
   return true;
+}
+
+/** One building becomes another on the same ground, standing at once (a camp that grows into a settlement). Says its new id. */
+export function changeSite(id: string, code: string): string | null {
+  const site = siteById(id), def = BUILDING_BY_CODE.get(code), p = site && getProvince(site.pid); if (!site || !def || !p) return null; const t = now(), seq = st().seq + 1, to = `${site.pid}:${code}#${seq}`;
+  forget([`up:${id}`, `fix:${id}`]);
+  useBuildingStore.setState((s) => { const hurt = { ...s.hurt }; delete hurt[id]; return { seq, hurt, sites: { ...s.sites, [site.pid]: s.sites[site.pid].map((x) => (x.id === id ? { id: to, code, pid: site.pid, nation: site.nation, since: t, doneAt: t, zone: site.zone, cost: buildingCost(def, p), days: def.days } : x)) } }; });
+  publish(t); return to;
 }
 
 /** Torn down by its owner: gone without a word. (What came with the country leaves an empty lot, to be built on again.) */

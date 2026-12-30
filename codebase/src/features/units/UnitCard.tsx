@@ -1,5 +1,6 @@
 /** The picked unit, on the right: what it is doing, where it lives, and its
  *  orders. An order that needs a place asks the map for it (uiStore pick). */
+import { Place } from '@/ui/Place';
 import { freeTitle, listFor, titlesIn } from '@/config/unitNames';
 import { NameField } from './NameField';
 import { seen, useHurt } from '@/store/hurt';
@@ -137,7 +138,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
         {(ours || home !== undefined || age) && <Section id="unit.care" picture="base" title={ours ? 'Base, sell or disband' : 'Base and age'} summary={age ? age.says : undefined}><div className="space-y-2">
         {home !== undefined && (
           <div className="flex items-center gap-2 text-th-row">
-            <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b>{provinceName(home)}</b></span>
+            <span className="min-w-0 flex-1 truncate">Home {domain === 'naval' ? 'port' : 'base'}: <b><Place pid={home} /></b></span>
             {ours && domain === 'naval' && <Button onClick={() => ask('Click one of our naval bases', (pid) => store.setHome(u.id, pid), (pid) => `${name} now based at ${provinceName(pid)}`)}>Change</Button>}
           </div>
         )}

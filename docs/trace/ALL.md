@@ -365,3 +365,13 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | Close by every zone has its own figure, and they add up | `views: 2.` |
 | The views follow what happens | `views: 3.` |
 | A vassal is released by choosing its provinces on the map | `views: 4.` |
+| Whoever loses their home is a demand with a number, a cause and a deadline; its places lie near | `camps: 1.` |
+| A camp takes them in; nobody is counted twice; it costs money and food by how it is run | `camps: 2.` |
+| After the deadline people die, more in the cold; sickness spreads to our own | `camps: 3.` |
+| A camp becomes a settlement, a village, a suburb and a second town, by itself or for money | `camps: 4.` |
+| People at the border are let in or turned away, each with its price | `camps: 5.` |
+| Most go home when it is safe; a camp torn down drives them out again | `camps: 6.` |
+| The others face the same demands by the same rules | `camps: 7.` |
+| A report finds its place by the province, town or unit it names | `alerts: 1.` |
+| The place carries a sign until it is seen; one kind in one region is one sign | `alerts: 2.` |
+| Every alert with a place has a button that goes there; open matters stand on the map | `alerts: 3.` |

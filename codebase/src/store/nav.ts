@@ -35,6 +35,7 @@ export function nextAlert(): boolean {
 }
 export function locate(pid: number): boolean {
   if (!useWorldStore.getState().provinces.get(pid)?.centroid) return false;
+  useNotificationStore.getState().see([pid]);
   if (battleView(pid)) showBattle(pid); else showPlace(pid);
   return true;
 }

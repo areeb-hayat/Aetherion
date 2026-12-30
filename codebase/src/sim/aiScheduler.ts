@@ -105,6 +105,7 @@ import { peoplesPolitics } from '@/store/peoplesTurn';
 import { outrageTurn } from '@/store/outrage';
 import { disastersWeek } from '@/store/disasters';
 import { razeTurn } from '@/store/raze';
+import { campsTurn } from '@/store/camps';
 import { peoplesSteps } from '@/store/peoples';
 import { provincesSteps } from '@/store/provinceLife';
 import { shieldsDay } from '@/store/shields';
@@ -448,7 +449,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     // ...then the great works, ours and theirs, and the count of who is winning (docs/SPEC_SHIP.md 9 and 10)
     push(bites(() => peoplesSteps(gameHours))); // who lives where (store/peoples)
     push(bites(() => peoplesPolitics(gameHours))); // who asks to leave, and what governments do (store/peoplesTurn)
-    push(() => { razeTurn(gameHours); outrageTurn(gameHours); disastersWeek(gameHours); }); // towns razed and founded, and what the world does about it (store/raze, store/outrage)
+    push(() => { razeTurn(gameHours); outrageTurn(gameHours); disastersWeek(gameHours); campsTurn(gameHours); }); // towns razed and founded, and what the world does about it (store/raze, store/outrage)
     push(bites(() => provincesSteps(gameHours))); // where each country grows (store/provinceLife)
     push(() => { projectsWeek(gameHours); producersWeek(gameHours); victoriesWeek(gameHours); filmWeek(gameHours); storiesWeek(gameHours); worldEventsWeek(gameHours); });
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.

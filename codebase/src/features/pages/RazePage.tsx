@@ -1,5 +1,7 @@
 /** Before a town is razed or a people driven out (docs/SPEC_DOMINATION.md 14B.4): what becomes of the people, how many, what the world would do. It asks twice; nothing happens until then. */
+import { Place } from '@/ui/Place';
 import { useMemo, useState } from 'react';
+import { CAMP } from '@/config/camps';
 import { OUTRAGE, type Fate } from '@/config/outrage';
 import { compact, pct } from '@/lib/format';
 import { zoneById } from '@/sim/zones';
@@ -42,12 +44,13 @@ export function RazePage({ pid, target }: { pid: number; target?: string }) {
           <section><h2>What it does</h2><ul className="raise-list">
             <li><span>People who lose their homes</span><b className="text-th-war">{compact(r.people)}</b></li>
             <li><span>People who die</span><b className={r.dead ? 'text-th-war' : ''}>{r.dead ? `About ${compact(r.dead)}` : 'None'}</b></li>
-            {r.to.map((x) => <li key={x.pid}><span>To {place(x.pid)?.name}{place(x.pid)?.nationId !== p.nationId ? `, ${useWorldStore.getState().nations.get(place(x.pid)?.nationId ?? '')?.name}` : ''}</span><b>{compact(r.gone * x.share)}</b></li>)}
+            {r.to.map((x) => <li key={x.pid}><span>To <Place pid={x.pid} />{place(x.pid)?.nationId !== p.nationId ? `, ${useWorldStore.getState().nations.get(place(x.pid)?.nationId ?? '')?.name}` : ''}</span><b>{compact(r.gone * x.share)}</b></li>)}
             {r.on ? <li><span>Resistance there</span><b className="text-th-war">+{r.anger}</b></li> : <li><span>Unrest there</span><b className="text-th-war">+{Math.round(r.anger * 0.6)}</b></li>}
             {r.unrest > 0 && <li><span>Unrest in the whole country</span><b className="text-th-war">+{r.unrest}</b></li>}
             {r.support > 0 && <li><span>Support at home</span><b className="text-th-war">−{r.support}</b></li>}
             <li><span>Our standing</span><b className="text-th-war">−{r.prestige}</b></li>
           </ul></section>
+          {fate === 'move' && r.ok && <p className="raise-says">They arrive without a roof: camps are needed for them there within {CAMP.due.usual} turns.</p>}
           {r.buildings.length > 0 && <section><h2>What goes with the town</h2><p className="raise-says">{r.buildings.length === 1 ? r.buildings[0] : `${r.buildings.length} buildings: ${[...new Set(r.buildings)].slice(0, 6).join(', ')}`}</p></section>}
         </div>
         <div className="flex flex-col gap-4"><MindsSum minds={r.minds} />

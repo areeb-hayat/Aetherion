@@ -1,4 +1,5 @@
 /** Nuclear weapons on one page (docs/SPEC_DOMINATION.md 6A.2): what we have, what carries it, what builds it, the way there, who would help, and whom it could be used on. */
+import { Place } from '@/ui/Place';
 import { useState } from 'react';
 import { ENRICH, KINDS, STRIKE_ABOUT, STRIKE_LABEL, TECH_OF, WARHEADS, type StrikeKind } from '@/config/nuclear';
 import { STOCKS, type StockId } from '@/config/stockpiles';
@@ -35,7 +36,7 @@ export function BombArt({ kind, size = 72 }: { kind: StrikeKind; size?: number }
     </svg>
   );
 }
-const nameOf = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n, place = (pid: number) => useWorldStore.getState().provinces.get(pid)?.name ?? 'the sea';
+const nameOf = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n;
 const shotOf = (c: Carrier) => (c.what === 'silo' ? shotOfBuilding(SILO.code) : shotOfUnit({ type: c.type, model: c.model }));
 type Say = (r: { ok: boolean; reason?: string } | string) => void;
 
@@ -44,7 +45,7 @@ function CarrierTile({ c, me, say }: { c: Carrier; me: string; say: Say }) {
   const have = inStore(me), km = Math.round(carryKm(me, c));
   return (
     <li className={`atom-carrier ${c.load ? 'is-on' : ''} ${c.ready ? '' : 'is-off'}`} data-carrier={c.what} data-loaded={c.load?.n ?? 0}>
-      <Shot src={shotOf(c)} /><b>{c.name}</b><small>{c.ready ? `${place(c.pid)}, reaches ${km.toLocaleString('en-US')} kilometres` : 'Out of action'}</small>
+      <Shot src={shotOf(c)} /><b>{c.name}</b><small>{c.ready ? <><Place pid={c.pid} />, reaches {km.toLocaleString('en-US')} kilometres</> : 'Out of action'}</small>
       <div className="atom-slot">{c.load ? <><BombArt kind={c.load.kind} size={24} /><span>{c.load.n} of {c.room}</span><button data-plain data-noorder type="button" className="meet-chip" onClick={() => unload(me, c.id)}>Take out</button></>
         : KINDS.filter((k) => (have[k] ?? 0) >= 1).map((k) => <button key={k} data-plain data-noorder type="button" className="meet-chip" title={`Load: ${STRIKE_LABEL[k].toLowerCase()}`} aria-label={`Load ${STRIKE_LABEL[k].toLowerCase()}`} disabled={!c.ready} onClick={() => say(load(me, c.id, k))}><BombArt kind={k} size={20} /></button>)}
       {!c.load && !KINDS.some((k) => (have[k] ?? 0) >= 1) && <span className="text-th-muted">Empty</span>}</div>
@@ -56,7 +57,7 @@ function PlantTile({ s, me, say }: { s: Site; me: string; say: Say }) {
   return (
     <li className="atom-plant" data-plant={s.code}>
       <Shot src={shotOfBuilding(s.code)} />
-      <div className="min-w-0 flex-1"><b>{BUILDING_BY_CODE.get(s.code)!.name}</b><small>{place(s.pid)}</small>
+      <div className="min-w-0 flex-1"><b>{BUILDING_BY_CODE.get(s.code)!.name}</b><small><Place pid={s.pid} /></small>
         {rising ? <p>It is going up: {turnsText(Math.ceil((s.doneAt - useSimStore.getState().gameHours) / 168))}.</p> : enrich ? <>
           <p>{rests ? 'It rests.' : `${ENRICH.uranium} t of uranium become ${ENRICH.fuel} kg of weapon fuel every turn.`}</p>
           <button data-plain type="button" className="meet-chip" onClick={() => setResting(s.id, !rests)}>{rests ? 'Let it work' : 'Let it rest'}</button></>
