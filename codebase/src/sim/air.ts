@@ -8,12 +8,14 @@
  *  through against the target. Each stage is the same Lanchester step as the
  *  land battle: loss = dailyLoss × enemy fire / own strength.
  */
-import { AIR, AIR_ROLE } from '@/config/air';
+import { airRoleOf } from '@/config/unitJobs';
+import { AIR } from '@/config/air';
 import type { UnitType } from '@/config/units';
 
 export interface Flyer {
   id: string;
   type: UnitType;
+  model?: string;
   /** Worth now: share of national air power × strength × effectiveness. */
   power: number;
   /** Multiplier on its fire (skill, supply, luck), 1 when absent. */
@@ -49,7 +51,7 @@ export interface StrikeOutcome {
 }
 
 const sum = (xs: readonly Flyer[], f: (x: Flyer) => number) => xs.reduce((n, x) => n + f(x), 0);
-const aa = (x: Flyer) => x.power * (AIR_ROLE[x.type]?.airToAir ?? 0) * (x.fire ?? 1);
+const aa = (x: Flyer) => x.power * (airRoleOf(x)?.airToAir ?? 0) * (x.fire ?? 1);
 
 export function resolveStrike(pkg: StrikeSide, def: DefenceSide, targetPower: number): StrikeOutcome {
   const losses = new Map<string, number>();
@@ -99,7 +101,7 @@ export function resolveStrike(pkg: StrikeSide, def: DefenceSide, targetPower: nu
   share(def.sams, sum(flying, (x) => found(x) * left(x)), (x) => x.power * (x.fire ?? 1));
 
   /* -- 4. over the target ----------------------------------------------------- */
-  const delivered = pkg.strikers.reduce((n, x) => n + x.power * (AIR_ROLE[x.type]?.airToGround ?? 0) * (1 - losses.get(x.id)!), 0);
+  const delivered = pkg.strikers.reduce((n, x) => n + x.power * (airRoleOf(x)?.airToGround ?? 0) * (1 - losses.get(x.id)!), 0);
   const targetLoss = targetPower > 0 ? Math.min(1, (L * delivered) / targetPower) : 0;
   return { losses, targetLoss, delivered, downedBy };
 }

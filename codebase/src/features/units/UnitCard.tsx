@@ -29,7 +29,7 @@ import { askPlace, span, tell } from './orderMove';
 import { ArmsMix } from './ArmsMix';
 import { AskBases } from '@/features/war/Allies';
 import { MODELS } from '@/config/models';
-import { ModelCard, modelOfUnit } from '@/features/paper/paper';
+import { Shot, shotOfUnit } from '@/features/living/Shot';
 import { Abilities } from './Abilities';
 import { KITS } from '@/config/armsDictionary';
 import { giveKit, kitsFor, usePlants } from '@/store/plants';
@@ -117,7 +117,7 @@ export function UnitCard({ unit: u }: { unit: Unit }) {
       })()}
       <p className="mb-2 text-th-label text-th-muted">{UNIT_TYPES[u.type].label}{u.model && MODELS.find((m) => m.code === u.model) ? `, ${MODELS.find((m) => m.code === u.model)!.name}` : ''}{ours ? '' : `, of ${useWorldStore.getState().nations.get(u.nation)?.name ?? ''}`}</p>
       <div className="space-y-2" data-testid="unit-card">
-        {modelOfUnit(u) && <div className="flex justify-center" data-testid="unit-art"><ModelCard code={modelOfUnit(u)!} width={168} height={88} /></div>}
+        <div data-testid="unit-art"><Shot src={shotOfUnit(u)} className="h-32 w-full border border-th-line object-cover" /></div>
         <p role="status" className="bg-th-header px-2 py-1 text-th-row font-semibold">{doing}</p>
         <Meter label="Strength" value={seen(u)} tone="good" />
         {ours && <StrikeLine u={u} />}

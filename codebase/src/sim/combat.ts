@@ -12,7 +12,8 @@
  *  Only `width` brigades a side fight at once (GDD 18.1), strongest first;
  *  artillery in adjacent provinces adds its fire without taking part.
  */
-import { TERRAIN_CLASS, TERRAIN_COMBAT, URBAN_DENSITY, ROLES, CLOSE_ANTI_ARMOUR, COMBAT, type TerrainClass } from '@/config/combat';
+import { roleOf } from '@/config/unitJobs';
+import { TERRAIN_CLASS, TERRAIN_COMBAT, URBAN_DENSITY, CLOSE_ANTI_ARMOUR, COMBAT, type TerrainClass } from '@/config/combat';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import { WAR_RULES } from '@/config/war';
 import { KM_PER_UNIT, type UnitType } from '@/config/units';
@@ -62,14 +63,14 @@ function hardness(side: readonly Fighter[]): number {
   let h = 0;
   for (const f of side) {
     p += f.power;
-    h += f.power * (ROLES[f.type]?.hard ?? 0);
+    h += f.power * (roleOf(f)?.hard ?? 0);
   }
   return p > 0 ? h / p : 0;
 }
 
 /** How well `f`'s weapons work against a target `h` armoured. */
 function effectiveness(f: Fighter, h: number, close: boolean): number {
-  const r = ROLES[f.type];
+  const r = roleOf(f);
   if (!r) return 0;
   const kit = kitOf(f.kit), at = r.antiArmour * (1 + kit.armour) * (close && DISMOUNTED.has(f.type) ? CLOSE_ANTI_ARMOUR : 1);
   return (1 - h + h * at) * (1 + kit.fire);
@@ -92,7 +93,7 @@ export interface DayOfBattle {
  *  stand in the line. */
 function line(side: readonly Fighter[], width: number): Fighter[] {
   return side
-    .filter((f) => !ROLES[f.type]?.support && f.power > 0)
+    .filter((f) => !roleOf(f)?.support && f.power > 0)
     .sort((a, b) => b.power - a.power || (a.id < b.id ? -1 : 1))
     .slice(0, width);
 }
@@ -151,16 +152,16 @@ export function dayOfBattle(
   const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier;
 
   const attFire =
-    att.reduce((n, f) => n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].attack * ROLES[f.type]!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * fightOn(f, terrain) * effectiveness(f, hDef, T.close), 0) +
-    attackerSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * fightOn(f, terrain) * effectiveness(f, hDef, false), 0);
+    att.reduce((n, f) => n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].attack * roleOf(f)!.attack * (f.type === 'ARMOURED' ? T.armourAttack : 1) * fightOn(f, terrain) * effectiveness(f, hDef, T.close), 0) +
+    attackerSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * roleOf(f)!.attack * fightOn(f, terrain) * effectiveness(f, hDef, false), 0);
   const attFireOut = attFire * attackerMult * ground.offence * (extras.attackerFire ?? 1);
   const defFire =
     def.reduce(
       (n, f) =>
-        n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].defence * ROLES[f.type]!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * fightOn(f, terrain) * effectiveness(f, hAtt, T.close),
+        n + f.power * (f.edge ?? 1) * POSTURES[f.posture ?? 'HOLD'].defence * roleOf(f)!.defence * (f.type === 'INFANTRY' ? T.infantryDefence : 1) * fightOn(f, terrain) * effectiveness(f, hAtt, T.close),
       0,
     ) * T.defence * ground.defence * fort * WAR_RULES.defenderEdge * defenderBonus * (extras.defenderFire ?? 1) +
-    defenderSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * ROLES[f.type]!.attack * fightOn(f, terrain) * effectiveness(f, hAtt, false), 0);
+    defenderSupport.reduce((n, f) => n + f.power * (f.edge ?? 1) * roleOf(f)!.attack * fightOn(f, terrain) * effectiveness(f, hAtt, false), 0);
 
   const pAtt = att.reduce((n, f) => n + f.power, 0);
   const pDef = def.reduce((n, f) => n + f.power, 0);

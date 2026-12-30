@@ -73,14 +73,14 @@ export function ArmyRoom() {
 /** What stands up without a factory: its price, its turns, then the same placing. */
 export function RecruitPlain() {
   useFresh(); const me = playerActor() ?? '', [msg, setMsg] = useState(''), have: Bag = Object.fromEntries(stockView(me).map((r) => [r.id, r.stock]));
-  const list = recruitOptions(me).filter((o) => !unitOf(o.code) || batteryBill(me, o.code)).sort((a, b) => Number(b.ok) - Number(a.ok));
+  const foot = (o: { type: string }) => ['INFANTRY', 'AIRBORNE', 'SPECIAL_FORCES'].includes(o.type), list = recruitOptions(me).filter((o) => foot(o) || !unitOf(o.code) || batteryBill(me, o.code)).sort((a, b) => Number(b.ok) - Number(a.ok) || Number(foot(b)) - Number(foot(a)));
   return (
     <div data-testid="recruit-plain">
       {msg && <p role="alert" className="text-th-row text-th-war">{msg} <Cure plain="fac-two" why={msg} /></p>}
       {list.map((o) => { const q = recruitPrice(me, o.type, o.code), cost = q.money || o.cost; return (
         <button key={o.code} data-noorder data-plain data-recruit={o.code} title={purposeOf(o.code)} onClick={() => { if (!o.ok) { showPath(o.code); return; } const r = askPlace(o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} className={`flex min-h-16 w-full items-center gap-3 border-b border-th-hair bg-transparent py-2 text-left last:border-b-0 hover:bg-th-header ${o.ok ? '' : 'fac-dark'}`}>
           <Shot src={pathShot(o.code)} className="h-12 w-20 shrink-0" />
-          <span className="min-w-0 flex-1"><b className="block text-th-row">{modelByCode.get(o.code)!.name}</b><span className="block text-th-label text-th-muted">{o.ok ? `${money(cost)}, ${turnsText(o.turns)}` : o.reason}</span>{o.ok && <BagChips bag={q.bag} have={have} />}</span>
+          <span className="min-w-0 flex-1"><b className="block text-th-row">{modelByCode.get(o.code)!.name}</b><span className="block text-th-label text-th-muted">{o.ok ? `${o.made ? `${o.made.held} of ${o.made.size} made, ` : ''}${money(cost)}, ${turnsText(o.turns)}` : o.reason}</span>{o.ok && <BagChips bag={q.bag} have={have} />}</span>
         </button>); })}
     </div>
   );

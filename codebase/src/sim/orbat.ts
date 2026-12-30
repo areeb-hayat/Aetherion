@@ -31,6 +31,10 @@
  */
 import { START_CARRIERS } from '@/config/nuclear';
 import { nameArmy } from '@/config/unitNames';
+import { MIX } from '@/config/unitJobs';
+import { modelByCode } from '@/config/models';
+import { TECHS } from '@/config/research';
+import { TERRAIN_CLASS } from '@/config/combat';
 import { START_FORCE } from '@/config/govern';
 import { ARMIES } from '@/config/zoneWar';
 import { armySize, raisedPower } from '@/sim/unitChannel';
@@ -200,6 +204,9 @@ export function navalPorts(id: string, provs: readonly Province[]): Province[] {
   return out;
 }
 
+/** Does a country have mountains to fight in, and a coast to land from? */
+const MIX_GROUND = (provs: readonly Province[]) => ({ mountains: provs.filter((p) => TERRAIN_CLASS[p.data.terrain] === 'MOUNTAIN').length >= Math.max(1, provs.length * 0.08), coast: provs.some(provinceCoastal) });
+export const groundsOf = (id: string) => { const world = useWorldStore.getState(); return MIX_GROUND(provincesOf(id).map((p) => world.provinces.get(p)!).filter((p) => p && !p.isSea)); };
 /** The whole order of battle for `id`, as it stands at `formed`, its
  *  covering force facing `facing` (default: its rivals). */
 export function buildOrbat(id: string, formed = 0, facing: readonly string[] = rivalsOf(id)): Unit[] {
@@ -272,7 +279,10 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
   let sea = 0;
   const squadrons = plan.filter(([t]) => UNIT_TYPES[t].domain === 'air').reduce((n, [, k]) => n + k, 0);
   const bases = Math.max(1, Math.ceil(squadrons / perBase));
+  const own = provs.length ? MIX_GROUND(provs) : { mountains: false, coast: false }, knows = (code: string) => { const t = TECHS.find((x) => x.id === modelByCode.get(code)?.tech); return !t || (t.gen !== undefined && generation >= t.gen); };
   for (const [type, n] of plan) {
+    // the special kinds stand among the others from the first day, for whoever already knows how to make them
+    const mix = (MIX[type] ?? []).filter((x) => knows(x.code) && (!x.where || own[x.where])), special: (string | undefined)[] = []; for (const x of mix) for (let q = Math.floor(n * x.share); q > 0; q--) special.push(x.code);
     const domain = UNIT_TYPES[type].domain;
     for (let k = 1; k <= n; k++) {
       let location: number;
@@ -285,6 +295,7 @@ export function buildOrbat(id: string, formed = 0, facing: readonly string[] = r
         id: `${id}:${type}:${k}`,
         nation: id,
         type,
+        ...(special.length && (k * special.length) % n < special.length ? { model: special[Math.floor((k * special.length) / n) - 1] ?? special[0] } : {}),
         ...(type === 'CARRIER' && fleet[k - 1] !== FLEET_CARRIER ? { model: fleet[k - 1] } : {}),
         ...(type === 'SUBMARINE' && k <= (START_CARRIERS[id]?.subs ?? 0) ? { model: 'SUB-02' } : {}), // those that carry its warheads
         number: k,

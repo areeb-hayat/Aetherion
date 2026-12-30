@@ -1,3 +1,5 @@
+import { MIX } from '@/config/unitJobs';
+import { groundsOf } from '@/sim/orbat';
 import { freeTitle, titlesIn } from '@/config/unitNames';
 import { START_FORCE } from '@/config/govern';
 import { PLAN } from '@/config/aiPlans';
@@ -154,6 +156,15 @@ export function bestModel(nation: string, type: UnitType): ModelDef | undefined 
   return MODELS.filter((x) => x.type === type && !modelWhyNot(nation, x)).sort((a, b) => b.power - a.power || b.year - a.year)[0];
 }
 
+/** The model it raises next: the special kind it is shortest of (config/unitJobs MIX), or the best plain one. */
+export function pickModel(nation: string, type: UnitType, mine: readonly Unit[]): ModelDef | undefined {
+  const all = MIX[type], of = mine.filter((u) => u.type === type), n = of.length + 1; if (!all) return bestModel(nation, type);
+  const ground = groundsOf(nation), open = all.filter((x) => (!x.where || ground[x.where]) && !modelWhyNot(nation, modelByCode.get(x.code)!));
+  const short = open.map((x) => ({ x, by: x.share - of.filter((u) => u.model === x.code).length / n })).filter((q) => q.by * n >= 0.5).sort((a, b) => b.by - a.by)[0];
+  if (short) return modelByCode.get(short.x.code);
+  return MODELS.filter((x) => x.type === type && !all.some((q) => q.code === x.code) && !modelWhyNot(nation, x)).sort((a, b) => b.power - a.power || b.year - a.year)[0] ?? bestModel(nation, type);
+}
+
 /** What a nation keeps beyond its main arms, in the order it buys them, and at least how many units its domain needs before it bothers. */
 const EXTRAS: [UnitType, number][] = [
   ['DRONE_STRIKE', 8], ['HELICOPTER', 8], ['COASTAL', 4], ['AMPHIBIOUS', 12],
@@ -258,7 +269,7 @@ export function aiRecruitMonth(t: number, me: string | null): void {
     for (const type of list) {
       if (orders === 0) break;
       const ready = MODELS.filter((m) => m.type === type && madeOf(nation, m.code) >= (unitOf(m.code)?.size ?? Infinity)).sort((a, b) => b.power - a.power)[0];
-      const x = ready ?? bestModel(nation, type);
+      const x = ready ?? pickModel(nation, type, mine);
       // what a plant makes comes out of what was made: none in store, and a resting plant turns over to it (A3)
       if (x && !ready && unitOf(x.code)) { wantMade(nation, x.code); growArms(nation, x.code); continue; }
       if (!x || !Number.isFinite(priceOf(nation, type, x.code)) || poolShort(nation, type)) continue;

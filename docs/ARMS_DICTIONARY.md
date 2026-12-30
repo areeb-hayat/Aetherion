@@ -60,6 +60,11 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Multirole fighter | $80M | 0.5 steel, 2 aluminium, 1 electronics, 0.2 explosives, 0.3 rare materials | 1 | 18 | Multirole fighters, 2026 | generation 3 and newer |
 | Stealth fighter | $110M | 0.5 steel, 2.5 aluminium, 1.6 electronics, 0.2 explosives, 0.6 rare materials | 1 | 18 | Stealth fighters, 2026 | generation 4 and newer |
 | Ground attack jet | $45M | 1 steel, 1.5 aluminium, 0.5 electronics, 0.3 explosives, 0.1 rare materials | 1 | 18 | open to all | all |
+| Interceptor | $60M | 0.6 steel, 1.8 aluminium, 0.8 electronics, 0.2 explosives, 0.2 rare materials | 1.2 | 18 | Interceptors, 2026 | generation 3 and newer |
+| Stealth strike jet | $130M | 0.6 steel, 2.6 aluminium, 1.5 electronics, 0.3 explosives, 0.6 rare materials | 0.9 | 18 | Stealth strike jets, 2026 | generation 4.6 and newer |
+| Gunship | $90M | 2 steel, 3 aluminium, 0.8 electronics, 0.8 explosives, 0.1 rare materials | 0.6 | 9 | Gunships, 2026 | generation 4 and newer |
+| Attack drone | $12M | 0.1 steel, 0.5 aluminium, 0.5 electronics, 0.1 explosives, 0.1 rare materials | 3 | 18 | Attack drones, 2026 | generation 3 and newer |
+| Drone swarm | $6M | 0.2 steel, 0.3 aluminium, 0.6 electronics, 0.4 explosives, 0.05 rare materials | 4 | 18 | Drone swarms, 2027 | none |
 | Attack helicopter | $35M | 0.5 steel, 0.8 aluminium, 0.5 electronics, 0.2 explosives, 0.1 rare materials | 1.5 | 18 | open to all | all |
 | Jet strategic bomber | $350M | 3 steel, 7 aluminium, 2.5 electronics, 1 explosives, 0.5 rare materials | 0.4 | 18 | Strategic bombers, 2026 | generation 4 and newer |
 | Loyal wingman | $25M | 0.2 steel, 0.9 aluminium, 0.9 electronics, 0.1 explosives, 0.2 rare materials | 2 | 18 | Loyal wingmen, 2029 | none |
@@ -67,6 +72,9 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Sixth-generation fighter | $250M | 0.5 steel, 3 aluminium, 3 electronics, 0.2 explosives, 1 rare materials | 0.6 | 18 | Sixth-generation fighters, 2032 | none |
 | Corvette | $350M | 12 steel, 2 aluminium, 2 electronics, 1 explosives | one in 4 turns | 1 | open to all | all |
 | Frigate | $800M | 30 steel, 4 aluminium, 5 electronics, 2 explosives, 1 rare materials | one in 6 turns | 1 | Frigates, 2026 | generation 2.5 and newer |
+| Missile boat | $120M | 4 steel, 2 aluminium, 2 electronics, 1 explosives | 0.5 | 1 | Missile boats, 2026 | generation 2.5 and newer |
+| Cruiser | $3B | 90 steel, 12 aluminium, 18 electronics, 8 explosives, 5 rare materials | one in 14 turns | 1 | Cruisers, 2026 | generation 4.3 and newer |
+| Landing ship | $400M | 30 steel, 2 aluminium, 1 electronics, 0.5 explosives | one in 5 turns | 1 | Landing ships, 2026 | generation 2.5 and newer |
 | Missile destroyer | $1.8B | 60 steel, 8 aluminium, 12 electronics, 5 explosives, 3 rare materials | one in 10 turns | 1 | Missile destroyers, 2026 | generation 3 and newer |
 | Amphibious assault ship | $1.5B | 90 steel, 6 aluminium, 5 electronics, 1 explosives | one in 14 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
 | Helicopter carrier | $3B | 150 steel, 10 aluminium, 12 electronics, 2 explosives, 2 rare materials | one in 22 turns | 1 | Amphibious ships, 2026 | generation 3 and newer |
@@ -75,11 +83,17 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Supercarrier | $13B | 480 steel, 45 aluminium, 60 electronics, 14 explosives, 12 rare materials, 60 uranium | one in 52 turns | 1 | Supercarriers, 2026 | generation 4.6 and newer |
 | Attack submarine | $2B | 50 steel, 4 aluminium, 10 electronics, 3 explosives, 4 rare materials | one in 12 turns | 1 | Attack submarines, 2026 | generation 2.5 and newer |
 | Ballistic missile submarine | $5B | 110 steel, 8 aluminium, 16 electronics, 8 explosives, 6 rare materials, 15 uranium | one in 20 turns | 1 | Ballistic missile submarines, 2026 | generation 3.5 and newer |
-| Drone warship | $400M | 18 steel, 4 aluminium, 9 electronics, 1 explosives, 2 rare materials | one in 5 turns | 1 | Autonomous drones, 2026 | none |
+| Drone ship | $400M | 18 steel, 4 aluminium, 9 electronics, 1 explosives, 2 rare materials | one in 5 turns | 1 | Autonomous drones, 2026 | none |
 | Unmanned submarine | $250M | 14 steel, 2 aluminium, 9 electronics, 1 explosives, 2 rare materials | one in 6 turns | 1 | Autonomous drones, 2026 | none |
 | Cast-turret tank | $3M | 0.8 steel, 0.02 electronics, 0.05 explosives | 6 | 90 | open to all | all |
 | Main battle tank | $8M | 1.2 steel, 0.1 aluminium, 0.15 electronics, 0.1 explosives, 0.02 rare materials | 4 | 90 | Main battle tanks, 2026 | generation 2.5 and newer |
 | Unmanned-turret tank | $14M | 1.2 steel, 0.2 aluminium, 0.35 electronics, 0.1 explosives, 0.05 rare materials | 4 | 90 | Unmanned-turret tanks, 2028 | none |
+| Light tank | $4.5M | 0.6 steel, 0.2 aluminium, 0.1 electronics, 0.05 explosives, 0.01 rare materials | 6 | 90 | Light tanks, 2026 | generation 2.5 and newer |
+| Heavy tank | $13M | 2 steel, 0.2 aluminium, 0.15 electronics, 0.15 explosives, 0.03 rare materials | 2 | 90 | Heavy tanks, 2026 | generation 4 and newer |
+| Tank destroyer | $5M | 0.6 steel, 0.1 aluminium, 0.2 electronics, 0.15 explosives, 0.02 rare materials | 5 | 90 | Tank destroyers, 2026 | generation 3 and newer |
+| Infantry fighting vehicle | $5.5M | 0.7 steel, 0.15 aluminium, 0.1 electronics, 0.05 explosives | 5 | 90 | Infantry fighting vehicles, 2026 | generation 3 and newer |
+| Army lorry | $0.25M | 0.05 steel | 40 | 360 | Motorised infantry, 2026 | generation 2.5 and newer |
+| Bridge layer | $4M | 0.8 steel, 0.2 aluminium, 0.03 electronics, 0.05 explosives | 6 | 54 | Field engineers, 2026 | generation 2.5 and newer |
 | Railgun tank | $30M | 1.4 steel, 0.4 aluminium, 0.9 electronics, 0.3 rare materials | 3 | 90 | Directed energy and railguns, 2032 | none |
 | Wheeled carrier | $3.5M | 0.4 steel, 0.15 aluminium, 0.05 electronics, 0.02 explosives | 7 | 90 | open to all | all |
 | Robot combat vehicle | $8M | 0.4 steel, 0.2 aluminium, 0.4 electronics, 0.05 explosives, 0.1 rare materials | 6 | 90 | Autonomous drones, 2026 | none |
@@ -98,6 +112,8 @@ A country opens with one works of each kind when its output passes $0.25 trillio
 | Squad drones | $2M | 0.05 aluminium, 0.25 electronics, 0.1 explosives, 0.05 rare materials | 8 | 40 | Squad drones, 2027 | none |
 | Heavy mortar | $0.2M | 0.1 steel, 0.05 explosives | 12 | 72 | open to all | all |
 | Parachute kit | $1M | 0.1 aluminium, 0.05 electronics, 0.05 explosives | 8 | 40 | Paratroopers, 2026 | generation 3 and newer |
+| Mountain kit | $0.7M | 0.12 aluminium, 0.03 electronics, 0.05 explosives | 8 | 40 | Mountain troops, 2026 | generation 3 and newer |
+| Marine kit | $2M | 0.2 steel, 0.15 aluminium, 0.08 electronics, 0.08 explosives | 6 | 40 | Marines, 2026 | generation 3.5 and newer |
 | Special forces kit | $5M | 0.1 aluminium, 0.3 electronics, 0.05 explosives, 0.1 rare materials | 4 | 20 | Special forces, 2026 | generation 3 and newer |
 | Powered armour | $25M | 0.2 steel, 0.6 aluminium, 1.2 electronics, 0.4 rare materials | 2 | 40 | Directed energy and railguns, 2032 | none |
 

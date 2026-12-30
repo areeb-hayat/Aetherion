@@ -1,5 +1,5 @@
 /** Factories that work out what they will build, and units that need a home (owner, 2026-12-24; docs/SPEC_LIVING_MAP.md). Registered from run.ts. */
-import { ARMS_BRANCH } from '@/config/research';
+import { ARMS_BRANCH, PROJECTS } from '@/config/research';
 import { isNuclearTech } from '@/config/nuclear';
 import { useFactory } from '@/store/factoryOpen';
 import { stepBack } from '@/store/basePanel';
@@ -32,7 +32,7 @@ export function studyChecks({ run, ok, freshCampaign }: Tools) {
 
   run('study: every weapon has a factory that works it out, and a national programme cannot', () => {
     const arms = TECHS.filter((t) => ARMS_BRANCH.has(t.branch) && !isNuclearTech(t.id) && !['drones', 'directedEnergy', 'paratroops', 'specialForces'].includes(t.id));
-    ok(arms.every((t) => STUDIED_AT[t.id]), `all ${arms.length} are worked out in a factory (${arms.filter((t) => !STUDIED_AT[t.id]).map((t) => t.name).join(', ') || 'none left out'})`);
+    ok(arms.every((t) => STUDIED_AT[t.id] || PROJECTS[t.id]?.demands?.some((d) => d.built?.includes('MIL-17'))), `all ${arms.length} are worked out in a factory or at the academy (${arms.filter((t) => !STUDIED_AT[t.id] && !PROJECTS[t.id]?.demands).map((t) => t.name).join(', ') || 'none left out'})`);
     ok(Object.values(DESIGNS).every((d) => !d.tech || !STUDIED_AT[d.tech] || TECHS.some((t) => t.id === d.tech)), 'and every design points at one that exists');
     start();
     const x = techTree('IND').find((t) => t.at && t.state !== 'known')!, r = startResearch(x.id, 'IND');

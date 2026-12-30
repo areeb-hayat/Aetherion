@@ -9,6 +9,7 @@
  */
 import { fullName } from '@/config/unitNames';
 import { weightOf } from '@/config/models';
+import { jobOf } from '@/config/unitJobs';
 import { commandCombat } from '@/sim/commandChannel';
 import { conditionOf } from '@/sim/competence';
 import type { MissionKind, StrikeTarget } from '@/config/air';
@@ -203,11 +204,11 @@ const ordinal = (n: number) => {
 
 /** The generic name: "12th Armoured Brigade", "No. 7 Fighter Squadron",
  *  "DDG-12". */
-export const genericName = (u: Pick<Unit, 'type' | 'number'>): string =>
-  UNIT_TYPES[u.type].name.replace('{n}', ordinal(u.number)).replace('{#}', String(u.number));
+export const genericName = (u: Pick<Unit, 'type' | 'number' | 'model'>): string =>
+  (jobOf(u)?.name ?? UNIT_TYPES[u.type].name).replace('{n}', ordinal(u.number)).replace('{#}', String(u.number));
 
 /** What the unit is called everywhere: the player's name if it has one, else its number and the name its country gave it: "No. 9 Fighter Squadron, Griffins", "PNS Tariq". */
-export const unitName = (u: Pick<Unit, 'type' | 'number' | 'customName' | 'title'> & { nation?: string }): string => u.customName?.trim() || fullName(u.nation, u.type, genericName(u), u.title);
+export const unitName = (u: Pick<Unit, 'type' | 'number' | 'model' | 'customName' | 'title'> & { nation?: string }): string => u.customName?.trim() || fullName(u.nation, u.type, genericName(u), u.title);
 
 /** 0..1, earned. Combat deeds saturate toward 1; training toward its own
  *  lower ceiling; replacements dilute both. */

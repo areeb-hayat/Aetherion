@@ -52,9 +52,9 @@ export const PLANTS: Record<PlantKind, { code: string; tool: { turns: number; co
 /** What a factory works out for itself (docs/SPEC_LIVING_MAP.md, owner 2026-12-24): every arms technology, and the kind of factory that finds it out. The rest is the country's own research (config/research). */
 export const STUDIED_AT: Readonly<Record<string, PlantKind>> = {
   antiShip: 'MISSILE', mediumMissiles: 'MISSILE', fastCruise: 'MISSILE', longMissiles: 'MISSILE', gliders: 'MISSILE',
-  multirole: 'AIRCRAFT', bombers: 'AIRCRAFT', stealthFighter: 'AIRCRAFT', stealthBomber: 'AIRCRAFT', wingmen: 'AIRCRAFT', sixthGen: 'AIRCRAFT',
-  frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', superCarriers: 'SHIP', missileSubs: 'SHIP',
-  battleTanks: 'VEHICLE', newTanks: 'VEHICLE', mobileGuns: 'VEHICLE', rocketGuns: 'VEHICLE', launchers: 'MISSILE',
+  multirole: 'AIRCRAFT', bombers: 'AIRCRAFT', stealthFighter: 'AIRCRAFT', stealthBomber: 'AIRCRAFT', wingmen: 'AIRCRAFT', sixthGen: 'AIRCRAFT', interceptors: 'AIRCRAFT', stealthStrike: 'AIRCRAFT', gunships: 'AIRCRAFT', attackDrones: 'AIRCRAFT', swarms: 'AIRCRAFT',
+  frigates: 'SHIP', destroyers: 'SHIP', amphibious: 'SHIP', navalReactors: 'SHIP', submarines: 'SHIP', carriers: 'SHIP', superCarriers: 'SHIP', missileSubs: 'SHIP', missileBoats: 'SHIP', cruisers: 'SHIP', landingShips: 'SHIP',
+  battleTanks: 'VEHICLE', newTanks: 'VEHICLE', mobileGuns: 'VEHICLE', rocketGuns: 'VEHICLE', lightTanks: 'VEHICLE', heavyTanks: 'VEHICLE', tankDestroyers: 'VEHICLE', fightingVehicles: 'VEHICLE', launchers: 'MISSILE',
   modernRifles: 'ARMS', bodyArmour: 'ARMS', squadDrones: 'ARMS', smartRifles: 'ARMS',
 };
 /** Working a design out, in one factory: dollars for each point of its size (config/research `cost`); turns that go with the root of it (a rifle ten, a stealth fighter forty-three); the prototypes built and broken on the way, in the goods of the first design it opens. A licence costs `licence` of doing it ourselves and takes `learn` of the time. What the others put into it is `purse` of a week's defence money. */
@@ -98,6 +98,11 @@ export const AIRCRAFT: Readonly<Record<string, Design>> = {
   'AIR-02': A('Multirole fighter',        80e6,  1,   { STEEL: 0.5, ALLOY: 2,   CHIPS: 1,   BLAST: 0.2, RARE: 0.3 }, 'multirole'),
   'AIR-03': A('Stealth fighter',          110e6, 1,   { STEEL: 0.5, ALLOY: 2.5, CHIPS: 1.6, BLAST: 0.2, RARE: 0.6 }, 'stealthFighter'),
   'ATK-01': A('Ground attack jet',        45e6,  1,   { STEEL: 1,   ALLOY: 1.5, CHIPS: 0.5, BLAST: 0.3, RARE: 0.1 }),
+  'AIR-04': A('Interceptor',              60e6,  1.2, { STEEL: 0.6, ALLOY: 1.8, CHIPS: 0.8, BLAST: 0.2, RARE: 0.2 }, 'interceptors'),
+  'ATK-03': A('Stealth strike jet',       130e6, 0.9, { STEEL: 0.6, ALLOY: 2.6, CHIPS: 1.5, BLAST: 0.3, RARE: 0.6 }, 'stealthStrike'),
+  'ATK-04': { ...A('Gunship',             90e6,  0.6, { STEEL: 2,   ALLOY: 3,   CHIPS: 0.8, BLAST: 0.8, RARE: 0.1 }, 'gunships'), size: 9 },
+  'DRN-01': A('Attack drone',             12e6,  3,   { STEEL: 0.1, ALLOY: 0.5, CHIPS: 0.5, BLAST: 0.1, RARE: 0.1 }, 'attackDrones'),
+  'DRN-03': { ...A('Drone swarm',         6e6,   4,   { STEEL: 0.2, ALLOY: 0.3, CHIPS: 0.6, BLAST: 0.4, RARE: 0.05 }, 'swarms'), size: 18 },
   'HEL-01': A('Attack helicopter',        35e6,  1.5, { STEEL: 0.5, ALLOY: 0.8, CHIPS: 0.5, BLAST: 0.2, RARE: 0.1 }),
   'BMB-02': A('Jet strategic bomber',     350e6, 0.4, { STEEL: 3,   ALLOY: 7,   CHIPS: 2.5, BLAST: 1,   RARE: 0.5 }, 'bombers'),
   'DRN-02': A('Loyal wingman',            25e6,  2,   { STEEL: 0.2, ALLOY: 0.9, CHIPS: 0.9, BLAST: 0.1, RARE: 0.2 }, 'wingmen'),
@@ -111,6 +116,9 @@ const N = (name: string, cost: number, turns: number, needs: Bag, tech?: string)
 export const SHIPS: Readonly<Record<string, Design>> = {
   'NAV-04': N('Corvette',                    0.35e9, 4,  { STEEL: 12,  ALLOY: 2,  CHIPS: 2,  BLAST: 1 }),
   'NAV-05': N('Frigate',                     0.8e9,  6,  { STEEL: 30,  ALLOY: 4,  CHIPS: 5,  BLAST: 2,  RARE: 1 }, 'frigates'),
+  'NAV-12': N('Missile boat',                0.12e9, 2,  { STEEL: 4,   ALLOY: 2,  CHIPS: 2,  BLAST: 1 }, 'missileBoats'),
+  'NAV-13': N('Cruiser',                     3e9,    14, { STEEL: 90,  ALLOY: 12, CHIPS: 18, BLAST: 8,  RARE: 5 }, 'cruisers'),
+  'NAV-07': N('Landing ship',                0.4e9,  5,  { STEEL: 30,  ALLOY: 2,  CHIPS: 1,  BLAST: 0.5 }, 'landingShips'),
   'NAV-02': N('Missile destroyer',           1.8e9,  10, { STEEL: 60,  ALLOY: 8,  CHIPS: 12, BLAST: 5,  RARE: 3 }, 'destroyers'),
   'NAV-06': N('Amphibious assault ship',     1.5e9,  14, { STEEL: 90,  ALLOY: 6,  CHIPS: 5,  BLAST: 1 }, 'amphibious'),
   'NAV-09': N('Helicopter carrier',          3e9,    22, { STEEL: 150, ALLOY: 10, CHIPS: 12, BLAST: 2,  RARE: 2 }, 'amphibious'),
@@ -119,7 +127,7 @@ export const SHIPS: Readonly<Record<string, Design>> = {
   'NAV-11': N('Supercarrier',                13e9,   52, { STEEL: 480, ALLOY: 45, CHIPS: 60, BLAST: 14, RARE: 12, URANIUM: 60 }, 'superCarriers'),
   'SUB-01': N('Attack submarine',            2e9,    12, { STEEL: 50,  ALLOY: 4,  CHIPS: 10, BLAST: 3,  RARE: 4 }, 'submarines'),
   'SUB-02': N('Ballistic missile submarine', 5e9,    20, { STEEL: 110, ALLOY: 8,  CHIPS: 16, BLAST: 8,  RARE: 6, URANIUM: 15 }, 'missileSubs'),
-  'FUT-05': N('Drone warship',               0.4e9,  5,  { STEEL: 18,  ALLOY: 4,  CHIPS: 9,  BLAST: 1,  RARE: 2 }, 'drones'),
+  'FUT-05': N('Drone ship',                  0.4e9,  5,  { STEEL: 18,  ALLOY: 4,  CHIPS: 9,  BLAST: 1,  RARE: 2 }, 'drones'),
   'FUT-06': N('Unmanned submarine',          0.25e9, 6,  { STEEL: 14,  ALLOY: 2,  CHIPS: 9,  BLAST: 1,  RARE: 2 }, 'drones'),
 };
 /** Ninety of a kind to a brigade; guns and rocket launchers fifty-four. A turn: SPEC_ARMS 4 (tanks 4, guns 5). */
@@ -128,6 +136,12 @@ export const VEHICLES: Readonly<Record<string, Design>> = {
   'ARM-01': V('Cast-turret tank',     3e6,   6, { STEEL: 0.8, CHIPS: 0.02, BLAST: 0.05 }),
   'ARM-02': V('Main battle tank',     8e6,   4, { STEEL: 1.2, ALLOY: 0.1, CHIPS: 0.15, BLAST: 0.1, RARE: 0.02 }, 'battleTanks'),
   'ARM-03': V('Unmanned-turret tank', 14e6,  4, { STEEL: 1.2, ALLOY: 0.2, CHIPS: 0.35, BLAST: 0.1, RARE: 0.05 }, 'newTanks'),
+  'ARM-04': V('Light tank',           4.5e6, 6, { STEEL: 0.6, ALLOY: 0.2, CHIPS: 0.1, BLAST: 0.05, RARE: 0.01 }, 'lightTanks'),
+  'ARM-05': V('Heavy tank',           13e6,  2, { STEEL: 2, ALLOY: 0.2, CHIPS: 0.15, BLAST: 0.15, RARE: 0.03 }, 'heavyTanks'),
+  'ARM-06': V('Tank destroyer',       5e6,   5, { STEEL: 0.6, ALLOY: 0.1, CHIPS: 0.2, BLAST: 0.15, RARE: 0.02 }, 'tankDestroyers'),
+  'VEH-01': V('Infantry fighting vehicle', 5.5e6, 5, { STEEL: 0.7, ALLOY: 0.15, CHIPS: 0.1, BLAST: 0.05 }, 'fightingVehicles'),
+  'INF-07': V('Army lorry',           0.25e6, 40, { STEEL: 0.05 }, 'motorised', 360),
+  'INF-10': V('Bridge layer',         4e6,   6, { STEEL: 0.8, ALLOY: 0.2, CHIPS: 0.03, BLAST: 0.05 }, 'engineers', 54),
   'FUT-01': V('Railgun tank',         30e6,  3, { STEEL: 1.4, ALLOY: 0.4, CHIPS: 0.9, RARE: 0.3 }, 'directedEnergy'),
   'VEH-02': V('Wheeled carrier',      3.5e6, 7, { STEEL: 0.4, ALLOY: 0.15, CHIPS: 0.05, BLAST: 0.02 }),
   'FUT-03': V('Robot combat vehicle', 8e6,   6, { STEEL: 0.4, ALLOY: 0.2, CHIPS: 0.4, BLAST: 0.05, RARE: 0.1 }, 'drones'),
@@ -161,6 +175,8 @@ const G = (name: string, cost: number, perTurn: number, needs: Bag, size: number
 export const GEAR: Readonly<Record<string, Design>> = {
   'INF-04': G('Heavy mortar',       0.2e6, 12, { STEEL: 0.1, BLAST: 0.05 }, 72),
   'INF-03': G('Parachute kit',      1e6,   8,  { ALLOY: 0.1, CHIPS: 0.05, BLAST: 0.05 }, 40, 'paratroops'),
+  'INF-08': G('Mountain kit',       0.7e6, 8,  { ALLOY: 0.12, CHIPS: 0.03, BLAST: 0.05 }, 40, 'mountainTroops'),
+  'INF-09': G('Marine kit',         2e6,   6,  { STEEL: 0.2, ALLOY: 0.15, CHIPS: 0.08, BLAST: 0.08 }, 40, 'marines'),
   'INF-02': G('Special forces kit', 5e6,   4,  { ALLOY: 0.1, CHIPS: 0.3, BLAST: 0.05, RARE: 0.1 }, 20, 'specialForces'),
   'FUT-04': G('Powered armour',     25e6,  2,  { STEEL: 0.2, ALLOY: 0.6, CHIPS: 1.2, RARE: 0.4 }, 40, 'directedEnergy'),
 };
@@ -194,18 +210,18 @@ export const unitOf = (code: string | undefined): Batch | undefined => (code ===
 
 /** The factory board (docs/SPEC_CLEAR_PLAY.md 8): where each design hangs, column and row. What leads to what is drawn from config/research. `tech`: a thing to find out that is no weapon itself. */
 export const BOARD: Readonly<Record<PlantKind, Readonly<Record<string, readonly [number, number]>>>> = {
-  AIRCRAFT: { 'ATK-01': [0, 0], 'AIR-02': [0, 1], 'HEL-01': [0, 2], 'BMB-02': [1, 0], 'AIR-03': [1, 1], 'DRN-02': [1, 2], 'BMB-04': [2, 0], 'ATK-02': [2, 1] },
-  VEHICLE: { 'ARM-01': [0, 0], 'ARM-02': [1, 0], 'ARM-03': [2, 0], 'FUT-01': [3, 0], 'VEH-02': [0, 1], 'FUT-03': [1, 1], 'FIR-01': [0, 2], 'FIR-02': [1, 2], 'ADA-01': [2, 2] },
-  SHIP: { 'NAV-04': [0, 0], 'NAV-05': [1, 0], 'NAV-02': [2, 0], 'NAV-10': [3, 0], 'NAV-11': [4, 0], 'NAV-06': [2, 1], 'NAV-03': [3, 1], 'FUT-05': [0, 2], navalReactors: [2, 2], 'SUB-01': [3, 2], 'SUB-02': [4, 2], 'FUT-06': [0, 3], 'NAV-09': [2, 3] },
+  AIRCRAFT: { 'ATK-01': [0, 0], 'AIR-02': [0, 1], 'HEL-01': [0, 2], 'BMB-02': [1, 0], 'AIR-03': [1, 1], 'DRN-02': [2, 3], 'BMB-04': [2, 0], 'ATK-02': [2, 1], 'ATK-04': [3, 0], 'ATK-03': [3, 1], 'AIR-04': [1, 2], 'DRN-01': [0, 3], 'DRN-03': [1, 3] },
+  VEHICLE: { 'ARM-01': [0, 0], 'ARM-02': [1, 0], 'ARM-03': [2, 0], 'FUT-01': [3, 0], 'VEH-02': [0, 1], 'FUT-03': [1, 1], 'FIR-01': [0, 2], 'FIR-02': [1, 2], 'ADA-01': [2, 2], 'VEH-01': [2, 1], 'INF-07': [3, 1], 'INF-10': [3, 2], 'ARM-04': [0, 3], 'ARM-06': [1, 3], 'ARM-05': [2, 3] },
+  SHIP: { 'NAV-04': [0, 0], 'NAV-05': [1, 0], 'NAV-02': [2, 0], 'NAV-10': [3, 0], 'NAV-11': [4, 0], 'NAV-06': [2, 1], 'NAV-03': [3, 1], 'FUT-05': [0, 2], navalReactors: [2, 2], 'SUB-01': [3, 2], 'SUB-02': [4, 2], 'FUT-06': [0, 3], 'NAV-09': [2, 3], 'NAV-12': [1, 1], 'NAV-13': [3, 3], 'NAV-07': [1, 3] },
   MISSILE: { 'FIR-03': [0, 0], CRUISE: [1, 0], FAST_CRUISE: [2, 0], GLIDER: [3, 0], 'ADA-04': [0, 1], SRBM: [1, 1], MRBM: [2, 1], IRBM: [3, 1], 'ADA-05': [0, 2], ANTI_SHIP: [1, 2], INTERCEPTOR: [2, 2], 'ADA-02': [0, 3], 'ADA-03': [1, 3] },
-  ARMS: { ANTI_TANK: [0, 0], SQUAD_DRONES: [1, 0], 'INF-02': [2, 0], 'FUT-04': [3, 0], RIFLES: [0, 1], SMART_RIFLES: [1, 1], 'INF-03': [2, 1], BODY_ARMOUR: [0, 2], 'INF-04': [1, 2] },
+  ARMS: { ANTI_TANK: [0, 0], SQUAD_DRONES: [1, 0], 'INF-02': [2, 0], 'FUT-04': [3, 0], RIFLES: [0, 1], SMART_RIFLES: [1, 1], 'INF-03': [2, 1], BODY_ARMOUR: [0, 2], 'INF-04': [1, 2], 'INF-08': [2, 2], 'INF-09': [3, 1] },
 };
 
 /** "multirole fighters", "a company's worth of rifles", and "18 multirole fighters". */
 export const designWord = (n: number, design: string): string => {
   const s = DESIGNS[design].name.toLowerCase();
   if (isKit(design)) return `company set${n === 1 ? '' : 's'} of ${s}`;
-  return n === 1 ? s : s.endsWith('man') ? `${s.slice(0, -2)}en` : s === 'rocket artillery' ? 'rocket launchers' : s === 'powered armour' ? 'suits of powered armour' : s === 'coastal anti-ship battery' ? 'coastal missile launchers' : `${s}s`;
+  return n === 1 ? s : s.endsWith('man') ? `${s.slice(0, -2)}en` : s === 'rocket artillery' ? 'rocket launchers' : s === 'powered armour' ? 'suits of powered armour' : s === 'army lorry' ? 'army lorries' : s === 'coastal anti-ship battery' ? 'coastal missile launchers' : `${s}s`;
 };
 export const pieces = (n: number, design: string): string => `${n.toLocaleString('en-US')} ${designWord(n, design)}`;
 
@@ -227,7 +243,7 @@ export const ARMS_TRADE = {
   purse: 0.4, every: 4, refill: 0.5,
   /** What a force wears out and replaces: this share a year, a unit at a time and no longer apart than `most` turns, by these kinds. Whoever has no plant of its own buys them. */
   renew: {
-    AIRCRAFT: { year: 0.04, most: 260, mix: [['FIGHTER', 0.6], ['STRIKE', 0.85], ['HELICOPTER', 1]] },
+    AIRCRAFT: { year: 0.04, most: 260, mix: [['FIGHTER', 0.6], ['STRIKE', 0.8], ['HELICOPTER', 0.9], ['DRONE_STRIKE', 1]] },
     // warships by the hull, and of an army's brigades the half that rides or fires (A5)
     SHIP: { year: 0.025, most: 260, mix: [['FRIGATE', 0.75], ['SUBMARINE', 1]] },
     VEHICLE: { year: 0.02, most: 260, mix: [['ARMOURED', 0.5], ['MECHANISED', 0.75], ['ARTILLERY', 1]] },

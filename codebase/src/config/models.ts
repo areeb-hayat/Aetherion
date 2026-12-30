@@ -55,7 +55,13 @@ export const MODELS: ModelDef[] = [
   m('ARM-01', 'Cast-turret tank', 'ARMOURED', 2026, 2, 0.6, 0.8, 60, 2),
   m('ARM-02', 'Main battle tank', 'ARMOURED', 2026, 3, 1, 1, 70, 3, { tech: 'battleTanks' }),
   m('ARM-03', 'Unmanned-turret tank', 'ARMOURED', 2028, 4.5, 1.3, 1.3, 75, 4, { tech: 'newTanks' }),
+  m('ARM-04', 'Light tank', 'ARMOURED', 2026, 2.5, 0.6, 0.7, 90, 2, { tech: 'lightTanks' }),
+  m('ARM-05', 'Heavy tank', 'ARMOURED', 2026, 4, 1.25, 1.2, 50, 3, { tech: 'heavyTanks' }),
+  m('ARM-06', 'Tank destroyer', 'ARMOURED', 2026, 3, 0.7, 0.7, 75, 5, { tech: 'tankDestroyers' }),
   // fighters and strike
+  m('AIR-04', 'Interceptor', 'FIGHTER', 2026, 3, 0.9, 0.8, 2600, 1000, { tech: 'interceptors' }),
+  m('ATK-03', 'Stealth strike jet', 'STRIKE', 2026, 4.6, 1.3, 1.6, 1000, 900, { tech: 'stealthStrike', ...bomb }),
+  m('ATK-04', 'Gunship', 'STRIKE', 2026, 4, 0.8, 1, 480, 700, { tech: 'gunships' }),
   m('AIR-02', 'Multirole fighter', 'FIGHTER', 2026, 3.5, 1, 1, 2100, 800, { tech: 'multirole', ...bomb }),
   m('AIR-03', 'Stealth fighter', 'FIGHTER', 2026, 4.5, 1.5, 1.4, 1900, 1100, { tech: 'stealthFighter', ...bomb }),
   m('ATK-01', 'Ground attack jet', 'STRIKE', 2026, 3, 0.8, 0.8, 800, 500, bomb),
@@ -64,12 +70,13 @@ export const MODELS: ModelDef[] = [
   m('BMB-02', 'Jet strategic bomber', 'BOMBER', 2026, 3, 1, 1, 900, 3000, { tech: 'bombers', ...cm }),
   m('BMB-04', 'Stealth flying wing', 'BOMBER', 2028, 4.8, 1.7, 1.8, 900, 4500, { tech: 'stealthBomber', ...cm }),
   // drones
-  m('DRN-01', 'Armed surveillance drone', 'DRONE_STRIKE', 2026, 3, 1, 1, 300, 1000, cm),
+  m('DRN-01', 'Attack drone', 'DRONE_STRIKE', 2026, 3, 1, 1, 300, 1000, { tech: 'attackDrones', ...cm }),
+  m('DRN-03', 'Drone swarm', 'DRONE_STRIKE', 2027, 3.5, 0.8, 0.6, 200, 600, { tech: 'swarms' }),
   m('DRN-02', 'Loyal wingman', 'FIGHTER', 2029, 4.5, 0.6, 0.7, 1000, 900, { tech: 'wingmen', ...cm }),
   // helicopters
   m('HEL-01', 'Attack helicopter', 'HELICOPTER', 2026, 3, 1, 1, 280, 250, cm),
   // vehicles
-  m('VEH-01', 'Infantry fighting vehicle', 'MECHANISED', 2026, 3, 1, 1, 90, 3),
+  m('VEH-01', 'Infantry fighting vehicle', 'MECHANISED', 2026, 3, 1.15, 1.1, 90, 3, { tech: 'fightingVehicles' }),
   m('VEH-02', 'Wheeled carrier', 'MECHANISED', 2026, 3, 0.85, 0.85, 110, 2),
   // fires and air defence
   m('FIR-01', 'Towed howitzer', 'ARTILLERY', 2026, 2, 0.6, 0.6, 70, 40),
@@ -86,7 +93,14 @@ export const MODELS: ModelDef[] = [
   m('INF-03', 'Paratroopers', 'AIRBORNE', 2026, 2.5, 1, 1, 100, 1, { tech: 'paratroops' }),
   m('INF-04', 'Mortar brigade', 'ARTILLERY', 2026, 2, 0.4, 0.4, 100, 8),
   m('INF-05', 'Militia', 'INFANTRY', 2026, 2, 0.45, 0.25, 80, 1),
+  m('INF-07', 'Motorised brigade', 'INFANTRY', 2026, 2.5, 1, 1.15, 200, 1, { tech: 'motorised' }),
+  m('INF-08', 'Mountain brigade', 'INFANTRY', 2026, 3, 1, 1.1, 100, 1, { tech: 'mountainTroops' }),
+  m('INF-09', 'Marines', 'INFANTRY', 2026, 3.5, 1.1, 1.3, 100, 1, { tech: 'marines' }),
+  m('INF-10', 'Engineer brigade', 'INFANTRY', 2026, 2.5, 0.8, 1.2, 150, 1, { tech: 'engineers' }),
   // fleet
+  m('NAV-12', 'Missile boat', 'FRIGATE', 2026, 2.5, 0.35, 0.5, 38, 1500, { tech: 'missileBoats', ...cm }),
+  m('NAV-13', 'Cruiser', 'DESTROYER', 2026, 4.3, 1.6, 1.15, 30, 9000, { tech: 'cruisers', ...cm }),
+  m('NAV-07', 'Landing ship', 'AMPHIBIOUS', 2026, 2.5, 0.35, 0.7, 20, 6000, { tech: 'landingShips' }),
   m('NAV-02', 'Missile destroyer', 'DESTROYER', 2026, 3.5, 1, 1, 30, 8000, { tech: 'destroyers', ...cm }),
   m('NAV-09', 'Helicopter carrier', 'CARRIER', 2026, 3, 0.4, 0.83, 22, 700, { tech: 'amphibious' }),
   m('NAV-10', 'Light carrier', 'CARRIER', 2026, 3, 0.65, 0.855, 28, 700, { tech: 'carriers', ...bomb }),
@@ -101,7 +115,7 @@ export const MODELS: ModelDef[] = [
   m('FUT-01', 'Railgun tank', 'ARMOURED', 2034, 4.5, 1.8, 2, 70, 100, { tech: 'directedEnergy' }),
   m('FUT-03', 'Robot combat vehicle', 'MECHANISED', 2028, 4, 1.2, 1.1, 90, 3, { tech: 'drones' }),
   m('FUT-04', 'Powered-armour squad', 'SPECIAL_FORCES', 2036, 4.8, 2, 2.5, 110, 1, { tech: 'directedEnergy' }),
-  m('FUT-05', 'Drone warship', 'FRIGATE', 2029, 4, 0.9, 0.7, 35, 8000, { tech: 'drones', ...cm }),
+  m('FUT-05', 'Drone ship', 'FRIGATE', 2029, 4, 0.9, 0.7, 35, 8000, { tech: 'drones', ...cm }),
   m('FUT-06', 'Unmanned submarine', 'SUBMARINE', 2029, 4, 0.7, 0.6, 20, 8000, { tech: 'drones', ...torp }),
 ];
 

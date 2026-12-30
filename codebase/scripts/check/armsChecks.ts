@@ -1,4 +1,5 @@
 /** The arms track (docs/SPEC_ARMS.md). A1: the four made stocks, the works that make them, and what they go into. */
+import { ENRICH, WARHEAD_PLANT } from '@/config/nuclear';
 import { ARMS_BRANCH } from '@/config/research';
 import { goOn } from '@/store/works';
 import { HOP_KM, MADE, MADE_DEPOT, MISSILE_IDS, MISSILES, PLANTS, SILO, START_WORKS, STEEL_IN, WORKS, type MissileId } from '@/config/armsDictionary';
@@ -56,7 +57,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   const hold = (n: string, bag: Partial<Record<StockId, number>>) => useStockpiles.setState((s) => ({ stock: { ...s.stock, [n]: { ...Object.fromEntries(STOCK_IDS.map((id) => [id, stockOf(n, id)])), ...bag } }, rev: s.rev + 1 }));
   const sitesOf = (n: string) => Object.values(useBuildingStore.getState().sites).flat().filter((s) => s.nation === n);
   const worksOf = (n: string) => sitesOf(n).filter((s) => MADE.some((id) => WORKS[id].code === s.code));
-  const start = (n: string) => { freshCampaign(n); publishUnmet({}); useUnitStore.getState().ensureOrbat(n); touchStockpiles(); };
+  const start = (n: string) => { freshCampaign(n); publishUnmet({}); useUnitStore.getState().ensureOrbat(n); useBuildingStore.setState((s) => ({ sites: Object.fromEntries(Object.entries(s.sites).map(([p, l]) => [p, l.filter((x) => ![ENRICH.code, WARHEAD_PLANT, SILO.code].includes(x.code))])) })); touchStockpiles(); }; // the bomb has checks of its own
   const turn = (t: number) => { const h = t * 168 + 1; useSimStore.setState({ gameHours: h }); tickStockpiles(h); };
 
   run('arms: 1. four made stocks, each from its own works, out of something dug up and something burnt', () => {
@@ -320,8 +321,8 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
   const notices = () => useNotificationStore.getState();
 
   run('arms: 15. every aircraft we can still field is a design with its research, its price and its goods', () => {
-    const air = MODELS.filter((m) => !isRetired(m.code) && domainOfType(m.type) === 'air');
-    ok(air.length === 8 && air.every((m) => AIRCRAFT[m.code]?.name === m.name && AIRCRAFT[m.code].tech === m.tech), `${air.length} aircraft, each a design under the same name and the same research`);
+    const air = MODELS.filter((m) => !isRetired(m.code) && (domainOfType(m.type) === 'air' || m.type === 'DRONE_STRIKE'));
+    ok(air.length === 13 && air.every((m) => AIRCRAFT[m.code]?.name === m.name && AIRCRAFT[m.code].tech === m.tech), `${air.length} aircraft, each a design under the same name and the same research`);
     ok(Object.keys(AIRCRAFT).length === air.length, 'and none that is not in the game');
     ok(Object.values(AIRCRAFT).every((d) => d.cost > 0 && (d.needs.ALLOY ?? 0) > 0 && (d.needs.CHIPS ?? 0) > 0 && (d.needs.STEEL ?? 0) > 0), 'each takes steel, aluminium and electronics');
     ok(AIRCRAFT['AIR-02'].perTurn === 1 && AIRCRAFT['BMB-02'].perTurn === 0.4 && UNIT_OF.AIRCRAFT.size === 18, 'a line makes a fighter a turn, two bombers in five; eighteen make a squadron');
@@ -340,7 +341,7 @@ export function armsChecks({ run, ok, freshCampaign }: Kit) {
     start('IND'); rich('IND');
     ok(plantsOf('USA').filter((s) => s.code === PLANTS.AIRCRAFT.code).length === 3 && plantsOf('IND').filter((s) => s.code === PLANTS.AIRCRAFT.code).length === 2 && !!hangar('FRA') && !hangar('NGA') && !hangar('CHE'), 'the big air forces open with aircraft plants, the small ones without');
     const s = hangar('IND'), v = () => plantView(s.id)!; useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((q) => q.nation !== 'IND' || q.id === s.id)])) }));
-    ok(v().design === 'AIR-02' && v().designs.length === 8 && v().designs.some((d) => /research/i.test(d.why ?? '')) && v().unit?.size === 18, 'India starts on the multirole fighter; the newer ones need research');
+    ok(v().design === 'AIR-02' && v().designs.length === 13 && v().designs.some((d) => /research/i.test(d.why ?? '')) && v().unit?.size === 18, 'India starts on the multirole fighter; the newer ones need research');
     ok(!setDesign(s.id, 'CRUISE').ok, 'an aircraft factory makes no missiles');
     ok(/has no order/.test(v().says) && !plantBurn().has('IND') && v().bar === null, `the plant a country opens with burns nothing until it is asked: ${v().says}`); orderMade(s.id, 18);
     const base0 = airBases('IND').find((i) => useUnitStore.getState().occupancy(i) >= useUnitStore.getState().capacity(i)) ?? airBases('IND')[0];

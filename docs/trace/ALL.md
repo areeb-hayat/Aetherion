@@ -162,7 +162,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | 22.8 | Losses are real; prisoners and captured weapons; wear | S3, A6 | `recovery`, `arms: 38.`, `arms: 32.` |
 | 22.9 | Civilians die, people flee, rebuilding costs | before S1, S12 | `war model: runways`, `refugees`, `govern: 8.` |
 | 22.9 | Crimes against civilians cost standing and bring sanctions; the report names it | final pass | `late: 5.` |
-| 22.9 | Nuclear weapons stand apart and change the world | S12, S13 | `nuclear: first use`, `govern: 18.`, `nuclear doctrine` |
+| 22.9 | Nuclear weapons stand apart and change the world | S12, S13 | `nuclear: 3.`, `nuclear: 5.`, `govern: 18.` |
 | 22.10 | Temper by country, quiet first years, the strongest avoid each other | S11 | `ai: 1.` |
 | 23.1 | The others have a treasury and pay for everything | E1 | `ai economy: an AI nation opens`, `ai economy: after years`, `ai economy: reserves settle` |
 | 23.2 | New plants are rows of the same table, and pay back in their class | A1 to A5 | `developments: no row is a free lunch`, `arms: 4.` |
@@ -334,7 +334,7 @@ Not built, on purpose, with the reason in `docs/DECISIONS_WHILE_AWAY.md`: a toll
 | Nearly every navy can build its own ships | `path: 4` |
 | Who sells it: what a seller says yes to he signs, and who refuses tells how far off he is | `path: 5` |
 | Up to three are followed, and a notice comes when the next step waits for us | `path: 6` |
-| Uranium: our own ground, or a close friend; a depot has room for it; a mine moves the works aside | `path: 7` |
-| A bomb kept secret frightens only those who find it out, and a test tells everyone | `path: 8` |
-| A secret bomb can still be given up, and its first use tells everyone | `path: 9` |
-| The way to the bomb, from the first stone to the weapon, by its buttons | `path: 10` |
+| Uranium: our own ground, or a close friend; a depot has room for it; a mine moves the works aside | `nuclear: 2.` |
+| A bomb kept secret frightens only those who find it out, and a test tells everyone | `nuclear: 7.` |
+| A secret bomb can still be given up, and its first use tells everyone | `nuclear: 7.` |
+| The way to the bomb, from the first stone to the weapon, by its buttons | `nuclear: 10.` |

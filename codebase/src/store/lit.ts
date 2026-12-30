@@ -37,7 +37,7 @@ export function placesFor(unitId: string): Set<number> {
   if (!u || u.nation !== me) return out;
   const world = useWorldStore.getState().provinces;
   const dom = domainOfType(u.type);
-  if (strikesByClick(u.type)) {
+  if (strikesByClick(u)) {
     const r = reach(unitId);
     if (r && !strikerWhyNot(u)) {
       for (const pid of r.provinces) if (hasFoe(pid, me)) out.add(pid);
@@ -77,7 +77,7 @@ export function placesFor(unitId: string): Set<number> {
 }
 
 /** Strikers have their signs and their line on the map (features/map/StrikeZones): the land keeps its colours. */
-const strikesHere = (id: string | undefined, attack: Attack | null): boolean => { const u = id ? launcherById(id) : undefined; return !!u && !!strikerOf(u) && (domainOfType(u.type) !== 'land' || strikesByClick(u.type)) && !(attack && attack.zone === null); };
+const strikesHere = (id: string | undefined, attack: Attack | null): boolean => { const u = id ? launcherById(id) : undefined; return !!u && !!strikerOf(u) && (domainOfType(u.type) !== 'land' || strikesByClick(u)) && !(attack && attack.zone === null); };
 
 let last = '';
 /** Keep `useLit` in step with the picked unit (call once). */

@@ -2,13 +2,12 @@
  *  missiles, drones and satellites at an air base, ships at a naval base. */
 import { Cure } from '@/ui/Cure';
 import { purposeOf } from '@/config/purpose';
+import { Shot, shotOfUnit } from '@/features/living/Shot';
 import { landPlaces } from '@/store/recruit';
 import { showPath } from '@/store/askOrder';
 import { Bar } from '@/ui/Bar';
 import { useState } from 'react';
 import { Button, Section, Tile } from '@/ui/kit';
-import { UnitArt } from '@/features/paper/paper';
-import { UNIT_TYPES } from '@/config/units';
 import { useUnitStore, controllerOf } from '@/store/unitStore';
 import { useWorldStore } from '@/store/worldStore';
 import { useSimStore } from '@/store/simStore';
@@ -53,7 +52,7 @@ export function RecruitHere({ pid, only }: { pid: number; only?: InstallationKin
                 const q = recruitPrice(me, o.type, o.code);
                 const price = o.made ? { money: o.cost, bag: o.bag, turns: o.turns } : q.money ? q : { money: o.cost, bag: q.bag, turns: turnsOf(o.months * 30) };
                 return (
-                  <Tile key={o.code} name={o.name} art={<UnitArt glyph={UNIT_TYPES[o.type].icon} model={o.code} width="100%" height={44} />}
+                  <Tile key={o.code} name={o.name} art={<Shot src={shotOfUnit({ type: o.type, model: o.code })} className="h-16 w-full object-cover" />}
                     meta={<span className="flex flex-col items-center"><span className="mb-1 text-th-label leading-tight text-th-ink">{purposeOf(o.code)}</span><span>{o.made ? o.made.held < o.made.size ? `${o.made.held} of ${o.made.size} made` : `${o.made.held} ready${o.cost > 0 ? `, ${money(o.cost)}` : ''}` : money(price.money)} · {price.turns} turn{price.turns === 1 ? '' : 's'}</span><BagChips bag={price.bag} have={have} /></span>} locked={b.kind !== 'ACADEMY' && store.occupancy(b) >= store.capacity(b) ? 'The base is full' : o.ok ? undefined : o.reason}
                     onClick={() => { const r = store.raise(o.type, pid, o.code); setMsg(r.ok ? '' : r.reason ?? 'Not possible'); }} onLocked={() => showPath(o.code)} />
                 );

@@ -2,6 +2,7 @@
  * The attack, step by step (docs/SPEC_CLEAR_PLAY.md 6): the target, the arm, who goes, the odds, the word. Whichever way it was begun (the target first, a unit or a box first), it ends in the
  * same bar: the order waits in uiStore `confirm`, this fills it. One plan holds one arm. Shots land at once and are final; a land attack is fought when the turn ends and can be taken back until then.
  */
+import { roleOf } from '@/config/unitJobs';
 import { ROLES } from '@/config/combat';
 import { ZONE_WAR } from '@/config/zoneWar';
 import { ZONE_CAP } from '@/config/combatDictionary';
@@ -70,7 +71,7 @@ function best(arm: Arm, f: Pick<Attack, 'pid' | 'zone' | 'choices'>, me: string)
   const goers = f.choices[arm].goers, us = goers.map((g) => ({ ...g, u: unitOf(g.id)! })).filter((g) => g.u);
   if (!us.length) return [];
   if (arm === 'land') {
-    const fire = (u: Unit) => landWorth(u) * (ROLES[u.type]?.attack ?? 0), turns = (d: number) => Math.ceil(d / 7);
+    const fire = (u: Unit) => landWorth(u) * (roleOf(u)?.attack ?? 0), turns = (d: number) => Math.ceil(d / 7);
     const zone = f.zone!, need = FLOW.enough * holdingFire(f.pid, knownAt(f.pid, me).seen.filter((u) => standsOn(u, zone)), zone), line = us.filter((g) => !isGun(g.u)).sort((a, b) => turns(a.days) - turns(b.days) || fire(b.u) - fire(a.u) || (a.id < b.id ? -1 : 1)), guns = us.filter((g) => isGun(g.u) && turns(g.days) <= 0);
     const out: string[] = []; let sum = 0;
     for (const g of line) { if (out.length && (sum >= need || out.length >= ZONE_WAR.width.OPEN)) break; out.push(g.id); sum += fire(g.u); }

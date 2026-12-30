@@ -20,11 +20,19 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 | Militia | 2 |
 | Paratroopers | 2 |
 | Special forces | 3 |
+| Motorised brigade | 4 |
+| Mountain brigade | 2 |
+| Marines | 2 |
+| Engineer brigade | 3 |
 | Mortar brigade | 2 |
 | Powered-armour squad | 3 |
 | Cast-turret tank | 4 |
 | Main battle tank | 4 |
 | Unmanned-turret tank | 4 |
+| Light tank | 6 |
+| Heavy tank | 3 |
+| Tank destroyer | 4 |
+| Infantry fighting vehicle | 4 |
 | Railgun tank | 5 |
 | Wheeled carrier | 5 |
 | Robot combat vehicle | 5 |
@@ -38,8 +46,13 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 | Long-range air defence | 2 |
 | Multirole fighter | 12 |
 | Stealth fighter | 14 |
+| Interceptor | 14 |
+| Stealth strike jet | 12 |
+| Gunship | 9 |
 | Sixth-generation fighter | 12 |
 | Loyal wingman | 8 |
+| Attack drone | 8 |
+| Drone swarm | 8 |
 | Ground attack jet | 10 |
 | Jet strategic bomber | 8 |
 | Stealth flying wing | 10 |
@@ -50,8 +63,11 @@ Every number the war slices read. Distance is zones and provinces, time is turns
 | Light carrier | 5 |
 | Supercarrier | 5 |
 | Corvette | 7 |
+| Missile boat | 8 |
+| Cruiser | 8 |
+| Landing ship | 5 |
 | Frigate | 7 |
-| Drone warship | 7 |
+| Drone ship | 7 |
 | Amphibious assault ship | 5 |
 | Attack submarine | 5 |
 | Ballistic missile submarine | 6 |
@@ -138,7 +154,7 @@ War score (provisional, D2 weighs it): a battle won 2, each brigade destroyed 1,
 Fighters on patrol over the same sky wear each other down daily; a squadron loses at most 10% a day of it. A side holds a sky with 67% of the fighting strength over it.
 A strike nobody watches for arrives unseen 15% of the time (50% with stealth aircraft): only 40% of the fighters that would have gone up do. An early-warning aircraft, a radar vehicle or a large shield site over the target rules it out.
 Bad weather leaves 40% of the aircraft flying; the worst runway damage short of closing the base leaves 40%.
-A shield site only crossed on the way in fires at 35%. How much of a site's fire finds each aircraft (the rest meet all of it): Stealth fighter 35%, Sixth-generation fighter 25%, Stealth flying wing 30%, BMB-05 25%, Loyal wingman 60%, Ground attack jet 85%, Attack helicopter 80%.
+A shield site only crossed on the way in fires at 35%. How much of a site's fire finds each aircraft (the rest meet all of it): Stealth fighter 35%, Sixth-generation fighter 25%, Stealth flying wing 30%, BMB-05 25%, Loyal wingman 60%, Ground attack jet 85%, Attack helicopter 80%, Stealth strike jet 35%, Gunship 130%, Attack drone 90%, Drone swarm 80%.
 
 | Defence | Missiles it can shoot at a turn | Stops a cruise missile | Stops a ballistic missile |
 |---|---|---|---|
@@ -224,14 +240,23 @@ Wear is the share of its life a unit has used up, and 0.4% for each day of battl
 | Cast-turret tank | 40 |
 | Main battle tank | 40 |
 | Unmanned-turret tank | 35 |
+| Light tank | 35 |
+| Heavy tank | 40 |
+| Tank destroyer | 35 |
+| Interceptor | 30 |
+| Stealth strike jet | 30 |
+| Gunship | 40 |
 | Multirole fighter | 30 |
 | Stealth fighter | 30 |
 | Ground attack jet | 35 |
 | Sixth-generation fighter | 30 |
 | Jet strategic bomber | 35 |
 | Stealth flying wing | 35 |
+| Attack drone | 12 |
+| Drone swarm | 10 |
 | Loyal wingman | 10 |
 | Attack helicopter | 30 |
+| Infantry fighting vehicle | 35 |
 | Wheeled carrier | 35 |
 | Towed howitzer | 45 |
 | Self-propelled gun | 35 |
@@ -246,6 +271,13 @@ Wear is the share of its life a unit has used up, and 0.4% for each day of battl
 | Paratroopers | 35 |
 | Mortar brigade | 40 |
 | Militia | 45 |
+| Motorised brigade | 35 |
+| Mountain brigade | 40 |
+| Marines | 35 |
+| Engineer brigade | 35 |
+| Missile boat | 25 |
+| Cruiser | 40 |
+| Landing ship | 35 |
 | Missile destroyer | 35 |
 | Helicopter carrier | 35 |
 | Light carrier | 35 |
@@ -259,5 +291,5 @@ Wear is the share of its life a unit has used up, and 0.4% for each day of battl
 | Railgun tank | 25 |
 | Robot combat vehicle | 20 |
 | Powered-armour squad | 20 |
-| Drone warship | 15 |
+| Drone ship | 15 |
 | Unmanned submarine | 10 |

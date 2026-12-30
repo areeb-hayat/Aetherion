@@ -1,5 +1,6 @@
 /** Who holds the air: fighters guard everything in their reach by themselves, from their base or carrier, as long as there is oil (docs/SPEC_DOMINATION.md 6). What they are worth over a place, read once and shared by the land war, the war at sea and the air war. Reads units, writes nothing. */
-import { AIR, AIR_ROLE } from '@/config/air';
+import { airRoleOf } from '@/config/unitJobs';
+import { AIR } from '@/config/air';
 import { distanceKm } from '@/sim/movement';
 import { reachKm } from '@/sim/reach';
 import { oilRefusal } from '@/sim/stockChannel';
@@ -25,7 +26,7 @@ export function skyReader(units: readonly Unit[]): SkyOver {
         if (!onGuard(u)) continue;
         let p = per.get(u.nation);
         if (p === undefined) { const w = domainWeight(units, u.nation, 'air'); p = w > 0 ? forcesOf(u.nation).air / w : 0; per.set(u.nation, p); }
-        patrols.push({ nation: u.nation, target: stationOf(u), reach: u.order ? 0 : reachKm(u), power: fightPower(u, p, 1) * (AIR_ROLE[u.type]?.airToAir ?? 0) });
+        patrols.push({ nation: u.nation, target: stationOf(u), reach: u.order ? 0 : reachKm(u), power: fightPower(u, p, 1) * (airRoleOf(u)?.airToAir ?? 0) });
       }
     }
     let n = 0;

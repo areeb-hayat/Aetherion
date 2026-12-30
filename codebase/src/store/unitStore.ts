@@ -20,6 +20,7 @@
  *  ADDS that power to the nation's forces (unitChannel), so buying abroad and
  *  building at home stay comparable.
  */
+import { airRoleOf, jobOf } from '@/config/unitJobs';
 import { COLD, coldOf } from '@/sim/coldChannel';
 import { LINKS } from '@/config/roads';
 import { linkTier } from '@/sim/roadChannel';
@@ -134,7 +135,7 @@ import { INSTALLATION_KIND } from '@/config/buildings';
 import { publishDamage, isKnockedOut, type Knocked } from '@/sim/damageChannel';
 import { reachKm } from '@/sim/reach';
 import { landOnDeck, withWings } from '@/store/carriers';
-import { RADIUS_KM, MISSILE_RANGE_KM, AIR, AIR_ROLE, type MissionKind, type StrikeTarget } from '@/config/air';
+import { RADIUS_KM, MISSILE_RANGE_KM, AIR, type MissionKind, type StrikeTarget } from '@/config/air';
 import { PACE, SUPPLY as SUPPLY_OF, ZONE_CAP } from '@/config/combatDictionary';
 import { FORD } from '@/config/roads';
 import { borderOf } from '@/sim/terrain';
@@ -727,9 +728,16 @@ const turnOf = (h: number): number => Math.floor(h / WEEK + 1e-6);
 const FORD_HOURS = WEEK + 0.01;
 export const marchLeft = (u: Unit, at = now()): number => (u.moved?.w === turnOf(at) ? u.moved.left : WEEK);
 const ourSide = (nation: string, pid: number): boolean => { const h = controllerOf(pid); return h === nation || coBelligerents(h, nation); };
+/** Engineers of this country stand there: they bridge the rivers around it, clear and lay mines, dig and mend (config/unitJobs). */
+let sappers: { of: readonly Unit[]; at: Set<string> } | null = null;
+export function engineersAt(nation: string, pid: number): boolean {
+  const { units } = useUnitStore.getState();
+  if (sappers?.of !== units) sappers = { of: units, at: new Set(units.filter((u) => jobOf(u)?.engineers && u.strength > 0.2 && isActive(u)).map((u) => `${u.nation}|${u.location}`)) };
+  return sappers.at.has(`${nation}|${pid}`);
+}
 /** A river on the way with no bridge over it takes a whole turn to cross (docs/SPEC_DOMINATION.md 3.3). A road laid over it is a bridge; inside our own land the country roads have theirs, but before an enemy's every small bridge is blown. */
 export function fordAhead(u: Unit, a: number, b: number, roads = builtRoads(u.nation)): boolean {
-  if (FORD.quick.includes(u.type) || linkTier(a, b) > 0) return false;
+  if (FORD.quick.includes(u.type) || jobOf(u)?.fords || linkTier(a, b) > 0 || engineersAt(u.nation, a) || engineersAt(u.nation, b)) return false;
   const river = borderOf(a, b).river; if (river !== 'river' && river !== 'great' && !reachBetween(a, b)) return false;
   return !(ourSide(u.nation, a) && ourSide(u.nation, b) && Math.min(roadTier(a, roads), roadTier(b, roads)) >= FORD.bridgedAt);
 }
@@ -1135,9 +1143,9 @@ export const useUnitStore = create<UnitState>()(
         if (!missile && u.strength < AIR.groundAt) return { ok: false, reason: 'Too few aircraft left to fly' };
         const dry = oilRefusal(u.nation);
         if (dry) return { ok: false, reason: dry };
-        if (mission === 'STRIKE' && !missile && !AIR_ROLE[u.type]?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
+        if (mission === 'STRIKE' && !missile && !airRoleOf(u)?.airToGround) return { ok: false, reason: 'It carries nothing to drop' };
         if (mission === 'WATCH' && u.type !== 'DRONE_STRIKE') return { ok: false, reason: 'Fighters guard what is in their reach by themselves' };
-        if (mission === 'ESCORT' && !AIR_ROLE[u.type]?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
+        if (mission === 'ESCORT' && !airRoleOf(u)?.airToAir) return { ok: false, reason: 'It cannot fight other aircraft' };
         const why = strikeWhyNot(u, mission, target, strike);
         if (why) return { ok: false, reason: why };
         const paid = payOrder(u, target, { munitions: mission === 'STRIKE', standing: true });
@@ -1340,7 +1348,7 @@ export const useUnitStore = create<UnitState>()(
           if (useSimStore.getState().treasury < cost) return { ok: false, reason: `It costs ${money(cost)}, more than we have`, cost };
           spendTreasury(cost, 'units');
         }
-        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + MINES.days * DAY } }, rev: s.rev + 1 }));
+        set((s) => ({ laying: { ...s.laying, [province]: { tier: next, until: now() + (engineersAt(who, province) ? MINES.days / 2 : MINES.days) * DAY } }, rev: s.rev + 1 }));
         return { ok: true, cost };
       },
 

@@ -22,6 +22,7 @@
  *
  *  Deterministic throughout: provinces in id order, units by id.
  */
+import { jobOf, roleOf } from '@/config/unitJobs';
 import { whole, type Bits } from '@/sim/bits';
 import { angryYield } from '@/sim/homeChannel';
 import { givesPassage, type TreatyType } from '@/config/diplomacy';
@@ -880,7 +881,7 @@ export function* landWarSteps(gameHours: number): Bits {
   for (const [pid, here] of at) {
     const holder = controllerOf(pid);
     if (!here.some((u) => u.aim !== undefined || (u.nation !== holder && mapEnemies(u.nation, holder)))) continue;
-    const main = mainZone(pid), power = (l: readonly Unit[], k: 'attack' | 'defence') => l.reduce((n, u) => n + landWorth(u) * (ROLES[u.type]?.[k] ?? 0), 0);
+    const main = mainZone(pid), power = (l: readonly Unit[], k: 'attack' | 'defence') => l.reduce((n, u) => n + landWorth(u) * (roleOf(u)?.[k] ?? 0), 0);
     const put = (u: Unit, p: Partial<Unit>) => { const v = { ...u, ...p }; units[units.indexOf(u)] = v; here[here.indexOf(u)] = v; return v; };
     const foes = (u: Unit, zone: number) => here.filter((x) => standsOn(x, zone) && mapEnemies(x.nation, u.nation));
     /** Where the enemy stands beside the town, the thinnest first. */
@@ -991,7 +992,7 @@ export function* landWarSteps(gameHours: number): Bits {
     const attNation = attackers[0].nation, holder = holders[0].nation;
     // A surrounded city is not fought over every day: the ring does the work unless the besieger storms it (S4).
     if (inCity) {
-      const fire = (list: Unit[], k: 'attack' | 'defence') => list.reduce((n, u) => n + value(u) * (ROLES[u.type]?.[k] ?? 0), 0);
+      const fire = (list: Unit[], k: 'attack' | 'defence') => list.reduce((n, u) => n + value(u) * (roleOf(u)?.[k] ?? 0), 0);
       if (!stormedToday(siegeAt(pid)!, fire(attackers, 'attack'), fire(holders, 'defence'), me, attackers)) { giveWay(zone); continue; }
       stormed.add(pid);
     }
@@ -1301,7 +1302,7 @@ export function* landWarSteps(gameHours: number): Bits {
     if (!won && (takers.length ? takers.every((u) => gunsQuiet(u.nation, holder)) : !!contest[pid] && gunsQuiet(contest[pid].by, holder))) continue;
     // Whoever is standing on a laid field clears it, a little a day.
     if (takers.length && (mines[pid] ?? 0) > 0) {
-      const left = Math.max(0, mines[pid] - MINES.clearPerDay);
+      const left = Math.max(0, mines[pid] - MINES.clearPerDay * (takers.some((u) => jobOf(u)?.engineers) ? 4 : 1));
       if (left > 0) editMines()[pid] = left;
       else delete editMines()[pid];
     }
@@ -1703,7 +1704,7 @@ function friendsFight(side: string, foe: string): ReadonlySet<number> {
 const worthNow = (u: Unit) => landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0);
 /** The fire these would hold a zone with, their advantages counted: what an attack is measured against (OFFENSIVE.ratio), by the enemy's staff and by ours. */
 export const holdingFire = (pid: number, holders: readonly Unit[], zone: number): number =>
-  holders.reduce((n, u) => n + worthNow(u) * (ROLES[u.type]?.defence ?? 0), 0) * effectOf(pid, 'defence') * (1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortOn(pid, zone)) * WAR_RULES.defenderEdge;
+  holders.reduce((n, u) => n + worthNow(u) * (roleOf(u)?.defence ?? 0), 0) * effectOf(pid, 'defence') * (1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortOn(pid, zone)) * WAR_RULES.defenderEdge;
 /** What `enemy` would attack this week, and with what — nothing ordered. */
 export function planOffensive(enemy: string, me: string, wants: Want[] = [], only?: (u: Unit) => boolean): Thrust[] {
   const store = useUnitStore.getState();
@@ -1733,7 +1734,7 @@ export function planOffensive(enemy: string, me: string, wants: Want[] = [], onl
   // What it is after decides the order: ground on the way there, ground that cuts others off, then the weakest and the richest. Each counts for less the harder it is held.
   const goal = objectiveOf(enemy, me, frontier), seen = (pid: number) => mineAt.get(pid)?.length ?? 0;
   const raw = frontier.map((pid) => ({ pid, def: holding(pid), value: (provinces.get(pid)?.data.value ?? 0) * (1 + CENTRE.ai * centreWeightOf(pid)) }));
-  const top = Math.max(1e-9, ...raw.map((t) => t.value)), one = idle.length ? idle.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0) / idle.length : 1;
+  const top = Math.max(1e-9, ...raw.map((t) => t.value)), one = idle.length ? idle.reduce((n, u) => n + worth(u) * (roleOf(u)?.attack ?? 0), 0) / idle.length : 1;
   // allies fight as one: the place a friend asked us to attack first, and the ground beside where a friend is fighting (store/allies)
   const wish = asked?.what === 'attack' ? asked.pid : -1, beside = friendsFight(enemy, me);
   const targets = raw.map((t) => ({ ...t, plan: (t.value / top + planWorth(t.pid, me, goal?.away ?? null, seen) + (t.pid === wish ? ALLIES.wish.weighs : 0) + (beside.has(t.pid) ? ALLIES.joint : 0)) / (1 + t.def / Math.max(1e-9, one)) }))
@@ -1749,11 +1750,11 @@ export function planOffensive(enemy: string, me: string, wants: Want[] = [], onl
     for (const u of fromAllSides(near, t.pid)) {
       if (fire >= need || committed + group.length >= OFFENSIVE.maxCommit) break;
       group.push(u);
-      fire += worth(u) * (ROLES[u.type]?.attack ?? 0);
+      fire += worth(u) * (roleOf(u)?.attack ?? 0);
     }
     if (fire < need || !group.length) {
       const short = idle.filter((u) => (controllerOf(u.location) === enemy || coBelligerents(controllerOf(u.location), enemy)) && landmass(u.location) === landmass(t.pid) && distanceKm(u.location, t.pid) <= 3 * OFFENSIVE.reachKm).sort((a, b) => distanceKm(a.location, t.pid) - distanceKm(b.location, t.pid) || (a.id < b.id ? -1 : 1));
-      if (short.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0) >= need) wants.push({ target: t.pid, short, worth: t.plan / (1 + (need - near.reduce((n, u) => n + worth(u) * (ROLES[u.type]?.attack ?? 0), 0)) / Math.max(1e-9, one)) });
+      if (short.reduce((n, u) => n + worth(u) * (roleOf(u)?.attack ?? 0), 0) >= need) wants.push({ target: t.pid, short, worth: t.plan / (1 + (need - near.reduce((n, u) => n + worth(u) * (roleOf(u)?.attack ?? 0), 0)) / Math.max(1e-9, one)) });
       continue;
     }
     plans.push({ target: t.pid, units: group.map((u) => u.id), fire, defence: t.def });

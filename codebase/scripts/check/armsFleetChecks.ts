@@ -1,4 +1,5 @@
 /** A5 (docs/SPEC_ARMS.md 3, 4, 9.5): ships, tanks and guns, and what the infantry carries, out of plants. Registered from run.ts. */
+import { ENRICH, WARHEAD_PLANT } from '@/config/nuclear';
 import { enrichers, setResting } from '@/store/warheads';
 import { ARMS_BRANCH } from '@/config/research';
 import { batchOf, CARRIES_KIT, DESIGNS, GEAR, isKit, kitOf, KITS, pieces, PLANTS, SHIPS, VEHICLES } from '@/config/armsDictionary';
@@ -67,7 +68,7 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     const w = useWorldStore.getState().provinces, coast = [...w.values()].filter((p) => p.nationId === 'IND' && !p.isSea).map((p) => ({ p, o: buildOptions(p.id, 'IND').find((x) => x.code === PLANTS.SHIP.code) }));
     ok(coast.filter((x) => x.o?.ok).every((x) => ports.has(x.p.id)) && coast.some((x) => /naval base/.test(x.o?.reason ?? '')), 'and a new one can be built nowhere else');
     setDesign(yard.id, 'NAV-04'); orderMade(yard.id, 1); work(PLANTS.SHIP.tool.turns - 1);
-    useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((s) => s.nation !== 'IND' || !['IND-05', 'IND-06', 'IND-08'].includes(s.code) && (s.code !== 'IND-07' || s.id === yard.id))])) }));
+    useBuildingStore.setState((b) => ({ sites: Object.fromEntries(Object.entries(b.sites).map(([p, l]) => [p, l.filter((s) => s.nation !== 'IND' || !['IND-05', 'IND-06', 'IND-08', ENRICH.code, WARHEAD_PLANT].includes(s.code) && (s.code !== 'IND-07' || s.id === yard.id))])) }));
     const has = madeOf('IND', 'NAV-04'), m0 = cash(); ok(lineOf(yard.id).part < 1e-6, 'nothing is on the slip yet');
     work(2); const paid = m0 - cash(), price = SHIPS['NAV-04'].cost;
     ok(madeOf('IND', 'NAV-04') === has && Math.abs(paid - price / 2) < price * 0.02, 'half way through a corvette half of it is paid for, and none is there');
@@ -106,7 +107,7 @@ export function armsFleetChecks({ run, ok, freshCampaign }: Tools) {
     ok(!!site && v().level === 0 && /ammunition only/.test(v().says) && !plantsOf('IND').some((s) => s.id === site.id), `before: ${v().says}`);
     const m0 = cash(); ok(addLine(site.id).ok && cash() < m0 && v().growing !== null, `it is ordered for ${v().growCost}`);
     work(PLANTS.ARMS.grow.turns + 1); ok(v().level === 1 && workingArsenals(hours()).length === ammo, 'it has a line for weapons, and makes its ammunition as before');
-    ok(v().design === 'ANTI_TANK' && v().designs.length === 9 && v().designs.some((d) => /research/i.test(d.why ?? '')), 'it starts on anti-tank weapons; the newest things need research');
+    ok(v().design === 'ANTI_TANK' && v().designs.length === Object.keys(GEAR).length + Object.keys(KITS).length && v().designs.some((d) => /research/i.test(d.why ?? '')), 'it starts on anti-tank weapons; the newest things need research');
     orderMade(site.id, 40); work(5); ok(madeOf('IND', 'ANTI_TANK') === 40 && /enough for a brigade/.test(card('ANTI_TANK')?.headline ?? ''), `forty sets: ${card('ANTI_TANK')?.headline}. ${card('ANTI_TANK')?.detail}`);
     const b = noticeChoices(card('ANTI_TANK')!)[0]; ok(b?.label === 'Give them to a brigade' && !WORDS.test(b.hint ?? ''), `${b?.label}: ${b?.hint}`); ok(giveKit('ANTI_TANK').ok, 'they are given');
     const with1 = mine().filter((u) => u.kit?.includes('ANTI_TANK')); ok(with1.length === 1 && CARRIES_KIT.includes(with1[0].type) && madeOf('IND', 'ANTI_TANK') === 0, 'one infantry brigade carries them');

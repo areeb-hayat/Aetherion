@@ -6,6 +6,7 @@
  *   strikeSea   the strike
  *   seaTargets  sea cells in reach with ships of theirs that we see
  */
+import { craftIn, jobOf } from '@/config/unitJobs';
 import { MISSILE } from '@/config/air';
 import { AIR_WAR, WAR_SCORE } from '@/config/combatDictionary';
 import { MISSILES, type MissileId } from '@/config/armsDictionary';
@@ -75,7 +76,7 @@ export function planSea(ids: readonly string[], cell: number): SeaPlan {
   if (airborne(w.row)) {
     const r = raidOver(units, { side, target: cell, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, w.foe, h), o = raidOdds(r.raid);
     through = o.craft > 0 ? o.arrive / o.craft : 0; chance = o.chance;
-    rest = { sites: r.raid.sites.length, fighters: r.met.length, stopped: { fighters: o.byFighters, sites: o.bySites }, aircraft: { lost: crewOf(w).reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: crewOf(w).reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) } };
+    rest = { sites: r.raid.sites.length, fighters: r.met.length, stopped: { fighters: o.byFighters, sites: o.bySites }, aircraft: { lost: crewOf(w).reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: crewOf(w).reduce((n, u) => n + Math.round(u.strength * craftIn(u)), 0) } };
   } else {
     const type = MISSILES[w.missile!], d = defenceOver(units, w.foe, cell, 'AUTO', side), fired = salvoOf(w.who, w.missile!);
     let left = fired; for (const x of missileShield(w.foe, cell, d.sams, type, turnAt(h), h)) left -= Math.min(left, Math.max(0, Math.floor(x.shots))) * Math.min(1, x.chance) * AIR_WAR.slips.plain;
@@ -100,7 +101,8 @@ export function strikeSea(ids: readonly string[], cell: number, h = now()): Stri
     const r = raidOver(units, { side, target: cell, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, foe, h, seed), o = flyRaid(r.raid, seed);
     through = o.craft > 0 ? o.arrive / o.craft : 0; hit = o.hit; notes.push(...r.notes);
     const wing = new Map([...crew, ...r.met].map((u) => [u.id, u])), lostOf = (us: readonly Unit[]) => us.reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), credited = [...o.by.values()].reduce((n, v) => n + v, 0);
-    for (const [id, n] of o.lost) { const u = wing.get(id); if (u) add(id, n / (u.strength * ORBAT.squadron)); }
+    for (const [id, n] of o.lost) { const u = wing.get(id); if (u) add(id, n / (u.strength * craftIn(u))); }
+    for (const u of w.who) add(u.id, jobOf(u)?.swarm?.spent ?? 0); // what flew into its target does not come home
     ourLoss = lostOf(crew); theirLoss = lostOf(r.met);
     for (const [id, n] of o.by) if (credited > 0) downed.set(id, (n / credited) * (ourLoss + theirLoss));
     const used = new Map(o.shots); for (const u of r.met) used.set(u.id, 1); useShots(turnAt(h), used);

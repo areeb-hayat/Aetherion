@@ -3,6 +3,8 @@
  * stand and takes the losses off them; `playOut` calls it for days on end with copies of the same brigades and other luck, and counts how often the attacker wins. What is
  * promised is what happens, but for the luck.
  */
+import { engineersAt } from '@/store/unitStore';
+import { jobOf } from '@/config/unitJobs';
 import { work } from '@/sim/buildingChannel';
 import { ELASTIC_OUTMATCH, FATIGUE, POSTURES } from '@/config/hardWar';
 import { COMBAT, DETECTION, ROLES, TERRAIN_CLASS, TERRAIN_COMBAT, type TerrainClass } from '@/config/combat';
@@ -72,7 +74,7 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
   const shells = new Map<string, boolean>(), noShells = (n: string) => { let v = shells.get(n); if (v === undefined) shells.set(n, (v = !shellsOf(n))); return v; };
   /** What it fights at: what it is worth, at the supply it has, worn by fatigue and, if it holds the ground, by how long it has had to dig in. */
   const fighter = (u: Unit, defending = false, h = gameHours): Fighter => {
-    const dig = defending ? digIn(stoodDays(u, h), u.posture, groundOf(u.location).scores.building) : 0;
+    const dig = defending ? digIn(stoodDays(u, h) * (engineersAt(u.nation, u.location) ? 2 : 1), u.posture, groundOf(u.location).scores.building) : 0;
     return {
       id: u.id, type: u.type, model: u.model, kit: u.kit, posture: u.posture,
       power: landWorth(u) * supplyFactor(u.supply ?? 1, u.cutDays ?? 0) * ((u.supply ?? 1) <= 0 && (u.food ?? OUT.carries) <= OUT.carries - OUT.ammoTurns ? OUT.fireWhenOut : 1) * (noShells(u.nation) ? OUT.noShells : 1) * ((u.shaken ?? 0) > h || heart(u, h) < MORALE.rout ? 0.6 : 1),
@@ -129,11 +131,12 @@ export function battlefield(units: readonly Unit[], gameHours: number) {
     // coming ashore: the crossing itself, guns on the beach, an enemy sky; paratroops land light instead. Troops trained for it lose less.
     const fromAir = assault && landed.every((a) => x.dropped?.has(a.id)), marines = landed.filter((a) => skillsFor(a.type).includes('amphibious'));
     const drilled = marines.length ? fireFactor(marines.reduce((n, a) => n + skillOf(a, 'amphibious', gameHours), 0) / marines.length) : 1;
-    const ashore = !assault ? 1 : Math.min(1, drilled * (fromAir ? SEA_WAR.drop.light
-      : (1 - AMPHIBIOUS.assaultPenalty) * (units.some((q) => q.type === 'COASTAL' && q.strength > 0 && isDef(q.nation) && (q.location === pid || neighbours(pid).includes(q.location))) ? SEA_WAR.beach.shoreGuns : 1) * (skyD > skyA ? SEA_WAR.beach.enemySky : 1)));
+    const beach = !assault ? 0 : 1 - landed.filter((a) => !fromAir && jobOf(a)?.ashore).length / landed.length;
+    const ashore = !assault ? 1 : 1 - beach * (1 - Math.min(1, drilled * (fromAir ? SEA_WAR.drop.light
+      : (1 - AMPHIBIOUS.assaultPenalty) * (units.some((q) => q.type === 'COASTAL' && q.strength > 0 && isDef(q.nation) && (q.location === pid || neighbours(pid).includes(q.location))) ? SEA_WAR.beach.shoreGuns : 1) * (skyD > skyA ? SEA_WAR.beach.enemySky : 1))));
     return {
       pid, zone, attacker, defender, cls, ground: { ...base, defence: base.defence * own, abreast: Math.min(base.abreast, ZONE_WAR.width[cls]) },
-      fort: sameSide(defender, holder) ? fort + work.duty(holder, 'fight', pid) : 0, mines: sameSide(defender, holder) ? useUnitStore.getState().mines[pid] ?? 0 : 0,
+      fort: sameSide(defender, holder) ? fort + work.duty(holder, 'fight', pid) : 0, mines: sameSide(defender, holder) ? (useUnitStore.getState().mines[pid] ?? 0) * (attackers.some((a) => jobOf(a)?.engineers) ? 0.3 : 1) : 0,
       supportA, supportD, skyA, skyD, shieldA: shieldOver(pid, isAtt), shieldD: shieldOver(pid, isDef), froms: froms.length,
       streets: x.city ? assaultFire(hands.length ? hands.reduce((n, u) => n + skillOf(u, 'siege', gameHours), 0) / hands.length : null) : 1,
       ambush: !!x.ambush, ashore, unsure: unsureOf(attacker, holder),

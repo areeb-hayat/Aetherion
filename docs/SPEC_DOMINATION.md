@@ -773,6 +773,10 @@ From the third message, also mine:
 - The world weighs a blow by its kind, whether a town was hit, whether it was an answer or a last stand, and by each country's regard for us; the window before firing shows exactly that sum, country by country.
 - A nuclear country keeps its word: whoever gives the bomb up for a guarantee and begins again loses the guarantor's trust. After a test nobody gives it up.
 - Friends in a war (12.4b): a country that likes one side turns cold to the other by up to 12 points of a hundred a turn; at 30 it closes its land and its bases, at 50 it stops trading; regard falls by up to 50, which ends the sale of weapons. After the war it fades by 4 a turn. A friend of both keeps out of it.
+- Slice 12: sixteen new units stand beside the old ones; each has one job no other has (config/unitJobs). All their numbers are our picks. The gunship is a big slow aircraft, not a helicopter; the unmanned warship of the future is called drone ship.
+- Slice 12: the pictures and models of the new units were not shown first, because the owner was away and asked for everything to be finished.
+- Slice 12: countries begin with the new units they know how to make, a set share of each kind; mountain troops only where there are mountains, marines only with a coast. Engineers let everybody with them cross a river without waiting, clear mines four times as fast, lay them in half the time and halve repairs.
+- Slice 12: a drone swarm counts as five times the aircraft for the guns that shoot at it, and a third of it is gone after every attack.
 
 ---
 

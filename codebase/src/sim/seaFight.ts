@@ -7,6 +7,7 @@
  *  Breaking off a side badly outmatched tries to get away; faster ships manage it more often
  *  And troops at sea: how many can be carried, and what a warship does to them.
  */
+import { jobOf } from '@/config/unitJobs';
 import { SEA_WAR } from '@/config/combatDictionary';
 import { roll } from '@/sim/luck';
 import type { UnitType } from '@/config/units';
@@ -36,7 +37,7 @@ export function breaksOff(seed: string, mine: number, theirs: number, pace: numb
 }
 
 /** Brigades a country can have at sea at once: whatever shipping can be pressed into service, and its amphibious ships by how much of them is left. */
-export const seaLift = (amphibious: readonly { strength: number }[]): number => SEA_WAR.convoy.pressed + Math.floor(amphibious.reduce((n, s) => n + s.strength * SEA_WAR.convoy.perShip, 0) + 1e-9);
+export const seaLift = (amphibious: readonly { strength: number; model?: string }[]): number => SEA_WAR.convoy.pressed + Math.floor(amphibious.reduce((n, s) => n + s.strength * (jobOf(s)?.lift ?? SEA_WAR.convoy.perShip), 0) + 1e-9);
 /** Share a brigade at sea loses in a day to enemy warships of this much force that find it unescorted. */
 export const convoyLoss = (force: number): number => Math.min(1, Math.max(0, force) * SEA_WAR.convoy.dailyLoss);
 

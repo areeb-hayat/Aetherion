@@ -5,6 +5,7 @@ import { reachKm } from '@/sim/reach';
 import { HITS_WORDS, shoreFire } from '@/sim/specFire';
 import { domainOfType, type Unit } from '@/sim/units';
 import { provincesReached } from '@/store/shields';
+import { jobOf } from '@/config/unitJobs';
 import { ROLE_LINE } from './ArmsMix';
 
 const ORDER: Hits[] = ['soft', 'armour', 'air', 'ship', 'sub', 'structure', 'missile'];
@@ -31,7 +32,7 @@ export function Abilities({ u }: { u: Unit }) {
   ];
   return (
     <>
-      <p className="text-th-row" data-testid="unit-role">{ROLE_LINE[u.type]}</p>
+      <p className="text-th-row" data-testid="unit-role">{jobOf(u)?.best ?? ROLE_LINE[u.type]}</p>
       {hits.length > 0 && (
         <dl data-testid="unit-hits" title="A full bar is the best weapon there is against it" className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-th-label">
           {hits.map((h) => (

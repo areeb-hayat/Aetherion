@@ -27,6 +27,7 @@
 import type { TerrainClass } from '@/config/combat';
 import type { UnitType } from '@/config/units';
 import { SPEED } from '@/config/combatDictionary';
+import { jobOf } from '@/config/unitJobs';
 
 export type Mobility = 'foot' | 'wheeled' | 'tracked' | 'rotor' | 'air' | 'drone' | 'ship' | 'sub';
 export type Hits = 'soft' | 'armour' | 'air' | 'ship' | 'sub' | 'structure' | 'missile';
@@ -57,9 +58,7 @@ export interface UnitSpec {
 }
 
 /** Models cut from the roster: no longer raised. */
-export const RETIRED = new Set<string>([
-  'DRN-01', 'VEH-01', // attack drone and infantry fighting vehicle: back with the new units
-]);
+export const RETIRED = new Set<string>([]);
 
 const D = (soft = 0, armour = 0, air = 0, ship = 0, sub = 0, structure = 0, missile = 0): UnitSpec['dmg'] => ({
   ...(soft ? { soft } : {}), ...(armour ? { armour } : {}), ...(air ? { air } : {}), ...(ship ? { ship } : {}),
@@ -79,12 +78,20 @@ export const SPECS: UnitSpec[] = [
   S('INF-05',  600,  0.4, D(11, 2),                                   1, U(0.03, 0.00, 0.02, 0.30, 0.15, 0.00), 'foot', 1.0), // militia
   S('INF-03',  800,  0.5, D(18),                                      3, U(0.08, 0.02, 0.05, 0.30, 0.30, 0.02), 'foot', 0.9), // paratroopers
   S('INF-02',  400,  0.8, D(10, 0, 0, 0, 0, 4),                       4, U(0.12, 0.02, 0.05, 0.25, 0.20, 0.05), 'foot', 1.0), // special forces
+  S('INF-07',  900,  0.5, D(20, 6),                                   2, U(0.07, 0.10, 0.06, 0.35, 0.35, 0.00), 'wheeled', 0.8), // motorised brigade
+  S('INF-08',  900,  0.5, D(20, 4),                                   3, U(0.07, 0.01, 0.06, 0.40, 0.30, 0.00), 'foot', 1.0), // mountain brigade
+  S('INF-09', 1050,  0.6, D(24, 6),                                   4, U(0.09, 0.02, 0.07, 0.35, 0.35, 0.02), 'foot', 1.0), // marines
+  S('INF-10',  700,  0.5, D(9, 2, 0, 0, 0, 10),                       3, U(0.08, 0.12, 0.03, 0.35, 0.50, 0.02), 'tracked', 0.6), // engineer brigade
   S('INF-04',  700,  8,   D(18, 4, 0, 0, 0, 4),                       2, U(0.05, 0.02, 0.11, 0.30, 0.35, 0.00), 'foot', 0.7), // mortar brigade
   S('FUT-04',  900,  1,   D(30, 0, 0, 0, 0, 8),                       6, U(0.16, 0.00, 0.06, 0.20, 0.50, 0.40), 'foot', 1.0), // powered-armour squad
   /* -- land: armour and vehicles ----------------------------------------------------------------------------------- */
   S('ARM-01', 1200,  2,   D(18, 25),                      3, U(0.08, 0.32, 0.11, 0.28, 0.50, 0.02), 'tracked', 0.45), // cast-turret tank
   S('ARM-02', 1500,  3,   D(28, 42),                      4, U(0.09, 0.35, 0.14, 0.28, 0.55, 0.04), 'tracked', 0.45), // main battle tank
   S('ARM-03', 1600,  4,   D(34, 54),                     5, U(0.10, 0.35, 0.15, 0.15, 0.60, 0.20), 'tracked', 0.45), // unmanned-turret tank
+  S('ARM-04',  850,  2,   D(20, 16),                      3, U(0.07, 0.22, 0.09, 0.26, 0.40, 0.02), 'tracked', 0.55), // light tank
+  S('ARM-05', 2200,  3,   D(36, 44, 0, 0, 0, 14),         5, U(0.12, 0.60, 0.18, 0.30, 0.80, 0.06), 'tracked', 0.40), // heavy tank
+  S('ARM-06',  900,  5,   D(8, 64),                       3, U(0.08, 0.24, 0.12, 0.22, 0.40, 0.03), 'tracked', 0.60), // tank destroyer
+  S('VEH-01', 1150,  3,   D(26, 22),                      3, U(0.08, 0.28, 0.10, 0.32, 0.45, 0.02), 'tracked', 0.50), // infantry fighting vehicle
   S('FUT-01', 1800, 60,   D(40, 80),                     8, U(0.14, 0.20, 0.24, 0.15, 0.60, 0.50), 'tracked', 0.45), // railgun tank
   S('VEH-02',  900,  2,   D(20, 12),                      3, U(0.07, 0.25, 0.07, 0.30, 0.40, 0.02), 'wheeled', 0.50), // wheeled carrier
   S('FUT-03', 1000,  3,   D(28, 26),                      5, U(0.10, 0.25, 0.11, 0.00, 0.45, 0.30), 'tracked', 0.50), // robot combat vehicle
@@ -101,8 +108,13 @@ export const SPECS: UnitSpec[] = [
   /* -- aircraft ---------------------------------------------------------------------------------------------------- */
   S('AIR-02',  700, 100,  D(14, 0, 40),                               6, U(0.12, 0.25, 0.10, 0.15, 0.60, 0.15), 'air', 0), // multirole fighter
   S('AIR-03',  800, 120,  D(18, 0, 55),                               8, U(0.16, 0.27, 0.11, 0.15, 0.60, 0.35), 'air', 0), // stealth fighter
+  S('AIR-04',  600, 130,  D(0, 0, 56),                                5, U(0.12, 0.28, 0.10, 0.15, 0.55, 0.12), 'air', 0), // interceptor
+  S('ATK-03',  750, 180,  D(44, 40, 0, 26, 0, 40),                    8, U(0.17, 0.27, 0.18, 0.15, 0.60, 0.40), 'air', 0), // stealth strike jet
+  S('ATK-04',  900,  20,  D(64, 24, 0, 0, 0, 20),                     5, U(0.12, 0.26, 0.24, 0.18, 0.50, 0.08), 'air', 0), // gunship
   S('ATK-02',  900, 200,  D(24, 0, 70),                              10, U(0.20, 0.30, 0.12, 0.15, 0.60, 0.50), 'air', 0), // sixth-generation fighter
   S('DRN-02',  350, 100,  D(8, 0, 28),                                5, U(0.10, 0.12, 0.07, 0.05, 0.30, 0.20), 'drone', 0), // loyal wingman
+  S('DRN-01',  300,  60,  D(20, 30, 0, 6, 0, 10),                     3, U(0.08, 0.05, 0.10, 0.05, 0.25, 0.10), 'drone', 0), // attack drone
+  S('DRN-03',  250,  40,  D(26, 22, 0, 8, 0, 24),                     2, U(0.06, 0.01, 0.12, 0.03, 0.20, 0.10), 'drone', 0), // drone swarm
   S('ATK-01',  800,  30,  D(36, 34, 0, 20, 0, 22),                    6, U(0.11, 0.22, 0.17, 0.15, 0.60, 0.15), 'air', 0), // ground attack jet
   S('BMB-02', 1000, 1000, D(50, 0, 0, 0, 0, 90),                      8, U(0.14, 0.50, 0.26, 0.20, 0.70, 0.20), 'air', 0), // jet strategic bomber
   S('BMB-04',  900, 1000, D(60, 0, 0, 0, 0, 110),                    12, U(0.20, 0.45, 0.29, 0.20, 0.70, 0.60), 'air', 0), // stealth flying wing
@@ -114,8 +126,11 @@ export const SPECS: UnitSpec[] = [
   S('NAV-10', 7000, 700,  D(20, 0, 28, 28, 0, 26),                   16, U(0.06, 0.95, 0.24, 0.80, 0.75, 0.30), 'ship', 0), // light carrier
   S('NAV-11', 11000, 700, D(38, 0, 52, 52, 0, 52),                   24, U(0.06, 1.70, 0.46, 0.80, 1.25, 0.65), 'ship', 0), // supercarrier
   S('NAV-04', 1800, 100,  D(0, 0, 0, 20, 8),                          6, U(0.06, 0.22, 0.08, 0.20, 0.30, 0.05), 'ship', 0), // corvette
+  S('NAV-12',  900, 100,  D(0, 0, 0, 30),                             4, U(0.05, 0.12, 0.08, 0.10, 0.20, 0.04), 'ship', 0), // missile boat
+  S('NAV-13', 8000, 180,  D(0, 0, 55, 60, 10, 0, 60),                13, U(0.07, 0.60, 0.26, 0.35, 0.60, 0.20), 'ship', 0), // cruiser
+  S('NAV-07', 2500,  10,  D(),                                        6, U(0.05, 0.25, 0.02, 0.40, 0.25, 0.02), 'ship', 0), // landing ship
   S('NAV-05', 3000, 130,  D(0, 0, 0, 30, 24),                         8, U(0.06, 0.30, 0.12, 0.25, 0.40, 0.10), 'ship', 0), // frigate
-  S('FUT-05', 2800, 130,  D(0, 0, 0, 28, 12),                         8, U(0.07, 0.28, 0.12, 0.00, 0.40, 0.30), 'ship', 0), // drone warship
+  S('FUT-05', 2800, 130,  D(0, 0, 0, 28, 12),                         8, U(0.07, 0.28, 0.12, 0.00, 0.40, 0.30), 'ship', 0), // drone ship
   S('NAV-06', 5000,  20,  D(),                                       10, U(0.06, 0.50, 0.04, 1.00, 0.40, 0.05), 'ship', 0), // amphibious assault ship
   S('SUB-01', 3500,  50,  D(0, 0, 0, 50, 45),                        12, U(0.08, 0.12, 0.10, 0.30, 0.50, 0.20), 'sub', 0), // attack submarine
   S('SUB-02', 5000,  50,  D(0, 0, 0, 30, 30),                        16, U(0.10, 0.00, 0.07, 0.30, 0.50, 0.30), 'sub', 0), // ballistic missile submarine (nuclear: no oil)
@@ -162,7 +177,7 @@ export const specOf = (u: { type: UnitType; model?: string }): UnitSpec | undefi
 export function fightOn(u: { type: UnitType; model?: string }, ground: TerrainClass): number {
   const s = specOf(u);
   if (!s) return 1;
-  const own = u.type === 'ARMOURED' && ground === 'URBAN' ? 1 : FIGHT_ON[s.mob][ground];
+  const own = (u.type === 'ARMOURED' && ground === 'URBAN' ? 1 : FIGHT_ON[s.mob][ground]) * (jobOf(u)?.on?.[ground] ?? 1);
   return u.type === 'ARTILLERY' ? own * FIRES_ON[ground] : own;
 }
 

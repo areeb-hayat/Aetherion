@@ -7,8 +7,8 @@
  *  panel can show: the blow against the guard, helped by ground that hides it
  *  and by being unseen, hurt by fortifications and a garrison that is awake.
  */
+import { roleOf } from '@/config/unitJobs';
 import { RAID, RAID_TYPES, FIRE } from '@/config/hardWar';
-import { ROLES } from '@/config/combat';
 import { DEV_SLOTS } from '@/config/infrastructure';
 import type { UnitType } from '@/config/units';
 
@@ -36,7 +36,7 @@ export function resolveRaid(raiders: readonly Body[], garrison: readonly Body[],
     return n + r.power * d.strike * (1 + d.stealth * Math.max(0, concealment) * (unseen ? 1 : 0.25));
   }, 0);
   const fort = 1 + (DEV_SLOTS.fortification.effect.defensePerTier ?? 0) * fortTier;
-  const guard = garrison.reduce((n, g) => n + g.power * (ROLES[g.type]?.defence ?? 0.5), 0) * fort;
+  const guard = garrison.reduce((n, g) => n + g.power * (roleOf(g)?.defence ?? 0.5), 0) * fort;
   const ratio = garrison.length === 0 ? RAID.emptyRatio : blow / Math.max(1e-9, blow + guard);
   return {
     ratio,

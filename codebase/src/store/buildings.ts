@@ -66,7 +66,7 @@ import { gameDate, money } from '@/lib/format';
 import { playerActor } from '@/store/diplomacyStore';
 import { jobKinds } from '@/sim/worksChannel';
 import { WORKS_RULES } from '@/config/works';
-import { controllerOf } from '@/store/unitStore';
+import { controllerOf, engineersAt } from '@/store/unitStore';
 import { useSimStore } from '@/store/simStore';
 import { provincesOf, useWorldStore, getProvince } from '@/store/worldStore';
 import { useNotificationStore } from '@/store/notificationStore';
@@ -607,7 +607,7 @@ export function repair(id: string, nation?: string): { ok: boolean; reason?: str
   const who = nation ?? playerActor() ?? '', why = repairWhyNot(id, who), h = st().hurt[id];
   if (why) return { ok: false, reason: why };
   const cost = mendCost(h);
-  const days = mendDays(h);
+  const days = engineersAt(who, Number(id.split(':')[0])) ? Math.ceil(mendDays(h) / 2) : mendDays(h);
   const went = startWork({ id: `fix:${id}`, kind: 'fix', nation: who, cost, bag: mendBag(id, h), days });
   if (!went.ok) return { ok: false, reason: went.reason, cost };
   const t = now();

@@ -24,6 +24,7 @@ import '@/features/pages/pages.css';
 
 const nameOf = (n: string) => useWorldStore.getState().nations.get(n)?.name ?? n;
 const RING = ['#b5402f', '#c96a4a', '#d99a72', '#e6c39c'];
+const Named = ({ n }: { n: string }) => <span className="mr-2 inline-flex items-center gap-1"><Flag iso2={useWorldStore.getState().nations.get(n)?.flag ?? null} />{nameOf(n)}</span>;
 function Flags({ list, most = 9 }: { list: readonly Verdict[]; most?: number }) {
   return <div className="nuke-flags">{list.slice(0, most).map((v) => <span key={v.who}><Flag iso2={useWorldStore.getState().nations.get(v.who)?.flag ?? null} className="h-4" />{nameOf(v.who)}</span>)}{list.length > most && <span>and {list.length - most} more</span>}</div>;
 }
@@ -62,7 +63,7 @@ function Ask({ at }: { at: NonNullable<ReturnType<typeof useNukeAsk.getState>['a
               <p className="nuke-dead" data-testid="nuke-dead">{compact(plan.dead)}<small>people would die</small></p>
               <p>{[plan.units && `${plan.units} ${plan.units === 1 ? 'unit' : 'units'} of theirs`, plan.buildings && `${plan.buildings} ${plan.buildings === 1 ? 'building' : 'buildings'}`, plan.bases.length && `${plan.bases.length} ${plan.bases.length === 1 ? 'base' : 'bases'}`].filter(Boolean).join(', ') || 'No unit and no building we know of'} would be hit. Nothing can be built there for years.</p>
               {plan.ours > 0 && <p className="text-th-war"><b>{plan.ours} of our own units stand there.</b></p>}
-              {plan.others.some((n) => n !== foe) && <p className="text-th-war">It also falls on {plan.others.filter((n) => n !== foe).map(nameOf).join(' and ')}.</p>}
+              {plan.others.some((n) => n !== foe) && <p className="text-th-war">It also falls on {plan.others.filter((n) => n !== foe).map((n) => <Named key={n} n={n} />)}</p>}
               <h3>What {nameOf(foe)} would do</h3>
               <p>{back ? `It has ${back} loaded nuclear ${back === 1 ? 'weapon' : 'weapons'}${seesComing(foe) ? ' and sees ours coming: it answers before ours lands' : ' and answers with what is left'}.` : by ? `It has none, but ${nameOf(by)} stands behind it and would answer.` : 'It has none, and nobody stands behind it.'}</p>
               <h3>What the world would do{known.answer ? ', for this is an answer' : ''}</h3>
@@ -86,7 +87,7 @@ function Coming() {
   return (
     <Sheeted up esc={() => {}}>
       <section className="paper page nuke" data-testid="nuke-coming">
-        <header className="page-head"><h1>Nuclear weapons are flying at us</h1><p>from {by.map(nameOf).join(' and ')}</p></header>
+        <header className="page-head"><h1>Nuclear weapons are flying at us</h1><p>from {by.map((n) => <Named key={n} n={n} />)}</p></header>
         <div className="page-body">
           <p className="nuke-dead">{blows.length}<small>{at.join('; ')}{blows.length > 4 ? ' and others' : ''}</small></p>
           <h3>We saw {blows.length === 1 ? 'it' : 'them'} coming. What do we do before {blows.length === 1 ? 'it lands' : 'they land'}?</h3>

@@ -16,14 +16,16 @@ import type { TerrainId } from '@/config/terrain';
 export const SPEED: Record<string, number> = {
   // foot: two zones a turn; special forces and the future infantry are quicker on their feet
   'INF-01': 2, 'INF-05': 2, 'INF-03': 2, 'INF-04': 2, 'INF-02': 3, 'FUT-04': 3,
+  // on lorries, on skis and mules, off the boats, with bridges and diggers
+  'INF-07': 4, 'INF-08': 2, 'INF-09': 2, 'INF-10': 3,
   // tracked armour four, a wheeled carrier outruns it; the future tank and carrier are quicker still
-  'ARM-01': 4, 'ARM-02': 4, 'ARM-03': 4, 'FUT-01': 5, 'VEH-02': 5, 'FUT-03': 5,
+  'ARM-01': 4, 'ARM-02': 4, 'ARM-03': 4, 'FUT-01': 5, 'VEH-02': 5, 'FUT-03': 5, 'VEH-01': 4, 'ARM-04': 6, 'ARM-05': 3, 'ARM-06': 4,
   // towed guns two, self-propelled and rocket artillery three (they must deploy to fire); missile batteries move like towed guns
   'FIR-01': 2, 'FIR-02': 3, 'ADA-01': 3, 'ADA-04': 2, 'FIR-03': 2, 'ADA-05': 2, 'ADA-02': 3, 'ADA-03': 2,
   // aircraft rebase by their own speed (zones a turn, limited by base range); helicopters eight in transit
-  'AIR-02': 12, 'AIR-03': 14, 'ATK-02': 12, 'DRN-02': 8, 'ATK-01': 10, 'BMB-02': 8, 'BMB-04': 10, 'HEL-01': 8,
+  'AIR-02': 12, 'AIR-03': 14, 'ATK-02': 12, 'DRN-02': 8, 'ATK-01': 10, 'BMB-02': 8, 'BMB-04': 10, 'HEL-01': 8, 'AIR-04': 14, 'ATK-03': 12, 'ATK-04': 9, 'DRN-01': 8, 'DRN-03': 8,
   // ships by sea zone: surface four to eight, carriers four to five, submarines three to six
-  'NAV-02': 8, 'NAV-03': 5, 'NAV-09': 5, 'NAV-10': 5, 'NAV-11': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
+  'NAV-02': 8, 'NAV-03': 5, 'NAV-09': 5, 'NAV-10': 5, 'NAV-11': 5, 'NAV-04': 7, 'NAV-05': 7, 'FUT-05': 7, 'NAV-06': 5, 'NAV-12': 8, 'NAV-13': 8, 'NAV-07': 5, 'SUB-01': 5, 'SUB-02': 6, 'FUT-06': 6,
 };
 
 /** What the speeds mean on the map. A zone of the map is about two of the stages a province is measured in (they were made larger in December 2026), so a unit makes its zones a turn on them;
@@ -282,11 +284,11 @@ export const UNIT_STATE = {
 
 /** Years a unit serves before it is worn out, by the code of what it is equipped with; the rest by its domain. Service lives of the real things, rounded: a rifle or a hull lasts long, a fighter's airframe less, a drone little. */
 export const UNIT_LIFE: Record<string, number> = {
-  'INF-01': 40, 'INF-05': 45, 'INF-02': 30, 'INF-03': 35, 'INF-04': 40, 'FUT-04': 20,
-  'ARM-01': 40, 'ARM-02': 40, 'ARM-03': 35, 'FUT-01': 25, 'VEH-02': 35, 'FUT-03': 20,
+  'INF-01': 40, 'INF-05': 45, 'INF-02': 30, 'INF-03': 35, 'INF-04': 40, 'FUT-04': 20, 'INF-07': 35, 'INF-08': 40, 'INF-09': 35, 'INF-10': 35,
+  'ARM-01': 40, 'ARM-02': 40, 'ARM-03': 35, 'FUT-01': 25, 'VEH-02': 35, 'FUT-03': 20, 'VEH-01': 35, 'ARM-04': 35, 'ARM-05': 40, 'ARM-06': 35,
   'FIR-01': 45, 'FIR-02': 35, 'ADA-01': 30, 'ADA-04': 25, 'FIR-03': 25, 'ADA-05': 25, 'ADA-02': 30, 'ADA-03': 30,
-  'AIR-02': 30, 'AIR-03': 30, 'ATK-02': 30, 'ATK-01': 35, 'DRN-02': 10, 'HEL-01': 30, 'BMB-02': 35, 'BMB-04': 35,
-  'NAV-02': 35, 'NAV-03': 40, 'NAV-09': 35, 'NAV-10': 35, 'NAV-11': 50, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
+  'AIR-02': 30, 'AIR-03': 30, 'ATK-02': 30, 'ATK-01': 35, 'DRN-02': 10, 'HEL-01': 30, 'BMB-02': 35, 'BMB-04': 35, 'AIR-04': 30, 'ATK-03': 30, 'ATK-04': 40, 'DRN-01': 12, 'DRN-03': 10,
+  'NAV-02': 35, 'NAV-03': 40, 'NAV-09': 35, 'NAV-10': 35, 'NAV-11': 50, 'NAV-04': 30, 'NAV-05': 35, 'NAV-06': 40, 'NAV-12': 25, 'NAV-13': 40, 'NAV-07': 35, 'SUB-01': 33, 'SUB-02': 40, 'FUT-05': 15, 'FUT-06': 10,
 };
 export const LIFE_BY_DOMAIN: Record<string, number> = { land: 35, air: 30, naval: 35, missile: 25, drone: 10, recon: 10 };
 
@@ -383,7 +385,7 @@ export const AIR_WAR = {
   /** Share of a site's fire an aircraft meets that only crosses its circle on the way to somewhere else. */
   transit: 0.35,
   /** How much of a site's fire finds each aircraft, by model: stealth, and low flying under the radar (everything else meets all of it). */
-  exposure: { 'AIR-03': 0.35, 'ATK-02': 0.25, 'BMB-04': 0.3, 'BMB-05': 0.25, 'DRN-02': 0.6, 'ATK-01': 0.85, 'HEL-01': 0.8 } as Record<string, number>,
+  exposure: { 'AIR-03': 0.35, 'ATK-02': 0.25, 'BMB-04': 0.3, 'BMB-05': 0.25, 'DRN-02': 0.6, 'ATK-01': 0.85, 'HEL-01': 0.8, 'ATK-03': 0.35, 'ATK-04': 1.3, 'DRN-01': 0.9, 'DRN-03': 0.8 } as Record<string, number>,
   /** Exposure at or below which an aircraft counts as stealthy. */
   stealthy: 0.4,
   /** Missiles one site, battery or ship can shoot at in a turn: beyond it the salvo leaks. A ship's is times its air-defence role. */

@@ -3,6 +3,7 @@
  * in the cities, when to pull back and how to relieve a siege; the sea and the air ask what the army is after. Each country sees what its own fog
  * lets it see (landWar.seenBy). Only the objective of each war is kept between weeks, and it is saved.
  */
+import { roleOf } from '@/config/unitJobs';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { deferredStorage } from '@/lib/deferredStorage';
@@ -125,7 +126,7 @@ export function garrisonCities(side: string, foe: string): void {
   if (post.size) useUnitStore.setState((s) => ({ units: s.units.map((u) => (post.has(u.id) ? { ...u, zone: post.get(u.id) } : u)), rev: s.rev + 1 }));
 }
 
-const fire = (l: readonly Unit[], what: 'attack' | 'defence') => l.reduce((n, u) => n + u.strength * (ROLES[u.type]?.[what] ?? 0), 0);
+const fire = (l: readonly Unit[], what: 'attack' | 'defence') => l.reduce((n, u) => n + u.strength * (roleOf(u)?.[what] ?? 0), 0);
 /** Is the relief of this city of ours strong enough to go in, all at once? Until then nobody marches in alone. */
 export function reliefReady(side: string, s: Siege): boolean {
   const units = useUnitStore.getState().units, view = seenBy(side);

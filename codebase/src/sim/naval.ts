@@ -3,11 +3,12 @@
  *  AETHERION — SEA ROUTES AND A DAY OF NAVAL BATTLE  (WAR_MODEL slice 7c; pure)
  * ============================================================================
  */
+import { seaRoleOf } from '@/config/unitJobs';
 import { paceOf } from '@/config/models';
 import { oilPace } from '@/sim/stockChannel';
 import { hasShores, isWaterZone, riverOfZone, shipRiverAt, shipRivers, shoreCell, waterClass, waterZoneCount, waterZoneOf } from '@/sim/waterZones';
 import { courseFor, courseKey, fits, FREE, hullOf, iceKind, mayEnter, waysOn, type Course, type SeaLaw, type Vessel } from '@/sim/seaways';
-import { NAVAL, NAVAL_ROLE, ASW } from '@/config/naval';
+import { NAVAL, ASW } from '@/config/naval';
 import type { UnitType } from '@/config/units';
 import { seaCells, seaNeighbours } from '@/sim/graph';
 import { distanceKm, Heap } from '@/sim/movement';
@@ -173,7 +174,7 @@ export interface Ship {
   power: number;
 }
 
-const role = (s: Ship) => NAVAL_ROLE[s.type] ?? { antiShip: 0, antiSub: 0, antiAir: 0 };
+const role = (s: Ship) => seaRoleOf(s) ?? { antiShip: 0, antiSub: 0, antiAir: 0 };
 const isSub = (s: Ship) => s.type === 'SUBMARINE';
 
 /** One day of battle in one sea cell. A side's submarines are seen only if

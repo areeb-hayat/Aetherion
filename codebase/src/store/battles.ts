@@ -1,5 +1,6 @@
 /** The battle as the map shows it (SPEC 12 B1 to B5): both stacks as four slots with strength, the day it is on, who is on the way
  *  ("+N arrive in 2 days"), whether guns beside it are firing (the support bonus), and who may fall back. Pure reads. */
+import { seaRoleOf } from '@/config/unitJobs';
 import { useUnitStore, controllerOf, gunsQuiet, hoursTo, mapEnemies, marchLeft } from '@/store/unitStore';
 import { playerActor } from '@/store/diplomacyStore';
 import { siegeAt } from '@/store/siegeWar';
@@ -11,7 +12,7 @@ import { domainOfType, isActive, type Unit } from '@/sim/units';
 import { useWorldStore } from '@/store/worldStore';
 import { ROLES } from '@/config/combat';
 import { ZONE_CAP } from '@/config/combatDictionary';
-import { NAVAL, NAVAL_ROLE } from '@/config/naval';
+import { NAVAL } from '@/config/naval';
 import { isSea, plotCourse } from '@/sim/naval';
 import { useBlockades } from '@/store/blockades';
 import { limpHome, seaOdds } from '@/store/navalWar';
@@ -113,7 +114,7 @@ export const fallBackTo = (unitId: string): number | null => {
 };
 /** Our warships that could come to a sea cell, the quickest first. */
 export function shipsFor(cell: number, me: string, most = 4): { u: Unit; days: number }[] {
-  return useUnitStore.getState().units.filter((u) => u.nation === me && isActive(u) && !u.order && domainOfType(u.type) === 'naval' && (NAVAL_ROLE[u.type]?.antiShip ?? 0) > 0.2 && u.location !== cell && u.strength >= NAVAL.damagedAt)
+  return useUnitStore.getState().units.filter((u) => u.nation === me && isActive(u) && !u.order && domainOfType(u.type) === 'naval' && (seaRoleOf(u)?.antiShip ?? 0) > 0.2 && u.location !== cell && u.strength >= NAVAL.damagedAt)
     .sort((a, b) => distanceKm(a.location, cell) - distanceKm(b.location, cell)).slice(0, 8)
     .flatMap((u) => { const c = plotCourse(u, cell); return c ? [{ u, days: Math.max(0, c.hours - marchLeft(u)) / 24 }] : []; }).sort((a, b) => a.days - b.days).slice(0, most);
 }

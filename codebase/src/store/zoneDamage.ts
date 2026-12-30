@@ -11,6 +11,7 @@ import { pillage } from '@/sim/buildingChannel';
 import { siegeEffects } from '@/sim/siegeChannel';
 import { SIEGE } from '@/config/combatDictionary';
 import { useBuildingStore } from '@/store/buildings';
+import { controllerOf, engineersAt } from '@/store/unitStore';
 
 const read = () => useBuildingStore.getState().wear ?? {};
 const write = (next: Record<number, { w: number; at: number }>) => useBuildingStore.setState({ wear: next });
@@ -36,7 +37,7 @@ export function mendZones(gameHours: number): void {
     if (gameHours - e.at <= 24) continue; // a zone hit yesterday (the daily strike) is not patched today
     next ??= { ...cur };
     // a city under siege can patch little of what the guns break
-    const m = siegeEffects().has(Number(k)) ? e.w - (e.w - mend(e.w)) * SIEGE.patch : mend(e.w);
+    const m = siegeEffects().has(Number(k)) ? e.w - (e.w - mend(e.w)) * SIEGE.patch : engineersAt(controllerOf(Number(k)), Number(k)) ? mend(mend(mend(e.w))) : mend(e.w);
     if (m <= 0) delete next[Number(k)]; else next[Number(k)] = { w: m, at: e.at };
   }
   if (next) write(next);

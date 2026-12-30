@@ -9,7 +9,8 @@
  *    the shield             a strong site draws part of the blow on itself
  *  Nothing here reads a store.
  */
-import { AIR, AIR_ROLE } from '@/config/air';
+import { airRoleOf } from '@/config/unitJobs';
+import { AIR } from '@/config/air';
 import { AIR_WAR, SUPPLY } from '@/config/combatDictionary';
 import { codeOf, modelByCode } from '@/config/models';
 import type { UnitType } from '@/config/units';
@@ -45,7 +46,7 @@ export interface Patrol {
   /** Multiplier on its fire: skill, supply, luck, early warning. */
   fire: number;
 }
-const punch = (x: Patrol) => x.power * (AIR_ROLE[x.type]?.airToAir ?? 0) * x.fire;
+const punch = (x: Patrol) => x.power * (airRoleOf(x)?.airToAir ?? 0) * x.fire;
 
 export interface SkyDay {
   /** Share of strength lost, by squadron. */

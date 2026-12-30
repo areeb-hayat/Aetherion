@@ -18,7 +18,9 @@ import { bestZone, knownOn, strikerOf, strikerWhyNot, strikeZone, struckThisTurn
 import { useZoneSelect } from '@/features/units3d/zoneSelect';
 import { isLake, zoneById, type Zone } from '@/sim/zones';
 import { unitName, type Unit } from '@/sim/units';
-import { AIR_ROLE, MISSILE_RANGE_KM, RADIUS_KM } from '@/config/air';
+import { airRoleOf } from '@/config/unitJobs';
+import type { UnitType } from '@/config/units';
+import { MISSILE_RANGE_KM, RADIUS_KM } from '@/config/air';
 import { gameDate } from '@/lib/format';
 import { assaultPlan, launchAssault, oddsWords } from '@/store/assault';
 import { moveGroup } from '@/store/groupOrders';
@@ -34,8 +36,8 @@ const say = (severity: 'INFO' | 'HIGH', headline: string, detail?: string) =>
 /** What came of a march or a sailing the moment it was ordered. */
 const went = (r: { days?: number; met?: boolean }): string => (r.met ? 'It has met the enemy on the way. They fight when you end the turn.' : r.days ? `It has gone as far as it can this turn, and is there ${whenWord(r.days)}.` : 'It is there.');
 /** Can this unit strike a province by click at all? */
-export const strikesByClick = (type: string): boolean =>
-  (RADIUS_KM[type as keyof typeof RADIUS_KM] !== undefined && !!AIR_ROLE[type as keyof typeof AIR_ROLE]?.airToGround) || MISSILE_RANGE_KM[type as keyof typeof MISSILE_RANGE_KM] !== undefined;
+export const strikesByClick = ({ type, model }: { type: string; model?: string }): boolean =>
+  (RADIUS_KM[type as keyof typeof RADIUS_KM] !== undefined && !!airRoleOf({ type: type as UnitType, model })?.airToGround) || MISSILE_RANGE_KM[type as keyof typeof MISSILE_RANGE_KM] !== undefined;
 
 /** A gun ship at sea shells the enemy coast beside it by click. */
 export const shellsByClick = (type: string): boolean => GUN_SHIPS.includes(type);
@@ -92,7 +94,7 @@ export function clickStrike(which: string | readonly string[], pid: number, zone
   }
   const z = zone === undefined ? aimedZone(ids, pid) : zoneById(zone) ?? null;
   // no zone of it in range: brigades of guns may still march, ships still sail
-  if (!z) { if (!strikesByClick(u.type)) return { handled: false }; const why = strikerWhyNot(u) ?? 'Out of range. Pick a lit zone'; say('HIGH', `${unitName(u)} cannot strike there`, why); return { handled: true, ok: false, reason: why }; }
+  if (!z) { if (!strikesByClick(u)) return { handled: false }; const why = strikerWhyNot(u) ?? 'Out of range. Pick a lit zone'; say('HIGH', `${unitName(u)} cannot strike there`, why); return { handled: true, ok: false, reason: why }; }
   // each kind in its turn; what the first left nothing of needs no second
   const all = waves(ids).map((w) => strikeZone(w, z.id)), r = all.find((x) => x.ok) ?? all[0];
   if (!r.ok) say('HIGH', `${unitName(u)} cannot strike ${zoneWords(z)}`, r.reason);

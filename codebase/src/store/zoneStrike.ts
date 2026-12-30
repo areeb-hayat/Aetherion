@@ -5,9 +5,10 @@
  *   planStrike    what it would do, cost and meet on the way: nothing changes
  *   strikeZone    the strike
  */
+import { airRoleOf, craftIn, jobOf } from '@/config/unitJobs';
 import type { GameEvent } from '@/types';
 import { wellAimed } from '@/store/agentState';
-import { AIR, AIR_ROLE, MISSILE, MISSILE_RANGE_KM } from '@/config/air';
+import { AIR, MISSILE, MISSILE_RANGE_KM } from '@/config/air';
 import { AIR_WAR, COMPETENCE, WAR_SCORE, type Skill } from '@/config/combatDictionary';
 import { MISSILES } from '@/config/armsDictionary';
 import { INSTALLATION_LABEL, WORKS_AS, type InstallationKind } from '@/config/installations';
@@ -79,7 +80,7 @@ const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.max(lo, M
 export function strikerOf(u: Unit): Striker | null {
   if (domainOfType(u.type) === 'naval' && u.type !== 'CARRIER') return MISSILE_RANGE_KM[u.type] !== undefined ? 'missile' : GUN_SHIPS.includes(u.type) ? 'guns' : null;
   const k = STRIKER_OF[u.type];
-  return k && (k !== 'fighter' || AIR_ROLE.FIGHTER) ? k : null;
+  return k && (k !== 'fighter' || (airRoleOf(u)?.airToGround ?? 0) > 0) ? k : null;
 }
 export const struckThisTurn = (u: Pick<Unit, 'struckAt'>, h = now()): boolean => u.struckAt !== undefined && turnAt(u.struckAt) === turnAt(h);
 
@@ -300,7 +301,7 @@ export function planStrike(ids: readonly string[], zone: number): StrikePlan {
   if (airborne(w.row)) {
     const r = raidOver(units, { side, target: z.p, zone: z.id, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, w.foe, h), o = raidOdds(r.raid);
     through = o.craft > 0 ? o.arrive / o.craft : 0; chance = o.chance; sites = r.raid.sites.length; fighters = r.met.length; const inWay = new Set(r.raid.sites.map((x) => x.id)); meets = [...r.met, ...[...r.route.map((x) => x.u), ...r.sams].filter((u, i, l) => inWay.has(u.id) && l.findIndex((q) => q.id === u.id) === i)].map(meetOf); stopped = { fighters: o.byFighters, sites: o.bySites };
-    aircraft = { lost: [...w.who, ...w.escorts].reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: [...w.who, ...w.escorts].reduce((n, u) => n + Math.round(u.strength * ORBAT.squadron), 0) };
+    aircraft = { lost: [...w.who, ...w.escorts].reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), of: [...w.who, ...w.escorts].reduce((n, u) => n + Math.round(u.strength * craftIn(u)), 0) };
   } else if (w.row === 'missile') {
     const type = MISSILES[missileOf(w.who[0])], d = defenceOver(units, w.foe, z.p, 'AUTO', side, z.id), fired = salvoOf(w.who, missileOf(w.who[0]));
     const line = missileShield(w.foe, z.p, d.sams, type, turnAt(h), h);
@@ -367,7 +368,8 @@ export function strikeZone(ids: readonly string[], zone: number, h = now()): Str
     const r = raidOver(units, { side, target: pid, zone: z.id, strikers: w.who, escorts: w.escorts, aim: (u) => aimOf(u, h) }, foe, h, seed), o = flyRaid(r.raid, seed);
     through = o.craft > 0 ? o.arrive / o.craft : 0; hit = o.hit; notes.push(...r.notes);
     const wing = new Map([...crew, ...r.met].map((u) => [u.id, u]));
-    for (const [id, n] of o.lost) { const u = wing.get(id); if (u) add(id, n / (u.strength * ORBAT.squadron)); }
+    for (const [id, n] of o.lost) { const u = wing.get(id); if (u) add(id, n / (u.strength * craftIn(u))); }
+    for (const u of w.who) add(u.id, jobOf(u)?.swarm?.spent ?? 0); // what flew into its target does not come home
     // only what was really brought down is written on anybody's record
     const lostOf = (us: readonly Unit[]) => us.reduce((n, u) => n + (o.lost.get(u.id) ?? 0), 0), credited = [...o.by.values()].reduce((n, v) => n + v, 0);
     ourLoss = lostOf(crew); theirLoss = lostOf(r.met);

@@ -1,7 +1,10 @@
 // Live model code (config/unitSpecs SPECS) -> drawing in aetherion-assets. `ink`: assets/ink[-silhouette]/<id>.svg (the owner's
 // trimmed ink set). `paper`: assets/paper/<path>, for the seven models the ink trim removed (no ink drawing exists for them).
 // Three missile models share the one launcher drawing, as the owner decided.
+// The units of 2026-12-30 have photographs and a silhouette of their own (features/living); this older drawing, seen only where the living map cannot run, is that of the nearest kind.
 export const MODEL_FILES = {
+  'ARM-04': { ink: 'cast_turret_tank' }, 'ARM-05': { ink: 'unmanned_turret_tank' }, 'ARM-06': { ink: 'self_propelled_gun' }, 'VEH-01': { ink: 'robot_combat_vehicle' }, 'INF-07': { ink: 'wheeled_carrier' }, 'INF-08': { ink: 'rifle_brigade' }, 'INF-09': { ink: 'rifle_brigade' }, 'INF-10': { ink: 'wheeled_carrier' },
+  'AIR-04': { ink: 'multirole_fighter' }, 'ATK-03': { ink: 'stealth_fighter' }, 'ATK-04': { ink: 'strategic_bomber' }, 'DRN-01': { ink: 'loyal_wingman' }, 'DRN-03': { ink: 'loyal_wingman' }, 'NAV-12': { ink: 'corvette' }, 'NAV-13': { ink: 'missile_destroyer' }, 'NAV-07': { ink: 'amphibious_assault_ship' },
   'INF-01': { ink: 'rifle_brigade' }, 'INF-05': { ink: 'militia' }, 'INF-03': { ink: 'paratroopers' }, 'INF-02': { ink: 'special_forces' },
   'INF-04': { ink: 'mortar_brigade' }, 'FUT-04': { ink: 'powered_armour' },
   'ARM-01': { ink: 'cast_turret_tank' }, 'ARM-02': { ink: 'main_battle_tank' }, 'ARM-03': { ink: 'unmanned_turret_tank' }, 'FUT-01': { ink: 'railgun_tank' },

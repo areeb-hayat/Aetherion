@@ -14,6 +14,7 @@ import { bindsToFight } from '@/config/diplomacy';
 import { UNIT_TYPES } from '@/config/units';
 import { domainOfType, type Unit } from '@/sim/units';
 import { neighbours } from '@/sim/graph';
+import { jobOf } from '@/config/unitJobs';
 import { pairKey } from '@/sim/diplomacy';
 
 export type Rel = 'own' | 'allied' | 'neutral' | 'enemy';
@@ -26,7 +27,7 @@ export function relationOf(nation: string, me: string): Rel {
 let standing: { units: readonly Unit[]; me: string; at: Set<number> } | null = null;
 function weStandOn(me: string): Set<number> {
   const { units } = useUnitStore.getState();
-  if (standing?.units !== units || standing.me !== me) standing = { units, me, at: new Set(units.filter((u) => u.nation === me && u.strength > 0 && domainOfType(u.type) === 'land').map((u) => u.location)) };
+  if (standing?.units !== units || standing.me !== me) standing = { units, me, at: new Set(units.filter((u) => u.nation === me && u.strength > 0 && domainOfType(u.type) === 'land').flatMap((u) => (jobOf(u)?.scout ? [u.location, ...neighbours(u.location)] : [u.location]))) };
   return standing.at;
 }
 /** Ground where nothing of theirs can hide from us: ours, or beside our land or our brigades. */

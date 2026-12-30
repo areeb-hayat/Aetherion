@@ -182,6 +182,7 @@ import { armsTradeChecks } from './armsTradeChecks';
 import { armsFleetChecks } from './armsFleetChecks';
 import { zonesOf } from '@/sim/zones';
 import { nuclearChecks } from './nuclearChecks';
+import { unitChecks } from './unitChecks';
 import { addWarheads, carriersOf, load as loadWarhead, shooters, unload } from '@/store/warheads';
 import { studyChecks } from './studyChecks';
 import { addStock, researchChecks } from './researchChecks';
@@ -7716,7 +7717,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     let day = 0;
     for (let i = 0; i < 3; i++) { day++; useSimStore.setState({ gameHours: day * 24 }); aiTick(day * 24); }
     const pakFar = (u: Unit) => Math.min(...provincesOf('PAK').map((q) => distanceKmFn(u.location, q))), sq = useUnitStore.getState().units.filter((u) => u.nation === 'IND' && u.type === 'STRIKE' && u.strength > 0.9 && !u.order).sort((a, b) => pakFar(a) - pakFar(b))[0];
-    ok(!!sq && strikesByClickFn(sq.type), 'India has a strike squadron, and the unit card offers click-to-strike for it');
+    ok(!!sq && strikesByClickFn(sq), 'India has a strike squadron, and the unit card offers click-to-strike for it');
     const r = reach(sq!.id)!;
     ok(r.provinces.length > 20, `its ring covers ${r.provinces.length} provinces (${r.why})`);
     const dev = r.provinces.find((pid) => controllerOfFn(pid) === 'PAK' && zonesForFn(sq!, pid).some((z) => developmentsAtFn(pid).some((d) => d.zone === z.id && d.state === 'intact')));
@@ -7794,7 +7795,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const sea = portCellFn(coast!.id)!;
     const ship = useUnitStore.getState().units.find((u) => u.nation === 'IND' && (u.type === 'DESTROYER' || u.type === 'FRIGATE'))!;
     useUnitStore.setState((s) => ({ units: [...s.units.map((u) => (u.id === ship.id ? { ...u, location: sea, order: undefined, strength: 1 } : u)), { ...s.units.find((u) => u.nation === 'PAK' && domainOfType(u.type) === 'land')!, id: 'PAK-shore', location: coast!.id, strength: 1, order: undefined }], rev: s.rev + 1 }));
-    ok(shellsByClickFn(ship.type) && strikesByClickFn(ship.type) && !shellsByClickFn('CARRIER'), `a ${ship.type.toLowerCase()} shells by click and is also a missile silo; a carrier is neither`);
+    ok(shellsByClickFn(ship.type) && strikesByClickFn(ship) && !shellsByClickFn('CARRIER'), `a ${ship.type.toLowerCase()} shells by click and is also a missile silo; a carrier is neither`);
     (seenByFn('IND') as Set<string> | undefined)?.add('PAK-shore');
     // a click names a zone and the guns fire at once, once a turn: first the zone the unit stands on, then the one with the development
     const shoreZone = () => useUnitStore.getState().units.find((u) => u.id === 'PAK-shore')?.zone, devZone = developmentsAtFn(coast!.id).find((d) => d.state === 'intact')!.zone!;
@@ -7956,9 +7957,9 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     const walker = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
     const lit = placesFor(walker.id);
     ok(lit.size > 0 && [...lit].every((pid) => !useWorldStore.getState().provinces.get(pid)?.isSea), 'a brigade lights only land provinces (' + lit.size + ')');
-    const striker = mine.find((u) => strikesByClick(u.type));
+    const striker = mine.find((u) => strikesByClick(u));
     if (striker) ok(placesFor(striker.id).size === 0, 'with nothing to hit in reach the striker lights nothing: the whole map goes grey');
-    ok(placesFor(mine.find((u) => domainOfType(u.type) === 'air' && !strikesByClick(u.type))?.id ?? walker.id).size >= 0, 'air and naval units answer too');
+    ok(placesFor(mine.find((u) => domainOfType(u.type) === 'air' && !strikesByClick(u))?.id ?? walker.id).size >= 0, 'air and naval units answer too');
     const foe = useUnitStore.getState().units.find((u) => u.nation !== 'IND');
     ok(!foe || ringOrders(foe).length === 0, 'a foreign unit has no ring');
     const land = mine.find((u) => domainOfType(u.type) === 'land' && !u.order)!;
@@ -8578,6 +8579,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
   armsTradeChecks({ run, ok, freshCampaign });
   armsFleetChecks({ run, ok, freshCampaign });
   nuclearChecks({ run, ok, freshCampaign });
+  unitChecks({ run, ok, freshCampaign });
   studyChecks({ run, ok, freshCampaign });
   researchChecks({ run, ok, freshCampaign });
   factoryChecks({ run, ok, freshCampaign });

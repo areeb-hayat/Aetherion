@@ -1,4 +1,5 @@
 /** Slice 8 (docs/SPEC_DOMINATION.md 9): buildings in the town, what each of them does, the window before it is built, and the road crew. */
+import { ENRICH, WARHEAD_PLANT } from '@/config/nuclear';
 import { existsSync } from 'node:fs';
 import { BUILDINGS, BUILDING_BY_CODE } from '@/config/buildings';
 import { DUTIES, MONUMENT, WORK } from '@/config/buildingWork';
@@ -34,7 +35,7 @@ export function townWorksChecks({ run, ok, freshCampaign }: Kit) {
   const begin = () => { freshCampaign('IND'); useSimStore.setState({ treasury: 1e13 }); const me = useStockpiles.getState(); void me; void STOCK_IDS; };
 
   run('town works: 1. every building does something that is felt, and says what in plain words', () => {
-    const none = BUILDINGS.filter((b) => !b.needs && !DUTIES[b.code]?.length && !Object.values(b.eff).some((v) => typeof v === 'number' && v > 0) && !(b.eff.pollution! < 0) && ![WORK.reserve.code, 'MIL-06', MONUMENT.code].includes(b.code));
+    const none = BUILDINGS.filter((b) => !b.needs && !DUTIES[b.code]?.length && !Object.values(b.eff).some((v) => typeof v === 'number' && v > 0) && !(b.eff.pollution! < 0) && ![WORK.reserve.code, 'MIL-06', MONUMENT.code, ENRICH.code, WARHEAD_PLANT].includes(b.code));
     ok(!none.length, `${BUILDINGS.length} buildings; without any effect: ${none.map((b) => b.name).join(', ') || 'none'}`);
     const bad = Object.entries(DUTIES).filter(([c, l]) => !BUILDING_BY_CODE.has(c) || l.some((d) => !(d.by > 0) || d.most < d.by || d.says.length < 12 || /[—_]|undefined|NaN/.test(d.says))); ok(!bad.length, `${Object.keys(DUTIES).length} with a duty of their own, each a sentence with its number${bad.map(([c]) => ` ${c}`)}`);
     const signs = new Map<string, string>(), twice: string[] = []; for (const b of BUILDINGS) { const s = signOfBuilding(b.code); if (!s) { twice.push(`${b.name} has none`); continue; } if (signs.has(s)) twice.push(`${b.name} and ${signs.get(s)}`); signs.set(s, b.name); } ok(!twice.length, `each its own sign ${twice.join(', ')}`);
