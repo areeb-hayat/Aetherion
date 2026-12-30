@@ -8,6 +8,7 @@ import { seenIn } from '@/features/hud/seen';
 import { developmentsAt } from '@/store/buildings';
 import { openPlace, PLACE_TABS, useDesk, type PlaceTab } from '@/store/desk';
 import { usePages } from '@/store/pages';
+import { heldWords } from '@/store/heldWords';
 import { useUIStore } from '@/store/uiStore';
 import { useWorldStore } from '@/store/worldStore';
 import { waterZone } from '@/sim/waterZones';
@@ -22,13 +23,14 @@ function Place({ pid, tab }: { pid: number; tab: PlaceTab }) {
   const p = useWorldStore((s) => s.provinces.get(pid)), nation = useWorldStore((s) => (p ? s.nations.get(p.nationId) : undefined)), body = useRef<HTMLDivElement>(null);
   useEffect(() => { body.current?.scrollTo(0, 0); }, [tab]);
   if (!p) return null;
+  const held = heldWords(pid);
   const water = p.isSea || !!waterZone(pid), tabs = PLACE_TABS.filter(([id]) => !water || id === 'overview' || id === 'units'), at = tabs.some(([id]) => id === tab) ? tab : 'overview';
   const many = { units: seenIn(pid).length, buildings: developmentsAt(pid).filter((d) => d.code !== null).length } as Partial<Record<PlaceTab, number>>;
   return (
     <section data-card-title={p.name} aria-label={p.name} className="paper page" data-testid="place-page">
       <button data-plain data-noorder type="button" className="meet-leave" aria-label="Close" title="Close (Esc)" onClick={close}>×</button>
-      <header className="page-head">{nation && <Flag iso2={nation.flag ?? null} className="h-6 shrink-0 self-center" />}<h1>{p.name}</h1><p>{nation?.name ?? (waterZone(pid) ? 'A river ships can use' : 'International waters')}</p></header>
-      {!water && <div className="place-figures"><PlaceFigures pid={pid} /></div>}
+      <header className="page-head">{nation && <Flag iso2={nation.flag ?? null} className="h-6 shrink-0 self-center" />}<h1>{p.name}</h1><p>{nation?.name ?? (waterZone(pid) ? 'A river ships can use' : 'International waters')}</p>{held && <p className={held.lost ? 'text-th-war' : ''}>{held.text}</p>}</header>
+      {!water && <div className="place-figures"><PlaceFigures pid={pid} full /></div>}
       <div role="tablist" className="panel-tabs">{tabs.map(([id, label]) => <button key={id} role="tab" data-noorder data-plain data-place-tab={id} aria-selected={id === at} onClick={() => openPlace(id)}>{label}{many[id] ? ` (${many[id]})` : ''}</button>)}</div>
       <div ref={body} className="page-body hud-scroll"><DistrictDetailPanel key={pid} tab={at} /></div>
     </section>

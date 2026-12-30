@@ -76,6 +76,7 @@ import { controllerOf, mapEnemies, useUnitStore } from '@/store/unitStore';
 import { closeWeek, useWeekCard } from '@/store/weekCard';
 import { follow } from '@/features/hud/follow';
 import { openPage } from '@/store/pages';
+import { contentOf } from '@/store/peoples';
 import { useWorldStore } from '@/store/worldStore';
 import { strikerOf, strikerWhyNot, zoneReach } from '@/store/zoneStrike';
 import { seen, useHurt } from '@/store/hurt';
@@ -267,13 +268,14 @@ const RecruitTiles = (p: { pid: number; only: InstallationKind | null; onAway: (
 const JOBS: [Job, string, PaintedName][] = [['build', 'Build', 'build'], ['recruit', 'Recruit', 'recruit'], ['defend', 'Defend', 'forces'], ['connect', 'Connect', 'rail']];
 
 /** How many live here, what they make, how fast it grows, and what it leaves us a turn: the whole of it is on the full sheet. */
-export function PlaceFigures({ pid }: { pid: number }) {
+export function PlaceFigures({ pid, full }: { pid: number; full?: true }) {
   useNow();
   const p = useWorldStore.getState().provinces.get(pid)!; if (!(p.data.population > 0) || !p.nationId) return <p>Nobody lives here.</p>;
   const g = growthOfProvince(pid), ours = controllerOf(pid) === playerActor(), b = ours ? bookOf(pid) : null, left = b ? b.left / 52 : 0;
   return (
     <dl><div><dt>People</dt><dd>{compact(peopleOf(pid))}</dd></div><div><dt>Makes a year</dt><dd>{money(b ? b.output : outputOfProvince(pid))} <span className={g.rate < 0 ? 'text-th-war' : 'text-th-good'}>{g.rate < 0 ? '−' : '+'}{Math.abs(g.rate).toFixed(1)}%</span></dd></div>
-      {b ? <div><dt>Leaves us a turn</dt><dd className={left < 0 ? 'text-th-war' : ''}>{signedMoney(left)}</dd></div> : p.nationId !== playerActor() && <div><dt>Ours, it would bring</dt><dd>{money(wouldEarn(pid).ours / 52)} a turn</dd></div>}</dl>
+      {b ? <div><dt>Leaves us a turn</dt><dd className={left < 0 ? 'text-th-war' : ''}>{signedMoney(left)}</dd></div> : p.nationId !== playerActor() && <div><dt>Ours, it would bring</dt><dd>{money(wouldEarn(pid).ours / 52)} a turn</dd></div>}
+      {full && <div><dt>Unrest</dt><dd className={contentOf(pid) < 50 ? 'text-th-war' : ''}>{Math.round(100 - contentOf(pid))}</dd></div>}</dl>
   );
 }
 
