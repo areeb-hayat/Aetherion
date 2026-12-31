@@ -6,7 +6,7 @@ Any Claude can take over from this file. Last updated 2026-12-31.
 
 ## Domination: where it stands (2026-12-31, version 0.13.0)
 
-`docs/SPEC_DOMINATION.md` is built, slices 0 to 20, each with its checks (`docs/trace/ALL.md`, last tables). Choices I made without the owner: section 19 there. It wins over every older paper where they differ. New campaigns only.
+`docs/SPEC_DOMINATION.md` is built and in `main` (exe 0.13.0 of 2026-12-31), slices 0 to 20, each with its checks (`docs/trace/ALL.md`, last tables). Choices I made without the owner: section 19 there. It wins over every older paper where they differ. New campaigns only.
 
 Where things live:
 - **Land:** provinces shaped by rivers and heights, zones of even size (`sim/zones.ts`). A province is taken with its town; health of everything built `config/health.ts`, `hitBuilding` in `store/buildings.ts`.
