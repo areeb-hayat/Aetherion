@@ -6,6 +6,7 @@ import { CAMP as C, HOMES, isHomeCode, RUNS, type HomeCode, type RooflessCause }
 import { DISASTER as D } from '@/config/disasters';
 import { spendTreasury } from '@/engine/engineSingleton';
 import { compact, gameDate } from '@/lib/format';
+import { whole, type Bits } from '@/sim/bits';
 import { perCapitaFor } from '@/sim/economy';
 import { neighbours } from '@/sim/graph';
 import { homeless, type Lost } from '@/sim/homeless';
@@ -16,7 +17,7 @@ import { capitalProvinceOf } from '@/sim/territory';
 import { isTown, zonesOf, type Zone } from '@/sim/zones';
 import { aiPay } from '@/store/aiTreasury';
 import { borderNations } from '@/store/borders';
-import { build, changeSite, healthOf, siteById, startBlock, tearSite, useBuildingStore, zoneChoices } from '@/store/buildings';
+import { build, changeSite, healthOf, siteById, startBlock, tearSite, tearSites, useBuildingStore, zoneChoices } from '@/store/buildings';
 import { livesIn, useCamps, type Camp, type Guest, type Roofless } from '@/store/campState';
 import { die, move, zonePeople } from '@/store/census';
 import { depositOn } from '@/store/deposits';
@@ -162,7 +163,7 @@ const grown = (c: Camp): void => {
   const id = changeSite(c.id, x.next); if (!id) return; dropCamp(c.id); putCamp({ ...c, id, code: x.next, good: 0, raise: undefined, meant: undefined }); if (us) news(id, 'MEDIUM', `The ${was} in ${place(c.pid)} is ${/^[aeiou]/.test(HOMES[x.next].word) ? 'an' : 'a'} ${HOMES[x.next].word} now`, `${compact(n)} people live there.`, c.pid);
 };
 
-function lifeOf(c: Camp, h: number, paid: boolean): void {
+function lifeOf(c: Camp, h: number, paid: boolean, empty: string[]): void {
   const us = c.nation === me(), level = paid ? c.run : 0, r = RUNS[level], K = C.sick, bill = billOf(c, level), hungry = bill.food > 0 && !!bagShort(c.nation, { FOOD: bill.food }), codes = new Set((useBuildingStore.getState().sites[c.pid] ?? []).filter((s) => s.doneAt <= h).map((s) => s.code)); if (bill.food > 0 && !hungry) spendBag(c.nation, { FOOD: bill.food }, 'Food for the camps');
   const n0 = livesIn(c), full = n0 / roomIn(c), up = Math.max(0, r.sick) + Math.max(0, full - 1) * K.full * 4 + (hungry ? 0.04 : 0), sick = clamp(c.sick + (r.sick < 0 ? r.sick : 0) + up * (codes.has('CIV-01') ? K.hospital : 1) * (codes.has('CIV-06') ? K.water : 1));
   const dead = n0 > 0 ? die(c.pid, n0 * (r.dead * (hungry ? 3 : 1) + sick * K.kills), 'homeless', c.zone) : 0, keep = n0 > 0 ? 1 - dead / n0 : 1; let settled = c.settled * keep, gone = 0; const who: Guest[] = [];
@@ -175,7 +176,7 @@ function lifeOf(c: Camp, h: number, paid: boolean): void {
   if (r.anger && n0 >= C.least) usePoliticsStore.getState().addResentment(c.pid, r.anger * Math.min(2, n0 / C.late.size + 0.3));
   const next: Camp = { ...c, who, settled, sick, dead: c.dead + dead, good: level === 3 && !hungry ? c.good + 1 : 0, empty: livesIn({ ...c, who, settled }) < 1000 ? c.empty + 1 : 0 }; putCamp(next); outbreak(c.pid, next.sick, h, () => putCamp({ ...S().camps[c.id], sick: Math.max(0, next.sick - K.calm) }));
   if (us && gone >= 1 && !who.length && n0 >= C.least) news(c.id, 'LOW', `The last guests have left the ${HOMES[c.code].word} in ${place(c.pid)}`, 'They have gone home.', c.pid);
-  if (next.raise || (next.good >= C.ripe && !nextOf(next).why)) grown(next); else if (!us && next.empty > 8 && c.code === 'CIV-03') { tearSite(c.id); dropCamp(c.id); }
+  if (next.raise || (next.good >= C.ripe && !nextOf(next).why)) grown(next); else if (!us && next.empty > 8 && c.code === 'CIV-03') empty.push(c.id);
 }
 /** Sickness gets out of a camp, to our own people there and then to the province beside it. */
 function outbreak(pid: number, sick: number, h: number, calm: () => void): void {
@@ -200,19 +201,19 @@ function theirs(g: Roofless, h: number): void {
 
 /* ---- time ------------------------------------------------------------------------------------------------------------------------------------------------------ */
 
-export function campsTurn(h: number): void {
+export const campsTurn = (h: number): void => whole(campsSteps(h));
+export function* campsSteps(h: number): Bits {
   const wk = Math.floor(h / WEEK + 1e-6); if (S().week >= wk) return; useCamps.setState({ week: wk });
   // what was built, and what no longer stands
   const { sites } = useBuildingStore.getState(); for (const l of Object.values(sites)) for (const s of l) if (!s.seed && s.zone !== undefined && isHomeCode(s.code) && !S().camps[s.id]) putCamp(newCamp(s.id, s.code, s.zone, s.pid, s.nation));
   for (const c of Object.values(S().camps)) { if (!siteById(c.id)) { roofGone(c); continue; } const own = prov(c.pid)?.nationId; if (own && own !== c.nation) putCamp({ ...c, nation: own, run: usual(own) }); }
-  together(() => liveOn(h));
-}
-function liveOn(h: number): void {
-  settle();
+  yield; together(settle); yield;
   const open = Object.values(S().camps).filter(isOpen), us = me(), purse = open.filter((c) => c.nation === us), sum = purse.reduce((t, c) => t + billOf(c).money, 0), can = sum <= useSimStore.getState().treasury; if (sum > 0 && can) spendTreasury(sum, 'home');
   for (const c of open) if (c.nation !== us && !isHarsh(c.nation)) { const O = C.others, low = usual(c.nation), run = c.sick > O.wake ? Math.max(1, low) : c.sick < O.calm ? low : c.run; if (run !== c.run) putCamp({ ...c, run }); }
-  for (const c of open.map((x) => S().camps[x.id] ?? x)) lifeOf(c, h, c.nation === us ? can : livesIn(c) < 1 || aiPay(c.nation, billOf(c).money));
-  for (const g of Object.values(S().groups)) { if (g.border) { if (h >= g.due) refuse(g.id); continue; } if (g.nation !== us) theirs(g, h); const x = S().groups[g.id]; if (x && h >= x.due) lateFor(x, h); }
+  const empty: string[] = [], some = <T>(l: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, i * n + n));
+  for (const l of some(open.map((c) => c.id), 25)) { together(() => { for (const id of l) { const c = S().camps[id]; if (c) lifeOf(c, h, c.nation === us ? can : livesIn(c) < 1 || aiPay(c.nation, billOf(c).money), empty); } }); yield; }
+  if (empty.length) { tearSites(empty); useCamps.setState((s) => { const camps = { ...s.camps }; for (const id of empty) delete camps[id]; return { camps }; }); yield; }
+  for (const l of some(Object.keys(S().groups), 12)) { together(() => { for (const id of l) { const g = S().groups[id]; if (!g) continue; if (g.border) { if (h >= g.due) refuse(g.id); continue; } if (g.nation !== us) theirs(g, h); const x = S().groups[g.id]; if (x && h >= x.due) lateFor(x, h); } }); yield; }
 }
 /** The camp is gone: whoever lived in it stands outside again. */
 function roofGone(c: Camp): void { dropCamp(c.id); const n = c.who.reduce((t, g) => t + g.n, 0) + (c.code === 'CIV-03' ? c.settled : 0); if (n < C.least) return; const g = c.who[0]; lost({ pid: c.pid, n, cause: 'camp', zone: c.zone, from: g?.from }); }

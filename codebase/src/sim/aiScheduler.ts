@@ -109,7 +109,7 @@ import { pleasSteps } from '@/store/placeNeeds';
 import { outrageTurn } from '@/store/outrage';
 import { disastersWeek } from '@/store/disasters';
 import { razeTurn } from '@/store/raze';
-import { campsTurn } from '@/store/camps';
+import { campsSteps } from '@/store/camps';
 import { lawsTurn, peoplesSteps } from '@/store/peoples';
 import { provincesSteps } from '@/store/provinceLife';
 import { shieldsDay } from '@/store/shields';
@@ -462,7 +462,7 @@ export function aiTick(gameHours: number, budgetMs = Infinity): number {
     push(onWeekDay(dayNow, dayBefore, 2, bites(() => peoplesSteps(gameHours)))); // who lives where (store/peoples)
     push(onWeekDay(dayNow, dayBefore, 4, () => scorchWeek(Math.floor(gameHours / 168)))); // what a country leaves the enemy (store/aiNeeds)
     push(bites(() => peoplesPolitics(gameHours))); // who asks to leave, and what governments do (store/peoplesTurn)
-    for (const job of [() => razeTurn(gameHours), () => outrageTurn(gameHours), () => disastersWeek(gameHours), () => campsTurn(gameHours)]) push(() => { job(); }); // towns razed and founded, and what the world does about it (store/raze, store/outrage)
+    for (const job of [() => razeTurn(gameHours), () => outrageTurn(gameHours), () => disastersWeek(gameHours), bites(() => campsSteps(gameHours))]) push(job); // towns razed and founded, and what the world does about it (store/raze, store/outrage)
     push(bites(() => provincesSteps(gameHours))); // where each country grows (store/provinceLife)
     for (const job of [() => projectsWeek(gameHours), onWeekDay(dayNow, dayBefore, 0, () => producersWeek(gameHours)), bites(() => victoriesSteps(gameHours)), () => filmWeek(gameHours), () => storiesWeek(gameHours), () => worldEventsWeek(gameHours)]) push(job);
     // ...then, once a turn, trade: what still sails, by which way, and what is smuggled (S8). It reads who is blockaded; it never decides it.

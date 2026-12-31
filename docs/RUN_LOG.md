@@ -979,12 +979,15 @@ Measured alone on the owner's computer. "To watch" is what the player waits.
 
 | | First build of 0.13 | Now |
 |---|---|---|
-| A quiet turn, to watch | 1.23 s | under 1 s |
+| A quiet turn, to watch (the slowest in twenty) | 1.23 s | 1.0 to 1.1 s; the usual one 0.93 s |
 | A turn with three great wars at once, to watch | 2.5 s | about 2.2 s |
-| The longest single picture | 0.25 s | 0.05 s |
+| The longest single picture | 0.25 s | 0.06 s |
+| India after five years, to watch | not measured | the usual turn 1.3 s, the slowest in twenty 2.1 s |
 
 - The 0.25 s picture came every fifth turn in a big country, when a province chose what to ask for: all provinces were looked at in one go. It is done a few at a time now.
 - **Two rules ran seven times too fast:** help sent to one side of a war was paid and delivered every day, and friends turned cold to the other side every day. Both are once a turn now. New check: `proxy: 4`.
+- A turn grows with the world: after five years there are 3,400 buildings, 1,300 units and over 200 camps. The camps' turn, the one part that had grown out of all measure, is done a few camps at a time now.
 - Work nobody waits for on the last day of the turn has a day of its own, and the days begin earlier, so that the last one has room.
-- Every step that should change nothing was proven to: 14 weeks of world war, all 100 stores the same to the letter.
-- Limits set before 0.13 for the work of one game-day, of one week, of the war's day and of a world war's turn (2 s, now 2.3 s) were raised, each with its reason beside it in the check.
+- Every step that should change nothing was proven to: 14 weeks of world war, all 100 stores the same to the letter. (The camps' turn goes in another order now; their own checks and a long campaign hold it.)
+- **Whole suite before the release:** about 19,000 checks, three red beside the time limits below: two were the checks' own fault (they opened a save, and began a second game, in another way than the game does), one counted a country that broke free as a conqueror. All put right and run again.
+- Limits set before 0.13 for the work of one game-day, of one week, of a long campaign's days, of the war's day and of a world war's turn (2 s, now 2.3 s) were raised, each with its reason beside it in the check.

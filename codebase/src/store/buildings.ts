@@ -729,6 +729,13 @@ export function tearSite(id: string): void {
   publish(now());
 }
 
+/** Many at once, that nobody lives in any more: the figures are made up one time for all. (Built ones only, and no dam.) */
+export function tearSites(ids: readonly string[]): void {
+  if (!ids.length) return; const gone = new Set(ids); forget(ids.flatMap((id) => [`up:${id}`, `fix:${id}`])); const at = new Set(ids.flatMap((id) => siteById(id)?.pid ?? []));
+  useBuildingStore.setState((s) => { const hurt = { ...s.hurt }, shieldHp = { ...s.shieldHp }, sites = { ...s.sites }; for (const id of ids) { delete hurt[id]; delete shieldHp[id]; } for (const p of at) sites[p] = sites[p].filter((x) => !gone.has(x.id)); return { hurt, shieldHp, sites }; });
+  publish(now());
+}
+
 /** The water comes over a zone, or has run out of it: whatever was built there is gone. */
 export function drown(zone: number): void {
   const pid = zoneProvince(zone), gone = (st().sites[pid] ?? []).filter((s) => s.zone === zone); if (!gone.length) return;
