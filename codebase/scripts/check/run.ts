@@ -220,7 +220,7 @@ import { resetInfluence, useInfluence as useInfluenceCk } from '@/store/influenc
 import { resetQuarrels, setQuarrel } from '@/store/quarrelState';
 import { resetAgents } from '@/store/agentState';
 import { seedAgents } from '@/store/agents';
-import { mindTheShop } from './steward';
+import { mindTheShop, newShop } from './steward';
 import { jobOf, turnsFor } from '@/store/works';
 import { pathChecks } from './pathChecks';
 import { pathFair, sweepProbe } from './pathFair';
@@ -311,7 +311,7 @@ import { nuclearSelfCheck, knownStage, facingDefeat, answererFor, type Programme
 import { NUCLEAR, STAGES, FIRST_USE } from '@/config/nuclear';
 import { worldTradeDrop, falloutAt } from '@/sim/nuclearChannel';
 import { covertSelfCheck, covertEffectsOf, type Operation } from '@/sim/covert';
-import { isSovereign as isSovereignFn, isUnfounded } from '@/sim/sovereignty';
+import { isSovereign as isSovereignFn, isUnfounded, SPARE_COUNTRIES } from '@/sim/sovereignty';
 import { sharesAnyBloc } from '@/sim/diplomacy';
 import { cloutMilitancy as cloutMilitancyFn } from '@/sim/pops';
 import { familyOf as familyOfFn } from '@/sim/regime';
@@ -620,6 +620,7 @@ function loadWorld() {
 const arrived = (id: string) => useUnitStore.setState((s) => ({ units: s.units.map((x) => (x.id === id && x.order?.kind === 'TRANSFER' ? { ...x, location: x.order.dest, order: undefined } : x.id === id && x.order?.kind === 'MOVE' ? { ...x, location: x.order.path[x.order.path.length - 1], zone: undefined, order: undefined } : x)), rev: s.rev + 1 })); // by air, or by road as a battery goes
 drawEvents.luck = () => 7; // which great events come is drawn at the start and saved: a campaign replayed has the same draw
 function freshCampaign(nationId: string) {
+  newShop();
   useEconomyStore.getState().reset();
   usePoliticsStore.getState().reset();
   useDiplomacyStore.getState().reset();
@@ -713,7 +714,7 @@ function digest(): string {
       .join(',')}`,
     `covert:${useCovertStore.getState().ops.map((o) => `${o.id}:${o.evidence.toFixed(4)}:${o.exposedAt ?? ''}`).join(',')}`,
     `scar:${e.growth.scar.toFixed(6)}`,
-    `gdp:${(e.ledger?.gdp ?? 0).toFixed(0)}`,
+    `gdp:${(e.ledger?.gdp ?? 0).toPrecision(6)}`, // (a day's price list is kept, and made anew on opening: that moves the eighth digit)
     `treasury:${useSimStore.getState().treasury.toFixed(0)}`,
     `news:${useNotificationStore
       .getState()
@@ -1168,8 +1169,8 @@ export async function runChecks(): Promise<boolean> {
       Object.keys(d.wars).length < 25,
       `the world is not entirely at war (${Object.keys(d.wars).length} burning)`,
     );
-    // GDD Ch.22: every conquest of the campaign is an epochal memory.
-    const conquests = [...new Set(Object.values(d.annexations).filter((a) => a.since > 0).map((a) => `${a.from}>${a.to}`))];
+    // GDD Ch.22: every conquest of the campaign is an epochal memory. (Conquered land that broke away as a country of its own was not conquered by it.)
+    const conquests = [...new Set(Object.values(d.annexations).filter((a) => a.since > 0 && !SPARE_COUNTRIES.includes(a.to)).map((a) => `${a.from}>${a.to}`))];
     const made = useMemoryStore.getState().made;
     every(conquests, 'every conquest is remembered past every grudge',
       (k) => made.some((m) => m.kind === 'INVASION' && `${m.victim}>${m.perpetrator}` === k), (k) => k);
@@ -6592,6 +6593,7 @@ const ratifiesOk = (id: string, terms: Terms, view: PeaceView) => ratifies(id, t
     // reloads without re-feeding it prices a junta's economy as a republic's.
     useRegimeStore.getState().syncOverrides();
     useEconomyStore.getState().recompute();
+    wakeOpened(); // what the game itself does with a save it opens (store/wake)
     marketWatchDayFn(useSimStore.getState().gameHours); // the first game-day's market pass
     useEconomyStore.getState().recompute();
     sameReloaded(before, digest(), 'the reloaded campaign matches the one that was saved');

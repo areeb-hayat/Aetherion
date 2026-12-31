@@ -6,6 +6,8 @@ import { buyATurn, deals, renewDeal, sellersOf, stockView } from '@/store/stockp
 import { useSimStore } from '@/store/simStore';
 
 let turn = -1;
+/** A new game: the last visit belongs to the game before. */
+export const newShop = (): void => { turn = -1; };
 export function mindTheShop(): void {
   const me = playerActor(), t = Math.floor(useSimStore.getState().gameHours / 168); if (!me || t === turn) return; turn = t;
   for (const d of deals()) if (d.turnsLeft <= 3 && d.get.bag) renewDeal(d.id);

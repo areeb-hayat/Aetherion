@@ -38,5 +38,7 @@ export const useMoods = create<State>()(persist((set, get) => ({
 }), {
   name: 'aetherion-moods', version: 1, storage: deferredStorage(),
   partialize: (s) => ({ rests: s.rests, turn: s.turn }),
-  onRehydrateStorage: () => (s) => { setMoodRests(s?.rests ?? []); },
 }));
+// what is felt is what is saved, to the hundredth, however it came here: a turn, a load, a new game
+useMoods.subscribe((s, was) => { if (s.rests !== was.rests) setMoodRests(s.rests); });
+setMoodRests(useMoods.getState().rests);

@@ -973,3 +973,18 @@ A program plays the running app with the mouse only (`scripts/play/campaign.mjs`
 | Kenya (weak) | 60 | No dead end. Oil prices went up and down every turn: they now go half of the way. Every region's paper told the same stories: each now has its own. |
 | Pakistan (middle) | 90 | No dead end. "Confirm" for a loan opened behind the full page: a question now always lies in front. A good nobody sells to us showed an empty list: it now says who refuses and why. |
 | India (strong), at war with Pakistan from turn 6 | 110 | War, peace signed on the map, an epidemic, a vote ahead; no dead end and no error of the page. The papers told one text three times and put Morocco in Europe: mended. Sixty epidemics ran in the world at once, out of camps the others ran badly: they now send a clinic, and about seven run. |
+
+## How long a turn takes (2026-12-31)
+Measured alone on the owner's computer. "To watch" is what the player waits.
+
+| | First build of 0.13 | Now |
+|---|---|---|
+| A quiet turn, to watch | 1.23 s | under 1 s |
+| A turn with three great wars at once, to watch | 2.5 s | about 2.2 s |
+| The longest single picture | 0.25 s | 0.05 s |
+
+- The 0.25 s picture came every fifth turn in a big country, when a province chose what to ask for: all provinces were looked at in one go. It is done a few at a time now.
+- **Two rules ran seven times too fast:** help sent to one side of a war was paid and delivered every day, and friends turned cold to the other side every day. Both are once a turn now. New check: `proxy: 4`.
+- Work nobody waits for on the last day of the turn has a day of its own, and the days begin earlier, so that the last one has room.
+- Every step that should change nothing was proven to: 14 weeks of world war, all 100 stores the same to the letter.
+- Limits set before 0.13 for the work of one game-day, of one week, of the war's day and of a world war's turn (2 s, now 2.3 s) were raised, each with its reason beside it in the check.
